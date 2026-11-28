@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.98",
-        "changelog": "v12.3.8.98: The settings page sends its session token with every request, so the connection lights and the library light come back; the SubDL API light is called SubDL.com API.",
+        "version": "12.3.8.99",
+        "changelog": "v12.3.8.99: A language counts as present in every container Jellyfin plays (.ass, .vtt, .sub and more), so it is not fetched twice; a sidecar without a language in its name has it detected from its text.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.98/Jellyfin.Plugin.SubdlSync_12.3.8.98.zip",
-        "checksum": "16a3a446fc5029b6fef311f5675afcbc",
-        "timestamp": "2026-11-28T10:23:09Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.99-dev/Jellyfin.Plugin.SubdlSync_12.3.8.99.zip",
+        "checksum": "799a1dab2a0dc15e06b994e9245e0ff8",
+        "timestamp": "2026-11-28T18:01:49Z"
       }
     ]
   }
