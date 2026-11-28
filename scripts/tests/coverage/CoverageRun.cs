@@ -91,6 +91,35 @@ internal static class Program
             File.WriteAllText(Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.de.srt"), "1\n00:00:01,000 --> 00:00:02,000\nx\n");
             Check(Open(de).Count == 0, "an unnumbered .de.srt still proves DE — the rule only touches the reserved block");
 
+            // 6c. Operator order 28.11.2026 ("nimmt den jf ass bis sub"): Jellyfin reads external
+            // subtitles from more than one container. A language that exists only as `.ass` is
+            // PRESENT — listing just `*.srt` made it look absent and fetched it a second time.
+            File.WriteAllText(Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.it.ass"),
+                "[Script Info]\nScriptType: v4.00+\n");
+            Check(Open(new SubtitleRef("IT", hearingImpaired: false)).Count == 0,
+                "an .ass sidecar proves IT — every sidecar container counts, not only .srt");
+            Check(SidecarNaming.List(media).Any(
+                      x => x.Path.EndsWith(".ass", StringComparison.OrdinalIgnoreCase)),
+                "SidecarNaming.List returns the .ass sidecar (it used to enumerate *.srt only)");
+
+            // 6d. An explicit "und" (ISO 639-2 "undetermined") is a STATEMENT that the name carries
+            // no language — it must arrive as Lang == null so the language detection reacts, not as
+            // the invented code "UN" (detection would never run) and not as the null tuple (the file
+            // would be invisible to coverage AND detection). Operator question 28.11.2026: "zu null,
+            // aber nach der language detection oder davor".
+            string undName = Path.Combine(dir, "The_Rainmaker_S02E03-HDTV-X264-NGP.und.01.srt");
+            File.WriteAllText(undName, "1\n00:00:01,000 --> 00:00:02,000\nx\n");
+            Check(SidecarNaming.Parse("The_Rainmaker_S02E03-HDTV-X264-NGP.und.01",
+                                      "The_Rainmaker_S02E03-HDTV-X264-NGP") is { } undParsed
+                  && undParsed.Lang == null,
+                "an .und.01 sidecar parses as a sidecar with NO language (not 'UN', not invisible)");
+            Check(SidecarNaming.List(media).Any(
+                      x => x.Path.EndsWith(".und.01.srt", StringComparison.OrdinalIgnoreCase)),
+                "the .und.01 sidecar is listed — the detection path can see the file");
+            // NL has no file of its own in this directory; IT is already closed by the .ass above.
+            Check(Open(new SubtitleRef("NL", hearingImpaired: false)).Count == 1,
+                "an .und sidecar proves NO language — it cannot close a pair by name alone");
+
             // 6b. With the audio fit off, the reserved block DOES close the pair.
             Check(OpenWithoutFit(en).Count == 0,
                 "fit off: the 51 download closes EN — there is no alignment that could prove anything");

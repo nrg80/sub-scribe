@@ -69,6 +69,25 @@ public static class SidecarNaming
     public const int OriginalSlotMax = 99;
 
     /// <summary>
+    /// Container formats Jellyfin reads as an external subtitle next to the media file.
+    /// <para>
+    /// Reader-side list only: <see cref="Build"/> keeps writing <c>.srt</c>. Everything that only
+    /// ASKS "is this language present" (coverage, missing-language check) must count all of them,
+    /// otherwise a release that ships `.ass` looks like it has no subtitles and gets fetched again.
+    /// </para>
+    /// <remarks>
+    /// Mirrors Jellyfin's own gate, <c>NamingOptions.SubtitleFileExtensions</c> (checked 28.11.2026
+    /// against jellyfin/jellyfin master: `.ass .mks .sami .smi .srt .ssa .sub .sup .vtt`). `.idx` is
+    /// deliberately absent — Jellyfin special-cases it as VobSub per-track language metadata
+    /// (<c>ExternalPathParser</c>), it is not a subtitle container of its own. Keeping this list
+    /// separate from the writer's format is the point: what Jellyfin REPLAYS and what we WRITE are
+    /// two different questions.
+    /// </remarks>
+    /// </summary>
+    public static readonly string[] SidecarExtensions =
+        { ".srt", ".ass", ".ssa", ".vtt", ".sub", ".smi", ".sami", ".mks", ".sup" };
+
+    /// <summary>
     /// The slot number a sidecar name carries, or 0 when it carries none.
     /// <para>
     /// The reader's counterpart to <see cref="Build"/>: same shape, same two-digit slot, and the
@@ -439,6 +458,19 @@ public static class SidecarNaming
             end--;
         }
 
+        // An explicit "und" is a STATEMENT, not an unresolvable token: ISO 639-2 "undetermined".
+        // It therefore has to reach the callers as Lang == null — the same shape an unlabelled
+        // "<base>.srt" produces — because that is the ONLY shape the language detection reacts to
+        // (UploadPipeline: `if (looseLangResolved == null)` → resolve-und switch, 2 KB floor,
+        // QaGates.DetectLanguage). Read as a code instead, MapToSubdl falls back to the first two
+        // letters and invents "UN": detection never runs, and the file counts as the language "UN".
+        // The other wrong direction is the null TUPLE below (not a sidecar at all) — the file would
+        // then be invisible to coverage AND to detection. So: before detection, and as null.
+        if (parts[end].Equals("und", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, hi, forced);
+        }
+
         string? lang = ResolveToken(parts[end]);
         return lang == null ? null : (lang, hi, forced);
     }
@@ -469,8 +501,20 @@ public static class SidecarNaming
 
         try
         {
-            foreach (var f in Directory.EnumerateFiles(dir, baseName + "*.srt"))
+            foreach (var f in Directory.EnumerateFiles(dir, baseName + "*"))
             {
+                // Operator order 28.11.2026 ("nimmt den jf ass bis sub"): Jellyfin reads external
+                // subtitles in more than one container, so a language that exists only as `.ass`
+                // (or `.ssa`/`.vtt`/`.sub`) IS present. Listing only `*.srt` made such a language
+                // look absent and the download fetched it a second time — the exact duplicate the
+                // coverage reader exists to prevent. The writer still writes `.srt` only; this is a
+                // READER widening, nothing else.
+                string sidecarExt = Path.GetExtension(f);
+                if (!SidecarExtensions.Contains(sidecarExt, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 if (f.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
                 {
                     continue; // crashed atomic write — leftover temp, not a subtitle
