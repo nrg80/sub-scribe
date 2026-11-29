@@ -1907,8 +1907,6 @@ internal static class Program
             "F-M816: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
 
         string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
-        Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
-            "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
         Check(osStatus2.Contains("jetzt - _erlaubnisZeit < 3600", StringComparison.Ordinal),
             "F-M816: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
         Check(osStatus2.Contains("uploads not enabled for this API consumer", StringComparison.Ordinal)
@@ -1916,10 +1914,38 @@ internal static class Program
             "F-M816: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
 
         // -----------------------------------------------------------------------------------------
+        // (y) F-M817: das Recovery-Feuer haengt am Reset der QUELLE. Betreiber-Anweisung 29.11.2026:
+        //     „Ferner muesste das recovery fire fuer ost.com auch eingefuehrt werden". Vorher zog es
+        //     ausschliesslich die SubDL-Kopfzeile; die vierte Quelle nennt ihren Reset selbst
+        //     (reset_time_utc, gemessen 23:59:59 UTC) und landete trotzdem auf dem Notanker.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(y) Recovery-Feuer aus dem Reset der Quelle (F-M817)");
+
+        Check(laufDatei.Contains("DateTime? quelleReset = kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+            "F-M817: der Reset kommt zuerst aus der Selbstauskunft der gefragten Quelle");
+        Check(laufDatei.Contains("var reset = quelleReset ?? _api.RateLimitResetUtc;", StringComparison.Ordinal),
+            "F-M817: erst die Quelle, dann die Kopfzeile von subdl.com");
+        Check(laufDatei.Contains("var effectiveReset = reset.Value;", StringComparison.Ordinal),
+            "F-M817: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
+        Check(!laufDatei.Contains("var effectiveReset = _api.Edge429NoHeaders", StringComparison.Ordinal),
+            "F-M817: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
+        Check(laufDatei.Contains("ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime())", StringComparison.Ordinal),
+            "F-M817: das Feuer wird mit genau diesem Reset gestellt (Jitter weiter beim Koordinator)");
+        Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
+            "F-M817: das Protokoll nennt Quelle und ihren Reset");
+
+        // Die Ampel traegt den Satz jetzt IMMER, nicht nur bei eingeschaltetem Abgabe-Schalter.
+        Check(!osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
+            "F-M816: die Erlaubnis wird immer erfragt — die Auskunft nuetzt vor dem Einschalten");
+        Check(osStatus2.Contains("this key may not send (uploads not enabled for this API consumer)", StringComparison.Ordinal),
+            "F-M816: der Satz an der Ampel nennt den Schalter, nicht einen Betriebsfehler");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T459, F-M682-F-M816)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T460, F-M682-F-M817)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

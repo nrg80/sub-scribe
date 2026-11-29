@@ -39,7 +39,7 @@ public sealed class OsStatus : ISourceStatus
     private static long _erlaubnisZeit;
 
     /// <summary>F-M816: der Satz, der in der Ampel steht, wenn die Erlaubnis fehlt.</summary>
-    private const string _erlaubnisSatz = "uploads not enabled for this API consumer";
+    private const string _erlaubnisSatz = "this key may not send (uploads not enabled for this API consumer)";
 
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
@@ -205,11 +205,10 @@ public sealed class OsStatus : ISourceStatus
     /// <returns>Der Zusatz, oder null.</returns>
     private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
     {
-        if (!_settings.Switch(SourceSwitches.UploadField))
-        {
-            return null;
-        }
-
+        // Betreiber-Anweisung 29.11.2026 („Ich will dass das wenn der Schlüssel nicht zum Upload taugt
+        // das in der GUI an geeigneter Stelle angezeigt wird"): gefragt wird IMMER, nicht nur wenn die
+        // Abgabe-Richtung gerade an ist — die Auskunft ist genau dann nützlich, wenn man den Schalter
+        // EINSCHALTEN will. Die Sonde kostet einen Aufruf ohne Anmeldung und nichts vom Kontingent.
         long jetzt = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
         if (_erlaubnisWert == OsUploadPermission.NotEnabled && jetzt - _erlaubnisZeit < 3600)
         {
@@ -226,7 +225,9 @@ public sealed class OsStatus : ISourceStatus
         _erlaubnisZeit = jetzt;
 
         return erlaubnis == OsUploadPermission.NotEnabled
-            ? "uploads not enabled for this API consumer"
+            // Der Satz nennt den Schalter, damit die Ampel nicht wie ein Betriebsfehler klingt: der
+            // Abruf ist gesund, nur senden darf dieser Schlüssel nicht.
+            ? "this key may not send (uploads not enabled for this API consumer)"
             : null;
     }
 

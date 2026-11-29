@@ -1158,7 +1158,24 @@ public sealed class DownloadPipeline : IDisposable
             return false;
         }
 
-        var reset = _api.RateLimitResetUtc;
+        // F-M817 (Betreiber-Anweisung 29.11.2026: „Ferner müsste das recovery fire für ost.com auch
+        // eingeführt werden"): Der Reset kommt von der QUELLE, die die 429 geschickt hat. Bis hierher
+        // stand hier ausschließlich `_api.RateLimitResetUtc` — die Kopfzeile von subdl.com. Eine 429
+        // von opensubtitles.com hat keine solche Kopfzeile, also landete ihr Feuer auf „nächste
+        // UTC-Mitternacht", obwohl die Quelle ihren Reset selbst nennt (`reset_time_utc`, gemessen:
+        // 23:59:59 UTC). Reihenfolge: Selbstauskunft der gefragten Quelle, dann die Kopfzeile, dann
+        // UTC-Mitternacht als Notanker.
+        DateTime? quelleReset = kontingent.ResetAtUtc?.UtcDateTime;
+        var reset = quelleReset ?? _api.RateLimitResetUtc;
+
+        if (quelleReset.HasValue)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-D] Daily limit of {Source} — it names its own reset {ResetUtc} UTC; the recovery fire hangs on that (F-M817).",
+                quelle ?? "the source",
+                quelleReset.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         // F-M49/F-M54 (user decision 08.09.2026 evening): the daily-limit 429 carries
         // NO reset header in practice (verified live) — fall back to the next
@@ -1186,9 +1203,10 @@ public sealed class DownloadPipeline : IDisposable
         // every API consumer hammers SubDL at 00:00 UTC (verified: the 02:05 post-reset
         // run died on a service_busy 429 five minutes after reset, panel showed 24/2000).
         // Same anti-synchronization rationale as F-M51's per-installation anchors.
-        var effectiveReset = _api.Edge429NoHeaders || !_api.RateLimitResetUtc.HasValue
-            ? NextMidnightUtc() // F-M152 rev.10: Edge 429 (no headers) - fail-safe anchor
-            : _api.RateLimitResetUtc.Value; // exact server reset (v2 headers)
+        // F-M817: der Reset der gefragten Quelle gilt, wenn sie einen nennt; sonst die Kopfzeile; sonst
+        // der Notanker. Vorher entschied allein `_api.Edge429NoHeaders` bzw. die SubDL-Kopfzeile, sodass
+        // die vierte Quelle immer auf dem Notanker landete.
+        var effectiveReset = reset.Value;
         // F-M152 rev.10: no local dicing - the coordinator adds 30..300 min
         // per fire (direction-independent, crypto RNG).
 

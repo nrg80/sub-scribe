@@ -256,3 +256,19 @@ In the plugin the answer reaches the operator without opening a log: `OsStatus` 
 `3 of 20 downloads left · uploads not enabled for this API consumer` — remembered for an hour and only asked
 when that source's upload switch is on. Measured: first call 6 trace lines (login, `/infos/user`, probe), second
 call 2.
+
+## Where the operator sees it (F-M816/F-M817)
+
+The light for this source in General → *opensubtitles.com* carries the sentence, next to the downloads it has
+left:
+
+```
+● opensubtitles.com   3 of 20 downloads left · this key may not send (uploads not enabled for this API consumer)
+```
+
+It is asked **always**, not only while the upload switch is on — the answer is worth most right before that
+switch is turned on — remembered for an hour, and costs one call without a login.
+
+The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
+`23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth
+source used to land on.

@@ -111,3 +111,14 @@ short-term trip instead of a spent day: the run kept going and kept burning requ
 pass the source key (the candidate's provenance on a fetch, the run's main search key on a search or a send),
 and the log line prints the numbers of the source that was asked instead of `_api.Quota`, which only ever
 reads subdl.com.
+
+## The recovery fire hangs on the reset of the source that said 429 (F-M817)
+
+Operator order 29.11.2026: „Ferner müsste das recovery fire für ost.com auch eingeführt werden". The fire was
+armed from `_api.RateLimitResetUtc` — subdl.com's header — and from the fallback "next UTC midnight". The
+fourth source sends no such header but names its own reset in its answer (`reset_time_utc` = `23:59:59Z`,
+measured), so its fire landed on the fallback instead of on the time it had just told us.
+
+Order now: `kontingent.ResetAtUtc` (the source that sent the 429) → the subdl.com header → UTC midnight as the
+last anchor. The fire is armed with exactly that time; the 30–300 minute jitter stays with the coordinator
+(F-M152), so the anti-herd property is unchanged.
