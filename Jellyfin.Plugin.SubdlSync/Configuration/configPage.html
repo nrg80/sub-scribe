@@ -1673,8 +1673,8 @@ workers.forEach(function (w) {
                     });
                 }
 
-                document.querySelector('#RunUploadNow').addEventListener('click', function () { subdlStartTask('SubDL/TMDB — Subtitle Upload'); });
-                document.querySelector('#RunDownloadNow').addEventListener('click', function () { subdlStartTask('SubDL/TMDB — Subtitle Download'); });
+                document.querySelector('#RunUploadNow').addEventListener('click', function () { subdlStartTask('Sub Scribe — Subtitle Upload'); });
+                document.querySelector('#RunDownloadNow').addEventListener('click', function () { subdlStartTask('Sub Scribe — Subtitle Download'); });
                 // Operator order 08.10.2026: the two refresh tasks get a manual button under their
                 // own description. Same helper the run buttons use, so the task NAME is the only
                 // difference — these two are "Sub Scribe — …", not "SubDL/TMDB — …".
@@ -1682,11 +1682,11 @@ workers.forEach(function (w) {
                 document.querySelector('#RunOshashRefreshNow').addEventListener('click', function () { subdlStartTask('Sub Scribe — OSHash Cache Refresh'); });
                 // F-M295 (08.10.2026): the TASK, not the endpoint — only the task writes the status row.
                 // Name must match ScribePostprocessTask.Name exactly; a mismatch answers "Task not found".
-                document.querySelector('#RunPostprocessNow').addEventListener('click', function () { subdlStartTask('SubDL Postprocessing'); });
+                document.querySelector('#RunPostprocessNow').addEventListener('click', function () { subdlStartTask('Sub Scribe — Postprocessing'); });
                 document.querySelector('#StopAllNow').addEventListener('click', function () {
                     // NF-8: stop BOTH directions — one click, two marker files.
-                    subdlStopTask('SubDL/TMDB — Subtitle Upload');
-                    subdlStopTask('SubDL/TMDB — Subtitle Download');
+                    subdlStopTask('Sub Scribe — Subtitle Upload');
+                    subdlStopTask('Sub Scribe — Subtitle Download');
                 });
 
                 // Statistics reset: zero the counters via plugin config update.
