@@ -97,8 +97,10 @@ public sealed class OsStatus : ISourceStatus
                     "OpenSubtitles.com",
                     remaining == 0 ? SourceHealth.Warn : SourceHealth.Good,
                     Configured: client.HasCredentials,
-                    Message: remaining.ToString(CultureInfo.InvariantCulture) + " of "
-                        + limit.ToString(CultureInfo.InvariantCulture) + " downloads left");
+                    // Betreiber-Anweisung 29.11.2026: „Für die 3/20 downloads haben wir den api balken" —
+                    // die Zahlen stehen im Balken (F-M811), die Ampel sagt nur, ob die Quelle antwortet.
+                    // Zweimal dieselbe Zahl an zwei Stellen ist Lärm, und der Balken ist die genaue.
+                    Message: "reachable");
             }
             else
             {
@@ -124,15 +126,9 @@ public sealed class OsStatus : ISourceStatus
                 Configured: client.HasCredentials, Message: ex.Message);
         }
 
-        // F-M816: darf dieser Schlüssel abgeben? Die Frage steht nur an, wenn die Abgabe-Richtung dieser
-        // Quelle eingeschaltet ist — sonst wäre die Sonde ein API-Aufruf ohne Adressaten. Sie wird eine
-        // Stunde lang gemerkt: die Erlaubnis ändert sich nicht im Minutentakt, und die Ampel wird oft
-        // gelesen.
-        string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
-        if (abgabe is not null)
-        {
-            licht = licht with { Message = licht.Message + " · " + abgabe };
-        }
+        // F-M816 (Betreiber-Anweisung 29.11.2026: „Das müssen wir nicht doppelt zur Ampel … nur den
+        // Balken bitte"): die Erlaubnis steht NICHT mehr an der Ampel — sie hängt an der Zeile des
+        // Balkens (`SourceQuotaAnswer.Note`). Eine Auskunft, zwei Plätze wären Lärm.
 
         uhr.Stop();
         return new SourceStatusAnswer(
@@ -179,7 +175,10 @@ public sealed class OsStatus : ISourceStatus
                 konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
                 // F-M811: der Tarif kommt aus derselben Selbstauskunft wie die Zahlen (`level`), bei
                 // VIP-Konten mit dem Zusatz, der die 1.000 Abrufe erklärt.
-                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level));
+                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level),
+                // F-M816: die Abgabe-Erlaubnis gehört an den Balken (Betreiber-Anweisung „nur den Balken
+                // bitte") — dieselbe Sonde wie an der Ampel, dasselbe Stundengedächtnis, ein Aufruf.
+                Note: await UploadNoteAsync(client, ct).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -205,9 +204,9 @@ public sealed class OsStatus : ISourceStatus
     /// <returns>Der Zusatz, oder null.</returns>
     private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
     {
-        // Betreiber-Korrektur 29.11.2026: „und nur wenn upload für subdl eingeschaltet" — die Zeile steht
-        // nur an der Ampel, wenn die Abgabe-Richtung DIESER Quelle an ist. Sonst ist die Frage ein
-        // API-Aufruf ohne Adressaten.
+        // Betreiber-Korrektur 29.11.2026: „und nur wenn upload für subdl eingeschaltet" — gefragt wird
+        // nur, wenn die Abgabe-Richtung DIESER Quelle an ist. Sonst wäre die Sonde ein API-Aufruf ohne
+        // Adressaten.
         if (!_settings.Switch(SourceSwitches.UploadField))
         {
             return null;

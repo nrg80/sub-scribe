@@ -1638,6 +1638,14 @@ workers.forEach(function (w) {
                                     var etikett = zeile.direction === 'downloads' ? (name + ' downloads') : (name + ' requests');
                                     var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
                                     lines.push(renderBar(etikett, zeile.used, zeile.limit, wann));
+                                    // F-M816 (Betreiber-Anweisung 29.11.2026: „nur den Balken bitte"):
+                                    // Was nicht in den Zähler passt — etwa ein Schlüssel, der nicht
+                                    // abgeben darf — steht hier an der Zeile, in der Zeile der Quelle
+                                    // und nicht an der Ampel. Der Text kommt aus der Antwort, die Seite
+                                    // erfindet ihn nicht.
+                                    if (zeile.note) {
+                                        lines.push('<div style="font-size:0.85em;opacity:0.75;">' + zeile.note + '</div>');
+                                    }
                                 }
                             }
                         } else {

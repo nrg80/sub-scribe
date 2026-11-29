@@ -253,22 +253,25 @@ it looks at the content:
   the entry of 16.08.2026 is present on none of them today.
 
 In the plugin the answer reaches the operator without opening a log: `OsStatus` appends it to its light —
-`3 of 20 downloads left · uploads not enabled for this API consumer` — remembered for an hour and only asked
+`reachable · API key not allowed for upload` — remembered for an hour and only asked
 when that source's upload switch is on. Measured: first call 6 trace lines (login, `/infos/user`, probe), second
 call 2.
 
 ## Where the operator sees it (F-M816/F-M817)
 
-The light for this source in General → *opensubtitles.com* carries the sentence, next to the downloads it has
-left:
+The bar for this source in General → *opensubtitles.com downloads* carries the sentence; the light does not
+(operator: "Das müssen wir nicht doppelt zur Ampel..nur den Balken bitte"):
 
 ```
-● opensubtitles.com   3 of 20 downloads left · API key not allowed for upload
+OpenSubtitles.com — plan: Sub leecher
+  OpenSubtitles.com downloads                       17 / 20
+  resets 00:59
+  API key not allowed for upload
 ```
 
-It appears **only while that source's upload switch is on** (operator correction 29.11.2026: "API key not
-allowed for upload und nur wenn upload … eingeschaltet"), is remembered for an hour and costs one call without
-a login.
+It appears **only while that source's upload switch is on** (operator: "und nur wenn upload … eingeschaltet"),
+is remembered for an hour and costs one call without a login. The numbers stay where they were — the bar —
+and the light keeps saying only `reachable`.
 
 The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
 `23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth
