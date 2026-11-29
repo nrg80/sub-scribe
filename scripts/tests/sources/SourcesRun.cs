@@ -1952,10 +1952,33 @@ internal static class Program
             "F-M816: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
 
         // -----------------------------------------------------------------------------------------
+        // (z) F-M818: „Fuer ost mussten wir eigentlich schauen ob die api erreichbar ist. Wenn username
+        //     und PW fuer ost nicht benoetigt werden, brauchen wir auch nur api key abfragen." Gemessen:
+        //     /infos/user verlangt ein Merkzeichen (401 "No token in request"), /infos/formats antwortet
+        //     dem Schluessel allein mit 200. Also: Schluessel traegt Erreichbarkeit, Konto traegt Zahlen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(z) Schluessel allein traegt die Erreichbarkeit, Konto die Zahlen (F-M818)");
+
+        Check(osClient2.Contains("public async Task<int> ReachAsync(CancellationToken ct)", StringComparison.Ordinal)
+              && osClient2.Contains("GetAsync(\"/infos/formats\"", StringComparison.Ordinal),
+            "F-M818: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
+        Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
+            "F-M818: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
+        Check(osStatus2.Contains("reachable \u00b7 no account", StringComparison.Ordinal)
+              || osStatus2.Contains("reachable · no account", StringComparison.Ordinal),
+            "F-M818: die Ampel sagt dann 'reachable · no account'");
+        Check(osStatus2.Contains("no account: nothing to count", StringComparison.Ordinal),
+            "F-M818: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'nothing to count'");
+        Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
+              && osStatus2.Contains("_settings.Secret(OsEngine.FieldPassword).Length > 0", StringComparison.Ordinal),
+            "F-M818: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T460, F-M682-F-M817)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T461, F-M682-F-M818)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

@@ -1320,6 +1320,12 @@
       "checks": 6,
       "requirement": "F-M817",
       "title": "Recovery-Feuer aus dem Reset der gefragten Quelle: kontingent.ResetAtUtc vor der SubDL-Kopfzeile vor dem Notanker, Feuer mit genau diesem Reset, Jitter beim Koordinator, Protokoll nennt Quelle und Reset."
+    },
+    "T461": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M818",
+      "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
     }
   }
 }

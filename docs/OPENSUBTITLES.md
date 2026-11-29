@@ -280,3 +280,17 @@ repeats the other.
 The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
 `23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth
 source used to land on.
+
+## Key alone, or key plus account (F-M818)
+
+The API key is the only mandatory field. Two ways to run this source, both green:
+
+| Configuration | Search / fetch | Numbers at the bar | Light |
+| --- | --- | --- | --- |
+| API key only | yes (anonymous: 5 downloads per 24 h) | none — `/infos/user` needs a token | `reachable · no account` |
+| API key + account | yes (20 downloads per day) | `17 / 20 · plan: Sub leecher` | `reachable` |
+
+Measured 29.11.2026: `GET /infos/user` answers `401 {"errors":["No token in request"]}` without a token, while
+`GET /infos/formats` answers `200` to the key alone — so reachability is asked with the small call, and the
+account fields are what turn numbers on. Without an account the bar draws no row at all instead of a zero
+(F-M733).

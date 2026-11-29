@@ -559,6 +559,29 @@ public sealed class OpenSubtitlesClient
     }
 
     /// <summary>
+    /// F-M818: fragt nur, ob die API überhaupt antwortet — ohne Konto, ohne Merkzeichen, ohne Kontingent.
+    /// Betreiber-Anweisung 29.11.2026: „Für ost mussten wir eigentlich schauen ob die api erreichbar ist.
+    /// Wenn username und PW für ost nicht benötigt werden, brauchen wir auch nur api key abfragen."
+    /// <para>
+    /// Gemessen am 29.11.2026: `GET /infos/user` antwortet ohne Merkzeichen `401 "No token in request"`,
+    /// also tragen die Kontofelder die Zahlen. `GET /infos/formats` dagegen antwortet mit dem Schlüssel
+    /// allein `200` und kostet nichts — genau die Auskunft „die API ist da".
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Der HTTP-Status der kleinen Auskunft.</returns>
+    public async Task<int> ReachAsync(CancellationToken ct)
+    {
+        if (ApiKey.Length == 0)
+        {
+            return 0;
+        }
+
+        _ = await GetAsync("/infos/formats", body => body, ct).ConfigureAwait(false);
+        return LastStatus;
+    }
+
+    /// <summary>
     /// Liest das Konto: Tagesgrenze, was heute noch geht und wann zurückgesetzt wird
     /// (<c>GET /infos/user</c>; gemessen: <c>allowed_downloads</c> 20, <c>remaining_downloads</c>,
     /// <c>reset_time_utc</c>, <c>level</c> „Sub leecher", <c>vip</c>).

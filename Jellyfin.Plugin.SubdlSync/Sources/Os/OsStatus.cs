@@ -84,6 +84,23 @@ public sealed class OsStatus : ISourceStatus
         int limit = 0;
         int remaining = -1;
         DateTimeOffset? reset = null;
+        // F-M818 (Betreiber-Anweisung 29.11.2026: „Für ost mussten wir eigentlich schauen ob die api
+        // erreichbar ist. Wenn username und PW für ost nicht benötigt werden, brauchen wir auch nur api
+        // key abfragen."): ohne Konto wird NICHT die Kontoseite gefragt — sie antwortet ohne Merkzeichen
+        // `401 "No token in request"` und hätte die Ampel rot gefärbt, obwohl die Quelle erreichbar ist.
+        // Gefragt wird die kleine Auskunft (`/infos/formats`), die den Schlüssel allein akzeptiert.
+        if (!HatKonto)
+        {
+            int erreichbar = await client.ReachAsync(ct).ConfigureAwait(false);
+            licht = erreichbar is >= 200 and < 300
+                ? new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Good,
+                    Configured: client.HasCredentials, Message: "reachable · no account")
+                : new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Bad,
+                    Configured: client.HasCredentials,
+                    Message: "HTTP " + erreichbar.ToString(CultureInfo.InvariantCulture));
+        }
+        else
+        {
         try
         {
             OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
@@ -125,6 +142,7 @@ public sealed class OsStatus : ISourceStatus
             licht = new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Bad,
                 Configured: client.HasCredentials, Message: ex.Message);
         }
+        }
 
         // F-M816 (Betreiber-Korrektur 29.11.2026: „Nein. Die upload nachricht und nur die war an der
         // ampel schon gut. Reachable, API key not allowed for upload"): der Satz zur Abgabe steht an der
@@ -163,6 +181,15 @@ public sealed class OsStatus : ISourceStatus
         if (client.ApiKey.Length == 0)
         {
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key");
+        }
+
+        // F-M818: der Zähler hängt am Konto (`/infos/user` verlangt ein Merkzeichen, gemessen). Ohne Konto
+        // gibt es also nichts zu zählen — und keine Zeile: „keine Zahl" ist eine Auskunft, keine Null
+        // (F-M733). Der Abruf selbst läuft dann anonym (5 je 24 Stunden statt 20 je Tag, gemessen).
+        if (!HatKonto)
+        {
+            await Task.CompletedTask.ConfigureAwait(false);
+            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no account: nothing to count");
         }
 
         try
@@ -240,6 +267,14 @@ public sealed class OsStatus : ISourceStatus
     /// Der Client dieser Auskunft — mit dem gereichten HttpClient und dem Zugang aus der eigenen Datei.
     /// </summary>
     /// <returns>Der Client.</returns>
+    /// <summary>
+    /// Gets a value indicating whether die Kontofelder gesetzt sind. F-M818: Nur dann gibt es Zahlen
+    /// (`/infos/user` verlangt ein Merkzeichen) — der Schlüssel allein trägt Suche und Abruf, aber keinen
+    /// Zähler.
+    /// </summary>
+    private bool HatKonto
+        => _settings.Text(OsEngine.FieldAccount).Length > 0 && _settings.Secret(OsEngine.FieldPassword).Length > 0;
+
     private OpenSubtitlesClient Client()
     {
         var client = new OpenSubtitlesClient(_context.Http, _context.Clock)
