@@ -270,7 +270,13 @@ public sealed record SourceQuotaAnswer(
     int Limit = 0,
     int Remaining = -1,
     DateTimeOffset? ResetAtUtc = null,
-    string? Reason = null);
+    string? Reason = null,
+    // F-M811 (Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free, Opensubtitles plan: XXX"):
+    // Jede Quelle nennt ihren Tarif SELBST — „Sub leecher" bei opensubtitles.com, „Free" bei subdl.com.
+    // Der Name wird nicht in der Oberfläche erfunden und nicht aus einer Liste im Plugin nachgeschlagen:
+    // er ist das, was die Quelle über das Konto sagt, das die Zahlen geliefert hat. null heißt „diese
+    // Quelle nennt keinen Tarif" — dann steht dort auch keiner.
+    string? Plan = null);
 
 /// <summary>
 /// F-M730: der DRITTE, schmale Vertrag — die Selbstauskunft einer Quelle. Betreiber-Entscheidung
@@ -288,6 +294,15 @@ public interface ISourceStatus
 {
     /// <summary>Gets der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
     string Key { get; }
+
+    /// <summary>
+    /// Gets der Name, unter dem die Quelle in der Oberfläche steht (`OpenSubtitles.com`,
+    /// `tvst (tvsubtitles.net)`). F-M811: die Balken je Quelle brauchen ihn, und er gehört zur
+    /// Selbstauskunft — die Oberfläche soll ihn nicht aus einer zweiten Liste nachschlagen müssen,
+    /// die dann anders heißt als die Kachel daneben.
+    /// </summary>
+    string Name { get; }
+
 
     /// <summary>
     /// Wie die Quelle dasteht: ihre Lichter und, wenn sie ein Konto führt, ihr Kontingent.

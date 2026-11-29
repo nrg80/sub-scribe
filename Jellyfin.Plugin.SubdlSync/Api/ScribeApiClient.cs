@@ -508,7 +508,26 @@ public sealed class ScribeApiClient
     /// <returns>The client, owned by the caller.</returns>
     public static HttpClient NewHttpClient(TimeSpan? timeout = null)
     {
-        var client = new HttpClient();
+        // F-M812 (Betreiber-Anweisung 29.11.2026: „Das api rate limit auf die api calls, das andere
+        // limit auf upload/download" und „wie die anderen auch"): Die Drosselung gehört an den
+        // API-Aufruf, nicht an den Abruf — und sie gehört in DIESE eine Stelle.
+        //
+        // Gemessen war das Gegenteil: die Kette aus der Registrierung (SubDL, TMDb) trug
+        // `PacingHandler`, alle hier gebauten Ketten nicht — also tvsubtitles, moviesubtitles UND die
+        // vierte Quelle. Deren Aufrufe liefen ungebremst; ein Lauf zeigte 4 Anfragen in 1–2 Sekunden,
+        // während die dokumentierte Obergrenze bei 40 Anfragen je 10 Sekunden liegt (≈4/s). Der
+        // Kommentar an `PacingHandler` behauptete „jede HTTP-Kette des Plugins" — wahr war es nur für
+        // die eine Kette. Deshalb sitzt die Pause jetzt hier: wer einen Client baut, bekommt sie mit,
+        // und eine fünfte Quelle erbt sie, ohne davon zu wissen.
+        //
+        // Die Pause ist `MinCallPauseSec` (Vorgabe 0,5 s) und zieht NACH jeder externen Antwort. Das
+        // Tageskontingent bleibt davon unberührt: es hängt an Abruf und Abgabe (`WaitOutDailyLimitAsync`
+        // bzw. dem Kontingent der Quelle), nicht am Takt der Anfragen.
+        // Der innere Handler bleibt der, den `new HttpClient()` genommen hätte: nur die Pause kommt
+        // hinzu, sonst aendert sich nichts (Kekse, Umleitung, Kompression, Zeitgrenze). Das ist die
+        // Betreiber-Auflage vom 29.11.2026: „Nix kaputtmachen bitte". Die drei Altclients lesen und
+        // setzen ihre Kekse ohnehin selbst ueber Koepfe (F-M678), sie haengen nicht am Handler.
+        var client = new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()));
         if (timeout.HasValue)
         {
             client.Timeout = timeout.Value;
@@ -2617,6 +2636,31 @@ public sealed class SubtitleCandidate
 
     /// <summary>Gets or sets the download path (dl.subdl.com prefix needed).</summary>
     public string Url { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the opaque handle the source's own search handed out for this candidate — the ONLY
+    /// value its fetch may be given (F-M808).
+    /// <para>
+    /// It exists because <see cref="Url"/> is not it: <c>Url</c> is the legacy download address (SubDL's
+    /// <c>dl.subdl.com</c> path, the entry id of an engine that had nothing better to put there), and a
+    /// fetch addressed with that value reaches a different file instead of the one the search named —
+    /// measured on OpenSubtitles.com, where the entry id used as a download id delivered “Sanford and Son
+    /// S04E22” (647 cues, Croatian) for a German “Beauty and the Beast” request. Empty for candidates from
+    /// the legacy clients, which keep their own address forms.
+    /// </para>
+    /// </summary>
+    public string Handle { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets die Bildrate, auf die beim Abruf umgerechnet werden soll, und die Rate, in der der
+    /// Untertitel vorliegt (F-M809). Beide 0 = keine Umrechnung; eine Quelle ohne die Fähigkeit liest
+    /// die Felder nicht.
+    /// </summary>
+    public double ConvertFromFps { get; set; }
+
+    /// <summary>Gets or sets die Ziel-Bildrate der Umrechnung (die der Videodatei).</summary>
+    public double ConvertToFps { get; set; }
+
 
     /// <summary>Gets or sets the season (0 when absent).</summary>
     public int Season { get; set; }

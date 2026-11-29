@@ -1,0 +1,201 @@
+# opensubtitles.com — the documented-API source
+
+opensubtitles.com carries film and series subtitles in 105 languages and is the only one of the four sources
+whose whole interface is written down: a REST API with an OpenAPI file, a documented parameter list per
+route and a documented download allowance. It answers on `api.opensubtitles.com` and it is the source that
+brings identifiers we can trust — an IMDb id, a TMDb id or a file hash reaches the entry directly instead of
+guessing at a release name.
+
+This paper describes what the site does and where the limits are. The rules themselves stand in
+`SPECIFICATION.md`, the vocabulary in `TERMS.md`, the boundary in `CONTRACTS.md`. Everything marked
+*measured* was observed against the live API on 29.11.2026 with a real account; everything marked
+*documented* stands in the vendor's own reference (see [References](#references)); the two are named apart
+because a documented parameter and a measured answer are different claims.
+
+## What it is
+
+A REST service, `https://api.opensubtitles.com/api/v1`, with a second host for VIP accounts
+(`https://vip-api.opensubtitles.com/api/v1`). Two authentications are used together: a static consumer key
+per application in the header `Api-Key`, and a user session as a JWT in `Authorization: Bearer …`. A
+`User-Agent` of the form `<app> v<version>` is required on every request.
+
+The consumer key belongs to the application and not to an account — a new account therefore does not need a
+new key, and one key can log several accounts in. The JWT is valid for 24 hours; the client caches it per
+account, because about thirteen requests within a few seconds are answered with `429` — on `/login` as well,
+which makes a re-login per call self-defeating (*measured*).
+
+## Which media reach it
+
+Films and series both, and both are found by identifier before anything else is tried:
+
+- a film by `imdb_id`, `tmdb_id`, `moviehash` or `query` (*measured*: 7 / 4 / 1 / 9 candidates for the four
+  paths on one film),
+- an episode by the **episode's own** IMDb id, or by the series' id together with `season_number` and
+  `episode_number` (*documented* parameters, *measured* to answer). The series id alone returns nothing
+  (`total_count: 0`), and that is the one trap worth knowing: a zero on the series id is not evidence that
+  the episode has no subtitle.
+
+The two episode paths do not return the same set — the episode id answered 5 entries where the series path
+answered 6, the union 11 (*measured*) — so both are asked and the answers are merged.
+
+## The path (download)
+
+Search, then download, then the link.
+
+Search answers `data[]`, one entry per subtitle, each with `attributes.language`, `release`,
+`hearing_impaired`, `fps`, `download_count`, `uploader`, `files[]` and `feature_details`. **Two identifier
+spaces live in one entry and they are not interchangeable:** `data[].id` is the record id of the subtitle,
+`data[].attributes.files[0].file_id` is the download id. `POST /download` wants the second one. Handing it
+the first does not fail — it answers `200` with a valid SRT, takes one download from the allowance and
+delivers a *different* subtitle from the other number space (*measured*: a German `Beauty and the Beast`
+request delivered `Sanford and Son`, then `Street Fighter`, then `Duck Soup`). The engine reads `file_id`
+from `files[0]` and nothing else, and an id that resolves to nothing is answered with `406 Invalid file_id`
+rather than a substitute.
+
+The download itself is `POST /download` with `{"file_id": …, "sub_format": "srt"}`, answering `link`,
+`file_name`, `remaining` and `reset_time_utc`. The `link` is fetched **with** the same `User-Agent`: without
+it the CDN answers `403` (*measured*). Documented extras that are still unused: `timeshift` in seconds and
+`file_name` for the delivered name.
+
+### The frame rate is converted on the server (F-M809)
+
+`in_fps`/`out_fps` are part of the download body, and this source is the only one of the four that can do
+the conversion: subdl.com, tvsubtitles.net and moviesubtitles.org deliver what they have. Before this
+capability existed, the run's frame-rate pre-check threw such a candidate away — *measured* in one run:
+`Die.Schoene.und.das.Biest.1991.German.Theatrical.Cut` and `…Extended.DVDRip` were rejected with
+`25 vs 23.976024627685547 (>±1%)`, two German candidates lost to a mismatch the API could have fixed.
+
+Measured on the real file (`file_id 578173`, authored at 25 fps, target 23.976 fps, 1103 cues in both
+cases): the unconverted download runs `00:01:16,160 → 01:21:05,869`, the same file with
+`in_fps=25, out_fps=23.976` runs `00:01:19,413 → 01:24:33,687` — a factor of exactly
+`25 / 23.976 = 1,04271`, so the subtitles are stretched onto the slower video. The capability is
+`SourceCapabilities.CanConvertFramerate`; the pre-check asks it instead of naming a source, marks the
+candidate, and the two values travel in `SourceFetchRequest.InFps/OutFps` to the download body. A source
+that does not read them is unaffected, and where the capability is absent the old reject stands.
+
+Documented search filters that decide whether an entry is acceptable at all:
+`hearing_impaired` (`include|exclude|only`), `foreign_parts_only`, `machine_translated` (**default
+`exclude`**), `ai_translated` (**default `include`**), `trusted_sources`, `moviehash_match`, `order_by`,
+`page`, `type` (`movie|episode|all`). The `ai_translated` default is the one to watch: the plugin's own
+`allowAiTranslatedSubs` switch exists for subdl.com, and a source that silently includes machine-translated
+entries would fill the library with what the operator switched off elsewhere.
+
+### The handle, not the address (F-M808)
+
+The two identifier spaces are not only an API matter — the *run* has to keep them apart too. A candidate
+carries a `handle` (the value its own source's search handed out) and an `address` (`Url`: where the entry
+lies at the source). Only the handle may be given to a fetch. This source used to put its record id into the
+address field, and the download path used the address as the fetch handle: the record id went out as a
+`file_id`, the API answered `200` with a valid file and the run measured `647` cues and the language verdict
+`HRV` for a German `Beauty and the Beast` request (*measured*: the delivered file was `Sanford and Son
+S04E22`, Croatian). The same candidate fetched by its handle delivers `1861` cues of German (*measured*).
+The candidate therefore carries `Handle` separately, every fetch site prefers it and falls back to the address
+only for the legacy clients, and an `Address` that could be mistaken for an id is now the entry's page
+(`https://www.opensubtitles.com/en/subtitles/<record id>`) so that a wrong value fails loudly with `406`
+instead of delivering another film. The check block `(q)` in `scripts/tests/sources` holds the shape.
+
+## The path (upload)
+
+`POST /subtitles/upload` is a beta route: the vendor's OpenAPI file does not carry it at all (*documented*
+by absence), while the house's own Python uploader has used it since the `.com` accounts existed.
+
+**Measured, and it corrects an earlier verdict.** An entry uploaded on 16.08.2026 17:02 was found again on
+29.11.2026 through two different searches: by `moviehash=7e8023bb6254954d` (the hash that upload sent) and
+under the episode it belongs to (`parent_imdb_id=7772588`, `season_number=1`, `episode_number=5`,
+`languages=hi`) — entry `11822640`, file `12731085`, release `For.All.Mankind.S01E05.Into.the.Abyss.1080p.WEB-DL.6CH.x265.HEVC-PSA.mkv`,
+`feature_details.feature_id 1048273` (type `Episode`, parent `For All Mankind`). So the route stores, links the
+entry to its film or episode, and the entry is reachable — the earlier reading of "stores nothing anyone can
+find, `feature_id: null`" came from a test whose form was evidently missing the linking fields.
+
+What it does **not** do is attribute the upload: `uploader` is `Anonymous` with `uploader_id: null`, which is
+why the documented own-listing (`GET /subtitles?uploader_id=<numeric id>`) answers zero for both house
+accounts — measured, while the same query for a foreign uploader `1396899` answers 227 entries. No credit,
+no rank, no listing under the account, and nothing to read back later. The form itself follows the house
+uploader: `sublanguageid` in three letters, `subcontent` as Base64 of the **gzipped** raw SRT, `subhash` as
+the MD5 of the **raw** SRT, plus `moviehash`, `moviebytesize`, `moviefilename`, `subfilename`,
+`hearing_impaired`, `foreign_parts_only`, `imdb_id` and `high_definition`. `409` means "already in database"
+and is an answer, not a failure.
+
+Because nothing comes back — no credit, no submission id to follow, no listing under the account — the source
+declares the upload capability while expecting nothing from it (F-M810). Anything that reads a credit must not
+read it from here.
+
+## Languages
+
+`GET /infos/languages` returns 105 codes (*measured*), each with a two-letter code and a name. Our own store
+speaks ISO 639-2 (`ger`, `eng`), the API speaks ISO 639-1 (`de`, `en`) in searches, and the upload wants the
+bibliographic three-letter form again (`ger`, `eng`). Portuguese is the one language the site splits into
+`pt-pt` and `pt-br`, and the two are kept apart.
+
+## The four jobs
+
+| Job | Question | Answer of this source |
+| --- | --- | --- |
+| search | which subtitles do you have for this title? | candidates with a handle, a language, a release name, HI flag, fps, download count |
+| fetch | give me this subtitle | bytes as SRT, the site's file name, the file id as identifier, a content hash |
+| send | take this subtitle | accepted, rejected, busy or failed — into a route that credits nothing |
+| report | this entry is broken | not offered: no report or rating route exists in the API (*measured* `404`, *documented* by absence) |
+
+Packs are not offered either: the API has no container form, so the source neither offers nor takes a season
+pack, and the contract's pack question is answered "no" rather than "later". Titles are found by identifier
+only, so the source never creates one.
+
+## What it costs
+
+Twenty downloads per day for a signed-up account, one thousand for a VIP account, resetting at 00:00 UTC
+(`reset_time_utc` in every download answer). Without a login the consumer key alone may download five files
+per IP in 24 hours — that is the number a freshly installed plugin works with before an operator enters an
+account, not an allowance to build a run on (*documented*).
+
+Searching is free of charge and unlimited; the throttling above is a rate limit, not an allowance. The two
+must not be confused, and the code keeps them apart in two different places (F-M812): the **rate limit** hangs
+on the API call itself (`ExternalApiPacer` — a pause after every external answer, `MinCallPauseSec`, default
+0,5 s, drawn by `PacingHandler` inside every HTTP chain), while the **allowance** hangs on the fetch and the
+send (the daily counter, `WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A run that is out of
+downloads stops fetching; it does not stop asking. Uploading costs nothing because it achieves nothing.
+
+## What is documented, what is measured, what is not proven
+
+- **Documented and relied on:** the two authentications, `/subtitles` and its parameters (including
+  `parent_imdb_id`, `parent_tmdb_id`, `season_number`, `episode_number`, `year`), `/download` and its body,
+  `/infos/languages`, `/infos/user`, the download allowance and its reset.
+- **Measured and relied on:** the `file_id`/`id` trap, the handle-does-not-equal-address trap (F-M808:
+  record id as fetch handle → `Sanford and Son`, 647 cues, Croatian instead of 1861 cues of German), the
+  `403` without `User-Agent` on the link, the episode-id union, `429` under bursts, the invisible upload
+  route, the missing report route.
+- **Not proven:** whether the upload route ever credits anything in a future version; whether the API
+  accepts the terminological `deu` where we send bibliographic `ger`; whether `timeshift` and `in_fps`/
+  `out_fps` produce the quality the fit in `AUTOSYNC.md` measures.
+
+## The boundary
+
+The source sits behind the job contract like every other source and never sees the store, the pipeline or
+another source's identifiers. The two values only it needs — the file hash and the file size for the upload
+form — travel inside the send job as optional fields; a source that does not read them is unaffected by
+their presence.
+
+## The checks
+
+`scripts/tests/sources` asks the registry for its keys and for the card this source declares; the live paths
+(identifier search, episode union, download, `406` on a broken id, allowance) were walked against the real
+API and are recorded with their numbers in `scripts/tests/sources` and in the run notes.
+
+## References
+
+Vendor documentation, read 29.11.2026:
+
+- Documentation home: <https://opensubtitles.stoplight.io/>
+- Getting started, authentication and the download allowance:
+  <https://opensubtitles.stoplight.io/docs/opensubtitles-api/e3750fd63a100-getting-started>
+- The API reference (one page per route): <https://opensubtitles.stoplight.io/docs/opensubtitles-api/b1eb44d4c8502-open-subtitles-api>
+- **The OpenAPI file itself** — the authoritative list of routes and parameters:
+  <https://stoplight.io/api/v1/projects/opensubtitles/opensubtitles-api/nodes/open_api.json>
+- Movie-hash source codes: <https://opensubtitles.stoplight.io/docs/opensubtitles-api/xpbw6cpowt72j-hash-source-codes>
+- Error codes: <https://opensubtitles.stoplight.io/docs/opensubtitles-api/12f131ce12132-error-codes>
+- API subscription prices: <https://opensubtitles.stoplight.io/docs/opensubtitles-api/fcgiyz3p7sqn9-api-subscription-prices>
+- Terms of use for integrators: <https://opensubtitles.stoplight.io/docs/opensubtitles-api/f43c0749230b3-terms-of-use-for-integrators>
+- Changelog: <https://opensubtitles.stoplight.io/docs/opensubtitles-api/51ea4c484e6e5-changelog>
+- Consumer keys (profile): <https://www.opensubtitles.com/consumers>
+
+For the neighbouring source, its own reference is the place to look: `SUBDL.md` cites both
+<https://subdl.com/api-doc> (v1) and <https://subdl.com/developers> (v2).

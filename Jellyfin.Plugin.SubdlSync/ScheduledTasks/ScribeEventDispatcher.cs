@@ -746,7 +746,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         // `config.DownloadEnabled` is consulted, so a spent allowance behaves like the download
         // switch being off: no queue entries AND no run.
         _downloadAllowanceHeld = null;
-        if (dir != CycleDirection.UploadOnly && configForCycle.IsDownloadEnabled(SubtitleProvider.Subdl))
+        if (dir != CycleDirection.UploadOnly && Sources.SourceRegistry.MainSearchDownloadOn(configForCycle))
         {
             _downloadAllowanceHeld = await ReadDownloadAllowanceAsync(configForCycle).ConfigureAwait(false);
             if (_downloadAllowanceHeld != null)
@@ -888,12 +888,13 @@ public sealed class ScribeEventDispatcher : IDisposable
         //   - SubDL download switched off      → the counters say nothing about this cycle, no call at all
         //   - SubDL on but spent, tvst usable  → SubDL sits this cycle out, the other source runs
         //   - SubDL the only source            → the hold stands, exactly as before (F-M331)
-        if (!config.IsDownloadEnabled(Configuration.SubtitleProvider.Subdl))
+        if (!Sources.SourceRegistry.MainSearchDownloadOn(config))
         {
             return null;
         }
 
-        var secondSourceCanRun = config.IsDownloadEnabled(Configuration.SubtitleProvider.TvSubtitles);
+        // F-M769: die zweite Quelle ist die Serien-Adresse der Familie — gewählt über ihre Fähigkeiten.
+        var secondSourceCanRun = Sources.SourceRegistry.FamilySeriesDownloadOn(config);
 
         var (api, http) = PluginServiceRegistrator.BuildApiClient(config);
         try

@@ -1,11 +1,13 @@
-# Endpoints — two sources, one path
+# Endpoints — four sources, one path
 
-Four endpoints carry one per source and direction, and the rest of the plugin stays as it is; this paper applies to the endpoints of the client. The checklist and its pitfalls stand normatively in §21 of `SPECIFICATION.md`, the boundary in `CONTRACTS.md`.
+Eight endpoints carry one per source and direction, and the rest of the plugin stays as it is; this paper applies to the endpoints of the client. The checklist and its pitfalls stand normatively in §21 of `SPECIFICATION.md`, the boundary in `CONTRACTS.md`.
 
-| Direction | SubDL | tvsubtitles.net |
-|---|---|---|
-| Download | `ScribeDownloadEndpoint` — **wired** | `TvSubtitlesDownloadEndpoint` — in place, **not wired** |
-| Upload | `ScribeUploadEndpoint` — **wired** | `TvSubtitlesUploadEndpoint` — in place, **not wired** |
+| Direction | SubDL | tvsubtitles.net | moviesubtitles.org | opensubtitles.com |
+|---|---|---|---|---|
+| Download | `ScribeDownloadEndpoint` — **wired** | `TvSubtitlesDownloadEndpoint` — in place, **wired** | `MovieSubtitlesEndpoints` — **wired** | `OsEndpoints` — **wired** while the engine is in the registry |
+| Upload | `ScribeUploadEndpoint` — **wired** | `TvSubtitlesUploadEndpoint` — in place, **wired** | `MovieSubtitlesEndpoints` — **wired** | `OsEndpoints` — **wired**; the upload itself is the beta route, see `OPENSUBTITLES.md` |
+
+`Wired` is the one answer to "does this source take part in the run". It is no longer a constant per class: the fourth source answers `_engine is not null`, because being in the registry is what makes it reachable.
 
 `DownloadPipeline`, `UploadPipeline`, the plugin database, QA gates, the scheduler and the GUI layout are untouched. The SubDL endpoint is a thin translation around exactly the calls the pipeline made itself before, and the seam claims no wiring that does not exist — see `Wired`.
 
@@ -39,7 +41,7 @@ catalog.EnabledDownloads(config) // switch ON and Wired
 catalog.Refused(config, SubtitleDirection.Download) // what does not run, with reason
 ```
 
-`Enabled…` requires both, the switch and `Wired`, which is why tvsubtitles.net stays out even with the switch on as long as the run does not call it. `Refused` delivers the sentence the configuration page shows under the switch — one statement, not three. An endpoint on `Wired = false` reads: `tvsubtitles.net — endpoints are in place (fetch and upload), but not yet wired into the run: the switch has no effect yet.`
+`Enabled…` requires both, the switch and `Wired`; every source of the four answers `Wired` true today, so what keeps one out of a run is its switch, not its endpoint. `Refused` delivers the sentence the configuration page shows under the switch — one statement, not three. An endpoint on `Wired = false` reads: `tvsubtitles.net — endpoints are in place (fetch and upload), but not yet wired into the run: the switch has no effect yet.`
 
 ## ScribeDownloadEndpoint
 

@@ -230,40 +230,54 @@ public sealed class SubdlEngine : ISourceEngine
         // nenne eine leere Adresse. Eine Meldung über ein Feld, das es nicht gibt, ist keine Warnung,
         // sondern Rauschen (so auf prod gesehen, 22.11.2026).
 
-        Capabilities = new SourceCapabilities
+        Capabilities = Seat with
         {
-            Key = SourceKey,
-            DisplayName = "SubDL.com",
-            TabName = "SubDL",   // F-M746: Beschriftung des Reiters
-            CanUpload = true,
-            // F-M762: SubDL haengt an jeden Upload einen Nachlauf — erst der holt die endgueltige
-            // Eintrags-Nummer zur Griff-Nummer. Deshalb mahnt ein Lauf MIT SubDL den Termin an.
-            CanPostprocess = true,
-            // F-M696: SubDL fuehrt Serien UND Filme.
-            ServesSeries = true,
-            ServesMovies = true,
-
             // F-M693: Meldung und Staffelpack sind Schalter DIESER Quelle. Die Datei antwortet zuerst,
             // der Alt-Wert (bzw. der Slot des Laufs) nur, solange sie nichts sagt.
-            CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? true,
-            CanHearingImpaired = true,
-            CanOfferSeasonPacks = true,
+            CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? Seat.CanReport,
             CanSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
-            CanCreateTitle = false,
-            CanQuota = true,
-            SearchesByImdb = true,
-            SearchesByTmdb = true,
-            SearchesByName = false,
-            SearchesByHash = false,
-
-            // F-M72/F-M649: die Seite nennt ihre Grenze selbst — 500 Untertitel je Stunde. Einen
-            // Mindestabstand nennt sie nicht; den hält der Takt des Laufs (GlobalRateLimiter).
-            Pace = new SourcePace(UploadsPerHour: 500, MinCallPauseSeconds: 0),
-
-            // F-M10/F-M557: die Sprachbrücke dieser Quelle steht in LanguageMapper, nicht hier.
-            Language = SourceLanguages.Voice(SourceKey),
         };
     }
+
+    /// <summary>
+    /// F-M768: was SubDL IST — der Sitz in der Frage-Reihenfolge und alles, was nicht vom Lauf abhängt.
+    /// Die Registry führt diese Zeile (eine je Quelle); die Instanz übernimmt sie unverändert.
+    /// </summary>
+    public static SourceCapabilities Seat { get; } = new SourceCapabilities
+    {
+        Key = SourceKey,
+        DisplayName = "SubDL.com",
+        TabName = "SubDL",   // F-M746: Beschriftung des Reiters
+
+        // F-M769: SubDL fuehrt die Hauptsuche (Id-Pruefung, Backfill, HI-Pool, Quota) und holt ihre
+        // Bytes als ganzes Archiv. Beides waren Namensvergleiche im Ablauf.
+        IsMainSearch = true,
+        OwnsArchiveFetch = true,
+
+        CanUpload = true,
+        // F-M762: SubDL haengt an jeden Upload einen Nachlauf — erst der holt die endgueltige
+        // Eintrags-Nummer zur Griff-Nummer. Deshalb mahnt ein Lauf MIT SubDL den Termin an.
+        CanPostprocess = true,
+        // F-M696: SubDL fuehrt Serien UND Filme.
+        ServesSeries = true,
+        ServesMovies = true,
+        CanReport = true,
+        CanHearingImpaired = true,
+        CanOfferSeasonPacks = true,
+        CanCreateTitle = false,
+        CanQuota = true,
+        SearchesByImdb = true,
+        SearchesByTmdb = true,
+        SearchesByName = false,
+        SearchesByHash = false,
+
+        // F-M72/F-M649: die Seite nennt ihre Grenze selbst — 500 Untertitel je Stunde. Einen
+        // Mindestabstand nennt sie nicht; den hält der Takt des Laufs (GlobalRateLimiter).
+        Pace = new SourcePace(UploadsPerHour: 500, MinCallPauseSeconds: 0),
+
+        // F-M10/F-M557: die Sprachbrücke dieser Quelle steht in LanguageMapper, nicht hier.
+        Language = SourceLanguages.Voice(SourceKey),
+    };
 
     /// <inheritdoc />
     public SourceCapabilities Capabilities { get; }

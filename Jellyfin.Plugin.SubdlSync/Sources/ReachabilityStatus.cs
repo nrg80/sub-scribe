@@ -57,6 +57,9 @@ public sealed class ReachabilityStatus : ISourceStatus
     public string Key { get; }
 
     /// <inheritdoc />
+    public string Name => _label;
+
+    /// <inheritdoc />
     public Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
         => Task.FromResult(new SourceQuotaAnswer(
             SourceQuotaState.Unreadable,

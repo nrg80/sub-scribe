@@ -124,40 +124,74 @@ public sealed class TvstEngine : ISourceEngine
 
         // F-M692: kein Adressvergleich mehr — die Adresse ist kein Feld.
 
-        Capabilities = new SourceCapabilities
+        Capabilities = Seat with
         {
-            Key = SourceKey,
-            DisplayName = "tvsubtitles.net",
-            TabName = "tvst",   // F-M746: Beschriftung des Reiters
-            ShortName = "tvst",   // F-M731: der Kurzname der Zeile je Paar (F-M648)
-            CanUpload = true,
-            // F-M696: tvsubtitles.net fuehrt ausschliesslich Serien.
-            ServesSeries = true,
-            ServesMovies = false,
-
             // F-M693: Meldung und Staffelpack sind Schalter DIESER Quelle — die Datei antwortet zuerst.
-            CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? true,
-            CanHearingImpaired = true,
-            CanOfferSeasonPacks = true,
+            CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? Seat.CanReport,
             CanSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
 
-            // F-M687: der Staffel-Slot dieser Seite nimmt EIN Archiv — die Behälterform ist eine
-            // Eigenschaft der Quelle, keine Frage an ihren Namen.
-            TakesPrebuiltPack = true,
-            CanCreateTitle = true,
-            SearchesByImdb = false,
-            SearchesByTmdb = false,
-            SearchesByName = true,
-            SearchesByHash = false,
-
-            // Die Seite nennt keine Zahl; den Takt hält der Lauf. Eine erfundene Grenze wäre eine
-            // Behauptung über die Quelle, die niemand gemessen hat.
-            Pace = new SourcePace(),
-
-            // F-M502: die Brücke von ISO auf die Kürzel der Seite steht im Client — hier wird sie nur
-            // durchgereicht, damit es keine zweite Tabelle gibt.
-            Language = SourceLanguages.Voice(SourceKey),
+            // F-M769: die eigene Selbstauskunft — Status, verworfene Einträge, Behälterfehler und die
+            // selbst aufgelöste Seriennummer. Der Ablauf fragt sie, statt den tvst-Client zu kennen.
+            Diagnostics = new TvstDiagnostics(_client),
         };
+    }
+
+    /// <summary>
+    /// F-M768: was tvsubtitles.net IST. Der SITZ ist <c>tvst</c>, gemeinsam mit der Film-Adresse —
+    /// die Medienart entscheidet, welche der beiden ihn einnimmt (F-M768/F-M509).
+    /// </summary>
+    public static SourceCapabilities Seat { get; } = new SourceCapabilities
+    {
+        Key = SourceKey,
+        DisplayName = "tvsubtitles.net",
+        TabName = "tvst",   // F-M746: Beschriftung des Reiters
+        ShortName = "tvst",   // F-M731: der Kurzname der Zeile je Paar (F-M648)
+        Family = "tvst",    // F-M768: ein Sitz, zwei Adressen
+        CanUpload = true,
+        // F-M696: tvsubtitles.net fuehrt ausschliesslich Serien.
+        ServesSeries = true,
+        ServesMovies = false,
+        CanReport = true,
+        CanHearingImpaired = true,
+        CanOfferSeasonPacks = true,
+
+        // F-M687: der Staffel-Slot dieser Seite nimmt EIN Archiv — die Behälterform ist eine
+        // Eigenschaft der Quelle, keine Frage an ihren Namen.
+        TakesPrebuiltPack = true,
+        CanCreateTitle = true,
+        SearchesByImdb = false,
+        SearchesByTmdb = false,
+        SearchesByName = true,
+        SearchesByHash = false,
+
+        // Die Seite nennt keine Zahl; den Takt hält der Lauf. Eine erfundene Grenze wäre eine
+        // Behauptung über die Quelle, die niemand gemessen hat.
+        Pace = new SourcePace(),
+
+        // F-M502: die Brücke von ISO auf die Kürzel der Seite steht im Client — hier wird sie nur
+        // durchgereicht, damit es keine zweite Tabelle gibt.
+        Language = SourceLanguages.Voice(SourceKey),
+    };
+
+    /// <summary>
+    /// F-M769: die Selbstauskunft dieser Quelle — sie liest den Client, den sie ohnehin hält. Der
+    /// Ablauf sieht nur die Schnittstelle.
+    /// </summary>
+    private sealed class TvstDiagnostics : ISourceDiagnostics
+    {
+        private readonly TvSubtitlesClient _client;
+
+        public TvstDiagnostics(TvSubtitlesClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => _client.LastRejectedByFormat;
+
+        public string? ContainerError => _client.LastSeasonPackError;
+
+        public string? ResolvedMediaNumber => _client.LastResolvedShowId?.ToString(CultureInfo.InvariantCulture);
+
+        public string MediaNumberField => "tvst";
     }
 
     /// <inheritdoc />

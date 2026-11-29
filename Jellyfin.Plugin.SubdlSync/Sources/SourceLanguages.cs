@@ -30,6 +30,8 @@ public static class SourceLanguages
             Tvst.TvstLanguages.ToSite, Tvst.TvstLanguages.FromSite, Tvst.TvstLanguages.Supported),
         Msub.MsubEngine.SourceKey => new SourceLanguageVoice(
             Msub.MsubLanguages.ToSite, Msub.MsubLanguages.FromSite, Msub.MsubLanguages.Supported),
+        Os.OsEngine.SourceKey => new SourceLanguageVoice(
+            Os.OsLanguages.ToSite, Os.OsLanguages.FromSite, Os.OsLanguages.Supported),
         Subdl.SubdlEngine.SourceKey => new SourceLanguageVoice(
             Subdl.SubdlLanguages.ToSite, Subdl.SubdlLanguages.FromSite, Subdl.SubdlLanguages.Supported),
         _ => null,

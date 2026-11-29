@@ -12,12 +12,20 @@ are typed two-letter in the settings page and translated to the one internal for
 
 The run collects the candidate files, asks each switched-on site, picks one candidate, writes the file
 and books the result. A file whose pairs are all settled is skipped with one line, and when nothing is
-open any more the entry ends.
+open any more the entry ends. A candidate is fetched by the **handle its own site handed out** in the
+search, never by the address it lies under (F-M808): the two are different values, and a fetch addressed
+with the address of OpenSubtitles.com's record delivered another film (647 cues, Croatian, for a German
+request whose correct fetch has 1861 cues).
 
 ## Checks before the fetch
 
 The language has to be carried by the site; the pair must not be settled already; a stored refusal
 counts; and a site that answered with a quota error is not asked again in that run.
+
+A candidate whose stated frame rate misses the file's by more than the tolerance is normally dropped
+before any request. Where the site can convert, it is not dropped but marked: the two rates travel with
+the fetch and the site delivers the subtitle already stretched onto the file's rate (F-M809, measured on
+OpenSubtitles.com at a factor of exactly 25/23.976).
 
 ## Checks after the fetch
 
@@ -43,9 +51,10 @@ never uploads what it downloaded.
 ## What the log says
 
 `SKIP {File} — nothing open`, `{File} [{Lang}] — not available`,
-`{File} [{Lang}] — download reject {Release}: {Reason}`, `{File} [{Lang}] — QA reject {Release}: {Reason}`.
+`{File} [{Lang}] — download reject {Release}: {Reason}`, `{File} [{Lang}] — QA reject {Release}: {Reason}`,
+and the two frame-rate lines `FPS reject` (dropped) and `FPS convert` (fetched, converted by the site).
 
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M15, F-M16, F-M43, F-M44, F-M282, F-M316, F-M375,
-F-M476, F-M504 and F-M790. Guarded by `endpoints`, `sources` and `statefile`.
+F-M476, F-M504, F-M790, F-M808 and F-M809. Guarded by `endpoints`, `sources` and `statefile`.

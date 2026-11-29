@@ -103,33 +103,66 @@ public sealed class MsubEngine : ISourceEngine
         // F-M692: kein Adressvergleich mehr — die Adresse ist kein Feld. `Settings.Url` läse sonst den
         // Vorgabewert eines nicht erklärten Feldes ("") und meldete bei jedem Aufruf eine leere Adresse.
 
-        Capabilities = new SourceCapabilities
+        Capabilities = Seat with
         {
-            Key = SourceKey,
-            DisplayName = "moviesubtitles.org",
-            TabName = "mst",   // F-M746: Beschriftung des Reiters
-
-            // F-M712: Upload ist eine Fähigkeit DIESER Quelle. Der Betreiber hat sie eingefordert
-            // („Wir haben schon auf mst hochgeladen"); die Sperre ist nicht die Fähigkeit, sondern der
-            // Schalter in der eigenen Datei — seine Vorgabe ist AUS (F-M508: „Bevor wir falsche Sprachen
-            // hochladen, laden wir nix hoch.").
-            CanUpload = true,
-            // F-M696: moviesubtitles.org fuehrt ausschliesslich Filme.
-            ServesSeries = false,
-            ServesMovies = true,
-            CanReport = false,
-            CanHearingImpaired = false,
-            CanOfferSeasonPacks = false,
-            CanSeasonPacks = false,
-            CanCreateTitle = true,
-            SearchesByImdb = false,
-            SearchesByTmdb = false,
-            SearchesByName = true,
-            SearchesByHash = false,
-            Pace = new SourcePace(),
-            Language = SourceLanguages.Voice(SourceKey),
+            // F-M769: die Selbstauskunft dieser Quelle — der Ablauf liest den Status ihres Weges,
+            // ohne den Film-Client zu kennen.
+            Diagnostics = new MsubDiagnostics(_client),
         };
     }
+
+    /// <summary>F-M769: die Selbstauskunft der Film-Adresse — sie liest nur den Status ihres Weges.</summary>
+    private sealed class MsubDiagnostics : ISourceDiagnostics
+    {
+        private readonly MovieSubtitlesClient _client;
+
+        public MsubDiagnostics(MovieSubtitlesClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => 0;
+
+        public string? ContainerError => null;
+
+        public string? ResolvedMediaNumber => null;
+
+        public string MediaNumberField => string.Empty;
+    }
+
+    /// <summary>
+    /// F-M768: was moviesubtitles.org IST. Der SITZ ist <c>tvst</c> — gemeinsam mit der Serien-Adresse,
+    /// und die Medienart entscheidet, welche von beiden ihn einnimmt.
+    /// F-M769: <see cref="SourceCapabilities.NeedsFilmRecord"/> ist ihre Eigenheit: sie sucht über Titel
+    /// und Jahr eines TMDb-Films und braucht vorher die Nummer, unter der die Seite den Film führt.
+    /// </summary>
+    public static SourceCapabilities Seat { get; } = new SourceCapabilities
+    {
+        Key = SourceKey,
+        DisplayName = "moviesubtitles.org",
+        TabName = "mst",   // F-M746: Beschriftung des Reiters
+        Family = "tvst",   // F-M768: ein Sitz, zwei Adressen
+
+        // F-M712: Upload ist eine Fähigkeit DIESER Quelle. Der Betreiber hat sie eingefordert
+        // („Wir haben schon auf mst hochgeladen"); die Sperre ist nicht die Fähigkeit, sondern der
+        // Schalter in der eigenen Datei — seine Vorgabe ist AUS (F-M508: „Bevor wir falsche Sprachen
+        // hochladen, laden wir nix hoch.").
+        CanUpload = true,
+        // F-M696: moviesubtitles.org fuehrt ausschliesslich Filme.
+        ServesSeries = false,
+        ServesMovies = true,
+        CanReport = false,
+        CanHearingImpaired = false,
+        CanOfferSeasonPacks = false,
+        CanSeasonPacks = false,
+        CanCreateTitle = true,
+        NeedsFilmRecord = true,   // F-M769: Titel/Jahr aus TMDb + Filmnummer aus dem Bestand
+        SearchesByImdb = false,
+        SearchesByTmdb = false,
+        SearchesByName = true,
+        SearchesByHash = false,
+        Pace = new SourcePace(),
+        Language = SourceLanguages.Voice(SourceKey),
+    };
 
     /// <inheritdoc />
     public SourceCapabilities Capabilities { get; }

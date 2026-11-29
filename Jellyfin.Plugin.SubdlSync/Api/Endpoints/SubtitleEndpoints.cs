@@ -359,6 +359,15 @@ public sealed class SubtitleEndpointCatalog
     /// </summary>
     /// <param name="provider">The source asked about.</param>
     /// <returns>True when this build has an upload endpoint for it.</returns>
+    /// <remarks>
+    /// F-M769: die Antwort ist die Fähigkeit der Quelle (<see cref="Sources.SourceCapabilities.CanUpload"/>)
+    /// — bis hierher stand hier eine Aufzählung aller vier Namen, die eine fünfte Quelle vergessen hätte.
+    /// </remarks>
     public static bool HasUploadPath(SubtitleProvider provider) =>
-        provider is SubtitleProvider.Subdl or SubtitleProvider.TvSubtitles or SubtitleProvider.MovieSubtitles;
+        Sources.SourceRegistry.Seat(KeyOf(provider))?.CanUpload ?? false;
+
+    /// <summary>F-M769: derselbe Schlüssel wie in <see cref="Api.Endpoints.SourceOrder.KeyOf"/>.</summary>
+    /// <param name="provider">The source.</param>
+    /// <returns>Its key.</returns>
+    private static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);
 }

@@ -149,8 +149,9 @@ Check(
 Check(
     // F-M509: der Aufruf steht jetzt in der Versandtabelle der Quelle (SendToSourceAsync); die Pruefung
     // haelt die Absicht fest — der erkannte Wert geht als `quality` in den Upload, nicht ein Literal.
-    pipeline.Contains("_api.UploadSubtitleAsync(", StringComparison.Ordinal)
-    && pipeline.Contains("srtContent, neutralName, lang, releaseName, quality, imdbId, tmdbId, isSeries, season,", StringComparison.Ordinal),
+    // F-M769: der Auftrag wird generisch gebaut; der erkannte Wert geht als `Quality = quality` hinein.
+    pipeline.Contains("Quality = quality,", StringComparison.Ordinal)
+    && pipeline.Contains("string fileName = familienAdresse", StringComparison.Ordinal),
     "… and passes it into the upload call");
 
 Console.WriteLine();

@@ -1,9 +1,10 @@
 # subdl.com — the API source
 
 subdl.com carries film and series subtitles in many languages, including machine-translated ones, and it is
-the only one of the three sources that offers an API instead of a page to read. It answers on
+one of the two sources of the four that offer an API instead of a page to read (opensubtitles.com is the
+other, `OPENSUBTITLES.md`). It answers on
 `api.subdl.com` and hands files out from `dl.subdl.com` (F-M682). Films and series both live here, so this is
-the source that serves a film when the other two have nothing.
+the source that serves a film when the other three have nothing.
 
 ## What a search returns
 
@@ -27,7 +28,8 @@ once is not paid for twice, and the engine receives that cache from outside inst
 | send | take this subtitle, single or as a pack | accepted, rejected, busy or failed (F-M685) |
 | report | this entry is broken | accepted, rejected, busy or failed (F-M685) |
 
-It answers all four, and it is the only one of the three that answers the report job at all (F-M682). Sending a
+It answers all four, and it is the only one of the four that answers the report job at all (F-M682) —
+opensubtitles.com has no report route, the other two have no report job. Sending a
 single and sending a season are the same job with a different body: one subtitle, or one ZIP for one season in
 one language and one variant.
 
@@ -216,7 +218,71 @@ The pipeline hands in the query — which list, how deep, from which water mark 
 entries plus the number of pages it spent. Everything it returns is a proposal with evidence: an identifier,
 a state or a plain text, and only the pipeline decides what enters the plugin database.
 
+## The v2 API
+
+The site publishes a second, cleaner interface next to the old one, documented at
+<https://subdl.com/developers>. It is the reference for everything below; the older page `subdl.com/api-doc`
+still exists and describes the v1 routes our search uses today.
+
+Authentication changed shape: the key travels as `Authorization: Bearer <key>` or `X-API-Key`, and the
+legacy `?api_key=` query is only still accepted for download links. The host stays `https://api.subdl.com`.
+
+| Route | What it answers |
+| --- | --- |
+| `GET /api/v2/movies/search` | title search for autocomplete, with `sd_id`, `imdb_id`, `tmdb_id`, poster and `subtitles_count` |
+| `GET /api/v2/files/search` | a release file name in, the matched title and that exact release's subtitles out, each with a `match_score` from 0 to 1 (≥ 0.8 is a confident match) |
+| `POST /api/v2/files/search` | the same for up to 50 file names in one call, `files[]` in input order, a miss answered with `match: null` instead of a dropped entry |
+| `GET /api/v2/subtitles/search` | exact search by `sd_id`/`imdb_id`/`tmdb_id`/`film_name`/`file_name`, with `season`/`episode`, `full_season=1` and `unpack_files[]` per archive |
+| `GET /api/v2/subtitles/{nId}/download` | one subtitle by `n_id`, `format=zip` (default) or `format=file` for the archive's first file |
+| `GET /api/v2/me` | plan plus separated counters for search/day, downloads/day and AI/month, each with remaining and period |
+| `GET /api/v2/ai/translations` (+ `/{id}`, `/{id}/download`) | AI translation of an existing subtitle, 202 with a `request_id`, polled until `download_ready` |
+| `GET /api/v2/ai/languages`, `GET /api/v2/ai/filename-search` | target-language list, and an AI file-name matcher (paid plans) |
+
+Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and errors share
+one shape: `{"error": {"code", "message", "docs_url"}}`.
+
+The allowances are documented per tier, and they are the numbers a run has to live within:
+
+| Tier | Search / day | Downloads / day | AI |
+| --- | --- | --- | --- |
+| Free | 2 000 | 50 | 1 file-name match / month |
+| SubDL Plus | 2 000 | 50 | 60 translations / month |
+| SubDL Pro | 30 000 | 2 000 | 120 translations / month |
+| SubDL Max | 60 000 | 5 000 | 300 translations / month |
+| SubDL Ultra | 1 000 000 | 40 000 | 600 translations / month |
+
+One identifier distinction is documented and easy to get wrong: a download is addressed by the subtitle's
+`n_id`, **not** by a `file_n_id` — to pull one file out of a multi-file archive, the archive's
+`unpack_files[].url` is the way, not a constructed download address.
+
+**What this client uses today:** v1 for the search (`GET /api/v1/subtitles` with `api_key`), v2 for the
+download (`/api/v2/subtitles/{nId}/download`) and v2 for the allowance (`/api/v2/me`). **This split is the
+operator's decision and stands:** the search stays on v1, the client does not move to
+`/api/v2/subtitles/search`, does not adopt the `files/search` matching and does not switch its authentication
+to `Bearer`. The v2 routes are documented here so that a later question about them is answered instead of
+re-opened, not as a work list.
+
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M238, F-M435, F-M682, F-M685, F-M729, F-M730, F-M733, F-M735 and
 F-M799. Guarded by `sources`, `endpoints` and `archivecache`.
+
+## References
+
+The vendor's reference is the authority for every parameter this paper mentions, and the code comments in
+`Api/ScribeApiClient.cs`, `Api/ScribeFieldSchema.cs` and `Pipeline/SourceQuality.cs` cite it by the same
+address:
+
+- **API documentation (the reference for search, download, upload and `/me`):** <https://subdl.com/api-doc>
+- **The v2 API documentation (Bearer auth, the newer search and AI routes, the tier table):**
+  <https://subdl.com/developers>
+- Search and upload host: `https://api.subdl.com` — files are handed out from `dl.subdl.com`
+- The account route read for the allowance: `GET https://api.subdl.com/api/v2/me?api_key=…`
+
+Where the documented value list and our convenience disagree, the documented one wins and the disagreement
+is named at the point of use rather than smoothed over — the `framerate` code table and the `quality` list
+are the two places where this rule had to be written down.
+
+The open counterpart is `OPENSUBTITLES.md`: that source publishes an OpenAPI file, this one publishes a
+documentation page, and both are cited by address so a later reader can check a claim instead of trusting it.
+

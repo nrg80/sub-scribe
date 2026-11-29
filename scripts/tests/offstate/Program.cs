@@ -1,15 +1,32 @@
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Registry;
+using Jellyfin.Plugin.SubScribe.Sources;
+using Jellyfin.Plugin.SubScribe.Sources.Os;
 
 // T158 / F-M352 (operator order 19.10.2026): a worker that cannot start reads "off".
 // The conditions are the code's own hard refusals, so they are driven through the REAL gate.
 string root = ScribeRepoPaths.Root;
 int f = 0;
+
+// Die vierte Quelle führt ihre beiden Richtungsschalter in ihrer EIGENEN Datei (F-M691), nicht in der
+// Plugin-Konfiguration. Für die Prüfungen hier heißt „alles aus" deshalb auch: IHR Schalter ist aus —
+// dazu zeigt SourceSwitches auf ein temporäres Verzeichnis mit einer os.json, die beide Richtungen
+// abschaltet. Ohne diese Zeile bliebe die Download-Richtung an, weil die vierte Quelle mit Vorgabe AN
+// antritt und damit die Aussage „Schalter aus = Worker aus" überstimmt.
+string schalterDir = Path.Combine(Path.GetTempPath(), "offstate-os-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(schalterDir);
+SourceSettingsFile.Save(schalterDir, OsEngine.SourceKey, OsEngine.Declared, new Dictionary<string, string>
+{
+    [SourceSwitches.DownloadField] = "false",
+    [SourceSwitches.UploadField] = "false",
+});
+SourceSwitches.DataFolder = () => schalterDir;
 
 const string DL = WorkerRunRegistry.DownloadWorkerKey;   // SubdlSyncDownloadTask
 const string UL = WorkerRunRegistry.UploadWorkerKey;     // SubdlSyncUploadTask
@@ -177,6 +194,32 @@ Check("download manual and off are mutually exclusive by construction",
 Check("Download alt aus + tvst ungesetzt = Richtung bleibt an (F-M503)",
     !WorkerOffState.Applies(DL, Mutate(c => c.DownloadEnabled = false)),
     "der tvst-Download default traegt die Richtung");
+
+// Die vierte Quelle hält die Richtung genauso: ihr Schalter steht in ihrer eigenen Datei, und solange
+// er AUS ist, hält sie die Download-Richtung nicht am Leben — ist er AN, tut sie es (Vorgabe der Quelle).
+string osAn = Path.Combine(Path.GetTempPath(), "offstate-os-an-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(osAn);
+SourceSettingsFile.Save(osAn, OsEngine.SourceKey, OsEngine.Declared, new Dictionary<string, string>
+{
+    [SourceSwitches.DownloadField] = "true",
+});
+SourceSwitches.DataFolder = () => osAn;
+bool richtungMitVierter = Mutate(c =>
+{
+    c.DownloadEnabled = false;
+    c.TvSubtitlesDownloadEnabled = false;
+    c.MovieSubtitlesDownloadEnabled = false;
+}).AnyDownloadEnabled;
+SourceSwitches.DataFolder = () => schalterDir;
+Check(
+    "die vierte Quelle entscheidet die Richtung mit: ihr Schalter an hält sie am Leben, ihr Schalter aus lässt sie ruhen",
+    richtungMitVierter && !Mutate(c =>
+    {
+        c.DownloadEnabled = false;
+        c.TvSubtitlesDownloadEnabled = false;
+        c.MovieSubtitlesDownloadEnabled = false;
+    }).AnyDownloadEnabled,
+    "os an → Richtung an=" + richtungMitVierter);
 
 // --- the maintenance workers say MANUAL, not off -----------------------------
 const string DB = WorkerOffState.DatabaseWorkerKey;

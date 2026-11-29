@@ -296,9 +296,12 @@ internal static class Program
         // whole, and no route fetches a single member url any more.
         Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(string? nId, CancellationToken ct", StringComparison.Ordinal),
             "F-M471: one helper owns the way to the bytes");
-        Check(pipeSource.Contains("FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name)", StringComparison.Ordinal),
+        // F-M808: der Weg bleibt EINE Helferstelle, und er fragt weiter die Eintrags-Kennung — jetzt
+        // zusammen mit dem Griff der Suche, der bei SubDL GENAU diese Kennung in der Form n:<id> ist.
+        // Die Adresse ist damit kein Weg mehr, sondern nur noch der Rueckfall der Alt-Clients.
+        Check(pipeSource.Contains("FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name, cand.Handle)", StringComparison.Ordinal),
             "F-M471: the download route asks by entry id — no url address beside it");
-        Check(pipeSource.Contains("FetchArchiveAsync(hi.NId, ct, season, episode, null)", StringComparison.Ordinal),
+        Check(pipeSource.Contains("FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle)", StringComparison.Ordinal),
             "F-M471: the hearing-impaired variant takes the same way (it used the member url before)");
         Check(pipeSource.Contains("return DownloadOutcome.None(\"no-entry-id\");", StringComparison.Ordinal),
             "F-M471: an entry without an id is skipped and said so, not fetched over a second shape");

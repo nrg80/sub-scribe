@@ -12,68 +12,62 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Sources;
 
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M504/F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into
-/// tvst and moviesub itself"): die Reihenfolge, in der die Quellen gefragt werden — EINE Stelle für beide
-/// Richtungen.
+/// F-M504/F-M509/F-M768: die Reihenfolge, in der die Quellen gefragt werden — EINE Stelle für beide
+/// Richtungen, und seit F-M768 eine Aussage über die SITZE der Registry, nicht über Namen.
 /// <para>
-/// ES GIBT ZWEI QUELLEN, NICHT DREI. Auf oberster Ebene stehen SubDL und die <b>tvst-Familie</b>. Die
-/// Familie ist in sich aufgeteilt in zwei Adressen: tvsubtitles.net führt Serien, moviesubtitles.org
-/// führt Filme. Welche der beiden genommen wird, entscheidet ALLEIN die Medienart aus TMDb
-/// (<c>isSeries</c>) — nie ein Dateiname und nie ein Bibliotheksname.
+/// DIE REGELN SIND DATEN. Welche Quelle welche Medienart bedient (<see cref="SourceCapabilities.Serves"/>),
+/// welche zwei Adressen sich einen Platz teilen (<see cref="SourceCapabilities.Seat"/>) und welche Quelle
+/// die Hauptsuche führt (<see cref="SourceCapabilities.IsMainSearch"/>) sagen die Quellen selbst. Diese
+/// Klasse sortiert nur noch:
 /// </para>
+/// <list type="number">
+/// <item><description>die gespeicherte Liste des Betreibers (<c>SourceOrderList</c>) in ihrer Reihenfolge —
+/// ein Name, den dieser Build nicht kennt, fällt weg, und eine Adresse einer Familie wird auf die Adresse
+/// aufgelöst, die die Medienart bedient;</description></item>
+/// <item><description>was die Liste nicht nennt, kommt dahinter: zuerst der Sitz, den die alte
+/// Zwei-Werte-Einstellung führt (<c>DownloadOrder</c>), dann die Hauptsuche, dann alle übrigen Sitze dieser
+/// Medienart in Registry-Reihenfolge.</description></item>
+/// </list>
 /// <para>
-/// DESHALB BLEIBT DIE EINSTELLUNG ZWEIWERTIG (<see cref="PluginConfiguration.DownloadSourceOrder"/>:
-/// SubDL zuerst / tvst-Familie zuerst). Die Reihenfolge gilt auf Familien-Ebene: „tvst zuerst" heißt bei
-/// einer Serie tvsubtitles.net zuerst und bei einem Film moviesubtitles.org zuerst — in beiden Fällen
-/// danach SubDL. „SubDL zuerst" ist die Umkehrung. Eine dritte Position in der Reihenfolge gibt es
-/// nicht; die Familie löst intern auf ihre zuständige Seite auf (<see cref="FamilyPage"/>).
-/// </para>
-/// <para>
-/// Vorher (F-M504) stand hier ein Führer plus „alle übrigen in Enum-Reihenfolge". Das war eine Aussage
-/// über Anbieter, nicht über Quellen, und ließ bei Filmen nur SubDL übrig — die tvst-Familie konnte dort
-/// nicht führen, weil ihre Serien-Seite für Filme nie zuständig ist. Mit der Familien-Ebene wirkt die
-/// Einstellung in beiden Medienarten.
+/// KEIN NAMENSVERGLEICH. Bis F-M767 standen hier <c>FamilyPage</c>, <c>InFamily</c> und <c>AppliesTo</c> als
+/// <c>switch</c> über genau drei Aufzählungswerte; eine vierte Quelle musste dort eingetragen werden. Jetzt
+/// entscheidet die Registry über ihre Sitze, und eine neue Quelle ist eine Zeile in <c>SourceRegistry.Seats</c>.
 /// </para>
 /// </summary>
 public static class SourceOrder
 {
     /// <summary>
-    /// F-M504: die Quelle, deren Abfrage die Hauptsuche selbst fährt — SubDLs Id-Suche
-    /// (<c>RunV2SearchAsync</c>) mit Id-Prüfung/Backfill, HI-Pool und Quota-Pfaden. Sie wird NICHT
-    /// über ihren Endpunkt gefragt, und sie ist die eine Quelle, deren Frage kein Endpunkt-Abruf ist.
-    /// <para>
-    /// Der Name steht HIER und nicht in der Pipeline, weil die Frage-Reihenfolge dieselbe Aussage
-    /// braucht: an welcher Stelle der Liste die SubDL-Suche läuft, entscheidet, wer zuerst gefragt
-    /// wird. Die Pipeline und die Prüfung lesen deshalb dieselbe Konstante.
-    /// </para>
+    /// F-M504: die Quelle, deren Abfrage die Hauptsuche selbst fährt — als Aufzählungswert nur noch für die
+    /// Oberfläche und die Prüfungen. Der Ablauf fragt <see cref="SourceCapabilities.IsMainSearch"/>.
     /// </summary>
     public const SubtitleProvider MainSearch = SubtitleProvider.Subdl;
 
     /// <summary>
-    /// F-M509: gehört diese Adresse zur tvst-Familie? tvsubtitles.net und moviesubtitles.org sind EINE
-    /// Quelle mit zwei Adressen — nicht zwei Quellen neben SubDL.
+    /// F-M509: gehört diese Adresse zu einer FAMILIE (mehrere Adressen, ein Platz)? Die Antwort kommt aus
+    /// dem Sitz der Quelle (<see cref="SourceCapabilities.Family"/>).
     /// </summary>
     /// <param name="provider">Die Adresse.</param>
-    /// <returns>Wahr für eine Adresse der Familie.</returns>
+    /// <returns>Wahr für eine Adresse einer Familie.</returns>
     public static bool InFamily(SubtitleProvider provider) =>
-        provider is SubtitleProvider.TvSubtitles or SubtitleProvider.MovieSubtitles;
+        SourceRegistry.Seat(KeyOf(provider)) is { Family.Length: > 0 };
 
     /// <summary>
-    /// F-M509: die Adresse, unter der die Familie diese Medienart führt. Serie → tvsubtitles.net,
-    /// Film → moviesubtitles.org. Das ist die EINZIGE Stelle, an der die Medienart eine Seite auswählt.
+    /// F-M509: die Adresse, unter der die Familie diese Medienart führt. Das ist die einzige Stelle, an der
+    /// die Medienart eine Adresse auswählt — und sie tut es über die Fähigkeiten der Sitze, nicht über Namen.
     /// </summary>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
-    /// <returns>Die zuständige Seite der Familie.</returns>
+    /// <returns>Die zuständige Adresse der Familie.</returns>
     public static SubtitleProvider FamilyPage(bool isSeries) =>
-        isSeries ? SubtitleProvider.TvSubtitles : SubtitleProvider.MovieSubtitles;
+        Provider(FamilySeat(SourceRegistry.Seats, isSeries).Key) ?? MainSearch;
 
     /// <summary>
-    /// F-M509: führt die tvst-Familie die Frage-Reihenfolge an? Die Einstellung ist eine Aussage über
-    /// die Familie, nicht über eine ihrer beiden Adressen.
+    /// F-M509: führt die Familie die Frage-Reihenfolge an? Die Einstellung ist eine Aussage über den Platz,
+    /// nicht über eine ihrer beiden Adressen.
     /// </summary>
     /// <param name="order">Die gespeicherte Reihenfolge.</param>
     /// <returns>Wahr, wenn die Familie zuerst gefragt wird.</returns>
@@ -83,92 +77,58 @@ public static class SourceOrder
         PluginConfiguration.DownloadSourceOrder.SubdlFirst => false,
 
         // Ein unbekannter Zahlenwert kann nur aus einer von Hand geschriebenen Datei kommen. Er fuehrt
-        // die Familie — so, wie der Vorgabewert der Einstellung steht — statt still SubDL vorn einzusetzen.
+        // die Familie — so, wie der Vorgabewert der Einstellung steht — statt still die Hauptsuche
+        // vorne einzusetzen.
         _ => true,
     };
 
     /// <summary>
-    /// F-M507 (Nutzerauftrag 15.11.2026: „Nur das series halt nach tv show und movies nach
-    /// moviesubtitels gehen."): ist diese Adresse für diese MEDIENART zuständig?
-    /// <para>
-    /// Die Regel ist eine Aussage über die Quelle, nicht über den Dateinamen und nicht über den
-    /// Bibliotheksnamen — die Medienart kommt aus der TMDb-Auflösung (<c>isSeries</c>), nie aus einer
-    /// Schreibweise:
-    /// <list type="bullet">
-    /// <item><description>SubDL unterscheidet nicht — es indiziert Serien und Filme über Ids und bleibt
-    /// für beides zuständig.</description></item>
-    /// <item><description>tvsubtitles.net führt Serien: nur <c>isSeries</c>.</description></item>
-    /// <item><description>moviesubtitles.org führt Filme: nur <c>!isSeries</c>.</description></item>
-    /// </list>
-    /// </para>
+    /// F-M507: ist diese Adresse für diese MEDIENART zuständig? Gefragt wird der Sitz der Quelle
+    /// (<see cref="SourceCapabilities.Serves"/>); die Medienart kommt aus der TMDb-Auflösung, nie aus einem
+    /// Dateinamen und nie aus einem Bibliotheksnamen.
     /// </summary>
     /// <param name="provider">Die Quelle.</param>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
     /// <returns>Wahr, wenn diese Quelle für diese Medienart gefragt werden darf.</returns>
-    public static bool AppliesTo(SubtitleProvider provider, bool isSeries) => provider switch
-    {
-        SubtitleProvider.Subdl => true,
-        SubtitleProvider.TvSubtitles => isSeries,
-        SubtitleProvider.MovieSubtitles => !isSeries,
-        _ => false,
-    };
+    public static bool AppliesTo(SubtitleProvider provider, bool isSeries) =>
+        SourceRegistry.Seat(KeyOf(provider))?.Serves(isSeries) ?? false;
 
     /// <summary>
-    /// F-M509: die beiden Quellen in Frage-Reihenfolge — die Familie als die eine Adresse, die für diese
-    /// Medienart zuständig ist, und SubDL. Genau zwei Einträge, in jeder Medienart.
-    /// <para>
-    /// Ob eine Quelle tatsächlich gefragt wird (Schalter an, Endpunkt verdrahtet, konfiguriert),
-    /// entscheidet der Aufrufer JE QUELLE — diese Methode sagt nur, in welcher Reihenfolge gefragt
-    /// würde. Sie ist damit auch die Antwort auf „welche Seite der Familie, und wo steht sie": beides
-    /// kommt aus <paramref name="isSeries"/> und <paramref name="order"/>.
-    /// </para>
+    /// F-M509: die beiden Sitze in Frage-Reihenfolge — der Sitz der Medienart und die Hauptsuche. Genau zwei
+    /// Einträge, in jeder Medienart.
     /// </summary>
     /// <param name="order">Die gespeicherte Reihenfolge (Familien-Ebene).</param>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
     /// <returns>Die zuständigen Quellen, zuerst gefragte zuerst.</returns>
     public static IReadOnlyList<SubtitleProvider> ForMedia(
         PluginConfiguration.DownloadSourceOrder order, bool isSeries)
-    {
-        var seite = FamilyPage(isSeries);
-        return FamilyFirst(order)
-            ? new[] { seite, MainSearch }
-            : new[] { MainSearch, seite };
-    }
+        => Lead(SourceRegistry.Seats, order, isSeries)
+            .Select(caps => Provider(caps.Key))
+            .Where(provider => provider is not null)
+            .Select(provider => provider!.Value)
+            .ToList();
 
     /// <summary>
-    /// F-M698: die Quellenschlüssel, wie die Oberfläche sie führt — der Vertrag zwischen Liste,
-    /// Dateinamen und Antwort des Einstellungs-Endpunkts.
+    /// F-M698: die Quellenschlüssel, wie die Oberfläche sie führt — in Registry-Reihenfolge.
     /// </summary>
-    /// <returns>Alle Quellen in fester Reihenfolge (SubDL, tvst-Familie).</returns>
-    public static IReadOnlyList<string> Keys() => new[] { "subdl", "tvsubtitles", "moviesubtitles" };
+    /// <returns>Alle Quellen in fester Reihenfolge.</returns>
+    public static IReadOnlyList<string> Keys() => SourceRegistry.Seats.Select(seat => seat.Key).ToList();
 
     /// <summary>
-    /// F-M698: ein Quellenschlüssel als Anbieter — null, wenn die Liste einen Namen führt, den dieser
-    /// Build nicht kennt. Unbekanntes wird übersprungen, nicht geraten.
+    /// F-M698: ein Quellenschlüssel als Anbieter — null, wenn diese Fassung den Namen nicht kennt.
+    /// Unbekanntes wird übersprungen, nicht geraten.
     /// </summary>
     /// <param name="key">Der Schlüssel aus der Liste.</param>
     /// <returns>Der Anbieter oder null.</returns>
-    public static SubtitleProvider? Provider(string key) => key?.Trim().ToLowerInvariant() switch
-    {
-        "subdl" => SubtitleProvider.Subdl,
-        "tvsubtitles" => SubtitleProvider.TvSubtitles,
-        "moviesubtitles" => SubtitleProvider.MovieSubtitles,
-        _ => null,
-    };
+    public static SubtitleProvider? Provider(string? key) => Provenance.Provider(key);
 
     /// <summary>
     /// F-M698: der Quellenschlüssel eines Anbieters — die Umkehrung, damit die Oberfläche und die Liste
-    /// dieselben Wörter benutzen.
+    /// dieselben Wörter benutzen. Die eine Abbildung steht in <see cref="Provenance.Name"/>.
     /// </summary>
     /// <param name="provider">Der Anbieter.</param>
     /// <returns>Sein Schlüssel.</returns>
-    public static string KeyOf(SubtitleProvider provider) => provider switch
-    {
-        SubtitleProvider.Subdl => "subdl",
-        SubtitleProvider.TvSubtitles => "tvsubtitles",
-        SubtitleProvider.MovieSubtitles => "moviesubtitles",
-        _ => provider.ToString().ToLowerInvariant(),
-    };
+    public static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);
 
     /// <summary>
     /// F-M698: die gespeicherte Liste als Anbieter, in der gespeicherten Reihenfolge.
@@ -178,12 +138,7 @@ public static class SourceOrder
     public static IReadOnlyList<SubtitleProvider> Parse(string? list)
     {
         var ergebnis = new List<SubtitleProvider>();
-        if (string.IsNullOrWhiteSpace(list))
-        {
-            return ergebnis;
-        }
-
-        foreach (string teil in list.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (string teil in Split(list))
         {
             if (Provider(teil) is { } anbieter && !ergebnis.Contains(anbieter))
             {
@@ -195,57 +150,145 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M698: die Reihenfolge für EINE Medienart — für JEDE Anzahl von Quellen.
-    /// <para>
-    /// Die gespeicherte Liste führt die Quelle in der Reihenfolge des Betreibers. Für eine Medienart
-    /// zählt jede Quelle nur, wenn sie diese Art überhaupt führt (F-M696: <c>ServesSeries</c>/
-    /// <c>ServesMovies</c>); eine Quelle der tvst-Familie wird dabei auf ihre zuständige Seite
-    /// aufgelöst (Serie → tvsubtitles.net, Film → moviesubtitles.org), weil die Familie intern so
-    /// aufgeteilt ist. Was die Liste nicht nennt, wird angehängt — nichts fällt still heraus.
-    /// </para>
-    /// <para>
-    /// Ist keine Liste gespeichert, antwortet die alte Zwei-Werte-Einstellung (<see cref="ForMedia"/>):
-    /// die Umstellung soll den Bestand nicht umstellen.
-    /// </para>
+    /// F-M768: die Reihenfolge für EINE Medienart als SITZE. Das ist die eine Umsetzung; die
+    /// Anbieter-Fassung (<see cref="Sequence(PluginConfiguration?, bool)"/>) und die Engine-Fassung
+    /// (<see cref="Engines(SourceRegistry, PluginConfiguration?, bool)"/> und
+    /// <see cref="Sits(IReadOnlyList{SourceCapabilities}, PluginConfiguration?, bool)"/>) sind nur Sichten
+    /// darauf.
+    /// </summary>
+    /// <param name="seats">Die Sitze (Registry-Reihenfolge).</param>
+    /// <param name="config">Die Konfiguration dieses Laufs, oder null.</param>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
+    /// <returns>Die Sitze dieser Medienart, zuerst gefragte zuerst.</returns>
+    public static IReadOnlyList<SourceCapabilities> Sits(
+        IReadOnlyList<SourceCapabilities> seats, PluginConfiguration? config, bool isSeries)
+    {
+        ArgumentNullException.ThrowIfNull(seats);
+
+        var reihe = new List<SourceCapabilities>();
+        void Add(SourceCapabilities? seat)
+        {
+            if (seat is not null && seat.Serves(isSeries) && !reihe.Any(r => r.Key == seat.Key))
+            {
+                reihe.Add(seat);
+            }
+        }
+
+        // 1. die gespeicherte Liste des Betreibers, aufgelöst auf den Sitz, der diese Medienart bedient.
+        foreach (string teil in Split(config?.SourceOrderList))
+        {
+            Add(ResolveSeat(seats, teil, isSeries));
+        }
+
+        // 2. was die Liste nicht nennt: der Sitz der alten Zwei-Werte-Einstellung zuerst, dann die
+        //    Hauptsuche, dann alle übrigen Sitze dieser Medienart in Registry-Reihenfolge.
+        var order = config?.DownloadOrder ?? PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst;
+        foreach (SourceCapabilities lead in Lead(seats, order, isSeries))
+        {
+            Add(lead);
+        }
+
+        foreach (SourceCapabilities seat in seats)
+        {
+            Add(seat);
+        }
+
+        return reihe;
+    }
+
+    /// <summary>
+    /// F-M698: die Reihenfolge als Anbieter — die Sicht, die die Oberfläche und die Prüfungen lesen.
     /// </summary>
     /// <param name="config">Die Konfiguration dieses Laufs.</param>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
     /// <returns>Die Quellen, zuerst gefragte zuerst.</returns>
     public static IReadOnlyList<SubtitleProvider> Sequence(PluginConfiguration? config, bool isSeries)
+        => Sits(SourceRegistry.Seats, config, isSeries)
+            .Select(caps => Provider(caps.Key))
+            .Where(provider => provider is not null)
+            .Select(provider => provider!.Value)
+            .ToList();
+
+    /// <summary>
+    /// F-M768: die Reihenfolge als ENGINES — die Sicht, die der Ablauf liest. Die Engine bringt ihre
+    /// Fähigkeiten mit; der Ablauf muss danach keinen Namen mehr vergleichen.
+    /// </summary>
+    /// <param name="registry">Die Registry dieses Laufs.</param>
+    /// <param name="config">Die Konfiguration dieses Laufs.</param>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
+    /// <returns>Die Engines dieser Medienart, zuerst gefragte zuerst.</returns>
+    public static IReadOnlyList<ISourceEngine> Engines(
+        SourceRegistry registry, PluginConfiguration? config, bool isSeries)
     {
-        if (config is null)
-        {
-            return ForMedia(PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst, isSeries);
-        }
-
-        IReadOnlyList<SubtitleProvider> gespeichert = Parse(config.SourceOrderList);
-        if (gespeichert.Count == 0)
-        {
-            return ForMedia(config.DownloadOrder, isSeries);
-        }
-
-        SubtitleProvider seite = FamilyPage(isSeries);
-        var reihe = new List<SubtitleProvider>();
-        foreach (SubtitleProvider anbieter in gespeichert)
-        {
-            // Die Familie ist EINE Quelle mit zwei Adressen: für diese Medienart zählt ihre Seite.
-            SubtitleProvider aufgeloest = InFamily(anbieter) ? seite : anbieter;
-            if (!reihe.Contains(aufgeloest))
-            {
-                reihe.Add(aufgeloest);
-            }
-        }
-
-        // Was die Liste nicht nennt, kommt dahinter — in der Reihenfolge der alten Einstellung, damit
-        // eine neu eingehängte Quelle nicht stillschweigend verschwindet.
-        foreach (SubtitleProvider rest in ForMedia(config.DownloadOrder, isSeries))
-        {
-            if (!reihe.Contains(rest))
-            {
-                reihe.Add(rest);
-            }
-        }
-
-        return reihe;
+        ArgumentNullException.ThrowIfNull(registry);
+        return Sits(registry.Engines.Select(e => e.Capabilities).ToList(), config, isSeries)
+            .Select(caps => registry.ByKey(caps.Key))
+            .Where(engine => engine is not null)
+            .Select(engine => engine!)
+            .ToList();
     }
+
+    /// <summary>
+    /// F-M768: die sitze, die eine Medienart zuerst führen — der Sitz der Medienart und die Hauptsuche, in
+    /// der Reihenfolge der alten Zwei-Werte-Einstellung.
+    /// </summary>
+    /// <param name="seats">Die Sitze.</param>
+    /// <param name="order">Die gespeicherte Reihenfolge.</param>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
+    /// <returns>Höchstens zwei Sitze, zuerst gefragte zuerst.</returns>
+    private static IReadOnlyList<SourceCapabilities> Lead(
+        IReadOnlyList<SourceCapabilities> seats, PluginConfiguration.DownloadSourceOrder order, bool isSeries)
+    {
+        SourceCapabilities family = FamilySeat(seats, isSeries);
+        SourceCapabilities? main = seats.FirstOrDefault(seat => seat.IsMainSearch && seat.Serves(isSeries));
+
+        return FamilyFirst(order)
+            ? new[] { family, main }.Where(seat => seat is not null).Select(seat => seat!).ToArray()
+            : new[] { main, family }.Where(seat => seat is not null).Select(seat => seat!).ToArray();
+    }
+
+    /// <summary>
+    /// F-M768: der Sitz, den eine Familie in dieser Medienart einnimmt — die Adresse der Familie, die die
+    /// Art bedient. Führt der Build keine Familie, ist es die Hauptsuche (der Rückfall der alten Regel).
+    /// </summary>
+    /// <param name="seats">Die Sitze.</param>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
+    /// <returns>Der Sitz der Medienart.</returns>
+    private static SourceCapabilities FamilySeat(IReadOnlyList<SourceCapabilities> seats, bool isSeries)
+        => seats.FirstOrDefault(seat => seat.Family.Length > 0 && seat.Serves(isSeries))
+            ?? seats.FirstOrDefault(seat => seat.IsMainSearch && seat.Serves(isSeries))
+            ?? seats.First(seat => seat.Serves(isSeries));
+
+    /// <summary>
+    /// F-M768: löst einen gespeicherten Namen auf den Sitz auf, der DIESE Medienart bedient. Ein Name einer
+    /// Familie steht für den Platz der Familie — die Medienart wählt die Adresse.
+    /// </summary>
+    /// <param name="seats">Die Sitze.</param>
+    /// <param name="key">Der gespeicherte Name.</param>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
+    /// <returns>Der Sitz, oder null wenn der Name unbekannt ist.</returns>
+    private static SourceCapabilities? ResolveSeat(IReadOnlyList<SourceCapabilities> seats, string key, bool isSeries)
+    {
+        SourceCapabilities? seat = seats.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (seat is null)
+        {
+            return null;
+        }
+
+        if (seat.Family.Length == 0)
+        {
+            return seat;
+        }
+
+        // Eine Adresse einer Familie: für diese Medienart zählt die Adresse, die sie bedient.
+        return seats.FirstOrDefault(s => s.Family == seat.Family && s.Serves(isSeries)) ?? seat;
+    }
+
+    /// <summary>F-M768: die gespeicherte Liste in ihre Namen zerlegt.</summary>
+    /// <param name="list">Die Liste (durch Komma, Semikolon oder Leerzeichen getrennt).</param>
+    /// <returns>Die Namen in gespeicherter Reihenfolge.</returns>
+    private static IEnumerable<string> Split(string? list)
+        => string.IsNullOrWhiteSpace(list)
+            ? Enumerable.Empty<string>()
+            : list.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
 }

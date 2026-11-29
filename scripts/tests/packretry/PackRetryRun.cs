@@ -136,7 +136,8 @@ internal static class Program
         // bisher. Die Aussage bleibt: es wird aus dem Archiv gelesen, das schon da ist, nicht neu geholt.
         var subdlEngine = File.ReadAllText(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
-        Check(pipe.Contains("new Sources.SourceFetchRequest(\"u:\" + cand.Url, MemberName: sibling.Name)", StringComparison.Ordinal)
+        Check(pipe.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal)
+              && pipe.Contains("MemberName: sibling.Name", StringComparison.Ordinal)
             && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct)", StringComparison.Ordinal),
             "and takes them out of the archive it already holds");
         Check(pipe.Contains("next file of the same archive accepted", StringComparison.Ordinal),

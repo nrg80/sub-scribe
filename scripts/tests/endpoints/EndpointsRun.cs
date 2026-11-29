@@ -260,9 +260,9 @@ internal static class Program
         // ---- 5c. F-M664: die Naht im Lauf (Quelltext-Grenzen, wie die uebrigen F-M5xx-Pruefungen) --
         var pipeline664 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M664: die HI-Treffer werden JE ENGINE gefuehrt, nicht in einem gemeinsamen Topf",
-            pipeline664.Contains("var hiProQuelle = new Dictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>>();", StringComparison.Ordinal)
-            && pipeline664.Contains("hiProQuelle[MainSearchSource] = ergebnis.HiCandidates;", StringComparison.Ordinal)
-            && pipeline664.Contains("hiProQuelle[quelle] = hiKorb;", StringComparison.Ordinal)
+            pipeline664.Contains("var hiProQuelle = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);", StringComparison.Ordinal)
+            && pipeline664.Contains("hiProQuelle[MainSearchKey] = ergebnis.HiCandidates;", StringComparison.Ordinal)
+            && pipeline664.Contains("hiProQuelle[key] = hiKorb;", StringComparison.Ordinal)
             && !pipeline664.Contains("fremdHiProSprache", StringComparison.Ordinal)
             && !pipeline664.Contains("hiCandidates.AddRange(liste);", StringComparison.Ordinal)
             && !pipeline664.Contains("hiCandidates = ergebnis.HiCandidates;", StringComparison.Ordinal),
@@ -270,9 +270,9 @@ internal static class Program
         Check("F-M664: die HI-Seite wird Engine fuer Engine in Frage-Reihenfolge gelesen",
             pipeline664.Contains("var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);", StringComparison.Ordinal)
             && pipeline664.Contains("public static List<SubtitleCandidate> HiPoolForLanguage(", StringComparison.Ordinal)
-            && pipeline664.Contains("foreach (var quelle in quellenReihenfolge)", StringComparison.Ordinal));
+            && pipeline664.Contains("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal));
         Check("F-M698: die Reihenfolge der ENGINES kommt aus der gespeicherten Liste",
-            pipeline664.Contains("Api.Endpoints.SourceOrder.Sequence(_config, isSeries)", StringComparison.Ordinal)
+            pipeline664.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
             && pipeline664.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
             && pipeline664.IndexOf("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
                < pipeline664.IndexOf("var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);", StringComparison.Ordinal),
@@ -438,41 +438,46 @@ internal static class Program
             // Ausstieg bei leerer Hauptantwort — und die Schleife laeuft ueber alle Quellen in der
             // eingestellten Reihenfolge, nicht ueber zwei. Die Absicht der Pruefung bleibt: kein
             // Ausstieg, bevor die Quelle gefragt wurde.
-            downloadSource.Contains("foreach (var quelle in quellenReihenfolge)", StringComparison.Ordinal)
+            downloadSource.Contains("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal)
             // F-M507: der Aufruf traegt zusaetzlich TMDb-Id, Medienpfad und Medien-Hash — die dritte
             // Quelle loest ihren Film ueber TMDb auf und legt die Nummer am Medium ab.
             // F-M663: dazu kommt der Korb fuer die HI-Treffer (`hiKorb`) — die Signatur endet deshalb
             // auf `mediaHash, hiKorb, ct`, und die Absicht dieser Pruefung bleibt dieselbe: die Quelle
             // wird gefragt, BEVOR der Ausstieg bei leerer Antwort greift.
             && downloadSource.Contains(
-                "ForeignCandidatesAsync(quelle, title, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct)",
+                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct)",
                 StringComparison.Ordinal)
             && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal)
-            && downloadSource.IndexOf("ForeignCandidatesAsync(quelle, title", StringComparison.Ordinal)
+            && downloadSource.IndexOf("ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
                < downloadSource.IndexOf("no candidates for [{Langs}]", StringComparison.Ordinal),
             "the sources are asked before the empty exit");
         // F-M686: der Holweg einer Zusatzquelle ist ihre ENGINE geworden — die Aussage bleibt dieselbe
         // (ein Kandidat wird bei SEINER Quelle geholt, nicht über SubDLs Routen), und sie wird genauso
         // am Quelltext gemessen: der Zweig fragt die Engine der Quelle, die der Kandidat trägt.
         Check("a candidate is fetched at its own source, not over SubDL's routes (F-M686)",
-            downloadSource.Contains("if (cand.Provider != MainSearchSource)", StringComparison.Ordinal)
+            // F-M769: der Zweig fragt die FAEHIGKEIT (OwnsArchiveFetch) statt den Namen der Hauptsuche.
+            downloadSource.Contains("if (!caps.OwnsArchiveFetch)", StringComparison.Ordinal)
             && downloadSource.Contains(
-                "Sources.ISourceEngine? fremdEngine = _sources.ByKey(Api.Endpoints.Provenance.Name(cand.Provider));",
+                "Sources.ISourceEngine? fremdEngine = _sources.ByKey(caps.Key);",
                 StringComparison.Ordinal)
             && downloadSource.Contains(
-                "OutcomeOf(fremd, Api.Endpoints.Provenance.Name(cand.Provider))", StringComparison.Ordinal)
+                "OutcomeOf(fremd, caps.Key)", StringComparison.Ordinal)
             && !downloadSource.Contains("endpoint.FetchAsync(", StringComparison.Ordinal));
         Check("the upload pipeline sends to the family address through the same gate, and its switch is asked (F-M485/F-M495/F-M509)",
-            uploadSource.Contains("SourceAllowed(Configuration.SubtitleProvider.TvSubtitles)", StringComparison.Ordinal)
-            && uploadSource.Contains("Configuration.SubtitleProvider.TvSubtitles => SendToTvSubtitlesAsync(", StringComparison.Ordinal)
-            && uploadSource.Contains("Configuration.SubtitleProvider.MovieSubtitles => SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
+            // F-M769: die Familien-Adresse wird ueber ihren SITZ und ihre Faehigkeit gewaehlt; der
+            // Schalter wird ueber SourceAllowed (Schluessel) gefragt.
+            uploadSource.Contains("bool familienAdresse = caps.Family.Length > 0;", StringComparison.Ordinal)
+            && uploadSource.Contains("return SendToTvSubtitlesAsync(", StringComparison.Ordinal)
+            && uploadSource.Contains("if (caps.NeedsFilmRecord)", StringComparison.Ordinal)
+            && uploadSource.Contains("return SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
             // F-M509: die Bauform „alles ausser SubDL" ist weg — sie haette einen Film zur Serien-Adresse
             // geschickt und keiner dritten Quelle je einen eigenen Weg gelassen.
             && !uploadSource.Contains("SendToSecondSourceAsync(", StringComparison.Ordinal));
         Check("the SubDL order carries the same fields as the call before it — quality, framerate and HI included",
             // F-M687: der Aufruf steht nicht mehr in der Versandtabelle, sondern im AUFTRAG — die Angaben
             // sind dieselben, und die Engine reicht sie unverändert an denselben Client.
-            uploadSource.Contains("Configuration.SubtitleProvider.Subdl => SendAsync(", StringComparison.Ordinal)
+            // F-M769: die Hauptsuche hat keinen eigenen Zweig mehr — ihr Auftrag ist der allgemeine.
+            uploadSource.Contains("return SendAsync(", StringComparison.Ordinal)
             && uploadSource.Contains("Quality = quality,", StringComparison.Ordinal)
             && uploadSource.Contains("Framerate = framerate ?? string.Empty,", StringComparison.Ordinal)
             && uploadSource.Contains("Encoding.UTF8.GetBytes(srtContent)", StringComparison.Ordinal)
@@ -514,8 +519,11 @@ internal static class Program
             && Provenance.CrossSourceReason("tvsubtitles", SubtitleProvider.Subdl)
                 .Contains("subdl", StringComparison.Ordinal));
         Check("the download records the origin and the source's own id in the store",
-            downloadSource.Contains("Api.Endpoints.Provenance.Name(cand.Provider)", StringComparison.Ordinal)
-            && downloadSource.Contains("cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : cand.Url", StringComparison.Ordinal));
+            // F-M769: Herkunft und eigene Kennung kommen aus EINER Auskunft (OriginOf) — die Quelle
+            // waehlt ihren Namen und ihre Kennung selbst, der Ablauf vergleicht keinen Namen.
+            downloadSource.Contains("origin: herkunft.Origin", StringComparison.Ordinal)
+            && downloadSource.Contains("originId: herkunft.OriginId", StringComparison.Ordinal)
+            && downloadSource.Contains("string eigeneId = caps.OwnsArchiveFetch ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
         Check("the upload reads the origin from the store before it picks an endpoint",
             uploadSource.Contains("Registry.GetOrigin(contentHashEarly)", StringComparison.Ordinal)
             && uploadSource.Contains("UploadGate.Decide(", StringComparison.Ordinal)
@@ -562,8 +570,11 @@ internal static class Program
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("ALTER TABLE badapple ADD COLUMN ReportState", StringComparison.Ordinal));
         Check("the download writes the field of its own source",
-            downloadSource.Contains("subdlDownloadId: cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : null", StringComparison.Ordinal)
-            && downloadSource.Contains("tvSubtitlesDownloadId: cand.Provider == Configuration.SubtitleProvider.TvSubtitles ? cand.Url : null", StringComparison.Ordinal));
+            // F-M769: die Spaltenzuordnung steht EINMAL (OriginOf); die Schreibstellen nennen nur noch
+            // die drei Felder der Auskunft.
+            downloadSource.Contains("subdlDownloadId: herkunft.Subdl", StringComparison.Ordinal)
+            && downloadSource.Contains("tvSubtitlesDownloadId: herkunft.Tvst", StringComparison.Ordinal)
+            && downloadSource.Contains("\"tvsubtitles\" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null)", StringComparison.Ordinal));
         Check("the upload writes SubDL's id into SubDL's field",
             // F-M670: die zweite Schreibstelle (`subdlId: uploadId?.ToString(…)` in die Spalte
             // `embeds.SubdlId`) ist entfallen — die Einsende-Id steht ausschliesslich an der Marke.
@@ -699,20 +710,21 @@ internal static class Program
             !downloadSource.Contains("langCands = fremd;", StringComparison.Ordinal)
             && downloadSource.Contains("candidates.AddRange(fremd);", StringComparison.Ordinal)
             && downloadSource.Contains("{Counts}, order {Order}", StringComparison.Ordinal)
-            && downloadSource.Contains("langCands.Count(c => c.Provider == quelle)", StringComparison.Ordinal)
+            && downloadSource.Contains("langCands.Count(c => Api.Endpoints.Provenance.Name(c.Provider) == engine.Capabilities.Key)", StringComparison.Ordinal)
             && !downloadSource.Contains("tvZuerst", StringComparison.Ordinal));
         Check("the ranking leads with the source in the query order, pack and score stay behind it (F-M494/F-M504)",
-            downloadSource.Contains(".OrderBy(x => QuellenRang(quellenRang, x.Cand.Provider))", StringComparison.Ordinal)
+            downloadSource.Contains(".OrderBy(x => QuellenRang(quellenRang, Api.Endpoints.Provenance.Name(x.Cand.Provider)))", StringComparison.Ordinal)
             && downloadSource.Contains(".ThenByDescending(x => x.Pack)", StringComparison.Ordinal));
         Check("a source change restarts the correction hunt instead of ending it (F-M494)",
             downloadSource.Contains("var offeneAndereQuelle = ranked.Skip(attempts).Where(x => x.Cand.Provider != cand.Provider)", StringComparison.Ordinal)
             && downloadSource.Contains("correctionHuntAbandoned = false;", StringComparison.Ordinal)
             && downloadSource.Contains("refusalsThisRun = 0;", StringComparison.Ordinal));
         Check("the fetch path asks the candidate's own source switch, through ONE helper, before the fetch (F-M494)",
-            downloadSource.Contains("private bool SourceAllowed(Configuration.SubtitleProvider provider) => _config.IsDownloadEnabled(provider);", StringComparison.Ordinal)
+            // F-M769: der Helfer fragt die ENGINE der Quelle (Capability DownloadEnabled) ueber ihren Schluessel.
+            downloadSource.Contains("private bool SourceAllowed(string key) => _sources.DownloadOn(key);", StringComparison.Ordinal)
             && downloadSource.Contains("if (!SourceAllowed(cand.Provider))", StringComparison.Ordinal)
             && downloadSource.Contains("if (!SourceAllowed(hi.Provider))", StringComparison.Ordinal)
-            && downloadSource.Contains(".Where(SourceAllowed)", StringComparison.Ordinal)
+            && downloadSource.Contains(".Where(engine => engine.Capabilities.DownloadEnabled)", StringComparison.Ordinal)
             && downloadSource.Contains("candidate from {Source} skipped: that source is switched off", StringComparison.Ordinal)
             && !downloadSource.Contains("if (_config.IsDownloadEnabled(Configuration.SubtitleProvider.TvSubtitles))", StringComparison.Ordinal));
         // F-M760 (Konzept 26.11.2026): die Zahl der Dateien im Behaelter kommt aus dem Behaelter SELBST
@@ -745,12 +757,12 @@ internal static class Program
             && cfgSource.Contains("public bool IsConfiguredForUpload(SubtitleProvider provider)", StringComparison.Ordinal)
             && cfgSource.Contains("public bool IsConfiguredForDownload(SubtitleProvider provider)", StringComparison.Ordinal));
         Check("a cycle that does not ask SubDL is not held by the SubDL counters",
-            dispatcherSource.Contains("if (!config.IsDownloadEnabled(Configuration.SubtitleProvider.Subdl))", StringComparison.Ordinal));
+            dispatcherSource.Contains("if (!Sources.SourceRegistry.MainSearchDownloadOn(config))", StringComparison.Ordinal));
         Check("a spent SubDL quota does not hold a cycle that still has tvsubtitles",
             dispatcherSource.Contains("secondSourceCanRun", StringComparison.Ordinal)
             && dispatcherSource.Contains("this cycle runs on tvsubtitles.net only (F-M492)", StringComparison.Ordinal));
         var markCalls = System.Text.RegularExpressions.Regex.Matches(downloadSource, @"MarkDownloaded\(").Count;
-        var originArgs = System.Text.RegularExpressions.Regex.Matches(downloadSource, @"origin: Api\.Endpoints\.Provenance\.Name\(").Count;
+        var originArgs = System.Text.RegularExpressions.Regex.Matches(downloadSource, @"origin: herkunft\w*\.Origin").Count;
         Check($"every MarkDownloaded call carries its origin ({originArgs}/{markCalls})",
             markCalls >= 4 && originArgs == markCalls);
         Check("the run-end line names the downloads that did not pass the significance",
@@ -763,7 +775,7 @@ internal static class Program
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)
-            && seederSource.Contains("(downloadAllowed || config.IsDownloadEnabled(SubtitleProvider.TvSubtitles))", StringComparison.Ordinal)
+            && seederSource.Contains("(downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config))", StringComparison.Ordinal)
             && seederSource.Contains("config.AnyUploadEnabled", StringComparison.Ordinal)
             && seederSource.Contains("UploadTodoSources(item, mediaPath, config)", StringComparison.Ordinal));
         Check("the off-state of a direction is asked for the direction, not for SubDL",
@@ -773,19 +785,21 @@ internal static class Program
         // ---- 15. Upload: beide Endpunkte hintereinander (F-M495) --------------------------------
         Check("the upload walks the sources of the configured order — one loop, one result per source (F-M495/F-M509)",
             uploadSource.Contains("var quellenReihenfolge = UploadSourceOrder(isSeries);", StringComparison.Ordinal)
-            && uploadSource.Contains("Api.Endpoints.SourceOrder.Sequence(_config, art)", StringComparison.Ordinal)
+            // F-M769: die Reihenfolge kommt aus der Registry (Engines), nicht aus einer Enum-Folge.
+            && uploadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, art)", StringComparison.Ordinal)
             && orderSource.Contains("PluginConfiguration.DownloadSourceOrder.SubdlFirst", StringComparison.Ordinal)
             && uploadSource.Contains("foreach (var quelle in quellenReihenfolge)", StringComparison.Ordinal)
             && uploadSource.Contains("var ergebnisse = new Dictionary<Configuration.SubtitleProvider, UploadResult>();", StringComparison.Ordinal)
             && uploadSource.Contains("zustaendig.Add(quelle);", StringComparison.Ordinal)
             && uploadSource.Contains("await Task.WhenAll(laeufe).ConfigureAwait(false);", StringComparison.Ordinal)
-            && uploadSource.Contains("bool subdlGenommen = Genommen(Configuration.SubtitleProvider.Subdl);", StringComparison.Ordinal)
-            && uploadSource.Contains("bool zweiteGenommen = Genommen(Configuration.SubtitleProvider.TvSubtitles);", StringComparison.Ordinal)
-            && uploadSource.Contains("bool dritteGenommen = Genommen(Configuration.SubtitleProvider.MovieSubtitles);", StringComparison.Ordinal)
+            // F-M769: „welche Quelle hat genommen" ist EINE Frage (die Hauptsuche ueber ihre Faehigkeit,
+            // die Familien-Adresse ueber NeedsFilmRecord) — keine drei benannten Schalter.
+            && uploadSource.Contains("bool subdlGenommen = Api.Endpoints.Provenance.Provider(MainSearchKey) is { } haupt", StringComparison.Ordinal)
+            && uploadSource.Contains("foreach (var filmEngine in _sources.Engines.Where(e => e.Capabilities.NeedsFilmRecord))", StringComparison.Ordinal)
             && !uploadSource.Contains("var vonZweiter = false;", StringComparison.Ordinal));
         Check("each endpoint's switch is asked right before its start — through ONE helper, skip instead of break (F-M495)",
             // F-M713: derselbe eine Helfer, jetzt mit dem Ausfall-Zusatz.
-            uploadSource.Contains("_config.IsUploadEnabled(provider) && !_quellenAus.Contains(provider)", StringComparison.Ordinal)
+            uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal)
             && uploadSource.Contains("if (!SourceAllowed(quelle))", StringComparison.Ordinal)
             && uploadSource.Contains("source {Source} skipped: that source is switched off, nothing sent", StringComparison.Ordinal)
             && !uploadSource.Contains("_config.IsUploadEnabled(Configuration.SubtitleProvider.Subdl)", StringComparison.Ordinal)
@@ -811,7 +825,7 @@ internal static class Program
         });
         Check("a dry run is not refused for missing SubDL credentials (F-M496)",
             trockenOhneLogin.MissingCredentials().Count == 0
-            && uploadSource.Contains("if (!_config.DryRun && !_config.IsConfiguredForUpload(quelle))", StringComparison.Ordinal),
+            && uploadSource.Contains("if (!_config.DryRun && !CapsOf(quelle).ReadyForUpload)", StringComparison.Ordinal),
             "missing=" + string.Join(",", trockenOhneLogin.MissingCredentials()));
 
         var dryLineTvst = uploadSource.IndexOf("DryRunLine(quelle)", StringComparison.Ordinal);
@@ -826,8 +840,8 @@ internal static class Program
             && uploadSource.Contains("if (!SourceAllowed(quelle))", StringComparison.Ordinal)
             // F-M687: der Endpunkt ist aus der Kette verschwunden — die Quelle wird ueber ihren AUFTRAG
             // angesprochen, und ihr eigener Schalter wird vorher gefragt (F-M495).
-            && uploadSource.Contains("Configuration.SubtitleProvider.TvSubtitles => SendToTvSubtitlesAsync(", StringComparison.Ordinal)
-            && uploadSource.Contains("if (!SourceAllowed(Configuration.SubtitleProvider.TvSubtitles))", StringComparison.Ordinal),
+            && uploadSource.Contains("return SendToTvSubtitlesAsync(", StringComparison.Ordinal)
+            && uploadSource.Contains("if (!SourceAllowed(quelle))", StringComparison.Ordinal),
             "tvst line @" + dryLineTvst + ", dry block @" + dryBlockStart + ", call @" + secondSourceCall);
 
         // ---- 17. TMDb ist die einzige Pflicht, SubDL faellt ohne Konfiguration aus der Kette (F-M497) --
@@ -855,7 +869,9 @@ internal static class Program
                 "\"[Sub Scribe] {Name} [{Lang}] — source {Source} skipped — not configured (required for SubDL only)\"",
                 StringComparison.Ordinal)
             && downloadSource.Contains(
-                "if (!_config.IsConfiguredForDownload(Configuration.SubtitleProvider.Subdl))", StringComparison.Ordinal)
+                "if (!caps.ReadyForDownload)", StringComparison.Ordinal)
+            && downloadSource.Contains(
+                "if (_sources.MainSearch?.Capabilities.ReadyForDownload != true)", StringComparison.Ordinal)
             && downloadSource.Contains(
                 "\"[Sub Scribe-D] {File} — SubDL skipped — not configured (required for SubDL only)\"", StringComparison.Ordinal));
 
@@ -896,8 +912,13 @@ internal static class Program
 
         Check("der Helfer nimmt nur eingeschaltete UND konfigurierte Quellen, und die Marke liest EINE Regel (F-M499)",
             seederSource.Contains("foreach (var quelle in UploadSources(config, isSeries))", StringComparison.Ordinal)
+            // F-M769: der Helfer waehlt die Quellen ueber ihre Sitze (Faehigkeit + Medienart + Schalter);
+            // die Zugangsdaten bleiben die eine zusaetzliche Frage an die Konfiguration.
             && seederSource.Contains(
-                "if (config.IsUploadEnabled(quelle) && config.IsConfiguredForUpload(quelle))",
+                ".Where(seat => Sources.SourceSwitches.UploadOn(seat.Key, config))",
+                StringComparison.Ordinal)
+            && seederSource.Contains(
+                "if (Api.Endpoints.Provenance.Provider(seat.Key) is { } quelle && config.IsConfiguredForUpload(quelle))",
                 StringComparison.Ordinal)
             && registrySource.Contains(
                 "public bool ArePositionsTerminalFor(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)",
@@ -923,7 +944,7 @@ internal static class Program
             && uploadSource.Contains(
                 "private List<Configuration.SubtitleProvider> UploadSources(bool? isSeries) =>", StringComparison.Ordinal)
             && uploadSource.Contains(
-                "_config.DryRun || _config.IsConfiguredForUpload(quelle)", StringComparison.Ordinal)
+                "_config.DryRun || CapsOf(quelle).ReadyForUpload", StringComparison.Ordinal)
             // Die blinde Frage darf im Kopf des Laufs nicht mehr stehen — sie war der Defekt.
             && !uploadSource.Contains("IsSubtitlesUploaded(", StringComparison.Ordinal));
 
@@ -1226,7 +1247,7 @@ internal static class Program
             tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
             && tracker661.Contains("public bool MarkSearchEmpty(string itemId)", StringComparison.Ordinal));
         Check("F-M661: gestempelt wird nur nach einer wirklich gestellten Frage und nie im Trockenlauf",
-            downloadSource.Contains("&& gefragteQuellen.Contains(MainSearchSource)", StringComparison.Ordinal)
+            downloadSource.Contains("&& gefragteQuellen.Contains(MainSearchKey)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSearchEmpty(item.Id.ToString())", StringComparison.Ordinal)
             && downloadSource.Contains("SEARCH deferred {File} — the search came back empty", StringComparison.Ordinal));
 
@@ -1619,8 +1640,9 @@ internal static class Program
             downloadSource592.Contains("did not answer while delivering the file (client timeout); trying the next candidate (F-M592)", StringComparison.Ordinal)
             && downloadSource592.Contains("attempt = await DownloadCandidateAsync(cand, season, episode, ct).ConfigureAwait(false);", StringComparison.Ordinal));
         Check("F-M592: eine ausgefallene Quelle bleibt fuer den Rest des Laufs draussen",
-            downloadSource592.Contains("private readonly HashSet<Configuration.SubtitleProvider> _quellenTot = new();", StringComparison.Ordinal)
-            && downloadSource592.Contains("private void MerkeQuelleTot(Configuration.SubtitleProvider quelle)", StringComparison.Ordinal)
+            // F-M769: der Merker fuehrt Schluessel, die Methode fragt einen Schluessel.
+            downloadSource592.Contains("private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);", StringComparison.Ordinal)
+            && downloadSource592.Contains("private void MerkeQuelleTot(string key)", StringComparison.Ordinal)
             && downloadSource592.Split("MerkeQuelleTot(").Length - 1 >= 4
             && downloadSource592.Contains("candidate from {Source} skipped: that source stopped answering in this run (F-M592)", StringComparison.Ordinal));
         Check("F-M592: erst wenn keine Quelle mehr uebrig ist, endet der Lauf — offene Meldungen werden zurueckgestellt",
@@ -1727,12 +1749,10 @@ internal static class Program
         var entitiesSource586 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
         Check("F-M586: NimmtSprache ist die eine Stelle fuer Sprache x Quelle, und die Quelle ohne Sprache faellt aus der offenen Liste",
             uploadSource586.Contains("public static bool NimmtSprache(Configuration.SubtitleProvider quelle, string? language, bool? isSeries)", StringComparison.Ordinal)
-            && uploadSource586.Contains(
-                "Api.Endpoints.SourceOrder.KeyOf(Configuration.SubtitleProvider.TvSubtitles), language)", StringComparison.Ordinal)
-            && uploadSource586.Contains(
-                "Api.Endpoints.SourceOrder.KeyOf(Configuration.SubtitleProvider.MovieSubtitles), language)", StringComparison.Ordinal)
-            && uploadSource586.Contains("&& isSeries != false,", StringComparison.Ordinal)
-            && uploadSource586.Contains("&& isSeries != true,", StringComparison.Ordinal)
+            // F-M769: zwei Haelften, beide Faehigkeiten der Quelle — Medienart (Serves) und Sprachauskunft.
+            && uploadSource586.Contains("bool medienart = isSeries is not { } art || seat.Serves(art);", StringComparison.Ordinal)
+            && uploadSource586.Contains("Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))", StringComparison.Ordinal)
+            && uploadSource586.Contains("return medienart && Sources.SourceLanguages.NimmtSprache(seat.Key, language);", StringComparison.Ordinal)
             && uploadSource586.Contains("bool nurSpracheAusgeschlossen = quellen.Count < alleQuellen.Count", StringComparison.Ordinal)
             && uploadSource586.Contains("alsoTakes: key => Api.Endpoints.Provenance.Provider(key) is { } quelle", StringComparison.Ordinal)
             && uploadSource586.Contains("&& NimmtSprache(quelle, language, isSeries)", StringComparison.Ordinal));
@@ -1945,7 +1965,9 @@ internal static class Program
             && registrySource.Contains("settledAsUploaded && quellen.Contains(SubtitleProvider.TvSubtitles) ? DateTime.UtcNow : null", StringComparison.Ordinal)
             // fuer tvsubtitles NUR seine eigene Marke: die markenlose Alt-/Pack-Zeile zaehlt nur bei SubDL
             // — F-M668: dieselbe Regel, jetzt in EINER Prüfstelle für Zeilen und Paar.
-            && registrySource.Contains("if (provider != SubtitleProvider.Subdl || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))", StringComparison.Ordinal)
+            // F-M769: „stammt aus der Zeit vor der Mehrquellen-Kette" ist die Frage nach der HAUPTSUCHE
+            // (Faehigkeit IsMainSearch), nicht ein Namensvergleich.
+            && registrySource.Contains("if (!IstHauptsuche(provider) || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))", StringComparison.Ordinal)
             // F-M670: der Altbeleg aus der Id-Spalte ist entfallen — die Uebernahme hat ihn in die
             // Gridfilm gehoben; geblieben ist die markenlose `uploaded`-Zeile (F-M500).
             && registrySource.Contains("return !AnySourceClosed(mediaHash, language, hearingImpaired);", StringComparison.Ordinal));
@@ -2691,12 +2713,13 @@ internal static class Program
         // von RunV2SearchAsync muss VOR der Schleife liegen, und es darf keinen danach geben.
         var mainSearchKopf = downloadSource.IndexOf("async Task<bool> RunMainSearchAsync()", StringComparison.Ordinal);
         var letzteSubdlSuche = downloadSource.LastIndexOf("await RunV2SearchAsync(", StringComparison.Ordinal);
-        var schleife = downloadSource.IndexOf("foreach (var quelle in quellenReihenfolge)", StringComparison.Ordinal);
+        var schleife = downloadSource.IndexOf("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal);
         var hauptAufruf = downloadSource.IndexOf("hauptsucheLief = await RunMainSearchAsync().ConfigureAwait(false);", StringComparison.Ordinal);
         Check("the SubDL search runs where the order puts it — inside the ordered loop, not before it (F-M504)",
             mainSearchKopf > 0 && letzteSubdlSuche > mainSearchKopf && letzteSubdlSuche < schleife
             && mainSearchKopf < schleife && hauptAufruf > schleife
-            && downloadSource.Contains("if (quelle == MainSearchSource)", StringComparison.Ordinal),
+            // F-M769: der Zweig fragt die FAEHIGKEIT der Quelle, nicht ihren Namen.
+            && downloadSource.Contains("if (caps.IsMainSearch)", StringComparison.Ordinal),
             "main-search head @" + mainSearchKopf + ", last call @" + letzteSubdlSuche
             + ", loop @" + schleife + ", ordered call @" + hauptAufruf);
 
@@ -2710,9 +2733,9 @@ internal static class Program
             : string.Empty;
         Check("no source is skipped and nothing leaves the loop before the next one is asked (F-M504)",
             schleifenRumpf.Length > 0
-            && schleifenRumpf.Contains("if (quelle == MainSearchSource)", StringComparison.Ordinal)
-            && schleifenRumpf.Contains("await ForeignCandidatesAsync(quelle, title", StringComparison.Ordinal)
-            && schleifenRumpf.Contains("gefragteQuellen.Add(quelle);", StringComparison.Ordinal)
+            && schleifenRumpf.Contains("if (caps.IsMainSearch)", StringComparison.Ordinal)
+            && schleifenRumpf.Contains("await ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
+            && schleifenRumpf.Contains("gefragteQuellen.Add(key);", StringComparison.Ordinal)
             && !schleifenRumpf.Contains("break;", StringComparison.Ordinal)
             && !schleifenRumpf.Contains("no candidates for [{Langs}]", StringComparison.Ordinal)
             && !downloadSource.Substring(schleifeEnde).Contains("await ForeignCandidatesAsync(", StringComparison.Ordinal),
@@ -2720,10 +2743,10 @@ internal static class Program
 
         // (d) ausgeschaltete Quelle: der Filter steht JE QUELLE in der Liste, die die Schleife abarbeitet.
         Check("a switched-off source is never asked — the loop runs over the switch-filtered order (F-M504)",
-            downloadSource.Contains("Api.Endpoints.SourceOrder.Sequence(_config, isSeries)", StringComparison.Ordinal)
-            && downloadSource.Contains(".Where(SourceAllowed)", StringComparison.Ordinal)
+            downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
+            && downloadSource.Contains(".Where(engine => engine.Capabilities.DownloadEnabled)", StringComparison.Ordinal)
             && downloadSource.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
-            && downloadSource.Contains("foreach (var quelle in quellenReihenfolge)", StringComparison.Ordinal)
+            && downloadSource.Contains("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal)
             && !downloadSource.Contains("foreach (var quelle in zusatzQuellen)", StringComparison.Ordinal)
             && !downloadSource.Contains("Configuration.SubtitleProvider.TvSubtitles)", StringComparison.Ordinal),
             "the list is built from the order AND the switch of each source");
@@ -2755,9 +2778,9 @@ internal static class Program
         // Und der Abruf selbst hat die Zwei-Quellen-Annahme verloren: der Endpunkt kommt aus dem
         // Katalog, ueber denselben Helfer fuer Suche UND Abruf.
         Check("search and fetch resolve the endpoint of ANY source over the catalog (F-M504)",
-            downloadSource.Contains("private Api.Endpoints.IDownloadEndpoint? EndpointFor(Configuration.SubtitleProvider provider) =>", StringComparison.Ordinal)
-            && downloadSource.Contains("var endpoint = EndpointFor(quelle);", StringComparison.Ordinal)
-            && downloadSource.Contains("var endpoint = EndpointFor(cand.Provider);", StringComparison.Ordinal)
+            // F-M769: der Endpunkt wird ueber den Schluessel der Quelle aufgeloest.
+            downloadSource.Contains("private Api.Endpoints.IDownloadEndpoint? EndpointFor(string key) =>", StringComparison.Ordinal)
+            && downloadSource.Contains("var endpoint = EndpointFor(caps.Key);", StringComparison.Ordinal)
             && !downloadSource.Contains("_tvDownload", StringComparison.Ordinal));
 
         // ---- 22. F-M507: die dritte Quelle — Zuordnung nach Medienart, Download-Pfad -------------
@@ -2856,20 +2879,19 @@ internal static class Program
             && uploadKetteFilm.SequenceEqual(new[] { SubtitleProvider.MovieSubtitles, SubtitleProvider.Subdl })
             // Vorgabe bleibt AUS: gebaut heisst nicht scharf
             && !Conf(c => { c.UploadEnabled = true; }).IsUploadEnabled(SubtitleProvider.MovieSubtitles)
-            && uploadSource.Contains(
-                ".Where(Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath)", StringComparison.Ordinal),
+            && uploadSource.Contains(".Where(engine => engine.Capabilities.CanUpload)", StringComparison.Ordinal),
             "serie=" + string.Join(",", uploadKetteSerie) + " film=" + string.Join(",", uploadKetteFilm));
 
         // (h) Der Lauf selbst: die Frage-Reihenfolge wird ueber die Medienart geschnitten, und der
         // Filmzweig bringt Titel, Jahr und die gespeicherte Filmnummer mit — Staffel und Folge bleiben 0.
         Check("der Lauf schneidet die Liste ueber die Medienart und fragt den Film ueber Titel, Jahr und Filmnummer (F-M507)",
-            downloadSource.Contains("private List<Configuration.SubtitleProvider> DownloadQueryOrder(bool isSeries)", StringComparison.Ordinal)
-            // F-M509: die Medienart schneidet die Liste, und sie tut es IN SourceOrder.ForMedia — die
-            // Pipeline fragt nur noch nach der Reihenfolge dieser Medienart.
-            && downloadSource.Contains("Api.Endpoints.SourceOrder.Sequence(_config, isSeries)", StringComparison.Ordinal)
+            downloadSource.Contains("private List<Sources.ISourceEngine> DownloadQueryOrder(bool isSeries)", StringComparison.Ordinal)
+            // F-M509/F-M769: die Medienart schneidet die Liste in SourceOrder (ueber die SITZE), und der
+            // Ablauf prueft dieselbe Faehigkeit noch einmal an der Quelle selbst.
+            && downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
             && downloadSource.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
-            && downloadSource.Contains("if (!Api.Endpoints.SourceOrder.AppliesTo(quelle, isSeries))", StringComparison.Ordinal)
-            && downloadSource.Contains("if (!_config.IsConfiguredForDownload(quelle))", StringComparison.Ordinal)
+            && downloadSource.Contains("if (!caps.Serves(isSeries))", StringComparison.Ordinal)
+            && downloadSource.Contains("if (!caps.ReadyForDownload)", StringComparison.Ordinal)
             && downloadSource.Contains("if (isSeries && (season <= 0 || episode <= 0))", StringComparison.Ordinal)
             && downloadSource.Contains(".ResolveForMediaAsync(Registry, mediaHash, movie, _config.DownloadDryRun, ct, mediaPath)", StringComparison.Ordinal)
             && downloadSource.Contains("var movie = await _tmdb.MovieInfoAsync(tmdbId!, ct)", StringComparison.Ordinal)
@@ -3081,7 +3103,8 @@ internal static class Program
         // Gebaut, verdrahtet, GESPERRT. Die Pruefungen halten beides fest: dass der Weg da ist (Endpunkt,
         // Kette, Tor, Marke) und dass er ohne ausdrueckliche Entscheidung nicht angetreten wird.
         Check("die Film-Adresse steht mit eigenem Auftrag, eigener Vorpruefung und eigener Marke in der Kette (F-M508/F-M687)",
-            uploadSource.Contains("Configuration.SubtitleProvider.MovieSubtitles => SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
+            // F-M769: die Film-Adresse wird ueber ihre Faehigkeit (NeedsFilmRecord) gewaehlt.
+            uploadSource.Contains("return SendToMovieSubtitlesAsync(", StringComparison.Ordinal)
             && uploadSource.Contains("MediaId = bekannteFilmId,", StringComparison.Ordinal)
             && uploadSource.Contains("IsSeries: false,", StringComparison.Ordinal)
             && uploadSource.Contains("Year: movie.ReleaseYear ?? 0,", StringComparison.Ordinal)
@@ -3106,7 +3129,7 @@ internal static class Program
             && !uploadSource.Contains("SubdlUploadEnabled", StringComparison.Ordinal)
             // F-M713: der eine Prüfpunkt fragt Schalter UND Ausfall — die Kette liest weiterhin keinen
             // Schalter direkt, sie fragt nur diesen Helfer.
-            && uploadSource.Contains("_config.IsUploadEnabled(provider) && !_quellenAus.Contains(provider)", StringComparison.Ordinal));
+            && uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal));
 
         // Die Marke der Film-Adresse haelt nur fuer sie — und sie schreibt ihre eigenen Spalten.
         string msubMarkRoot = Path.Combine(Path.GetTempPath(), "endpoints-msubmark-" + Environment.ProcessId);
@@ -3191,8 +3214,8 @@ internal static class Program
             && downloadSource.Contains("\"[{Src}-D] {File} [{Lang}] — {Counts}, order {Order}\"", StringComparison.Ordinal));
 
         var etikettZeile = downloadSource.IndexOf("[{Src}-D] {File} [{Lang}]", StringComparison.Ordinal);
-        var etikettArg = downloadSource.IndexOf(
-            "Provenance.Name(Api.Endpoints.SourceOrder.FamilyPage(isSeries))", StringComparison.Ordinal);
+        // F-M769: das Etikett ist die Adresse, die die Registry fuer diese Medienart fuehrt (seitenLabel).
+        var etikettArg = downloadSource.IndexOf("seitenLabel,", StringComparison.Ordinal);
         Check("die Zeile bekommt die Adresse als ERSTES Argument — vor Datei, Sprache und Zaehlung (F-M510)",
             etikettZeile > 0 && etikettArg > etikettZeile
             && downloadSource.IndexOf("Path.GetFileName(mediaPath), lang, zaehlung, orderText);", etikettArg,
@@ -3201,8 +3224,8 @@ internal static class Program
 
         Check("die Aussage der Zeile bleibt: Kandidaten JE gefragter Quelle und die Frage-Reihenfolge (F-M510)",
             downloadSource.Contains("{Counts}, order {Order}", StringComparison.Ordinal)
-            && downloadSource.Contains("quellenReihenfolge.Select(quelle =>", StringComparison.Ordinal)
-            && downloadSource.Contains(" + Api.Endpoints.Provenance.Name(quelle) + \" candidate(s)\"", StringComparison.Ordinal));
+            && downloadSource.Contains("quellenReihenfolge.Select(engine =>", StringComparison.Ordinal)
+            && downloadSource.Contains(" + engine.Capabilities.Short + \" candidate(s)\"", StringComparison.Ordinal));
 
         Check("das Etikett ist die Adresse, die in der Frage-Reihenfolge auch wirklich steht (F-M510)",
             SourceOrder.ForMedia(PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst, isSeries: false)[0]
@@ -3228,7 +3251,7 @@ internal static class Program
             && downloadSource.Contains("({Source}, score {Score}, hi={Hi})", StringComparison.Ordinal));
 
         Check("die geteilten Zeilen nennen die Quelle aus der Liste — feste Etiketten bleiben bei ihrem Endpunkt (F-M510)",
-            downloadSource.Contains("Api.Endpoints.Provenance.Name(quelle) + \" candidate(s)\"", StringComparison.Ordinal)
+            downloadSource.Contains("engine.Capabilities.Short + \" candidate(s)\"", StringComparison.Ordinal)
             && downloadSource.Contains("Provenance.Name(cand.Provider)", StringComparison.Ordinal)
             && uploadSource.Contains(
                 "\"[\" + Api.Endpoints.Provenance.Name(quelle) + \"] DRY-RUN would upload {Name} [{Lang}]\"",

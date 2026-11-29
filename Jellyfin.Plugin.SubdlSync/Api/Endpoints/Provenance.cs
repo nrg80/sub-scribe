@@ -40,20 +40,25 @@ public static class Provenance
     public const string MovieSubtitles = "moviesubtitles";
 
     /// <summary>
+    /// Die vierte Quelle: opensubtitles.com. Derselbe Wert wie ihr Engine-Schlüssel
+    /// (<c>Sources.Os.OsEngine.SourceKey</c>) — die Registry wird über diesen Namen gefragt, und zwei
+    /// Schreibweisen für eine Quelle wären ein Sonderfall an jeder Aufrufstelle.
+    /// </summary>
+    public const string OpenSubtitles = "os";
+
+    /// <summary>
     /// F-M486: the store value for a source.
     /// </summary>
     /// <param name="provider">The source.</param>
     /// <returns>The value the store keeps.</returns>
-    public static string Name(SubtitleProvider provider) => provider switch
+    public static string Name(SubtitleProvider provider)
     {
-        SubtitleProvider.TvSubtitles => TvSubtitles,
-        SubtitleProvider.MovieSubtitles => MovieSubtitles,
-
-        // SubDL ist der Rückfall und war der erste Wert im Store — ein unbekannter Anbieter wird
-        // deshalb NICHT auf ihn abgebildet, sondern bleibt bei seinem Namen. Der Rückfall steht hier
-        // nur für den einen Aufrufer, der SubDL meint, ohne ihn zu nennen (der Name selbst).
-        _ => Subdl,
-    };
+        // F-M769: der Wert ist der SITZ der Quelle — Schlüssel und gespeicherter Name sind derselbe.
+        // Damit gibt es keine zweite Tabelle, die bei einer fünften Quelle nachgezogen werden müsste.
+        // Der Rückfall bleibt SubDL: das war der erste Wert im Store, und ein Aufzählungswert, den
+        // dieser Build nicht kennt, bekommt keinen fremden Namen geliehen.
+        return Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.Key ?? Subdl;
+    }
 
     /// <summary>
     /// F-M486: the source a stored value names, or null when the row does not say.
@@ -67,19 +72,28 @@ public static class Provenance
             return null;
         }
 
-        if (string.Equals(origin.Trim(), TvSubtitles, StringComparison.OrdinalIgnoreCase))
+        string wert = origin.Trim();
+
+        // F-M769: gesucht wird der Aufzählungswert, dessen SCHLÜSSEL dem gespeicherten Namen entspricht.
+        // Die eine Ausnahme ist die vierte Quelle: ihr gespeicherter Name (<c>os</c>) ist nicht der Name
+        // ihres Aufzählungswerts — sie steht deshalb als einziger Sonderfall hier, bis Schritt B die
+        // Aufzählung ganz aus dem Bestand nimmt.
+        if (string.Equals(wert, OpenSubtitles, StringComparison.OrdinalIgnoreCase))
         {
-            return SubtitleProvider.TvSubtitles;
+            return SubtitleProvider.OpenSubtitles;
         }
 
-        if (string.Equals(origin.Trim(), MovieSubtitles, StringComparison.OrdinalIgnoreCase))
+        foreach (SubtitleProvider kandidat in Enum.GetValues<SubtitleProvider>())
         {
-            return SubtitleProvider.MovieSubtitles;
+            if (kandidat != SubtitleProvider.OpenSubtitles
+                && string.Equals(Sources.SourceSwitches.KeyOf(kandidat), wert, StringComparison.OrdinalIgnoreCase))
+            {
+                return kandidat;
+            }
         }
 
-        return string.Equals(origin.Trim(), Subdl, StringComparison.OrdinalIgnoreCase)
-            ? SubtitleProvider.Subdl
-            : null;
+        // Unbekanntes wird übersprungen, nicht geraten.
+        return null;
     }
 
     /// <summary>

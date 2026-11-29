@@ -183,6 +183,90 @@ public sealed record SourceCapabilities
     /// <summary>Die Beschriftung des Reiters (F-M746); leer heisst: der Kurzname der Zeile.</summary>
     public string Tab => string.IsNullOrEmpty(TabName) ? Short : TabName;
 
+    /// <summary>
+    /// Gets F-M768: der SITZ dieser Quelle in der Frage-Reihenfolge. Quellen mit demselben Sitz treten
+    /// für DENSELBEN Platz an — tvsubtitles.net und moviesubtitles.org sind zwei Adressen EINES Sitzes
+    /// (<c>tvst</c>), und die Medienart entscheidet, welche von beiden ihn einnimmt. Leer heisst:
+    /// der Sitz ist der Schlüssel selbst (eine Quelle, ein Platz).
+    /// <para>
+    /// Bis hierher stand diese Aussage als <c>InFamily</c>/<c>FamilyPage</c> im Ablauf und kannte genau
+    /// zwei Namen. Jetzt sagt sie die Quelle selbst, und der Ablauf fragt sie.
+    /// </para>
+    /// </summary>
+    public string Family { get; init; } = string.Empty;
+
+    /// <summary>Gets der Sitz mit Vorgabe: leer heisst „der Sitz ist der Schlüssel".</summary>
+    public string Seat => string.IsNullOrEmpty(Family) ? Key : Family;
+
+    /// <summary>
+    /// Gets F-M769: führt diese Quelle die HAUPTSUCHE des Laufs — die Abfrage mit Id-Prüfung, Backfill,
+    /// HI-Pool und Kontingent-Pfaden, die nicht über einen Endpunkt läuft? Genau eine Quelle tut das.
+    /// <para>
+    /// Die Frage stand bis hierher als <c>quelle == SourceOrder.MainSearch</c> an vier Stellen im
+    /// Ablauf; eine vierte Quelle hätte sie geerbt, ohne dass jemand es merkt.
+    /// </para>
+    /// </summary>
+    public bool IsMainSearch { get; init; }
+
+    /// <summary>
+    /// Gets F-M769: braucht die Suche dieser Quelle vorher einen FILMDATENSATZ (Titel, Jahr) und die
+    /// Nummer, unter der die Seite den Film führt? moviesubtitles.org sucht so; die übrigen Quellen
+    /// kommen mit Kennung oder Name aus. Die Frage ersetzt den Namensvergleich im Ablauf.
+    /// </summary>
+    public bool NeedsFilmRecord { get; init; }
+
+    /// <summary>
+    /// Gets F-M769: schickt die Quelle bei einer Abgabe zusätzlich den Inhalts-Hash der VIDEODATEI und
+    /// ihre Größe mit (opensubtitles.com ordnet eine Abgabe über beides einer Datei zu)? Die übrigen
+    /// Quellen brauchen beides nicht.
+    /// </summary>
+    public bool SendsMediaHash { get; init; }
+
+    /// <summary>
+    /// Gets F-M769: wird diese Quelle im Endpunkt-Katalog über den ALLGEMEINEN Engine-Endpunkt geführt
+    /// (ein dünner Adapter auf ihre vier Aufträge), statt über einen Alt-Client dieses Builds? Der Ablauf
+    /// baut den Katalog damit aus den Fähigkeiten, nicht aus vier festen Konstruktoraufrufen.
+    /// </summary>
+    public bool UsesEngineEndpoint { get; init; }
+
+    /// <summary>
+    /// Gets F-M769: holt der Abruf dieser Quelle seine Bytes als GANZES ARCHIV über den Archiv-Cache
+    /// (SubDL: ein Behälter, jede weitere Folge aus dem Cache)? Jede andere Quelle holt einen Griff.
+    /// </summary>
+    public bool OwnsArchiveFetch { get; init; }
+
+    /// <summary>
+    /// Gets F-M769: der DOWNLOAD-Schalter DIESES Laufs (<c>downloadEnabled</c> der eigenen Datei, mit
+    /// dem Alt-Wert als Rückfall). Die Registry verrechnet ihn beim Bauen; eine Engine allein sagt
+    /// „nicht gesetzt" mit <c>true</c>, weil der Schalter nicht ihre Eigenschaft ist.
+    /// </summary>
+    public bool DownloadEnabled { get; init; } = true;
+
+    /// <summary>Gets F-M769: der UPLOAD-Schalter DIESES Laufs; dieselbe Herkunft wie <see cref="DownloadEnabled"/>.</summary>
+    public bool UploadEnabled { get; init; } = true;
+
+    /// <summary>
+    /// Gets F-M769: liegt für den Download vor, was diese Quelle braucht (Zugang, Schlüssel)? Die Frage
+    /// stand als <c>_config.IsConfiguredForDownload(provider)</c> im Ablauf; die Registry beantwortet sie
+    /// aus den Fähigkeiten der Quelle.
+    /// </summary>
+    public bool ReadyForDownload { get; init; } = true;
+
+    /// <summary>Gets F-M769: liegt für den Upload vor, was diese Quelle braucht?</summary>
+    public bool ReadyForUpload { get; init; } = true;
+
+    /// <summary>
+    /// Gets F-M769: die Selbstauskunft einer Quelle, die einen eigenen Netzzustand führt (zuletzt
+    /// gesehener HTTP-Status, verworfene Einträge, Fehler des Behälters, selbst aufgelöste Nummer).
+    /// <c>null</c> heisst: diese Quelle führt keinen — der Ablauf fragt dann nichts und nennt 0.
+    /// </summary>
+    public ISourceDiagnostics? Diagnostics { get; init; }
+
+    /// <summary>Gets F-M769: bedient diese Quelle die genannte Medienart?</summary>
+    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
+    /// <returns>Wahr, wenn sie für diese Art zuständig ist.</returns>
+    public bool Serves(bool isSeries) => isSeries ? ServesSeries : ServesMovies;
+
     /// <summary>Gets kann die Quelle eigene Untertitel annehmen?</summary>
     public bool CanUpload { get; init; }
 
@@ -198,6 +282,19 @@ public sealed record SourceCapabilities
 
     /// <summary>Gets trennt die Quelle die gehörlosenfreundliche Fassung von der normalen?</summary>
     public bool CanHearingImpaired { get; init; }
+
+    /// <summary>
+    /// F-M809: die Quelle kann beim Abruf selbst auf eine andere Bildrate umrechnen.
+    /// <para>
+    /// Die Bildraten-Prüfung vor dem Abruf (F-M43) verwirft bis jetzt jeden Kandidaten, dessen
+    /// angegebene Rate mehr als die Toleranz von der Datei abweicht — bei den drei Altquellen ist das
+    /// richtig, weil sie nur liefern, was sie haben. OpenSubtitles.com nimmt dagegen <c>in_fps</c> und
+    /// <c>out_fps</c> im Abruf entgegen und rechnet auf dem Server um (dokumentiert in der OpenAPI-Datei,
+    /// gemessen am 29.11.2026). Wo diese Fähigkeit steht, wird ein solcher Kandidat geholt statt
+    /// verworfen — die Umrechnung ist dann Teil des Abrufs.
+    /// </para>
+    /// </summary>
+    public bool CanConvertFramerate { get; init; }
 
     /// <summary>
     /// Gets kann die Quelle Staffel-Behälter überhaupt annehmen? Das ist die Fähigkeit der QUELLE,
@@ -493,6 +590,18 @@ public sealed record SourceFetchRequest(string Handle, int? Episode = null, stri
     /// geschnittenen Filmen). Leer heißt „egal, die Quelle nimmt die erste".
     /// </summary>
     public string Language { get; init; } = string.Empty;
+
+    /// <summary>
+    /// F-M809: die Bildrate, in der der Untertitel vorliegt — nur für Quellen mit
+    /// <see cref="SourceCapabilities.CanConvertFramerate"/>. Null heißt „keine Umrechnung".
+    /// </summary>
+    public double InFps { get; init; }
+
+    /// <summary>
+    /// F-M809: die Bildrate, in der die Videodatei läuft. Zusammen mit <see cref="InFps"/> der Auftrag
+    /// „rechne um". Beide 0 = unverändert liefern.
+    /// </summary>
+    public double OutFps { get; init; }
 }
 
 /// <summary>
@@ -651,6 +760,25 @@ public sealed record SourceSendRequest
     /// Leer heißt „nur <see cref="ReleaseName"/>".
     /// </summary>
     public IReadOnlyList<string> Releases { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Gets der oshash der VIDEODATEI (nach OpenSubtitles-Lesart: Dateigröße plus die Summe der
+    /// 64-KiB-Blöcke vom Anfang und vom Ende), leer wenn der Lauf ihn nicht kennt.
+    /// <para>
+    /// Wie <see cref="EnsureTitle"/> und <see cref="DryRun"/> ein Feld, das nur ein TEIL der Quellen
+    /// auswertet: OpenSubtitles ordnet eine Abgabe über <c>moviehash</c> einer konkreten Datei zu und
+    /// braucht daneben die Größe. Die drei anderen Quellen lesen es nicht — sie lassen es stehen und
+    /// verhalten sich unverändert. Fehlt der Wert, wird nichts geraten: die Abgabe geht ohne Hash
+    /// hinaus und die Quelle ordnet den Eintrag keinem Film zu.
+    /// </para>
+    /// </summary>
+    public string MediaHash { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets die Größe der VIDEODATEI in Bytes, 0 wenn der Lauf sie nicht kennt — dasselbe Feld wie
+    /// <see cref="MediaHash"/>, nur die zweite Hälfte der Zuordnung (<c>moviebytesize</c>).
+    /// </summary>
+    public long MediaBytes { get; init; }
 }
 
 /// <summary>

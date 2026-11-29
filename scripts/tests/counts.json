@@ -1266,6 +1266,36 @@
       "checks": 3,
       "requirement": "F-M807",
       "title": "Jede Anfrage der Einstellungsseite traegt das Sitzungstoken: ein Helfer baut den Kopf, kein fetch() schickt nur Accept"
+    },
+    "T452": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M808",
+      "title": "Der Abruf nimmt den Griff, nicht die Adresse: der Kandidat traegt seinen Griff als eigenes Feld, jede Abrufstelle nimmt ihn, die Adresse ist nur Rueckfall fuer Alt-Clients, OpenSubtitles verweist auf die Seite des Eintrags"
+    },
+    "T453": {
+      "suite": "sources",
+      "checks": 8,
+      "requirement": "F-M809",
+      "title": "Die Bildraten-Umrechnung ist eine Faehigkeit: CanConvertFramerate im Vertrag, InFps/OutFps im Auftrag, in_fps/out_fps im Abruf, Vorpruefung fragt die Faehigkeit statt den Quellennamen"
+    },
+    "T454": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M811",
+      "title": "Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt: Plan am Kontingent-Vertrag, gefuellt aus /api/v2/me (subdl.com) und /infos/user (opensubtitles.com); der Endpunkt fragt jede Quelle der Registrierung in beiden Richtungen und laesst Zeilen ohne Kontingent weg; die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif."
+    },
+    "T455": {
+      "suite": "sources",
+      "checks": 12,
+      "requirement": "F-M812",
+      "title": "Zwei Grenzen, zwei Stellen: die Drosselung haengt an der HTTP-Kette (PacingHandler in NewHttpClient, halbe Sekunde aus MinCallPauseSec, nach jeder Antwort), das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, und der Lauf drosselt nicht an den Aufrufstellen. Der innere Handler bleibt der alte (HttpClientHandler) — nur die Pause ist neu."
+    },
+    "T456": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M813",
+      "title": "Das Kontingent gilt je Quelle fuer alle ihre Endpunkte: die Reaktion auf eine 429 fragt die Quelle, die sie schickte (Abruf: Herkunft des Kandidaten, Suche und Abgabe: Hauptsuchquelle), keine schluessellose Kontingentfrage mehr im Code, Protokoll nennt die Zahlen der gefragten Quelle."
     }
   }
 }

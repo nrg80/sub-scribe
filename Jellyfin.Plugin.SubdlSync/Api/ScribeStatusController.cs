@@ -153,6 +153,10 @@ public class ScribeStatusController : ControllerBase
             Tmdb = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
             Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
             Mst = Kachel("mst", "mst (moviesubtitles.org)"),
+
+            // Die vierte Quelle meldet sich selbst (OsStatus, Schlüssel `os`) — dieselbe Kachelform,
+            // keine eigene Probe in diesem Controller.
+            Os = Kachel("os", "os (opensubtitles.com)"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -545,6 +549,12 @@ public class ScribeStatusController : ControllerBase
 
         /// <summary>See <see cref="Tvst"/>: the film address of the same family.</summary>
         public ApiStatusDto Mst { get; set; } = new();
+
+        /// <summary>
+        /// Die vierte Quelle (opensubtitles.com). Ihre Selbstauskunft nennt Kontingent und Erreichbarkeit;
+        /// die Kachel trägt beides, weil die Seite nur malt, was die Quelle sagt.
+        /// </summary>
+        public ApiStatusDto Os { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

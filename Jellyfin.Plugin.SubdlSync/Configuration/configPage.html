@@ -155,6 +155,11 @@
                                 <span class="subdl-label">moviesubtitles.org</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <div class="subdl-status-row" id="OsStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">opensubtitles.com</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <h4 style="margin-top:0.8em;margin-bottom:0.3em;">Library directories</h4>
                             <div id="ScribeDirStatusList">
                                 <div class="fieldDescription">Loading…</div>
@@ -1532,7 +1537,11 @@ workers.forEach(function (w) {
                         // Plan / search / downloads, errors as 429 line.
                         // Old "API requests today... as of" form dropped
                         // (user decision 15.09.2026).
-                        if (!res || !res.search) {
+                        // F-M811: die Antwort darf auch ohne die alten SubDL-Felder gezeichnet werden,
+                        // solange sie Quellenzeilen trägt — sonst verdeckt ein SubDL-Altfeld die
+                        // Balken der übrigen Quellen.
+                        var hatQuellen = !!(res && res.sources && res.sources.length);
+                        if (!res || (!res.search && !hatQuellen)) {
                             box.textContent = 'Unavailable (bad response)';
                             box.style.display = 'block';
                             var dlBad = document.querySelector('#ScribeLocalDeferLine');
@@ -1600,10 +1609,43 @@ workers.forEach(function (w) {
                             deferLine.textContent = localLines.join('  ·  ');
                         }
                         var lines = [];
-                        lines.push('<div style="font-weight:600;">Plan: ' + (res.plan || 'Free') + '</div>');
-                        lines.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
-                        if (res.downloads) {
-                            lines.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                        // F-M811 (Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free,
+                        // Opensubtitles plan: XXX"): EIN Block je Quelle — Name, Tarif, then the bars
+                        // the source itself reports. The page names no source and counts nothing
+                        // itself: `name`, `plan`, `direction`, `used`, `limit` and `resetAtUtc` all
+                        // come from the answer, so a fifth source appears here without a change here.
+                        // The old SubDL-only rendering stays as the fallback for an answer that has no
+                        // `sources` yet (older server, cached page).
+                        if (hatQuellen) {
+                            var reihenfolge = [], proQuelle = {};
+                            for (var i = 0; i < res.sources.length; i++) {
+                                var r = res.sources[i];
+                                if (!r || !r.key) { continue; }
+                                if (!proQuelle[r.key]) { proQuelle[r.key] = []; reihenfolge.push(r.key); }
+                                proQuelle[r.key].push(r);
+                            }
+                            for (var k = 0; k < reihenfolge.length; k++) {
+                                var key = reihenfolge[k], zeilen = proQuelle[key];
+                                var name = zeilen[0].name || key;
+                                var tarif = '';
+                                for (var z = 0; z < zeilen.length; z++) {
+                                    if (zeilen[z].plan) { tarif = zeilen[z].plan; break; }
+                                }
+                                lines.push('<div style="font-weight:600;' + (k ? 'margin-top:0.6em;' : '') + '">'
+                                    + name + (tarif ? ' — plan: ' + tarif : '') + '</div>');
+                                for (var z2 = 0; z2 < zeilen.length; z2++) {
+                                    var zeile = zeilen[z2];
+                                    var etikett = zeile.direction === 'downloads' ? (name + ' downloads') : (name + ' requests');
+                                    var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
+                                    lines.push(renderBar(etikett, zeile.used, zeile.limit, wann));
+                                }
+                            }
+                        } else {
+                            lines.push('<div style="font-weight:600;">Plan: ' + (res.plan || 'Free') + '</div>');
+                            lines.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
+                            if (res.downloads) {
+                                lines.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                            }
                         }
                         box.innerHTML = lines.join('');
                         // The footer stamp is NOT written here any more (30.09.2026): this loader runs
@@ -1950,6 +1992,7 @@ workers.forEach(function (w) {
                 subdlSetLight('#TmdbApiStatus', 'grey', 'Checking…');
                 subdlSetLight('#TvstStatus', 'grey', 'Checking…');
                 subdlSetLight('#MstStatus', 'grey', 'Checking…');
+                subdlSetLight('#OsStatus', 'grey', 'Checking…');
                 var dirList = document.querySelector('#ScribeDirStatusList');
                 if (dirList) { dirList.innerHTML = '<div class="fieldDescription">Loading…</div>'; }
 
@@ -1968,6 +2011,9 @@ workers.forEach(function (w) {
                     var mst = data.Mst || {};
                     subdlSetLight('#TvstStatus', (tvst.Light || 'grey').toLowerCase(), tvst.Message);
                     subdlSetLight('#MstStatus', (mst.Light || 'grey').toLowerCase(), mst.Message);
+                    // Die vierte Quelle meldet sich selbst (eigene Kachel, eigener Schluessel `os`).
+                    var osStatus = data.Os || {};
+                    subdlSetLight('#OsStatus', (osStatus.Light || 'grey').toLowerCase(), osStatus.Message);
 
                     if (dirList) {
                         var dirs = data.Directories || [];
@@ -2001,6 +2047,7 @@ workers.forEach(function (w) {
                     subdlSetLight('#TmdbApiStatus', 'red', 'Status probe failed');
                     subdlSetLight('#TvstStatus', 'red', 'Status probe failed');
                     subdlSetLight('#MstStatus', 'red', 'Status probe failed');
+                    subdlSetLight('#OsStatus', 'red', 'Status probe failed');
                     if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; }
                 });
             }

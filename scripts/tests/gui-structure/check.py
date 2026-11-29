@@ -1709,8 +1709,10 @@ def main():
         # ...and the AUTOMATIC path must still be bound, or the removal took the rule with it.
         # F-M445: the automatic path is bound to the upload switch AND to the armed moment — there is
         # no cadence left to test against.
+        # F-M769: die Bindung ist dieselbe — die Quelle wird jetzt ueber ihre Faehigkeit gewaehlt
+        # (MainSearchUploadOn), nicht mehr ueber ihren Namen.
         check("the automatic path is still bound to the upload switch",
-              "config.IsUploadEnabled(SubtitleProvider.Subdl) && _postprocessArmUtc != DateTime.MinValue" in sched,
+              "Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue" in sched,
               "removing the rule entirely would let the schedule run with upload off")
     # The description names the BOUND half and only that. Operator order 08.10.2026: the trailing
     # "the button below always runs" had to go — the button sits directly beneath this line, so

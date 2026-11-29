@@ -1242,7 +1242,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // re-arms it ("the last order wins"). Upload switched off means nothing is armed at all: the
         // postprocessing resolves rejected uploads, work that only exists while the direction is on
         // (F-M291).
-        if (config.IsUploadEnabled(SubtitleProvider.Subdl) && _postprocessArmUtc != DateTime.MinValue)
+        if (Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue)
         {
             if (nowUtc >= _postprocessArmUtc)
             {
@@ -1323,7 +1323,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 nowUtc,
                 GetUploadPostprocessDue(),
                 Pipeline.UploadPipeline.IsPostprocessingRunning,
-                config.IsUploadEnabled(SubtitleProvider.Subdl),
+                Sources.SourceRegistry.MainSearchUploadOn(config),
                 config.UploadPostprocessDelayMinutes);
             if (postprocessHold is not null)
             {
@@ -1361,8 +1361,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // QueueScheduledTask then drops the fire silently. Test this BEFORE the
             // marker is consumed so the slot stays claimable for the next tick.
             // Checked for both directions, since either may be missing.
-            if ((config.IsDownloadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (config.IsUploadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeUploadTask>()))
+            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
+                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // marker NOT set → fires on a later tick
             }
@@ -1383,8 +1383,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // the cycle via the dispatcher (seed → down → up). The per-direction
             // task queueing stays as the delivery mechanism — both tasks forward
             // to TriggerCycle, which is idempotent (one cycle at a time).
-            bool downloadJoins = config.IsDownloadEnabled(SubtitleProvider.Subdl);
-            bool uploadJoins = config.IsUploadEnabled(SubtitleProvider.Subdl);
+            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
             if (downloadJoins)
             {
@@ -1422,8 +1422,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // F-M212: catch-up queueing needs the same registration guard as the
             // regular fire — an early-startup miss would otherwise set _catchUpFired
             // and drop the cycle for the whole day.
-            if ((config.IsDownloadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (config.IsUploadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeUploadTask>()))
+            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
+                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // retry on a later tick
             }
@@ -1433,8 +1433,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             LogUtil.Normal(_logger, 
                 "[Sub Scribe] Refetch catch-up: missed anchor window — queueing one cycle (F-M156).");
 
-            bool downloadJoins = config.IsDownloadEnabled(SubtitleProvider.Subdl);
-            bool uploadJoins = config.IsUploadEnabled(SubtitleProvider.Subdl);
+            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
             if (downloadJoins)
             {
