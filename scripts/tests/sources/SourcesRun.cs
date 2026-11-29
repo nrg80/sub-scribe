@@ -1898,6 +1898,13 @@ internal static class Program
         Check(osClient2.Contains("public enum OsUploadPermission", StringComparison.Ordinal)
               && osClient2.Contains("NotEnabled,", StringComparison.Ordinal),
             "F-M816: drei Auskuenfte, keine Behauptung bei Schweigen");
+        // Gemessen 29.11.2026: die Erlaubnis haengt am Schluessel, nicht am Konto — die Sonde braucht
+        // keine Anmeldung. Damit kann ein falsches Kontokennwort die Auskunft nicht verfaelschen.
+        int probeStart = osClient2.IndexOf("public async Task<OsUploadPermission> CheckUploadPermissionAsync", StringComparison.Ordinal);
+        int probeEnde = osClient2.IndexOf("/// <summary>Anmelden und das Merkzeichen holen.</summary>", probeStart, StringComparison.Ordinal);
+        string probeRumpf = probeEnde > probeStart ? osClient2[probeStart..probeEnde] : string.Empty;
+        Check(probeRumpf.Length > 0 && !probeRumpf.Contains("SignInAsync", StringComparison.Ordinal),
+            "F-M816: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
 
         string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
         Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),

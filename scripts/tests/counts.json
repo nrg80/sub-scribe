@@ -1311,7 +1311,7 @@
     },
     "T459": {
       "suite": "sources",
-      "checks": 8,
+      "checks": 9,
       "requirement": "F-M816",
       "title": "Abgabe-Erlaubnis erfragen und in der Ampel nennen: leere Sonde (nichts speicherbar), uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz an der Ampel, eine Stunde gemerkt, nur bei eingeschalteter Abgabe, Status-Client am Trace-Kanal."
     }

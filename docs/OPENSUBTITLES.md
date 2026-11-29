@@ -245,7 +245,11 @@ it looks at the content:
   neither `subcontent` nor `moviehash` travels with it. One API call (the pacer, F-M812), no download
   allowance.
 - Measured 29.11.2026: **all five** consumer keys on this host — the one Sub Scribe carries and the four older
-  ones `scripts/movies2-sub-uploader.py` uses — answer `403 uploads_not_enabled`. The permission that produced
+  ones `scripts/movies2-sub-uploader.py` uses — answer `403 uploads_not_enabled`, and they do so **without a
+  token**: the permission hangs on the consumer key, not on the account, and it is checked before any login.
+- The permission existed once. The uploader's log carries **3.754** successful sends (✅) through this same
+  route, the last run on 26.08.2026 04:41 ending "59 ok, 3 failed" with no `403` anywhere. It was withdrawn
+  between 26.08.2026 and today — not absent from the start. The permission that produced
   the entry of 16.08.2026 is present on none of them today.
 
 In the plugin the answer reaches the operator without opening a log: `OsStatus` appends it to its light —

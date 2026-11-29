@@ -208,11 +208,11 @@ public sealed class OpenSubtitlesClient
             return OsUploadPermission.Unknown;
         }
 
-        if (!await SignInAsync(force: false, ct).ConfigureAwait(false))
-        {
-            return OsUploadPermission.Unknown;
-        }
-
+        // KEINE Anmeldung nötig — gemessen am 29.11.2026: die Erlaubnis hängt am VERBRAUCHERSCHLÜSSEL,
+        // nicht am Konto. Alle fünf Schlüssel antworten `403 uploads_not_enabled` auch ohne Merkzeichen,
+        // und zwar bevor eine Anmeldung geprüft würde. Das spart einen Aufruf und die Anmeldegrenze
+        // (1/s, 10/min, 30/h) — und es heißt: ein falsches Kontokennwort kann diese Auskunft nicht
+        // verfälschen (zwei der fünf Konten antworten beim Anmelden 401, siehe F-M816).
         using HttpRequestMessage request = Message(HttpMethod.Post, "/subtitles/upload", "{}");
         // Der Zusatz „probe" steht im Nachtrag der ANTWORTZEILE, nicht im Pfad: ein Pfad mit Klammern
         // wird in der Kurzform prozent-kodiert (gemessen: `…/upload%20(probe,%20empty%20payload)`) und
