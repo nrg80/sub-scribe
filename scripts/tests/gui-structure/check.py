@@ -1670,18 +1670,21 @@ def main():
     # wrote no status row, so the operator saw an empty list and reported the run as not having happened
     # (prod log 23:20:22→25: the work WAS done). Only ScribePostprocessTask writes the "Upl. Postproc."
     # row, so the task route is the one that leaves evidence.
-    check("RunPostprocessNow starts the task, not the endpoint",
-          "subdlStartTask('SubDL Postprocessing')" in html
-          and "Plugins/SubdlSync/PostprocessUploads" not in html,
-          "the endpoint writes no status row; the button must reach the task that does")
-    # The string above is matched against the task's Name at RUNTIME (subdlStartTask looks the task up by
-    # name). A rename on either side would answer "Task not found" in the browser while every build and
-    # every other check stayed green — so the literals are tied together here.
+    # F-M295: the literal in the page is tied to the task's own Name — read from the source, not
+    # repeated here. A hardcoded copy passes every green build while the browser answers
+    # "Task not found" (measured 29.11.2026: both task and button were renamed, the check kept the old
+    # spelling and failed the release instead of the browser).
     post_task_src = read_source("ScheduledTasks", "ScribePostprocessTask.cs")
-    if post_task_src:
-        check("the button's task name matches ScribePostprocessTask.Name",
-              'Name => "SubDL Postprocessing"' in post_task_src,
-              "a name mismatch fails only in the browser, as 'Task not found'")
+    _pp_m = re.search(r'Name => "([^"]+)"', post_task_src or "")
+    _pp_name = _pp_m.group(1) if _pp_m else ""
+    _pp_btn = re.search(r"#RunPostprocessNow'\)\.addEventListener.*?subdlStartTask\('([^']+)'\)", html, re.S)
+    _pp_lit = _pp_btn.group(1) if _pp_btn else ""
+    check("RunPostprocessNow starts the task, not the endpoint",
+          bool(_pp_lit) and "Plugins/SubdlSync/PostprocessUploads" not in html,
+          "the endpoint writes no status row; the button must reach the task that does")
+    check("the button's task name matches ScribePostprocessTask.Name",
+          bool(_pp_name) and _pp_lit == _pp_name,
+          "a name mismatch fails only in the browser, as 'Task not found'")
 
     # F-M291 (operator order 08.10.2026, "Nur die automatischen runs vom Postprocessing an den upload
     # binden, manuell darf immer"): the upload binding belongs to the AUTOMATIC path ONLY. This is a
