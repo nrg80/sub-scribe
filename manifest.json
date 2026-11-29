@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.103",
-        "changelog": "v12.3.8.103: A closed title is called a pause everywhere — the ladder names the date it opens again instead of claiming \"closed for good\", which stopped being true with the seven day pause.",
+        "version": "12.4.0.0",
+        "changelog": "v12.4.0.0: OpenSubtitles.com joins as the fourth source. It searches by IMDb, TMDb, name and content hash, fetches through the handle of its own search, converts subtitles between frame rates, keeps its own twenty downloads a day and hands back its own answers even when it comes to nothing. The quota block in the settings now draws one bar per source and per direction and names the tariff each account runs on. Both limits sit where they belong: the rate limit on the API call, one pause for every endpoint, and the daily allowance on the fetch and the send, which now asks the source that answered a 429 instead of always asking SubDL. A zero answer from a foreign filter is no longer taken as evidence, and a sent subtitle that arrives anonymously is recorded as sent and unattributed rather than as missing.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.103-dev/Jellyfin.Plugin.SubdlSync_12.3.8.103.zip",
-        "checksum": "d5460193d4b014a3c813fe5ed92574f7",
-        "timestamp": "2026-11-29T14:10:23Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.0-dev/Jellyfin.Plugin.SubdlSync_12.4.0.0.zip",
+        "checksum": "7aa00817fad45b1dc100ca9fdf476fac",
+        "timestamp": "2026-11-29T21:56:41Z"
       }
     ]
   }
