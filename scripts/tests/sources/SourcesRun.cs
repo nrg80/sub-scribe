@@ -1675,7 +1675,7 @@ internal static class Program
         Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
 
         string vertragM = File.ReadAllText(Path.Combine(sourcesDir, "MaintenanceContract.cs"));
-        Check(vertragM.Contains("string? Plan = null,", StringComparison.Ordinal),
+        Check(vertragM.Contains("string? Plan = null);", StringComparison.Ordinal),
             "F-M811: der Kontingent-Vertrag traegt den Tarif");
         Check(vertragM.Contains("string Name { get; }", StringComparison.Ordinal),
             "F-M811: die Quelle nennt ihren Anzeigenamen selbst");
@@ -1941,22 +1941,15 @@ internal static class Program
             "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
         Check(osStatus2.Contains("\"API key not allowed for upload\"", StringComparison.Ordinal),
             "F-M816: der Satz lautet genau \"API key not allowed for upload\"");
-        // Betreiber-Anweisung 29.11.2026: „Fuer die 3/20 downloads haben wir den api balken" und
-        // „Das muessen wir nicht doppelt zur ampel..nur den balken bitte" — die Ampel traegt weder die
-        // Zahlen des Balkens noch die Notiz; die Notiz haengt an der Zeile des Balkens.
+        // Betreiber-Korrektur 29.11.2026: „Die upload nachricht und nur die war an der ampel schon gut.
+        // Reachable, API key not allowed for upload" — die Zahlen bleiben im Balken, der Satz zur Abgabe
+        // steht an der Ampel. Genau diese Trennung: Ampel = Zustand, Balken = Zahlen.
         Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
             "F-M811: die Ampel wiederholt die Zahlen des Balkens nicht");
-        Check(!osStatus2.Contains("licht = licht with { Message = licht.Message", StringComparison.Ordinal),
-            "F-M816: die Ampel bekommt keinen Zusatz mehr — die Notiz gehoert an den Balken");
-        Check(osStatus2.Contains("Note: await UploadNoteAsync(client, ct)", StringComparison.Ordinal),
-            "F-M816: die Abruf-Zeile des Balkens traegt die Notiz aus derselben Sonde");
-        string vertragDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "MaintenanceContract.cs"));
-        Check(vertragDatei.Contains("string? Note = null);", StringComparison.Ordinal),
-            "F-M816: der Kontingent-Vertrag kennt eine Notiz je Zeile (null = nichts zu sagen)");
-        Check(File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("note = antwort.Note", StringComparison.Ordinal),
-            "F-M816: der Kontingent-Endpunkt reicht die Notiz an die Seite");
-        Check(File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html")).Contains("if (zeile.note)", StringComparison.Ordinal),
-            "F-M816: die Seite zeichnet die Notiz an der Balkenzeile");
+        Check(osStatus2.Contains("licht = licht with { Message = licht.Message + \" · \" + abgabe };", StringComparison.Ordinal),
+            "F-M816: die Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
+        Check(!osStatus2.Contains("Note:", StringComparison.Ordinal),
+            "F-M816: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
 
         // -----------------------------------------------------------------------------------------
         // Bericht.

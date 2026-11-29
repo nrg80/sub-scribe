@@ -126,9 +126,16 @@ public sealed class OsStatus : ISourceStatus
                 Configured: client.HasCredentials, Message: ex.Message);
         }
 
-        // F-M816 (Betreiber-Anweisung 29.11.2026: „Das müssen wir nicht doppelt zur Ampel … nur den
-        // Balken bitte"): die Erlaubnis steht NICHT mehr an der Ampel — sie hängt an der Zeile des
-        // Balkens (`SourceQuotaAnswer.Note`). Eine Auskunft, zwei Plätze wären Lärm.
+        // F-M816 (Betreiber-Korrektur 29.11.2026: „Nein. Die upload nachricht und nur die war an der
+        // ampel schon gut. Reachable, API key not allowed for upload"): der Satz zur Abgabe steht an der
+        // Ampel — sie ist der Ort für Zustände, der Balken ist der Ort für Zahlen. Also: Ampel
+        // „reachable · API key not allowed for upload", Balken unverändert 17/20.
+        string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
+        if (abgabe is not null)
+        {
+            licht = licht with { Message = licht.Message + " · " + abgabe };
+        }
+
 
         uhr.Stop();
         return new SourceStatusAnswer(
@@ -175,10 +182,7 @@ public sealed class OsStatus : ISourceStatus
                 konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
                 // F-M811: der Tarif kommt aus derselben Selbstauskunft wie die Zahlen (`level`), bei
                 // VIP-Konten mit dem Zusatz, der die 1.000 Abrufe erklärt.
-                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level),
-                // F-M816: die Abgabe-Erlaubnis gehört an den Balken (Betreiber-Anweisung „nur den Balken
-                // bitte") — dieselbe Sonde wie an der Ampel, dasselbe Stundengedächtnis, ein Aufruf.
-                Note: await UploadNoteAsync(client, ct).ConfigureAwait(false));
+                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level));
         }
         catch (OperationCanceledException)
         {

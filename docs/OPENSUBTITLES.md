@@ -259,19 +259,23 @@ call 2.
 
 ## Where the operator sees it (F-M816/F-M817)
 
-The bar for this source in General → *opensubtitles.com downloads* carries the sentence; the light does not
-(operator: "Das müssen wir nicht doppelt zur Ampel..nur den Balken bitte"):
+The light for this source in General → *opensubtitles.com* carries the sentence; the bar keeps the numbers
+(operator: "Die upload nachricht und nur die war an der ampel schon gut. Reachable, API key not allowed for
+upload"):
+
+```
+● opensubtitles.com   reachable · API key not allowed for upload
+```
 
 ```
 OpenSubtitles.com — plan: Sub leecher
   OpenSubtitles.com downloads                       17 / 20
   resets 00:59
-  API key not allowed for upload
 ```
 
 It appears **only while that source's upload switch is on** (operator: "und nur wenn upload … eingeschaltet"),
-is remembered for an hour and costs one call without a login. The numbers stay where they were — the bar —
-and the light keeps saying only `reachable`.
+is remembered for an hour and costs one call without a login. Ampel = Zustand, Balken = Zahlen; neither
+repeats the other.
 
 The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
 `23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth

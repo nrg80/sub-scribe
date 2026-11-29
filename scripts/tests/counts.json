@@ -1311,9 +1311,9 @@
     },
     "T459": {
       "suite": "sources",
-      "checks": 13,
+      "checks": 9,
       "requirement": "F-M816",
-      "title": "Abgabe-Erlaubnis erfragen und als Notiz an die Balkenzeile haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Notiz in Vertrag/Endpunkt/Seite, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen und ohne Zusatz."
+      "title": "Abgabe-Erlaubnis erfragen und als Zusatz an die Ampel haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz \"API key not allowed for upload\" an der Ampel, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen, Balken ohne Notiz."
     },
     "T460": {
       "suite": "sources",

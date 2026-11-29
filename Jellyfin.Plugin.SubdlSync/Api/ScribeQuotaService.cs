@@ -485,9 +485,7 @@ public class ScribeQuota : ControllerBase
                         remaining = antwort.Remaining,
                         used = antwort.Limit > 0 && antwort.Remaining >= 0 ? antwort.Limit - antwort.Remaining : 0,
                         resetAtUtc = antwort.ResetAtUtc?.ToString("O"),
-                        reason = antwort.Reason,
-                        // F-M816: was nicht in den Zähler passt, steht als kurze Notiz an der Zeile.
-                        note = antwort.Note
+                        reason = antwort.Reason
                     });
                 }
             }

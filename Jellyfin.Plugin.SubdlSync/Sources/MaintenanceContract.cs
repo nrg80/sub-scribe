@@ -276,11 +276,7 @@ public sealed record SourceQuotaAnswer(
     // Der Name wird nicht in der Oberfläche erfunden und nicht aus einer Liste im Plugin nachgeschlagen:
     // er ist das, was die Quelle über das Konto sagt, das die Zahlen geliefert hat. null heißt „diese
     // Quelle nennt keinen Tarif" — dann steht dort auch keiner.
-    string? Plan = null,
-    // F-M816 (Betreiber-Anweisung 29.11.2026: „Das müssen wir nicht doppelt zur Ampel … nur den Balken
-    // bitte"): Was NICHT in den Zähler passt, steht als kurze Notiz an der Zeile des Balkens — nicht an
-    // der Ampel. Beispiel: ein Verbraucherschlüssel, der nicht abgeben darf. null heißt „nichts zu sagen".
-    string? Note = null);
+    string? Plan = null);
 
 /// <summary>
 /// F-M730: der DRITTE, schmale Vertrag — die Selbstauskunft einer Quelle. Betreiber-Entscheidung
