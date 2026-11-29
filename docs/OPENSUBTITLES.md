@@ -213,3 +213,22 @@ only. That promise needed fixing on 29.11.2026 — a bare path (`/subtitles?imdb
 *file*, and the short form came out as `file:///subtitles%3Fimdb_id=…`, query percent-encoded into the path
 instead of removed. `SiteTrace.Short` now cuts the query before parsing and leaves file addresses alone.
 Measured after: 2 lines for a seven-candidate search, no allowance spent (searching is free).
+
+## Sending: this consumer may not (F-M815)
+
+Measured 29.11.2026, 21:34, through the engine with a real file from a run (Tracker S01E01, German, 47.099
+bytes; video 332.030.358 bytes, oshash `fab4480b5741bf56`): login answered **200**, then
+`POST /subtitles/upload` answered **403** —
+
+```json
+{"error_code":"uploads_not_enabled","message":"Uploads are not enabled for this API consumer. Please contact us to request upload access."}
+```
+
+So the consumer key Sub Scribe carries may not send at all. The entry of 16.08.2026 (`11822640`) came through
+one of the four older consumer keys that `scripts/movies2-sub-uploader.py` uses — those hold the permission,
+which is why the earlier reading "the send arrives, but anonymously" belongs to *those* keys. For this one the
+send is not anonymous, it is impossible until opensubtitles.com grants upload access to the consumer.
+
+The verdict was mis-booked as well: a 403 counted as *failed*, which reads like a network fault the next run
+would retry. `OsEngine.Translate` reads the body now — `uploads_not_enabled` becomes a **rejection** with the
+source's own sentence, every other 401/403 stays a failure.

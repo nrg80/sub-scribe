@@ -1859,10 +1859,31 @@ internal static class Program
             "F-M814: die Antwortzeile kann einen Nachtrag tragen, ohne eine dritte Zeile zu erzeugen (F-M24a)");
 
         // -----------------------------------------------------------------------------------------
+        // (w) F-M815: die Abgabe-Antwort wird GELESEN. Gemessen 29.11.2026, 21:34: 403 mit
+        //     {"error_code":"uploads_not_enabled"} — dieser Verbraucherschluessel darf gar nicht abgeben.
+        //     Vorher galt 403 als Fehlschlag und sah wie ein Netzfehler aus, den der naechste Lauf
+        //     wieder versucht. Geprueft wird die Zuordnung der Ausgaenge.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(w) Die Abgabe-Antwort wird gelesen (F-M815)");
+
+        Check(osDatei.Contains("ruhig.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+            "F-M815: die Engine liest den Klartext der Absage");
+        Check(osDatei.Contains("uploads are not enabled for this API consumer — opensubtitles.com must grant upload access", StringComparison.Ordinal),
+            "F-M815: die Absage nennt den Grund in Worten");
+        Check(osDatei.Contains("if (ergebnis.Status is 401 or 403)", StringComparison.Ordinal),
+            "F-M815: jeder andere 401/403 bleibt ein Fehlschlag (keine pauschale Umdeutung)");
+        Check(osDatei.Contains("if (ergebnis.Status == 409)", StringComparison.Ordinal)
+              && osDatei.Contains("already in database", StringComparison.Ordinal),
+            "F-M815: 409 \"already in database\" bleibt ein Ja");
+        Check(osDatei.Contains("if (ergebnis.Status is 406 or 429)", StringComparison.Ordinal),
+            "F-M815: 406/429 bleiben beschaeftigt");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T457, F-M682-F-M814)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T458, F-M682-F-M815)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

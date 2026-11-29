@@ -1302,6 +1302,12 @@
       "checks": 11,
       "requirement": "F-M814",
       "title": "Debug-Kanal der vierten Quelle: DebugTrace im Client, zwei Zeilen je Anfrage ueber SiteTrace (Anmeldung, Suche/Abruf/Abgabe/Selbstauskunft, Dateiabruf mit Bytes), Kanal ueber SourceEngineContext.Trace von OnApiTrace beider Ablaeufe, und SiteTrace.Short schneidet die Abfrage vor dem Auswerten."
+    },
+    "T458": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M815",
+      "title": "Die Abgabe-Antwort wird gelesen: uploads_not_enabled (403) ist eine Absage mit dem Satz der Quelle, andere 401/403 bleiben Fehlschlag, 409 ist ein Ja, 406/429 bleiben beschaeftigt."
     }
   }
 }

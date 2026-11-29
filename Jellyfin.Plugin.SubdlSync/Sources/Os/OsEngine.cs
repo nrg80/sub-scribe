@@ -655,6 +655,21 @@ public sealed class OsEngine : ISourceEngine
             return SourceSendAnswer.Accepted(reason: "already in database");
         }
 
+        // F-M815 (gemessen 29.11.2026, 21:34): Ein 403 ist hier KEIN vorübergehender Fehler, sondern ein
+        // Nein mit Namen. Der Klartext der Quelle lautete
+        // {"error_code":"uploads_not_enabled","message":"Uploads are not enabled for this API consumer.
+        // Please contact us to request upload access."} — dieser Verbraucherschlüssel darf gar nicht
+        // abgeben. Als „fehlgeschlagen" verbucht, sieht das im Lauf wie ein Netzfehler aus und wird beim
+        // nächsten Mal wieder versucht; als Absage mit dem Satz der Quelle steht die Wahrheit im Bericht,
+        // und der Lauf lässt es bleiben.
+        if (ergebnis.Status == 403
+            && ergebnis.Response is { } ruhig
+            && ruhig.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            return SourceSendAnswer.Rejected(
+                "uploads are not enabled for this API consumer — opensubtitles.com must grant upload access");
+        }
+
         if (ergebnis.Status is 401 or 403)
         {
             return SourceSendAnswer.Failed("HTTP " + ergebnis.Status.ToString(CultureInfo.InvariantCulture));
