@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.102",
-        "changelog": "v12.3.8.102: The title ladder of tvsubtitles and moviesubtitles closes a title after two failed moves instead of four — the seven day pause does the waiting, so the third and fourth move only burned twelve seconds per title while the site was unreachable.",
+        "version": "12.3.8.103",
+        "changelog": "v12.3.8.103: A closed title is called a pause everywhere — the ladder names the date it opens again instead of claiming \"closed for good\", which stopped being true with the seven day pause.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.102-dev/Jellyfin.Plugin.SubdlSync_12.3.8.102.zip",
-        "checksum": "5a8b29c7c9d437fdba7c5e2753b4a630",
-        "timestamp": "2026-11-29T13:50:56Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.103-dev/Jellyfin.Plugin.SubdlSync_12.3.8.103.zip",
+        "checksum": "d5460193d4b014a3c813fe5ed92574f7",
+        "timestamp": "2026-11-29T14:10:23Z"
       }
     ]
   }
