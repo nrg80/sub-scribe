@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.99",
-        "changelog": "v12.3.8.99: A language counts as present in every container Jellyfin plays (.ass, .vtt, .sub and more), so it is not fetched twice; a sidecar without a language in its name has it detected from its text.",
+        "version": "12.3.8.103",
+        "changelog": "v12.3.8.103: A closed title is called a pause everywhere — the ladder names the date it opens again instead of claiming \"closed for good\", which stopped being true with the seven day pause.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.99/Jellyfin.Plugin.SubdlSync_12.3.8.99.zip",
-        "checksum": "88fd499f6e151cf8367dc774b77e68c1",
-        "timestamp": "2026-11-28T19:21:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.103-dev/Jellyfin.Plugin.SubdlSync_12.3.8.103.zip",
+        "checksum": "d5460193d4b014a3c813fe5ed92574f7",
+        "timestamp": "2026-11-29T14:10:23Z"
       }
     ]
   }

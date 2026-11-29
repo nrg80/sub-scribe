@@ -51,7 +51,7 @@ public class ScribeUploadTask : IScheduledTask
     }
 
     /// <inheritdoc />
-    public string Name => "SubDL/TMDB — Subtitle Upload";
+    public string Name => "Sub Scribe — Subtitle Upload";
 
     /// <inheritdoc />
     public string Key => "SubdlSyncUploadTask";

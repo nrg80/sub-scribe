@@ -527,7 +527,7 @@ Without a hash **and** without a path row it stays with the honest result: the n
 
 **T317:** Create, search up, close the pair (F-M607). **1 check** in `endpoints` (342 → 343).
 
-**T318:** The title ladder (F-M608): pauses 2/4/8 s, lock after the fourth failure, cache before every access, only tvst and mst, memo list against the repetition per track. **5 checks** in `endpoints` (343 → 348).
+**T318:** The title ladder (F-M608): pause table 2/4/8 s, lock after the **second** failure (four until 29.11.2026), cache before every access, only tvst and mst, memo list against the repetition per track. **5 checks** in `endpoints` (343 → 348).
 
 **T319:** The three verdicts (F-M609): four verdict values, no verdict on timeout/exception/cancellation, 429/5xx as disruption, SubDL special cases, remembering after the verdict, separate header. **6 checks** in `endpoints`.
 

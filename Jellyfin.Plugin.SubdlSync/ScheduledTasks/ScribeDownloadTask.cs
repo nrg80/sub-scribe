@@ -49,7 +49,7 @@ public class ScribeDownloadTask : IScheduledTask
     }
 
     /// <inheritdoc />
-    public string Name => "SubDL/TMDB — Subtitle Download";
+    public string Name => "Sub Scribe — Subtitle Download";
 
     /// <inheritdoc />
     public string Key => "SubdlSyncDownloadTask";

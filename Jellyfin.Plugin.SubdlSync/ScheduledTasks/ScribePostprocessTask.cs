@@ -34,7 +34,7 @@ public class ScribePostprocessTask : IScheduledTask
         _logger = logger;
     }
 
-    public string Name => "SubDL Postprocessing";
+    public string Name => "Sub Scribe — Postprocessing";
 
     public string Key => "SubDLPostprocessTask";
 
