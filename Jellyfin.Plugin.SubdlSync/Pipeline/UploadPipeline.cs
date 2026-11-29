@@ -7354,7 +7354,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — title {Title} is closed after repeated failed creations ({Reason}), nothing asked (F-M608)",
+                "[moviesubtitles] {Name} [{Lang}] — title {Title} is paused after repeated failed creations ({Reason}), nothing asked until the pause ends (F-M608, F-M771)",
                 neutralName, lang, msubTitelId, msubGesperrt);
             return UploadResult.Skipped("film-source-title-closed");
         }
@@ -7798,7 +7798,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[tvsubtitles] {Name} [{Lang}] — title {Title} is closed after repeated failed creations ({Reason}), nothing asked (F-M608)",
+                "[tvsubtitles] {Name} [{Lang}] — title {Title} is paused after repeated failed creations ({Reason}), nothing asked until the pause ends (F-M608, F-M771)",
                 neutralName, lang, tvstTitelId, tvstGesperrt);
             return UploadResult.Skipped("second-source-title-closed");
         }

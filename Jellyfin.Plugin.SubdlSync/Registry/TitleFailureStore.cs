@@ -232,7 +232,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// Closes every pair of this title for good.
+    /// Closes every pair of this title — seven days plus an offset, then one probe (F-M771).
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -408,7 +408,7 @@ public static class TitleFailureStore
 }
 
 /// <summary>
-/// F-M608: how often creating and finding a title failed, and whether it is closed for good.
+/// F-M608: how often creating and finding a title failed, and whether the title is paused.
 /// </summary>
 public class TitleFailureEntity
 {

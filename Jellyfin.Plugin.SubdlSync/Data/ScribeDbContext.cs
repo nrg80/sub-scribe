@@ -842,7 +842,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M608: how often creating and finding a title failed, and whether it is closed for good.
+    /// F-M608: how often creating and finding a title failed, and whether the title is paused.
     /// </summary>
     private void EnsureTitleFailuresTable()
     {
@@ -2162,7 +2162,7 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>F-M605: the remembered refusals of the sources, per track and content hash.</summary>
     public DbSet<SourceRefusalEntity> SourceRefusalRows => Set<SourceRefusalEntity>();
 
-    /// <summary>F-M608: the titles whose creation keeps failing, and the ones closed for good.</summary>
+    /// <summary>F-M608: the titles whose creation keeps failing, and the ones paused right now.</summary>
     public DbSet<TitleFailureEntity> TitleFailureRows => Set<TitleFailureEntity>();
 
     /// <summary>

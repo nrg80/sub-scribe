@@ -120,9 +120,15 @@ internal static class TitleLadder
         if (!trockenlauf && !letzteStoerung && !nurAusDerAblage)
         {
             Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Close(quelle, titelId, letzterGrund ?? "?");
+            // F-M771/F-M610-Nachtrag (Bediener 29.11.2026: „Schließen können wir bei pause nimmer"):
+            // die Sperre ist eine Pause. Die Zeile nennt deshalb das Datum, an dem der Titel von selbst
+            // wieder anklopft, statt „for good" zu behaupten (das war der Stand vor F-M771).
+            DateTime wiederAb = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(
+                DateTime.UtcNow,
+                Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.KeyOf(quelle, titelId));
             LogUtil.Normal(logger,
-                "[Sub Scribe] {Source} title {Title}: {Zuege} attempts failed ({Reason}) — every pair of this title is closed for good (F-M608)",
-                quelle, titelId, zuege, letzterGrund ?? "?");
+                "[Sub Scribe] {Source} title {Title}: {Zuege} attempts failed ({Reason}) — every pair of this title is paused until {Until:yyyy-MM-dd HH:mm}, then one probe (F-M608, F-M771)",
+                quelle, titelId, zuege, letzterGrund ?? "?", wiederAb);
             return (ergebnis, false, true);
         }
 
