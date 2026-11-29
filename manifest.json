@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.101",
-        "changelog": "v12.3.8.101: The postprocessing task is called Sub Scribe — Postprocessing as well.",
+        "version": "12.3.8.102",
+        "changelog": "v12.3.8.102: The title ladder of tvsubtitles and moviesubtitles closes a title after two failed moves instead of four — the seven day pause does the waiting, so the third and fourth move only burned twelve seconds per title while the site was unreachable.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.101-dev/Jellyfin.Plugin.SubdlSync_12.3.8.101.zip",
-        "checksum": "b528187745d9eedc431a3edc4746d787",
-        "timestamp": "2026-11-29T09:41:35Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.102-dev/Jellyfin.Plugin.SubdlSync_12.3.8.102.zip",
+        "checksum": "5a8b29c7c9d437fdba7c5e2753b4a630",
+        "timestamp": "2026-11-29T13:50:56Z"
       }
     ]
   }
