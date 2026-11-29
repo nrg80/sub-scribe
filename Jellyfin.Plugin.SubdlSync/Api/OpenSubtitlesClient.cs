@@ -149,6 +149,43 @@ public sealed class OpenSubtitlesClient
     /// <param name="force">Wahr, um ein vorhandenes Token zu verwerfen und neu anzumelden.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Wahr, wenn danach ein Token gilt.</returns>
+    /// <summary>
+    /// F-M814 (Betreiber-Frage 29.11.2026: „Haben wir debug für os eingeführt?"): derselbe Kanal, den
+    /// die drei anderen Quellen führen — je Anfrage eine Zeile beim Absenden und eine mit dem Status.
+    /// <para>
+    /// WARUM ES IHN JETZT GIBT. OpenSubtitles schrieb bis hierher NICHTS: 0 Protokollaufrufe im Client
+    /// und in der Engine, während <see cref="ScribeApiClient"/> 23 hat und die beiden Seiten-Clients über
+    /// <see cref="SiteTrace"/> zwei Zeilen je Anfrage schreiben. Damit war „opensubtitles.com wurde
+    /// gefragt" im Protokoll nicht belegbar — die Zeile „0 candidate(s)" sah genauso aus wie ein Lauf,
+    /// in dem die Adresse überhaupt nicht angesprochen wurde; jede Untersuchung brauchte ein eigenes
+    /// Testgerüst (osfetch, osprobe) statt eines Blicks ins Protokoll.
+    /// </para>
+    /// <para>
+    /// Die Zeilen gehen durch <see cref="SiteTrace"/>, also ohne Abfrage-Zeichenkette: weder der
+    /// API-Schlüssel noch das Kennwort noch ein Suchwort kann in eine Protokolldatei geraten. Die Stufe
+    /// ist Debug (F-M24a) — im Normalbetrieb kostet der Kanal keine Zeile.
+    /// </para>
+    /// </summary>
+    public event Action<string>? DebugTrace;
+
+    private void TraceCall(string method, string url) => DebugTrace?.Invoke(SiteTrace.Call(method, url));
+
+    private void TraceResponse(string method, string url, int status, string? detail = null)
+        => DebugTrace?.Invoke(SiteTrace.Response(method, url, status, detail));
+
+    /// <summary>
+    /// Die Adresse für die Protokollzeile: <see cref="BaseUrl"/> samt Pfad. Übergeben wird bewusst die
+    /// VOLLE Adresse und nicht der nackte Pfad — <see cref="SiteTrace.Short"/> soll Host und Pfad zeigen,
+    /// und ein relativer Pfad wurde am 29.11.2026 als Datei gelesen (siehe <see cref="SiteTrace"/>).
+    /// </summary>
+    /// <param name="pfad">Der Pfad samt Abfrage, wie ihn die Anfrage trägt.</param>
+    /// <returns>Die Adresse für die Zeile im Protokoll.</returns>
+    private static string TraceUrl(string pfad) => BaseUrl + pfad;
+
+    /// <summary>Anmelden und das Merkzeichen holen.</summary>
+    /// <param name="force">Auch dann neu anmelden, wenn ein gültiges Merkzeichen im Speicher liegt.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Wahr, wenn ein Merkzeichen vorliegt.</returns>
     public async Task<bool> SignInAsync(bool force, CancellationToken ct)
     {
         if (!HasCredentials)
@@ -185,9 +222,11 @@ public sealed class OpenSubtitlesClient
                 ["password"] = Password,
             }));
 
+        TraceCall("POST", TraceUrl("/login"));
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
+        TraceResponse("POST", TraceUrl("/login"), LastStatus);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -377,14 +416,18 @@ public sealed class OpenSubtitlesClient
         request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
         request.Headers.TryAddWithoutValidation("Accept", "*/*");
 
+        TraceCall("GET", link);
         using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         if (!response.IsSuccessStatusCode)
         {
+            TraceResponse("GET", link, LastStatus);
             return Array.Empty<byte>();
         }
 
-        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        byte[] inhalt = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        TraceResponse("GET", link, LastStatus, inhalt.Length.ToString(CultureInfo.InvariantCulture) + " bytes");
+        return inhalt;
     }
 
     /// <summary>
@@ -509,9 +552,11 @@ public sealed class OpenSubtitlesClient
         for (int versuch = 0; versuch < 2; versuch++)
         {
             using HttpRequestMessage request = Message(methode, pfad, nutzlast);
+            TraceCall(methode.Method, TraceUrl(pfad));
             using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             LastStatus = (int)response.StatusCode;
+            TraceResponse(methode.Method, TraceUrl(pfad), LastStatus);
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && versuch == 0
                 && HasCredentials)

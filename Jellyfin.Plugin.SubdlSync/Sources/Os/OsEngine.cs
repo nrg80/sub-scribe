@@ -124,6 +124,14 @@ public sealed class OsEngine : ISourceEngine
             Password = Settings.Secret(FieldPassword),
         };
 
+        // F-M814: der Lauf reicht seinen Debug-Kanal in den Kontext, die Engine hängt ihn an den Client —
+        // dieselbe Stelle, an der die drei anderen Clients ihr `DebugTrace += OnApiTrace` bekommen. Fehlt
+        // der Kanal (Statusabfrage, Testgerüst), bleibt das Abonnement aus und es kostet keine Zeile.
+        if (context.Trace is not null)
+        {
+            _client.DebugTrace += context.Trace;
+        }
+
         Capabilities = Seat;
     }
 

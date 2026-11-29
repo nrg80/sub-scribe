@@ -199,3 +199,17 @@ Vendor documentation, read 29.11.2026:
 
 For the neighbouring source, its own reference is the place to look: `SUBDL.md` cites both
 <https://subdl.com/api-doc> (v1) and <https://subdl.com/developers> (v2).
+
+## What a run writes about it (F-M814)
+
+Debug level, two lines per request, same shape as the other three sources: `API call GET
+https://api.opensubtitles.com/api/v1/subtitles` and `API response GET … → 200`. The channel is
+`OpenSubtitlesClient.DebugTrace`, fed by `SourceEngineContext.Trace`, which both pipelines hand
+`OnApiTrace` — one path for every source, no special case. The file fetch adds its size in the same answer
+line (`→ 200 (152442 bytes)`), so a fetch that returned nothing is visible as such.
+
+Neither the API key nor the password nor a search term can reach a log file: the line carries host and path
+only. That promise needed fixing on 29.11.2026 — a bare path (`/subtitles?imdb_id=…`) was read by `Uri` as a
+*file*, and the short form came out as `file:///subtitles%3Fimdb_id=…`, query percent-encoded into the path
+instead of removed. `SiteTrace.Short` now cuts the query before parsing and leaves file addresses alone.
+Measured after: 2 lines for a seven-candidate search, no allowance spent (searching is free).

@@ -1816,10 +1816,53 @@ internal static class Program
             "F-M813: dasselbe bei der Abgabe");
 
         // -----------------------------------------------------------------------------------------
+        // (v) F-M814: der Debug-Kanal der vierten Quelle. Betreiber-Frage 29.11.2026: „Haben wir debug
+        //     fuer os eingefuehrt?" — Antwort war nein: 0 Protokollaufrufe im Client und in der Engine,
+        //     waehrend ScribeApiClient 23 hat und die beiden Seiten-Clients ueber SiteTrace zwei Zeilen
+        //     je Anfrage schreiben. Geprueft wird der Kanal und sein Versprechen: keine Abfrage in der
+        //     Zeile, also kein Schluessel und kein Suchwort in einer Protokolldatei.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(v) Debug-Kanal der vierten Quelle (F-M814)");
+
+        string osClient2 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(osClient2.Contains("public event Action<string>? DebugTrace;", StringComparison.Ordinal),
+            "F-M814: der Client fuehrt denselben Kanal wie die drei anderen");
+        Check(osClient2.Contains("TraceCall(\"POST\", TraceUrl(\"/login\"))", StringComparison.Ordinal)
+              && osClient2.Contains("TraceResponse(\"POST\", TraceUrl(\"/login\"), LastStatus)", StringComparison.Ordinal),
+            "F-M814: die Anmeldung schreibt ihre zwei Zeilen");
+        Check(osClient2.Contains("TraceCall(methode.Method, TraceUrl(pfad))", StringComparison.Ordinal)
+              && osClient2.Contains("TraceResponse(methode.Method, TraceUrl(pfad), LastStatus)", StringComparison.Ordinal),
+            "F-M814: der eine Weg aller uebrigen Anfragen (Suche, Abruf, Abgabe, Selbstauskunft) auch");
+        Check(osClient2.Contains("\" bytes\")", StringComparison.Ordinal),
+            "F-M814: der Dateiabruf nennt die Bytes in der Antwortzeile");
+        Check(osClient2.Contains("private static string TraceUrl(string pfad) => BaseUrl + pfad;", StringComparison.Ordinal),
+            "F-M814: die Zeile traegt die volle Adresse — ein nackter Pfad wurde als Datei gelesen");
+
+        string vertrag2 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceContract.cs"));
+        Check(vertrag2.Contains("Action<string>? Trace = null);", StringComparison.Ordinal),
+            "F-M814: der Kontext traegt den Kanal (ein Weg fuer alle Quellen)");
+        Check(osDatei.Contains("if (context.Trace is not null)", StringComparison.Ordinal)
+              && osDatei.Contains("_client.DebugTrace += context.Trace;", StringComparison.Ordinal),
+            "F-M814: die Engine haengt ihn an ihren Client");
+        Check(laufDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
+            "F-M814: der Ablauf reicht den Kanal in den Kontext");
+        Check(uploadDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
+            "F-M814: die Abgabe auch");
+
+        // Das Versprechen der Zeile: erst schneiden, dann deuten.
+        string siteTrace = File.ReadAllText(Path.Combine(plugin, "Api", "SiteTrace.cs"));
+        Check(siteTrace.Contains("int frage = url.IndexOf('?', StringComparison.Ordinal);", StringComparison.Ordinal)
+              && siteTrace.Contains("|| uri.IsFile", StringComparison.Ordinal),
+            "F-M814: die Kurzform schneidet die Abfrage VOR dem Auswerten (sonst wird /pfad?x zur Datei)");
+        Check(siteTrace.Contains("public static string Response(string method, string url, int status, string? detail)", StringComparison.Ordinal),
+            "F-M814: die Antwortzeile kann einen Nachtrag tragen, ohne eine dritte Zeile zu erzeugen (F-M24a)");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T456, F-M682-F-M813)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T457, F-M682-F-M814)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

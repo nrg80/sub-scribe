@@ -587,7 +587,11 @@ public sealed class DownloadPipeline : IDisposable
                 Subdl: _api,
                 Tvst: _tvClient,
                 Msub: _msubClient,
-                DataFolder: Plugin.Instance?.DataFolderPath),
+                DataFolder: Plugin.Instance?.DataFolderPath,
+
+                // F-M814: derselbe Kanal, den `_api.DebugTrace += OnApiTrace` oben bekommt — die vierte
+                // Quelle schreibt damit in dasselbe Protokoll wie die drei anderen.
+                Trace: OnApiTrace),
             config);
 
         // F-M769: der Katalog wird aus den Fähigkeiten gebaut — jede Quelle, deren Fähigkeit es sagt

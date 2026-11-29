@@ -125,7 +125,8 @@ public sealed record SourceEngineContext(
     ScribeApiClient? Subdl = null,
     TvSubtitlesClient? Tvst = null,
     MovieSubtitlesClient? Msub = null,
-    string? DataFolder = null);
+    string? DataFolder = null,
+    Action<string>? Trace = null);
 
 /// <summary>
 /// F-M735: die Sprachauskunft einer Quelle. Sie beantwortet drei Fragen, die vorher über die statischen

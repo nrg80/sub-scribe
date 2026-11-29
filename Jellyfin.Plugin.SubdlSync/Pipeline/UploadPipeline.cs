@@ -542,7 +542,10 @@ public sealed class UploadPipeline : IPackFiller
                 Subdl: _api,
                 Tvst: _tvstClient,
                 Msub: _msubClient,
-                DataFolder: Plugin.Instance?.DataFolderPath),
+                DataFolder: Plugin.Instance?.DataFolderPath,
+
+                // F-M814: siehe DownloadPipeline — ein Kanal für alle Quellen.
+                Trace: OnApiTrace),
             config);
     }
 
