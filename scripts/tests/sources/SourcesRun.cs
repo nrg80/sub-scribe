@@ -1880,10 +1880,39 @@ internal static class Program
             "F-M815: 406/429 bleiben beschaeftigt");
 
         // -----------------------------------------------------------------------------------------
+        // (x) F-M816: „How to check and communicate api key not cleared for upload?" — es gibt kein Feld
+        //     dafuer (/infos/user kennt keine Erlaubnis), also ist die Sonde der LEERE Auftrag: die Route
+        //     prueft die Erlaubnis vor dem Inhalt, und ein leerer Auftrag kann nichts speichern.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(x) Abgabe-Erlaubnis erfragen und in der Ampel nennen (F-M816)");
+
+        Check(osClient2.Contains("public async Task<OsUploadPermission> CheckUploadPermissionAsync(CancellationToken ct)", StringComparison.Ordinal),
+            "F-M816: die Frage hat eine eigene Auskunft");
+        Check(osClient2.Contains("Message(HttpMethod.Post, \"/subtitles/upload\", \"{}\")", StringComparison.Ordinal),
+            "F-M816: die Sonde schickt den LEEREN Auftrag — kein subcontent, kein moviehash, nichts speicherbar");
+        Check(osClient2.Contains("if (LastStatus == 403 && body.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal),
+            "F-M816: uploads_not_enabled heisst nicht erlaubt");
+        Check(osClient2.Contains("return LastStatus is 400 or 422 or 200 or 201", StringComparison.Ordinal),
+            "F-M816: eine Feld-Absage heisst erlaubt (die Route hat den Inhalt geprueft)");
+        Check(osClient2.Contains("public enum OsUploadPermission", StringComparison.Ordinal)
+              && osClient2.Contains("NotEnabled,", StringComparison.Ordinal),
+            "F-M816: drei Auskuenfte, keine Behauptung bei Schweigen");
+
+        string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
+        Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
+            "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
+        Check(osStatus2.Contains("jetzt - _erlaubnisZeit < 3600", StringComparison.Ordinal),
+            "F-M816: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
+        Check(osStatus2.Contains("uploads not enabled for this API consumer", StringComparison.Ordinal)
+              && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
+            "F-M816: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T458, F-M682-F-M815)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T459, F-M682-F-M816)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

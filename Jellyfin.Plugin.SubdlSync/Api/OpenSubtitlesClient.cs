@@ -182,6 +182,60 @@ public sealed class OpenSubtitlesClient
     /// <returns>Die Adresse für die Zeile im Protokoll.</returns>
     private static string TraceUrl(string pfad) => BaseUrl + pfad;
 
+    /// <summary>
+    /// F-M816: darf dieser Verbraucherschlüssel überhaupt abgeben?
+    /// <para>
+    /// WARUM ES KEIN ANDERES MITTEL GIBT. <c>GET /infos/user</c> führt die Erlaubnis NICHT: gemessen am
+    /// 29.11.2026 nennt es <c>allowed_downloads</c>, <c>allowed_translations</c>, <c>downloads_count</c>,
+    /// <c>ext_installed</c>, <c>level</c>, <c>remaining_downloads</c>, <c>reset_time</c>,
+    /// <c>reset_time_utc</c>, <c>user_id</c>, <c>username</c>, <c>vip</c> — und sonst nichts. Die Erlaubnis
+    /// zeigt sich nur an der Abgabe-Route selbst, und sie prüft SIE VOR DEM INHALT: eine Anfrage mit
+    /// <b>leerem Auftrag</b> bekommt <c>403 uploads_not_enabled</c>, wenn die Erlaubnis fehlt, und eine
+    /// Feld-Absage (400/422), wenn sie vorhanden ist.
+    /// </para>
+    /// <para>
+    /// Deshalb ist die Sonde der leere Auftrag: er kann nichts speichern, weil kein <c>subcontent</c> und
+    /// kein <c>moviehash</c> mitgeht. Sie kostet einen API-Aufruf (Takt, F-M812) und KEIN Kontingent —
+    /// Abrufe zählen, Anfragen nicht.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Die Erlaubnis, wie die Route sie zeigt.</returns>
+    public async Task<OsUploadPermission> CheckUploadPermissionAsync(CancellationToken ct)
+    {
+        if (ApiKey.Length == 0)
+        {
+            return OsUploadPermission.Unknown;
+        }
+
+        if (!await SignInAsync(force: false, ct).ConfigureAwait(false))
+        {
+            return OsUploadPermission.Unknown;
+        }
+
+        using HttpRequestMessage request = Message(HttpMethod.Post, "/subtitles/upload", "{}");
+        // Der Zusatz „probe" steht im Nachtrag der ANTWORTZEILE, nicht im Pfad: ein Pfad mit Klammern
+        // wird in der Kurzform prozent-kodiert (gemessen: `…/upload%20(probe,%20empty%20payload)`) und
+        // liest sich dann wie eine kaputte Adresse. Zwei Zeilen je Anfrage bleiben es trotzdem (F-M24a).
+        TraceCall("POST", TraceUrl("/subtitles/upload"));
+        using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
+        TraceResponse("POST", TraceUrl("/subtitles/upload"), LastStatus, "probe, empty payload");
+
+        if (LastStatus == 403 && body.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            return OsUploadPermission.NotEnabled;
+        }
+
+        // Jede andere Absage ist eine Antwort auf den INHALT, nicht auf die Erlaubnis — also darf der
+        // Schlüssel senden. Ein 200/201 gibt es für einen leeren Auftrag nicht; käme es, wäre es dieselbe
+        // Auskunft.
+        return LastStatus is 400 or 422 or 200 or 201
+            ? OsUploadPermission.Granted
+            : OsUploadPermission.Unknown;
+    }
+
     /// <summary>Anmelden und das Merkzeichen holen.</summary>
     /// <param name="force">Auch dann neu anmelden, wenn ein gültiges Merkzeichen im Speicher liegt.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -1066,6 +1120,19 @@ public sealed record OsUpload(
 /// <param name="Status">Der HTTP-Status (0 = keine Antwort).</param>
 /// <param name="Response">Der Klartext der Quelle, gekürzt.</param>
 public sealed record OsUploadResult(bool Sent, int Status, string? Response);
+
+/// <summary>F-M816: was die Abgabe-Route über die Erlaubnis dieses Verbraucherschlüssels sagt.</summary>
+public enum OsUploadPermission
+{
+    /// <summary>Keine Auskunft — kein Schlüssel, keine Anmeldung oder eine Antwort, die nichts entscheidet.</summary>
+    Unknown,
+
+    /// <summary>Der Schlüssel darf senden (die Route hat den leeren Auftrag am Inhalt abgewiesen).</summary>
+    Granted,
+
+    /// <summary>Der Schlüssel darf nicht senden (<c>403 uploads_not_enabled</c>).</summary>
+    NotEnabled,
+}
 
 /// <summary>Die Zahlen des Kontos, wie <c>GET /infos/user</c> sie nennt.</summary>
 /// <param name="Status">Der HTTP-Status des Abrufs.</param>

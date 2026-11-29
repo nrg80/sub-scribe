@@ -32,6 +32,15 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// </summary>
 public sealed class OsStatus : ISourceStatus
 {
+    /// <summary>F-M816: die zuletzt erfragte Abgabe-Erlaubnis und wann sie erfragt wurde (Sekunden).</summary>
+    private static OsUploadPermission _erlaubnisWert = OsUploadPermission.Unknown;
+
+    /// <summary>F-M816: Zeitpunkt der letzten Sonde, in Sekunden seit der Epoche.</summary>
+    private static long _erlaubnisZeit;
+
+    /// <summary>F-M816: der Satz, der in der Ampel steht, wenn die Erlaubnis fehlt.</summary>
+    private const string _erlaubnisSatz = "uploads not enabled for this API consumer";
+
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
 
@@ -115,6 +124,16 @@ public sealed class OsStatus : ISourceStatus
                 Configured: client.HasCredentials, Message: ex.Message);
         }
 
+        // F-M816: darf dieser Schlüssel abgeben? Die Frage steht nur an, wenn die Abgabe-Richtung dieser
+        // Quelle eingeschaltet ist — sonst wäre die Sonde ein API-Aufruf ohne Adressaten. Sie wird eine
+        // Stunde lang gemerkt: die Erlaubnis ändert sich nicht im Minutentakt, und die Ampel wird oft
+        // gelesen.
+        string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
+        if (abgabe is not null)
+        {
+            licht = licht with { Message = licht.Message + " · " + abgabe };
+        }
+
         uhr.Stop();
         return new SourceStatusAnswer(
             Key,
@@ -173,14 +192,66 @@ public sealed class OsStatus : ISourceStatus
     }
 
     /// <summary>
+    /// F-M816: der Zusatz zur Ampel, wenn der Verbraucherschlüssel nicht abgeben darf — <c>null</c>, wenn
+    /// die Frage nicht ansteht (Abgabe-Richtung aus) oder die Erlaubnis da ist.
+    /// <para>
+    /// Der Befund gehört in die Ampel und nicht nur ins Protokoll: „Abgabe an" steht in der Karte, und
+    /// wenn der Schlüssel sie nicht darf, merkt das sonst erst der Lauf — nach einem Suchaufwand, mit
+    /// einer Absage im Bericht. Hier steht es vorher da, in einem Satz.
+    /// </para>
+    /// </summary>
+    /// <param name="client">Der Client dieser Auskunft.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Der Zusatz, oder null.</returns>
+    private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
+    {
+        if (!_settings.Switch(SourceSwitches.UploadField))
+        {
+            return null;
+        }
+
+        long jetzt = _context.Clock.GetUtcNow().ToUnixTimeSeconds();
+        if (_erlaubnisWert == OsUploadPermission.NotEnabled && jetzt - _erlaubnisZeit < 3600)
+        {
+            return _erlaubnisSatz;
+        }
+
+        if (_erlaubnisWert == OsUploadPermission.Granted && jetzt - _erlaubnisZeit < 3600)
+        {
+            return null;
+        }
+
+        OsUploadPermission erlaubnis = await client.CheckUploadPermissionAsync(ct).ConfigureAwait(false);
+        _erlaubnisWert = erlaubnis;
+        _erlaubnisZeit = jetzt;
+
+        return erlaubnis == OsUploadPermission.NotEnabled
+            ? "uploads not enabled for this API consumer"
+            : null;
+    }
+
+    /// <summary>
     /// Der Client dieser Auskunft — mit dem gereichten HttpClient und dem Zugang aus der eigenen Datei.
     /// </summary>
     /// <returns>Der Client.</returns>
     private OpenSubtitlesClient Client()
-        => new(_context.Http, _context.Clock)
+    {
+        var client = new OpenSubtitlesClient(_context.Http, _context.Clock)
         {
             ApiKey = _settings.Secret(OsEngine.FieldApiKey),
             Username = _settings.Text(OsEngine.FieldAccount),
             Password = _settings.Secret(OsEngine.FieldPassword),
         };
+
+        // F-M816: Der Kanal hängt auch hier dran. Gemessen am 29.11.2026: die Selbstauskunft baute ihren
+        // Client ohne Abonnement, also schrieb die Sonde ins Leere (0 Trace-Zeilen) — dieselbe Lücke, die
+        // F-M814 für die Engine geschlossen hat, nur eine Ebene tiefer. Ohne diese Zeile ist die Frage
+        // „hast du gefragt?" für Ampel und Kontingent nicht zu beantworten.
+        if (_context.Trace is not null)
+        {
+            client.DebugTrace += _context.Trace;
+        }
+
+        return client;
+    }
 }

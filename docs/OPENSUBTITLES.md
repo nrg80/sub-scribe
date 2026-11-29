@@ -232,3 +232,23 @@ send is not anonymous, it is impossible until opensubtitles.com grants upload ac
 The verdict was mis-booked as well: a 403 counted as *failed*, which reads like a network fault the next run
 would retry. `OsEngine.Translate` reads the body now — `uploads_not_enabled` becomes a **rejection** with the
 source's own sentence, every other 401/403 stays a failure.
+
+## How to check whether a key may upload (F-M816)
+
+There is no field for it. `GET /infos/user` reports `allowed_downloads`, `allowed_translations`,
+`downloads_count`, `ext_installed`, `level`, `remaining_downloads`, `reset_time`, `reset_time_utc`,
+`user_id`, `username`, `vip` — and nothing about uploads. The route itself decides, and it decides *before*
+it looks at the content:
+
+- `POST /subtitles/upload` with an **empty object** → `403 uploads_not_enabled` means the consumer may not
+  send; a field rejection (`400`/`422`) means it may. An empty payload can never store anything, because
+  neither `subcontent` nor `moviehash` travels with it. One API call (the pacer, F-M812), no download
+  allowance.
+- Measured 29.11.2026: **all five** consumer keys on this host — the one Sub Scribe carries and the four older
+  ones `scripts/movies2-sub-uploader.py` uses — answer `403 uploads_not_enabled`. The permission that produced
+  the entry of 16.08.2026 is present on none of them today.
+
+In the plugin the answer reaches the operator without opening a log: `OsStatus` appends it to its light —
+`3 of 20 downloads left · uploads not enabled for this API consumer` — remembered for an hour and only asked
+when that source's upload switch is on. Measured: first call 6 trace lines (login, `/infos/user`, probe), second
+call 2.
