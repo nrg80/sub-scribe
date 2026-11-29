@@ -1909,7 +1909,7 @@ internal static class Program
         string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
         Check(osStatus2.Contains("jetzt - _erlaubnisZeit < 3600", StringComparison.Ordinal),
             "F-M816: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
-        Check(osStatus2.Contains("uploads not enabled for this API consumer", StringComparison.Ordinal)
+        Check(osStatus2.Contains("_erlaubnisSatz", StringComparison.Ordinal)
               && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
             "F-M816: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
 
@@ -1935,11 +1935,12 @@ internal static class Program
         Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
             "F-M817: das Protokoll nennt Quelle und ihren Reset");
 
-        // Die Ampel traegt den Satz jetzt IMMER, nicht nur bei eingeschaltetem Abgabe-Schalter.
-        Check(!osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
-            "F-M816: die Erlaubnis wird immer erfragt — die Auskunft nuetzt vor dem Einschalten");
-        Check(osStatus2.Contains("this key may not send (uploads not enabled for this API consumer)", StringComparison.Ordinal),
-            "F-M816: der Satz an der Ampel nennt den Schalter, nicht einen Betriebsfehler");
+        // Betreiber-Korrektur 29.11.2026: „API key not allowed for upload und nur wenn upload ...
+        // eingeschaltet" — kurzer Satz, und die Frage steht nur bei eingeschalteter Abgabe an.
+        Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
+            "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
+        Check(osStatus2.Contains("\"API key not allowed for upload\"", StringComparison.Ordinal),
+            "F-M816: der Satz an der Ampel lautet genau \"API key not allowed for upload\"");
 
         // -----------------------------------------------------------------------------------------
         // Bericht.

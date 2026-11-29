@@ -263,11 +263,12 @@ The light for this source in General → *opensubtitles.com* carries the sentenc
 left:
 
 ```
-● opensubtitles.com   3 of 20 downloads left · this key may not send (uploads not enabled for this API consumer)
+● opensubtitles.com   3 of 20 downloads left · API key not allowed for upload
 ```
 
-It is asked **always**, not only while the upload switch is on — the answer is worth most right before that
-switch is turned on — remembered for an hour, and costs one call without a login.
+It appears **only while that source's upload switch is on** (operator correction 29.11.2026: "API key not
+allowed for upload und nur wenn upload … eingeschaltet"), is remembered for an hour and costs one call without
+a login.
 
 The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
 `23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth
