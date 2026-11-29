@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.3.8.99",
-        "changelog": "v12.3.8.99: A language counts as present in every container Jellyfin plays (.ass, .vtt, .sub and more), so it is not fetched twice; a sidecar without a language in its name has it detected from its text.",
+        "version": "12.3.8.100",
+        "changelog": "v12.3.8.100: The two scheduled tasks are called Sub Scribe — Subtitle Upload and Sub Scribe — Subtitle Download, like the other two.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.99-dev/Jellyfin.Plugin.SubdlSync_12.3.8.99.zip",
-        "checksum": "799a1dab2a0dc15e06b994e9245e0ff8",
-        "timestamp": "2026-11-28T18:01:49Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.3.8.100-dev/Jellyfin.Plugin.SubdlSync_12.3.8.100.zip",
+        "checksum": "55f3c060076a440f32b22a1f2ec08967",
+        "timestamp": "2026-11-29T09:32:35Z"
       }
     ]
   }
