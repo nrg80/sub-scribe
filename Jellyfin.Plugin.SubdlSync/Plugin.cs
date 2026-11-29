@@ -536,7 +536,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // keinen Leser und keinen Schreiber mehr; ihre Belege stehen in der Marken-Matrix (F-M668), und
         // die Übernahme hat sie beim Öffnen dorthin gebracht und die Tabelle entfernt.
 
-        // F-M608: and the ladder that closes a title after four failed creations.
+        // F-M608: and the ladder that closes a title after two failed creations (four until 29.11.2026).
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(db);
 
         // F-M615: ohne Protokoll bleibt ein stiller Fehlschlag unsichtbar.

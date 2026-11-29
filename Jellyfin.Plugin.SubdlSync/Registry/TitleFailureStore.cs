@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// F-M608 (Operator-Anweisung 18.11.2026: „Anlegen, nachsuchen, fail 1: 2 Sekunden pause, fail 2: 4
 /// sekunden pause, fail 3: 8 Sekunden pause. Fail4: alles pairs des movies der serie dauerhaft
 /// schließen" — und „Bei tvst und mst natürlich nur"): das **Anlegen und Nachsuchen** eines Titels wird
-/// gestaffelt wiederholt, und nach dem vierten Fehlschlag ist der Titel **geschlossen**.
+/// gestaffelt wiederholt, und nach dem letzten Fehlschlag ist der Titel **geschlossen**.
 /// <para>
 /// Warum nur die zwei Adressen mit Anlage: subdl hat keinen solchen Schritt — dort wird ein Untertitel
 /// eingereicht und fertig. Bei tvsubtitles und moviesubtitles muss dagegen erst die Serie bzw. der Film
@@ -34,8 +34,13 @@ namespace Jellyfin.Plugin.SubScribe.Registry;
 /// </summary>
 public static class TitleFailureStore
 {
-    /// <summary>Number of failed attempts after which a title is closed.</summary>
-    public const int ClosingAttempt = 4;
+    /// <summary>
+    /// Number of failed attempts after which a title is closed. Two since the operator shortened the
+    /// ladder on 29.11.2026 ("Ja mit der Pause würde ich die ladder bitte auf 2 statt 4 Versuche
+    /// kürzen") — the seven day pause from F-M771 does the waiting, so a second try inside the run is
+    /// enough; the third and fourth try only cost 12 seconds per title during an outage.
+    /// </summary>
+    public const int ClosingAttempt = 2;
 
     /// <summary>F-M771: how long a closed title stays closed before it gets its one probe.</summary>
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(7);
@@ -325,7 +330,7 @@ public static class TitleFailureStore
 
     /// <summary>
     /// F-M771: wahr, wenn dieser Titel gerade seine Probe bekommt — dann laeuft die Leiter <b>einen</b>
-    /// Zug statt vier. Ohne diese Antwort wuerde eine abgelaufene Sperre wieder die vollen vier Zuege
+    /// Zug statt der vollen Leiter. Ohne diese Antwort wuerde eine abgelaufene Sperre wieder alle Zuege
     /// fahren, und die Probe waere keine Probe.
     /// </summary>
     /// <param name="source">The address.</param>

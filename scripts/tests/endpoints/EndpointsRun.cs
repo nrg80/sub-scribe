@@ -1336,10 +1336,10 @@ internal static class Program
 
         // --- F-M608: Titel-Leiter fuer tvst und mst --------------------------------------------------
         var fail608 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
-        Check("F-M608: die Pausen sind 2 s, 4 s, 8 s und der vierte Fehlschlag schliesst den Titel",
+        Check("F-M608: die Pausentabelle ist 2 s, 4 s, 8 s und der ZWEITE Fehlschlag schliesst den Titel (Bediener 29.11.2026)",
             ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/TitleLadder.cs"))
                 .Contains("PausenMs = { 2000, 4000, 8000 };", StringComparison.Ordinal)
-            && fail608.Contains("public const int ClosingAttempt = 4;", StringComparison.Ordinal)
+            && fail608.Contains("public const int ClosingAttempt = 2;", StringComparison.Ordinal)
             && fail608.Contains("public static void Close(string source, string titleId, string reason)", StringComparison.Ordinal));
         Check("F-M608: die Leiter leert vor jedem Zug den Speicher des Laufs, sonst wiederholt sie nur das Urteil",
             // F-M734: beide Adressen brauchen keinen Lauf-Speicher mehr — ihr Versuch ist der Auftrag,

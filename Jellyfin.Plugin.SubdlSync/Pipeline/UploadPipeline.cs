@@ -7102,7 +7102,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>Das Ergebnis DIESER Quelle.</returns>
     /// <summary>
     /// F-M608-Nachtrag (Messung 18.11.2026, 16:07): Titel, die in DIESEM Lauf schon geschlossen wurden.
-    /// Ohne diese Liste lief die Leiter fuer jede Spur desselben Titels erneut — vier Zuege mit 2+4+8 s
+    /// Ohne diese Liste lief die Leiter fuer jede Spur desselben Titels erneut — die ganze Leiter mit 2+4+8 s
     /// Pause je Datei, also 14 s pro Spur, und der Store sah die Sperre im selben Lauf nicht (die
     /// Schreibvorgaenge liegen bis zum Ende in der Klammer aus F-M602). Gemessen: „tt14129116" fuhr die
     /// Leiter fuer jede EN-Datei erneut ab.
@@ -7134,7 +7134,7 @@ public sealed class UploadPipeline : IPackFiller
     /// Vier Zuege. Zwischen den Zuegen 2 s, 4 s, 8 s — die Seite braucht nach dem Anlegen manchmal einen
     /// Moment, bis die Nachsuche den Titel findet, und genau dafuer sind die Pausen da. Vor jedem Zug wird
     /// der Speicher-des-Laufs geleert (<paramref name="zwischenZug"/>), sonst antwortet der Resolver mit
-    /// dem gemerkten Fehlschlag und der naechste Zug waere sinnlos. Nach dem vierten Fehlschlag wird der
+    /// dem gemerkten Fehlschlag und der naechste Zug waere sinnlos. Nach dem letzten Fehlschlag wird der
     /// Titel dauerhaft geschlossen: damit sind ALLE Paare dieses Films bzw. dieser Serie entschieden.
     /// </para>
     /// </summary>
@@ -7334,7 +7334,7 @@ public sealed class UploadPipeline : IPackFiller
             return UploadResult.Skipped("film-source-no-film-record");
         }
 
-        // F-M608: Titel-Leiter (anlegen → nachsuchen, Pausen 2/4/8 s, nach dem vierten Fehlschlag ist der
+        // F-M608: Titel-Leiter (anlegen → nachsuchen, Pausen 2/4/8 s, nach dem zweiten Fehlschlag ist der
         // Titel dauerhaft geschlossen — damit sind alle Paare dieses Films entschieden).
         string msubTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string msubGesperrt = string.Empty;
@@ -7684,7 +7684,7 @@ public sealed class UploadPipeline : IPackFiller
             ? plan.ImdbId
             : (first.TmdbId ?? first.MediaHash ?? string.Empty);
 
-        // F-M608/F-M619: ein Titel, der nach vier Fehlschlaegen geschlossen wurde, wird nicht wieder
+        // F-M608/F-M619: ein Titel, der nach zwei Fehlschlaegen geschlossen wurde, wird nicht wieder
         // angelegt — weder fuer eine Folge noch fuer einen Behälter.
         if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed("tvsubtitles", tvstTitelId, out string tvstGesperrt)
             || _titelGeschlossen.Contains("tvsubtitles|" + tvstTitelId))

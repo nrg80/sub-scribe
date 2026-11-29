@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M608 (Betreiber-Vorgabe 19.11.2026: „nach dem vierten Fehlschlag ist der Titel zu"): die
+/// F-M608 (Betreiber-Vorgabe 19.11.2026: „nach dem vierten Fehlschlag ist der Titel zu", am 29.11.2026
+/// auf zwei Zuege gekuerzt): die
 /// Wiederholungsleiter um die Titel-Frage. Sie ist die EINE Stelle, die zaehlt und schliesst — wer sie
 /// benutzt, entscheidet nur, WAS ein Versuch ist.
 /// <para>
@@ -61,7 +62,7 @@ internal static class TitleLadder
         bool letzteStoerung = false;
 
         // F-M771: ist die Sperre abgelaufen und laeuft die Probe, dann genau EIN Zug. Sonst wuerde eine
-        // Probe wieder die vollen vier Zuege fahren, und der Titel waere nach einer Woche genauso
+        // Probe wieder die volle Leiter fahren, und der Titel waere nach einer Woche genauso
         // geschlossen wie vorher — nur mit mehr Aufwand.
         int zuege = trockenlauf
             ? 1
