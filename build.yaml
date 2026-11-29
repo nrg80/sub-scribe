@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.3.8.101"
+version: "12.3.8.102"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -26,6 +26,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.3.8.102: The title ladder of tvsubtitles and moviesubtitles closes a title after two failed moves instead of four — the seven day pause does the waiting, so the third and fourth move only burned twelve seconds per title while the site was unreachable.
   v12.3.8.101: The postprocessing task is called Sub Scribe — Postprocessing as well.
   v12.3.8.100: The two scheduled tasks are called Sub Scribe — Subtitle Upload and Sub Scribe — Subtitle Download, like the other two.
   v12.3.8.99: A language counts as present in every container Jellyfin plays (.ass, .vtt, .sub and more), so it is not fetched twice; a sidecar without a language in its name has it detected from its text.
