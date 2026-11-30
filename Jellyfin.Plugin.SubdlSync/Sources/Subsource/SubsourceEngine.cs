@@ -128,8 +128,11 @@ public sealed class SubsourceEngine : ISourceEngine
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
             Group: SourceField.Badges, Help: null),
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
-            Help: "Key from your subsource.net account, see api-docs.",
-            HelpUrl: "https://subsource.net/api-docs", HelpLink: "api-docs"),
+            // F-M833 (Betreiberansage 30.11.2026: „api key eintragen und wording wie bei subdl free key
+            // after registration at subsource.com mit subsource verlinkt"): derselbe Satz und dieselbe
+            // Verlinkung wie auf der SubDL-Karte, nur mit der Adresse dieser Seite.
+            Help: "Free API key after registration at subsource.net.",
+            HelpUrl: "https://subsource.net", HelpLink: "subsource.net"),
         // F-M831: die Seite führt Staffel-Behälter (gemessen: The.Rookie.S01.1080p…-NTb, id 2575332,
         // 20 Folgen in einem ZIP). Der erste Schalter sagt, ob sie überhaupt angeboten werden, der
         // zweite, ob der Behälter den Einzelfolgen vorgezogen wird — dieselben zwei Schalter, dieselben

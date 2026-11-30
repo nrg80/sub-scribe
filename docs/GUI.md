@@ -46,7 +46,7 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 | `subdl` | `apiKey` (secret, required), `account` (text, visible while a key is stored — the login the key belongs to), `baseUrl` (URL), `preferSeasonZip` (switch *Prefer season pack*, on, with a help line as on every card — F-M754) |
 | `tvsubtitles` | `baseUrl` (URL); the site demands no access data |
 | `moviesubtitles` | `baseUrl` (URL); the access field fell out, it was empty from the start |
-| `subsource` | `Download` switch, the `Packs` badge, `Prefer season pack` (only while *Packs* is on) and one **secret** `API key` marked required (help `Key from your subsource.net account, see api-docs.`, linking to the site's api-docs page); the source declares no `Upload` field, see the card section below |
+| `subsource` | `Download` switch, the `Packs` badge, `Prefer season pack` (only while *Packs* is on) and one **secret** `API key` marked required (help `Free API key after registration at subsource.net.`, linking to `https://subsource.net`); the source declares no `Upload` field, see the card section below |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source

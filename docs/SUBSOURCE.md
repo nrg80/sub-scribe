@@ -266,3 +266,14 @@ outside, so the boundaries of all three windows are asserted in the `sources` su
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M625, F-M629, F-M654, F-M682, F-M769, F-M827, F-M829 and
 F-M830. Endpoints and limits also stand in [ENDPOINTS.md](ENDPOINTS.md) and [QUOTA.md](QUOTA.md); the
 capabilities table in [GUI.md](GUI.md). Guarded by `sources`, `endpoints` and `doc-hygiene`.
+
+## Where it sits
+
+The source holds the **third** seat in `SourceRegistry.Seats` — behind SubDL and tvsubtitles, before
+moviesubtitles and opensubtitles (F-M833). That one line is the order: the cards, the registry and the
+fallback of the query read it. A list the operator stores himself (`SourceOrderList`) keeps its own order;
+whatever it does not name is appended in seat order.
+
+The card's key field carries the same sentence as the SubDL card, with this site's address:
+`Free API key after registration at subsource.net.` — and the link next to it leads to
+`https://subsource.net`, because that is where the page lives.

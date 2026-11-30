@@ -58,7 +58,11 @@ public sealed class SourceRegistry
     /// </para>
     /// </summary>
     public static IReadOnlyList<SourceCapabilities> Seats { get; } =
-        new[] { SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat, SubsourceEngine.Seat };
+        // F-M833 (Betreiberansage 30.11.2026: „Standardmäßig subsource bitte auf pos 3 in der
+        // Reihenfolge einsortieren."): subsource.net steht auf dem dritten Sitz, hinter SubDL und
+        // tvsubtitles, vor moviesubtitles und opensubtitles. Die Zeile hier ist die Reihenfolge —
+        // Karten, Register und der Rückfall der Abfrage lesen sie (F-M767/F-M768).
+        new[] { SubdlEngine.Seat, TvstEngine.Seat, SubsourceEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
 
     /// <summary>F-M768: der Sitz einer Quelle, oder null für einen Namen, diesen Build nicht kennt.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>

@@ -538,16 +538,16 @@ internal static class Program
             Check(reiheFilm.Count == 4
                   && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
-                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
-                "F-M698: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die vierte und fuenfte Quelle folgen",
+                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
                 string.Join(", ", reiheFilm));
             Check(reiheSerie.Count == 4
                   && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
                   && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
-                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
-                "F-M698: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
+                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
             var nurSubdl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -558,9 +558,9 @@ internal static class Program
             Check(restFilm.Count == 4
                   && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
-                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
-                "F-M698: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus",
+                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
                 string.Join(", ", restFilm));
 
             var ohneListe = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -938,6 +938,18 @@ internal static class Program
             var badges = SubdlEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var tvstBadges = TvstEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var msubBadges = MsubEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
+            // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
+            // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
+            var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
+            Check(sitzReihe.SequenceEqual(new[] { "subdl", "tvsubtitles", "subsource", "moviesubtitles", "os" }),
+                "F-M833: die Sitzreihe fuehrt die fuenfte Quelle an dritter Stelle — hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+                "Reihe: " + string.Join(",", sitzReihe));
+            var subsourceKey = SubsourceEngine.Declared.First(f => f.Key == SubsourceEngine.FieldApiKey);
+            Check(subsourceKey.Help == "Free API key after registration at subsource.net."
+                  && subsourceKey.HelpUrl == "https://subsource.net"
+                  && subsourceKey.HelpLink == "subsource.net",
+                "F-M833: der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, und der Link fuehrt auf die Seite selbst",
+                $"Help=\"{subsourceKey.Help}\" Url={subsourceKey.HelpUrl} Link={subsourceKey.HelpLink}");
             var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
@@ -4151,14 +4163,14 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm.LastOrDefault() == SubtitleProvider.Subsource
-              && reiheSerie.LastOrDefault() == SubtitleProvider.Subsource
-              && reiheKurz.LastOrDefault() == SubtitleProvider.Subsource
-              && reiheFilm[^2] == SubtitleProvider.OpenSubtitles
-              && reiheSerie[^2] == SubtitleProvider.OpenSubtitles
-              && reiheKurz[^2] == SubtitleProvider.OpenSubtitles
+        Check(reiheFilm[^2] == SubtitleProvider.Subsource
+              && reiheSerie[^2] == SubtitleProvider.Subsource
+              && reiheKurz.Contains(SubtitleProvider.Subsource)
+              && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
+              && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
+              && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheFilm.Count == 4 && reiheSerie.Count == 4 && reiheKurz.Count == 4,
-            "die vierte und die fünfte Quelle stehen in der Frage-Reihenfolge jedes Laufs — am Ende, ohne die Reihenfolge der drei zu verschieben",
+            "F-M833: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor opensubtitles, und ohne die Reihenfolge der genannten zu verschieben",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));
 
