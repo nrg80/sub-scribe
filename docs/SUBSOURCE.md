@@ -83,9 +83,8 @@ POST /v1/subtitle/upload/complete   JSON                                    → 
 `foreignParts`, `episodeNumber` (series only) and `collaborators`. An empty body answers
 `{"success":false,"message":"Upload session ID is required"}`; a file of the wrong kind answers
 `No valid subtitle files uploaded. Supported formats: .srt, .txt, .smi, .ssa, .sub, .ass, .idx, .sup,
-.vtt, .webvtt, .ttml, .ttml2…`. Adjacent routes of the same namespace: `PUT /v1/subtitle/{id}`,
-`PUT /v1/subtitle/{id}/filenames`, `DELETE /v1/subtitle/{id}`, `GET /v1/subtitle/download/{id}`,
-`GET /v1/subtitle/{id}/ratings`, `POST /v1/subtitle/{id}/report-rating`.
+.vtt, .webvtt, .ttml, .ttml2…`. The rest of this namespace — what is public, what needs a session, and what was only found in the bundle —
+stands in the next section.
 
 What stands in the way of an automatic send is the **login**: `/v1/auth/login` demands a Cloudflare
 Turnstile token (`{identifier, password, cf_turnstile_token}`), and the sign-in is CAPTCHA-guarded, so a
@@ -93,6 +92,59 @@ session cannot be minted by the plugin. Once a session exists — `subsource.sid
 it works from a server without being bound to that browser. An upload path would therefore rest on a
 cookie the operator refreshes by hand; that decision is open, and until it is taken this source stays
 download-only and no upload line is offered for it.
+
+## Routes the official documentation does not name
+
+The site runs a second namespace, `api.subsource.net/v1/…` — same host, no `/api` — and **nothing about it
+is documented anywhere public**: it is what the site's own front end calls, read here from the app bundle
+and then answered, route by route. It is written down for two reasons: the plugin must not silently depend
+on guesses, and the next decision (an upload path) has to start from facts instead of another round of
+guesswork.
+
+Its model differs from the documented API in three ways. It authenticates with the **session cookie**
+`subsource.sid` (express-session, shape `s:<id>.<signature>`) plus Cloudflare's `cf_clearance`, and an API
+key does **not** open it — a valid `X-API-Key` still answers `401 {"message":"Not authenticated"}` on
+`/v1/user/api-keys`. It is CORS-open to its own page (`access-control-allow-origin: https://subsource.net`
+with `allow-credentials: true`; the preflight answers `204` and allows `GET,HEAD,PUT,PATCH,POST,DELETE` with
+`content-type`). And its field names are snake_case (`release_type`, `hearing_impaired`, `media_type`),
+unlike the documented API's camelCase.
+
+**Public without any credentials** — these answered `200` to a plain request:
+
+| Route | Answer |
+| --- | --- |
+| `GET /v1/movie/{id}` | `title`, `type`, `releaseYear`, `poster`, `link`, `subtitleCount`, `genres`, `cast` |
+| `GET /v1/movie/trending` | a list of five entries with `id`, `title`, `type`, `season`, `releaseYear`, `poster` |
+| `GET /v1/subtitles/recent` | `{filters, pagination, subtitles}` — 30 rows of `id`, `title`, `language` (site spelling), `release_type`, `upload_date`, `hearing_impaired`, `comments`, `downloads`, `rating`, `is_ai`, `media_type`, `poster`, `link`, `uploader` |
+| `GET /v1/{home}/donations` | the donations page's data |
+
+`is_ai` is worth knowing: the site marks a machine-translated upload itself, row by row.
+
+**Session only** — each answers `401 {"message":"Not authenticated"}` without the cookie, and the key does
+not help: `GET /v1/auth/me`, `/v1/user/profile/me`, `/v1/user/mysubsource`, `/v1/user/api-keys`,
+`/v1/user/api-plans`, `/v1/user/notifications`, `/v1/users/search`, `/v1/user/username`,
+`GET /v1/subtitle/{id}`. What they carry was measured with a signed-in session: `mysubsource` holds the
+account's own uploads (`total_subtitles_uploaded`, the rows themselves), `api-keys` its key id, plan
+(`free`, `paid`, `expiresAt`) and live `rateLimit`, `api-plans` the plan list with its allowances,
+`notifications` the message types `subtitle_approved`, `subtitle_rejected` and `followed_user_subtitle`
+(answered `304` when unchanged).
+
+**Found in the bundle, not answered from this side** — recorded so nobody has to dig again:
+`PUT /v1/subtitle/{id}`, `PUT /v1/subtitle/{id}/filenames`, `DELETE /v1/subtitle/{id}`,
+`POST /v1/subtitle/{id}/report-rating`, `GET /v1/subtitle/{id}/ratings`,
+`/v1/auth/{register,logout,verify,forgot-password,reset-password,resend-verification}`,
+`/v1/user/{avatar,bio,donate-link,social-media,last-seen}`, `/v1/user/api-keys/regenerate`,
+`/v1/user/api-subscriptions`, `/v1/user/notifications/{read,mark-all-as-read}`,
+`/v1/movie/{imdb,tmdb,imdb/create,tmdb/create,custom/create}` and `POST /v1/movie/{id}/report` (a `GET`
+there answers `Cannot GET`). Two traps are measured: `/v1/subtitle/download/10292780` needs a **token**
+instead of the id and answers `{"error":true,"message":"Download token not found."}`, and
+`/v1/movie/search?q=…` is caught by the `/v1/movie/:id` route and answers
+`{"error":"Movie ID is required"}`. A live channel runs on the same host:
+`/socket.io/?EIO=4&transport=websocket`.
+
+How the plugin stands to this section: **nothing here is used by a run.** The engine speaks only the
+documented `/api/v1`, because this namespace is undocumented, changes with a web deploy and needs a session
+that a CAPTCHA guards. Anything taken from it later needs its own decision and its own test.
 
 ## Languages
 
