@@ -500,8 +500,10 @@ internal static class Program
                 // wie die Plugin-Einstellung fuer SubDL.
                 "os allowAiTranslatedSubs = false",
                 // Die fuenfte Quelle: NUR der Download. Einen Upload-Weg gibt es nicht, also auch kein
-                // Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld daneben.
+                // Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld daneben. Seit
+                // F-M831 stehen die zwei Packs-Schalter danach — dieselbe Reihenfolge wie bei SubDL.
                 "subsource downloadEnabled = true", "subsource apiKey = [leer]",
+                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
@@ -940,10 +942,10 @@ internal static class Program
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
                   && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled" })
-                  && subsourceBadges.SequenceEqual(new[] { "downloadEnabled" })
+                  && subsourceBadges.SequenceEqual(new[] { "downloadEnabled", "packsEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
                 "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles nur der Download (F-M508), subsource nur der Download, und kein Zugangsfeld steht in der Reihe",
+                + "moviesubtitles nur der Download (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
                 + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
@@ -2240,10 +2242,92 @@ internal static class Program
             "F-M830: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
 
         // -----------------------------------------------------------------------------------------
+        // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
+        // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der
+        // aus dem echten Lauf vom 30.11.2026 (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine("(al) Die Packs-Schalter der fuenften Quelle (F-M831)");
+
+        var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);
+        var preferFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPreferSeasonZip);
+        Check(packsFeld.Kind == SourceFieldKind.Switch && packsFeld.Default == "true" && packsFeld.IsBadge
+              && preferFeld.Kind == SourceFieldKind.Switch && preferFeld.Default == "true" && !preferFeld.IsBadge
+              && preferFeld.VisibleWhen is { } sichtbar
+              && sichtbar.Field == SubsourceEngine.FieldPacksEnabled && sichtbar.Value == "set",
+            "F-M831: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
+            + "(Zeile, Vorgabe an, nur sichtbar wenn Packs an) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
+            "packs=" + packsFeld.Default + "/badge=" + packsFeld.IsBadge
+            + " prefer=" + preferFeld.Default + "/badge=" + preferFeld.IsBadge);
+
+        var packLage = Path.Combine(Path.GetTempPath(), "subsource-packs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packLage);
+        var ssSchema = SubsourceEngine.Declared;
+        var ssApi = new Dictionary<string, string> { ["apiKey"] = "key-for-the-probe" };
+        var ssHuelle = new SubsourcePacksFixture();
+
+        SubsourceEngine PackEngine(Dictionary<string, string> werte)
+        {
+            QuelleSchreiben(packLage, SubsourceEngine.SourceKey, ssSchema, werte);
+            var client = new SubsourceClient(new HttpClient(ssHuelle), TimeProvider.System, NullLogger.Instance);
+            var kontext = new SourceEngineContext(
+                new HttpClient(ssHuelle), NullLogger.Instance, TimeProvider.System);
+            return new SubsourceEngine(
+                kontext, SourceSettingsFile.Load(packLage, SubsourceEngine.SourceKey, ssSchema), client);
+        }
+
+        var ssAn = PackEngine(ssApi);
+        var ssPacksAus = PackEngine(new Dictionary<string, string>(ssApi)
+        {
+            [SubsourceEngine.FieldPacksEnabled] = "false",
+        });
+        var ssPreferAus = PackEngine(new Dictionary<string, string>(ssApi)
+        {
+            [SubsourceEngine.FieldPreferSeasonZip] = "false",
+        });
+
+        Check(ssAn.PreferSeasonZip && !ssPacksAus.PreferSeasonZip && !ssPreferAus.PreferSeasonZip,
+            "F-M831: die Vorliebe gilt nur, wenn BEIDE Schalter an sind — 'Packs' aus nimmt auch die "
+            + "Vorliebe zurueck (wie F-M719 bei SubDL), 'Prefer season pack' aus ebenso",
+            "an=" + ssAn.PreferSeasonZip + " packsAus=" + ssPacksAus.PreferSeasonZip
+            + " preferAus=" + ssPreferAus.PreferSeasonZip);
+
+        var ssSuche = new SourceSearchRequest
+        {
+            ImdbId = "tt7587890",
+            Name = "The Rookie",
+            IsSeries = true,
+            Season = 1,
+            Episode = 2,
+            Languages = new[] { "deu" },
+        };
+
+        SourceSearchAnswer ssMit = ssAn.SearchAsync(ssSuche, CancellationToken.None).GetAwaiter().GetResult();
+        SourceSearchAnswer ssOhne = ssPreferAus.SearchAsync(ssSuche, CancellationToken.None).GetAwaiter().GetResult();
+
+        bool hatBehaelter = ssMit.Candidates.Any(c => c.IsPack && c.Handle.StartsWith("p:", StringComparison.Ordinal));
+        bool hatEinzel = ssMit.Candidates.Any(c => !c.IsPack && c.Handle.StartsWith("s:", StringComparison.Ordinal));
+        bool ohneBehaelter = ssOhne.Candidates.All(c => !c.IsPack)
+            && ssOhne.Candidates.Any(c => c.Handle.StartsWith("s:", StringComparison.Ordinal));
+
+        Check(hatBehaelter && hatEinzel,
+            "F-M831: mit Vorliebe liefert die Suche BEIDE Formen — den Behälter (Griff 'p:…') und die "
+            + "Einzelfolge (Griff 's:…')",
+            "Kandidaten=" + ssMit.Candidates.Count + " Behälter=" + hatBehaelter + " Einzel=" + hatEinzel);
+        Check(ohneBehaelter,
+            "F-M831: ohne Vorliebe bleibt der Behälter draussen und nur die Einzelfolge kommt an — "
+            + "die Frage 'Behälter oder Folge' beantwortet die Quelle, nicht der Ablauf",
+            "Kandidaten=" + ssOhne.Candidates.Count + " ohneBehälter=" + ohneBehaelter);
+        Check(ssHuelle.Suchen == 2 && ssHuelle.Seiten == 2,
+            "F-M831: abgeschaltet wird am ANGEBOT, nicht am Netz — beide Suchen lesen dieselbe Seite "
+            + "(zwei Titelsuchen, zwei Seiten), nur der Behälter faellt aus der Antwort",
+            "Suchen=" + ssHuelle.Suchen + " Seiten=" + ssHuelle.Seiten);
+
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T473, F-M682-F-M830)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M831)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
@@ -4344,6 +4428,59 @@ internal static class Program
             catch (IOException)
             {
             }
+        }
+    }
+
+    /// <summary>
+    /// F-M831: die Seite von subsource.net im Kleinen — eine Titelsuche und eine Seite mit einer
+    /// Einzelfolge und einem Staffel-Behälter. Die Namen sind die aus dem echten Lauf vom 30.11.2026,
+    /// damit die Behälter-Erkennung an derselben Form gemessen wird und nicht an einer erfundenen.
+    /// </summary>
+    private sealed class SubsourcePacksFixture : HttpMessageHandler
+    {
+        private const string Titel =
+            "{\"data\":[{\"movieId\":94389,\"title\":\"The Rookie\",\"type\":\"tvseries\",\"releaseYear\":2018,\"season\":1,"
+            + "\"subtitleCount\":2,\"imdbId\":\"tt7587890\"}],\"pagination\":{\"page\":1,\"pages\":1}}";
+
+        private const string Seite =
+            "{\"data\":["
+            + "{\"subtitleId\":2600001,\"language\":\"german\","
+            + "\"releaseInfo\":[\"The.Rookie.S01E02.1080p.WEB.h264-ZeroQw4\"],"
+            + "\"hearingImpaired\":false,\"files\":null,\"framerate\":25.0,\"downloads\":42,\"mediaType\":\"movie\"},"
+            + "{\"subtitleId\":2575332,\"language\":\"german\","
+            + "\"releaseInfo\":[\"The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb\"],"
+            + "\"hearingImpaired\":false,\"files\":20,\"framerate\":null,\"downloads\":311,\"mediaType\":\"tv\"}"
+            + "],\"pagination\":{\"page\":1,\"pages\":1,\"limit\":20,\"total\":2}}";
+
+        /// <summary>Gets wie oft die Titelsuche gefragt wurde.</summary>
+        public int Suchen { get; private set; }
+
+        /// <summary>Gets wie oft eine Seite gelesen wurde.</summary>
+        public int Seiten { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string url = request.RequestUri!.ToString();
+            string? rumpf = null;
+
+            if (url.Contains("/movies/search", StringComparison.Ordinal))
+            {
+                Suchen++;
+                rumpf = Titel;
+            }
+            else if (url.Contains("/subtitles?", StringComparison.Ordinal))
+            {
+                Seiten++;
+                rumpf = Seite;
+            }
+
+            return Task.FromResult(rumpf is null
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
+                });
         }
     }
 

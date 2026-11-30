@@ -72,6 +72,12 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <summary>F-M691: der Download-Schalter in der eigenen Datei dieser Quelle.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
+    /// <summary>F-M831: der Staffelpack-Schalter — dieselbe Schreibweise wie bei den anderen Quellen.</summary>
+    public const string FieldPacksEnabled = SourceSwitches.PacksField;
+
+    /// <summary>F-M831: die Vorliebe für den Behälter, wenn beide Formen vorliegen.</summary>
+    public const string FieldPreferSeasonZip = "preferSeasonZip";
+
     /// <summary>
     /// Wie viele Seiten je Sprache und Titel höchstens gelesen werden (20 Einträge je Seite). Die
     /// Grenze ist eine Kostenfrage, keine Aussage über die Quelle: eine Staffel mit 948 Einträgen
@@ -124,6 +130,15 @@ public sealed class SubsourceEngine : ISourceEngine
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
             Help: "Key from your subsource.net account, see api-docs.",
             HelpUrl: "https://subsource.net/api-docs", HelpLink: "api-docs"),
+        // F-M831: die Seite führt Staffel-Behälter (gemessen: The.Rookie.S01.1080p…-NTb, id 2575332,
+        // 20 Folgen in einem ZIP). Der erste Schalter sagt, ob sie überhaupt angeboten werden, der
+        // zweite, ob der Behälter den Einzelfolgen vorgezogen wird — dieselben zwei Schalter, dieselben
+        // Schlüssel und dieselbe Beschriftung wie bei SubDL und tvsubtitles.
+        new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
+            Help: null),
+        new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
+            Help: "Takes the season pack instead of single episodes.",
+            VisibleWhen: new SourceFieldVisibility(FieldPacksEnabled, "set")),
     };
 
     private readonly SourceEngineContext _context;
@@ -143,6 +158,13 @@ public sealed class SubsourceEngine : ISourceEngine
 
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
+
+        // F-M831: die Vorliebe für den Behälter. Steht „Season packs" aus, wird auch beim Holen kein
+        // Archiv angeboten (wie F-M719 bei SubDL); die Vorliebe ist zusätzlich ihr eigener Schalter.
+        // Gelesen wird die eigene Datei — der Schlüssel kommt aus der Registry, nicht aus einer Liste.
+        PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled)
+                ?? Settings.Switch(FieldPacksEnabled))
+            && Settings.Switch(FieldPreferSeasonZip);
 
         // F-M814: derselbe Debug-Kanal wie bei den anderen Quellen — zwei Zeilen je Anfrage, Stufe
         // Debug. Fehlt der Kanal (Statusabfrage, Testgerüst), kostet das Abonnement keine Zeile.
@@ -233,6 +255,13 @@ public sealed class SubsourceEngine : ISourceEngine
 
     /// <summary>Gets F-M683: die Einstellungen, die diese Engine aus ihrer Datei gelesen hat.</summary>
     public SourceSettings Settings { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether F-M831: Staffel-Behälter angeboten werden UND den Einzelfolgen
+    /// vorgezogen sind. Steht einer der beiden Schalter aus, liefert die Suche keine Behälter — die
+    /// Frage „Behälter oder Folge" beantwortet damit die Quelle selbst, nicht der Ablauf.
+    /// </summary>
+    public bool PreferSeasonZip { get; private set; } = true;
 
     /// <summary>Gets der Client dieser Quelle — für Prüfungen und die Selbstauskunft.</summary>
     public SubsourceClient Client => _client;
@@ -508,6 +537,13 @@ public sealed class SubsourceEngine : ISourceEngine
             {
                 return null;
             }
+
+            // F-M831: ein Behälter zählt nur, wenn der Betreiber ihn will. Steht „Season packs" oder
+            // „Prefer season pack" aus, bleibt er in der Liste der Seite — angeboten wird er nicht.
+            if (behaelter && !PreferSeasonZip)
+            {
+                return null;
+            }
         }
 
         int griffFolge = request.Episode ?? folge;
@@ -758,6 +794,22 @@ public sealed class SubsourceEngine : ISourceEngine
             if (treffer.Success
                 && int.TryParse(treffer.Groups["e"].Value, CultureInfo.InvariantCulture, out int e)
                 && e == folge)
+            {
+                return datei;
+            }
+        }
+
+        // Gemessen 30.11.2026: manche Behälter der Seite benennen ihre Mitglieder NUR mit der Folge —
+        // „1.srt" bis „20.srt" (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb, 20 Dateien,
+        // 405.428 Bytes). Ohne diesen Durchgang fand der Abruf keine Datei und meldete „the container
+        // holds 20 file(s) and none matches the requested episode" — gemessen im Lauf 16:11.
+        foreach (ZipArchiveEntry datei in kandidaten)
+        {
+            string ohneEndung = Path.GetFileNameWithoutExtension(datei.Name).Trim();
+            if (ohneEndung.Length > 0
+                && ohneEndung.All(char.IsDigit)
+                && int.TryParse(ohneEndung, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nurFolge)
+                && nurFolge == folge)
             {
                 return datei;
             }

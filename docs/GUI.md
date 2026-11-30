@@ -46,7 +46,7 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 | `subdl` | `apiKey` (secret, required), `account` (text, visible while a key is stored — the login the key belongs to), `baseUrl` (URL), `preferSeasonZip` (switch *Prefer season pack*, on, with a help line as on every card — F-M754) |
 | `tvsubtitles` | `baseUrl` (URL); the site demands no access data |
 | `moviesubtitles` | `baseUrl` (URL); the access field fell out, it was empty from the start |
-| `subsource` | `apiKey` (secret, required — *API key*, help `Key from your subsource.net account, see api-docs.`, linking to the site's api-docs page) and the `Download` switch; the source declares no `Upload` field, see the card section below |
+| `subsource` | `Download` switch, the `Packs` badge, `Prefer season pack` (only while *Packs* is on) and one **secret** `API key` marked required (help `Key from your subsource.net account, see api-docs.`, linking to the site's api-docs page); the source declares no `Upload` field, see the card section below |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source
@@ -197,9 +197,11 @@ credentials the login line stays **green** and says `No key, 5 free downloads da
 
 ## The subsource.net card
 
-The card carries the `Download` switch and one **secret key** field, `API key`, marked required, with the
-help line `Key from your subsource.net account, see api-docs.` and a link to the site's api-docs page
-(F-M753, F-M823). It declares **no `Upload` field**: the documented API has no submit route, so the source
+The card carries the `Download` switch, the `Packs` badge and one **secret key** field, `API key`, marked
+required, with the help line `Key from your subsource.net account, see api-docs.` and a link to the site's
+api-docs page (F-M753, F-M823). Below them stands `Prefer season pack` — the same two pack switches, key for
+key and word for word, as on the SubDL and tvsubtitles cards (F-M831): `Packs` decides whether season
+archives are offered, and the preference is only visible and only effective while `Packs` is on. It declares **no `Upload` field**: the documented API has no submit route, so the source
 has no upload capability to switch. F-M478 asks for a visible, switched-off switch with its reason where a
 capability is missing; here the card carries none at all, and that gap is recorded in
 [SUBSOURCE.md](SUBSOURCE.md) rather than glossed over.

@@ -176,7 +176,7 @@ source is asked.
 | upload | no — the documented API has no submit route |
 | postprocessing | no |
 | report | no — the documented API knows no report route (the web namespace does) |
-| season packs | yes as an **offer** (`CanOfferSeasonPacks`), never in the upload pack slot (`CanSeasonPacks` false) |
+| season packs | yes as an **offer** (`CanOfferSeasonPacks`), never in the upload pack slot (`CanSeasonPacks` false); two switches decide it — `Packs` and `Prefer season pack` (F-M831) |
 | hearing-impaired marks | yes — a field of every row |
 | quota | no — the API names no account route, so there is no allowance to read |
 | title creation | no — searched, never created |
@@ -227,6 +227,26 @@ which fetch path a source can, so the pipeline calls *this* engine's `FetchAsync
 search produced; setting it true would hand the bytes to another source's archive cache (F-M769).
 `CanSeasonPacks` is false because that field is the *upload* pack slot, and a source without an upload
 route sitting in it would block „already packed“ for every other source (F-M654).
+
+## The pack switches (F-M831)
+
+The site carries season archives (measured 30.11.2026: *The Rookie* S01 answers one German pack,
+`The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb`, id 2575332, 20 files inside). Two switches decide
+what the run does with them, and they are the same two, with the same keys and the same wording, as on the
+SubDL and tvsubtitles cards:
+
+- `Packs` (`packsEnabled`, badge, default on) — whether archives are offered at all.
+- `Prefer season pack` (`preferSeasonZip`, default on, visible only while `Packs` is on) — whether the
+  archive is taken instead of single episodes.
+
+An archive is offered only when **both** are on. Switching them off works on the offer, not on the wire: the
+run still reads the same page, the archive simply does not become a candidate. `OwnsArchiveFetch` stays
+false, so the bytes come from this engine's own `FetchAsync`, which picks the wanted episode out of the ZIP.
+
+The offer alone was not enough: the run found the pack and dropped it before any request
+(`no bytes (no request made)`) because the archive path demanded an endpoint class this source deliberately
+does not have. The path now asks the engine instead (F-M831), and the same run on the test instance then
+booked the episode from that archive.
 
 ## The checks
 

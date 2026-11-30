@@ -5475,11 +5475,12 @@ public sealed class DownloadPipeline : IDisposable
         Sources.SourceCapabilities caps = CapsOf(cand.Provider);
         if (!caps.OwnsArchiveFetch)
         {
-            var endpoint = EndpointFor(caps.Key);
-            if (endpoint is null)
-            {
-                return new CandidateAttempt(null, null, DownloadOutcome.None("no-source-endpoint"));
-            }
+            // F-M831 (gemessen 30.11.2026): der Abruf braucht KEINE Endpoint-Klasse. Seit F-M686 holt
+            // der Ablauf einen Griff über den AUFTRAG DER ENGINE; die Endpoint-Klasse war davor die
+            // Bedingung, und eine Quelle ohne sie — subsource.net, die ihr ZIP über ihre eigene Route
+            // ausliefert — wurde VOR dem Netz verworfen: ein Staffelbehälter mit passender Folge
+            // endete als „no bytes (no request made)", null Anfragen, obwohl die Engine das Archiv
+            // auspackt. Verworfen wird jetzt nur noch, was wirklich fehlt: die Engine.
 
             // F-M686: geholt wird über den Auftrag der Engine — mit dem Griff, den ihre Suche ausgegeben
             // hat. Bytes, Name im Behälter und Status kommen zurück; was der Lauf damit tut, ist unverändert.

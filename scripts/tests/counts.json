@@ -1398,6 +1398,12 @@
       "checks": 6,
       "requirement": "F-M830",
       "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
+    },
+    "T474": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M831",
+      "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
     }
   }
 }
