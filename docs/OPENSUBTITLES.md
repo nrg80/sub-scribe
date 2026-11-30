@@ -1,6 +1,6 @@
 # opensubtitles.com — the documented-API source
 
-opensubtitles.com carries film and series subtitles in 105 languages and is the only one of the four sources
+opensubtitles.com carries film and series subtitles in 105 languages and is the only one of the five sources
 whose whole interface is written down: a REST API with an OpenAPI file, a documented parameter list per
 route and a documented download allowance. It answers on `api.opensubtitles.com` and it is the source that
 brings identifiers we can trust — an IMDb id, a TMDb id or a file hash reaches the entry directly instead of

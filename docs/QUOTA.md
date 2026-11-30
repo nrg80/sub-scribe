@@ -1,7 +1,10 @@
 # The daily allowance
 
-Two of the four sources count what a day may spend, and every run has to live inside that count —
-subdl.com with its tariff tiers and opensubtitles.com with twenty downloads a day on a signed-in account. This paper says which source keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the questions the plugin cannot answer at all.
+Two of the five sources count what a day may spend, and every run has to live inside that count —
+subdl.com with its tariff tiers and opensubtitles.com with twenty downloads a day on a signed-in account.
+subsource.net is not one of them: its API has no account route, so there is no allowance to read and none
+to report ([SUBSOURCE.md](SUBSOURCE.md)). This paper says which source keeps such an allowance and how the
+plugin learns what it spent. It then follows each direction through a spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the questions the plugin cannot answer at all.
 
 ## Who keeps an allowance
 

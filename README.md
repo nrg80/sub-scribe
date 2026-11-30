@@ -1,9 +1,10 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with four subtitle sites —
+Sub Scribe keeps your Jellyfin library subtitled. It works with five subtitle sites —
 [SubDL](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
-[moviesubtitles.org](https://www.moviesubtitles.org) and
-[opensubtitles.com](https://www.opensubtitles.com). It **downloads** the subtitles that are missing for
+[moviesubtitles.org](https://www.moviesubtitles.org),
+[opensubtitles.com](https://www.opensubtitles.com) and
+[subsource.net](https://subsource.net). It **downloads** the subtitles that are missing for
 the languages and libraries you pick, **synchronizes them to the audio track**, and **uploads** the
 subtitle tracks that already sit inside your own media files. Every source has its own download and
 upload switch, and you decide in which order the sources are asked.
@@ -136,9 +137,9 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The four sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+- The five sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
   [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
-  [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md)
+  [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)
 - How a single download runs: [docs/SINGLE-DOWNLOAD.md](docs/SINGLE-DOWNLOAD.md)

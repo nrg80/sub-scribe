@@ -1,0 +1,189 @@
+# subsource.net — the film and series source
+
+subsource.net carries film and series subtitles behind a documented, key-protected HTTP API, and it is the
+only source of the five that hands out a real download link instead of a page to be read. It is asked with
+an API key, it answers with JSON, and its own pace limits are named in every answer — which is why this
+source reads its header instead of guessing, and why it is the one source whose waits are its own
+(F-M830).
+
+## What it is
+
+The documented API lives at `api.subsource.net/api/v1` and is called with the header `X-API-Key`
+(F-M829). Its documentation at `/api-docs` is a page that renders in a browser only; a plain request
+returns the shell and no endpoints, so the routes below were read from answered calls, not from a page.
+
+Next to it the *site* runs a second, undocumented API at `api.subsource.net/v1/…` — same host, prefix
+without `/api`. That namespace serves the web app (session cookie instead of key) and is described under
+„The path (upload)“. The plugin does not use it.
+
+## Which media reach it
+
+Films and series. A **series is one entry per season**: the season is part of the movie id (Dark:
+S1 = 29047, S2 = 29171, S3 = 29185), so the search is asked once per season. There is **no episode
+parameter** — `episode=1` and `episode=6` answer the same rows — and with it no „one episode at a time“
+address the way tvsubtitles has one.
+
+## The path (download)
+
+```
+GET /movies/search?searchType=text&q=<name>        → movieId, title, type, imdbId, tmdbId, subtitleCount
+GET /movies/search?searchType=imdb&imdb=tt0903747  → the same, by identifier (parameter is `imdb`)
+GET /movies/{id}                                   → one entry, including imdbId and tmdbId
+GET /subtitles?movieId=<id>&language=german        → rows of one language (20 per page, pagination.pages)
+GET /subtitles?movieId=<id>&releaseInfo=<release>  → the same by release name, no id needed
+GET /subtitles/{id}                                → one row, with `files` and `link`
+GET /subtitles/{id}/download                       → application/zip with the subtitle inside
+```
+
+Four properties of this path decide the client, and each of them was measured:
+
+- **The language is spelled out.** `language=german`, not `de`. A wrong **value** on the right parameter
+  (`language=de`) answers **zero rows** — an empty page, not an error — while a wrong **parameter name**
+  (`languages=…`, `lang=…`) is ignored and every language comes back. So every row's own `language`
+  field is re-checked, and an empty filtered page is read once unfiltered and filtered in the client: a
+  spelling the site's table does not know must not cost all candidates (F-M827).
+- **The download is always a container.** `application/zip`, with the subtitle as a member; measured
+  member `06 In der Hoehle des Loewen (1080p HD).14.de.srt`. The client decides on the bytes
+  (`PK\x03\x04`), not on a Content-Type, and picks the member that carries the episode when several are
+  inside.
+- **`files` is not a pack marker.** It is `null` even for real season packs (Dark S1 German carries
+  `Dark.S01` and `Dark.S01.WEBRip.x264-STRiFE-DE`). Whether a find is a container is read from the release
+  name — season marker (`S01`, `Staffel 1`) without an episode marker — and the ZIP itself is the truth.
+- **The episode is in the release name.** `releaseInfo[0]` starts with a zero-padded number
+  (`06 In der Hoehle des Loewen`) or an `SxxExx`/`NxNN` marker, and the member name repeats it. With no
+  episode parameter in the search, that string is the only place the episode exists — which is why the
+  episode travels inside the handle (`s:<id>:<episode>` / `p:<id>:<episode>`) and not in the request
+  (F-M769: the pipeline fills season, language and fps, never the episode).
+
+Rows carry `subtitleId`, `language`, `releaseInfo` (an **array**), `hearingImpaired`, `framerate`,
+`downloads`, `rating`, `size`, `preview`, `commentary`, `foreignParts`, `contributors`, `productionType`,
+`releaseType`, `mediaType` and `link`. `productionType` is one of `retail`, `translated`, `improved`,
+`transcript`; `releaseType` is `web` or `bluray` (the upload form also offers `trailer`, `special`,
+`multiple`, `others`). Read over 70 rows of the live API, not assumed.
+
+## The path (upload)
+
+The plugin does not use it. `CanUpload` is **false**, and the reason is the interface the plugin is bound
+to, not the platform: the documented API has **no** submit route, and that is proven rather than assumed
+— with a valid key, `POST` on `/api/v1/upload`, `/subtitles/upload`, `/subtitle/upload`,
+`/subtitles/create`, `/subtitles/post`, `/subtitles/new`, `/subtitles/add` and `/upload` all answer
+`Cannot POST /api/v1/…`, the same bytes a nonsense control route answers, while a keyed existing route
+answers JSON (`{"success":true,…}` or `{"error":true,"message":"Bad Request"}`).
+
+The **site** does take uploads, and its own API was measured so that a later decision does not have to
+start over:
+
+```
+POST /v1/subtitle/upload/files      multipart, field `files` (one or more)  → {uploadSessionId}   (HTTP 201)
+POST /v1/subtitle/upload/complete   JSON                                    → {status: pending|success}
+```
+
+`complete` takes `uploadSessionId`, `movieId` (integer), `language`, `releaseInfo` (comma-joined string),
+`productionType`, `releaseType` and optionally `framerate`, `commentary`, `hearingImpaired`,
+`foreignParts`, `episodeNumber` (series only) and `collaborators`. An empty body answers
+`{"success":false,"message":"Upload session ID is required"}`; a file of the wrong kind answers
+`No valid subtitle files uploaded. Supported formats: .srt, .txt, .smi, .ssa, .sub, .ass, .idx, .sup,
+.vtt, .webvtt, .ttml, .ttml2…`. Adjacent routes of the same namespace: `PUT /v1/subtitle/{id}`,
+`PUT /v1/subtitle/{id}/filenames`, `DELETE /v1/subtitle/{id}`, `GET /v1/subtitle/download/{id}`,
+`GET /v1/subtitle/{id}/ratings`, `POST /v1/subtitle/{id}/report-rating`.
+
+What stands in the way of an automatic send is the **login**: `/v1/auth/login` demands a Cloudflare
+Turnstile token (`{identifier, password, cf_turnstile_token}`), and the sign-in is CAPTCHA-guarded, so a
+session cannot be minted by the plugin. Once a session exists — `subsource.sid` from a browser sign-in —
+it works from a server without being bound to that browser. An upload path would therefore rest on a
+cookie the operator refreshes by hand; that decision is open, and until it is taken this source stays
+download-only and no upload line is offered for it.
+
+## Languages
+
+The site names languages in words (`german`, `english`, `brazilian_portuguese`, `french_canada`, …); the
+client's table carries **80 names**. A candidate's language is built through
+`SourceNeutral.CandidateLanguage(<siteValue>, FromSite)` and is **three letters across the house**:
+`LanguageMapper.Canonical("de")` is `DEU`. The download run filters with an exact comparison
+(`c.Language == lang`), so a source that answered `DE` would lose every candidate silently and look like
+„this source has nothing“ (F-M827).
+
+## Supported languages
+
+Everything the table names, with hearing-impaired marks carried as the source's own field. A language the
+site does not know is a zero-row search, not an error, so it is treated like „nothing found“ and the next
+source is asked.
+
+## The jobs it answers
+
+| Capability | Answer of this source |
+| --- | --- |
+| short name | `subsource` |
+| upload | no — the documented API has no submit route |
+| postprocessing | no |
+| report | no — the documented API knows no report route (the web namespace does) |
+| season packs | yes as an **offer** (`CanOfferSeasonPacks`), never in the upload pack slot (`CanSeasonPacks` false) |
+| hearing-impaired marks | yes — a field of every row |
+| quota | no — the API names no account route, so there is no allowance to read |
+| title creation | no — searched, never created |
+| serves series | yes, one entry per season |
+
+## The account ledger
+
+Nothing is listed, withdrawn or checked here: the documented API has no account, submission or ledger
+route, and the key's own limits are read from the answer headers instead. The web namespace knows more
+(`/v1/user/mysubsource` lists one's own uploads, `/v1/user/api-keys` reports plan and live limits,
+`/v1/user/api-plans`, `/v1/user/notifications` with `subtitle_approved` / `subtitle_rejected`), but that
+namespace is the browser's, not the plugin's, and it is not read on a run.
+
+## What it costs and what it limits
+
+No money. A free key allows **60 requests per minute, 1,800 per hour and 7,200 per day**; a paid plan
+(300 / 10,000 / 100,000) is unnecessary for this plugin. Every answer carries
+`x-ratelimit-limit`, `-remaining`, `-reset` and `-window`, and those headers are read instead of assumed.
+The free key is created in the account's API tab.
+
+## Where it fails and how we answer
+
+A `429` is answered with a wait, and this wait is the source's own: per operator order the plugin waits
+until the named window resets and then adds a freshly drawn offset — minute window +0.1–0.25 s, hour
+window +30–90 s, day window +30–300 min, and an answer that names no window is treated as the day
+(F-M830). The offsets are never stored, so two waits cannot draw the same one. These waits belong to this
+source alone and must not leak into the pacing the other sources use; an exhausted **download** quota is a
+different case and drops the engine from the run instead of waiting.
+
+A failing source does not hold up the others (F-M629): the run carries on and this pair stays open.
+
+## What is not proven
+
+An upload through the plugin is not proven — it is not built, and the two-step route above was verified
+by reading and by validation answers, not by sending a subtitle from this side. A report route in the
+documented API does not exist; whether the web namespace's report endpoint would be acceptable for the
+plugin was never asked. Whether a signed-in session survives longer than a browser session was not
+measured either. And one point is **open, not resolved**: the card carries no `Upload` switch at all,
+while F-M478 asks for a visible, switched-off switch that says why a capability is missing — the page
+therefore says nothing where it should say „no upload route“.
+
+## The boundary
+
+The client is bound in as `subsource`, and the engine knows no plugin database, no identifier shape of
+ours and no row of our storage: it receives connection, archive cache, logger and settings from outside
+and writes nothing itself (F-M682). `OwnsArchiveFetch` is **false** on purpose — that capability asks
+which fetch path a source can, so the pipeline calls *this* engine's `FetchAsync` with the handle the
+search produced; setting it true would hand the bytes to another source's archive cache (F-M769).
+`CanSeasonPacks` is false because that field is the *upload* pack slot, and a source without an upload
+route sitting in it would block „already packed“ for every other source (F-M654).
+
+## The checks
+
+Driven against the live API and the test instance's own settings file, without a run and without an
+upload: Parasite (2019) in German answers **6 candidates**, Dark S01E03 answers **3**, all recognised as
+containers. One fetch returns **124,894 bytes**, the file `Parasite (Gisaengchung) (German).srt`, id
+2189885, and the content really is an SRT — not a `PK` header. A container fetch returns **26,280 bytes**
+with the member `Dark.S01E03.Past.and.Present_track7_[ger].srt`, so the episode is really picked out of the
+season ZIP. An Icelandic request answers **0 candidates** — nothing foreign passes. Both light states were
+seen: keyed `Good` / `reachable`, without a key `Warn` / `No key`.
+
+The waits are proven without waiting: `OffsetFor` and `DelayFor` are pure and take their dice from
+outside, so the boundaries of all three windows are asserted in the `sources` suite (T473, F-M830).
+
+## Where the rules live
+
+[SPECIFICATION.md](SPECIFICATION.md), mainly F-M625, F-M629, F-M654, F-M682, F-M769, F-M827, F-M829 and
+F-M830. Endpoints and limits also stand in [ENDPOINTS.md](ENDPOINTS.md) and [QUOTA.md](QUOTA.md); the
+capabilities table in [GUI.md](GUI.md). Guarded by `sources`, `endpoints` and `doc-hygiene`.

@@ -14,12 +14,12 @@ version: "12.4.0.5"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
-overview: "Sync subtitles with SubDL.com, tvsubtitles.net, moviesubtitles.org and opensubtitles.com — download missing and upload new subtitles."
+overview: "Sync subtitles with SubDL.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com and subsource.net — download missing and upload new subtitles."
 description: >
-  Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org
-  and opensubtitles.com: it downloads what is missing and uploads your own. Each source has
-  its own switches, the order is yours. A TMDb API Key is required, sites optional. Created
-  by AI under the directions of the maintainer.
+  Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org,
+  opensubtitles.com and subsource.net: it downloads what is missing and uploads your own. Each
+  source has its own switches, the order is yours. A TMDb API Key is required, sites optional.
+  Created by AI under the directions of the maintainer.
 category: "Subtitles"
 artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"

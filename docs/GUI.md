@@ -46,14 +46,15 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 | `subdl` | `apiKey` (secret, required), `account` (text, visible while a key is stored — the login the key belongs to), `baseUrl` (URL), `preferSeasonZip` (switch *Prefer season pack*, on, with a help line as on every card — F-M754) |
 | `tvsubtitles` | `baseUrl` (URL); the site demands no access data |
 | `moviesubtitles` | `baseUrl` (URL); the access field fell out, it was empty from the start |
+| `subsource` | `apiKey` (secret, required — *API key*, help `Key from your subsource.net account, see api-docs.`, linking to the site's api-docs page) and the `Download` switch; the source declares no `Upload` field, see the card section below |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source
 without access data, or with both directions closed, never looks like a running one; the hint under the name says what is missing, and grey
 marks the state, not red (F-M228).
 
-The three cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the abbreviation `SubDL`,
-`tvst` or `mst` with the full name in its tooltip and the card head (F-M746). Exactly one card is visible, the first tab open when the page
+The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the
+source's short name as its label with the full name in its tooltip and the card head (F-M746). Exactly one card is visible, the first tab open when the page
 is drawn, and the strip carries the source name and a dot once the source is configured, so one glance says which sources run. Switching
 hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The
 endpoint order stands under the `Endpoints` heading, above the strip (F-M698, F-M703). The values live in one file per source beside the
@@ -193,3 +194,17 @@ key) — and `OpenSubtitles.com Login` — does the account answer (asked throug
 login). The login line **signs in afresh on every check** and never inherits a cached session (F-M828), so a
 wrong password turns it red immediately; subdl.com's login line has always worked that way. Without any
 credentials the login line stays **green** and says `No key, 5 free downloads daily`.
+
+## The subsource.net card
+
+The card carries the `Download` switch and one **secret key** field, `API key`, marked required, with the
+help line `Key from your subsource.net account, see api-docs.` and a link to the site's api-docs page
+(F-M753, F-M823). It declares **no `Upload` field**: the documented API has no submit route, so the source
+has no upload capability to switch. F-M478 asks for a visible, switched-off switch with its reason where a
+capability is missing; here the card carries none at all, and that gap is recorded in
+[SUBSOURCE.md](SUBSOURCE.md) rather than glossed over.
+
+The status section shows this source in **one line**, `Subsource`, asked with the key alone: a keyed
+request answered `200` turns it green, `401` turns it red with `sign in failed (HTTP 401)`, and no key
+gives the contract's not-configured state with `No key`. The answer is never cached, so a revoked key is
+visible on the next check. The site names no account route, so there is no second line for a login.
