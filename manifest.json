@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.11",
-        "changelog": "v12.4.0.11: auch subsource.net schreibt seine Abruf-Marke (Einbettung und Seitenwagen) — vorher hinterliess ein Fund dort keine Marke, und derselbe Untertitel waere im naechsten Lauf erneut geholt worden.",
+        "version": "12.4.0.12",
+        "changelog": "v12.4.0.12: die Kontingent-Balken von subsource.net zeigen Rest und Grenze desselben Topfes (Abruf = Tag, Suche = Stunde, Grenzen 7200/1800 aus den Kopfzeilen), und opensubtitles.com behaelt seine Zeile mit dem Grund, wenn die Anmeldung scheitert (HTTP 503) — statt dass der Block verschwindet.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.11-dev/Jellyfin.Plugin.SubdlSync_12.4.0.11.zip",
-        "checksum": "16bb8cc734c05be3f53666010975d340",
-        "timestamp": "2026-11-30T17:00:03Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.12-dev/Jellyfin.Plugin.SubdlSync_12.4.0.12.zip",
+        "checksum": "1e640d2cfb5a21c62f2db4534984739e",
+        "timestamp": "2026-11-30T17:27:02Z"
       }
     ]
   }
