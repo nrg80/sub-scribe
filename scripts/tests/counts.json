@@ -1404,6 +1404,12 @@
       "checks": 5,
       "requirement": "F-M831",
       "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
+    },
+    "T475": {
+      "suite": "seasonpack",
+      "checks": 3,
+      "requirement": "F-M832",
+      "title": "Wie ein gespeicherter Fund zaehlt: ein Behaelter ist einer, wenn die Engine es sagt (FullSeason) oder die Quelle zwei Mitglieder nennt; die Signifikanz wird vor dem Behaelter-Zweig geprueft, jeder gespeicherte Fund landet in genau einem Topf; der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht."
     }
   }
 }

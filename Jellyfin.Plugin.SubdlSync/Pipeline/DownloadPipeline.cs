@@ -987,7 +987,7 @@ public sealed class DownloadPipeline : IDisposable
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (F-M598)", laufTakt.ElapsedMilliseconds, items.Count);
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} downloaded without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
             summary.FittedToAudio,
             (summary.FitMsTotal / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
@@ -3833,21 +3833,28 @@ public sealed class DownloadPipeline : IDisposable
                     // F-M759: ein Zip ist ein Season pack. Kommen die Bytes aus einem Archiv, zaehlt die
                     // erste bediente Folge EINEN Season pack, und die weiteren Folgen aus demselben
                     // Archiv zaehlen gar nichts mehr — weder als Pack noch als Untertitel.
+                    // F-M832 (gemessen 30.11.2026): die Signifikanz entscheidet, WIE ein Fund zählt — nicht,
+                    // OB er zählt. Vorher fiel ein Behälter, dessen einzige bediente Folge gespeichert
+                    // wurde, aber den Tonabgleich nicht bestand, in GAR KEINEN Zähler (der Pack-Zähler
+                    // verlangt Erfolg, und der Zweig darunter war für Behälter nicht erreichbar): die
+                    // Datei lag auf der Platte, und die Bilanz sagte „0 saved". Jetzt zählt jeder
+                    // gespeicherte Fund genau einmal — ohne Signifikanz in seinen eigenen Topf, mit
+                    // Signifikanz als Staffelpack (einmal je Archiv, F-M759) oder als Untertitel.
                     bool erfolg = !_config.QaDownloadAutoSync || alignedForNaming;
-                    if (IstSeasonPack(cand))
+                    if (!erfolg)
                     {
-                        if (ZaehleSeasonPack(cand, erfolg))
+                        summary.DownloadedWithoutSignificance++;
+                    }
+                    else if (IstSeasonPack(cand))
+                    {
+                        if (ZaehleSeasonPack(cand, true))
                         {
                             summary.SeasonPacksDownloaded++;
                         }
                     }
-                    else if (erfolg)
-                    {
-                        summary.Downloaded++;
-                    }
                     else
                     {
-                        summary.DownloadedWithoutSignificance++;
+                        summary.Downloaded++;
                     }
 
                     // F-M594: derselbe Griff wie bei der HI-Fassung — der Takt ist der Slot vor dem
@@ -6132,7 +6139,11 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="cand">The candidate the saved subtitle came from.</param>
     /// <returns>True when the bytes came out of a real season archive.</returns>
     private static bool IstSeasonPack(SubtitleCandidate cand)
-        => cand.ContainerFileCount >= 2;
+        // F-M832: die Engine sagt es, und zwar als `FullSeason` — die Zahl der Mitglieder ist nur die
+        // zweite Auskunft. subsource.net führt an einem Staffel-Behälter `files: null` (gemessen
+        // 30.11.2026 am Behälter The.Rookie.S01.1080p…-NTb), der Behälter kam also mit 0 angekündigten
+        // Dateien an und zählte als gewöhnlicher Untertitel — obwohl 20 Folgen darin lagen.
+        => cand.FullSeason || cand.ContainerFileCount >= 2;
 
     /// <summary>
     /// F-M759: the identity of the archive behind a candidate — the entry id when the source names one,

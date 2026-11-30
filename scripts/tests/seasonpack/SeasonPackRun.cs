@@ -1602,6 +1602,36 @@ internal static class Program
               && !uploadSrc.Contains("summary.Uploaded++;", StringComparison.Ordinal),
             "F-M763: der Lauf zaehlt je Quelle statt je Untertitel");
 
+        // F-M832 (gemessen 30.11.2026 im Lauf 16:13 der Pruefinstanz): die Signifikanz entscheidet, WIE
+        // ein Fund zaehlt — nicht, OB er zaehlt —, und ein Behaelter bleibt ein Behaelter, auch wenn die
+        // Quelle keine Mitgliederzahl nennt. Der subsource-Behaelter meldete `files: null`, die Folge
+        // daraus wurde gespeichert, und die Bilanz sagte „0 saved | 1 downloaded without significance".
+        var istPack = typeof(DownloadPipeline).GetMethod("IstSeasonPack",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Check(istPack != null, "F-M832: die Frage 'ist das ein Behaelter' steht als eigene Methode");
+
+        bool PackFrage(bool fullSeason, int mitglieder)
+            => (bool)istPack!.Invoke(null, new object?[]
+            {
+                new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { FullSeason = fullSeason, ContainerFileCount = mitglieder },
+            })!;
+
+        Check(PackFrage(true, 0) && PackFrage(false, 20) && !PackFrage(false, 0),
+            "F-M832: ein Behaelter zaehlt, wenn die ENGINE es sagt (FullSeason) ODER die Quelle zwei "
+            + "Mitglieder nennt — der gemessene subsource-Behaelter meldet 0 Dateien und ist trotzdem einer",
+            $"engineJa={PackFrage(true, 0)} mitglieder={PackFrage(false, 20)} einzel={PackFrage(false, 0)}");
+
+        int ohneSig = dlPipeline.IndexOf("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal);
+        int erfolgsZweig = dlPipeline.IndexOf("if (!erfolg)", StringComparison.Ordinal);
+        int packZweig = dlPipeline.IndexOf("ZaehleSeasonPack(cand, true)", StringComparison.Ordinal);
+        Check(erfolgsZweig > 0 && ohneSig > erfolgsZweig && packZweig > ohneSig,
+            "F-M832: die Signifikanz wird VOR dem Behaelter-Zweig geprueft — jeder gespeicherte Fund landet "
+            + "in genau einem Topf: ohne Signifikanz in ihren eigenen, mit Signifikanz als Pack oder Untertitel",
+            $"erfolgZweig={erfolgsZweig} ohneSig={ohneSig} packZweig={packZweig}");
+        Check(!dlPipeline.Contains("ZaehleSeasonPack(cand, erfolg)", StringComparison.Ordinal),
+            "F-M832: der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht — sie ist oben "
+            + "entschieden, und ein Pack ohne Signifikanz zaehlt jetzt als 'ohne Signifikanz' statt gar nicht");
+
         Console.WriteLine(Failures.Count == 0
             ? $"seasonpack: {_checks} checks, all green."
             : $"seasonpack: {_checks} checks, {Failures.Count} failed.");

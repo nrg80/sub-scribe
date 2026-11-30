@@ -770,7 +770,7 @@ internal static class Program
         Check($"every MarkDownloaded call carries its origin ({originArgs}/{markCalls})",
             markCalls >= 4 && originArgs == markCalls);
         Check("the run-end line names the downloads that did not pass the significance",
-            downloadSource.Contains("{NotSignificant} downloaded without significance", StringComparison.Ordinal));
+            downloadSource.Contains("{NotSignificant} saved without significance", StringComparison.Ordinal));
         var taskSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDownloadTask.cs"));
         var offStateSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/WorkerOffState.cs"));
         Check("the download task asks whether ANY source downloads, not whether SubDL does",

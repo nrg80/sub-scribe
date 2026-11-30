@@ -31,6 +31,11 @@ saves nothing, and a later member of the same archive can still pass.
 
 ## What is counted
 
+A saved file always lands in exactly one bucket (F-M832): without the audio significance in *saved without
+significance*, with it as *Season packs downloaded* (one archive counts once, F-M759) or as *Downloaded*
+for a plain single. An archive is recognised from the engine's own `FullSeason` flag, not only from a
+member count — subsource.net names `files: null` on a season archive that holds twenty episodes.
+
 One archive counts once, under *Season packs downloaded*; the further episodes that come out of it
 count nothing. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
 describes.
