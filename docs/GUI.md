@@ -190,4 +190,6 @@ off by default, sent as `ai_translated=exclude`) and the refetch interval of the
 The status section shows this source in **two lines**, exactly like subdl.com (F-M820):
 `OpenSubtitles.com API` — is the site reachable (asked through the small `format` answer, needs only the
 key) — and `OpenSubtitles.com Login` — does the account answer (asked through `/infos/user`, needs the
-login). Without any credentials the login line stays **green** and says `No key, 5 free downloads daily`.
+login). The login line **signs in afresh on every check** and never inherits a cached session (F-M828), so a
+wrong password turns it red immediately; subdl.com's login line has always worked that way. Without any
+credentials the login line stays **green** and says `No key, 5 free downloads daily`.

@@ -24,6 +24,11 @@ new key, and one key can log several accounts in. The JWT is valid for 24 hours;
 account, because about thirteen requests within a few seconds are answered with `429` — on `/login` as well,
 which makes a re-login per call self-defeating (*measured*).
 
+**One place does not use that cache: the status page** (F-M828, operator order 30.11.2026: „Login Ampel nicht
+cachen"). Its login line signs in on every check (`SignInAsync(force: true)`), so a changed password shows up
+there at once instead of waiting for the cached session to expire. The runs keep using the cache — they ask
+often, and the `/login` limit is real.
+
 ## Which media reach it
 
 Films and series both, and both are found by identifier before anything else is tried:
