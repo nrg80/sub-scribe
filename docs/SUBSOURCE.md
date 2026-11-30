@@ -89,9 +89,16 @@ stands in the next section.
 What stands in the way of an automatic send is the **login**: `/v1/auth/login` demands a Cloudflare
 Turnstile token (`{identifier, password, cf_turnstile_token}`), and the sign-in is CAPTCHA-guarded, so a
 session cannot be minted by the plugin. Once a session exists — `subsource.sid` from a browser sign-in —
-it works from a server without being bound to that browser. An upload path would therefore rest on a
-cookie the operator refreshes by hand; that decision is open, and until it is taken this source stays
-download-only and no upload line is offered for it.
+it works from a server without being bound to that browser, but it cannot be obtained or kept alive
+without a person, which is no basis for a plugin that runs for other people's installations as well.
+
+The decision is therefore **closed: no upload for this source.** It was measured four ways, and each one
+alone would be enough: the documented API carries nine routes and every one of them is a `GET`; thirteen
+`POST` candidates on it answer `404`, which is the answer for a route that does not exist; the API key
+opens no write route — not as a header (`X-API-Key`, `api-key`, `apikey`, `x-api-token`,
+`Authorization: Bearer|ApiKey|Key|raw`), not as a query parameter, not as a cookie, not in the body of
+either upload step; and the site's own form sends a single field, `files`, with the session as the only
+credential. The source stays download-only, and no upload line is offered for it.
 
 ## Routes the official documentation does not name
 
