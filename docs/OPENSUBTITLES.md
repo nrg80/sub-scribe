@@ -30,13 +30,31 @@ Films and series both, and both are found by identifier before anything else is 
 
 - a film by `imdb_id`, `tmdb_id`, `moviehash` or `query` (*measured*: 7 / 4 / 1 / 9 candidates for the four
   paths on one film),
-- an episode by the **episode's own** IMDb id, or by the series' id together with `season_number` and
-  `episode_number` (*documented* parameters, *measured* to answer). The series id alone returns nothing
-  (`total_count: 0`), and that is the one trap worth knowing: a zero on the series id is not evidence that
-  the episode has no subtitle.
+- an episode by the **episode's own** IMDb id, by the series' **TMDb** id, or by its **IMDb** id together
+  with `season_number` and `episode_number` (*documented* parameters, all *measured* to answer).
 
-The two episode paths do not return the same set — the episode id answered 5 entries where the series path
-answered 6, the union 11 (*measured*) — so both are asked and the answers are merged.
+The ladder is the same for both kinds — **file hash → IMDb → TMDb → name** — and the hash is the first
+question because it identifies the file and not a title. The id paths do not return the same set: the
+episode's IMDb id answered 5 entries where the parent id answered 6, the union 11 (*measured* 29.11.2026),
+so the questions are asked together and the answers merged.
+
+Two traps, both *measured* on 30.11.2026 (Breaking Bad, S01E01, German):
+
+- The **series' IMDb id in `imdb_id`** returns nothing (`total_count: 0`). A zero there is not evidence that
+  the episode has no subtitle — the series id belongs in `parent_imdb_id`, and its TMDb id (`tmdb_id=1396`
+  or `parent_tmdb_id=1396`) is a valid search key in its own right.
+- **`season_number` and `episode_number` are not applied to the answer.** All three series queries returned
+  the same 37 entries for a German S01E01 — the first of them S01E07. The engine therefore drops every entry
+  that names another season or episode (entries that name neither stay), and the 37 became **8** candidates,
+  exactly the 8 the episode's IMDb id yields.
+
+## The mark after an upload
+
+A subtitle that went up is recorded **per source**. The next run sees it as "already there" for that
+source and leaves it alone (F-M824, *measured* 30.11.2026). The record is a row of the mark table keyed by
+the source, `os` among them. The three older sites had a column of their own; this one had none, and the
+writer was missing, so an upload stayed open for ever. The id the site returns is kept with the mark
+(`UploadId`). The site names one for a submission, unlike tvsubtitles.net and moviesubtitles.org.
 
 ## The path (download)
 

@@ -63,7 +63,13 @@ allowance). A source that names no tariff gets no tariff line — nothing is fil
 Which bars appear is decided by the source, not by the page: the endpoint builds the registry and asks
 every source for its allowance in both directions, so subdl.com contributes two bars (requests and
 downloads) and opensubtitles.com one (downloads only — its search is not counted). A source with no
-allowance is left out instead of being drawn as a zero. Nothing in the quota endpoint or the page
+allowance is left out instead of being drawn as a zero.
+
+What the fourth source counts, *measured* on 30.11.2026 (`GET /infos/user`, signed in): `downloads_count`,
+`remaining_downloads`, `allowed_downloads` (`0 / 20 / 20`), plus `allowed_translations`, `level` and `vip`.
+There is **no request counter** in the answer. Search is therefore free of quota — by identifier, by file
+hash or by name — and costs only the pacer's half second. The key alone fetches five subtitles in twenty-four
+hours; the account login raises it to twenty a day. Nothing in the quota endpoint or the page
 compares a source key, so a fifth source with `CanQuota` shows up here without a change in either place.
 
 ## Two limits, two places (F-M812)

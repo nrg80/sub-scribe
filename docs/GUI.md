@@ -177,3 +177,17 @@ The endpoint is `Plugins/SubdlSync/WorkerRuns`, and the registry holds the seven
 times behind the fires stand in [RUNS.md](RUNS.md), the six statuses of the alignment in [AUTOSYNC.md](AUTOSYNC.md). The worker
 requirements are F-M65, F-M116, F-M152, F-M268, F-M289, F-M293, F-M294, F-M322, F-M328, F-M340, F-M353, F-M359, F-M365, F-M366, F-M368,
 F-M401, F-M436, F-M445, F-M475, F-M621 and F-M623.
+
+## The opensubtitles.com card
+
+The card carries two switches (Upload off, Download on), a **secret key** field, and — visible only while
+a key is set — the account's **username** and **password**. The help lines are short and name only the field
+and where it comes from (F-M823): `Key from your opensubtitles.com account page.` and
+`Login of the opensubtitles.com account.` The key field links to `opensubtitles.com` and its consumers page.
+Below the switches stands the search switch for machine-translated subtitles (`Allow AI translated subs`,
+off by default, sent as `ai_translated=exclude`) and the refetch interval of the card.
+
+The status section shows this source in **two lines**, exactly like subdl.com (F-M820):
+`OpenSubtitles.com API` — is the site reachable (asked through the small `format` answer, needs only the
+key) — and `OpenSubtitles.com Login` — does the account answer (asked through `/infos/user`, needs the
+login). Without any credentials the login line stays **green** and says `No key, 5 free downloads daily`.

@@ -3,11 +3,12 @@
 **What it is.** A free plugin for the media server Jellyfin. It finds the subtitle that is missing for
 a film or an episode and saves it next to the video file, so Jellyfin shows it. If you switch it on, it
 can also give a subtitle you already have to one of the subtitle sites it works with: SubDL,
-tvsubtitles.net, moviesubtitles.org.
+tvsubtitles.net, moviesubtitles.org, opensubtitles.com.
 
 **What you need.** A free TMDb API key from <https://www.themoviedb.org/> — that is the only mandatory
-entry. For SubDL you additionally need a SubDL account with its key and your login; without it that
-site simply drops out of the chain.
+entry. For SubDL you additionally need a SubDL account with its key and your login; for
+opensubtitles.com its consumer key, and its account login if you have one (twenty subtitles a day with
+it, five without). Without its credentials a site simply drops out of the chain.
 
 **Installing.** In Jellyfin: Dashboard → Plugins → Repositories, add
 `https://raw.githubusercontent.com/nrg80/sub-scribe/main/manifest.json`, then install **Sub Scribe**
