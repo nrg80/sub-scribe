@@ -1452,6 +1452,12 @@
       "checks": 7,
       "requirement": "F-M839",
       "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
+    },
+    "T483": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M840",
+      "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
     }
   }
 }

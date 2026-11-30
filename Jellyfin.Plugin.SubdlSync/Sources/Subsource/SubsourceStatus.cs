@@ -164,7 +164,11 @@ public sealed class SubsourceStatus : ISourceStatus
         {
             // F-M835: Stunden-Budget leer — die Quelle pausiert für diesen Lauf, das Feuer steht auf der
             // Frist der Antwort: Stunden-Reset plus 2 bis 5 Minuten gewürfelte Zugabe.
-            DateTimeOffset feuer = (fristOffset ?? DateTimeOffset.UtcNow.AddHours(1))
+            // F-M840 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
+            // für subsource"): die Antwort nennt NUR x-ratelimit-reset, und das ist die Frist des
+            // MINUTENfensters. Für das Stunden-Budget gibt die Quelle keinen Termin heraus, also wird
+            // eine volle Stunde gerechnet und die Zugabe 2 bis 5 Minuten daraufgelegt.
+            DateTimeOffset feuer = DateTimeOffset.UtcNow.AddHours(1)
                                    + SubsourceBackoff.HourRecoveryOffset(SubsourceBackoff.Dice());
             return new SourceQuotaAnswer(
                 SourceQuotaState.Paused,
@@ -186,7 +190,8 @@ public sealed class SubsourceStatus : ISourceStatus
                 SourceQuotaState.Spent,
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: 0,
-                ResetAtUtc: fristOffset,
+                // F-M840: auch hier keine Frist — die Quelle nennt keinen Tages-Termin.
+                ResetAtUtc: null,
                 Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
@@ -202,7 +207,9 @@ public sealed class SubsourceStatus : ISourceStatus
             SourceQuotaState.Available,
             Limit: zahlGrenze,
             Remaining: zahlRest,
-            ResetAtUtc: fristOffset,
+            // F-M840: KEINE Frist. Die einzige, die die Quelle nennt (x-ratelimit-reset), gehört dem
+            // Minutentopf — als „resets" an einer Tages- oder Stundenzahl war sie schlicht falsch.
+            ResetAtUtc: null,
             Reason: (forDownload ? "day " : "hour ") + zahlRest.ToString(CultureInfo.InvariantCulture)
                     + " of " + zahlGrenze.ToString(CultureInfo.InvariantCulture) + " left"
                     + (forDownload

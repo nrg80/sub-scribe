@@ -1239,3 +1239,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T481:** Die Abruf-Marke der fünften Quelle (F-M838), in `sources`. **3 Prüfungen** (die Marke selbst wurde am 30.11.2026 in `sub-scribe.sqlite` gemessen — vier `reference`-Zeilen für `subsource`, erneuert um 17:08:56 UTC): beide Zweige schreiben die Marke, `MarkSidecar`/`MarkEmbed` nehmen `ssDownloadId` an, und der Ablauf reicht die Kennung an allen vier Marken-Stellen durch.
 
 **T482:** Die Kontingent-Balken (F-M839), in `sources`. **7 Prüfungen**: Rest und Grenze kommen aus demselben Topf (Abruf = Tag, Suche = Stunde), die Grenzen der großen Töpfe werden gelesen, nur eine Quelle ohne Kontingent verliert ihre Zeile, der Vertrag trägt `KeepsQuota`, und die Seite zeichnet ohne Grenze den Grund als Text; die Zeilen der fünften Quelle heißen nach dem Fenster.
+
+**T483:** Keine erfundene Frist bei der fünften Quelle (F-M840), in `sources`. **2 Prüfungen**: die Auskunft behauptet keine Frist für Tag oder Stunde, und das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten.

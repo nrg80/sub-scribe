@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.12"
+version: "12.4.0.13"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.13: subsource.net behauptet keine Reset-Zeit mehr (die Kopfzeile nennt nur die Minutenfrist); das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten.
   v12.4.0.12: die Kontingent-Balken von subsource.net zeigen Rest und Grenze desselben Topfes (Abruf = Tag, Suche = Stunde, Grenzen 7200/1800 aus den Kopfzeilen), und opensubtitles.com behaelt seine Zeile mit dem Grund, wenn die Anmeldung scheitert (HTTP 503) — statt dass der Block verschwindet.
   v12.4.0.11: auch subsource.net schreibt seine Abruf-Marke (Einbettung und Seitenwagen) — vorher hinterliess ein Fund dort keine Marke, und derselbe Untertitel waere im naechsten Lauf erneut geholt worden.
   v12.4.0.10: subsource.net liest sein Kontingent aus den Kopfzeilen; erschoepftes Stundenlimit pausiert die Quelle und stellt ein Feuer mit 2 bis 5 Minuten Zugabe, erschoepftes Tageslimit stellt das Tages-Feuer (spaetester Termin aller Quellen), und nur das Minutenlimit wird ausgesessen (2 bis 5 Sekunden). Neue Standardreihenfolge: subsource, subdl, tvst, mst, os. Katalog und README nennen die fuenfte Quelle, ihre Reiter heissen opensubtitles bzw. subsource.

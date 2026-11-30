@@ -1758,6 +1758,16 @@ internal static class Program
             "F-M839: nur eine Quelle OHNE Kontingent verliert ihre Zeile — nicht eine, deren Zahl unlesbar ist");
 
         string seiteText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        // F-M840 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
+        // für subsource"): die einzige Frist, die die Quelle nennt, gehört dem Minutentopf. An einer
+        // Tages- oder Stundenzahl war sie falsch; stehen darf nur, was die Quelle selbst sagt.
+        Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
+                @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
+            "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
+        Check(subsourceStatusText.Contains("DateTimeOffset.UtcNow.AddHours(1)", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("HourRecoveryOffset", StringComparison.Ordinal),
+            "F-M840: das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten");
+
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
             "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
