@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.144
-**Status:** Implementation — v12.4.0.10.
+**Status:** Implementation — v12.4.0.11.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 75 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 76 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3601,3 +3601,5 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M836 [U]:** **Die Standardreihenfolge führt die fünfte Quelle.** Betreiberansage 30.11.2026: „Ss ist no.1. subdl ist no. 2. Tvst ist no. 3. Mst ist no.4. os ist no. 5". `SourceRegistry.Seats` und die Reihenfolge, in der die Engines gebaut werden, tragen beide `subsource, subdl, tvsubtitles, moviesubtitles, opensubtitles` — die eine Zeile für Karten, Register und den Rückfall der Abfrage, die andere für die gebaute Registry. Der Prüflauf vergleicht beide Listen (T476) und misst die Folge selbst (T479). Die F-M833 (Sitz 3) ist damit überholt.
 
 **F-M837 [U]:** **Die fünfte Quelle ist im Katalog und in der Anleitung verankert.** Betreiberansage 30.11.2026: „Subsource noch im manifest und in readme.md verankern". Es gilt: **(a)** Der Katalog-Ueberblick in `manifest.json` nennt `subsource.net` neben den vier anderen Quellen — er ist die Zeile, die Jellyfins Plugin-Katalog unter dem Namen zeigt, und er stand dort noch mit vier Quellen. **(b)** Die `README.md` führt den Schlüssel der fünften Quelle als eigenen Schritt: „subsource.net key — required for subsource.net only", mit dem Hilfetext der Karte. Gemessen in T480.
+
+**F-M838 [U]:** **Auch die fünfte Quelle schreibt ihre Abruf-Marke.** Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben werden". Es gilt: **(a)** `SourceStore.WriteTrackMark` steigt aus, wenn Urteilszeitpunkt, Abruf-Kennung und Abgabe-Kennung alle leer sind. Die fünfte Quelle hatte keine der drei: `OriginOf` kannte für sie nur Name und eigene Kennung, die Marken-Schreiber nannten die vier anderen Quellen namentlich. Ein von subsource.net geholter Untertitel hinterliess deshalb **keine** Marke, und derselbe Fund wäre im nächsten Lauf erneut geholt worden — dieselbe Lücke, die F-M824 für die vierte Quelle geschlossen hat. **(b)** `StoredOrigin` trägt jetzt ein siebtes Feld für ihre Kennung, `MarkDownloaded`, `MarkSidecar` und `MarkEmbed` nehmen `ssDownloadId` an, und beide Zweige (Einbettung und Seitenwagen) schreiben `SourceStore.WriteTrackMark(..., SourceStore.Subsource, ...)`. Gemessen in T481.

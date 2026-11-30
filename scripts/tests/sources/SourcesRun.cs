@@ -2283,6 +2283,31 @@ internal static class Program
               && readmeText.Contains("Free API key after registration at subsource.net.", StringComparison.Ordinal),
             "F-M837: die README fuehrt den Schluessel der fuenften Quelle als eigenen Schritt");
 
+        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
+        // werden"): WriteTrackMark steigt aus, wenn Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind — die
+        // fuenfte Quelle hatte keine der drei und schrieb deshalb NICHTS. Jetzt traegt sie ihre Kennung.
+        string registryText = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
+        int ssMarken = System.Text.RegularExpressions.Regex.Matches(
+            registryText, @"WriteTrackMark\([^;]*SourceStore\.Subsource").Count;
+        Check(ssMarken >= 2,
+            "F-M838: beide Zweige (Einbettung und Seitenwagen) schreiben die Marke der fuenften Quelle",
+            ssMarken + " Stelle(n)");
+
+        var markSidecar = typeof(Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry)
+            .GetMethod("MarkSidecar")!;
+        var markEmbed = typeof(Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry)
+            .GetMethod("MarkEmbed")!;
+        Check(markSidecar.GetParameters().Any(z => z.Name == "ssDownloadId")
+              && markEmbed.GetParameters().Any(z => z.Name == "ssDownloadId"),
+            "F-M838: MarkSidecar und MarkEmbed nehmen die Abruf-Kennung der fuenften Quelle an");
+
+        var pipelineText = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        int durchgereicht = System.Text.RegularExpressions.Regex.Matches(pipelineText, @"ssDownloadId: herkunft").Count;
+        Check(durchgereicht >= 4
+              && pipelineText.Contains("Data.SourceStore.Subsource", StringComparison.Ordinal),
+            "F-M838: der Ablauf reicht die Kennung an allen vier Marken-Stellen durch und die Herkunft kennt die Quelle",
+            durchgereicht + " Stelle(n)");
+
         var wirdAusgesessen = b.GetMethod("WirdAusgesessen", new[] { typeof(int) })!;
         bool A(int fenster) => (bool)wirdAusgesessen.Invoke(null, new object[] { fenster })!;
         Check(A(60) && !A(3600) && !A(86400),

@@ -1440,6 +1440,12 @@
       "checks": 2,
       "requirement": "F-M837",
       "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
+    },
+    "T481": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M838",
+      "title": "Abruf-Marke der fuenften Quelle: beide Zweige schreiben sie, MarkSidecar und MarkEmbed nehmen ssDownloadId an, der Ablauf reicht die Kennung an allen vier Stellen durch."
     }
   }
 }

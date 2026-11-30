@@ -851,7 +851,8 @@ public sealed class ContentHashRegistry : IDisposable
                           DateTime? subdlUploadedAt = null, DateTime? tvSubtitlesUploadedAt = null,
                           string? moviesubtitlesDownloadId = null, string? moviesubtitlesUploadId = null,
                           DateTime? moviesubtitlesUploadedAt = null,
-                          string? osUploadId = null, DateTime? osUploadedAt = null)
+                          string? osUploadId = null, DateTime? osUploadedAt = null,
+                          string? ssDownloadId = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -906,6 +907,9 @@ public sealed class ContentHashRegistry : IDisposable
         // ging erneut raus.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
             osUploadedAt, null, osUploadId);
+        // F-M838: die Marke der fuenften Quelle im Einbettungs-Zweig — dieselbe Luecke wie im Seitenwagen-Zweig.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired, subPos,
+            null, ssDownloadId, null);
 
         RefreshMediaAggregates(mediaHash);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} {Status} {Lang}", mediaHash, subPos, status, language);
@@ -1812,7 +1816,7 @@ public sealed class ContentHashRegistry : IDisposable
                             DateTime? tvSubtitlesUploadedAt = null, string? moviesubtitlesDownloadId = null,
                             string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null,
                             string? osUploadId = null, DateTime? osUploadedAt = null,
-                            string? osDownloadId = null)
+                            string? osDownloadId = null, string? ssDownloadId = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1896,6 +1900,12 @@ public sealed class ContentHashRegistry : IDisposable
         // F-M824: die vierte Quelle schreibt ihre Marke im Seitenwagen-Zweig genauso.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
+        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
+        // werden"): die fuenfte Quelle schrieb bisher GAR KEINE Marke — WriteTrackMark steigt aus, wenn
+        // Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind (gemessen im Quelltext, nicht im Lauf), und
+        // ss hatte keine der drei. Folge: derselbe Untertitel wurde im naechsten Lauf erneut geholt.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired,
+            SourceStore.SidecarPosition, null, ssDownloadId, null);
 
         LogUtil.Debug(_logger, "[Sub Scribe-DB] sidecar {Hash} {Status} {Lang}", contentHash, status, language);
     }
@@ -2976,13 +2986,14 @@ public sealed class ContentHashRegistry : IDisposable
                                string? fileName = null, string? path = null,
                                string? origin = null, string? originId = null,
                                string? subdlDownloadId = null, string? tvSubtitlesDownloadId = null,
-                               string? moviesubtitlesDownloadId = null, string? osDownloadId = null)
+                               string? moviesubtitlesDownloadId = null, string? osDownloadId = null,
+                               string? ssDownloadId = null)
         => MarkSidecar(contentHash, mediaHash, language, hearingImpaired, forced: false,
                        SubtitleStatus.Downloaded, reason: null, fileName: fileName, path: path,
                        origin: origin, originId: originId, subdlDownloadId: subdlDownloadId,
                        tvSubtitlesDownloadId: tvSubtitlesDownloadId,
                        moviesubtitlesDownloadId: moviesubtitlesDownloadId,
-                       osDownloadId: osDownloadId);
+                       osDownloadId: osDownloadId, ssDownloadId: ssDownloadId);
 
     /// <summary>
     /// F-M486/F-M487: the provenance of a subtitle the plugin knows by its content hash. Empty strings
