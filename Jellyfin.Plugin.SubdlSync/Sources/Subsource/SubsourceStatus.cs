@@ -150,39 +150,69 @@ public sealed class SubsourceStatus : ISourceStatus
 
         DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
 
+        // F-M839: der Balken braucht Zähler UND Grenze aus DEMSELBEN Topf. Die Quelle führt drei
+        // (Minute 60, Stunde 1800, Tag 7200, gemessen 30.11.2026). Die Seite fragt je Quelle zwei
+        // Richtungen, also bekommt jede ihren Topf: der Abruf den TAGES-Topf, die Suche den STUNDEN-Topf.
+        // Vorher trug die Auskunft den Rest des einen und die Grenze des anderen Topfes — der Balken
+        // rechnete daraus "used = Grenze - Rest" und zeigte auf prod -4.932 / 1.791.
+        int? rest = forDownload ? topf.DayRemaining : topf.HourRemaining;
+        int? grenze = forDownload ? topf.DayLimit : topf.HourLimit;
+        int zahlRest = rest ?? 0;
+        int zahlGrenze = grenze ?? 0;
+
         if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
         {
-            // F-M835 (Betreiberansage 30.11.2026): „bei Stundenlimit auch Recovery fire nur halt mit plus
-            // 2 min bis plus 6 min jitter". Die Frist dieser Antwort ist der FEUER-Termin: Reset plus die
-            // gewürfelte Zugabe von 2 bis 6 Minuten. Die Quelle pausiert bis dahin für diesen Lauf.
+            // F-M835: Stunden-Budget leer — die Quelle pausiert für diesen Lauf, das Feuer steht auf der
+            // Frist der Antwort: Stunden-Reset plus 2 bis 5 Minuten gewürfelte Zugabe.
             DateTimeOffset feuer = (fristOffset ?? DateTimeOffset.UtcNow.AddHours(1))
                                    + SubsourceBackoff.HourRecoveryOffset(SubsourceBackoff.Dice());
             return new SourceQuotaAnswer(
                 SourceQuotaState.Paused,
+                Limit: topf.HourLimit ?? 0,
                 Remaining: 0,
-                Limit: topf.HourRemaining ?? 0,
                 ResetAtUtc: feuer,
-                Reason: "hour budget spent (0 left) — fire after the hour window plus 2..5 min");
+                Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " left) — fire after the hour window plus 2..5 min")
+            {
+                KeepsQuota = true,
+                Plan = "Free",
+                Window = forDownload ? "day" : "hour",
+            };
         }
 
         if (topf.HourRemaining is 0 || topf.DayRemaining is 0)
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
-                Remaining: topf.DayRemaining ?? 0,
-                Limit: topf.HourRemaining ?? 0,
+                Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
+                Remaining: 0,
                 ResetAtUtc: fristOffset,
                 Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " or day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " spent");
+                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+            {
+                KeepsQuota = true,
+                Plan = "Free",
+                Window = forDownload ? "day" : "hour",
+            };
         }
 
         return new SourceQuotaAnswer(
             SourceQuotaState.Available,
-            Remaining: topf.DayRemaining ?? 0,
-            Limit: topf.HourRemaining ?? 0,
+            Limit: zahlGrenze,
+            Remaining: zahlRest,
             ResetAtUtc: fristOffset,
-            Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                    + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left");
+            Reason: (forDownload ? "day " : "hour ") + zahlRest.ToString(CultureInfo.InvariantCulture)
+                    + " of " + zahlGrenze.ToString(CultureInfo.InvariantCulture) + " left"
+                    + (forDownload
+                        ? " · hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"
+                        : " · day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left"))
+        {
+            KeepsQuota = true,
+            Plan = "Free",
+            Window = forDownload ? "day" : "hour",
+        };
     }
 
     /// <summary>

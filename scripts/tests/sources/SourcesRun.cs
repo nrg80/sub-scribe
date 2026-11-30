@@ -1730,11 +1730,49 @@ internal static class Program
         //     die Zeichnung in der Oberflaeche verzweigen ueber keine Quelle.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M839 (Betreiberbefund 30.11.2026: „Subsource balken konnen so nicht stimmen os balken sind
+        // weg"): der Balken rechnet used = Grenze - Rest. Rest und Grenze muessen aus DEMSELBEN Topf
+        // kommen, und eine Quelle, die ein Kontingent fuehrt, behaelt ihre Zeile auch dann, wenn sie
+        // es gerade nicht lesen kann (gescheiterte Anmeldung, HTTP 503).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(t) Balken stimmen und bleiben stehen (F-M839)");
+
+        var subsourceStatusText = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
+        Check(subsourceStatusText.Contains("forDownload ? topf.DayRemaining : topf.HourRemaining", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("forDownload ? topf.DayLimit : topf.HourLimit", StringComparison.Ordinal),
+            "F-M839: Rest und Grenze des subsource-Balkens kommen aus demselben Topf (Abruf = Tag, Suche = Stunde)");
+
+        Check(subsourceStatusText.Contains("KeepsQuota = true", StringComparison.Ordinal),
+            "F-M839: die subsource-Auskunft meldet, dass sie ein Kontingent fuehrt");
+
+        string clientText839 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
+        Check(clientText839.Contains("x-ratelimit-limit-hour", StringComparison.Ordinal)
+              && clientText839.Contains("x-ratelimit-limit-day", StringComparison.Ordinal),
+            "F-M839: die Grenzen der grossen Toepfe werden aus den Kopfzeilen gelesen (gemessen: 1800 und 7200)");
+
+        string dienstText = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
+        Check(dienstText.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal)
+              && !dienstText.Contains("antwort.Limit <= 0 && antwort.Plan == null", StringComparison.Ordinal),
+            "F-M839: nur eine Quelle OHNE Kontingent verliert ihre Zeile — nicht eine, deren Zahl unlesbar ist");
+
+        string seiteText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
+              && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
+            "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
+
+        Check(seiteText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
+              && seiteText.Contains("renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason)", StringComparison.Ordinal),
+            "F-M839: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
+
         Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
 
         string vertragM = File.ReadAllText(Path.Combine(sourcesDir, "MaintenanceContract.cs"));
-        Check(vertragM.Contains("string? Plan = null);", StringComparison.Ordinal),
+        Check(vertragM.Contains("string? Plan = null)", StringComparison.Ordinal),
             "F-M811: der Kontingent-Vertrag traegt den Tarif");
+        Check(vertragM.Contains("public bool KeepsQuota", StringComparison.Ordinal),
+            "F-M839: der Kontingent-Vertrag sagt, ob eine Quelle ueberhaupt ein Kontingent fuehrt");
         Check(vertragM.Contains("string Name { get; }", StringComparison.Ordinal),
             "F-M811: die Quelle nennt ihren Anzeigenamen selbst");
 

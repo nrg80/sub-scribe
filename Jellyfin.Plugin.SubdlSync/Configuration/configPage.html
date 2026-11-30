@@ -1566,7 +1566,14 @@ workers.forEach(function (w) {
                         // recolour it (03.10.2026, user decision): the fill and our own wait are separate
                         // facts, and a yellow bar at 66 % read as if the allowance were nearly spent.
                         // The local deferral is reported as its own line below the Workers list.
-                        function renderBar(label, used, limit, reset) {
+                        function renderBar(label, used, limit, reset, reason) {
+                            // F-M839: keine Grenze, kein Balken — dann steht der Grund als Text da
+                            // (etwa „sign in failed (HTTP 503)"). Vorher zeichnete die Seite
+                            // "0 / -1" und behauptete damit einen Verbrauch, den es nicht gibt.
+                            if (!(limit > 0)) {
+                                return '<div class="subdl-quota-row"><div class="subdl-quota-label"><span>'
+                                    + label + '</span><span>' + (reason || 'no numbers') + '</span></div></div>';
+                            }
                             var pct = (limit > 0) ? Math.min(100, (used / limit) * 100) : 0;
                             var cls = pct >= 95 ? 'danger' : (pct >= 75 ? 'warn' : '');
                             return '<div class="subdl-quota-row">' +
@@ -1645,9 +1652,14 @@ workers.forEach(function (w) {
                                     + name + (tarif ? ' — plan: ' + tarif : '') + '</div>');
                                 for (var z2 = 0; z2 < zeilen.length; z2++) {
                                     var zeile = zeilen[z2];
-                                    var etikett = zeile.direction === 'downloads' ? (name + ' downloads') : (name + ' requests');
+                                    // F-M839: das Etikett kommt aus der Antwort. „downloads"/„requests"
+                                    // behalten ihre gewohnte Form, ein Fenster („requests (day)") steht
+                                    // woertlich da — die fuenfte Quelle kennt kein Abruf-Kontingent.
+                                    var etikett = zeile.direction === 'downloads' ? (name + ' downloads')
+                                        : (zeile.direction === 'requests' ? (name + ' requests')
+                                        : (name + ' ' + (zeile.direction || 'requests')));
                                     var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
-                                    lines.push(renderBar(etikett, zeile.used, zeile.limit, wann));
+                                    lines.push(renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason));
                                 }
                             }
                         } else {

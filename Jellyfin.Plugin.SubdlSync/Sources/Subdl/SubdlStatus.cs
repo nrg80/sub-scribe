@@ -67,7 +67,10 @@ public sealed class SubdlStatus : ISourceStatus
         catch (Exception ex)
         {
             _logger.LogDebug("[Sub Scribe-Q] {Source} quota: read failed: {Msg}", Key, ex.Message);
-            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: ex.Message);
+            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: ex.Message)
+            {
+                KeepsQuota = true,
+            };
         }
 
         var zahlen = _client.Quota;
@@ -84,7 +87,10 @@ public sealed class SubdlStatus : ISourceStatus
             Remaining: (forDownload ? zahlen?.DownloadsRemaining : zahlen?.SearchRemaining) ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
                 ? new DateTimeOffset(DateTime.SpecifyKind(r.ToUniversalTime(), DateTimeKind.Utc))
-                : null);
+                : null)
+        {
+            KeepsQuota = true,
+        };
     }
 
     /// <inheritdoc />

@@ -206,9 +206,14 @@ public sealed class OsStatus : ISourceStatus
             OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
             if (!konto.Ok)
             {
+                // F-M839: das Konto führt ein Kontingent, nur lesen lässt es sich gerade nicht — die
+                // Zeile bleibt deshalb stehen und nennt den Grund, statt mit dem Balken zu verschwinden.
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
-                    Reason: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture));
+                    Reason: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture))
+                {
+                    KeepsQuota = true,
+                };
             }
 
             return new SourceQuotaAnswer(
@@ -218,7 +223,10 @@ public sealed class OsStatus : ISourceStatus
                 konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
                 // F-M811: der Tarif kommt aus derselben Selbstauskunft wie die Zahlen (`level`), bei
                 // VIP-Konten mit dem Zusatz, der die 1.000 Abrufe erklärt.
-                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level));
+                Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level))
+            {
+                KeepsQuota = true,
+            };
         }
         catch (OperationCanceledException)
         {

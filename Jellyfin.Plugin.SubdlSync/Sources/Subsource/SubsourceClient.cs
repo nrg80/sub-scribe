@@ -290,7 +290,14 @@ public sealed class SubsourceClient
     public async Task<SubsourceQuota> CountersAsync(CancellationToken ct)
     {
         Raw antwort = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
-        return new SubsourceQuota(antwort.Status, antwort.WindowSeconds, antwort.ResetUtc, antwort.HourRemaining, antwort.DayRemaining);
+        return new SubsourceQuota(
+            antwort.Status,
+            antwort.WindowSeconds,
+            antwort.ResetUtc,
+            antwort.HourRemaining,
+            antwort.DayRemaining,
+            antwort.HourLimit,
+            antwort.DayLimit);
     }
 
     /// <summary>
@@ -370,7 +377,9 @@ public sealed class SubsourceClient
                 ? null
                 : FileNameOf(Header(response, "content-disposition")),
             Zahl(Header(response, "x-ratelimit-remaining-hour")),
-            Zahl(Header(response, "x-ratelimit-remaining-day")));
+            Zahl(Header(response, "x-ratelimit-remaining-day")),
+            Zahl(Header(response, "x-ratelimit-limit-hour")),
+            Zahl(Header(response, "x-ratelimit-limit-day")));
     }
 
     /// <summary>
@@ -589,11 +598,15 @@ public sealed class SubsourceClient
     /// <param name="HourRemaining">Der Rest im Stunden-Topf, oder null.</param>
     /// <param name="DayRemaining">Der Rest im Tages-Topf, oder null.</param>
     public sealed record SubsourceQuota(
-        int Status, int WindowSeconds, DateTime? ResetUtc, int? HourRemaining, int? DayRemaining);
+        int Status, int WindowSeconds, DateTime? ResetUtc, int? HourRemaining, int? DayRemaining,
+        int? HourLimit = null, int? DayLimit = null);
 
     private sealed record Raw(
         int Status, byte[] Body, int WindowSeconds, DateTime? ResetUtc, string? Reason, string? FileName,
-        int? HourRemaining = null, int? DayRemaining = null);
+        int? HourRemaining = null, int? DayRemaining = null,
+        // F-M839: die GRENZEN der beiden großen Töpfe — ohne sie kann kein Balken stimmen. Gemessen
+        // 30.11.2026: x-ratelimit-limit-hour = 1800, x-ratelimit-limit-day = 7200.
+        int? HourLimit = null, int? DayLimit = null);
 }
 
 /// <summary>

@@ -283,7 +283,26 @@ public sealed record SourceQuotaAnswer(
     // Der Name wird nicht in der Oberfläche erfunden und nicht aus einer Liste im Plugin nachgeschlagen:
     // er ist das, was die Quelle über das Konto sagt, das die Zahlen geliefert hat. null heißt „diese
     // Quelle nennt keinen Tarif" — dann steht dort auch keiner.
-    string? Plan = null);
+    string? Plan = null)
+{
+    /// <summary>
+    /// F-M839: Führt diese Quelle überhaupt ein Kontingent? Nur dann gehört ihre Zeile auf die Seite —
+    /// auch wenn die Zahl gerade nicht lesbar ist (etwa weil die Anmeldung mit HTTP 503 scheitert).
+    /// Vorher entschied allein „unlesbar und keine Grenze" über das Weglassen, und damit verschwand
+    /// mit der gescheiterten Anmeldung auch der ganze Balken-Block von opensubtitles.com (gemessen
+    /// 30.11.2026 auf prod). Eine Quelle ohne Kontingent meldet weiterhin gar keine Zeile.
+    /// </summary>
+    public bool KeepsQuota { get; init; }
+
+    /// <summary>
+    /// F-M839: Nennt die Auskunft ein FENSTER statt einer Richtung? Die fuenfte Quelle kennt kein
+    /// eigenes Abruf-Kontingent — ihre Grenzen sind reine Raten je Fenster (Betreiberfrage 30.11.2026:
+    /// „Haben wir ueberhaupt ss api limits oder nur rate limits"; die Anleitung der Seite nennt nur
+    /// „60 requests per minute, 1.800 per hour, 7.200 per day"). Ihre beiden Zeilen heissen deshalb
+    /// „requests (hour)" und „requests (day)" statt „downloads"/„requests".
+    /// </summary>
+    public string? Window { get; init; }
+}
 
 /// <summary>
 /// F-M730: der DRITTE, schmale Vertrag — die Selbstauskunft einer Quelle. Betreiber-Entscheidung

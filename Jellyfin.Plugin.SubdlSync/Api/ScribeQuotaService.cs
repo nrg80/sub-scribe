@@ -462,14 +462,29 @@ public class ScribeQuota : ControllerBase
                     catch (Exception ex)
                     {
                         _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", quelle.Key, richtung ? "downloads" : "requests", ex.Message);
+                        // F-M839: ein Fehler beim Lesen ist keine Auskunft über das Kontingent — die
+                        // Zeile bleibt stehen und nennt ihn. Vorher verschwand mit der Ausnahme auch
+                        // der ganze Block der Quelle.
+                        rows.Add(new
+                        {
+                            key = quelle.Key,
+                            name = quelle.Name,
+                            direction = richtung ? "downloads" : "requests",
+                            plan = (string?)null,
+                            state = "Unreadable",
+                            limit = 0,
+                            remaining = -1,
+                            used = 0,
+                            resetAtUtc = (string?)null,
+                            reason = "read failed: " + ex.Message
+                        });
                         continue;
                     }
 
-                    // Kein Kontingent, keine Zeile: eine Quelle ohne Zähler antwortet „unreadable" ohne
-                    // Grenze und ohne Tarif. Eine Null an ihrer Stelle behauptete einen Verbrauch, den
-                    // es dort nicht gibt (dieselbe Regel wie F-M733: „keine Zahl" ist eine Auskunft).
-                    if (antwort.State == Jellyfin.Plugin.SubScribe.Sources.SourceQuotaState.Unreadable
-                        && antwort.Limit <= 0 && antwort.Plan == null)
+                    // F-M839: nur eine Quelle OHNE Kontingent bekommt keine Zeile. Eine, die eines
+                    // führt und es gerade nicht lesen kann, behält ihre Zeile — sonst nimmt eine
+                    // gescheiterte Anmeldung (HTTP 503, gemessen 30.11.2026) den Balken mit.
+                    if (!antwort.KeepsQuota)
                     {
                         continue;
                     }
@@ -478,7 +493,12 @@ public class ScribeQuota : ControllerBase
                     {
                         key = quelle.Key,
                         name = quelle.Name,
-                        direction = richtung ? "downloads" : "requests",
+                        // F-M839: eine Quelle ohne eigenes Abruf-Kontingent nennt ihre Zeile nach dem
+                        // Fenster ihrer Rate ("requests (hour)"), nicht nach einer Richtung, die es dort
+                        // nicht gibt.
+                        direction = antwort.Window is { Length: > 0 } fenster839
+                            ? "requests (" + fenster839 + ")"
+                            : (richtung ? "downloads" : "requests"),
                         plan = antwort.Plan,
                         state = antwort.State.ToString(),
                         limit = antwort.Limit,

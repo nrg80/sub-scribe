@@ -1446,6 +1446,12 @@
       "checks": 3,
       "requirement": "F-M838",
       "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
+    },
+    "T482": {
+      "suite": "sources",
+      "checks": 7,
+      "requirement": "F-M839",
+      "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
     }
   }
 }
