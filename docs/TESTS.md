@@ -25,7 +25,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [12. Tests of the data model and persistence (§14)](#12-tests-of-the-data-model-and-persistence-14) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
-- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
+- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 13 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 92 tests
 
 **404 tests** in 16 chapters. The number is the identity: a test keeps its
@@ -1217,3 +1217,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T470:** Die Abruf-Marke der vierten Quelle (F-M827), in `sources`. **5 Prüfungen** mit echten Aufrufen von `SourceStore.SourceNameOf`: `os` bleibt `os`; `opensubtitles` gehört zur vierten Quelle; die drei Altquellen bleiben, was sie sind; die alten Textformen (`tvsubtitles.net`, `moviesubtitles.org`) werden weiter erkannt; der Abruf schreibt die Kennung in das eigene Feld der Quelle.
 
 **T471:** Die Login-Ampel cacht nicht (F-M828), in `sources`. **4 Prüfungen**: die vierte Quelle ruft `AccountAsync(ct, freshSignIn: true)`; der Weg ohne Cache ist `SignInAsync(force: …)` selbst; subdl.com fragt ohnehin bei jeder Prüfung an; keine Stelle der Ampel nimmt die gemerkte Sitzung.
+
+**T472:** Wer nicht antwortet, ist kein Urteil (F-M829), in `endpoints`. **4 Prüfungen**: die Quellenlage des Stempels steht als späte Spalte `LastSearchSources` an `file` — im Modell, in der DDL und im additiven Nachzug für Altdateien. `IsDue` vergleicht sie mit der Lage von heute und macht das Item bei Abweichung fällig; `MarkSearched` schreibt sie. Eine Quelle ohne Antwort fällt über `MerkeQuelleTot` für den Rest des Laufs aus der Kette — im Suchweg wie im Kontingent-Fall des Abholwegs, der dafür den Quellenschlüssel übergibt. Gestempelt wird, für Takt wie Leer-Merker, nur bei Antwort von jeder geplanten Quelle; eine übersprungene Quelle zählt als Nicht-Antwort.

@@ -1255,6 +1255,33 @@ internal static class Program
             && downloadSource.Contains("_searchTracker.MarkSearchEmpty(item.Id.ToString())", StringComparison.Ordinal)
             && downloadSource.Contains("SEARCH deferred {File} — the search came back empty", StringComparison.Ordinal));
 
+        // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
+        Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"))
+                .Contains("public string? LastSearchSources { get; set; }", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("+ \"LastSearchSources TEXT NULL, \"", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("ALTER TABLE file ADD COLUMN LastSearchSources TEXT NULL;", StringComparison.Ordinal));
+        Check("F-M829: der Takt hebt sich auf, wenn die Quellenlage nicht mehr die des Stempels ist",
+            tracker661.Contains("public bool IsDue(", StringComparison.Ordinal)
+            && tracker661.Contains("IReadOnlyList<string>? currentSources)", StringComparison.Ordinal)
+            && tracker661.Contains("media.LastSearchSources is { Length: > 0 } gespeichert", StringComparison.Ordinal)
+            && tracker661.Contains("media.LastSearchSources = sources is null ? null : NormalizeSources(sources);", StringComparison.Ordinal)
+            && tracker661.Contains("private static string NormalizeSources(IReadOnlyList<string> sources)", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());", StringComparison.Ordinal)
+            && downloadSource.Contains("private List<string> QuellenFingerabdruck()", StringComparison.Ordinal));
+        Check("F-M829: eine Quelle ohne Antwort faellt fuer den Rest des Laufs aus der Kette — Such- wie Abholweg",
+            downloadSource.Contains("MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));", StringComparison.Ordinal)
+            && downloadSource.Contains("MerkeQuelleTot(quelle);", StringComparison.Ordinal)
+            // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
+            && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));
+        Check("F-M829: gestempelt wird nur, wenn JEDE geplante Quelle geantwortet hat — Takt und Leer-Merker",
+            downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
+            && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
+            && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal)
+            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal));
+
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
         Check("F-M660: die Route nimmt 'pack' als eigenen Wert und meldet die Zahl zurueck",

@@ -309,6 +309,17 @@ public class FileEntity
     /// </summary>
     public DateTime? LastSearchEmptyUtc { get; set; }
 
+    /// <summary>
+    /// F-M829: die Quellenmenge, mit der der letzte Suchstempel geschrieben wurde — die Summe der
+    /// eingeschalteten, verdrahteten Quellen beider Medienarten, alphabetisch verbunden
+    /// (`"moviesubtitles,os,subdl,tvsubtitles"`). Der Stempel sagt damit nicht mehr nur „gefragt",
+    /// sondern „gefragt, mit diesen Quellen": kommt eine Quelle dazu, fällt eine weg oder wird eine
+    /// neu eingeschaltet, passt der gespeicherte Fingerabdruck nicht mehr zur Lage und der Takt
+    /// läuft für dieses Item von vorn. Null bei Zeilen aus der Zeit vor dieser Spalte — die werden
+    /// wie bisher nur nach dem Takt behandelt.
+    /// </summary>
+    public string? LastSearchSources { get; set; }
+
     /// <summary>Last time this media record was seen/updated.</summary>
     public DateTime LastSeen { get; set; } = DateTime.UtcNow;
 }

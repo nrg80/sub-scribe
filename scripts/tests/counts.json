@@ -1386,6 +1386,12 @@
       "checks": 4,
       "requirement": "F-M828",
       "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
+    },
+    "T472": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M829",
+      "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
     }
   }
 }

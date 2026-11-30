@@ -1163,6 +1163,17 @@ public sealed class DownloadPipeline : IDisposable
             return false;
         }
 
+        // F-M829 (Betreiber-Korrektur 30.11.2026: „Kein retry, keine pause"): das Kontingent ist
+        // aufgebraucht — die Quelle ist damit für den REST dieses Laufs raus, nicht nur für diesen
+        // einen Abruf. Vorher fragte jedes weitere Item sie erneut: gemessen auf Prod am 30.11.2026
+        // 341 OS-Aufrufe in 29 Minuten, Median 4 s Abstand, jedes Mal dieselbe Antwort („renewed in
+        // 18 h 23 m"). Steht ein anderer Grund im Spiel (Netz, Zugang), hat F-M592 die Quelle schon
+        // genommen; hier kommt der Fall, den nur die Quelle selbst kennt.
+        if (!string.IsNullOrEmpty(quelle))
+        {
+            MerkeQuelleTot(quelle);
+        }
+
         // F-M817 (Betreiber-Anweisung 29.11.2026: „Ferner müsste das recovery fire für ost.com auch
         // eingeführt werden"): Der Reset kommt von der QUELLE, die die 429 geschickt hat. Bis hierher
         // stand hier ausschließlich `_api.RateLimitResetUtc` — die Kopfzeile von subdl.com. Eine 429
@@ -1381,7 +1392,10 @@ public sealed class DownloadPipeline : IDisposable
 
         // F-M47: per-item refetch gate — never-searched items (new arrivals) pass
         // immediately; already-searched items only when the interval has elapsed
-        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets))
+        // F-M829: der Stempel führt die Quellenlage mit — eine geänderte Lage (Quelle dazu, weg oder
+        // neu eingeschaltet) hebt den Takt von selbst auf, statt ein Urteil über drei Quellen als
+        // Antwort auf eine Frage an vier stehen zu lassen.
+        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, QuellenFingerabdruck()))
         {
             summary.SkippedItems++;
             summary.SkippedNotDue++;
@@ -1950,6 +1964,11 @@ public sealed class DownloadPipeline : IDisposable
         var ohneAntwort = new List<string>();
         _quellenOhneAntwortInDiesemItem = 0;
 
+        // F-M829: welche geplante Quelle in diesem Artikel gar nicht erst gefragt wurde, weil sie im
+        // Lauf schon ausgefallen ist. Auch das ist keine Antwort — und damit kein Urteil, das
+        // gestempelt werden darf.
+        int uebersprungeneQuellen = 0;
+
         foreach (var engine in quellenReihenfolge)
         {
             ct.ThrowIfCancellationRequested();
@@ -1964,6 +1983,7 @@ public sealed class DownloadPipeline : IDisposable
             // gefragt — der Timeout kostet sonst je Artikel 90 s ohne Aussicht auf Antwort.
             if (_quellenTot.Contains(key))
             {
+                uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht "nichts gefunden"
                 continue;
             }
 
@@ -2111,9 +2131,24 @@ public sealed class DownloadPipeline : IDisposable
         // Lauf nicht (ihr Schalter aus oder nicht konfiguriert), wird sie auch nicht als „gefragt"
         // gestempelt — sonst schoebe ein tvst-only-Lauf die naechste SubDL-Suche um das ganze
         // Intervall, obwohl SubDL gar nicht gefragt wurde.
-        if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
+        // F-M829: derselbe Grundsatz für den Takt selbst — ein halber Lauf ist kein Stempel. Fiel in
+        // diesem Artikel eine geplante Quelle aus (keine Antwort oder schon vorher aus dem Lauf
+        // genommen), wird gar nicht gestempelt: das Item bleibt fällig und wird im nächsten Lauf
+        // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
+        // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
+        // geänderte Quellenlage den Takt später von selbst aufhebt.
+        if (!_config.DownloadDryRun
+            && gefragteQuellen.Contains(MainSearchKey)
+            && ohneAntwort.Count == 0
+            && uebersprungeneQuellen == 0)
         {
-            _searchTracker.MarkSearched(item.Id.ToString(), targets);
+            _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
+        }
+        else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe-D] {File} — no search stamp: {Missing} source(s) of this item did not answer (F-M829); it stays due for the next run",
+                Path.GetFileName(mediaPath), ohneAntwort.Count + uebersprungeneQuellen);
         }
 
         // ID sanity check + fallback — compare the searched id with the
@@ -2230,8 +2265,14 @@ public sealed class DownloadPipeline : IDisposable
             // den Takt (EmptyGap), jede Suche MIT Treffer raeumt ihn ueber MarkSearched wieder weg.
             // Nur stempeln, wenn die Hauptsuche wirklich gefragt wurde und es kein Trockenlauf ist —
             // dieselbe Bedingung wie beim Such-Stempel daneben (F-M504).
+            // F-M829: gestempelt wird nur, wenn JEDE geplante Quelle auch geantwortet hat. Vorher
+            // zählte „keine Antwort" wie „null Treffer": auf Prod am 30.11.2026 nahm ein Lauf mit
+            // 808 SSL-Warnungen und 341 Kontingent-Absagen 224 Titel für sieben Tage aus dem Verkehr —
+            // Fragen, die niemand beantwortet hat.
+            bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;
             if (!_config.DownloadDryRun
                 && gefragteQuellen.Contains(MainSearchKey)
+                && alleQuellenHabenGeantwortet
                 && _searchTracker.MarkSearchEmpty(item.Id.ToString()))
             {
                 LogUtil.PerItem(
@@ -5093,6 +5134,21 @@ public sealed class DownloadPipeline : IDisposable
             .ToList();
 
     /// <summary>
+    /// F-M829: die Quellenlage dieses Laufs als vergleichbare Liste — die eingeschalteten, verdrahteten
+    /// Quellen BEIDER Medienarten, alphabetisch. Medienunabhängig mit Absicht: gestempelt wird über die
+    /// Lage, nicht über die eine Frage eines Artikels, und ein Film fragt ohnehin andere Quellen als
+    /// eine Serie. Sortiert, damit die Frage-Reihenfolge den Vergleich nicht verstellt.
+    /// </summary>
+    /// <returns>Die Quellenschlüssel, alphabetisch.</returns>
+    private List<string> QuellenFingerabdruck()
+        => DownloadQueryOrder(isSeries: true)
+            .Concat(DownloadQueryOrder(isSeries: false))
+            .Select(engine => engine.Capabilities.Key)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
     /// F-M504: der Download-Endpunkt EINER Quelle aus dem Katalog — die einzige Stelle, an der ein
     /// Anbieter auf seinen Endpunkt abgebildet wird (Suche und Abruf fragen beide hier). Null, wenn es
     /// fuer diese Quelle keinen Endpunkt gibt.
@@ -5161,6 +5217,14 @@ public sealed class DownloadPipeline : IDisposable
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search did not come through ({Reason}) — {File}",
                 Api.Endpoints.Provenance.Name(quelle), grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
+
+            // F-M829 (Betreiber-Korrektur 30.11.2026: „Ist doch kein technisches Versagen."): eine
+            // Quelle, die nicht geantwortet hat, ist für diesen Lauf keine suchbare Quelle mehr — und
+            // ihre Nicht-Antwort ist kein Treffer von null. Beides fehlte: die Quelle blieb in der
+            // Kette (jedes weitere Item zahlte den Timeout erneut) und das Item galt als „gefragt,
+            // nichts gefunden", was den 7-Tage-Stempel von F-M661 setzte.
+            _letzteFrageOhneAntwort = true;
+            MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));
             return null;
         }
 
@@ -5337,7 +5401,7 @@ public sealed class DownloadPipeline : IDisposable
             engine.Capabilities.DisplayName,
             bremse.Reason ?? "rate limited");
 
-        if (!await WaitOutDailyLimitAsync(engine.Capabilities.DisplayName, ct, frist).ConfigureAwait(false))
+        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist).ConfigureAwait(false))
         {
             return answer;
         }
