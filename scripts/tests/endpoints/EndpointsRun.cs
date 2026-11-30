@@ -574,7 +574,11 @@ internal static class Program
             // die drei Felder der Auskunft.
             downloadSource.Contains("subdlDownloadId: herkunft.Subdl", StringComparison.Ordinal)
             && downloadSource.Contains("tvSubtitlesDownloadId: herkunft.Tvst", StringComparison.Ordinal)
-            && downloadSource.Contains("\"tvsubtitles\" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null)", StringComparison.Ordinal));
+            && downloadSource.Contains("\"tvsubtitles\" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null, null)", StringComparison.Ordinal)
+            // F-M827: die vierte Quelle hat ihre eigene Kennung in der Auskunft — sonst schreibt der Abruf
+            // sie in die Zeile von SubDL.
+            && downloadSource.Contains("new StoredOrigin(caps.Key, eigeneId, null, null, null, eigeneId)", StringComparison.Ordinal)
+            && downloadSource.Contains("osDownloadId: herkunft.Os", StringComparison.Ordinal));
         Check("the upload writes SubDL's id into SubDL's field",
             // F-M670: die zweite Schreibstelle (`subdlId: uploadId?.ToString(…)` in die Spalte
             // `embeds.SubdlId`) ist entfallen — die Einsende-Id steht ausschliesslich an der Marke.

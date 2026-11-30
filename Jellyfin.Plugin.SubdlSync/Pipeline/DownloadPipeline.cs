@@ -2743,6 +2743,7 @@ public sealed class DownloadPipeline : IDisposable
                                                         originId: herkunftHiOriginal.OriginId,
                                                         subdlDownloadId: herkunftHiOriginal.Subdl,
                                                         tvSubtitlesDownloadId: herkunftHiOriginal.Tvst,
+                                        osDownloadId: herkunftHiOriginal.Os,
                                                         moviesubtitlesDownloadId: herkunftHiOriginal.Msub));
 
                                                     if (_config.LogMode >= LogLevelMode.Verbose)
@@ -2771,6 +2772,7 @@ public sealed class DownloadPipeline : IDisposable
                                             originId: herkunftHi.OriginId,
                                             subdlDownloadId: herkunftHi.Subdl,
                                             tvSubtitlesDownloadId: herkunftHi.Tvst,
+                                        osDownloadId: herkunftHi.Os,
                                             moviesubtitlesDownloadId: herkunftHi.Msub));
                                         _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
                                         // F-M759: auch die HI-Fassung kann aus einem Archiv kommen — dann
@@ -3737,6 +3739,7 @@ public sealed class DownloadPipeline : IDisposable
                                     originId: herkunftOriginal.OriginId,
                                     subdlDownloadId: herkunftOriginal.Subdl,
                                     tvSubtitlesDownloadId: herkunftOriginal.Tvst,
+                                        osDownloadId: herkunftOriginal.Os,
                                     moviesubtitlesDownloadId: herkunftOriginal.Msub));
 
                                 if (_config.LogMode >= LogLevelMode.Verbose)
@@ -3776,6 +3779,7 @@ public sealed class DownloadPipeline : IDisposable
                         // F-M488: und zusätzlich in das eigene Feld der Quelle und Richtung.
                         subdlDownloadId: herkunft.Subdl,
                         tvSubtitlesDownloadId: herkunft.Tvst,
+                                        osDownloadId: herkunft.Os,
                         moviesubtitlesDownloadId: herkunft.Msub));
                     _qaFails.RecordSuccess(item.Id.ToString(), lang); // A real save resets the QA counter
 
@@ -5030,7 +5034,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="Tvst">Die Kennung in der Spalte der Serien-Adresse, sonst null.</param>
     /// <param name="Msub">Die Kennung in der Spalte der Film-Adresse, sonst null.</param>
     private readonly record struct StoredOrigin(
-        string Origin, string OriginId, string? Subdl, string? Tvst, string? Msub);
+        string Origin, string OriginId, string? Subdl, string? Tvst, string? Msub, string? Os);
 
     /// <summary>
     /// F-M769: die Herkunft einer Ablage aus den Fähigkeiten der Quelle.
@@ -5054,10 +5058,13 @@ public sealed class DownloadPipeline : IDisposable
 
         return caps.Key switch
         {
-            "tvsubtitles" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null),
-            "moviesubtitles" => new StoredOrigin(caps.Key, eigeneId, null, null, eigeneId),
-            _ when caps.OwnsArchiveFetch => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null),
-            _ => new StoredOrigin(caps.Key, eigeneId, null, null, null),
+            "tvsubtitles" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null, null),
+            "moviesubtitles" => new StoredOrigin(caps.Key, eigeneId, null, null, eigeneId, null),
+            // F-M827: die vierte Quelle fuehrt ihre eigene Kennung wie die drei Altquellen.
+            _ when string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal) =>
+                new StoredOrigin(caps.Key, eigeneId, null, null, null, eigeneId),
+            _ when caps.OwnsArchiveFetch => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null, null),
+            _ => new StoredOrigin(caps.Key, eigeneId, null, null, null, null),
         };
     }
 

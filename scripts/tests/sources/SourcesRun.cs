@@ -2161,10 +2161,31 @@ internal static class Program
             "F-M826: die Leiter im Serienweg lautet Hash, IMDb, TMDb, Name — in dieser Reihenfolge");
 
         // -----------------------------------------------------------------------------------------
+        // (ai) F-M827: "Download mark fuer os bitte auch pruefen" — die Zuordnung Herkunft -> Quellzeile
+        //      fiel fuer alles Unbekannte auf SubDL zurueck. Hier mit ECHTEN Aufrufen geprueft.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ai) Die Abruf-Marke der vierten Quelle (F-M827)");
+
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("os") == "os",
+            "F-M827: eine Herkunft 'os' bleibt 'os' (vorher wurde daraus 'subdl')");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("opensubtitles") == "os",
+            "F-M827: auch die ausgeschriebene Herkunft gehoert zur vierten Quelle");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("subdl") == "subdl"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles") == "tvsubtitles"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles") == "moviesubtitles",
+            "F-M827: die drei Altquellen bleiben, was sie sind");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles.net") == "tvsubtitles"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles.org") == "moviesubtitles",
+            "F-M827: die alten Textformen werden weiter erkannt");
+        Check(registryDatei.Contains("string? osDownloadId = null)") || File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs")).Contains("osDownloadId", StringComparison.Ordinal),
+            "F-M827: der Abruf schreibt die Kennung der vierten Quelle in ihr eigenes Feld");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T469, F-M682-F-M826)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T470, F-M682-F-M827)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

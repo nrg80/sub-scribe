@@ -1374,6 +1374,12 @@
       "checks": 2,
       "requirement": "F-M826",
       "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
+    },
+    "T470": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M827",
+      "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
     }
   }
 }

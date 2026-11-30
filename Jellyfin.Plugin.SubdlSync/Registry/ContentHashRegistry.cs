@@ -1811,7 +1811,8 @@ public sealed class ContentHashRegistry : IDisposable
                             string? tvSubtitlesUploadId = null, DateTime? subdlUploadedAt = null,
                             DateTime? tvSubtitlesUploadedAt = null, string? moviesubtitlesDownloadId = null,
                             string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null,
-                            string? osUploadId = null, DateTime? osUploadedAt = null)
+                            string? osUploadId = null, DateTime? osUploadedAt = null,
+                            string? osDownloadId = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1875,6 +1876,10 @@ public sealed class ContentHashRegistry : IDisposable
         if (!string.IsNullOrEmpty(originId))
         {
             SourceStore.SetDownloadSourceId(_db, existing.TrackId, origin, originId);
+        // F-M827: die Abruf-Kennung der vierten Quelle steht zusaetzlich in IHREM Feld — dieselbe Spur wie
+        // die drei Altquellen, damit „diese Quelle hat ihn schon" (F-M488) auch fuer sie antwortet.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
+            SourceStore.SidecarPosition, null, osDownloadId, null);
         }
 
         // F-M488/F-M490/F-M507 — F-M668: die Marken je Quelle und Richtung stehen nicht mehr als Spalten
@@ -2971,12 +2976,13 @@ public sealed class ContentHashRegistry : IDisposable
                                string? fileName = null, string? path = null,
                                string? origin = null, string? originId = null,
                                string? subdlDownloadId = null, string? tvSubtitlesDownloadId = null,
-                               string? moviesubtitlesDownloadId = null)
+                               string? moviesubtitlesDownloadId = null, string? osDownloadId = null)
         => MarkSidecar(contentHash, mediaHash, language, hearingImpaired, forced: false,
                        SubtitleStatus.Downloaded, reason: null, fileName: fileName, path: path,
                        origin: origin, originId: originId, subdlDownloadId: subdlDownloadId,
                        tvSubtitlesDownloadId: tvSubtitlesDownloadId,
-                       moviesubtitlesDownloadId: moviesubtitlesDownloadId);
+                       moviesubtitlesDownloadId: moviesubtitlesDownloadId,
+                       osDownloadId: osDownloadId);
 
     /// <summary>
     /// F-M486/F-M487: the provenance of a subtitle the plugin knows by its content hash. Empty strings

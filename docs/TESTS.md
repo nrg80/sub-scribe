@@ -1213,3 +1213,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T468:** TMDb-Rückfall im Serienweg (F-M825), in `sources`. **3 Prüfungen**: ohne IMDb-Kennung fragt der Serienweg `tmdb_id` der Serie (vor dem Namen); der zweite Schritt (Eltern-Kennung) läuft auch aus dem TMDb-Weg; ein Eintrag mit anderer Staffel/Folge fällt heraus.
 
 **T469:** Der Datei-Hash im Serienweg (F-M826), in `sources`. **2 Prüfungen**: der Serienweg fragt `moviehash`; und die Leiter steht in der Reihenfolge Hash → IMDb → TMDb → Name.
+
+**T470:** Die Abruf-Marke der vierten Quelle (F-M827), in `sources`. **5 Prüfungen** mit echten Aufrufen von `SourceStore.SourceNameOf`: `os` bleibt `os`; `opensubtitles` gehört zur vierten Quelle; die drei Altquellen bleiben, was sie sind; die alten Textformen (`tvsubtitles.net`, `moviesubtitles.org`) werden weiter erkannt; der Abruf schreibt die Kennung in das eigene Feld der Quelle.

@@ -1262,6 +1262,15 @@ public static class SourceStore
     /// <returns>One of <see cref="Sources"/>.</returns>
     public static string SourceNameOf(string origin)
     {
+        // F-M827 (Betreiber-Auftrag 30.11.2026: „Download mark für os bitte auch prüfen"): eine Herkunft,
+        // die schon ein Quellschluessel ist, bleibt sie selbst. Bis hierher fiel alles, was nicht nach
+        // „tvsub" oder „movie/msub" aussah, auf SubDL zurueck — eine Herkunft „os" schrieb ihre
+        // Abruf-Kennung damit in die Zeile von subdl.com, und SubDL sah einen Fund, den es nie gemacht hat.
+        if (Array.IndexOf(MarkSources, origin) >= 0)
+        {
+            return origin;
+        }
+
         if (origin.Contains("tvsub", StringComparison.OrdinalIgnoreCase))
         {
             return TvSubtitles;
@@ -1271,6 +1280,13 @@ public static class SourceStore
             || origin.Contains("msub", StringComparison.OrdinalIgnoreCase))
         {
             return MovieSubtitles;
+        }
+
+        // F-M827: eine von Hand geschriebene oder alte Herkunft, die die Seite beim Namen nennt, gehoert
+        // ebenfalls zu dieser Quelle — vorher fiel sie auf SubDL.
+        if (origin.Contains("opensubtitle", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpenSubtitles;
         }
 
         return Subdl;
