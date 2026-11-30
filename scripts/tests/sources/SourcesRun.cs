@@ -2093,10 +2093,78 @@ internal static class Program
             "F-M823: der Kontoname-Hilfetext sagt nicht mehr 'raises the daily downloads'");
 
         // -----------------------------------------------------------------------------------------
+        // (af) F-M824: "Wenn zu hochgeladen muss auch fuer os mark ein uploaded mark rein damit er beim
+        //      naechsten Mal nicht das gleiche macht" — die vierte Quelle schreibt ihre Marke wie die drei
+        //      Altquellen. Vorher schrieb sie niemand: das Alt-Schema hatte drei Spalten.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(af) Die vierte Quelle schreibt ihre Upload-Marke (F-M824)");
+
+        string registryDatei = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
+        string laufDatei2 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(registryDatei.Contains("string? osUploadId = null, DateTime? osUploadedAt = null", StringComparison.Ordinal)
+              && registryDatei.Contains("SourceStore.OpenSubtitles, language, hearingImpaired, subPos,", StringComparison.Ordinal),
+            "F-M824: MarkEmbed nimmt die Marke der vierten Quelle und schreibt sie an ihre Spur");
+        Check(registryDatei.Contains("SourceStore.SidecarPosition, osUploadedAt, null, osUploadId)", StringComparison.Ordinal),
+            "F-M824: auch der Seitenwagen-Weg schreibt die Marke der vierten Quelle");
+        Check(laufDatei2.Contains("private static (bool Subdl, bool Tvst, bool Msub, bool Os) MarkColumns", StringComparison.Ordinal)
+              && laufDatei2.Contains("string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal));", StringComparison.Ordinal),
+            "F-M824: der Ablauf fragt den Sitz der Quelle, welche Spalte ihre Marke traegt — vier statt drei");
+        Check(laufDatei2.Contains("osUploadId: osId,", StringComparison.Ordinal)
+              && laufDatei2.Contains("osUploadId: os, osUploadedAt: osAt);", StringComparison.Ordinal),
+            "F-M824: beide Marken-Schreiber des Laufs reichen die vierte Marke durch");
+        Check(laufDatei2.Contains("if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub && !spalten.Os)", StringComparison.Ordinal),
+            "F-M824: 'hat irgendeine Quelle das Paar' zaehlt die vierte Quelle mit");
+
+        // -----------------------------------------------------------------------------------------
+        // (ag) F-M825: "Dann Rueckfall einbauen" — der Serienweg kannte nur die IMDb-Kennung. Gemessen
+        //      am 30.11.2026 an Breaking Bad (TMDb 1396): der TMDb-Weg liefert dieselben 8 Kandidaten
+        //      wie der IMDb-Weg, alle S01E01 (die Quelle selbst filtert die Folge nicht mit).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ag) TMDb-Rueckfall im Serienweg (F-M825)");
+
+        string osQuelle = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
+        int serienZweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
+        int serienEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", serienZweig, StringComparison.Ordinal);
+        string serienText = serienZweig >= 0 && serienEnde > serienZweig
+            ? osQuelle.Substring(serienZweig, serienEnde - serienZweig)
+            : string.Empty;
+        Check(serienText.Contains("else if (tmdb.Length > 0)", StringComparison.Ordinal)
+              && serienText.Contains("OsSearchBy.Tmdb, tmdb, Series: true,", StringComparison.Ordinal),
+            "F-M825: ohne IMDb-Kennung fragt der Serienweg die TMDb-Nummer der Serie, bevor er auf den Namen faellt");
+        Check(osQuelle.Contains("if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)", StringComparison.Ordinal),
+            "F-M825: auch der TMDb-Weg zieht danach die Eltern-Kennung nach");
+        Check(osQuelle.Contains("t.Season == request.Season && t.Episode == request.Episode", StringComparison.Ordinal),
+            "F-M825: ein Eintrag, der eine andere Folge nennt, faellt heraus (die Quelle filtert Staffel und Folge nicht mit)");
+
+        // -----------------------------------------------------------------------------------------
+        // (ah) F-M826: "Wieso haben wir keine hash suche fuer Serien bei os? Ladder: hash, imdb, tmdb,
+        //      name?" — der Hash stand nur im Film-Zweig. Jetzt fragt ihn jede Medienart zuerst.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ah) Der Datei-Hash im Serienweg (F-M826)");
+
+        int zweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
+        int zweigEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", zweig, StringComparison.Ordinal);
+        string serie = zweig >= 0 && zweigEnde > zweig
+            ? osQuelle.Substring(zweig, zweigEnde - zweig)
+            : string.Empty;
+        Check(serie.Contains("if (hash is not null)", StringComparison.Ordinal)
+              && serie.Contains("new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen)", StringComparison.Ordinal),
+            "F-M826: der Serienweg fragt den Datei-Hash");
+        int hashStelle = serie.IndexOf("OsSearchBy.MovieHash", StringComparison.Ordinal);
+        int imdbStelle = serie.IndexOf("OsSearchBy.Imdb", StringComparison.Ordinal);
+        int tmdbStelle = serie.IndexOf("OsSearchBy.Tmdb", StringComparison.Ordinal);
+        int nameStelle = serie.IndexOf("OsSearchBy.Name", StringComparison.Ordinal);
+        Check(hashStelle >= 0 && hashStelle < imdbStelle && imdbStelle < tmdbStelle && tmdbStelle < nameStelle,
+            "F-M826: die Leiter im Serienweg lautet Hash, IMDb, TMDb, Name — in dieser Reihenfolge");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T466, F-M682-F-M823)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T469, F-M682-F-M826)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

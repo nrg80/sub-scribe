@@ -850,7 +850,8 @@ public sealed class ContentHashRegistry : IDisposable
                           string? subdlDownloadId = null, string? tvSubtitlesDownloadId = null,
                           DateTime? subdlUploadedAt = null, DateTime? tvSubtitlesUploadedAt = null,
                           string? moviesubtitlesDownloadId = null, string? moviesubtitlesUploadId = null,
-                          DateTime? moviesubtitlesUploadedAt = null)
+                          DateTime? moviesubtitlesUploadedAt = null,
+                          string? osUploadId = null, DateTime? osUploadedAt = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -897,6 +898,14 @@ public sealed class ContentHashRegistry : IDisposable
             tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired, subPos,
             moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        // F-M824 (Betreiber-Anweisung 30.11.2026: „Wenn zu hochgeladen muss auch fuer os mark ein uploaded
+        // mark rein damit er beim naechsten Mal nicht das gleiche macht"): die vierte Quelle bekommt ihre
+        // Marke wie die drei Altquellen — der Speicher fuehrt Marken je QUELLE (`MarkSources`), die Marke
+        // selbst ist quellenunabhaengig. Vorher schrieb sie niemand, weil das Alt-Schema nur drei Spalten
+        // hatte: ein an opensubtitles.com abgegebener Untertitel blieb fuer den naechsten Lauf offen und
+        // ging erneut raus.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
+            osUploadedAt, null, osUploadId);
 
         RefreshMediaAggregates(mediaHash);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} {Status} {Lang}", mediaHash, subPos, status, language);
@@ -1801,7 +1810,8 @@ public sealed class ContentHashRegistry : IDisposable
                             string? subdlUploadId = null, string? tvSubtitlesDownloadId = null,
                             string? tvSubtitlesUploadId = null, DateTime? subdlUploadedAt = null,
                             DateTime? tvSubtitlesUploadedAt = null, string? moviesubtitlesDownloadId = null,
-                            string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null)
+                            string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null,
+                            string? osUploadId = null, DateTime? osUploadedAt = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1878,6 +1888,9 @@ public sealed class ContentHashRegistry : IDisposable
             SourceStore.SidecarPosition, tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        // F-M824: die vierte Quelle schreibt ihre Marke im Seitenwagen-Zweig genauso.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
+            SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
 
         LogUtil.Debug(_logger, "[Sub Scribe-DB] sidecar {Hash} {Status} {Lang}", contentHash, status, language);
     }

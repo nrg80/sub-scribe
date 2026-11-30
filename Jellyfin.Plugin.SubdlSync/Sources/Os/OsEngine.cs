@@ -263,11 +263,36 @@ public sealed class OsEngine : ISourceEngine
         var fragen = new List<OsQuery>();
         if (request.IsSeries)
         {
+            // F-M826 (Betreiber-Frage 30.11.2026: „Wieso haben wir keine hash suche für Serien bei os?
+            // Ladder: hash, imdb, tmdb, name?"): der Datei-Hash wurde bei JEDER Anfrage mitgegeben
+            // (`osHash: mediaHash` im Ablauf), aber nur im Film-Zweig gefragt — bei einer Folge
+            // identifiziert derselbe Hash die Folgen-Datei genauso. Er steht jetzt bei beiden Medienarten
+            // an erster Stelle. Gemessen ist, dass die Quelle `moviehash` annimmt und ohne `type` fragt;
+            // ein echter Folgen-Hash lag hier nicht vor (die Testbibliothek führt nur synthetische
+            // Dateien), der Treffer für Serien ist also NICHT gemessen.
+            if (hash is not null)
+            {
+                fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen));
+            }
+
             // Gemessen: die IMDb-Kennung der FOLGE allein liefert ihre Einträge (1 für DE, 5 für EN),
             // MIT season_number/episode_number daneben liefert sie 0. Also erst die Folge ohne Filter ...
             if (imdb.Length > 0)
             {
                 fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: sprachen));
+            }
+            else if (tmdb.Length > 0)
+            {
+                // F-M825 (Betreiber-Anweisung 30.11.2026: „Dann Rueckfall einbauen"): der Serienweg kannte
+                // NUR die IMDb-Kennung und fiel ohne sie auf den Namen zurueck. Gemessen am 30.11.2026 an
+                // Breaking Bad (TMDb 1396): `tmdb_id` mit `type=episode` und Staffel/Folge liefert die
+                // Eintraege der Serie (37 fuer DE) — die Kennung der SERIE ist ein gueltiger Suchschluessel,
+                // genau wie parent_imdb_id. Die Quelle filtert Staffel und Folge dabei NICHT mit (dieselben
+                // 37 Treffer fuer S01E01 wie fuer die Serie allein); der Weg wirft unten weg, was eine
+                // andere Folge nennt.
+                fragen.Add(new OsQuery(
+                    OsSearchBy.Tmdb, tmdb, Series: true,
+                    Season: request.Season, Episode: request.Episode, Languages: sprachen));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
@@ -329,12 +354,12 @@ public sealed class OsEngine : ISourceEngine
         //      parent_imdb_id + Staffel + Folge mehr Einträge findet als die Folge-Kennung allein).
         //   2. Liefert die Folge-Kennung NICHTS, kann die eingegangene Kennung die der Serie sein — dann
         //      wird sie direkt als parent_imdb_id versucht.
-        if (request.IsSeries && imdb.Length > 0 && request.Season is > 0 && request.Episode is > 0)
+        if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)
         {
             string? eltern = treffer
                 .Select(t => t.ParentImdbId)
                 .FirstOrDefault(kennung => kennung.Length > 0);
-            eltern ??= treffer.Count == 0 ? imdb : null;
+            eltern ??= treffer.Count == 0 && imdb.Length > 0 ? imdb : null;
 
             if (eltern is not null)
             {
@@ -354,6 +379,30 @@ public sealed class OsEngine : ISourceEngine
 
                 treffer.AddRange(zweite.Hits);
                 fehler ??= zweite.Fault;
+            }
+        }
+
+        // F-M825: der TMDb-Weg fragt die SERIE, und die Quelle filtert Staffel und Folge nicht mit
+        // (gemessen: 37 Treffer fuer S01E01, erster Treffer S01E07). Ein Eintrag, der eine ANDERE Folge
+        // nennt, ist nicht diese Folge — er faellt hier heraus. Weiss ein Eintrag nichts, bleibt er:
+        // gefiltert wird nur, was sich widerspricht.
+        if (request.IsSeries && request.Season is > 0 && request.Episode is > 0)
+        {
+            int vorher = treffer.Count;
+            treffer = treffer
+                .Where(t => t.Season is not > 0 || t.Episode is not > 0
+                    || (t.Season == request.Season && t.Episode == request.Episode))
+                .ToList();
+            if (treffer.Count != vorher)
+            {
+                _context.Trace?.Invoke(
+                    "opensubtitles.com: "
+                    + request.Name
+                    + " — " + (vorher - treffer.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " Eintrag/Eintraege einer anderen Folge aussortiert (S"
+                    + request.Season?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + "E" + request.Episode?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " bleibt)");
             }
         }
 

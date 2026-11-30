@@ -1207,3 +1207,9 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T465:** Der spätere Termin gewinnt (F-M822), in `sources`. **5 Prüfungen**, drei davon rechnen mit `LaterFire`: subdl 01:00 gegen os 00:30 bleibt 01:00; os 00:30 zuerst und subdl 01:00 danach verschiebt auf 01:00; ohne gestellten Termin gilt der neue. Dazu: der Koordinator nimmt `LaterFire(existing, fireAt)` und nennt es im Protokoll, und die alte „first-wins"-Regel ist fort.
 
 **T466:** Die zwei Hilfetexte der vierten Quelle (F-M823), in `sources`. **2 Prüfungen**: der Schlüssel-Hilfetext lautet `Key from your opensubtitles.com account page.`, der Kontoname-Hilfetext `Login of the opensubtitles.com account.` — ohne „Free", ohne „raises the daily downloads".
+
+**T467:** Die vierte Quelle schreibt ihre Upload-Marke (F-M824), in `sources`. **5 Prüfungen**: `MarkEmbed` nimmt `osUploadId`/`osUploadedAt` und schreibt sie an die Spur; der Seitenwagen-Weg schreibt sie an die Seitenwagen-Position; `MarkColumns` liefert vier Schalter aus dem Sitz der Quelle; beide Schreiber des Laufs reichen sie durch; „hat irgendeine Quelle das Paar" zählt die vierte mit.
+
+**T468:** TMDb-Rückfall im Serienweg (F-M825), in `sources`. **3 Prüfungen**: ohne IMDb-Kennung fragt der Serienweg `tmdb_id` der Serie (vor dem Namen); der zweite Schritt (Eltern-Kennung) läuft auch aus dem TMDb-Weg; ein Eintrag mit anderer Staffel/Folge fällt heraus.
+
+**T469:** Der Datei-Hash im Serienweg (F-M826), in `sources`. **2 Prüfungen**: der Serienweg fragt `moviehash`; und die Leiter steht in der Reihenfolge Hash → IMDb → TMDb → Name.

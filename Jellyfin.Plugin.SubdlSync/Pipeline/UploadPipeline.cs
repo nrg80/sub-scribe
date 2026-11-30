@@ -3586,6 +3586,7 @@ public sealed class UploadPipeline : IPackFiller
         string? subdlId = spalten.Subdl ? marke : null;
         string? tvstId = spalten.Tvst ? marke : null;
         string? msubId = spalten.Msub ? marke : null;
+        string? osId = spalten.Os ? marke : null;
 
         lock (_sofortMarkeLock)
         {
@@ -3600,7 +3601,9 @@ public sealed class UploadPipeline : IPackFiller
                     moviesubtitlesUploadId: msubId,
                     subdlUploadedAt: subdlId != null ? jetzt : null,
                     tvSubtitlesUploadedAt: tvstId != null ? jetzt : null,
-                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null));
+                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? jetzt : null));
             }
             else
             {
@@ -3612,7 +3615,9 @@ public sealed class UploadPipeline : IPackFiller
                     moviesubtitlesUploadId: msubId,
                     subdlUploadedAt: subdlId != null ? jetzt : null,
                     tvSubtitlesUploadedAt: tvstId != null ? jetzt : null,
-                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null));
+                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? jetzt : null));
             }
         }
 
@@ -7559,14 +7564,17 @@ public sealed class UploadPipeline : IPackFiller
     /// </summary>
     /// <param name="quelle">Die Quelle.</param>
     /// <returns>Drei Schalter, je Alt-Spalte einer.</returns>
-    private static (bool Subdl, bool Tvst, bool Msub) MarkColumns(Configuration.SubtitleProvider quelle)
+    private static (bool Subdl, bool Tvst, bool Msub, bool Os) MarkColumns(Configuration.SubtitleProvider quelle)
     {
         Sources.SourceCapabilities caps = Sources.SourceRegistry.Seat(Api.Endpoints.Provenance.Name(quelle))
             ?? new Sources.SourceCapabilities();
         return (
             caps.OwnsArchiveFetch,
             caps.Seat == "tvst" && !caps.NeedsFilmRecord,
-            caps.NeedsFilmRecord);
+            caps.NeedsFilmRecord,
+            // F-M824: die vierte Quelle führt ihre Marke wie die anderen. Der Speicher kennt Marken je
+            // Quelle (`SourceStore.MarkSources`); was fehlte, war der SCHREIBER, nicht der Platz.
+            string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -7597,9 +7605,11 @@ public sealed class UploadPipeline : IPackFiller
         string? subdl = spalten.Subdl ? id : null;
         string? tvst = spalten.Tvst ? id : null;
         string? msub = spalten.Msub ? id : null;
+        string? os = spalten.Os ? id : null;
         DateTime? subdlAt = spalten.Subdl ? at : null;
         DateTime? tvstAt = spalten.Tvst ? at : null;
         DateTime? msubAt = spalten.Msub ? at : null;
+        DateTime? osAt = spalten.Os ? at : null;
 
         Registry.MarkAndFlush(() =>
         {
@@ -7609,14 +7619,16 @@ public sealed class UploadPipeline : IPackFiller
                     contentHash, mediaHash ?? contentHash, lang, hearingImpaired, forced, SubtitleStatus.Uploaded,
                     fileName: Path.GetFileName(loosePath), path: loosePath,
                     subdlUploadId: subdl, tvSubtitlesUploadId: tvst, moviesubtitlesUploadId: msub,
-                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt);
+                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt,
+                    osUploadId: os, osUploadedAt: osAt);
             }
             else
             {
                 Registry.MarkEmbed(
                     mediaHash, subPos, lang, hearingImpaired, SubtitleStatus.Uploaded, contentHash: contentHash,
                     subdlUploadId: subdl, tvSubtitlesUploadId: tvst, moviesubtitlesUploadId: msub,
-                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt);
+                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt,
+                    osUploadId: os, osUploadedAt: osAt);
             }
         });
     }
@@ -8385,7 +8397,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             var spalten = MarkColumns(quelle);
-            if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub)
+            if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub && !spalten.Os)
             {
                 continue;
             }

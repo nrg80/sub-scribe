@@ -1356,6 +1356,24 @@
       "checks": 2,
       "requirement": "F-M823",
       "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
+    },
+    "T467": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M824",
+      "title": "Die vierte Quelle schreibt ihre Upload-Marke: MarkEmbed/MarkSidecar mit osUploadId, MarkColumns vier Schalter aus dem Sitz, beide Schreiber reichen durch, 'hat irgendeine Quelle das Paar' zaehlt sie mit."
+    },
+    "T468": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M825",
+      "title": "TMDb-Rueckfall im Serienweg: tmdb_id statt Name, zweiter Schritt auch aus dem TMDb-Weg, Eintraege anderer Folgen fallen heraus."
+    },
+    "T469": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M826",
+      "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
     }
   }
 }
