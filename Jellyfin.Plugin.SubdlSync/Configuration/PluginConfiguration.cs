@@ -185,6 +185,19 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     OpenSubtitles,
+
+    /// <summary>
+    /// Die fünfte Quelle: subsource.net über <c>api.subsource.net</c>. Sie führt Filme UND Serien,
+    /// wird über eine IMDb-Kennung oder einen Namen gefunden, führt Staffel-Behälter — und hat weder
+    /// einen Abgabe- noch einen Meldeweg, ist also reines Herunterladen.
+    /// <para>
+    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3) — dieselbe Regel wie bei
+    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>. Der Wert ist zugleich ihr
+    /// Quellenschlüssel, damit die Registry über denselben Namen gefragt wird.
+    /// </para>
+    /// </summary>
+    Subsource,
 }
 
 /// <summary>
@@ -1029,6 +1042,9 @@ public class PluginConfiguration : BasePluginConfiguration
         SubtitleProvider.OpenSubtitles => "opensubtitles.com — Filme und Serien über eine REST-Schnittstelle. "
             + "Download: Standard an (Tageskontingent, 20 Abrufe frei). Upload: Beta-Route ohne Wirkung, "
             + "Standard aus.",
+        SubtitleProvider.Subsource => "subsource.net — Filme und Serien über eine REST-Schnittstelle. "
+            + "Download: Standard an (kostenloser Schlüssel, 60 Anfragen je Minute). "
+            + "Upload: kein Weg vorhanden, nur Herunterladen.",
         _ => null,
     };
     /// F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into

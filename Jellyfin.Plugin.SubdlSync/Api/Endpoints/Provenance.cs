@@ -47,6 +47,18 @@ public static class Provenance
     public const string OpenSubtitles = "os";
 
     /// <summary>
+    /// Die fünfte Quelle: subsource.net. Derselbe Wert wie ihr Engine-Schlüssel
+    /// (<c>Sources.Subsource.SubsourceEngine.SourceKey</c>) — die Registry wird über diesen Namen
+    /// gefragt.
+    /// <para>
+    /// Sie braucht — anders als <see cref="OpenSubtitles"/> — KEINEN Sonderfall in
+    /// <see cref="Parse"/>: ihr Aufzählungswert wird über <c>SourceSwitches.KeyOf</c> auf genau diesen
+    /// Namen abgebildet und die Schleife findet sie damit von selbst.
+    /// </para>
+    /// </summary>
+    public const string Subsource = "subsource";
+
+    /// <summary>
     /// F-M486: the store value for a source.
     /// </summary>
     /// <param name="provider">The source.</param>

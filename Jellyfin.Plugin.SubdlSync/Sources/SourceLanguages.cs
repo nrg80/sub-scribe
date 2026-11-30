@@ -34,6 +34,9 @@ public static class SourceLanguages
             Os.OsLanguages.ToSite, Os.OsLanguages.FromSite, Os.OsLanguages.Supported),
         Subdl.SubdlEngine.SourceKey => new SourceLanguageVoice(
             Subdl.SubdlLanguages.ToSite, Subdl.SubdlLanguages.FromSite, Subdl.SubdlLanguages.Supported),
+        Subsource.SubsourceEngine.SourceKey => new SourceLanguageVoice(
+            Subsource.SubsourceLanguages.ToSite, Subsource.SubsourceLanguages.FromSite,
+            Subsource.SubsourceLanguages.Supported),
         _ => null,
     };
 

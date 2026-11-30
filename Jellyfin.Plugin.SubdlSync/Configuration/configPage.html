@@ -165,6 +165,11 @@
                                 <span class="subdl-label">OpenSubtitles.com Login</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <div class="subdl-status-row" id="SubsourceStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">SubSource API</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <h4 style="margin-top:0.8em;margin-bottom:0.3em;">Library directories</h4>
                             <div id="ScribeDirStatusList">
                                 <div class="fieldDescription">Loading…</div>
@@ -2022,6 +2027,10 @@ workers.forEach(function (w) {
                     subdlSetLight('#OsStatus', (osStatus.Light || 'grey').toLowerCase(), osStatus.Message);
                     var osLogin = data.OsLogin || {};
                     subdlSetLight('#OsLoginStatus', (osLogin.Light || 'grey').toLowerCase(), osLogin.Message);
+
+                    // Die fünfte Quelle hat ein Licht: ihren Schlüssel.
+                    var subsource = data.Subsource || {};
+                    subdlSetLight('#SubsourceStatus', (subsource.Light || 'grey').toLowerCase(), subsource.Message);
 
                     if (dirList) {
                         var dirs = data.Directories || [];

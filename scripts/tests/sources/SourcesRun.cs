@@ -44,6 +44,7 @@ using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -185,11 +186,11 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        Check(mitTvst.Engines.Count == 4,
-            "F-M682 (c): die Registry gibt die vier Engines als Liste heraus",
+        Check(mitTvst.Engines.Count == 5,
+            "F-M682 (c): die Registry gibt die fünf Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "moviesubtitles", "os" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -411,12 +412,14 @@ internal static class Program
                 registry.Engine<TvstEngine>()!.Settings.Path,
                 registry.Engine<MsubEngine>()!.Settings.Path,
                 registry.Engine<OsEngine>()!.Settings.Path,
+                registry.Engine<SubsourceEngine>()!.Settings.Path,
             };
-            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 4
+            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 5
                   && quellen.Select(k => string.Equals(dateien[Array.IndexOf(quellen, k)],
                       SourceSettingsFile.PathIn(tmp, k), StringComparison.Ordinal)).All(x => x)
-                  && string.Equals(dateien[3], SourceSettingsFile.PathIn(tmp, OsEngine.SourceKey), StringComparison.Ordinal),
-                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — vier verschiedene Pfade, je <key>.json",
+                  && string.Equals(dateien[3], SourceSettingsFile.PathIn(tmp, OsEngine.SourceKey), StringComparison.Ordinal)
+                  && string.Equals(dateien[4], SourceSettingsFile.PathIn(tmp, SubsourceEngine.SourceKey), StringComparison.Ordinal),
+                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — fünf verschiedene Pfade, je <key>.json",
                 string.Join(", ", dateien.Select(d => Path.GetFileName(d!))));
 
             // Eine kopierte Datei gehört weiter der Quelle, die in ihr steht: sie gilt für die andere
@@ -430,7 +433,7 @@ internal static class Program
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            Check(sicht.Count == 4 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
+            Check(sicht.Count == 5 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
                 "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
@@ -496,6 +499,9 @@ internal static class Program
                 // Die dokumentierte Suche-Einstellung ai_translated als Schalter dieser Quelle — AUS,
                 // wie die Plugin-Einstellung fuer SubDL.
                 "os allowAiTranslatedSubs = false",
+                // Die fuenfte Quelle: NUR der Download. Einen Upload-Weg gibt es nicht, also auch kein
+                // Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld daneben.
+                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
@@ -527,16 +533,18 @@ internal static class Program
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
-            Check(reiheFilm.Count == 3
+            Check(reiheFilm.Count == 4
                   && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
-                "F-M698: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die vierte Quelle folgt",
+                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
+                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
+                "F-M698: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die vierte und fuenfte Quelle folgen",
                 string.Join(", ", reiheFilm));
-            Check(reiheSerie.Count == 3
+            Check(reiheSerie.Count == 4
                   && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
                   && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
+                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
                 "F-M698: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
@@ -545,10 +553,11 @@ internal static class Program
                 SourceOrderList = "subdl",
             };
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            Check(restFilm.Count == 3
+            Check(restFilm.Count == 4
                   && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles
+                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource,
                 "F-M698: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus",
                 string.Join(", ", restFilm));
 
@@ -927,14 +936,16 @@ internal static class Program
             var badges = SubdlEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var tvstBadges = TvstEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var msubBadges = MsubEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
+            var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
                   && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled" })
+                  && subsourceBadges.SequenceEqual(new[] { "downloadEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
                 "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles nur der Download (F-M508), und kein Zugangsfeld steht in der Reihe",
+                + "moviesubtitles nur der Download (F-M508), subsource nur der Download, und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
-                + " msub=" + string.Join(",", msubBadges));
+                + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
             Check(feldStand.SequenceEqual(erwarteteFelder),
                 "F-M683 (A)/F-M691: die Felder der drei Quellen sind die vereinbarten — Richtungen zuerst, "
@@ -3663,8 +3674,8 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "tvsubtitles" }),
-            "F-M730 (2): alle vier Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os)",
+        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subsource", "tvsubtitles" }),
+            "F-M730 (2): alle fünf Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -4056,11 +4067,14 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheFilm.Count == 3 && reiheSerie.Count == 3 && reiheKurz.Count == 3,
-            "die vierte Quelle steht in der Frage-Reihenfolge jedes Laufs — am Ende, ohne die Reihenfolge der drei zu verschieben",
+        Check(reiheFilm.LastOrDefault() == SubtitleProvider.Subsource
+              && reiheSerie.LastOrDefault() == SubtitleProvider.Subsource
+              && reiheKurz.LastOrDefault() == SubtitleProvider.Subsource
+              && reiheFilm[^2] == SubtitleProvider.OpenSubtitles
+              && reiheSerie[^2] == SubtitleProvider.OpenSubtitles
+              && reiheKurz[^2] == SubtitleProvider.OpenSubtitles
+              && reiheFilm.Count == 4 && reiheSerie.Count == 4 && reiheKurz.Count == 4,
+            "die vierte und die fünfte Quelle stehen in der Frage-Reihenfolge jedes Laufs — am Ende, ohne die Reihenfolge der drei zu verschieben",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));
 

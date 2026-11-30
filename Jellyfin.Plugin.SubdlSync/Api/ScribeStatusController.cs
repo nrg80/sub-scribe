@@ -159,6 +159,10 @@ public class ScribeStatusController : ControllerBase
             // müssen hier durch, sonst fehlt die zweite in der Antwort und die Seite zeigt „—".
             Os = Kachel("os", "OpenSubtitles.com API"),
             OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
+
+            // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
+            // über ihren Schlüssel führt und sonst nichts zu sagen hat.
+            Subsource = Kachel("subsource", "SubSource API"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -560,6 +564,12 @@ public class ScribeStatusController : ControllerBase
 
         /// <summary>Gets or sets die Anmelde-Zeile der vierten Quelle (F-M820, wie <c>SubdlLogin</c>).</summary>
         public ApiStatusDto OsLogin { get; set; } = new();
+
+        /// <summary>
+        /// Die fünfte Quelle (subsource.net). Sie führt EIN Licht: ihren Schlüssel — ein Konto, dessen
+        /// Kontingent eine zweite Zeile füllen könnte, kennt ihre Schnittstelle nicht.
+        /// </summary>
+        public ApiStatusDto Subsource { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

@@ -19,6 +19,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 namespace Jellyfin.Plugin.SubScribe.Sources;
@@ -57,7 +58,7 @@ public sealed class SourceRegistry
     /// </para>
     /// </summary>
     public static IReadOnlyList<SourceCapabilities> Seats { get; } =
-        new[] { SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+        new[] { SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat, SubsourceEngine.Seat };
 
     /// <summary>F-M768: der Sitz einer Quelle, oder null für einen Namen, diesen Build nicht kennt.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>
@@ -216,6 +217,11 @@ public sealed class SourceRegistry
         // ihr Schalter steht wie bei den anderen in ihrer eigenen Datei.
         var os = new OsEngine(context, Settings(context, OsEngine.SourceKey, OsEngine.Declared));
 
+        // Die fünfte Quelle: sie liest ihren Schlüssel aus ihrer eigenen Datei und bekommt den HttpClient
+        // des Laufs gereicht. Sie kennt keinen Upload-Schalter, weil sie keinen Upload-Weg hat.
+        var subsource = new SubsourceEngine(
+            context, Settings(context, SubsourceEngine.SourceKey, SubsourceEngine.Declared));
+
         // F-M684: jede Engine geht EINMAL durch die sprechende Hülle — eine Debug-Zeile je Auftrag, eine
         // sichtbare Zeile je Fehlerfall, ein Zähler je Quelle. Die Hülle gibt Fähigkeiten und Felder
         // unverändert weiter; der Ablauf merkt nichts davon.
@@ -229,6 +235,7 @@ public sealed class SourceRegistry
             Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
         };
 
         // F-M729: die Konto-Pflege steht neben den vier Auftraegen. Heute kann sie nur SubDL —
@@ -359,6 +366,11 @@ public sealed class SourceRegistry
             // liest ihren Zugang aus derselben Datei wie ihre vier Aufträge (F-M683), deshalb wird die
             // Datei hier ein zweites Mal gelesen und nicht durchgereicht.
             new Os.OsStatus(context, Settings(context, Os.OsEngine.SourceKey, Os.OsEngine.Declared)),
+
+            // Die fünfte Quelle antwortet mit EINEM Licht: sie führt kein Konto, dessen Kontingent sie
+            // nennen könnte (die Schnittstelle hat keinen Konto-Endpunkt) — sie prüft ihren Schlüssel.
+            new Subsource.SubsourceStatus(
+                context, Settings(context, Subsource.SubsourceEngine.SourceKey, Subsource.SubsourceEngine.Declared)),
         };
 
     /// <summary>

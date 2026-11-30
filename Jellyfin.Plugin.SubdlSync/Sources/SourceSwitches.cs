@@ -14,6 +14,7 @@ using System;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 namespace Jellyfin.Plugin.SubScribe.Sources;
@@ -109,6 +110,10 @@ public static class SourceSwitches
             SubdlEngine.SourceKey => (config.SubdlUploadEnabled ?? config.UploadEnabled, config.SubdlDownloadEnabled ?? config.DownloadEnabled),
             TvstEngine.SourceKey => (config.TvSubtitlesUploadEnabled ?? false, config.TvSubtitlesDownloadEnabled ?? true),
             MsubEngine.SourceKey => (config.MovieSubtitlesUploadEnabled ?? false, config.MovieSubtitlesDownloadEnabled ?? true),
+
+            // Die fünfte Quelle hatte nie einen Alt-Wert in der Plugin-Konfiguration: ihr Schalter stand
+            // von Anfang an nur in ihrer eigenen Datei.
+            SubsourceEngine.SourceKey => (false, true),
             _ => (null, null),
         };
     }
@@ -154,6 +159,7 @@ public static class SourceSwitches
         SubtitleProvider.TvSubtitles => TvstEngine.SourceKey,
         SubtitleProvider.MovieSubtitles => MsubEngine.SourceKey,
         SubtitleProvider.OpenSubtitles => Os.OsEngine.SourceKey,
+        SubtitleProvider.Subsource => Subsource.SubsourceEngine.SourceKey,
         SubtitleProvider.Subdl => SubdlEngine.SourceKey,
 
         // F-M769: ein Wert, den dieser Build nicht kennt, bekommt KEINEN fremden Schlüssel geliehen —

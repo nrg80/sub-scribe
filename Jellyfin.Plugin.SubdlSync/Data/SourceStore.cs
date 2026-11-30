@@ -102,6 +102,17 @@ public static class SourceStore
     /// </summary>
     public const string OpenSubtitles = "os";
 
+    /// <summary>
+    /// Die fünfte Quelle (subsource.net). Derselbe Wert wie <c>Api.Endpoints.Provenance.SubsSource</c>
+    /// und <c>Sources.Subsource.SubsourceEngine.SourceKey</c>.
+    /// <para>
+    /// Auch sie hat keine Alt-Spalte der Matrix-Übernahme und steht deshalb NICHT in
+    /// <see cref="Sources"/> — nur in <see cref="MarkSources"/>, weil sie wie die anderen eine
+    /// Abruf-Marke führt.
+    /// </para>
+    /// </summary>
+    public const string Subsource = "subsource";
+
     /// <summary>Alle drei Quellen in der Reihenfolge, in der sie berichtet werden.</summary>
     public static readonly string[] Sources = { Subdl, TvSubtitles, MovieSubtitles };
 
@@ -111,7 +122,7 @@ public static class SourceStore
     /// vierte Quelle keine hat. Lese-Stellen, die „irgendeine Quelle" meinen (irgendeine geschlossene
     /// Marke, jüngster Abschluss), nehmen DIESE Liste.
     /// </summary>
-    public static readonly string[] MarkSources = { Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles };
+    public static readonly string[] MarkSources = { Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource };
 
     /// <summary>
     /// Der feste Positionswert eines SEITENWAGENS (−1). Ein Seitenwagen ist eine Datei neben dem Video,
