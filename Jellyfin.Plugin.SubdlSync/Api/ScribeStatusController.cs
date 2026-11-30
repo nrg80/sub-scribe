@@ -162,7 +162,7 @@ public class ScribeStatusController : ControllerBase
 
             // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
             // über ihren Schlüssel führt und sonst nichts zu sagen hat.
-            Subsource = Kachel("subsource", "SubSource API"),
+            Subsource = Kachel("subsource", "subsource.net API"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };

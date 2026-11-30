@@ -199,8 +199,8 @@ public sealed class SubsourceEngine : ISourceEngine
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
         Key = SourceKey,
-        DisplayName = "SubSource",
-        TabName = "subsource",
+        DisplayName = "subsource.net",
+        TabName = "subsource",   // Betreiberansage 30.11.2026: im Reiter ohne .net — die Karte traegt subsource.net
         ShortName = "subsource",
 
         // Kein Upload-Weg über die SCHNITTSTELLE — die führt keine Abgabe-Route (gemessen 30.11.2026).
@@ -223,9 +223,11 @@ public sealed class SubsourceEngine : ISourceEngine
         // Titel werden gesucht, nicht angelegt — die Schnittstelle kennt keinen Anlege-Weg.
         CanCreateTitle = false,
 
-        // F-M625: die Schnittstelle nennt ihr Kontingent NICHT (kein Konto-Endpunkt, gemessen
-        // 30.11.2026) — also führt diese Quelle auch keines, das der Lauf lesen könnte.
-        CanQuota = false,
+        // F-M835 (Betreiberansage 30.11.2026): die Kopfzeilen JEDER Antwort nennen die Töpfe
+        // (x-ratelimit-remaining-hour/-day, gemessen 1798/1800 und 6730/7200) — die Quelle führt also
+        // ein lesbares Kontingent, und der Lauf fragt sie danach. Steht Stunde oder Tag auf 0, pausiert
+        // die Quelle für den Rest des Laufs; nur das Minutenfenster wird ausgesessen.
+        CanQuota = true,
 
         ServesSeries = true,
         ServesMovies = true,

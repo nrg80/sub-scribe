@@ -1395,8 +1395,8 @@
     },
     "T473": {
       "suite": "sources",
-      "checks": 6,
-      "requirement": "F-M830",
+      "checks": 4,
+      "requirement": "F-M830, F-M835",
       "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
     },
     "T474": {
@@ -1416,6 +1416,30 @@
       "checks": 2,
       "requirement": "F-M833",
       "title": "Sitz und Hilfetext der fuenften Quelle: die Sitzreihe fuehrt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst."
+    },
+    "T477": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M834",
+      "title": "Beschriftungen der fuenften Quelle: Reiter der vierten Quelle ausgeschrieben (opensubtitles), Reiter der fuenften kurz (subsource, ohne .net), Karte der fuenften mit vollem Namen subsource.net."
+    },
+    "T478": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M835",
+      "title": "Sonderlocke der fuenften Quelle neu gefasst: nur das Minutenfenster wird ausgesessen (Zugabe 2 bis 5 s), Stunden- und Tagesfenster tragen keine Zugabe mehr und pausieren die Quelle; die Quelle fuehrt ein lesbares Kontingent (CanQuota) und der Client liest beide grossen Toepfe."
+    },
+    "T479": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M836",
+      "title": "Standardreihenfolge: subsource, subdl, tvsubtitles, moviesubtitles, os — die fuenfte Quelle fuehrt."
+    },
+    "T480": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M837",
+      "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
     }
   }
 }

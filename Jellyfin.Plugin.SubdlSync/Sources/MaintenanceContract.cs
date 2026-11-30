@@ -251,6 +251,13 @@ public enum SourceQuotaState
     /// <summary>Für heute erschöpft.</summary>
     Spent,
 
+    /// <summary>
+    /// F-M835 (Betreiberansage 30.11.2026: „Bei Stundenlimit ss für den aktuellen lauf pausieren/rausnehmen"):
+    /// Das STUNDEN-Budget ist aufgebraucht. Die Quelle fällt für den Rest des Laufs aus der Kette — aber
+    /// OHNE Recovery-Feuer: in einer Stunde ist sie von selbst wieder da.
+    /// </summary>
+    Paused,
+
     /// <summary>Nicht lesbar — Netz, Schlüssel oder Antwort unbrauchbar.</summary>
     Unreadable,
 }

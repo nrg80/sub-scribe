@@ -37,7 +37,9 @@ The upload tab has the same shape, with its own gates. It is off by default.
 - Jellyfin **12.1.x** (targetAbi `12.1.0.0`)
 - A **TMDb API key** — the only mandatory credential
 - Optional, per source: a [SubDL](https://subdl.com) account (API key for downloads, username and
-  password for uploads), and an [opensubtitles.com](https://www.opensubtitles.com) consumer key
+  password for uploads), a [subsource.net](https://subsource.net) key
+  (`Free API key after registration at subsource.net.`) for downloads from that source, and an
+  [opensubtitles.com](https://www.opensubtitles.com) consumer key
   (`Key from your opensubtitles.com account page.`) with an optional account login — without the
   login that source fetches five subtitles a day instead of twenty. A source without its credentials
   is skipped and the remaining sources keep running.
@@ -85,7 +87,9 @@ Open **Dashboard → Plugins → Sub Scribe** and fill in:
 5. **Download order** — which source is asked first; the second one gets its own attempt.
 6. **SubDL API key** and **SubDL username/password** — *required for SubDL only*. Without them that
    source simply drops out of the chain.
-7. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
+7. **subsource.net key** — *required for subsource.net only*; a free key is enough
+   (`Free API key after registration at subsource.net.`). Without it that source stays out of the chain.
+8. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
    fetches five subtitles a day, the login raises that to twenty.
 
 Save.

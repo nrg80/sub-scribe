@@ -47,10 +47,10 @@ public static class SubsourceBackoff
     public const int DayWindowSeconds = 86_400;
 
     /// <summary>Untere Zugabe im Minutenfenster (0,1 s).</summary>
-    public static readonly TimeSpan MinuteLow = TimeSpan.FromMilliseconds(100);
+    public static readonly TimeSpan MinuteLow = TimeSpan.FromSeconds(2);
 
     /// <summary>Obere Zugabe im Minutenfenster (0,25 s).</summary>
-    public static readonly TimeSpan MinuteHigh = TimeSpan.FromMilliseconds(250);
+    public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
     /// <summary>Untere Zugabe im Stundenfenster (30 s).</summary>
     public static readonly TimeSpan HourLow = TimeSpan.FromSeconds(30);
@@ -82,13 +82,39 @@ public static class SubsourceBackoff
             return Zugabe(MinuteLow, MinuteHigh, anteil);
         }
 
-        if (windowSeconds > 0 && windowSeconds <= HourWindowSeconds)
-        {
-            return Zugabe(HourLow, HourHigh, anteil);
-        }
-
-        return Zugabe(DayLow, DayHigh, anteil);
+        // F-M835 (Betreiberansage 30.11.2026): „Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter".
+        // Ein Stunden- oder Tagesfenster wird NICHT mehr ausgesessen — die Quelle geht für den Rest des
+        // Laufs in Pause. Die beiden Zugaben bleiben als Zahlen stehen, damit alte Messungen lesbar
+        // bleiben; benutzt wird nur noch die der Minute.
+        return TimeSpan.Zero;
     }
+
+    /// <summary>
+    /// F-M835 (Betreiberansage 30.11.2026: „bei Stundenlimit auch Recovery fire nur halt mit plus 2 min bis
+    /// plus 5 min jitter"): untere Zugabe des Feuers nach einem erschöpften STUNDEN-Budget.
+    /// </summary>
+    public static readonly TimeSpan HourRecoveryLow = TimeSpan.FromMinutes(2);
+
+    /// <summary>Obere Zugabe des Feuers nach einem erschöpften STUNDEN-Budget (5 min).</summary>
+    public static readonly TimeSpan HourRecoveryHigh = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget — 2 bis 5 Minuten.
+    /// </summary>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Die Zugabe.</returns>
+    public static TimeSpan HourRecoveryOffset(double dice)
+        => Zugabe(HourRecoveryLow, HourRecoveryHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+
+    /// <summary>
+    /// F-M835: Wird dieses Fenster ausgesessen? Nur das Minutenfenster. Ein Stunden- oder Tagesfenster
+    /// wartet niemand ab — die Quelle pausiert für den Rest des Laufs, und der nächste Anker holt sie
+    /// wieder (Betreiberansage 30.11.2026).
+    /// </summary>
+    /// <param name="windowSeconds">Das Fenster aus <c>x-ratelimit-window</c>, in Sekunden.</param>
+    /// <returns>Wahr, wenn gewartet wird — also nur bei einem Minutenfenster.</returns>
+    public static bool WirdAusgesessen(int windowSeconds)
+        => windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds;
 
     /// <summary>
     /// Die Wartezeit zu einem Ereignis: bis zum Reset (oder bis zur UTC-Mitternacht, wenn die Antwort

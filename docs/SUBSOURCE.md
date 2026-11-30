@@ -277,3 +277,20 @@ whatever it does not name is appended in seat order.
 The card's key field carries the same sentence as the SubDL card, with this site's address:
 `Free API key after registration at subsource.net.` — and the link next to it leads to
 `https://subsource.net`, because that is where the page lives.
+
+## When the counters speak (F-M835)
+
+Every answer names all three buckets — `x-ratelimit-remaining` for the minute, `-remaining-hour` and
+`-remaining-day` for the two big ones (measured 30.11.2026: 60 · 1798/1800 · 6730/7200). The source
+therefore keeps a **readable** allowance (`CanQuota = true`) and the run asks for it before calling.
+
+A spent **hour** bucket pauses the source for the rest of the run and puts **one recovery fire** at the
+answer's deadline plus **2 to 5 minutes** of dice. A spent **day** bucket pauses it as well, and its fire
+belongs to the day reset — with the rule that the latest deadline of all sources wins, jitter included
+(F-M822). Only the **minute** window is sat out, and its jitter is **2 to 5 seconds** (the 0,1–0,25 s from
+F-M830 is retired with that).
+
+## Where it sits
+
+The source leads the default order: `subsource, subdl, tvsubtitles, moviesubtitles, opensubtitles`
+(F-M836). The catalogue overview in `manifest.json` and the README name it as well (F-M837).

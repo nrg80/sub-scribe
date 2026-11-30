@@ -145,7 +145,7 @@ public sealed class OsEngine : ISourceEngine
     {
         Key = SourceKey,
         DisplayName = "OpenSubtitles.com",
-        TabName = "os",
+        TabName = "opensubtitles",   // Betreiberansage 30.11.2026: im Reiter ausgeschrieben
         ShortName = "os",
 
         // DIE ABGABE IST EIN BETA-WAGNIS, und zwar ausdrücklich: die offizielle Dokumentation der

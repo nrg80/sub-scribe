@@ -54,7 +54,9 @@ without access data, or with both directions closed, never looks like a running 
 marks the state, not red (F-M228).
 
 The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the
-source's short name as its label with the full name in its tooltip and the card head (F-M746). Exactly one card is visible, the first tab open when the page
+source's short name as its label with the full name in its tooltip and the card head (F-M746); the fourth
+source's tab is written out as `opensubtitles` and the fifth keeps `subsource` while its card, light and status tile
+say `subsource.net` (F-M834). Exactly one card is visible, the first tab open when the page
 is drawn, and the strip carries the source name and a dot once the source is configured, so one glance says which sources run. Switching
 hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The
 endpoint order stands under the `Endpoints` heading, above the strip (F-M698, F-M703). The values live in one file per source beside the

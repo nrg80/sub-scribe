@@ -1220,10 +1220,18 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T472:** Wer nicht antwortet, ist kein Urteil (F-M829), in `endpoints`. **4 Prüfungen**: die Quellenlage des Stempels steht als späte Spalte `LastSearchSources` an `file` — im Modell, in der DDL und im additiven Nachzug für Altdateien. `IsDue` vergleicht sie mit der Lage von heute und macht das Item bei Abweichung fällig; `MarkSearched` schreibt sie. Eine Quelle ohne Antwort fällt über `MerkeQuelleTot` für den Rest des Laufs aus der Kette — im Suchweg wie im Kontingent-Fall des Abholwegs, der dafür den Quellenschlüssel übergibt. Gestempelt wird, für Takt wie Leer-Merker, nur bei Antwort von jeder geplanten Quelle; eine übersprungene Quelle zählt als Nicht-Antwort.
 
-**T473:** Die drei Fenster der Sonderlocke subsource.net (F-M830), in `sources`. **6 Prüfungen** mit echten Aufrufen von `SubsourceBackoff`: Minutenfenster +0,1–0,25 s; Stundenfenster +30–90 s; Tagesfenster +30–300 min; ein unbekanntes Fenster gilt als Tagesfenster; das Fenster kommt aus `x-ratelimit-window` (fehlt es, gilt der Tag); die Sonderlocke steht in ihrer eigenen Datei bei der fünften Quelle.
+**T473:** Die Fenster der Sonderlocke subsource.net (F-M830, F-M835), in `sources`. **4 Prüfungen** mit echten Aufrufen von `SubsourceBackoff`: Minutenfenster +0,1–0,25 s; Stundenfenster +30–90 s; Tagesfenster +30–300 min; ein unbekanntes Fenster gilt als Tagesfenster; das Fenster kommt aus `x-ratelimit-window` (fehlt es, gilt der Tag); die Sonderlocke steht in ihrer eigenen Datei bei der fünften Quelle.
 
 **T474:** Die zwei Packs-Schalter der fünften Quelle (F-M831), in `sources`. **5 Prüfungen** an der eigenen Datei und an einer Suche gegen die Seite im Kleinen: `Packs` ist ein Badge mit Vorgabe an, `Prefer season pack` steht als Zeile darunter und ist nur sichtbar, wenn `Packs` an ist; die Vorliebe gilt nur, wenn BEIDE Schalter an sind; mit Vorliebe liefert die Suche den Behälter (`p:…`) UND die Einzelfolge (`s:…`); ohne Vorliebe bleibt der Behälter draußen und nur die Einzelfolge kommt an — bei derselben Seitensuche, denn abgeschaltet wird am Angebot, nicht am Netz.
 
 **T475:** Wie ein gespeicherter Fund zählt (F-M832), in `seasonpack`. **3 Prüfungen**: ein Behälter ist einer, wenn die Engine es sagt (`FullSeason`) ODER die Quelle zwei Mitglieder nennt — der gemessene subsource-Behälter meldet `files: null` und ist trotzdem einer; die Signifikanz wird VOR dem Behälter-Zweig geprüft, damit jeder gespeicherte Fund in genau einem Topf landet; und der Pack-Zähler bekommt die Signifikanz nicht mehr durchgereicht.
 
 **T476:** Sitz und Hilfetext der fünften Quelle (F-M833), in `sources`. **2 Prüfungen**: die Sitzreihe führt `subsource` an dritter Stelle — hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles; und der Hilfetext des Schlüsselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, mit dem Link auf die Seite selbst.
+
+**T477:** Die Beschriftungen der fünften Quelle (F-M834), in `sources`. **3 Prüfungen**: der Reiter der vierten Quelle ist ausgeschrieben (`opensubtitles`), der Reiter der fünften bleibt kurz (`subsource`, ohne `.net`), und die Karte der fünften trägt den vollen Namen `subsource.net`.
+
+**T478:** Die neu gefasste Sonderlocke der fünften Quelle (F-M835), in `sources`. **4 Prüfungen**: nur das Minutenfenster wird ausgesessen, Stunde und Tag nicht; die Quelle führt ein lesbares Kontingent (`CanQuota`); der Client liest beide großen Töpfe (`x-ratelimit-remaining-hour/-day`) in einem eigenen Aufruf.
+
+**T479:** Die Standardreihenfolge der Quellen (F-M836), in `sources`. **1 Prüfung**: die Sitzreihe lautet `subsource, subdl, tvsubtitles, moviesubtitles, os`.
+
+**T480:** Katalog und Anleitung nennen die fünfte Quelle (F-M837), in `sources`. **2 Prüfungen**: `manifest.json` nennt `subsource.net`, und die `README.md` führt den Schlüssel als eigenen Schritt mit dem Hilfetext der Karte.

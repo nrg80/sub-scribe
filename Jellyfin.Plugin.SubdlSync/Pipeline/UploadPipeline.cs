@@ -4322,6 +4322,8 @@ public sealed class UploadPipeline : IPackFiller
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+            // F-M835: Stunde aufgebraucht — die Quelle pausiert, es wird kein Feuer gestellt.
+            Sources.SourceQuotaState.Paused => QuotaRead.Paused,
             _ => QuotaRead.Unreadable,
         };
         if (read == QuotaRead.Available)

@@ -1150,8 +1150,27 @@ public sealed class DownloadPipeline : IDisposable
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+            // F-M835: Stunde aufgebraucht — die Quelle pausiert, es wird kein Feuer gestellt.
+            Sources.SourceQuotaState.Paused => QuotaRead.Paused,
             _ => QuotaRead.Unreadable,
         };
+        if (read == QuotaRead.Paused)
+        {
+            // F-M835: Stunden-Budget leer — Quelle raus für diesen Lauf, ein Feuer auf der Frist der
+            // Antwort (Reset plus 2 bis 5 Minuten). Der späteste aller Termine setzt sich durch (F-M822).
+            if (!string.IsNullOrEmpty(quelle))
+            {
+                MerkeQuelleTot(quelle);
+            }
+
+            DateTime stundenFeuer = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, stundenFeuer);
+            _logger.LogWarning(
+                "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (F-M835).",
+                quelle ?? "source", stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            return false;
+        }
+
         if (read == QuotaRead.Available)
         {
             _api.ResetRateLimitFlag();
@@ -1887,10 +1906,32 @@ public sealed class DownloadPipeline : IDisposable
                     {
                         Sources.SourceQuotaState.Available => QuotaRead.Available,
                         Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+                        // F-M835: Stunde aufgebraucht — die Quelle pausiert, kein Feuer.
+                        Sources.SourceQuotaState.Paused => QuotaRead.Paused,
                         _ => QuotaRead.Unreadable,
                     };
                     bool searchExhausted = read == QuotaRead.Spent;
                     bool searchUnreadable = read == QuotaRead.Unreadable;
+
+                    // F-M835 (Betreiberansage 30.11.2026: „Bei Stundenlimit ss für den aktuellen lauf
+                    // pausieren/rausnehmen"): nur das STUNDEN-Budget ist leer — die Quelle fällt für
+                    // diesen Lauf aus der Kette, und es wird KEIN Feuer gestellt. In einer Stunde ist
+                    // sie von selbst wieder da; ein Feuer gehört allein dem TAGES-Budget.
+                    if (read == QuotaRead.Paused)
+                    {
+                        // F-M835 (Betreiberansage 30.11.2026: „bei Stundenlimit auch Recovery fire nur halt
+                        // mit plus 2 min bis plus 5 min jitter"): die Quelle pausiert für diesen Lauf, und
+                        // das Feuer steht auf der Frist der Antwort — Reset plus 2 bis 5 Minuten. Es gilt
+                        // dieselbe Sammelregel wie beim Tag: der späteste aller Termine setzt sich durch.
+                        summary.QuotaStopped++;
+                        MerkeQuelleTot(MainSearchKey);
+                        DateTime stundenFeuer = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, stundenFeuer);
+                        _logger.LogWarning(
+                            "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (F-M835).",
+                            MainSearchKey, stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                        return false;
+                    }
                     var stop = QuotaStopDecision.Decide(
                         _config.DownloadContinueAfterLimit,
                         IsArrivalRun,

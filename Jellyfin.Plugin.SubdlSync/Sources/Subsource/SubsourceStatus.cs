@@ -43,7 +43,7 @@ public sealed class SubsourceStatus : ISourceStatus
     private const string LightKey = SubsourceEngine.SourceKey;
 
     /// <summary>Die Beschriftung der Kachel.</summary>
-    private const string LightLabel = "SubSource API";
+    private const string LightLabel = "subsource.net API";
 
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
@@ -119,15 +119,70 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
-
-        // Die Schnittstelle nennt KEIN Abruf-Kontingent — es gibt keinen Endpunkt, der es auskunftet
-        // (gemessen 30.11.2026). „Keine Zahl" ist eine Auskunft, keine Null (F-M733); der Lauf
-        // entscheidet damit auf dem Weg von F-M829, wenn eine 429 kommt.
+        // F-M835 (Betreiberansage 30.11.2026): die Quelle nennt ihre Töpfe sehr wohl — in jeder Antwort
+        // stehen x-ratelimit-remaining-hour und -day (gemessen: 1798/1800 und 6730/7200). Stunde oder Tag
+        // auf 0 heißt: die Quelle pausiert für den Rest des Laufs, statt zu warten. Das Minutenfenster
+        // zählt hier NICHT als erschöpft — es wird ausgesessen (plus 2 bis 5 Sekunden Jitter).
+        // Die Zähler gelten global für alle Endpunkte (Betreiberregel), also ist die Richtung egal.
         _ = forDownload;
+        string schluessel = _settings.Secret(SubsourceEngine.FieldApiKey);
+        if (schluessel.Length == 0)
+        {
+            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key stored");
+        }
+
+        SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
+
+        if (topf.Status is < 200 or >= 300)
+        {
+            // Ohne lesbare Antwort keine Zahl — das ist eine Auskunft, keine Null (F-M733).
+            return new SourceQuotaAnswer(
+                SourceQuotaState.Unreadable,
+                Reason: "counters not readable (HTTP " + topf.Status.ToString(CultureInfo.InvariantCulture) + ")");
+        }
+
+        if (topf.HourRemaining is null && topf.DayRemaining is null)
+        {
+            return new SourceQuotaAnswer(
+                SourceQuotaState.Unreadable,
+                Reason: "subsource.net named no hour or day counter in this answer");
+        }
+
+        DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
+
+        if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
+        {
+            // F-M835 (Betreiberansage 30.11.2026): „bei Stundenlimit auch Recovery fire nur halt mit plus
+            // 2 min bis plus 6 min jitter". Die Frist dieser Antwort ist der FEUER-Termin: Reset plus die
+            // gewürfelte Zugabe von 2 bis 6 Minuten. Die Quelle pausiert bis dahin für diesen Lauf.
+            DateTimeOffset feuer = (fristOffset ?? DateTimeOffset.UtcNow.AddHours(1))
+                                   + SubsourceBackoff.HourRecoveryOffset(SubsourceBackoff.Dice());
+            return new SourceQuotaAnswer(
+                SourceQuotaState.Paused,
+                Remaining: 0,
+                Limit: topf.HourRemaining ?? 0,
+                ResetAtUtc: feuer,
+                Reason: "hour budget spent (0 left) — fire after the hour window plus 2..5 min");
+        }
+
+        if (topf.HourRemaining is 0 || topf.DayRemaining is 0)
+        {
+            return new SourceQuotaAnswer(
+                SourceQuotaState.Spent,
+                Remaining: topf.DayRemaining ?? 0,
+                Limit: topf.HourRemaining ?? 0,
+                ResetAtUtc: fristOffset,
+                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " or day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " spent");
+        }
+
         return new SourceQuotaAnswer(
-            SourceQuotaState.Unreadable,
-            Reason: "subsource.net names no download counter on this route");
+            SourceQuotaState.Available,
+            Remaining: topf.DayRemaining ?? 0,
+            Limit: topf.HourRemaining ?? 0,
+            ResetAtUtc: fristOffset,
+            Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                    + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left");
     }
 
     /// <summary>

@@ -190,7 +190,7 @@ internal static class Program
             "F-M682 (c): die Registry gibt die fünf Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "subsource", "moviesubtitles", "os" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -479,6 +479,12 @@ internal static class Program
             // nur den Download (F-M508).
             var erwarteteFelder = new[]
             {
+                // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1."): die fuenfte Quelle fuehrt die Reihe —
+                // ihre Felder stehen deshalb zuerst. NUR der Download: einen Upload-Weg gibt es nicht,
+                // also auch kein Abgabe-Badge; der Schluessel ist Pflicht, und seit F-M831 stehen die
+                // zwei Packs-Schalter danach — wie bei SubDL.
+                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
+                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
                 "subdl uploadEnabled = false", "subdl downloadEnabled = true",
                 "subdl packsEnabled = true", "subdl reportEnabled = true",
                 "subdl apiKey = [leer]", "subdl account = [leer]", "subdl password = [leer]",
@@ -489,12 +495,6 @@ internal static class Program
                 "tvsubtitles uploadEnabled = false", "tvsubtitles downloadEnabled = true",
                 "tvsubtitles packsEnabled = true", "tvsubtitles reportEnabled = true",
                 "tvsubtitles preferSeasonZip = true",
-                // F-M833: die fuenfte Quelle steht auf dem dritten Sitz — ihre Felder folgen deshalb hier,
-                // hinter tvsubtitles und vor moviesubtitles. NUR der Download: einen Upload-Weg gibt es
-                // nicht, also auch kein Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld
-                // daneben, und seit F-M831 stehen die zwei Packs-Schalter danach — wie bei SubDL.
-                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
-                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
                 // F-M712: moviesubtitles.org fuehrt jetzt auch einen Upload-Schalter — Vorgabe AUS.
                 "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
                 // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
@@ -942,8 +942,8 @@ internal static class Program
             // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
             // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
-            Check(sitzReihe.SequenceEqual(new[] { "subdl", "tvsubtitles", "subsource", "moviesubtitles", "os" }),
-                "F-M833: die Sitzreihe fuehrt die fuenfte Quelle an dritter Stelle — hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
+                "F-M836: die Standardreihenfolge ist subsource, subdl, tvst, mst, os — die fuenfte Quelle fuehrt (Karten, Register und der Rueckfall der Abfrage lesen sie)",
                 "Reihe: " + string.Join(",", sitzReihe));
             // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
             // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
@@ -952,6 +952,18 @@ internal static class Program
             Check(gebauteReihe.SequenceEqual(sitzReihe),
                 "F-M833: die gebaute Registry traegt dieselbe Folge wie die Sitzreihe — Karten und Abfrage sehen subsource auf Platz 3",
                 "Registry: " + string.Join(",", gebauteReihe));
+            // F-M834 (Betreiberansage 30.11.2026): „Subsource bitte als subsource.net durchgängig in der
+            // GUI" und „Os im reiter bitte zu opensubtitles ausschreiben", danach „im reiter das .net
+            // weglassen". Der Reiter trägt die kurze Beschriftung, die Karte den vollen Namen.
+            Check(OsEngine.Seat.Tab == "opensubtitles",
+                "F-M834: der Reiter der vierten Quelle ist ausgeschrieben — opensubtitles statt os",
+                OsEngine.Seat.Tab);
+            Check(SubsourceEngine.Seat.Tab == "subsource",
+                "F-M834: der Reiter der fuenften Quelle bleibt kurz — subsource, ohne .net",
+                SubsourceEngine.Seat.Tab);
+            Check(SubsourceEngine.Seat.DisplayName == "subsource.net",
+                "F-M834: die Karte der fuenften Quelle traegt den vollen Namen subsource.net",
+                SubsourceEngine.Seat.DisplayName);
             var subsourceKey = SubsourceEngine.Declared.First(f => f.Key == SubsourceEngine.FieldApiKey);
             Check(subsourceKey.Help == "Free API key after registration at subsource.net."
                   && subsourceKey.HelpUrl == "https://subsource.net"
@@ -2246,20 +2258,50 @@ internal static class Program
         var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
         TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
 
-        Check(Z(60, 0.0) == TimeSpan.FromMilliseconds(100) && Z(60, 0.999999) >= TimeSpan.FromMilliseconds(249),
-            "F-M830: Minutenfenster — Zugabe 0,1 bis 0,25 s");
-        Check(Z(3600, 0.0) == TimeSpan.FromSeconds(30) && Z(3600, 0.999999) >= TimeSpan.FromSeconds(89),
-            "F-M830: Stundenfenster — Zugabe 30 bis 90 s");
-        Check(Z(86400, 0.0) == TimeSpan.FromMinutes(30) && Z(86400, 0.999999) >= TimeSpan.FromMinutes(299),
-            "F-M830: Tagesfenster — Zugabe 30 bis 300 min");
-        Check(Z(0, 0.0) == TimeSpan.FromMinutes(30) && Z(12345, 0.0) == TimeSpan.FromMinutes(30),
-            "F-M830: ein unbekanntes Fenster gilt als Tagesfenster (der laengste Fall), nicht als Minutenfenster");
+        // F-M835 (Betreiberansage 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
+        // dann" — die Zugabe der Minute ist von 0,1-0,25 s auf 2-5 s gewachsen; Stunden- und Tagesfenster
+        // werden NICHT mehr ausgesessen (die Quelle pausiert fuer den Rest des Laufs).
+        Check(Z(60, 0.0) == TimeSpan.FromSeconds(2) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4) && Z(60, 0.999999) < TimeSpan.FromSeconds(5),
+            "F-M835: Minutenfenster — Zugabe 2 bis 5 s",
+            Z(60, 0.0).TotalSeconds + " .. " + Z(60, 0.999999).TotalSeconds);
+        Check(Z(3600, 0.0) == TimeSpan.Zero && Z(3600, 0.999999) == TimeSpan.Zero
+              && Z(86400, 0.0) == TimeSpan.Zero && Z(0, 0.0) == TimeSpan.Zero && Z(12345, 0.0) == TimeSpan.Zero,
+            "F-M835: Stunden- und Tagesfenster tragen keine Zugabe mehr — sie werden nicht ausgesessen");
         Check((int)windowOf.Invoke(null, new object?[] { null })! == 86400
               && (int)windowOf.Invoke(null, new object?[] { "60" })! == 60
               && (int)windowOf.Invoke(null, new object?[] { "unsinn" })! == 86400,
             "F-M830: das Fenster kommt aus x-ratelimit-window; fehlt es, gilt der Tag");
         Check(System.IO.File.Exists(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs")),
             "F-M830: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
+
+        // F-M837 (Betreiberansage 30.11.2026: „Subsource noch im manifest und in readme.md verankern").
+        string manifestText = File.ReadAllText(Path.Combine(root, "manifest.json"));
+        Check(manifestText.Contains("subsource.net", StringComparison.Ordinal),
+            "F-M837: der Katalog-Ueberblick in manifest.json nennt die fuenfte Quelle");
+        string readmeText = File.ReadAllText(Path.Combine(root, "README.md"));
+        Check(readmeText.Contains("subsource.net key", StringComparison.Ordinal)
+              && readmeText.Contains("Free API key after registration at subsource.net.", StringComparison.Ordinal),
+            "F-M837: die README fuehrt den Schluessel der fuenften Quelle als eigenen Schritt");
+
+        var wirdAusgesessen = b.GetMethod("WirdAusgesessen", new[] { typeof(int) })!;
+        bool A(int fenster) => (bool)wirdAusgesessen.Invoke(null, new object[] { fenster })!;
+        Check(A(60) && !A(3600) && !A(86400),
+            "F-M835: nur das Minutenfenster wird ausgesessen — Stunde und Tag pausieren die Quelle");
+
+        Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine.Seat.CanQuota,
+            "F-M835: die fuenfte Quelle fuehrt ein lesbares Kontingent (CanQuota) — der Lauf fragt sie vor dem Aufruf");
+
+        var clientTyp = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceClient);
+        var stundenZugabe = b.GetMethod("HourRecoveryOffset", new[] { typeof(double) })!;
+        TimeSpan H(double w) => (TimeSpan)stundenZugabe.Invoke(null, new object[] { w })!;
+        Check(H(0.0) == TimeSpan.FromMinutes(2) && H(0.999999) >= TimeSpan.FromMinutes(4) && H(0.999999) < TimeSpan.FromMinutes(5),
+            "F-M835: das Feuer nach einem erschoepften STUNDEN-Budget traegt 2 bis 5 Minuten Zugabe",
+            H(0.0).TotalMinutes + " .. " + H(0.999999).TotalMinutes);
+
+        bool hatTopf = clientTyp.GetNestedType("SubsourceQuota") is not null
+                       && clientTyp.GetMethod("CountersAsync") is not null;
+        Check(hatTopf,
+            "F-M835: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
 
         // -----------------------------------------------------------------------------------------
         // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
@@ -3945,12 +3987,14 @@ internal static class Program
             var quotaContext = new SourceEngineContext(
                 new HttpClient(fänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var quotaRegistry = SourceRegistry.Build(quotaContext, new PluginConfiguration());
-            var antwort = quotaRegistry.QuotaAsync(forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
+            // F-M835: seit die fuenfte Quelle ebenfalls ein lesbares Kontingent fuehrt, ist „die erste mit
+            // CanQuota" nicht mehr eindeutig — hier wird ausdruecklich SubDL gefragt (sein /me).
+            var antwort = quotaRegistry.QuotaAsync(SubdlEngine.SourceKey, forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
             Check(antwort.State == SourceQuotaState.Unreadable
                   && fänger.Urls.Count > 0
                   && fänger.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
                   && fänger.Urls.All(u => u.Contains("api_key=" + PruefKey, StringComparison.Ordinal)),
-                "F-M733 (5): allein die Quelle mit CanQuota wird gefragt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
+                "F-M733 (5)/F-M835: gefragt wird die Quelle, die das Kontingent fuehrt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
                 antwort.State + ", " + fänger.Urls.Count + " Anfrage(n)");
 
             // (6) Eine Quelle ohne Konto fuehrt kein Kontingent — sie sagt das, statt zu antworten.

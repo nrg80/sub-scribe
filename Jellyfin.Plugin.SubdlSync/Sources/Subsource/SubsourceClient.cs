@@ -281,6 +281,19 @@ public sealed class SubsourceClient
     }
 
     /// <summary>
+    /// F-M835: die drei Töpfe, wie die Quelle sie in ihren Kopfzeilen nennt — mit dem billigsten Aufruf
+    /// gelesen (<c>/subtitles/recent?limit=1</c>, derselbe Weg wie die Ampel). Damit weiß der Lauf VOR
+    /// dem nächsten Aufruf, ob die Quelle pausieren muss; gewartet wird nur auf das Minutenfenster.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Status und die gelesenen Töpfe.</returns>
+    public async Task<SubsourceQuota> CountersAsync(CancellationToken ct)
+    {
+        Raw antwort = await SendAsync("/subtitles/recent?limit=1", ct).ConfigureAwait(false);
+        return new SubsourceQuota(antwort.Status, antwort.WindowSeconds, antwort.ResetUtc, antwort.HourRemaining, antwort.DayRemaining);
+    }
+
+    /// <summary>
     /// Der EINE Weg nach draußen: Kopfzeilen setzen, senden, die Fenster-Grenze aus den Kopfzeilen
     /// lesen und — bei einer 429, die KEIN aufgebrauchtes Tages-Kontingent ist — einmal aussitzen und
     /// wiederholen (F-M830).
@@ -294,10 +307,13 @@ public sealed class SubsourceClient
 
         for (int versuch = 0; versuch < WaitedRetries; versuch++)
         {
-            // Ein erschöpftes ABRUF-Kontingent ist keine Fenster-Grenze: es wird nicht ausgesessen,
-            // sondern gemeldet — der Lauf nimmt die Quelle dann für den Rest des Laufs aus der Kette
-            // (F-M829).
-            if (antwort.Status != 429 || TageskontingentErschoepft(antwort.Body))
+            // F-M835 (Betreiberansage 30.11.2026: „Im Tages oder stundenlimit geht subsource dann für
+            // den lauf in pause. Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter dann"): nur
+            // das MINUTENFENSTER wird ausgesessen. Steht der Stunden- oder der Tages-Topf auf 0, gibt die
+            // Quelle auf — kein Warten, kein Wiederholen; der Lauf nimmt sie für den Rest aus der Kette
+            // (F-M829), und der nächste Anker holt sie wieder.
+            if (antwort.Status != 429 || TageskontingentErschoepft(antwort.Body)
+                || AntwortStehtAufNull(antwort) || !SubsourceBackoff.WirdAusgesessen(antwort.WindowSeconds))
             {
                 break;
             }
@@ -342,6 +358,8 @@ public sealed class SubsourceClient
                 ? body.Length.ToString(CultureInfo.InvariantCulture) + " bytes"
                 : null));
 
+        // F-M835: die Quelle nennt alle drei Töpfe in derselben Antwort — Stunde und Tag werden
+        // mitgelesen, damit der Lauf VOR dem nächsten Aufruf weiß, ob die Quelle pausieren muss.
         return new Raw(
             LastStatus,
             body,
@@ -350,7 +368,9 @@ public sealed class SubsourceClient
             ReasonOf(body),
             string.IsNullOrWhiteSpace(Header(response, "content-disposition"))
                 ? null
-                : FileNameOf(Header(response, "content-disposition")));
+                : FileNameOf(Header(response, "content-disposition")),
+            Zahl(Header(response, "x-ratelimit-remaining-hour")),
+            Zahl(Header(response, "x-ratelimit-remaining-day")));
     }
 
     /// <summary>
@@ -438,6 +458,23 @@ public sealed class SubsourceClient
     /// </summary>
     /// <param name="wert">Der Wert der Kopfzeile, oder null.</param>
     /// <returns>Die Frist in UTC, oder null.</returns>
+    /// <summary>
+    /// F-M835: Steht der Stunden- oder der Tages-Topf dieser Antwort auf 0? Dann ist die Quelle für den
+    /// Rest des Laufs in Pause — gewartet wird darauf nicht.
+    /// </summary>
+    /// <param name="antwort">Die Antwort samt gelesener Kopfzeilen.</param>
+    /// <returns>Wahr, wenn Stunde oder Tag erschöpft sind.</returns>
+    private static bool AntwortStehtAufNull(Raw antwort)
+        => antwort.HourRemaining is 0 || antwort.DayRemaining is 0;
+
+    /// <summary>
+    /// Liest eine ganze Zahl aus einer Kopfzeile; alles Unlesbare ist <c>null</c> (keine Zahl).
+    /// </summary>
+    /// <param name="wert">Der Wert der Kopfzeile, oder null.</param>
+    /// <returns>Die Zahl, oder null.</returns>
+    private static int? Zahl(string? wert)
+        => int.TryParse(wert, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl) ? zahl : null;
+
     private static DateTime? ResetOf(string? wert)
         => DateTime.TryParse(
             wert,
@@ -542,8 +579,21 @@ public sealed class SubsourceClient
     /// <param name="ResetUtc">Die Frist aus <c>x-ratelimit-reset</c>.</param>
     /// <param name="Reason">Der Klartext der Quelle.</param>
     /// <param name="FileName">Der Name aus <c>content-disposition</c>.</param>
+    /// <summary>
+    /// F-M835: die zwei großen Töpfe einer Antwort, wie sie in den Kopfzeilen stehen
+    /// (<c>x-ratelimit-remaining-hour</c>, <c>-day</c>); <c>null</c> heißt: die Antwort nannte keine Zahl.
+    /// </summary>
+    /// <param name="Status">Der HTTP-Status des Aufrufs, mit dem sie gelesen wurden.</param>
+    /// <param name="WindowSeconds">Das Fenster der Antwort, in Sekunden.</param>
+    /// <param name="ResetUtc">Die Frist aus <c>x-ratelimit-reset</c>, wenn die Antwort eine nannte.</param>
+    /// <param name="HourRemaining">Der Rest im Stunden-Topf, oder null.</param>
+    /// <param name="DayRemaining">Der Rest im Tages-Topf, oder null.</param>
+    public sealed record SubsourceQuota(
+        int Status, int WindowSeconds, DateTime? ResetUtc, int? HourRemaining, int? DayRemaining);
+
     private sealed record Raw(
-        int Status, byte[] Body, int WindowSeconds, DateTime? ResetUtc, string? Reason, string? FileName);
+        int Status, byte[] Body, int WindowSeconds, DateTime? ResetUtc, string? Reason, string? FileName,
+        int? HourRemaining = null, int? DayRemaining = null);
 }
 
 /// <summary>

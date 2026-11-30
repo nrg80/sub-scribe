@@ -62,7 +62,9 @@ public sealed class SourceRegistry
         // Reihenfolge einsortieren."): subsource.net steht auf dem dritten Sitz, hinter SubDL und
         // tvsubtitles, vor moviesubtitles und opensubtitles. Die Zeile hier ist die Reihenfolge —
         // Karten, Register und der Rückfall der Abfrage lesen sie (F-M767/F-M768).
-        new[] { SubdlEngine.Seat, TvstEngine.Seat, SubsourceEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+        // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1. subdl ist no. 2. Tvst ist no. 3. Mst ist no.4.
+        // os ist no. 5"): die Standardreihenfolge ist neu gesetzt — die fuenfte Quelle fuehrt.
+        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
 
     /// <summary>F-M768: der Sitz einer Quelle, oder null für einen Namen, diesen Build nicht kennt.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>
@@ -239,9 +241,9 @@ public sealed class SourceRegistry
             // dem dritten Platz. Diese Liste ist die zweite Trägerin derselben Aussage: die SITZE sagen,
             // was eine Quelle ist, hier steht, in welcher Folge die Engines gebaut werden. Der Prüflauf
             // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
+            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
         };
