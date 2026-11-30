@@ -1759,9 +1759,9 @@ internal static class Program
         Console.WriteLine("(w) Erschoepftes Kontingent ist ein Skip, subsource-Packs liegen in der Ablage");
 
         string abruf844 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
-        Check(abruf844.Contains("public int SkippedByQuota", StringComparison.Ordinal)
-              && abruf844.Contains("summary.SkippedByQuota++", StringComparison.Ordinal),
-            "F-M844: der Lauf fuehrt fuer erschoepftes Kontingent einen eigenen Zaehler");
+        Check(!abruf844.Contains("SkippedByQuota", StringComparison.Ordinal)
+              && abruf844.Contains("summary.SkippedItems++;", StringComparison.Ordinal),
+            "F-M844: der Skip zaehlt in den vorhandenen Skip-Topf, ohne eigenen Zaehler");
         Check(abruf844.Contains("download skip {Release}", StringComparison.Ordinal),
             "F-M844: die Zeile heisst \"download skip\", nicht \"download reject\"");
         int skipBlock = abruf844.IndexOf("if (dl.Skipped)", StringComparison.Ordinal);

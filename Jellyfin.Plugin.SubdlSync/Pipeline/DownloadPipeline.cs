@@ -130,12 +130,6 @@ public class DownloadRunSummary
     /// </summary>
     public int SkippedNoCandidates { get; set; }
 
-    /// <summary>
-    /// F-M844: Kandidaten, die nicht geholt wurden, weil die QUELLE nicht durfte (Kontingent aufgebraucht,
-    /// Quelle für den Lauf pausiert). Getrennt von den Rejects: dort wurde geholt und verworfen, hier
-    /// wurde gar nicht erst gefragt.
-    /// </summary>
-    public int SkippedByQuota { get; set; }
 
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
@@ -994,7 +988,7 @@ public sealed class DownloadPipeline : IDisposable
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (F-M598)", laufTakt.ElapsedMilliseconds, items.Count);
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open, {QuotaSkip} quota) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
             summary.FittedToAudio,
             (summary.FitMsTotal / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
@@ -1010,7 +1004,6 @@ public sealed class DownloadPipeline : IDisposable
             summary.SkippedByFilter,
             summary.SkippedNoId,
             summary.SkippedNothingMissing,
-            summary.SkippedByQuota,
             summary.OpenFilesSeen,
             summary.Failed,
             idx,
@@ -3272,7 +3265,9 @@ public sealed class DownloadPipeline : IDisposable
                     // Getrennt gezaehlt, mit eigener Zeile, und ohne die Berichtswege der Rejects.
                     if (dl.Skipped)
                     {
-                        summary.SkippedByQuota++;
+                        // F-M844 (Betreiber-Korrektur 30.11.2026: „Kein eigener Zähler"): der Skip zaehlt
+                        // in den vorhandenen Skip-Topf, nicht in einen eigenen.
+                        summary.SkippedItems++;
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe-D] {File} [{Lang}] — download skip {Release}: {Reason} (F-M844)",
                             Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.Route);
