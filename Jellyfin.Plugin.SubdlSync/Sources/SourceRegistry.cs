@@ -235,11 +235,15 @@ public sealed class SourceRegistry
         // Konfiguration.
         var gehoert = new ISourceEngine[]
         {
+            // F-M833: die Reihenfolge, in der gefragt wird, ist die Sitzreihe — subsource.net steht auf
+            // dem dritten Platz. Diese Liste ist die zweite Trägerin derselben Aussage: die SITZE sagen,
+            // was eine Quelle ist, hier steht, in welcher Folge die Engines gebaut werden. Der Prüflauf
+            // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
             Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
         };
 
         // F-M729: die Konto-Pflege steht neben den vier Auftraegen. Heute kann sie nur SubDL —

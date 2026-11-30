@@ -190,7 +190,7 @@ internal static class Program
             "F-M682 (c): die Registry gibt die fünf Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "subsource", "moviesubtitles", "os" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -489,6 +489,12 @@ internal static class Program
                 "tvsubtitles uploadEnabled = false", "tvsubtitles downloadEnabled = true",
                 "tvsubtitles packsEnabled = true", "tvsubtitles reportEnabled = true",
                 "tvsubtitles preferSeasonZip = true",
+                // F-M833: die fuenfte Quelle steht auf dem dritten Sitz — ihre Felder folgen deshalb hier,
+                // hinter tvsubtitles und vor moviesubtitles. NUR der Download: einen Upload-Weg gibt es
+                // nicht, also auch kein Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld
+                // daneben, und seit F-M831 stehen die zwei Packs-Schalter danach — wie bei SubDL.
+                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
+                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
                 // F-M712: moviesubtitles.org fuehrt jetzt auch einen Upload-Schalter — Vorgabe AUS.
                 "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
                 // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
@@ -499,11 +505,6 @@ internal static class Program
                 // Die dokumentierte Suche-Einstellung ai_translated als Schalter dieser Quelle — AUS,
                 // wie die Plugin-Einstellung fuer SubDL.
                 "os allowAiTranslatedSubs = false",
-                // Die fuenfte Quelle: NUR der Download. Einen Upload-Weg gibt es nicht, also auch kein
-                // Abgabe-Badge; der Schluessel ist Pflicht und steht als Geheimfeld daneben. Seit
-                // F-M831 stehen die zwei Packs-Schalter danach — dieselbe Reihenfolge wie bei SubDL.
-                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
-                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
@@ -944,6 +945,13 @@ internal static class Program
             Check(sitzReihe.SequenceEqual(new[] { "subdl", "tvsubtitles", "subsource", "moviesubtitles", "os" }),
                 "F-M833: die Sitzreihe fuehrt die fuenfte Quelle an dritter Stelle — hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles (Karten, Register und der Rueckfall der Abfrage lesen sie)",
                 "Reihe: " + string.Join(",", sitzReihe));
+            // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
+            // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
+            // Engine-Liste nicht: die Karten zeigten subsource weiter auf Platz 5.
+            var gebauteReihe = registry.Engines.Select(x => x.Capabilities.Key).ToList();
+            Check(gebauteReihe.SequenceEqual(sitzReihe),
+                "F-M833: die gebaute Registry traegt dieselbe Folge wie die Sitzreihe — Karten und Abfrage sehen subsource auf Platz 3",
+                "Registry: " + string.Join(",", gebauteReihe));
             var subsourceKey = SubsourceEngine.Declared.First(f => f.Key == SubsourceEngine.FieldApiKey);
             Check(subsourceKey.Help == "Free API key after registration at subsource.net."
                   && subsourceKey.HelpUrl == "https://subsource.net"
