@@ -1251,3 +1251,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T487:** Erschöpftes Kontingent ist ein Skip und subsource-Packs liegen in der Ablage (F-M844, F-M845), in `sources`. **6 Prüfungen**: Zählung im vorhandenen Skip-Topf ohne eigenen Zähler, eigene Zeile, kein Urteil und kein Reject im Skip-Zweig, Vertrag und Ergebnis kennen `QuotaSpent`/`Skipped`, die fünfte Quelle liest und schreibt die Ablage, abgelegt wird nur ein ZIP, und die Antwort nennt `ServedFromCache`.
 
 **T488:** Balken wirklich groß und keine Regel doppelt (F-M846), in `gui-structure`. **5 Prüfungen**: 14 px auf hellerer Bahn mit runder Kante, Zahl in tabular-nums ohne Transparenz, kein Selektor zweimal im Blatt, die Reset-Zeile ist eine Klasse, und die Zeile trägt ihre Luft.
+
+**T489:** Keine Suche ohne Abrufkontingent (F-M847), in `sources`. **4 Prüfungen**: die Kontingent-Frage steht vor der Suche der Zusatzquelle, gefragt wird das Abruf-Kontingent einmal je Lauf, eine erschöpfte Quelle fällt mit eigener Zeile aus der Kette, und es gibt keine quellenspezifische Ausnahme (die Sonderlocke liegt in der Auskunft der Quelle).

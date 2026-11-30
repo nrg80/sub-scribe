@@ -429,6 +429,14 @@ public sealed class DownloadPipeline : IDisposable
     private int _quellenOhneAntwortInDiesemItem;
 
     /// <summary>
+    /// F-M847: die Quellen, deren Abruf-Kontingent in DIESEM Lauf schon einmal gelesen wurde. Die Frage
+    /// kostet bei manchen Quellen einen Aufruf (opensubtitles.com fragt sein Konto), und sie je Item zu
+    /// stellen hiesse: 1.493-mal dasselbe. Einmal je Lauf genügt — wird ein Kontingent spaeter leer, faengt
+    /// der Abholweg es ab (QuotaSpent, F-M844) und nimmt die Quelle aus der Kette.
+    /// </summary>
+    private readonly HashSet<string> _abrufKontingentGelesen = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// F-M591: Artikel in Folge, bei denen KEINE Quelle geantwortet hat. Erst dann endet der Lauf —
     /// eine einzelne tote Seite ist ein Fehlschlag dieser Quelle, kein Abbruch.
     /// </summary>
@@ -632,6 +640,7 @@ public sealed class DownloadPipeline : IDisposable
     public async Task<DownloadRunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var summary = new DownloadRunSummary();
+        _abrufKontingentGelesen.Clear();   // F-M847: das Kontingent wird je Lauf einmal gelesen
         _gezaehlteArchive.Clear(); // F-M759: jede Archive-Kennung zaehlt einmal je Lauf
 
         // F-M598 (Operator-Anweisung 18.11.2026): auch der Download wird vermessen — Item-Liste,
@@ -2083,6 +2092,30 @@ public sealed class DownloadPipeline : IDisposable
             if (missing.Count == 0)
             {
                 continue;
+            }
+
+            // F-M847 (Betreiber-Korrektur 30.11.2026: „Hatten wir nicht gesagt dass bei download quota zu
+            // auch die entsprechende engine nicht mehr sucht mit sonderlocke für subsource?"): F-M829 gilt
+            // für JEDE Quelle, nicht nur für die Hauptsuche. Ist das ABRUF-Kontingent dieser Quelle
+            // aufgebraucht oder pausiert sie, wird sie gar nicht erst gesucht — ein Kandidat, den man
+            // nicht holen darf, ist keiner. Gemessen am 30.11.2026 auf prod: opensubtitles.com stand bei
+            // 20/20 Abrufen und wurde trotzdem 40-mal gefragt, 39 Aufträge, 12 Fehler, 0 Treffer.
+            // Die Sonderlocke der fünften Quelle liegt in ihrer EIGENEN Auskunft: sie führt kein
+            // Abruf-Kontingent, sondern Raten je Fenster, und ihre Antwort meldet Spent/Paused schon aus
+            // dem Tages-/Stundenfenster (F-M830, F-M835). Hier wird nichts quellenspezifisch geprüft.
+            if (_abrufKontingentGelesen.Add(key))
+            {
+                var abrufKontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+                if (abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+                {
+                    MerkeQuelleTot(key);
+                    summary.QuotaStopped++;
+                    _logger.LogWarning(
+                        "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
+                        Path.GetFileName(mediaPath), Api.Endpoints.Provenance.Name(quelle),
+                        abrufKontingent.Reason ?? abrufKontingent.State.ToString());
+                    continue;
+                }
             }
 
             foreach (string lang in missing)

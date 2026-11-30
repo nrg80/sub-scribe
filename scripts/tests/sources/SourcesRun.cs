@@ -1776,6 +1776,21 @@ internal static class Program
               && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
             "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
 
+        Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
+
+        int vorSuche = abruf844.IndexOf("F-M847", StringComparison.Ordinal);
+        int ersteSuche = abruf844.IndexOf("ForeignCandidatesAsync(", StringComparison.Ordinal);
+        Check(vorSuche > 0 && ersteSuche > vorSuche,
+            "F-M847: die Kontingent-Frage steht VOR der Suche der Zusatzquelle");
+        Check(abruf844.Contains("_sources.QuotaAsync(key, forDownload: true", StringComparison.Ordinal)
+              && abruf844.Contains("_abrufKontingentGelesen.Add(key)", StringComparison.Ordinal),
+            "F-M847: gefragt wird das ABRUF-Kontingent, einmal je Lauf");
+        Check(abruf844.Contains("source not asked this run (F-M847)", StringComparison.Ordinal)
+              && abruf844.Contains("MerkeQuelleTot(key);", StringComparison.Ordinal),
+            "F-M847: eine erschoepfte Quelle faellt mit eigener Zeile aus der Kette");
+        Check(!abruf844.Contains("Subsource", StringComparison.Ordinal) || !abruf844.Contains("abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
+            "F-M847: keine quellenspezifische Ausnahme — die Sonderlocke liegt in der Auskunft der Quelle");
+
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
               && ss845.Contains("_ablage.TryGet(ablageSchluessel", StringComparison.Ordinal)

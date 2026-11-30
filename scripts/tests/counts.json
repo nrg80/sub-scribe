@@ -1488,6 +1488,12 @@
       "checks": 5,
       "requirement": "F-M846",
       "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
+    },
+    "T489": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M847",
+      "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
     }
   }
 }
