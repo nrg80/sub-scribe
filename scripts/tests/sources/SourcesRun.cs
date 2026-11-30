@@ -1776,8 +1776,8 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("(u) Kontingent gilt je Quelle fuer alle Endpunkte (F-M813)");
 
-        Check(laufDatei.Contains("WaitOutDailyLimitAsync(string? quelle, CancellationToken ct)", StringComparison.Ordinal),
-            "F-M813: die Tagesgrenze im Abruf kennt die Quelle, die die 429 schickte");
+        Check(laufDatei.Contains("WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal),
+            "F-M813: die Tagesgrenze im Abruf kennt die Quelle, die die 429 schickte (und seit F-M821 zusaetzlich die Frist der Antwort)");
         Check(laufDatei.Contains("_sources.QuotaAsync(quelle, forDownload: true, ct)", StringComparison.Ordinal),
             "F-M813: sie fragt genau diese Quelle, nicht die Vorgabe der Registry");
         Check(laufDatei.Contains("WaitOutDailyLimitAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct)", StringComparison.Ordinal),
@@ -1935,8 +1935,8 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("(y) Recovery-Feuer aus dem Reset der Quelle (F-M817)");
 
-        Check(laufDatei.Contains("DateTime? quelleReset = kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
-            "F-M817: der Reset kommt zuerst aus der Selbstauskunft der gefragten Quelle");
+        Check(laufDatei.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+            "F-M817: der Reset kommt zuerst aus der Antwort, dann aus der Selbstauskunft der gefragten Quelle");
         Check(laufDatei.Contains("var reset = quelleReset ?? _api.RateLimitResetUtc;", StringComparison.Ordinal),
             "F-M817: erst die Quelle, dann die Kopfzeile von subdl.com");
         Check(laufDatei.Contains("var effectiveReset = reset.Value;", StringComparison.Ordinal),
@@ -1959,8 +1959,8 @@ internal static class Program
         // steht an der Ampel. Genau diese Trennung: Ampel = Zustand, Balken = Zahlen.
         Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
             "F-M811: die Ampel wiederholt die Zahlen des Balkens nicht");
-        Check(osStatus2.Contains("licht = licht with { Message = licht.Message + \" · \" + abgabe };", StringComparison.Ordinal),
-            "F-M816: die Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
+        Check(osStatus2.Contains("lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + \" · \" + abgabe };", StringComparison.Ordinal),
+            "F-M816: die API-Zeile der Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
         Check(!osStatus2.Contains("Note:", StringComparison.Ordinal),
             "F-M816: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
 
@@ -1978,9 +1978,8 @@ internal static class Program
             "F-M818: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
         Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
             "F-M818: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
-        Check(osStatus2.Contains("reachable \u00b7 no account", StringComparison.Ordinal)
-              || osStatus2.Contains("reachable · no account", StringComparison.Ordinal),
-            "F-M818: die Ampel sagt dann 'reachable · no account'");
+        Check(osStatus2.Contains("No key, 5 free downloads daily", StringComparison.Ordinal),
+            "F-M818/F-M820: ohne Konto sagt die Login-Zeile 'No key, 5 free downloads daily'");
         Check(osStatus2.Contains("no account: nothing to count", StringComparison.Ordinal),
             "F-M818: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'nothing to count'");
         Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
@@ -2007,10 +2006,59 @@ internal static class Program
             "F-M819: die alte Regel (leer = unveraendert) ist weg");
 
         // -----------------------------------------------------------------------------------------
+        // (ab) F-M820: „Und die ampel bitte wie subdl in opensubtitles.com API und Login" — zwei Zeilen,
+        //      Adresse und Anmeldung getrennt, wie bei subdl.com.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ab) Zwei Ampel-Zeilen fuer die vierte Quelle (F-M820)");
+
+        Check(osStatus2.Contains("private const string ApiLightKey = \"os\";", StringComparison.Ordinal)
+              && osStatus2.Contains("private const string LoginLightKey = \"osLogin\";", StringComparison.Ordinal),
+            "F-M820: zwei Lichter mit eigenen Schluesseln (os, osLogin)");
+        Check(osStatus2.Contains("\"OpenSubtitles.com API\"", StringComparison.Ordinal)
+              && osStatus2.Contains("\"OpenSubtitles.com Login\"", StringComparison.Ordinal),
+            "F-M820: die Zeilen heissen 'OpenSubtitles.com API' und 'OpenSubtitles.com Login'");
+        Check(osStatus2.Contains("await client.ReachAsync(ct)", StringComparison.Ordinal),
+            "F-M820: die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto");
+        Check(osStatus2.Contains("Message: \"No key, 5 free downloads daily\"", StringComparison.Ordinal)
+              && osStatus2.Contains("LoginLightKey, LoginLightLabel, SourceHealth.Good", StringComparison.Ordinal),
+            "F-M820: ohne Zugangsdaten ist die Login-Zeile GRUEN und nennt 'No key, 5 free downloads daily'");
+        Check(osStatus2.Contains("Configured: true, Message: \"OK\"", StringComparison.Ordinal),
+            "F-M820: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
+        string seiteDatei = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(seiteDatei.Contains("id=\"OsLoginStatus\"", StringComparison.Ordinal)
+              && seiteDatei.Contains("data.OsLogin", StringComparison.Ordinal),
+            "F-M820: die Seite zeichnet die zweite Zeile und liest den Schluessel OsLogin");
+
+        // -----------------------------------------------------------------------------------------
+        // (ac) F-M821: „Den 406 dann bitte ins recovery fire delegieren" — die Frist der ANTWORT gilt, und
+        //      eine Bremse einer Quelle ausser der ersten wird genauso ausgesessen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ac) Der 406 geht ins Recovery-Feuer (F-M821)");
+
+        string osClient3 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        string lauf3 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+
+        Check(osClient3.Contains("if (el.ValueKind == JsonValueKind.String)", StringComparison.Ordinal),
+            "F-M821: reset_time_utc an der Wurzel ist eine ZEICHENKETTE — vorher wurde dort ein Objekt erwartet und die Frist verworfen");
+        Check(osClient3.Contains("private static DateTime? ResetFromText(string body)", StringComparison.Ordinal)
+              && osClient3.Contains("renewed in (", StringComparison.Ordinal),
+            "F-M821: die Frist steht bei dieser Quelle auch im Klartext — beide Formen werden gelesen");
+        Check(lauf3.Contains("private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal)
+              && lauf3.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+            "F-M821: die Frist der Antwort schlaegt alles andere");
+        Check(lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)", StringComparison.Ordinal)
+              && lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)", StringComparison.Ordinal),
+            "F-M821: BEIDE Abrufstellen delegieren die Bremse an das Feuer (Haupt- und Nebenquelle)");
+        Check(lauf3.Contains("handing the wait to the recovery fire (F-M821)", StringComparison.Ordinal),
+            "F-M821: das Protokoll sagt, dass die Wartezeit ans Feuer geht");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T462, F-M682-F-M819)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T464, F-M682-F-M821)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

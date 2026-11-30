@@ -157,7 +157,12 @@
                             </div>
                             <div class="subdl-status-row" id="OsStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">opensubtitles.com</span>
+                                <span class="subdl-label">OpenSubtitles.com API</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
+                            <div class="subdl-status-row" id="OsLoginStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">OpenSubtitles.com Login</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <h4 style="margin-top:0.8em;margin-bottom:0.3em;">Library directories</h4>
@@ -2011,9 +2016,12 @@ workers.forEach(function (w) {
                     var mst = data.Mst || {};
                     subdlSetLight('#TvstStatus', (tvst.Light || 'grey').toLowerCase(), tvst.Message);
                     subdlSetLight('#MstStatus', (mst.Light || 'grey').toLowerCase(), mst.Message);
-                    // Die vierte Quelle meldet sich selbst (eigene Kachel, eigener Schluessel `os`).
+                    // Die vierte Quelle meldet sich selbst — mit ZWEI Zeilen wie subdl.com: Adresse und
+                    // Anmeldung sind zwei Auskünfte (Betreiber-Anweisung 29.11.2026).
                     var osStatus = data.Os || {};
                     subdlSetLight('#OsStatus', (osStatus.Light || 'grey').toLowerCase(), osStatus.Message);
+                    var osLogin = data.OsLogin || {};
+                    subdlSetLight('#OsLoginStatus', (osLogin.Light || 'grey').toLowerCase(), osLogin.Message);
 
                     if (dirList) {
                         var dirs = data.Directories || [];

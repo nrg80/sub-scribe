@@ -853,18 +853,86 @@ public sealed class OpenSubtitlesClient
         }
         catch (JsonException)
         {
+            // Kein JSON — die Quelle schreibt ihre Frist im Klartext (gemessen 30.11.2026, 406 beim
+            // anonymen Abruf): „You have downloaded your allowed 5 subtitles for 24h.Your quota will be
+            // renewed in 20 hours and 27 minutes (2026-11-30 23:59:59 UTC) ts=1796009575". F-M821: ohne
+            // diesen Fall blieb die Frist unbekannt, und das Recovery-Feuer landete auf dem Notanker.
+            return ResetFromText(body);
+        }
+
+        return ResetFromText(body);
+
+        // F-M821: ZWEI Formen, beide gemessen (406 beim anonymen Abruf, 30.11.2026):
+        //   { "reset_time_utc": "2026-11-30T23:59:58.000Z", ... }   <- Zeichenkette an der Wurzel
+        //   { "data": { "reset_time_utc": "..." } }                 <- dieselbe Zeichenkette eine Ebene tiefer
+        // Bis hierher wurde der Wurzel-Fall als OBJEKT erwartet und deshalb verworfen: die Frist war da und
+        // wurde nicht gelesen, das Feuer landete auf dem Notanker.
+        static DateTime? ParseTime(JsonElement el)
+        {
+            if (el.ValueKind == JsonValueKind.String)
+            {
+                return ParseOne(el.GetString());
+            }
+
+            if (el.ValueKind == JsonValueKind.Object
+                && el.TryGetProperty("reset_time_utc", out JsonElement t)
+                && t.ValueKind == JsonValueKind.String)
+            {
+                return ParseOne(t.GetString());
+            }
+
             return null;
         }
 
-        return null;
-
-        static DateTime? ParseTime(JsonElement el)
-            => el.ValueKind == JsonValueKind.Object && el.TryGetProperty("reset_time_utc", out JsonElement t)
-               && t.ValueKind == JsonValueKind.String
-               && DateTime.TryParse(t.GetString(), CultureInfo.InvariantCulture,
+        static DateTime? ParseOne(string? text)
+            => DateTime.TryParse(text, CultureInfo.InvariantCulture,
                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime zeit)
                 ? zeit
                 : null;
+    }
+
+    /// <summary>
+    /// F-M821: die Frist aus dem KLARTEXT einer Antwort. Zwei Formen, beide gemessen: die absolute
+    /// (<c>(2026-11-30 23:59:59 UTC)</c>) und die relative (<c>renewed in 20 hours and 27 minutes</c>).
+    /// Die absolute gilt, wenn beide dastehen.
+    /// </summary>
+    /// <param name="body">Der Rumpf.</param>
+    /// <returns>Die Frist in UTC, oder null.</returns>
+    private static DateTime? ResetFromText(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        System.Text.RegularExpressions.Match absolut = System.Text.RegularExpressions.Regex.Match(
+            body,
+            @"\((\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC\)",
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromMilliseconds(200));
+        if (absolut.Success
+            && DateTime.TryParse(absolut.Groups[1].Value, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime zeit))
+        {
+            return zeit;
+        }
+
+        System.Text.RegularExpressions.Match relativ = System.Text.RegularExpressions.Regex.Match(
+            body,
+            @"renewed in (\d+) hours?(?: and (\d+) minutes?)?",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+            TimeSpan.FromMilliseconds(200));
+        if (relativ.Success
+            && int.TryParse(relativ.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int stunden))
+        {
+            int minuten = relativ.Groups[2].Success
+                && int.TryParse(relativ.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int m)
+                    ? m
+                    : 0;
+            return DateTime.UtcNow.AddHours(stunden).AddMinutes(minuten);
+        }
+
+        return null;
     }
 
     /// <summary>Der Klartext der Quelle (<c>message</c> oder die erste Meldung aus <c>errors</c>).</summary>

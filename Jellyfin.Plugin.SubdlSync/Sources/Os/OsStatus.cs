@@ -66,99 +66,107 @@ public sealed class OsStatus : ISourceStatus
     {
         var uhr = Stopwatch.StartNew();
         OpenSubtitlesClient client = Client();
+        var lichter = new List<SourceStatusLight>(2);
 
+        // F-M820 (Betreiber-Anweisung 29.11.2026: „Und die ampel bitte wie subdl in opensubtitles.com API
+        // und Login"): zwei Zeilen wie bei subdl.com — Adresse und Anmeldung sind zwei Auskünfte. Die
+        // Adresse antwortet dem Schlüssel allein (`/infos/formats`), die Anmeldung braucht die
+        // Kontofelder (`/infos/user` und `/login`).
         if (client.ApiKey.Length == 0)
         {
-            uhr.Stop();
-            return new SourceStatusAnswer(
-                Key,
-                new List<SourceStatusLight>
-                {
-                    new("os", "OpenSubtitles.com", SourceHealth.Warn, Configured: false,
-                        Message: "no API key"),
-                },
-                LatencyMs: uhr.ElapsedMilliseconds);
-        }
-
-        SourceStatusLight licht;
-        int limit = 0;
-        int remaining = -1;
-        DateTimeOffset? reset = null;
-        // F-M818 (Betreiber-Anweisung 29.11.2026: „Für ost mussten wir eigentlich schauen ob die api
-        // erreichbar ist. Wenn username und PW für ost nicht benötigt werden, brauchen wir auch nur api
-        // key abfragen."): ohne Konto wird NICHT die Kontoseite gefragt — sie antwortet ohne Merkzeichen
-        // `401 "No token in request"` und hätte die Ampel rot gefärbt, obwohl die Quelle erreichbar ist.
-        // Gefragt wird die kleine Auskunft (`/infos/formats`), die den Schlüssel allein akzeptiert.
-        if (!HatKonto)
-        {
-            int erreichbar = await client.ReachAsync(ct).ConfigureAwait(false);
-            licht = erreichbar is >= 200 and < 300
-                ? new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Good,
-                    Configured: client.HasCredentials, Message: "reachable · no account")
-                : new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Bad,
-                    Configured: client.HasCredentials,
-                    Message: "HTTP " + erreichbar.ToString(CultureInfo.InvariantCulture));
+            lichter.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
+                Configured: false, Message: "no API key configured"));
         }
         else
         {
-        try
-        {
-            OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
-            if (konto.Ok)
+            int erreichbar;
+            try
             {
-                limit = konto.Allowed;
-                remaining = konto.Remaining;
-                reset = konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null;
-                licht = new SourceStatusLight(
-                    "os",
-                    "OpenSubtitles.com",
-                    remaining == 0 ? SourceHealth.Warn : SourceHealth.Good,
-                    Configured: client.HasCredentials,
-                    // Betreiber-Anweisung 29.11.2026: „Für die 3/20 downloads haben wir den api balken" —
-                    // die Zahlen stehen im Balken (F-M811), die Ampel sagt nur, ob die Quelle antwortet.
-                    // Zweimal dieselbe Zahl an zwei Stellen ist Lärm, und der Balken ist die genaue.
-                    Message: "reachable");
+                erreichbar = await client.ReachAsync(ct).ConfigureAwait(false);
             }
-            else
+            catch (OperationCanceledException)
             {
-                // Ein 401 der Anmeldung ist der schlechteste Fall, den diese Quelle kennt: dann geht
-                // weder Abruf noch Abgabe. Alles andere ist „antwortet, aber eingeschränkt".
-                bool anmeldung = konto.Status is 401 or 403;
-                licht = new SourceStatusLight(
-                    "os",
-                    "OpenSubtitles.com",
-                    anmeldung ? SourceHealth.Bad : SourceHealth.Warn,
-                    Configured: client.HasCredentials,
-                    Message: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture));
+                throw;
             }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-            licht = new SourceStatusLight("os", "OpenSubtitles.com", SourceHealth.Bad,
-                Configured: client.HasCredentials, Message: ex.Message);
-        }
+            catch (Exception ex)
+            {
+                _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
+                erreichbar = 0;
+            }
+
+            lichter.Add(new SourceStatusLight(
+                ApiLightKey,
+                ApiLightLabel,
+                erreichbar is >= 200 and < 300 ? SourceHealth.Good : SourceHealth.Bad,
+                Configured: true,
+                Message: erreichbar is >= 200 and < 300
+                    ? "reachable"
+                    : erreichbar == 0
+                        ? "not reachable"
+                        : "HTTP " + erreichbar.ToString(CultureInfo.InvariantCulture)));
         }
 
-        // F-M816 (Betreiber-Korrektur 29.11.2026: „Nein. Die upload nachricht und nur die war an der
-        // ampel schon gut. Reachable, API key not allowed for upload"): der Satz zur Abgabe steht an der
-        // Ampel — sie ist der Ort für Zustände, der Balken ist der Ort für Zahlen. Also: Ampel
-        // „reachable · API key not allowed for upload", Balken unverändert 17/20.
+        int limit = 0;
+        int remaining = -1;
+        DateTimeOffset? reset = null;
+
+        // Die Anmeldung: ohne Konto bleibt sie grün und nennt den Preis dafür (Betreiber-Anweisung
+        // 29.11.2026: „No key, 5 free downloads daily"). Mit Konto wird wirklich angemeldet — dieselbe
+        // Frage, die der Abruf stellt.
+        if (!HatKonto)
+        {
+            lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
+                Configured: false, Message: "No key, 5 free downloads daily"));
+        }
+        else
+        {
+            try
+            {
+                OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
+                if (konto.Ok)
+                {
+                    limit = konto.Allowed;
+                    remaining = konto.Remaining;
+                    reset = konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null;
+                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
+                        Configured: true, Message: "OK"));
+                }
+                else
+                {
+                    lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel,
+                        konto.Status is 401 or 403 ? SourceHealth.Bad : SourceHealth.Warn,
+                        Configured: true,
+                        Message: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture)));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _context.Logger?.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
+                lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Bad,
+                    Configured: true, Message: ex.Message));
+            }
+        }
+
+        // F-M816: darf dieser Schlüssel abgeben? Der Satz steht an der API-Zeile (sie ist der Ort für den
+        // Zustand des Schlüssels), und nur wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist.
         string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
         if (abgabe is not null)
         {
-            licht = licht with { Message = licht.Message + " · " + abgabe };
+            int stelle = lichter.FindIndex(l => string.Equals(l.Key, ApiLightKey, StringComparison.Ordinal));
+            if (stelle >= 0)
+            {
+                lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + " · " + abgabe };
+            }
         }
-
 
         uhr.Stop();
         return new SourceStatusAnswer(
             Key,
-            new List<SourceStatusLight> { licht },
+            lichter,
             DownloadLimit: limit,
             DownloadRemaining: remaining,
             ResetAtUtc: reset,
@@ -272,6 +280,12 @@ public sealed class OsStatus : ISourceStatus
     /// (`/infos/user` verlangt ein Merkzeichen) — der Schlüssel allein trägt Suche und Abruf, aber keinen
     /// Zähler.
     /// </summary>
+    // F-M820: die zwei Zeilen der Ampel, benannt wie bei subdl.com (Adresse und Anmeldung).
+    private const string ApiLightKey = "os";
+    private const string ApiLightLabel = "OpenSubtitles.com API";
+    private const string LoginLightKey = "osLogin";
+    private const string LoginLightLabel = "OpenSubtitles.com Login";
+
     private bool HatKonto
         => _settings.Text(OsEngine.FieldAccount).Length > 0 && _settings.Secret(OsEngine.FieldPassword).Length > 0;
 

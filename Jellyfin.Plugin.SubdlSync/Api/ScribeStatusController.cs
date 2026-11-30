@@ -154,9 +154,11 @@ public class ScribeStatusController : ControllerBase
             Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
             Mst = Kachel("mst", "mst (moviesubtitles.org)"),
 
-            // Die vierte Quelle meldet sich selbst (OsStatus, Schlüssel `os`) — dieselbe Kachelform,
-            // keine eigene Probe in diesem Controller.
-            Os = Kachel("os", "os (opensubtitles.com)"),
+            // Die vierte Quelle meldet sich selbst (OsStatus) — dieselbe Kachelform, keine eigene Probe in
+            // diesem Controller. F-M820: sie führt ZWEI Zeilen wie subdl.com (Adresse und Anmeldung); beide
+            // müssen hier durch, sonst fehlt die zweite in der Antwort und die Seite zeigt „—".
+            Os = Kachel("os", "OpenSubtitles.com API"),
+            OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -555,6 +557,9 @@ public class ScribeStatusController : ControllerBase
         /// die Kachel trägt beides, weil die Seite nur malt, was die Quelle sagt.
         /// </summary>
         public ApiStatusDto Os { get; set; } = new();
+
+        /// <summary>Gets or sets die Anmelde-Zeile der vierten Quelle (F-M820, wie <c>SubdlLogin</c>).</summary>
+        public ApiStatusDto OsLogin { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

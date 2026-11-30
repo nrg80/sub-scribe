@@ -1113,7 +1113,12 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="quelle">Der Schlüssel der Quelle, die die 429 geschickt hat; null = Vorgabe der Registry.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Wahr, wenn nach dem Warten weitergearbeitet werden soll.</returns>
-    private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct)
+    /// <param name="quelleFrist">
+    /// F-M821: die Frist, die die <em>Antwort</em> der Quelle genannt hat (aus einem 406/429 des Abrufs),
+    /// oder null. Sie schlägt alles andere — sie ist die einzige Auskunft, die zum eben gescheiterten
+    /// Abruf gehört.
+    /// </param>
+    private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)
     {
         if (!_config.DownloadContinueAfterLimit)
         {
@@ -1165,7 +1170,7 @@ public sealed class DownloadPipeline : IDisposable
         // UTC-Mitternacht", obwohl die Quelle ihren Reset selbst nennt (`reset_time_utc`, gemessen:
         // 23:59:59 UTC). Reihenfolge: Selbstauskunft der gefragten Quelle, dann die Kopfzeile, dann
         // UTC-Mitternacht als Notanker.
-        DateTime? quelleReset = kontingent.ResetAtUtc?.UtcDateTime;
+        DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;
         var reset = quelleReset ?? _api.RateLimitResetUtc;
 
         if (quelleReset.HasValue)
@@ -4426,6 +4431,13 @@ public sealed class DownloadPipeline : IDisposable
             new Sources.SourceFetchRequest(griff, episode, member) { Season = season },
             ct).ConfigureAwait(false);
 
+        // F-M821 (Betreiber-Anweisung 30.11.2026: „Den 406 dann bitte ins recovery fire delegieren"):
+        // eine Bremse DIESER Quelle ist dieselbe Lage wie eine 429 der ersten — sie wird ausgesessen und
+        // das Feuer auf die Frist der Antwort gestellt. Vorher setzte nur der SubDL-Client die Marke, ein
+        // 406 der vierten Quelle blieb folgenlos beim Kandidaten liegen.
+        answer = await DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)
+            .ConfigureAwait(false);
+
         return OutcomeOf(answer, Api.Endpoints.Provenance.Name(MainSearchSource));
     }
 
@@ -4457,6 +4469,9 @@ public sealed class DownloadPipeline : IDisposable
         string griffHit = string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle;
         Sources.SourceFetchAnswer answer = await engine
             .FetchAsync(new Sources.SourceFetchRequest(griffHit) { Language = hit.Language }, ct)
+            .ConfigureAwait(false);
+
+        answer = await DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)
             .ConfigureAwait(false);
 
         if (!answer.HasBytes)
@@ -5275,6 +5290,61 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="answer">Die Antwort der Engine.</param>
     /// <param name="route">Die Route für die Diagnose (Name der Quelle).</param>
     /// <returns>Das Urteil dieses Versuchs.</returns>
+    /// <summary>
+    /// F-M821: die Bremse einer Quelle (406/429) an das Recovery-Feuer delegieren — einmal aussitzen, dann
+    /// denselben Griff erneut holen. Die Wartezeit kommt aus der Antwort (<c>RetryAfterSeconds</c>); nennt
+    /// sie keine, entscheidet <see cref="WaitOutDailyLimitAsync"/> mit dem Kontingent der gefragten Quelle
+    /// und sonst dem Notanker.
+    /// </summary>
+    /// <param name="answer">Die Antwort der Quelle.</param>
+    /// <param name="engine">Die Engine, die gefragt wurde.</param>
+    /// <param name="griff">Der Griff des Kandidaten.</param>
+    /// <param name="episode">Die Folge (0 = keine).</param>
+    /// <param name="member">Der Name im Behältnis, oder null.</param>
+    /// <param name="season">Die Staffel (0 = keine).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="language">Die Sprache, wenn die Anfrage sie trug.</param>
+    /// <returns>Die Antwort — die alte, wenn es keine Bremse war oder das Aussitzen nichts half.</returns>
+    private async Task<Sources.SourceFetchAnswer> DelegateSourceRateLimitAsync(
+        Sources.SourceFetchAnswer answer,
+        Sources.ISourceEngine engine,
+        string griff,
+        int episode,
+        string? member,
+        int season,
+        CancellationToken ct,
+        string? language = null)
+    {
+        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } bremse)
+        {
+            return answer;
+        }
+
+        DateTime? frist = bremse.RetryAfterSeconds is { } sekunden && sekunden > 0
+            ? DateTime.UtcNow.AddSeconds(sekunden)
+            : null;
+
+        LogUtil.Normal(
+            _logger,
+            "[Sub Scribe-D] {Source} says the allowance is spent ({Reason}) — handing the wait to the recovery fire (F-M821).",
+            engine.Capabilities.DisplayName,
+            bremse.Reason ?? "rate limited");
+
+        if (!await WaitOutDailyLimitAsync(engine.Capabilities.DisplayName, ct, frist).ConfigureAwait(false))
+        {
+            return answer;
+        }
+
+        _watchdog?.Heartbeat();
+        return await engine
+            .FetchAsync(
+                episode > 0 || member is not null || season > 0
+                    ? new Sources.SourceFetchRequest(griff, episode, member) { Season = season, Language = language }
+                    : new Sources.SourceFetchRequest(griff) { Language = language },
+                ct)
+            .ConfigureAwait(false);
+    }
+
     private static DownloadOutcome OutcomeOf(Sources.SourceFetchAnswer answer, string route)
     {
         ArgumentNullException.ThrowIfNull(answer);

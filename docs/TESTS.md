@@ -1198,3 +1198,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T461:** Der Schlüssel allein trägt die Erreichbarkeit, das Konto die Zahlen (F-M818), in `sources`. **5 Prüfungen**. Die Erreichbarkeit wird über `/infos/formats` gefragt (nicht über das Konto, das ohne Merkzeichen 401 antwortet); ohne Konto meldet die Ampel „reachable · no account", es gibt keine Kontingent-Zeile sondern die Auskunft „no account: nothing to count", und „Konto" heißt Benutzer **und** Kennwort.
 
 **T462:** Geheimfelder löschen (F-M819), in `sources`. **4 Prüfungen** plus die umgestellte Prüfung aus F-M683. `null` heißt „ich sage nichts dazu" (Wert bleibt), der ausdrücklich leere Text löscht den Eintrag und steht in `written`, die alte Regel (leer = unverändert) ist fort.
+
+
+**T463:** Zwei Ampel-Zeilen für die vierte Quelle (F-M820), in `sources`. **6 Prüfungen**. Eigene Schlüssel `os` und `osLogin`, Etiketten „OpenSubtitles.com API" und „OpenSubtitles.com Login"; die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto; ohne Zugangsdaten ist die Login-Zeile **grün** und sagt „No key, 5 free downloads daily"; mit Konto sagt sie „OK"; die Seite zeichnet die zweite Zeile und liest den Schlüssel `OsLogin`.
+
+**T464:** Der 406 geht ins Recovery-Feuer (F-M821), in `sources`. **5 Prüfungen**. `reset_time_utc` an der Wurzel ist eine Zeichenkette (vorher als Objekt erwartet und verworfen); die Klartext-Form („renewed in … (… UTC)") wird gelesen; `WaitOutDailyLimitAsync` nimmt die Frist der Antwort zuerst; beide Abrufstellen (Haupt- und Nebenquelle) delegieren über `DelegateSourceRateLimitAsync`; das Protokoll sagt es.
