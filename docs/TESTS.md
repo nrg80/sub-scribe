@@ -1205,3 +1205,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T464:** Der 406 geht ins Recovery-Feuer (F-M821), in `sources`. **5 Prüfungen**. `reset_time_utc` an der Wurzel ist eine Zeichenkette (vorher als Objekt erwartet und verworfen); die Klartext-Form („renewed in … (… UTC)") wird gelesen; `WaitOutDailyLimitAsync` nimmt die Frist der Antwort zuerst; beide Abrufstellen (Haupt- und Nebenquelle) delegieren über `DelegateSourceRateLimitAsync`; das Protokoll sagt es.
 
 **T465:** Der spätere Termin gewinnt (F-M822), in `sources`. **5 Prüfungen**, drei davon rechnen mit `LaterFire`: subdl 01:00 gegen os 00:30 bleibt 01:00; os 00:30 zuerst und subdl 01:00 danach verschiebt auf 01:00; ohne gestellten Termin gilt der neue. Dazu: der Koordinator nimmt `LaterFire(existing, fireAt)` und nennt es im Protokoll, und die alte „first-wins"-Regel ist fort.
+
+**T466:** Die zwei Hilfetexte der vierten Quelle (F-M823), in `sources`. **2 Prüfungen**: der Schlüssel-Hilfetext lautet `Key from your opensubtitles.com account page.`, der Kontoname-Hilfetext `Login of the opensubtitles.com account.` — ohne „Free", ohne „raises the daily downloads".

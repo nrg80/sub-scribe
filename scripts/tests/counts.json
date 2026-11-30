@@ -1350,6 +1350,12 @@
       "checks": 5,
       "requirement": "F-M822",
       "title": "Der spaetere Termin gewinnt (LaterFire): subdl 01:00 vs os 00:30 bleibt 01:00, umgekehrte Reihenfolge verschiebt auf 01:00, ohne Termin gilt der neue, Protokoll nennt es, 'first-wins' ist fort."
+    },
+    "T466": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M823",
+      "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
     }
   }
 }

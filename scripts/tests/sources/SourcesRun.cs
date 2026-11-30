@@ -2078,10 +2078,25 @@ internal static class Program
             "F-M822: die alte Regel 'first-wins' ist fort — sie liess den Lauf in die Sperre der anderen Quelle laufen");
 
         // -----------------------------------------------------------------------------------------
+        // (ae) F-M823: „Für os bitte nur Key from your…. ohne free. Und nur login of the
+        //      opensubtitles.com account, ohne raises…" — die zwei Hilfetexte der vierten Quelle.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ae) Hilfetexte der vierten Quelle (F-M823)");
+
+        string osEngineDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
+        Check(osEngineDatei.Contains("Help: \"Key from your opensubtitles.com account page.\"", StringComparison.Ordinal)
+              && !osEngineDatei.Contains("Free API key from your opensubtitles.com", StringComparison.Ordinal),
+            "F-M823: der Schluessel-Hilfetext sagt nicht mehr 'Free'");
+        Check(osEngineDatei.Contains("Help: \"Login of the opensubtitles.com account.\"", StringComparison.Ordinal)
+              && !osEngineDatei.Contains("raises the daily downloads", StringComparison.Ordinal),
+            "F-M823: der Kontoname-Hilfetext sagt nicht mehr 'raises the daily downloads'");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T465, F-M682-F-M822)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T466, F-M682-F-M823)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
