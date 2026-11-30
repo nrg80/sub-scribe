@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.4"
+version: "12.4.0.5"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.5: Eine Quelle ohne Antwort ist kein Urteil: sie faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit.
   v12.4.0.4: Die Login-Ampel cacht nicht mehr — jede Pruefung ist eine Anmeldung; die Pluginkarte nennt alle vier Quellen.
   v12.4.0.3: Abruf-Marke der vierten Quelle: eine Herkunft, die schon ein Quellschluessel ist, bleibt sie selbst.
   v12.4.0.2: Spaetester Termin gewinnt beim Recovery-Feuer, Hilfetexte der vierten Quelle, Upload-Marke fuer opensubtitles.com, TMDb-Rueckfall und Hash-Suche fuer Serien.
