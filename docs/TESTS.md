@@ -1215,3 +1215,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T469:** Der Datei-Hash im Serienweg (F-M826), in `sources`. **2 Prüfungen**: der Serienweg fragt `moviehash`; und die Leiter steht in der Reihenfolge Hash → IMDb → TMDb → Name.
 
 **T470:** Die Abruf-Marke der vierten Quelle (F-M827), in `sources`. **5 Prüfungen** mit echten Aufrufen von `SourceStore.SourceNameOf`: `os` bleibt `os`; `opensubtitles` gehört zur vierten Quelle; die drei Altquellen bleiben, was sie sind; die alten Textformen (`tvsubtitles.net`, `moviesubtitles.org`) werden weiter erkannt; der Abruf schreibt die Kennung in das eigene Feld der Quelle.
+
+**T471:** Die Login-Ampel cacht nicht (F-M828), in `sources`. **4 Prüfungen**: die vierte Quelle ruft `AccountAsync(ct, freshSignIn: true)`; der Weg ohne Cache ist `SignInAsync(force: …)` selbst; subdl.com fragt ohnehin bei jeder Prüfung an; keine Stelle der Ampel nimmt die gemerkte Sitzung.

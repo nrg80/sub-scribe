@@ -122,7 +122,8 @@ public sealed class OsStatus : ISourceStatus
         {
             try
             {
-                OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
+                // F-M828: keine gemerkte Sitzung — jede Prüfung ist eine Anmeldung.
+                OsAccount konto = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
                 if (konto.Ok)
                 {
                     limit = konto.Allowed;

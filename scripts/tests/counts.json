@@ -1380,6 +1380,12 @@
       "checks": 5,
       "requirement": "F-M827",
       "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
+    },
+    "T471": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M828",
+      "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
     }
   }
 }

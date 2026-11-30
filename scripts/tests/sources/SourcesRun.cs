@@ -2182,10 +2182,30 @@ internal static class Program
             "F-M827: der Abruf schreibt die Kennung der vierten Quelle in ihr eigenes Feld");
 
         // -----------------------------------------------------------------------------------------
+        // (aj) F-M828: "Login Ampel nicht cachen. Nicht fuer subdl nicht fuer os." — die Ampel fragt,
+        //      sie erbt keine Sitzung.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(aj) Die Login-Ampel cacht nicht (F-M828)");
+
+        string osStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
+        string osClientDatei = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        string subdlStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
+        Check(osStatusDatei.Contains("AccountAsync(ct, freshSignIn: true)", StringComparison.Ordinal),
+            "F-M828: die vierte Quelle meldet sich bei jeder Pruefung wirklich an (kein gemerktes Merkzeichen)");
+        Check(osClientDatei.Contains("AccountAsync(CancellationToken ct, bool freshSignIn = false)", StringComparison.Ordinal)
+              && osClientDatei.Contains("SignInAsync(force: freshSignIn, ct)", StringComparison.Ordinal),
+            "F-M828: der Weg ohne Cache ist der Anmeldeweg selbst (force statt gemerkter Sitzung)");
+        Check(subdlStatusDatei.Contains("await _client.LoginAsync(ct)", StringComparison.Ordinal),
+            "F-M828: subdl.com fragt ohnehin bei jeder Pruefung an — der Login steht dort nicht hinter einem Cache");
+        Check(!osStatusDatei.Contains("freshSignIn: false", StringComparison.Ordinal),
+            "F-M828: keine Stelle der Ampel nimmt die gemerkte Sitzung");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T470, F-M682-F-M827)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T471, F-M682-F-M828)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

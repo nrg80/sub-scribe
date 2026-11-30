@@ -588,9 +588,13 @@ public sealed class OpenSubtitlesClient
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Die Zahlen des Kontos, oder der Grund.</returns>
-    public async Task<OsAccount> AccountAsync(CancellationToken ct)
+    public async Task<OsAccount> AccountAsync(CancellationToken ct, bool freshSignIn = false)
     {
-        if (!await SignInAsync(force: false, ct).ConfigureAwait(false))
+        // F-M828 (Betreiber-Anweisung 30.11.2026: „Login Ampel nicht cachen. Nicht für subdl nicht für
+        // os."): die Ampel meldet sich WIRKLICH an. Bis hierher nahm sie das Merkzeichen aus dem
+        // Prozess-Speicher (24 Stunden gültig) — ein geändertes Passwort blieb damit unsichtbar, und die
+        // Ampel sagte „OK" zu einer Sitzung, die niemand mehr belegen konnte.
+        if (!await SignInAsync(force: freshSignIn, ct).ConfigureAwait(false))
         {
             // Der Status der Anmeldung ist der Grund — „kein Zugang hinterlegt" und „die Quelle bremst"
             // sind zwei verschiedene Auskünfte, und der Betreiber soll sie unterscheiden können.

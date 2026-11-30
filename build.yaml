@@ -10,22 +10,22 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.3"
+version: "12.4.0.4"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
-overview: "Sync subtitles with SubDL and tvsubtitles.net — download missing and upload new subtitles."
+overview: "Sync subtitles with SubDL.com, tvsubtitles.net, moviesubtitles.org and opensubtitles.com — download missing and upload new subtitles."
 description: >
-  Sub Scribe brings subtitles to Jellyfin from SubDL.com and tvsubtitles.net: it
-  downloads what is missing and uploads your own. Each source has its own
-  switches, nothing goes back to the other source, the order is yours. A TMDb API
-  Key is required, SubDL is optional. Created by AI under the directions of the
-  maintainer.
+  Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org
+  and opensubtitles.com: it downloads what is missing and uploads your own. Each source has
+  its own switches, the order is yours. A TMDb API Key is required, the sites are optional.
+  Made by AI at the maintainer's direction.
 category: "Subtitles"
 artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.4: Die Login-Ampel cacht nicht mehr — jede Pruefung ist eine Anmeldung; die Pluginkarte nennt alle vier Quellen.
   v12.4.0.3: Abruf-Marke der vierten Quelle: eine Herkunft, die schon ein Quellschluessel ist, bleibt sie selbst.
   v12.4.0.2: Spaetester Termin gewinnt beim Recovery-Feuer, Hilfetexte der vierten Quelle, Upload-Marke fuer opensubtitles.com, TMDb-Rueckfall und Hash-Suche fuer Serien.
   v12.4.0.1: Geheimfelder loeschen, zwei Ampel-Zeilen fuer opensubtitles.com (API und Login), und der 406 geht ins Recovery-Feuer.

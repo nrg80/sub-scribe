@@ -1,21 +1,29 @@
 [
-  {
-    "guid": "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b",
-    "name": "Sub Scribe",
-    "description": "Sub Scribe brings subtitles to Jellyfin from SubDL.com and tvsubtitles.net: it downloads what is missing and uploads your own. Each source has its own switches, nothing goes back to the other source, the order is yours. A TMDb API Key is required, SubDL is optional. Created by AI under the directions of the maintainer.",
-    "overview": "Sync subtitles with SubDL and tvsubtitles.net — download missing and upload new subtitles.",
-    "owner": "nrg80",
-    "category": "Subtitles",
-    "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
-    "versions": [
-      {
-        "version": "12.4.0.3",
-        "changelog": "v12.4.0.3: Abruf-Marke der vierten Quelle: eine Herkunft, die schon ein Quellschluessel ist, bleibt sie selbst.",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.3-dev/Jellyfin.Plugin.SubdlSync_12.4.0.3.zip",
-        "checksum": "a0c6ba70cd2bd9e47d2586e791ef6c09",
-        "timestamp": "2026-11-30T04:58:49Z"
-      }
-    ]
-  }
+    {
+        "guid": "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b",
+        "name": "Sub Scribe",
+        "description": "Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org and opensubtitles.com: it downloads what is missing and uploads your own. Each source has its own switches, the order is yours. A TMDb API Key is required, the sites are optional. Made by AI at the maintainer's direction.",
+        "overview": "Sync subtitles with SubDL.com, tvsubtitles.net, moviesubtitles.org and opensubtitles.com — download missing and upload new subtitles.",
+        "owner": "nrg80",
+        "category": "Subtitles",
+        "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
+        "versions": [
+            {
+                "version": "12.4.0.4",
+                "changelog": "v12.4.0.4: Die Login-Ampel cacht nicht mehr (F-M828) — jede Pruefung ist eine Anmeldung, bei opensubtitles.com wie bei subdl.com; die Pluginkarte nennt alle vier Quellen.",
+                "targetAbi": "12.1.0.0",
+                "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.4-dev/Jellyfin.Plugin.SubdlSync_12.4.0.4.zip",
+                "checksum": "a0c6ba70cd2bd9e47d2586e791ef6c09",
+                "timestamp": "2026-11-30T04:58:49Z"
+            },
+            {
+                "version": "12.4.0.3",
+                "changelog": "v12.4.0.3: Abruf-Marke der vierten Quelle: eine Herkunft, die schon ein Quellschluessel ist, bleibt sie selbst.",
+                "targetAbi": "12.1.0.0",
+                "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.3-dev/Jellyfin.Plugin.SubdlSync_12.4.0.3.zip",
+                "checksum": "a0c6ba70cd2bd9e47d2586e791ef6c09",
+                "timestamp": "2026-11-30T04:58:49Z"
+            }
+        ]
+    }
 ]
