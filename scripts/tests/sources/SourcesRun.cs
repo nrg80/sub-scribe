@@ -2055,10 +2055,33 @@ internal static class Program
             "F-M821: das Protokoll sagt, dass die Wartezeit ans Feuer geht");
 
         // -----------------------------------------------------------------------------------------
+        // (ad) F-M822: „Es muss jeweils der spätere aller Anforderungen genommen werden" — ein Feuer je
+        //      Richtung, und der SPÄTE Termin gewinnt (Beispiel des Betreibers: subdl 01:00, os 00:30).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ad) Der spaetere Termin gewinnt (F-M822)");
+
+        DateTime frueh = new DateTime(2026, 12, 1, 0, 30, 0, DateTimeKind.Utc);
+        DateTime spaet = new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc);
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(spaet, frueh) == spaet,
+            "F-M822: steht subdl auf 01:00 und os fragt fuer 00:30, bleibt 01:00");
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(frueh, spaet) == spaet,
+            "F-M822: fragt os zuerst 00:30 und subdl danach 01:00, wird auf 01:00 verschoben");
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(null, frueh) == frueh,
+            "F-M822: ohne gestellten Termin gilt der neue");
+
+        string koordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+        Check(koordinator.Contains("DateTime gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
+              && koordinator.Contains("the later requirement wins (F-M822)", StringComparison.Ordinal),
+            "F-M822: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
+        Check(!koordinator.Contains("skipping duplicate (F-M65)", StringComparison.Ordinal),
+            "F-M822: die alte Regel 'first-wins' ist fort — sie liess den Lauf in die Sperre der anderen Quelle laufen");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T464, F-M682-F-M821)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T465, F-M682-F-M822)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

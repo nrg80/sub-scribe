@@ -839,20 +839,27 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         ScheduleRecoveryFireInternal(upload, fireAtUtc, overload, alreadyJittered: false, why: "overload");
     }
 
+    /// <summary>
+    /// F-M822: der spätere von zwei Terminen. Die Anforderung des Betreibers (30.11.2026): ein Feuer je
+    /// Richtung, und es gilt die späteste aller Anforderungen — hat subdl.com seine Frist um 01:00 und
+    /// opensubtitles.com um 00:30, dann feuert der Lauf um 01:00, nicht um 00:30.
+    /// </summary>
+    /// <param name="existing">Der schon gestellte Termin, oder null.</param>
+    /// <param name="candidate">Der neue Termin.</param>
+    /// <returns>Der spätere der beiden; der neue, wenn keiner gestellt war.</returns>
+    public static DateTime LaterFire(DateTime? existing, DateTime candidate)
+        => existing is { } e && e >= candidate ? e : candidate;
+
     private void ScheduleRecoveryFireInternal(bool upload, DateTime fireAtUtc, bool overload, bool alreadyJittered, string why)
     {
-        // F-M65 (user decision 09.09.2026): one recovery fire per direction, not one
-        // per run — if a direction already has a pending recovery fire, keep the
-        // existing one (first-wins) and skip the duplicate.
+        // F-M822 (Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr.
+        // Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen
+        // genommen werden"): es gibt EIN Feuer je Richtung, und es gilt die SPÄTESTE aller Anforderungen.
+        // Bis hierher galt „first-wins": wer zuerst fragte, besaß den Termin — lag seine Frist früher als
+        // die einer anderen Quelle, startete der Lauf, während die andere noch gesperrt war, und der
+        // Lauf lief in dieselbe Wand. Die Entscheidung steht in <see cref="LaterFire"/> und wird unten
+        // nach der Jitter-Zugabe gefällt.
         var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (existing.HasValue)
-        {
-            LogUtil.Normal(_logger, 
-                "[Sub Scribe] Recovery fire already scheduled ({Direction}): {Existing:yyyy-MM-dd HH:mm} local — skipping duplicate (F-M65).",
-                upload ? "upload" : "download",
-                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local));
-            return;
-        }
 
         var fireAt = fireAtUtc;
         // NOTE: the overload path (service_busy) and the respacing path
@@ -875,6 +882,32 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // Collective-restart herd (rationale).
             fireAt = fireAt.AddMinutes(30 + (int)(GetCryptoUInt32() % 271)); // +30..300 min
         }
+
+        // F-M822: der spätere Termin gewinnt. Der Jitter verschiebt nur nach hinten, also liegt ein
+        // späterer Termin nie vor der Frist einer früheren Anforderung — das Maximum ist die sichere Wahl.
+        DateTime gewaehlt = LaterFire(existing, fireAt);
+        if (existing.HasValue && gewaehlt == existing.Value)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}): {Existing:yyyy-MM-dd HH:mm} local is later than {New:yyyy-MM-dd HH:mm} local — keeping the later one (F-M822).",
+                upload ? "upload" : "download",
+                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
+            return;
+        }
+
+        if (existing.HasValue)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}) moved later: {Previous:yyyy-MM-dd HH:mm} local -> {Chosen:yyyy-MM-dd HH:mm} local — the later requirement wins (F-M822).",
+                upload ? "upload" : "download",
+                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(gewaehlt, TimeZoneInfo.Local));
+        }
+
+        fireAt = gewaehlt;
 
         if (upload)
         {
