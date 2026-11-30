@@ -1,0 +1,182 @@
+// This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Sub Scribe is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
+// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+
+using System;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
+
+/// <summary>
+/// F-M830 — die Sonderlocke dieser einen Quelle: sie nennt ihre Grenze in jeder Antwort selbst
+/// (<c>x-ratelimit-window</c> und <c>x-ratelimit-reset</c>), also lässt sie sich aussitzen statt
+/// weggeworfen zu werden. Betreiber-Anweisung 30.11.2026: „per minute abwarten plus 0.1 bis 0.25
+/// Sekunden, per hour abwarten plus 30 bis 90 Sekunden, daily abwarten plus 30..300 minuten" und
+/// „Ist ne sonderlocke für subsource".
+/// <para>
+/// Je Fenster gilt: bis zum Reset warten, dann eine <b>frisch gewürfelte</b> Zugabe anhängen. Die
+/// Zugabe wird nie gespeichert und bei jedem Ereignis neu gezogen (kryptografisch, wie das Feuer der
+/// Sammelstelle) — sie ist der Puffer gegen die gemeinsame Uhr aller Nutzer, kein zweites Limit.
+/// </para>
+/// <para>
+/// Kein Widerspruch zu F-M829: ein erschöpftes Abruf-Kontingent wirft diese Engine weiter aus der
+/// Kette. Gewartet wird ausschließlich auf eine <i>Fenster-Grenze</i> der Schnittstelle.
+/// </para>
+/// </summary>
+public static class SubsourceBackoff
+{
+    /// <summary>Fenster der Minute, in Sekunden (gemessen: <c>window: 60</c>).</summary>
+    public const int MinuteWindowSeconds = 60;
+
+    /// <summary>Fenster der Stunde, in Sekunden (Doku: 1.800 Anfragen je Stunde).</summary>
+    public const int HourWindowSeconds = 3600;
+
+    /// <summary>Fenster des Tages, in Sekunden (Doku: 7.200 Anfragen je Tag).</summary>
+    public const int DayWindowSeconds = 86_400;
+
+    /// <summary>Untere Zugabe im Minutenfenster (0,1 s).</summary>
+    public static readonly TimeSpan MinuteLow = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Obere Zugabe im Minutenfenster (0,25 s).</summary>
+    public static readonly TimeSpan MinuteHigh = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Untere Zugabe im Stundenfenster (30 s).</summary>
+    public static readonly TimeSpan HourLow = TimeSpan.FromSeconds(30);
+
+    /// <summary>Obere Zugabe im Stundenfenster (90 s).</summary>
+    public static readonly TimeSpan HourHigh = TimeSpan.FromSeconds(90);
+
+    /// <summary>Untere Zugabe im Tagesfenster (30 min).</summary>
+    public static readonly TimeSpan DayLow = TimeSpan.FromMinutes(30);
+
+    /// <summary>Obere Zugabe im Tagesfenster (300 min).</summary>
+    public static readonly TimeSpan DayHigh = TimeSpan.FromMinutes(300);
+
+    /// <summary>
+    /// Die Zugabe zu einem Fenster. Reine Rechnung, damit sie prüfbar bleibt: <paramref name="dice"/>
+    /// ist eine Zahl aus <c>[0,1)</c>, wie sie <see cref="Dice"/> liefert.
+    /// </summary>
+    /// <param name="windowSeconds">Das Fenster aus <c>x-ratelimit-window</c>, in Sekunden.</param>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Die Zugabe; bei einem unbekannten Fenster die des Tages (der längste Fall).</returns>
+    public static TimeSpan OffsetFor(int windowSeconds, double dice)
+    {
+        double anteil = Math.Clamp(dice, 0d, 0.999_999_9d);
+
+        // Ein Fenster, das die Quelle nicht nennt, ist der längste Fall — nicht der kürzeste. Wer hier
+        // rät, kommt zwanzig Sekunden später wieder und bekommt dieselbe 429.
+        if (windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds)
+        {
+            return Zugabe(MinuteLow, MinuteHigh, anteil);
+        }
+
+        if (windowSeconds > 0 && windowSeconds <= HourWindowSeconds)
+        {
+            return Zugabe(HourLow, HourHigh, anteil);
+        }
+
+        return Zugabe(DayLow, DayHigh, anteil);
+    }
+
+    /// <summary>
+    /// Die Wartezeit zu einem Ereignis: bis zum Reset (oder bis zur UTC-Mitternacht, wenn die Antwort
+    /// keine Frist nannte) plus die gewürfelte Zugabe des Fensters.
+    /// </summary>
+    /// <param name="windowSeconds">Das Fenster der Antwort, in Sekunden.</param>
+    /// <param name="resetUtc">Die Frist aus <c>x-ratelimit-reset</c>, wenn die Antwort eine nannte.</param>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Die Wartezeit, nie negativ.</returns>
+    public static TimeSpan DelayFor(int windowSeconds, DateTime? resetUtc, TimeProvider clock, double dice)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+
+        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
+        DateTime frist = resetUtc is { } genannt && genannt > jetzt
+            ? genannt.ToUniversalTime()
+            : jetzt.Date.AddDays(1); // Notanker: die nächste UTC-Mitternacht
+
+        TimeSpan wartezeit = frist - jetzt + OffsetFor(windowSeconds, dice);
+        return wartezeit < TimeSpan.Zero ? TimeSpan.Zero : wartezeit;
+    }
+
+    /// <summary>
+    /// Würfelt eine Zahl aus <c>[0,1)</c> — kryptografisch, nicht aus einem geteilten Generator: die
+    /// Zugabe soll bei zwei gleichzeitigen Aufrufen nicht dieselbe sein.
+    /// </summary>
+    /// <returns>Die Zufallszahl.</returns>
+    public static double Dice()
+    {
+        Span<byte> puffer = stackalloc byte[4];
+        RandomNumberGenerator.Fill(puffer);
+        uint wert = BitConverter.ToUInt32(puffer);
+        return wert / 4_294_967_296d;
+    }
+
+    /// <summary>
+    /// Liest das Fenster aus der Kopfzeile <c>x-ratelimit-window</c> — Sekunden, wie die Quelle sie
+    /// schreibt. Ein fehlender oder unlesbarer Wert gilt als Tagesfenster (F-M830: der längste Fall).
+    /// </summary>
+    /// <param name="windowHeader">Der Wert der Kopfzeile, oder null.</param>
+    /// <returns>Das Fenster in Sekunden.</returns>
+    public static int WindowOf(string? windowHeader)
+        => int.TryParse(windowHeader, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sekunden)
+           && sekunden > 0
+            ? sekunden
+            : DayWindowSeconds;
+
+    /// <summary>
+    /// Sitzt eine Fenster-Grenze aus: wartet bis zum Reset plus Zugabe und meldet, was sie tut. Eine
+    /// abgebrochene Wartezeit wird nicht verschluckt — der Aufrufer entscheidet, was mit dem Lauf
+    /// geschieht.
+    /// </summary>
+    /// <param name="quelle">Der Name der Quelle für das Protokoll.</param>
+    /// <param name="windowSeconds">Das Fenster der Antwort, in Sekunden.</param>
+    /// <param name="resetUtc">Die Frist der Antwort, wenn sie eine nannte.</param>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <param name="logger">Der Logger, oder null.</param>
+    /// <param name="dice">Die Zufallszahl; null heißt: frisch würfeln.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Die tatsächlich gewartete Zeit.</returns>
+    public static async Task<TimeSpan> WaitAsync(
+        string quelle,
+        int windowSeconds,
+        DateTime? resetUtc,
+        TimeProvider clock,
+        ILogger? logger,
+        double? dice,
+        CancellationToken ct)
+    {
+        TimeSpan wartezeit = DelayFor(windowSeconds, resetUtc, clock, dice ?? Dice());
+        logger?.LogWarning(
+            "[Sub Scribe-Q] {Source} — Fenstergrenze {Window} s: {Minutes} min warten (Frist {Reset} UTC, F-M830).",
+            quelle,
+            windowSeconds.ToString(CultureInfo.InvariantCulture),
+            Math.Round(wartezeit.TotalMinutes, 1).ToString("0.0", CultureInfo.InvariantCulture),
+            (resetUtc ?? clock.GetUtcNow().UtcDateTime.Date.AddDays(1))
+                .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+
+        await Task.Delay(wartezeit, clock, ct).ConfigureAwait(false);
+        return wartezeit;
+    }
+
+    /// <summary>Die Zugabe zwischen zwei Grenzen, linear gezogen.</summary>
+    /// <param name="low">Die untere Grenze.</param>
+    /// <param name="high">Die obere Grenze.</param>
+    /// <param name="anteil">Eine Zahl aus <c>[0,1)</c>.</param>
+    /// <returns>Die Zugabe.</returns>
+    private static TimeSpan Zugabe(TimeSpan low, TimeSpan high, double anteil)
+        => low + TimeSpan.FromTicks((long)Math.Round((high - low).Ticks * anteil));
+}

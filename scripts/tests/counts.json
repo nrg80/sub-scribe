@@ -1392,6 +1392,12 @@
       "checks": 4,
       "requirement": "F-M829",
       "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
+    },
+    "T473": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M830",
+      "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
     }
   }
 }

@@ -2202,10 +2202,37 @@ internal static class Program
             "F-M828: keine Stelle der Ampel nimmt die gemerkte Sitzung");
 
         // -----------------------------------------------------------------------------------------
+        // (ak) F-M830: "per minute abwarten plus 0.1 bis 0.25 Sekunden... Ist ne sonderlocke fuer
+        //      subsource" — die drei Fenster mit ECHTEN Aufrufen der Rechnung geprueft.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ak) Die drei Fenster der Sonderlocke (F-M830)");
+
+        var b = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff);
+        var offsetFor = b.GetMethod("OffsetFor", new[] { typeof(int), typeof(double) })!;
+        var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
+        TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
+
+        Check(Z(60, 0.0) == TimeSpan.FromMilliseconds(100) && Z(60, 0.999999) >= TimeSpan.FromMilliseconds(249),
+            "F-M830: Minutenfenster — Zugabe 0,1 bis 0,25 s");
+        Check(Z(3600, 0.0) == TimeSpan.FromSeconds(30) && Z(3600, 0.999999) >= TimeSpan.FromSeconds(89),
+            "F-M830: Stundenfenster — Zugabe 30 bis 90 s");
+        Check(Z(86400, 0.0) == TimeSpan.FromMinutes(30) && Z(86400, 0.999999) >= TimeSpan.FromMinutes(299),
+            "F-M830: Tagesfenster — Zugabe 30 bis 300 min");
+        Check(Z(0, 0.0) == TimeSpan.FromMinutes(30) && Z(12345, 0.0) == TimeSpan.FromMinutes(30),
+            "F-M830: ein unbekanntes Fenster gilt als Tagesfenster (der laengste Fall), nicht als Minutenfenster");
+        Check((int)windowOf.Invoke(null, new object?[] { null })! == 86400
+              && (int)windowOf.Invoke(null, new object?[] { "60" })! == 60
+              && (int)windowOf.Invoke(null, new object?[] { "unsinn" })! == 86400,
+            "F-M830: das Fenster kommt aus x-ratelimit-window; fehlt es, gilt der Tag");
+        Check(System.IO.File.Exists(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs")),
+            "F-M830: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T471, F-M682-F-M828)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T473, F-M682-F-M830)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
