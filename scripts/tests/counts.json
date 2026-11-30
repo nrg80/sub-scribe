@@ -1482,6 +1482,12 @@
       "checks": 6,
       "requirement": "F-M844, F-M845",
       "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
+    },
+    "T488": {
+      "suite": "gui-structure",
+      "checks": 5,
+      "requirement": "F-M846",
+      "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
     }
   }
 }

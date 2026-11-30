@@ -1868,10 +1868,23 @@ def main():
     check("F-M843: the first row of every source carries a hairline",
           "#ScribeStatusBox #SubsourceStatus" in html and "#ScribeStatusBox #OsStatus" in html,
           "separator selectors missing")
-    check("F-M843: the bars grew to 12px on a lighter track",
-          ".subdl-bar { background: #3f3f3f; border-radius: 6px; height: 12px;" in html, "bar rule not updated")
+    check("F-M846: the bars are 14px on a lighter track with rounded ends",
+          ".subdl-bar { background: #4a4a4a; border-radius: 7px; height: 14px;" in html, "bar rule not updated")
     check("F-M843: the number keeps its contrast and uses tabular figures",
           "font-variant-numeric: tabular-nums" in html and "opacity: 1;" in html, "number rule not updated")
+    # F-M846 (30.11.2026, nachdem F-M843 unsichtbar blieb): eine Regel, die zweimal dasteht, gewinnt
+    # mit der spaeteren Fassung — und die war die alte. Sechs Selektoren waren doppelt, alle sechs an
+    # Balken und Zahl. Diese Pruefung haelt den Block einschliesslich seiner Randzeilen sauber.
+    _seen = {}
+    _dup = []
+    for _m in re.finditer(r"(?m)^\s*(\.[\w\-]+(?:\.[\w\-]+)*)\s*\{", html):
+        _k = _m.group(1)
+        _seen[_k] = _seen.get(_k, 0) + 1
+    _dup = sorted(k for k, v in _seen.items() if v > 1)
+    check("F-M846: no selector in the stylesheet is declared twice (a later copy silently wins)",
+          not _dup, "declared twice: " + ", ".join(_dup[:6]))
+    check("F-M846: the reset line is a class, not an inline style",
+          "class=\"subdl-quota-reset\"" in html and ".subdl-quota-reset {" in html, "reset line not a class")
     # --- F-M359: the deferral note names the DAY of the next attempt, not just the time --------
     check("F-M359: a day+time formatter exists",
           "var subdlFmtDayTime = function (iso)" in html, "subdlFmtDayTime missing")
