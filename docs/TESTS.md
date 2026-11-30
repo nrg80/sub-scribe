@@ -1243,3 +1243,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T483:** Keine erfundene Frist bei der fünften Quelle (F-M840), in `sources`. **2 Prüfungen**: die Auskunft behauptet keine Frist für Tag oder Stunde, und das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten.
 
 **T484:** Die Ampel-Zeilen stehen in Sitzreihenfolge (F-M841), in `sources`. **1 Prüfung**: `SubsourceStatus` steht vor `SubdlLoginStatus` vor `TvstStatus` vor `OsStatus`.
+
+**T485:** Die Drosseln erreichen auch die fünfte Quelle und opensubtitles.com (F-M842), in `sources`. **4 Prüfungen**: die Client-Fabrik hängt die API-Pause an jede Kette, beide Engines rufen über den Kontext-Client ab, der Übertragungs-Takt steht in Abruf und Abgabe, und der Slot im Abruf sitzt im quellenneutralen Weg. Gemessen: 86 → 594 ms (subsource.net), 43 → 546 ms (opensubtitles.com) bei `MinCallPauseSec` 0,5.

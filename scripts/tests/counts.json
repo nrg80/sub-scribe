@@ -1464,6 +1464,12 @@
       "checks": 1,
       "requirement": "F-M841",
       "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
+    },
+    "T485": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M842",
+      "title": "API-Pause und Uebertragungs-Takt wirken auch fuer die fuenfte Quelle und opensubtitles.com (gemessen 86 -> 594 ms bzw. 43 -> 546 ms)."
     }
   }
 }

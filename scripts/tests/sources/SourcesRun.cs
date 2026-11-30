@@ -1743,6 +1743,35 @@ internal static class Program
         // Ampel-Block der Seite stand aber noch in der alten Folge und fuehrte sie zuletzt.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M842 (Betreiberauftrag 30.11.2026: "Und bitte einmal pruefen ob die api rate limits und
+        // download/upload rate limits auch auf subsource und os wirken"): beide Drosseln sitzen in
+        // gemeinsamem Code, nicht je Quelle — die API-Pause in der einen Client-Fabrik, der
+        // Uebertragungs-Takt im gemeinsamen Abruf- und Abgabeweg. Gemessen am 30.11.2026.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
+
+        string fabrik = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(fabrik.Contains("new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal),
+            "F-M842: die gemeinsame Client-Fabrik haengt die API-Pause an jede Kette");
+
+        string ssEngine = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
+        string osEngineText = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
+        Check(ssEngine.Contains("new SubsourceClient(context.Http", StringComparison.Ordinal)
+              && osEngineText.Contains("new OpenSubtitlesClient(context.Http", StringComparison.Ordinal),
+            "F-M842: fuenfte Quelle und os rufen ueber den Client des Kontexts ab — also ueber die gedrosselte Kette");
+
+        string abruf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        string abgabe = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(abruf.Contains("await _limiter.WaitForTransferSlotAsync(ct)", StringComparison.Ordinal)
+              && abgabe.Contains("await _limiter.WaitForTransferSlotAsync(runCt)", StringComparison.Ordinal),
+            "F-M842: der Uebertragungs-Takt wird im gemeinsamen Abruf- UND Abgabeweg genommen");
+
+        int slot = abruf.IndexOf("WaitForTransferSlotAsync(ct)", StringComparison.Ordinal);
+        Check(slot > 0 && abruf.LastIndexOf("DownloadCandidateRawAsync", slot, StringComparison.Ordinal) >= 0,
+            "F-M842: der Slot steht im quellenneutralen Abrufweg (ein Kandidat, jede Quelle)");
+
         Console.WriteLine("(u) Ampel-Block in Sitzreihenfolge (F-M841)");
 
         string seite841 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
