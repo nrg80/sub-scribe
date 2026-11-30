@@ -1196,3 +1196,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T460:** Das Recovery-Feuer hängt am Reset der gefragten Quelle (F-M817), in `sources`. **6 Prüfungen**. `WaitOutDailyLimitAsync` nimmt zuerst `kontingent.ResetAtUtc` (opensubtitles.com nennt `reset_time_utc`), dann die SubDL-Kopfzeile, dann den Notanker; das Feuer wird mit genau diesem Reset gestellt, der Jitter bleibt beim Koordinator, und das Protokoll nennt Quelle und Reset.
 
 **T461:** Der Schlüssel allein trägt die Erreichbarkeit, das Konto die Zahlen (F-M818), in `sources`. **5 Prüfungen**. Die Erreichbarkeit wird über `/infos/formats` gefragt (nicht über das Konto, das ohne Merkzeichen 401 antwortet); ohne Konto meldet die Ampel „reachable · no account", es gibt keine Kontingent-Zeile sondern die Auskunft „no account: nothing to count", und „Konto" heißt Benutzer **und** Kennwort.
+
+**T462:** Geheimfelder löschen (F-M819), in `sources`. **4 Prüfungen** plus die umgestellte Prüfung aus F-M683. `null` heißt „ich sage nichts dazu" (Wert bleibt), der ausdrücklich leere Text löscht den Eintrag und steht in `written`, die alte Regel (leer = unverändert) ist fort.

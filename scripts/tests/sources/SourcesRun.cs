@@ -974,10 +974,23 @@ internal static class Program
                 registry, tmp, SubdlEngine.SourceKey,
                 new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = string.Empty });
             var nachLeerem = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
-            Check(leerGeheim.Ok && nachLeerem.Has(SubdlEngine.FieldApiKey)
-                  && string.Equals(nachLeerem.Secret(SubdlEngine.FieldApiKey), PruefSchluessel, StringComparison.Ordinal),
-                "F-M683 (C): ein leeres Geheimfeld bedeutet „unverändert lassen\" — der abgelegte Wert bleibt",
+            // F-M819 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): die Regel von F-M683
+            // gilt jetzt nur noch fuer `null` („ich sage nichts dazu"). Der ausdruecklich leere Text
+            // loescht — vorher blieb er stillschweigend folgenlos, und ein Geheimnis war nicht zu entfernen.
+            Check(leerGeheim.Ok && !nachLeerem.Has(SubdlEngine.FieldApiKey),
+                "F-M819: ein ausdruecklich leeres Geheimfeld loescht den abgelegten Wert",
                 "gesetzt=" + nachLeerem.Has(SubdlEngine.FieldApiKey));
+
+            // Erst wieder einen Wert ablegen — sonst prueft der null-Fall an einem bereits geloeschten Feld.
+            _ = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
+                registry, tmp, SubdlEngine.SourceKey,
+                new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = PruefSchluessel });
+            var stillGeheim = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
+                registry, tmp, SubdlEngine.SourceKey,
+                new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = null });
+            var nachNull = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
+            Check(stillGeheim.Ok && nachNull.Has(SubdlEngine.FieldApiKey),
+                "F-M819: null heisst 'ich sage nichts dazu' — der abgelegte Wert bleibt stehen");
 
             // ---- F-M754: derselbe Schalter, derselbe Name, dieselbe Zeile Hilfe --------------------
             // Betreiberanweisung 25.11.2026: "Die gui Beschreibung zu prefer season zips bitte auch zum
@@ -1975,10 +1988,29 @@ internal static class Program
             "F-M818: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
 
         // -----------------------------------------------------------------------------------------
+        // (aa) F-M819: „Geheimfelder bitte fixen" — ein Geheimnis liess sich ueber die Route nicht
+        //      loeschen (weder null noch "", beide stillschweigend uebergangen). Jetzt: null = ich sage
+        //      nichts dazu (Wert bleibt), ausdruecklich leerer Text = loeschen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(aa) Geheimfelder loeschen (F-M819)");
+
+        string speicher = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
+        Check(speicher.Contains("if (feld.IsSecret && paar.Value is null)", StringComparison.Ordinal),
+            "F-M819: null heisst 'ich sage nichts dazu' — der Wert bleibt stehen");
+        Check(speicher.Contains("if (feld.IsSecret && paar.Value!.Length == 0)", StringComparison.Ordinal)
+              && speicher.Contains("merged.Remove(feld.Key);", StringComparison.Ordinal),
+            "F-M819: der ausdruecklich leere Text loescht den Eintrag");
+        Check(speicher.Contains("geschrieben.Add(feld.Key);\n                continue;", StringComparison.Ordinal),
+            "F-M819: das Loeschen steht in der Meldung (written) — keine stille Aenderung");
+        Check(!speicher.Contains("if (feld.IsSecret && string.IsNullOrWhiteSpace(paar.Value))", StringComparison.Ordinal),
+            "F-M819: die alte Regel (leer = unveraendert) ist weg");
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T461, F-M682-F-M818)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T462, F-M682-F-M819)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

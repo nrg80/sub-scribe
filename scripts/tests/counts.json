@@ -1326,6 +1326,12 @@
       "checks": 5,
       "requirement": "F-M818",
       "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
+    },
+    "T462": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M819",
+      "title": "Geheimfelder loeschen: null = unveraendert, ausdruecklich leer = Eintrag entfernen (steht in written), alte Regel fort."
     }
   }
 }
