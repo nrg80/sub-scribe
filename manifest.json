@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.12",
-        "changelog": "v12.4.0.12: die Kontingent-Balken von subsource.net zeigen Rest und Grenze desselben Topfes (Abruf = Tag, Suche = Stunde, Grenzen 7200/1800 aus den Kopfzeilen), und opensubtitles.com behaelt seine Zeile mit dem Grund, wenn die Anmeldung scheitert (HTTP 503) — statt dass der Block verschwindet.",
+        "version": "12.4.0.13",
+        "changelog": "v12.4.0.13: subsource.net behauptet keine Reset-Zeit mehr (die Kopfzeile nennt nur die Minutenfrist); das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.12-dev/Jellyfin.Plugin.SubdlSync_12.4.0.12.zip",
-        "checksum": "1e640d2cfb5a21c62f2db4534984739e",
-        "timestamp": "2026-11-30T17:27:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.13-dev/Jellyfin.Plugin.SubdlSync_12.4.0.13.zip",
+        "checksum": "34a91360bdd4751031b18b6eb1c071fe",
+        "timestamp": "2026-11-30T18:50:38Z"
       }
     ]
   }
