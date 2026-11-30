@@ -1445,7 +1445,7 @@
       "suite": "sources",
       "checks": 3,
       "requirement": "F-M838",
-      "title": "Abruf-Marke der fuenften Quelle: beide Zweige schreiben sie, MarkSidecar und MarkEmbed nehmen ssDownloadId an, der Ablauf reicht die Kennung an allen vier Stellen durch."
+      "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
     }
   }
 }
