@@ -33,7 +33,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// einen Namen gefunden, und sie führt STAFFEL-BEHÄLTER: ein Eintrag, dessen Releasename eine Staffel
 /// und keine Folge nennt, ist ein Behälter über die ganze Staffel (gemessen: <c>Dark.S01</c> mit zehn
 /// Dateien im ZIP). Sie hat KEINEN Meldeweg und KEINEN Upload-Weg — die Schnittstelle kennt keine
-/// solche Route (gemessen am 30.11.2026), also ist die Quelle reines Herunterladen.
+/// solche Route (gemessen am 30.11.2026), also ist die Quelle für UNS reines Herunterladen.
+/// <b>Achtung, feiner Unterschied:</b> die WEBSITE kennt das Hochladen (<c>subsource.net/upload</c>,
+/// „Upload subtitles for movies and TV shows"), nur die API nicht. Was ein Mensch im Browser kann,
+/// kann dieses Plugin dort trotzdem nicht — deshalb <c>CanUpload = false</c>. Wer die Karte liest,
+/// soll nicht glauben, die Seite nehme überhaupt nichts an.
 /// </para>
 /// <para>
 /// WARUM ES KEINEN FOLGEN-PARAMETER GIBT UND WAS DARAUS FOLGT. Die Schnittstelle filtert NICHT nach
@@ -174,7 +178,8 @@ public sealed class SubsourceEngine : ISourceEngine
         TabName = "subsource",
         ShortName = "subsource",
 
-        // Kein Upload-Weg: die Schnittstelle führt keine Abgabe-Route (gemessen 30.11.2026).
+        // Kein Upload-Weg über die SCHNITTSTELLE — die führt keine Abgabe-Route (gemessen 30.11.2026).
+        // Die Website kann es (subsource.net/upload); das Plugin hat dort keinen Weg hinein.
         CanUpload = false,
         CanPostprocess = false,
         CanReport = false,
