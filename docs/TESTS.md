@@ -1241,3 +1241,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T482:** Die Kontingent-Balken (F-M839), in `sources`. **7 Prüfungen**: Rest und Grenze kommen aus demselben Topf (Abruf = Tag, Suche = Stunde), die Grenzen der großen Töpfe werden gelesen, nur eine Quelle ohne Kontingent verliert ihre Zeile, der Vertrag trägt `KeepsQuota`, und die Seite zeichnet ohne Grenze den Grund als Text; die Zeilen der fünften Quelle heißen nach dem Fenster.
 
 **T483:** Keine erfundene Frist bei der fünften Quelle (F-M840), in `sources`. **2 Prüfungen**: die Auskunft behauptet keine Frist für Tag oder Stunde, und das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten.
+
+**T484:** Die Ampel-Zeilen stehen in Sitzreihenfolge (F-M841), in `sources`. **1 Prüfung**: `SubsourceStatus` steht vor `SubdlLoginStatus` vor `TvstStatus` vor `OsStatus`.

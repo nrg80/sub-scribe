@@ -1737,6 +1737,22 @@ internal static class Program
         // es gerade nicht lesen kann (gescheiterte Anmeldung, HTTP 503).
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M841 (Betreiberbefund 30.11.2026: "The order of sources seems to be rearranged after plugin
+        // update"): Karten, gespeicherte Liste und Lauf fuehren die fuenfte Quelle auf Platz 1, der
+        // Ampel-Block der Seite stand aber noch in der alten Folge und fuehrte sie zuletzt.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(u) Ampel-Block in Sitzreihenfolge (F-M841)");
+
+        string seite841 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        int posSub = seite841.IndexOf("id=\"SubsourceStatus\"", StringComparison.Ordinal);
+        int posSubdl = seite841.IndexOf("id=\"SubdlLoginStatus\"", StringComparison.Ordinal);
+        int posTvst = seite841.IndexOf("id=\"TvstStatus\"", StringComparison.Ordinal);
+        int posOs = seite841.IndexOf("id=\"OsStatus\"", StringComparison.Ordinal);
+        Check(posSub > 0 && posSub < posSubdl && posSubdl < posTvst && posTvst < posOs,
+            "F-M841: die Ampel-Zeilen stehen in der Sitzreihenfolge (subsource, subdl, tvst, os)");
+
         Console.WriteLine("(t) Balken stimmen und bleiben stehen (F-M839)");
 
         var subsourceStatusText = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));

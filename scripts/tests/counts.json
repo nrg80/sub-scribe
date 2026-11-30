@@ -1458,6 +1458,12 @@
       "checks": 2,
       "requirement": "F-M840",
       "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
+    },
+    "T484": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M841",
+      "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
     }
   }
 }
