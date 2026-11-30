@@ -1860,8 +1860,18 @@ def main():
     # --- F-M358: the status rows sit on the same rhythm as the worker lines ----------------------
     check("F-M358: the status box no longer adds a flex gap of its own",
           "gap:0.8em" not in html, "the inline gap is still on #ScribeStatusBox")
-    check("F-M358: its rows carry no margin (same rhythm as the workers block)",
-          "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html, "margin:0 rule missing")
+    # F-M843 (Betreiberauftrag 30.11.2026: "Die Lesbarkeit von connections ist schwierig. Es wirkt
+    # gedrungen." — "Ja" zu den Vorschlaegen 1-3): die Randlosigkeit aus F-M358 ist damit ueberholt;
+    # die Ampel-Zeilen tragen wieder Luft und die erste Zeile jeder Quelle eine Trennlinie.
+    check("F-M843: the status rows breathe again (0.35em, supersedes the margin:0 from F-M358)",
+          "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" in html, "margin rule missing")
+    check("F-M843: the first row of every source carries a hairline",
+          "#ScribeStatusBox #SubsourceStatus" in html and "#ScribeStatusBox #OsStatus" in html,
+          "separator selectors missing")
+    check("F-M843: the bars grew to 12px on a lighter track",
+          ".subdl-bar { background: #3f3f3f; border-radius: 6px; height: 12px;" in html, "bar rule not updated")
+    check("F-M843: the number keeps its contrast and uses tabular figures",
+          "font-variant-numeric: tabular-nums" in html and "opacity: 1;" in html, "number rule not updated")
     # --- F-M359: the deferral note names the DAY of the next attempt, not just the time --------
     check("F-M359: a day+time formatter exists",
           "var subdlFmtDayTime = function (iso)" in html, "subdlFmtDayTime missing")

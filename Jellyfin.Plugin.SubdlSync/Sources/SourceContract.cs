@@ -626,6 +626,12 @@ public sealed record SourceFetchAnswer(
     public int Status { get; init; }
 
     /// <summary>
+    /// F-M845: Wahr, wenn die Bytes aus der gemeinsamen Archiv-Ablage kamen und deshalb KEIN Abruf
+    /// nötig war. Der Lauf weist das in der Zusammenfassung als Cache-Treffer aus.
+    /// </summary>
+    public bool ServedFromCache { get; init; }
+
+    /// <summary>
     /// F-M686: eine echte leere Antwort der Quelle — ein 200, das nichts trug. Sie ist von „kein
     /// Abruf" (Status 0) und von einer Absage zu unterscheiden; der Ablauf wiederholt genau diesen
     /// Fall (F-M455).
@@ -1008,6 +1014,14 @@ public enum SourceFault
 
     /// <summary>Der Zugang fehlt oder gilt nicht mehr.</summary>
     AuthFailed,
+
+    /// <summary>
+    /// F-M844 (Betreiberansage 30.11.2026: „Abrufkontingent erschöpft ist kein reject sondern ein
+    /// pass." / „Kein pass sondern ein skip"): Die Quelle darf für diesen Lauf nicht, weil ihr
+    /// Kontingent aufgebraucht ist oder sie pausiert. Kein Fehler der Quelle, kein Fehler des
+    /// Kandidaten — der Abruf wird ausgelassen und als Skip gezaehlt, nicht als Reject.
+    /// </summary>
+    QuotaSpent,
 
     /// <summary>Die Quelle hat abgelehnt, mit Grund.</summary>
     Rejected,

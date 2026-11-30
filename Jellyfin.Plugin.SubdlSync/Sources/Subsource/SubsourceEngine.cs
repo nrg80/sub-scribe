@@ -145,6 +145,8 @@ public sealed class SubsourceEngine : ISourceEngine
     };
 
     private readonly SourceEngineContext _context;
+
+    private readonly Api.ArchiveDiskCache? _ablage;
     private readonly SubsourceClient _client;
 
     /// <summary>
@@ -159,6 +161,10 @@ public sealed class SubsourceEngine : ISourceEngine
         _context = context ?? throw new ArgumentNullException(nameof(context));
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
+        // F-M845 (Betreiberansage 30.11.2026: „Und auch subsource hat packs die gechacht werden sollten"):
+        // die gemeinsame Archiv-Ablage. Das ZIP eines Behälters wird EINMAL geholt und abgelegt; jede
+        // weitere Folge desselben Behälters kommt aus der Ablage, ohne einen zweiten Abruf zu kosten.
+        _ablage = context.ArchiveCache;
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
 
@@ -663,15 +669,38 @@ public sealed class SubsourceEngine : ISourceEngine
                 "subsource.net needs an API key — the source carries none"));
         }
 
+        // F-M845: der Schluessel nennt die QUELLE und den Eintrag — der Griff allein ist nicht eindeutig.
+        string ablageSchluessel = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
+        bool ausDerAblage = false;
+        byte[]? zip = null;
+        if (_ablage is { Enabled: true } && _ablage.TryGet(ablageSchluessel, out byte[]? abgelegt) && abgelegt is { Length: > 0 })
+        {
+            zip = abgelegt;
+            ausDerAblage = true;
+        }
+
         try
         {
-            SubsourceFile datei = await _client.DownloadAsync(id, ct).ConfigureAwait(false);
-            if (!datei.Ok)
+            if (zip is null)
             {
-                return SourceFetchAnswer.Because(Fault(datei.Status, datei.Reason)) with { Status = datei.Status };
+                SubsourceFile datei = await _client.DownloadAsync(id, ct).ConfigureAwait(false);
+                if (!datei.Ok)
+                {
+                    return SourceFetchAnswer.Because(Fault(datei.Status, datei.Reason)) with { Status = datei.Status };
+                }
+
+                zip = datei.Bytes;
+
+                // Abgelegt wird nur ein echter Behälter (ZIP). Eine einzelne SRT ist billig und
+                // ohnehin folgenspezifisch — sie in die Ablage zu legen, würde nur Platz kosten.
+                if (_ablage is { Enabled: true } && IstBehaelter(zip))
+                {
+                    _ablage.Put(ablageSchluessel, zip);
+                }
             }
 
-            return Unpack(datei.Bytes, id, gewuenscht, behaelter, request.MemberName);
+            SourceFetchAnswer antwort = Unpack(zip, id, gewuenscht, behaelter, request.MemberName);
+            return ausDerAblage ? antwort with { ServedFromCache = true } : antwort;
         }
         catch (OperationCanceledException)
         {
@@ -682,6 +711,15 @@ public sealed class SubsourceEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
     }
+
+    /// <summary>
+    /// F-M845: Ist das ein Archiv (ZIP)? Nur ein Behälter gehört in die Ablage — eine einzelne SRT
+    /// würde dort nur Platz kosten. Erkannt wird das an der Signatur <c>PK\u0003\u0004</c>.
+    /// </summary>
+    /// <param name="bytes">Die geholten Bytes.</param>
+    /// <returns>Wahr, wenn es ein ZIP ist.</returns>
+    private static bool IstBehaelter(byte[] bytes)
+        => bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
 
     /// <summary>
     /// Entpackt das ZIP und wählt die gewünschte Datei. Die Reihenfolge ist die der Grenze: ein

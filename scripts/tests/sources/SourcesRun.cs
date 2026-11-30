@@ -1750,6 +1750,42 @@ internal static class Program
         // Uebertragungs-Takt im gemeinsamen Abruf- und Abgabeweg. Gemessen am 30.11.2026.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M844 (Betreiberansage 30.11.2026: "Abrufkontingent erschöpft ist kein reject sondern ein
+        // pass." / "Kein pass sondern ein skip") und F-M845 ("Und auch subsource hat packs die
+        // gechacht werden sollten").
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(w) Erschoepftes Kontingent ist ein Skip, subsource-Packs liegen in der Ablage");
+
+        string abruf844 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(abruf844.Contains("public int SkippedByQuota", StringComparison.Ordinal)
+              && abruf844.Contains("summary.SkippedByQuota++", StringComparison.Ordinal),
+            "F-M844: der Lauf fuehrt fuer erschoepftes Kontingent einen eigenen Zaehler");
+        Check(abruf844.Contains("download skip {Release}", StringComparison.Ordinal),
+            "F-M844: die Zeile heisst \"download skip\", nicht \"download reject\"");
+        int skipBlock = abruf844.IndexOf("if (dl.Skipped)", StringComparison.Ordinal);
+        int skipEnde = skipBlock < 0 ? -1 : abruf844.IndexOf("continue;", skipBlock, StringComparison.Ordinal);
+        Check(skipBlock > 0 && skipEnde > skipBlock
+              && !abruf844[skipBlock..skipEnde].Contains("RememberAndReportAsync", StringComparison.Ordinal)
+              && !abruf844[skipBlock..skipEnde].Contains("RejectedCandidates", StringComparison.Ordinal),
+            "F-M844: ein Skip schreibt kein Urteil und erhoeht keinen Reject-Zaehler");
+
+        string vertrag844 = File.ReadAllText(Path.Combine(sourcesDir, "SourceContract.cs"));
+        Check(vertrag844.Contains("QuotaSpent", StringComparison.Ordinal)
+              && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
+            "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
+
+        string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
+        Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
+              && ss845.Contains("_ablage.TryGet(ablageSchluessel", StringComparison.Ordinal)
+              && ss845.Contains("_ablage.Put(ablageSchluessel", StringComparison.Ordinal),
+            "F-M845: die fuenfte Quelle legt ihre Behaelter in die gemeinsame Ablage und liest sie zuerst");
+        Check(ss845.Contains("IstBehaelter(zip)", StringComparison.Ordinal),
+            "F-M845: abgelegt wird nur ein Archiv (ZIP-Signatur), keine einzelne SRT");
+        Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
+            "F-M845: die Antwort sagt, ob die Bytes aus der Ablage kamen");
+
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 
         string fabrik = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));

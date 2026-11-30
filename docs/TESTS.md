@@ -1226,7 +1226,9 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T475:** Wie ein gespeicherter Fund zählt (F-M832), in `seasonpack`. **3 Prüfungen**: ein Behälter ist einer, wenn die Engine es sagt (`FullSeason`) ODER die Quelle zwei Mitglieder nennt — der gemessene subsource-Behälter meldet `files: null` und ist trotzdem einer; die Signifikanz wird VOR dem Behälter-Zweig geprüft, damit jeder gespeicherte Fund in genau einem Topf landet; und der Pack-Zähler bekommt die Signifikanz nicht mehr durchgereicht.
 
-**T476:** Sitz und Hilfetext der fünften Quelle (F-M833), in `sources`. **2 Prüfungen**: die Sitzreihe führt `subsource` an dritter Stelle — hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles; und der Hilfetext des Schlüsselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, mit dem Link auf die Seite selbst.
+**T486:** Der Verbindungsblock bekommt Luft (F-M843), in `gui-structure`. **4 Prüfungen**: Ampel-Zeilen mit 0,35em und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in `tabular-nums`.
+
+**T476:** Sitz und Hilfetext der fünften Quelle (F-M833), in `sources`. **2 Prüfungen**: die Sitzreihe führt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schlüsselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst.
 
 **T477:** Die Beschriftungen der fünften Quelle (F-M834), in `sources`. **3 Prüfungen**: der Reiter der vierten Quelle ist ausgeschrieben (`opensubtitles`), der Reiter der fünften bleibt kurz (`subsource`, ohne `.net`), und die Karte der fünften trägt den vollen Namen `subsource.net`.
 
@@ -1245,3 +1247,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T484:** Die Ampel-Zeilen stehen in Sitzreihenfolge (F-M841), in `sources`. **1 Prüfung**: `SubsourceStatus` steht vor `SubdlLoginStatus` vor `TvstStatus` vor `OsStatus`.
 
 **T485:** Die Drosseln erreichen auch die fünfte Quelle und opensubtitles.com (F-M842), in `sources`. **4 Prüfungen**: die Client-Fabrik hängt die API-Pause an jede Kette, beide Engines rufen über den Kontext-Client ab, der Übertragungs-Takt steht in Abruf und Abgabe, und der Slot im Abruf sitzt im quellenneutralen Weg. Gemessen: 86 → 594 ms (subsource.net), 43 → 546 ms (opensubtitles.com) bei `MinCallPauseSec` 0,5.
+
+**T487:** Erschöpftes Kontingent ist ein Skip und subsource-Packs liegen in der Ablage (F-M844, F-M845), in `sources`. **6 Prüfungen**: eigener Zähler und eigene Zeile, kein Urteil und kein Reject im Skip-Zweig, Vertrag und Ergebnis kennen `QuotaSpent`/`Skipped`, die fünfte Quelle liest und schreibt die Ablage, abgelegt wird nur ein ZIP, und die Antwort nennt `ServedFromCache`.

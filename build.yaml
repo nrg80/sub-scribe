@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.14"
+version: "12.4.0.16"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.16: erschoepftes Abrufkontingent zaehlt als Skip statt Reject (eigene Zeile, kein Urteil, kein Bericht);
+       die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage und kosten nur einen Abruf.
+  v12.4.0.15: der Verbindungsblock bekommt Luft — Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken
+       12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums.
   v12.4.0.14: der Ampel-Block der Seite fuehrt die Quellen in Sitzreihenfolge (subsource nach TMDb) — Karten,
        gespeicherte Liste und Lauf taten das schon.
   v12.4.0.13: subsource.net behauptet keine Reset-Zeit mehr (die Kopfzeile nennt nur die Minutenfrist); das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten.

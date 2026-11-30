@@ -1,7 +1,7 @@
 # Sub Scribe
 
 Sub Scribe keeps your Jellyfin library subtitled. It works with five subtitle sites —
-[SubDL](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
+[SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
 [moviesubtitles.org](https://www.moviesubtitles.org),
 [opensubtitles.com](https://www.opensubtitles.com) and
 [subsource.net](https://subsource.net). It **downloads** the subtitles that are missing for
