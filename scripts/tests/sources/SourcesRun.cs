@@ -2534,6 +2534,72 @@ internal static class Program
         // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der
         // aus dem echten Lauf vom 30.11.2026 (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb).
         // -----------------------------------------------------------------------------------------
+        Console.WriteLine("(am) Jede Quelle meldet ihren letzten Status — 0 Treffer sind keine Stoerung (F-M866)");
+
+        // Betreiberansage 01.12.2026: „Zero hits muss sauber erkannt werden und ist keine Systemstörung"
+        // und „Für alle engines". Vorher meldeten nur tvst und msub ihren Status; fuer subsource, os und
+        // die Hauptsuche stand deshalb in jeder Verdichtungszeile „no answer", obwohl dieselben Laeufe
+        // 87 Aufrufe (subsource) und 96 Aufrufe (os) in ihren Zaehlern zeigten. Die Regel haengt an der
+        // ENGINE, nicht am Namen: wer sucht, sagt auch, was er gehoert hat.
+        var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
+                or "MsubEngine.cs" or "OsEngine.cs")
+            .ToList();
+        Check(engineMitSuche.Count == 5, "F-M866: alle fuenf Engines gefunden (" + engineMitSuche.Count + ")");
+        var ohneAuskunft = new List<string>();
+        foreach (var engineTyp in new[]
+                 {
+                     typeof(SubsourceEngine), typeof(SubdlEngine), typeof(TvstEngine),
+                     typeof(MsubEngine), typeof(OsEngine),
+                 })
+        {
+            // Nachgesehen am TYP, nicht im Text: die Selbstauskunft ist ein geschachtelter Typ, der die
+            // Schnittstelle traegt — ein Textvergleich wuerde auch einen toten Restcode durchlassen.
+            bool meldet = engineTyp
+                .GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Any(t => typeof(ISourceDiagnostics).IsAssignableFrom(t));
+            string quelle = File.ReadAllText(Path.Combine(
+                sourcesDir,
+                engineTyp.Name.Replace("Engine", string.Empty, StringComparison.Ordinal),
+                engineTyp.Name + ".cs"));
+            bool zugewiesen = quelle.Contains("Diagnostics = new ", StringComparison.Ordinal);
+            if (!meldet || !zugewiesen)
+            {
+                ohneAuskunft.Add(engineTyp.Name);
+            }
+
+            Check(meldet && zugewiesen,
+                "F-M866: " + engineTyp.Name + " meldet den Status ihres eigenen Weges",
+                "Auskunft=" + meldet + " zugewiesen=" + zugewiesen);
+        }
+
+        Check(ohneAuskunft.Count == 0,
+            "F-M866: keine Engine ohne Selbstauskunft — " + string.Join(", ", ohneAuskunft));
+
+        // Gerendert, nicht gelesen: die Zeile selbst muss die beiden Faelle auseinanderhalten.
+        Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0) == "HTTP 200, 0 hit(s)",
+            "F-M866: null Treffer lesen sich als Antwort — \"HTTP 200, 0 hit(s)\"",
+            Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0));
+        Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0) == "no answer, 0 hit(s)",
+            "F-M866: \"no answer\" bleibt dem Status 0 vorbehalten (keine Antwort erhalten)",
+            Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0));
+
+        string ablauf866 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(ablauf866.Contains("antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);", StringComparison.Ordinal),
+            "F-M866: die Verdichtungszeile nennt auch fuer die Hauptsuche Status und Trefferzahl — kein nackter Name mehr");
+
+        string ssClient866 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
+        Check(ssClient866.Split("LastStatus = 0;").Length - 1 >= 2,
+            "F-M866: beide Suchwege der fuenften Quelle beginnen ohne Status (sonst erbt eine Anfrage-freie Suche den alten)");
+        string osClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(osClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
+            "F-M866: die Suche bei opensubtitles.com beginnt ohne Status");
+        string subdlClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(subdlClient866.Contains("public int LastStatus", StringComparison.Ordinal)
+              && subdlClient866.Contains("LastStatus = (int)resp.StatusCode;", StringComparison.Ordinal)
+              && subdlClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
+            "F-M866: die Hauptsuche schreibt den Status ihrer Suchantwort auf und setzt ihn am Suchbeginn zurueck");
+
         Console.WriteLine("(al) Die Packs-Schalter der fuenften Quelle (F-M831)");
 
         var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);

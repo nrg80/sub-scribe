@@ -331,6 +331,10 @@ public sealed class OpenSubtitlesClient
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        // F-M866: die Suche beginnt ohne Status — sonst erbte eine Suche ohne Anfrage den Status der
+        // Anmeldung, und „0 Treffer" wäre von „keine Antwort" nicht zu unterscheiden.
+        LastStatus = 0;
+
         var felder = new List<string>();
         switch (query.By)
         {

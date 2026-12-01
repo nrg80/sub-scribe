@@ -10,6 +10,7 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -446,7 +447,16 @@ public class ScribeQuota : ControllerBase
                     DataFolder: plugin.DataFolderPath),
                 plugin.Configuration ?? new PluginConfiguration());
 
-            foreach (var quelle in registry.Status)
+            // F-M867 (Betreiberanweisung 01.12.2026: „Die qouta balken auf gui status bitte auch in
+            // die Reihenfolge subsouce, subdl, os bringen"): die Balken folgen derselben Reihenfolge wie
+            // Karten, Reiter und Läufe — der gespeicherten Liste des Betreibers, sonst den Sitzen. Die
+            // Reihenfolge der Selbstauskunft ist dafür NICHT maßgeblich: sie führt SubDL zuerst, weil
+            // dort das Konto sitzt, und die Balken liefen der Seite damit hinterher.
+            var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
+                .DisplayKeys(plugin.Configuration)
+                .ToList();
+
+            foreach (var quelle in registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key)))
             {
                 foreach (var richtung in new[] { true, false })
                 {
@@ -570,5 +580,18 @@ public class ScribeQuota : ControllerBase
 
         // FetchedAt: ISO-8601 UTC; the UI renders it in the viewer's timezone (user decision 09.09.2026)
         return new { plan, search, downloads, cached, local = LocalRateLimitState(), fetchedAt = fetchedUtc.ToString("O") };
+    }
+
+    /// <summary>
+    /// F-M867: der Platz einer Quelle in der Anzeigereihenfolge; was die Reihenfolge nicht nennt,
+    /// steht hinten.
+    /// </summary>
+    /// <param name="reihe">Die Anzeigereihenfolge als Schlüssel.</param>
+    /// <param name="key">Der Schlüssel der Quelle.</param>
+    /// <returns>Der Platz, oder <see cref="int.MaxValue"/>.</returns>
+    private static int Rang(System.Collections.Generic.List<string> reihe, string key)
+    {
+        int platz = reihe.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        return platz < 0 ? int.MaxValue : platz;
     }
 }

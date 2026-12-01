@@ -1285,3 +1285,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T504:** Die Knopfreihe schließt mit den Reitern ab (F-M864), in `gui-structure`. **2 Prüfungen**: die Kopfzeilenknöpfe setzen `margin: 0`, und das Raster gibt jedem Knopf die volle Spaltenbreite (kein Rand außerhalb der Spalte).
 
 **T505:** Der Zeitstempel steht unter dem Auffrischknopf (F-M865), in `gui-structure`. **1 Prüfung**, zusammen mit der bestehenden Prüfung auf genau ein Element: der Stempel liegt hinter dem Knopf.
+
+**T506:** Null Treffer sind eine Antwort, keine Störung (F-M866), in `sources`. **13 Prüfungen**: jede der fünf Engines meldet den Status ihres Weges und keine bleibt ohne Auskunft, `no answer` steht nur für Status 0, die Hauptsuche schreibt Status und Trefferzahl in die Verdichtungszeile, und alle drei Suchwege setzen den Status am Suchbeginn zurück.
+
+**T507:** Die Kontingent-Balken stehen in der Anzeigereihenfolge (F-M867), in `endpoints`. **3 Prüfungen**: mit gespeicherter Liste und ohne stehen `subsource`, `subdl`, `os` voran, und der Kontingent-Endpunkt ordnet seine Zeilen nach dieser Reihenfolge statt nach der Selbstauskunft.

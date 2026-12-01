@@ -66,6 +66,13 @@ public sealed class ScribeApiClient
     public int LastRejectedByFormat { get; private set; }
 
     /// <summary>
+    /// F-M866: der HTTP-Status der LETZTEN Suchantwort dieses Clients, 0 wenn keine kam. Der Lauf liest
+    /// ihn, damit „0 hit(s)" und „keine Antwort" zwei verschiedene Aussagen bleiben und eine leere
+    /// Antwort nicht wie eine Systemstörung aussieht.
+    /// </summary>
+    public int LastStatus { get; private set; }
+
+    /// <summary>
     /// F-M531: prepared reports about metadata format mismatches, waiting to be filed. The client
     /// only prepares them; whether a report actually goes out is the pipeline's decision (it owns
     /// the switch and the run summary).
@@ -1400,6 +1407,9 @@ public sealed class ScribeApiClient
         var result = new List<SubtitleCandidate>();
         LastJsonMismatches = Array.Empty<JsonAnomalyRecord>();
         LastRejectedByFormat = 0;
+        // F-M866: jede Suche beginnt ohne Status. Ohne diesen Nullpunkt meldete eine Suche, die gar
+        // keine Anfrage schickt (keine Kennung), den Status der Anmeldung von vorhin.
+        LastStatus = 0;
         string apiKey = ApiKey ?? throw new InvalidOperationException("Search requires the SubDL API key");
 
         int page = 1;
@@ -1479,6 +1489,7 @@ public sealed class ScribeApiClient
             TraceCall("GET", url);
         using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
             ApiActivity?.Invoke();
+            LastStatus = (int)resp.StatusCode;
             Trace("GET", url, (int)resp.StatusCode, $"page {page}");
 
             // F-M48 fix (08.09.2026): the search previously ignored the HTTP status —

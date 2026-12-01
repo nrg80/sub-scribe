@@ -1,1595 +1,1603 @@
 {
-  "_note": "Bindung Test -> Suite fuer die Pruefungszahlen im Lastenheft. Der Pruefer vergleicht jede im Dokument genannte Zahl mit der Bindung hier und stellt sicher, dass die Suite diese Zahl noch traegt (Suite-Summe >= Summe der Testzahlen). Exakte Pruefung je Test braucht Gruppenmarken in der Suite; solange die fehlen, ist die Suite-Summe die harte Grenze.",
-  "suites": {
-    "archivecache": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "coverage": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "endpoints": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "followup": {
-      "python": "scripts/tests/followup/check.py",
-      "file": "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"
-    },
-    "gui-structure": {
-      "python": "scripts/tests/gui-structure/check.py",
-      "file": "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"
-    },
-    "hipool": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "matrix": {
-      "args": [
-        "<temp>/matrix",
-        "<root>"
-      ]
-    },
-    "moviesubtitles": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "offstate": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "packretry": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "reporting": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "seasonpack": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "sources": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "stopfire": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "storex": {
-      "args": [
-        "<temp>/storexwork"
-      ],
-      "invariant": false,
-      "skip_run": "Suite braucht echte Globalisierung (de-Collation im Store); dotnet bricht auf diesem Host in TimeZoneInfo ab"
-    },
-    "textfold": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "tvsubtitles": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "dupskip": {
-      "args": [
-        "<temp>/dupskip"
-      ],
-      "invariant": true
-    },
-    "spec-doc": {
-      "python": "scripts/tests/spec-doc/check.py"
-    },
-    "langcorrect": {
-      "args": [
-        "<root>"
-      ]
-    }
+ "_note": "Bindung Test -> Suite fuer die Pruefungszahlen im Lastenheft. Der Pruefer vergleicht jede im Dokument genannte Zahl mit der Bindung hier und stellt sicher, dass die Suite diese Zahl noch traegt (Suite-Summe >= Summe der Testzahlen). Exakte Pruefung je Test braucht Gruppenmarken in der Suite; solange die fehlen, ist die Suite-Summe die harte Grenze.",
+ "suites": {
+  "archivecache": {
+   "args": [
+    "<root>"
+   ]
   },
-  "tests": {
-    "T154": {
-      "suite": "followup",
-      "checks": 25
-    },
-    "T163": {
-      "suite": "seasonpack",
-      "checks": 84
-    },
-    "T165": {
-      "suite": "langcorrect",
-      "checks": 19
-    },
-    "T176": {
-      "suite": "reporting",
-      "checks": 4
-    },
-    "T177": {
-      "suite": "coverage",
-      "checks": 12
-    },
-    "T178": {
-      "suite": "storex",
-      "checks": 3
-    },
-    "T179": {
-      "suite": "packretry",
-      "checks": 6
-    },
-    "T180": {
-      "suite": "reporting",
-      "checks": 6
-    },
-    "T181": {
-      "suite": "packretry",
-      "checks": 7
-    },
-    "T182": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T183": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T184": {
-      "suite": "reporting",
-      "checks": 6
-    },
-    "T185": {
-      "suite": "reporting",
-      "checks": 1
-    },
-    "T186": {
-      "suite": "reporting",
-      "checks": 1
-    },
-    "T187": {
-      "suite": "packretry",
-      "checks": 7
-    },
-    "T188": {
-      "suite": "archivecache",
-      "checks": 9
-    },
-    "T189": {
-      "suite": "packretry",
-      "checks": 9
-    },
-    "T190": {
-      "suite": "seasonpack",
-      "checks": 4
-    },
-    "T191": {
-      "suite": "seasonpack",
-      "checks": 2
-    },
-    "T192": {
-      "suite": "seasonpack",
-      "checks": 5
-    },
-    "T193": {
-      "suite": "offstate",
-      "checks": 3
-    },
-    "T194": {
-      "suite": "archivecache",
-      "checks": 8
-    },
-    "T195": {
-      "suite": "seasonpack",
-      "checks": 7
-    },
-    "T196": {
-      "suite": "gui-structure",
-      "checks": 8
-    },
-    "T197": {
-      "suite": "seasonpack",
-      "checks": 6
-    },
-    "T198": {
-      "suite": "stopfire",
-      "checks": 29
-    },
-    "T201": {
-      "suite": "hipool",
-      "checks": 20
-    },
-    "T202": {
-      "suite": "offstate",
-      "checks": 10
-    },
-    "T203": {
-      "suite": "tvsubtitles",
-      "checks": 40
-    },
-    "T205": {
-      "suite": "endpoints",
-      "checks": 37
-    },
-    "T206": {
-      "suite": "endpoints",
-      "checks": 8
-    },
-    "T207": {
-      "suite": "endpoints",
-      "checks": 9
-    },
-    "T208": {
-      "suite": "endpoints",
-      "checks": 8
-    },
-    "T209": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T210": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T211": {
-      "suite": "endpoints",
-      "checks": 6
-    },
-    "T212": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T213": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T214": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T215": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T216": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T217": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T218": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T219": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T220": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T221": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T222": {
-      "suite": "endpoints",
-      "checks": 10
-    },
-    "T223": {
-      "suite": "endpoints",
-      "checks": 16
-    },
-    "T224": {
-      "suite": "tvsubtitles",
-      "checks": 9
-    },
-    "T225": {
-      "suite": "offstate",
-      "checks": 3
-    },
-    "T226": {
-      "suite": "endpoints",
-      "checks": 10
-    },
-    "T227": {
-      "suite": "seasonpack",
-      "checks": 2
-    },
-    "T228": {
-      "suite": "moviesubtitles",
-      "checks": 84
-    },
-    "T229": {
-      "suite": "endpoints",
-      "checks": 14
-    },
-    "T230": {
-      "suite": "endpoints",
-      "checks": 8
-    },
-    "T231": {
-      "suite": "endpoints",
-      "checks": 8
-    },
-    "T232": {
-      "suite": "moviesubtitles",
-      "checks": 9
-    },
-    "T233": {
-      "suite": "moviesubtitles",
-      "checks": 5
-    },
-    "T234": {
-      "suite": "endpoints",
-      "checks": 7
-    },
-    "T235": {
-      "suite": "moviesubtitles",
-      "checks": 15
-    },
-    "T236": {
-      "suite": "endpoints",
-      "checks": 10
-    },
-    "T237": {
-      "suite": "moviesubtitles",
-      "checks": 6
-    },
-    "T238": {
-      "suite": "tvsubtitles",
-      "checks": 15
-    },
-    "T239": {
-      "suite": "moviesubtitles",
-      "checks": 4
-    },
-    "T240": {
-      "suite": "tvsubtitles",
-      "checks": 3
-    },
-    "T241": {
-      "suite": "tvsubtitles",
-      "checks": 8
-    },
-    "T242": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T243": {
-      "suite": "gui-structure",
-      "checks": 8
-    },
-    "T244": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T245": {
-      "suite": "tvsubtitles",
-      "checks": 3
-    },
-    "T246": {
-      "suite": "tvsubtitles",
-      "checks": 3
-    },
-    "T247": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T248": {
-      "suite": "gui-structure",
-      "checks": 7
-    },
-    "T249": {
-      "suite": "gui-structure",
-      "checks": 10
-    },
-    "T250": {
-      "suite": "gui-structure",
-      "checks": 7
-    },
-    "T251": {
-      "suite": "seasonpack",
-      "checks": 12
-    },
-    "T252": {
-      "suite": "seasonpack",
-      "checks": 9
-    },
-    "T253": {
-      "suite": "seasonpack",
-      "checks": 5
-    },
-    "T254": {
-      "suite": "seasonpack",
-      "checks": 5
-    },
-    "T255": {
-      "suite": "tvsubtitles",
-      "checks": 7
-    },
-    "T256": {
-      "suite": "reporting",
-      "checks": 1
-    },
-    "T257": {
-      "suite": "packretry",
-      "checks": 5
-    },
-    "T258": {
-      "suite": "tvsubtitles",
-      "checks": 5
-    },
-    "T259": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T260": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T261": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T262": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T263": {
-      "suite": "storex",
-      "checks": 8
-    },
-    "T264": {
-      "suite": "tvsubtitles",
-      "checks": 4
-    },
-    "T265": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T266": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T267": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T268": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T269": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T270": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T271": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T272": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T273": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T274": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T275": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T276": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T277": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T278": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T279": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T280": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T281": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T282": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T283": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T285": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T286": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T287": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T288": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T289": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T290": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T291": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T292": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T293": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T294": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T295": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T296": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T297": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T298": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T299": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T300": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T301": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T302": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T303": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T304": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T305": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T306": {
-      "suite": "endpoints",
-      "checks": 6
-    },
-    "T307": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T308": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T309": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T310": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T311": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T312": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T313": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T314": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T315": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T316": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T317": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T318": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T319": {
-      "suite": "endpoints",
-      "checks": 6
-    },
-    "T320": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T321": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T322": {
-      "suite": "endpoints",
-      "checks": 2
-    },
-    "T323": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T324": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T325": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T326": {
-      "suite": "endpoints",
-      "checks": 3
-    },
-    "T327": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T328": {
-      "suite": "tvsubtitles",
-      "checks": 8
-    },
-    "T329": {
-      "suite": "storex",
-      "checks": 6
-    },
-    "T330": {
-      "suite": "seasonpack",
-      "checks": 12
-    },
-    "T331": {
-      "suite": "storex",
-      "checks": 13
-    },
-    "T332": {
-      "suite": "seasonpack",
-      "checks": 7
-    },
-    "T333": {
-      "suite": "seasonpack",
-      "checks": 9
-    },
-    "T334": {
-      "suite": "storex",
-      "checks": 39
-    },
-    "T335": {
-      "suite": "storex",
-      "checks": 20
-    },
-    "T336": {
-      "suite": "storex",
-      "checks": 15
-    },
-    "T337": {
-      "suite": "storex",
-      "checks": 15
-    },
-    "T338": {
-      "suite": "matrix",
-      "checks": 678
-    },
-    "T339": {
-      "suite": "sources",
-      "checks": 27
-    },
-    "T340": {
-      "suite": "sources",
-      "checks": 20
-    },
-    "T341": {
-      "suite": "sources",
-      "checks": 20
-    },
-    "T342": {
-      "suite": "sources",
-      "checks": 21
-    },
-    "T343": {
-      "suite": "sources",
-      "checks": 11
-    },
-    "T344": {
-      "suite": "sources",
-      "checks": 53
-    },
-    "T345": {
-      "suite": "gui-structure",
-      "checks": 25
-    },
-    "T346": {
-      "suite": "gui-structure",
-      "checks": 4
-    },
-    "T347": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T348": {
-      "suite": "sources",
-      "checks": 19
-    },
-    "T349": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T350": {
-      "suite": "sources",
-      "checks": 3
-    },
-    "T351": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T352": {
-      "suite": "sources",
-      "checks": 4
-    },
-    "T353": {
-      "suite": "tvsubtitles",
-      "checks": 2
-    },
-    "T354": {
-      "suite": "gui-structure",
-      "checks": 4
-    },
-    "T355": {
-      "suite": "sources",
-      "checks": 2
-    },
-    "T356": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T357": {
-      "suite": "sources",
-      "checks": 1
-    },
-    "T358": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T359": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T360": {
-      "suite": "sources",
-      "checks": 1
-    },
-    "T361": {
-      "suite": "sources",
-      "checks": 4
-    },
-    "T362": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T363": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T364": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T365": {
-      "suite": "sources",
-      "checks": 4
-    },
-    "T366": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T367": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T368": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T369": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T370": {
-      "suite": "gui-structure",
-      "checks": 5
-    },
-    "T371": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T372": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T373": {
-      "suite": "sources",
-      "checks": 9
-    },
-    "T374": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T375": {
-      "suite": "gui-structure",
-      "checks": 4
-    },
-    "T376": {
-      "suite": "sources",
-      "checks": 2
-    },
-    "T377": {
-      "suite": "sources",
-      "checks": 5
-    },
-    "T378": {
-      "suite": "sources",
-      "checks": 2
-    },
-    "T379": {
-      "suite": "sources",
-      "checks": 1
-    },
-    "T380": {
-      "suite": "seasonpack",
-      "checks": 2
-    },
-    "T381": {
-      "suite": "seasonpack",
-      "checks": 2
-    },
-    "T382": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T383": {
-      "suite": "seasonpack",
-      "checks": 3
-    },
-    "T384": {
-      "suite": "sources",
-      "checks": 3
-    },
-    "T385": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T386": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T387": {
-      "suite": "textfold",
-      "checks": 31
-    },
-    "T388": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T389": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T390": {
-      "suite": "endpoints",
-      "checks": 1
-    },
-    "T391": {
-      "suite": "dupskip",
-      "checks": 11
-    },
-    "T392": {
-      "suite": "sources",
-      "checks": 7
-    },
-    "T393": {
-      "suite": "sources",
-      "checks": 7
-    },
-    "T394": {
-      "suite": "sources",
-      "checks": 6
-    },
-    "T395": {
-      "suite": "sources",
-      "checks": 5
-    },
-    "T396": {
-      "suite": "sources",
-      "checks": 5
-    },
-    "T397": {
-      "suite": "seasonpack",
-      "checks": 6
-    },
-    "T398": {
-      "suite": "endpoints",
-      "checks": 5
-    },
-    "T399": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T400": {
-      "suite": "endpoints",
-      "checks": 6
-    },
-    "T401": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T402": {
-      "suite": "endpoints",
-      "checks": 4
-    },
-    "T403": {
-      "suite": "spec-doc",
-      "checks": 1
-    },
-    "T404": {
-      "suite": "gui-structure",
-      "checks": 4
-    },
-    "T405": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T406": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T407": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T408": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T409": {
-      "suite": "reporting",
-      "checks": 12
-    },
-    "T410": {
-      "suite": "reporting",
-      "checks": 10
-    },
-    "T411": {
-      "suite": "sources",
-      "checks": 4
-    },
-    "T412": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T413": {
-      "suite": "gui-structure",
-      "checks": 3
-    },
-    "T414": {
-      "suite": "sources",
-      "checks": 4
-    },
-    "T415": {
-      "suite": "gui-structure",
-      "checks": 2
-    },
-    "T416": {
-      "suite": "gui-structure",
-      "checks": 4
-    },
-    "T417": {
-      "suite": "sources",
-      "checks": 2
-    },
-    "T418": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T419": {
-      "suite": "gui-structure",
-      "checks": 1
-    },
-    "T420": {
-      "suite": "gui-structure",
-      "checks": 2,
-      "requirement": "F-M757",
-      "title": "Statistics ist der letzte Block des General-Reiters, unter dem Auffrischknopf"
-    },
-    "T421": {
-      "suite": "gui-structure",
-      "checks": 2,
-      "requirement": "F-M758",
-      "title": "Der Reset-statistics-Knopf traegt den Fussabdruck des Auffrischknopfs"
-    },
-    "T422": {
-      "suite": "seasonpack",
-      "checks": 5,
-      "requirement": "F-M759",
-      "title": "Season-Pack-Zaehler laufen durch StatusCounterDelta, Behaelter getrennt vom Einzel-Upload"
-    },
-    "T423": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M759",
-      "title": "Season packs stehen je Richtung direkt unter den Untertiteln und lesen den eigenen Zaehler"
-    },
-    "T424": {
-      "suite": "endpoints",
-      "checks": 1,
-      "requirement": "F-M760",
-      "title": "Die Zahl der Dateien im Behaelter kommt aus dem Behaelter selbst, bei jeder Quelle"
-    },
-    "T425": {
-      "suite": "seasonpack",
-      "checks": 3,
-      "requirement": "F-M761",
-      "title": "Eine Release-Gruppe steht nur hinter einem technischen Wort, nie hinter einem Folgentitel"
-    },
-    "T426": {
-      "suite": "seasonpack",
-      "checks": 3,
-      "requirement": "F-M763",
-      "title": "Die Statistik zählt je Quelle — ein Untertitel mit zwei annehmenden Quellen ist zwei Zustellungen"
-    },
-    "T427": {
-      "suite": "packretry",
-      "checks": 2,
-      "requirement": "F-M764",
-      "title": "Ein Ankunftslauf stellt die Vollständigkeitsfrage gar nicht erst — der Wächter steht vor der Prüfung"
-    },
-    "T428": {
-      "suite": "tvsubtitles",
-      "checks": 2,
-      "requirement": "F-M766",
-      "title": "Der Merker der Staffel-ZIP trägt Namen und Nummern, keine Bytes — der Inhalt kommt bei Bedarf von der Platte"
-    },
-    "T429": {
-      "suite": "archivecache",
-      "checks": 8,
-      "requirement": "F-M767",
-      "title": "Jede Cache-Operation sagt eine Zeile — Treffer, Fehltreffer mit Grund, Ablage, Aufräumen, Purge"
-    },
-    "T430": {
-      "suite": "endpoints",
-      "checks": 7,
-      "requirement": "F-M769",
-      "title": "Der Diagnose-Endpunkt nennt den eigenen Speicher: GC-Heap, Arbeitsseite, private Bytes, GC-Zähler und die Zeilen des geteilten Kontexts"
-    },
-    "T431": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M770",
-      "title": "Der Diagnose-Endpunkt liest ohne Verfolgung: eine Lese-Sicht ohne Identity Map, eine Zahl ohne Zeilen, und eine Debug-Zeile je Abruf"
-    },
-    "T432": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M771",
-      "title": "Eine geschlossene Sperre ist eine Pause: sieben Tage, dann genau eine Probe mit gestreutem Versatz, danach wieder geschlossen"
-    },
-    "T433": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M772",
-      "title": "Die eine TMDb-Ablage: eigene Datei, Tatsachen und Rohantworten, Fristen nach Art, Decken, Selbstauskunft — und sie schliesst keinen Titel"
-    },
-    "T434": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M779",
-      "title": "Jede TMDb-Frage haengt an der Ablage ausser der Erreichbarkeitsprobe — und eine Antwort wird einmal geschrieben"
-    },
-    "T435": {
-      "suite": "endpoints",
-      "checks": 3,
-      "requirement": "F-M783",
-      "title": "Der Takt haengt an der echten Anfrage: ein Treffer kostet keine Pause, ein Fehltreffer genau eine"
-    },
-    "T436": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M784",
-      "title": "Der Extraktions-Speicher: eine Spur ueberlebt den Lauf, ein ZIP mit einem Mitglied, deterministisch, ersetzte Datei = Fehltreffer, kaputter Eintrag faellt raus, Laufcache geloescht"
-    },
-    "T437": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M789",
-      "title": "Ein Sprachcode im Client: en/eng/EN fallen auf ENG zusammen, Datei-Sprachen per Kennung und in ISO, Plan ISO gegen ISO, Vergleich streng"
-    },
-    "T438": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M790",
-      "title": "Eine Form ueberall: Seitendatei traegt T klein, Leser antwortet in T fuer deu/de/ger, alte Form wird beim Lesen uebersetzt, Abdeckung haengt am Kanon"
-    },
-    "T439": {
-      "suite": "endpoints",
-      "checks": 3,
-      "requirement": "F-M790",
-      "title": "Staffelurteile wandern in die eine Sprachform: Schluessel GER non-HI wird DEU non-HI mit Signatur/Urteil/Datum, alte Zeile weg, ENG und Staffelebene unberuehrt, bei Kollision gilt die juengere Aussage"
-    },
-    "T440": {
-      "suite": "endpoints",
-      "checks": 3,
-      "requirement": "F-M790",
-      "title": "Keine halbe Wanderung: alle sechs Stellen im Kanon (Spur, Seitendatei, Pack, Bad Apple, Abdeckungs- und Stempelliste, Urteilsschluessel), zweiter Start aendert nichts, Liste gliedweise mit Dublettenfall"
-    },
-    "T441": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M791",
-      "title": "Was die Tabelle nicht kennt, wird benannt statt erfunden: de bekannt, zz nicht; zweistellig nie Kanon; eu/gl/mn erreichen ihre Form; eine nur unsortierte Liste gilt als Form"
-    },
-    "T442": {
-      "suite": "endpoints",
-      "checks": 1,
-      "requirement": "F-M794",
-      "title": "Auch ein zweistelliger Urteils-Tag wandert: EN non-HI wird ENG non-HI, DE HI wird DEU HI, die Staffelebene bleibt"
-    },
-    "T443": {
-      "suite": "endpoints",
-      "checks": 5,
-      "requirement": "F-M797",
-      "title": "Die Bruecke kommt aus der amtlichen Liste (Fidschi erreicht FJ statt FI), beide dreistelligen Formen treffen sich im Kanon, und geraten wird nichts: unbekannt, ohne Zweisteller und und ergeben null"
-    },
-    "T444": {
-      "suite": "endpoints",
-      "checks": 3,
-      "requirement": "F-M799",
-      "title": "Jede Quelle liest im Dateinamen ihren eigenen Code: CS gegen cz, ELL gegen gr, ZHO gegen cn, JPN gegen jp, und br statt PT bei moviesubtitles.org"
-    },
-    "T445": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M585",
-      "title": "Ein bereits hochgeladener Einzel darf zusaetzlich in den Pack: beide Pack-Aufrufstellen fragen die Sperre fuer den Pack, und die Ausnahme deckt nur die beiden schon-da-Gruende"
-    },
-    "T446": {
-      "suite": "endpoints",
-      "checks": 3,
-      "requirement": "F-M800",
-      "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und F-M397 fragt jede Quelle"
-    },
-    "T447": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M801",
-      "title": "Die vier Wege (Einzelupload, Staffelpack-Upload, Staffelpack-Download, Einzeldownload) stehen je als geschlossenes Papier, im README verlinkt und im Spezifikationseintrag genannt"
-    },
-    "T448": {
-      "suite": "langcorrect",
-      "checks": 6,
-      "requirement": "F-M802",
-      "title": "Der Spracherkenner gibt die Hausform: DetectLanguage liefert DEU statt DE, die Familientabelle spricht T, und DEU gegen deutschen Text korrigiert nichts mehr"
-    },
-    "T449": {
-      "suite": "endpoints",
-      "checks": 15,
-      "requirement": "F-M805",
-      "title": "Jede Route der Plugin-API verlangt eine Anmeldung: Lesen ein angemeldeter Nutzer, Schreiben und Loeschen RequiresElevation, keine AllowAnonymous-Route mehr"
-    },
-    "T450": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M806",
-      "title": "Die Herkunft wird mitvererbt: eine Kopie neben einem behaltenen Original erbt dessen Marke fuer ihren eigenen Hash, damit die Sperre sie ueber den Inhalt faengt"
-    },
-    "T451": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M807",
-      "title": "Jede Anfrage der Einstellungsseite traegt das Sitzungstoken: ein Helfer baut den Kopf, kein fetch() schickt nur Accept"
-    },
-    "T452": {
-      "suite": "sources",
-      "checks": 10,
-      "requirement": "F-M808",
-      "title": "Der Abruf nimmt den Griff, nicht die Adresse: der Kandidat traegt seinen Griff als eigenes Feld, jede Abrufstelle nimmt ihn, die Adresse ist nur Rueckfall fuer Alt-Clients, OpenSubtitles verweist auf die Seite des Eintrags"
-    },
-    "T453": {
-      "suite": "sources",
-      "checks": 8,
-      "requirement": "F-M809",
-      "title": "Die Bildraten-Umrechnung ist eine Faehigkeit: CanConvertFramerate im Vertrag, InFps/OutFps im Auftrag, in_fps/out_fps im Abruf, Vorpruefung fragt die Faehigkeit statt den Quellennamen"
-    },
-    "T454": {
-      "suite": "sources",
-      "checks": 10,
-      "requirement": "F-M811",
-      "title": "Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt: Plan am Kontingent-Vertrag, gefuellt aus /api/v2/me (subdl.com) und /infos/user (opensubtitles.com); der Endpunkt fragt jede Quelle der Registrierung in beiden Richtungen und laesst Zeilen ohne Kontingent weg; die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif."
-    },
-    "T455": {
-      "suite": "sources",
-      "checks": 12,
-      "requirement": "F-M812",
-      "title": "Zwei Grenzen, zwei Stellen: die Drosselung haengt an der HTTP-Kette (PacingHandler in NewHttpClient, halbe Sekunde aus MinCallPauseSec, nach jeder Antwort), das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, und der Lauf drosselt nicht an den Aufrufstellen. Der innere Handler bleibt der alte (HttpClientHandler) — nur die Pause ist neu."
-    },
-    "T456": {
-      "suite": "sources",
-      "checks": 10,
-      "requirement": "F-M813",
-      "title": "Das Kontingent gilt je Quelle fuer alle ihre Endpunkte: die Reaktion auf eine 429 fragt die Quelle, die sie schickte (Abruf: Herkunft des Kandidaten, Suche und Abgabe: Hauptsuchquelle), keine schluessellose Kontingentfrage mehr im Code, Protokoll nennt die Zahlen der gefragten Quelle."
-    },
-    "T457": {
-      "suite": "sources",
-      "checks": 11,
-      "requirement": "F-M814",
-      "title": "Debug-Kanal der vierten Quelle: DebugTrace im Client, zwei Zeilen je Anfrage ueber SiteTrace (Anmeldung, Suche/Abruf/Abgabe/Selbstauskunft, Dateiabruf mit Bytes), Kanal ueber SourceEngineContext.Trace von OnApiTrace beider Ablaeufe, und SiteTrace.Short schneidet die Abfrage vor dem Auswerten."
-    },
-    "T458": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M815",
-      "title": "Die Abgabe-Antwort wird gelesen: uploads_not_enabled (403) ist eine Absage mit dem Satz der Quelle, andere 401/403 bleiben Fehlschlag, 409 ist ein Ja, 406/429 bleiben beschaeftigt."
-    },
-    "T459": {
-      "suite": "sources",
-      "checks": 9,
-      "requirement": "F-M816",
-      "title": "Abgabe-Erlaubnis erfragen und als Zusatz an die Ampel haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz \"API key not allowed for upload\" an der Ampel, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen, Balken ohne Notiz."
-    },
-    "T460": {
-      "suite": "sources",
-      "checks": 6,
-      "requirement": "F-M817",
-      "title": "Recovery-Feuer aus dem Reset der gefragten Quelle: kontingent.ResetAtUtc vor der SubDL-Kopfzeile vor dem Notanker, Feuer mit genau diesem Reset, Jitter beim Koordinator, Protokoll nennt Quelle und Reset."
-    },
-    "T461": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M818",
-      "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
-    },
-    "T462": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M819",
-      "title": "Geheimfelder loeschen: null = unveraendert, ausdruecklich leer = Eintrag entfernen (steht in written), alte Regel fort."
-    },
-    "T463": {
-      "suite": "sources",
-      "checks": 6,
-      "requirement": "F-M820",
-      "title": "Zwei Ampel-Zeilen fuer die vierte Quelle: os/osLogin, API fragt Erreichbarkeit, Login ohne Zugangsdaten gruen mit 'No key, 5 free downloads daily', mit Konto 'OK', Seite zeichnet die zweite Zeile."
-    },
-    "T464": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M821",
-      "title": "406/429 eines Abrufs wird ausgesessen und ans Recovery-Feuer delegiert: reset_time_utc als Wurzel-Zeichenkette, Klartext-Frist, Antwort-Frist vor Kontingent/Kopfzeile/Notanker, beide Abrufstellen."
-    },
-    "T465": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M822",
-      "title": "Der spaetere Termin gewinnt (LaterFire): subdl 01:00 vs os 00:30 bleibt 01:00, umgekehrte Reihenfolge verschiebt auf 01:00, ohne Termin gilt der neue, Protokoll nennt es, 'first-wins' ist fort."
-    },
-    "T466": {
-      "suite": "sources",
-      "checks": 2,
-      "requirement": "F-M823",
-      "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
-    },
-    "T467": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M824",
-      "title": "Die vierte Quelle schreibt ihre Upload-Marke: MarkEmbed/MarkSidecar mit osUploadId, MarkColumns vier Schalter aus dem Sitz, beide Schreiber reichen durch, 'hat irgendeine Quelle das Paar' zaehlt sie mit."
-    },
-    "T468": {
-      "suite": "sources",
-      "checks": 3,
-      "requirement": "F-M825",
-      "title": "TMDb-Rueckfall im Serienweg: tmdb_id statt Name, zweiter Schritt auch aus dem TMDb-Weg, Eintraege anderer Folgen fallen heraus."
-    },
-    "T469": {
-      "suite": "sources",
-      "checks": 2,
-      "requirement": "F-M826",
-      "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
-    },
-    "T470": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M827",
-      "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
-    },
-    "T471": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M828",
-      "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
-    },
-    "T472": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M829",
-      "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
-    },
-    "T473": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M830, F-M835",
-      "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
-    },
-    "T474": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M831",
-      "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
-    },
-    "T475": {
-      "suite": "seasonpack",
-      "checks": 3,
-      "requirement": "F-M832",
-      "title": "Wie ein gespeicherter Fund zaehlt: ein Behaelter ist einer, wenn die Engine es sagt (FullSeason) oder die Quelle zwei Mitglieder nennt; die Signifikanz wird vor dem Behaelter-Zweig geprueft, jeder gespeicherte Fund landet in genau einem Topf; der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht."
-    },
-    "T476": {
-      "suite": "sources",
-      "checks": 2,
-      "requirement": "F-M833",
-      "title": "Sitz und Hilfetext der fuenften Quelle: die Sitzreihe fuehrt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst."
-    },
-    "T477": {
-      "suite": "sources",
-      "checks": 3,
-      "requirement": "F-M834",
-      "title": "Beschriftungen der fuenften Quelle: Reiter der vierten Quelle ausgeschrieben (opensubtitles), Reiter der fuenften kurz (subsource, ohne .net), Karte der fuenften mit vollem Namen subsource.net."
-    },
-    "T478": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M835",
-      "title": "Sonderlocke der fuenften Quelle neu gefasst: nur das Minutenfenster wird ausgesessen (Zugabe 2 bis 5 s), Stunden- und Tagesfenster tragen keine Zugabe mehr und pausieren die Quelle; die Quelle fuehrt ein lesbares Kontingent (CanQuota) und der Client liest beide grossen Toepfe."
-    },
-    "T479": {
-      "suite": "sources",
-      "checks": 1,
-      "requirement": "F-M836",
-      "title": "Standardreihenfolge: subsource, subdl, tvsubtitles, moviesubtitles, os — die fuenfte Quelle fuehrt."
-    },
-    "T480": {
-      "suite": "sources",
-      "checks": 2,
-      "requirement": "F-M837",
-      "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
-    },
-    "T481": {
-      "suite": "sources",
-      "checks": 3,
-      "requirement": "F-M838",
-      "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
-    },
-    "T482": {
-      "suite": "sources",
-      "checks": 7,
-      "requirement": "F-M839",
-      "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
-    },
-    "T483": {
-      "suite": "sources",
-      "checks": 2,
-      "requirement": "F-M840",
-      "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
-    },
-    "T484": {
-      "suite": "sources",
-      "checks": 1,
-      "requirement": "F-M841",
-      "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
-    },
-    "T485": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M842",
-      "title": "API-Pause und Uebertragungs-Takt wirken auch fuer die fuenfte Quelle und opensubtitles.com (gemessen 86 -> 594 ms bzw. 43 -> 546 ms)."
-    },
-    "T486": {
-      "suite": "gui-structure",
-      "checks": 4,
-      "requirement": "F-M843",
-      "title": "Der Verbindungsblock bekommt Luft: Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums."
-    },
-    "T487": {
-      "suite": "sources",
-      "checks": 7,
-      "requirement": "F-M844, F-M845",
-      "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
-    },
-    "T488": {
-      "suite": "gui-structure",
-      "checks": 5,
-      "requirement": "F-M846",
-      "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
-    },
-    "T489": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M847",
-      "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
-    },
-    "T490": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M849",
-      "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
-    },
-    "T491": {
-      "suite": "gui-structure",
-      "checks": 5,
-      "requirement": "F-M850",
-      "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
-    },
-    "T492": {
-      "suite": "gui-structure",
-      "checks": 5,
-      "requirement": "F-M851",
-      "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
-    },
-    "T493": {
-      "suite": "gui-structure",
-      "checks": 2,
-      "requirement": "F-M852",
-      "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
-    },
-    "T494": {
-      "suite": "sources",
-      "checks": 4,
-      "requirement": "F-M851",
-      "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
-    },
-    "T495": {
-      "suite": "gui-structure",
-      "checks": 4,
-      "requirement": "F-M853",
-      "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
-    },
-    "T496": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M854, F-M855",
-      "title": "Ampel-Zeilen ohne eigenen Rand, Essential ueber die volle Reiterbreite mit vier Reitern darunter, mehr Luft vor jeder Hauptueberschrift."
-    },
-    "T497": {
-      "suite": "gui-structure",
-      "checks": 2,
-      "requirement": "F-M856",
-      "title": "Endpoint configuration vor Endpoint order; Essential spannt alle vier Rasterspalten (gleiche Kanten wie Status/Expert) und ist zentriert."
-    },
-    "T498": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M857",
-      "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
-    },
-    "T499": {
-      "suite": "gui-structure",
-      "checks": 4,
-      "requirement": "F-M858, F-M859",
-      "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
-    },
-    "T500": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M860",
-      "title": "Setup (required) buendelt die drei Pflichtfelder als h4, eine Erklaerzeile fuer beide Felder, Quellkarte ohne Namenselement."
-    },
-    "T501": {
-      "suite": "gui-structure",
-      "checks": 4,
-      "requirement": "F-M861",
-      "title": "Die Reihenfolge liest die gespeicherte Liste; gezeichnet wird erst nach der Konfiguration; Pfeilklick gehoert dem Betreiber."
-    },
-    "T502": {
-      "suite": "sources",
-      "checks": 3,
-      "requirement": "F-M862",
-      "title": "Geaenderte Einstellungen stehen mit ihrem Wert im Protokoll (SourceOrderList, DownloadOrder, Zeiten); Geheimnisse bleiben verdeckt."
-    },
-    "T503": {
-      "suite": "gui-structure",
-      "checks": 3,
-      "requirement": "F-M863",
-      "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
-    },
-    "T504": {
-      "suite": "gui-structure",
-      "checks": 2,
-      "requirement": "F-M864",
-      "title": "Die Laufknoepfe tragen in der Kopfzeile keinen Rand; die Reihe schliesst mit den Reitern ab."
-    },
-    "T505": {
-      "suite": "gui-structure",
-      "checks": 1,
-      "requirement": "F-M865",
-      "title": "Der Zeitstempel des Auffrischknopfs steht unter dem Knopf."
-    }
+  "coverage": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "endpoints": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "followup": {
+   "python": "scripts/tests/followup/check.py",
+   "file": "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"
+  },
+  "gui-structure": {
+   "python": "scripts/tests/gui-structure/check.py",
+   "file": "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"
+  },
+  "hipool": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "matrix": {
+   "args": [
+    "<temp>/matrix",
+    "<root>"
+   ]
+  },
+  "moviesubtitles": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "offstate": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "packretry": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "reporting": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "seasonpack": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "sources": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "stopfire": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "storex": {
+   "args": [
+    "<temp>/storexwork"
+   ],
+   "invariant": false,
+   "skip_run": "Suite braucht echte Globalisierung (de-Collation im Store); dotnet bricht auf diesem Host in TimeZoneInfo ab"
+  },
+  "textfold": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "tvsubtitles": {
+   "args": [
+    "<root>"
+   ]
+  },
+  "dupskip": {
+   "args": [
+    "<temp>/dupskip"
+   ],
+   "invariant": true
+  },
+  "spec-doc": {
+   "python": "scripts/tests/spec-doc/check.py"
+  },
+  "langcorrect": {
+   "args": [
+    "<root>"
+   ]
   }
+ },
+ "tests": {
+  "T154": {
+   "suite": "followup",
+   "checks": 25
+  },
+  "T163": {
+   "suite": "seasonpack",
+   "checks": 84
+  },
+  "T165": {
+   "suite": "langcorrect",
+   "checks": 19
+  },
+  "T176": {
+   "suite": "reporting",
+   "checks": 4
+  },
+  "T177": {
+   "suite": "coverage",
+   "checks": 12
+  },
+  "T178": {
+   "suite": "storex",
+   "checks": 3
+  },
+  "T179": {
+   "suite": "packretry",
+   "checks": 6
+  },
+  "T180": {
+   "suite": "reporting",
+   "checks": 6
+  },
+  "T181": {
+   "suite": "packretry",
+   "checks": 7
+  },
+  "T182": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T183": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T184": {
+   "suite": "reporting",
+   "checks": 6
+  },
+  "T185": {
+   "suite": "reporting",
+   "checks": 1
+  },
+  "T186": {
+   "suite": "reporting",
+   "checks": 1
+  },
+  "T187": {
+   "suite": "packretry",
+   "checks": 7
+  },
+  "T188": {
+   "suite": "archivecache",
+   "checks": 9
+  },
+  "T189": {
+   "suite": "packretry",
+   "checks": 9
+  },
+  "T190": {
+   "suite": "seasonpack",
+   "checks": 4
+  },
+  "T191": {
+   "suite": "seasonpack",
+   "checks": 2
+  },
+  "T192": {
+   "suite": "seasonpack",
+   "checks": 5
+  },
+  "T193": {
+   "suite": "offstate",
+   "checks": 3
+  },
+  "T194": {
+   "suite": "archivecache",
+   "checks": 8
+  },
+  "T195": {
+   "suite": "seasonpack",
+   "checks": 7
+  },
+  "T196": {
+   "suite": "gui-structure",
+   "checks": 8
+  },
+  "T197": {
+   "suite": "seasonpack",
+   "checks": 6
+  },
+  "T198": {
+   "suite": "stopfire",
+   "checks": 29
+  },
+  "T201": {
+   "suite": "hipool",
+   "checks": 20
+  },
+  "T202": {
+   "suite": "offstate",
+   "checks": 10
+  },
+  "T203": {
+   "suite": "tvsubtitles",
+   "checks": 40
+  },
+  "T205": {
+   "suite": "endpoints",
+   "checks": 37
+  },
+  "T206": {
+   "suite": "endpoints",
+   "checks": 8
+  },
+  "T207": {
+   "suite": "endpoints",
+   "checks": 9
+  },
+  "T208": {
+   "suite": "endpoints",
+   "checks": 8
+  },
+  "T209": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T210": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T211": {
+   "suite": "endpoints",
+   "checks": 6
+  },
+  "T212": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T213": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T214": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T215": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T216": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T217": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T218": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T219": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T220": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T221": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T222": {
+   "suite": "endpoints",
+   "checks": 10
+  },
+  "T223": {
+   "suite": "endpoints",
+   "checks": 16
+  },
+  "T224": {
+   "suite": "tvsubtitles",
+   "checks": 9
+  },
+  "T225": {
+   "suite": "offstate",
+   "checks": 3
+  },
+  "T226": {
+   "suite": "endpoints",
+   "checks": 10
+  },
+  "T227": {
+   "suite": "seasonpack",
+   "checks": 2
+  },
+  "T228": {
+   "suite": "moviesubtitles",
+   "checks": 84
+  },
+  "T229": {
+   "suite": "endpoints",
+   "checks": 14
+  },
+  "T230": {
+   "suite": "endpoints",
+   "checks": 8
+  },
+  "T231": {
+   "suite": "endpoints",
+   "checks": 8
+  },
+  "T232": {
+   "suite": "moviesubtitles",
+   "checks": 9
+  },
+  "T233": {
+   "suite": "moviesubtitles",
+   "checks": 5
+  },
+  "T234": {
+   "suite": "endpoints",
+   "checks": 7
+  },
+  "T235": {
+   "suite": "moviesubtitles",
+   "checks": 15
+  },
+  "T236": {
+   "suite": "endpoints",
+   "checks": 10
+  },
+  "T237": {
+   "suite": "moviesubtitles",
+   "checks": 6
+  },
+  "T238": {
+   "suite": "tvsubtitles",
+   "checks": 15
+  },
+  "T239": {
+   "suite": "moviesubtitles",
+   "checks": 4
+  },
+  "T240": {
+   "suite": "tvsubtitles",
+   "checks": 3
+  },
+  "T241": {
+   "suite": "tvsubtitles",
+   "checks": 8
+  },
+  "T242": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T243": {
+   "suite": "gui-structure",
+   "checks": 8
+  },
+  "T244": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T245": {
+   "suite": "tvsubtitles",
+   "checks": 3
+  },
+  "T246": {
+   "suite": "tvsubtitles",
+   "checks": 3
+  },
+  "T247": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T248": {
+   "suite": "gui-structure",
+   "checks": 7
+  },
+  "T249": {
+   "suite": "gui-structure",
+   "checks": 10
+  },
+  "T250": {
+   "suite": "gui-structure",
+   "checks": 7
+  },
+  "T251": {
+   "suite": "seasonpack",
+   "checks": 12
+  },
+  "T252": {
+   "suite": "seasonpack",
+   "checks": 9
+  },
+  "T253": {
+   "suite": "seasonpack",
+   "checks": 5
+  },
+  "T254": {
+   "suite": "seasonpack",
+   "checks": 5
+  },
+  "T255": {
+   "suite": "tvsubtitles",
+   "checks": 7
+  },
+  "T256": {
+   "suite": "reporting",
+   "checks": 1
+  },
+  "T257": {
+   "suite": "packretry",
+   "checks": 5
+  },
+  "T258": {
+   "suite": "tvsubtitles",
+   "checks": 5
+  },
+  "T259": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T260": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T261": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T262": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T263": {
+   "suite": "storex",
+   "checks": 8
+  },
+  "T264": {
+   "suite": "tvsubtitles",
+   "checks": 4
+  },
+  "T265": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T266": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T267": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T268": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T269": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T270": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T271": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T272": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T273": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T274": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T275": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T276": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T277": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T278": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T279": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T280": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T281": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T282": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T283": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T285": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T286": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T287": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T288": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T289": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T290": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T291": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T292": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T293": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T294": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T295": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T296": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T297": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T298": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T299": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T300": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T301": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T302": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T303": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T304": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T305": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T306": {
+   "suite": "endpoints",
+   "checks": 6
+  },
+  "T307": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T308": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T309": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T310": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T311": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T312": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T313": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T314": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T315": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T316": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T317": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T318": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T319": {
+   "suite": "endpoints",
+   "checks": 6
+  },
+  "T320": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T321": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T322": {
+   "suite": "endpoints",
+   "checks": 2
+  },
+  "T323": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T324": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T325": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T326": {
+   "suite": "endpoints",
+   "checks": 3
+  },
+  "T327": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T328": {
+   "suite": "tvsubtitles",
+   "checks": 8
+  },
+  "T329": {
+   "suite": "storex",
+   "checks": 6
+  },
+  "T330": {
+   "suite": "seasonpack",
+   "checks": 12
+  },
+  "T331": {
+   "suite": "storex",
+   "checks": 13
+  },
+  "T332": {
+   "suite": "seasonpack",
+   "checks": 7
+  },
+  "T333": {
+   "suite": "seasonpack",
+   "checks": 9
+  },
+  "T334": {
+   "suite": "storex",
+   "checks": 39
+  },
+  "T335": {
+   "suite": "storex",
+   "checks": 20
+  },
+  "T336": {
+   "suite": "storex",
+   "checks": 15
+  },
+  "T337": {
+   "suite": "storex",
+   "checks": 15
+  },
+  "T338": {
+   "suite": "matrix",
+   "checks": 678
+  },
+  "T339": {
+   "suite": "sources",
+   "checks": 27
+  },
+  "T340": {
+   "suite": "sources",
+   "checks": 20
+  },
+  "T341": {
+   "suite": "sources",
+   "checks": 20
+  },
+  "T342": {
+   "suite": "sources",
+   "checks": 21
+  },
+  "T343": {
+   "suite": "sources",
+   "checks": 11
+  },
+  "T344": {
+   "suite": "sources",
+   "checks": 53
+  },
+  "T345": {
+   "suite": "gui-structure",
+   "checks": 25
+  },
+  "T346": {
+   "suite": "gui-structure",
+   "checks": 4
+  },
+  "T347": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T348": {
+   "suite": "sources",
+   "checks": 19
+  },
+  "T349": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T350": {
+   "suite": "sources",
+   "checks": 3
+  },
+  "T351": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T352": {
+   "suite": "sources",
+   "checks": 4
+  },
+  "T353": {
+   "suite": "tvsubtitles",
+   "checks": 2
+  },
+  "T354": {
+   "suite": "gui-structure",
+   "checks": 4
+  },
+  "T355": {
+   "suite": "sources",
+   "checks": 2
+  },
+  "T356": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T357": {
+   "suite": "sources",
+   "checks": 1
+  },
+  "T358": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T359": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T360": {
+   "suite": "sources",
+   "checks": 1
+  },
+  "T361": {
+   "suite": "sources",
+   "checks": 4
+  },
+  "T362": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T363": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T364": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T365": {
+   "suite": "sources",
+   "checks": 4
+  },
+  "T366": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T367": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T368": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T369": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T370": {
+   "suite": "gui-structure",
+   "checks": 5
+  },
+  "T371": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T372": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T373": {
+   "suite": "sources",
+   "checks": 9
+  },
+  "T374": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T375": {
+   "suite": "gui-structure",
+   "checks": 4
+  },
+  "T376": {
+   "suite": "sources",
+   "checks": 2
+  },
+  "T377": {
+   "suite": "sources",
+   "checks": 5
+  },
+  "T378": {
+   "suite": "sources",
+   "checks": 2
+  },
+  "T379": {
+   "suite": "sources",
+   "checks": 1
+  },
+  "T380": {
+   "suite": "seasonpack",
+   "checks": 2
+  },
+  "T381": {
+   "suite": "seasonpack",
+   "checks": 2
+  },
+  "T382": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T383": {
+   "suite": "seasonpack",
+   "checks": 3
+  },
+  "T384": {
+   "suite": "sources",
+   "checks": 3
+  },
+  "T385": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T386": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T387": {
+   "suite": "textfold",
+   "checks": 31
+  },
+  "T388": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T389": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T390": {
+   "suite": "endpoints",
+   "checks": 1
+  },
+  "T391": {
+   "suite": "dupskip",
+   "checks": 11
+  },
+  "T392": {
+   "suite": "sources",
+   "checks": 7
+  },
+  "T393": {
+   "suite": "sources",
+   "checks": 7
+  },
+  "T394": {
+   "suite": "sources",
+   "checks": 6
+  },
+  "T395": {
+   "suite": "sources",
+   "checks": 5
+  },
+  "T396": {
+   "suite": "sources",
+   "checks": 5
+  },
+  "T397": {
+   "suite": "seasonpack",
+   "checks": 6
+  },
+  "T398": {
+   "suite": "endpoints",
+   "checks": 5
+  },
+  "T399": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T400": {
+   "suite": "endpoints",
+   "checks": 6
+  },
+  "T401": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T402": {
+   "suite": "endpoints",
+   "checks": 4
+  },
+  "T403": {
+   "suite": "spec-doc",
+   "checks": 1
+  },
+  "T404": {
+   "suite": "gui-structure",
+   "checks": 4
+  },
+  "T405": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T406": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T407": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T408": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T409": {
+   "suite": "reporting",
+   "checks": 12
+  },
+  "T410": {
+   "suite": "reporting",
+   "checks": 10
+  },
+  "T411": {
+   "suite": "sources",
+   "checks": 4
+  },
+  "T412": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T413": {
+   "suite": "gui-structure",
+   "checks": 3
+  },
+  "T414": {
+   "suite": "sources",
+   "checks": 4
+  },
+  "T415": {
+   "suite": "gui-structure",
+   "checks": 2
+  },
+  "T416": {
+   "suite": "gui-structure",
+   "checks": 4
+  },
+  "T417": {
+   "suite": "sources",
+   "checks": 2
+  },
+  "T418": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T419": {
+   "suite": "gui-structure",
+   "checks": 1
+  },
+  "T420": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "F-M757",
+   "title": "Statistics ist der letzte Block des General-Reiters, unter dem Auffrischknopf"
+  },
+  "T421": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "F-M758",
+   "title": "Der Reset-statistics-Knopf traegt den Fussabdruck des Auffrischknopfs"
+  },
+  "T422": {
+   "suite": "seasonpack",
+   "checks": 5,
+   "requirement": "F-M759",
+   "title": "Season-Pack-Zaehler laufen durch StatusCounterDelta, Behaelter getrennt vom Einzel-Upload"
+  },
+  "T423": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M759",
+   "title": "Season packs stehen je Richtung direkt unter den Untertiteln und lesen den eigenen Zaehler"
+  },
+  "T424": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M760",
+   "title": "Die Zahl der Dateien im Behaelter kommt aus dem Behaelter selbst, bei jeder Quelle"
+  },
+  "T425": {
+   "suite": "seasonpack",
+   "checks": 3,
+   "requirement": "F-M761",
+   "title": "Eine Release-Gruppe steht nur hinter einem technischen Wort, nie hinter einem Folgentitel"
+  },
+  "T426": {
+   "suite": "seasonpack",
+   "checks": 3,
+   "requirement": "F-M763",
+   "title": "Die Statistik zählt je Quelle — ein Untertitel mit zwei annehmenden Quellen ist zwei Zustellungen"
+  },
+  "T427": {
+   "suite": "packretry",
+   "checks": 2,
+   "requirement": "F-M764",
+   "title": "Ein Ankunftslauf stellt die Vollständigkeitsfrage gar nicht erst — der Wächter steht vor der Prüfung"
+  },
+  "T428": {
+   "suite": "tvsubtitles",
+   "checks": 2,
+   "requirement": "F-M766",
+   "title": "Der Merker der Staffel-ZIP trägt Namen und Nummern, keine Bytes — der Inhalt kommt bei Bedarf von der Platte"
+  },
+  "T429": {
+   "suite": "archivecache",
+   "checks": 8,
+   "requirement": "F-M767",
+   "title": "Jede Cache-Operation sagt eine Zeile — Treffer, Fehltreffer mit Grund, Ablage, Aufräumen, Purge"
+  },
+  "T430": {
+   "suite": "endpoints",
+   "checks": 7,
+   "requirement": "F-M769",
+   "title": "Der Diagnose-Endpunkt nennt den eigenen Speicher: GC-Heap, Arbeitsseite, private Bytes, GC-Zähler und die Zeilen des geteilten Kontexts"
+  },
+  "T431": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M770",
+   "title": "Der Diagnose-Endpunkt liest ohne Verfolgung: eine Lese-Sicht ohne Identity Map, eine Zahl ohne Zeilen, und eine Debug-Zeile je Abruf"
+  },
+  "T432": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M771",
+   "title": "Eine geschlossene Sperre ist eine Pause: sieben Tage, dann genau eine Probe mit gestreutem Versatz, danach wieder geschlossen"
+  },
+  "T433": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M772",
+   "title": "Die eine TMDb-Ablage: eigene Datei, Tatsachen und Rohantworten, Fristen nach Art, Decken, Selbstauskunft — und sie schliesst keinen Titel"
+  },
+  "T434": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M779",
+   "title": "Jede TMDb-Frage haengt an der Ablage ausser der Erreichbarkeitsprobe — und eine Antwort wird einmal geschrieben"
+  },
+  "T435": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M783",
+   "title": "Der Takt haengt an der echten Anfrage: ein Treffer kostet keine Pause, ein Fehltreffer genau eine"
+  },
+  "T436": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M784",
+   "title": "Der Extraktions-Speicher: eine Spur ueberlebt den Lauf, ein ZIP mit einem Mitglied, deterministisch, ersetzte Datei = Fehltreffer, kaputter Eintrag faellt raus, Laufcache geloescht"
+  },
+  "T437": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M789",
+   "title": "Ein Sprachcode im Client: en/eng/EN fallen auf ENG zusammen, Datei-Sprachen per Kennung und in ISO, Plan ISO gegen ISO, Vergleich streng"
+  },
+  "T438": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M790",
+   "title": "Eine Form ueberall: Seitendatei traegt T klein, Leser antwortet in T fuer deu/de/ger, alte Form wird beim Lesen uebersetzt, Abdeckung haengt am Kanon"
+  },
+  "T439": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M790",
+   "title": "Staffelurteile wandern in die eine Sprachform: Schluessel GER non-HI wird DEU non-HI mit Signatur/Urteil/Datum, alte Zeile weg, ENG und Staffelebene unberuehrt, bei Kollision gilt die juengere Aussage"
+  },
+  "T440": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M790",
+   "title": "Keine halbe Wanderung: alle sechs Stellen im Kanon (Spur, Seitendatei, Pack, Bad Apple, Abdeckungs- und Stempelliste, Urteilsschluessel), zweiter Start aendert nichts, Liste gliedweise mit Dublettenfall"
+  },
+  "T441": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M791",
+   "title": "Was die Tabelle nicht kennt, wird benannt statt erfunden: de bekannt, zz nicht; zweistellig nie Kanon; eu/gl/mn erreichen ihre Form; eine nur unsortierte Liste gilt als Form"
+  },
+  "T442": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M794",
+   "title": "Auch ein zweistelliger Urteils-Tag wandert: EN non-HI wird ENG non-HI, DE HI wird DEU HI, die Staffelebene bleibt"
+  },
+  "T443": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "F-M797",
+   "title": "Die Bruecke kommt aus der amtlichen Liste (Fidschi erreicht FJ statt FI), beide dreistelligen Formen treffen sich im Kanon, und geraten wird nichts: unbekannt, ohne Zweisteller und und ergeben null"
+  },
+  "T444": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M799",
+   "title": "Jede Quelle liest im Dateinamen ihren eigenen Code: CS gegen cz, ELL gegen gr, ZHO gegen cn, JPN gegen jp, und br statt PT bei moviesubtitles.org"
+  },
+  "T445": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "F-M585",
+   "title": "Ein bereits hochgeladener Einzel darf zusaetzlich in den Pack: beide Pack-Aufrufstellen fragen die Sperre fuer den Pack, und die Ausnahme deckt nur die beiden schon-da-Gruende"
+  },
+  "T446": {
+   "suite": "endpoints",
+   "checks": 3,
+   "requirement": "F-M800",
+   "title": "Der Pack steht als geschlossenes Papier: sieben Vorpruefungen ohne Extraktion, beide Schalter, und F-M397 fragt jede Quelle"
+  },
+  "T447": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "F-M801",
+   "title": "Die vier Wege (Einzelupload, Staffelpack-Upload, Staffelpack-Download, Einzeldownload) stehen je als geschlossenes Papier, im README verlinkt und im Spezifikationseintrag genannt"
+  },
+  "T448": {
+   "suite": "langcorrect",
+   "checks": 6,
+   "requirement": "F-M802",
+   "title": "Der Spracherkenner gibt die Hausform: DetectLanguage liefert DEU statt DE, die Familientabelle spricht T, und DEU gegen deutschen Text korrigiert nichts mehr"
+  },
+  "T449": {
+   "suite": "endpoints",
+   "checks": 15,
+   "requirement": "F-M805",
+   "title": "Jede Route der Plugin-API verlangt eine Anmeldung: Lesen ein angemeldeter Nutzer, Schreiben und Loeschen RequiresElevation, keine AllowAnonymous-Route mehr"
+  },
+  "T450": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M806",
+   "title": "Die Herkunft wird mitvererbt: eine Kopie neben einem behaltenen Original erbt dessen Marke fuer ihren eigenen Hash, damit die Sperre sie ueber den Inhalt faengt"
+  },
+  "T451": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M807",
+   "title": "Jede Anfrage der Einstellungsseite traegt das Sitzungstoken: ein Helfer baut den Kopf, kein fetch() schickt nur Accept"
+  },
+  "T452": {
+   "suite": "sources",
+   "checks": 10,
+   "requirement": "F-M808",
+   "title": "Der Abruf nimmt den Griff, nicht die Adresse: der Kandidat traegt seinen Griff als eigenes Feld, jede Abrufstelle nimmt ihn, die Adresse ist nur Rueckfall fuer Alt-Clients, OpenSubtitles verweist auf die Seite des Eintrags"
+  },
+  "T453": {
+   "suite": "sources",
+   "checks": 8,
+   "requirement": "F-M809",
+   "title": "Die Bildraten-Umrechnung ist eine Faehigkeit: CanConvertFramerate im Vertrag, InFps/OutFps im Auftrag, in_fps/out_fps im Abruf, Vorpruefung fragt die Faehigkeit statt den Quellennamen"
+  },
+  "T454": {
+   "suite": "sources",
+   "checks": 10,
+   "requirement": "F-M811",
+   "title": "Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt: Plan am Kontingent-Vertrag, gefuellt aus /api/v2/me (subdl.com) und /infos/user (opensubtitles.com); der Endpunkt fragt jede Quelle der Registrierung in beiden Richtungen und laesst Zeilen ohne Kontingent weg; die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif."
+  },
+  "T455": {
+   "suite": "sources",
+   "checks": 12,
+   "requirement": "F-M812",
+   "title": "Zwei Grenzen, zwei Stellen: die Drosselung haengt an der HTTP-Kette (PacingHandler in NewHttpClient, halbe Sekunde aus MinCallPauseSec, nach jeder Antwort), das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, und der Lauf drosselt nicht an den Aufrufstellen. Der innere Handler bleibt der alte (HttpClientHandler) — nur die Pause ist neu."
+  },
+  "T456": {
+   "suite": "sources",
+   "checks": 10,
+   "requirement": "F-M813",
+   "title": "Das Kontingent gilt je Quelle fuer alle ihre Endpunkte: die Reaktion auf eine 429 fragt die Quelle, die sie schickte (Abruf: Herkunft des Kandidaten, Suche und Abgabe: Hauptsuchquelle), keine schluessellose Kontingentfrage mehr im Code, Protokoll nennt die Zahlen der gefragten Quelle."
+  },
+  "T457": {
+   "suite": "sources",
+   "checks": 11,
+   "requirement": "F-M814",
+   "title": "Debug-Kanal der vierten Quelle: DebugTrace im Client, zwei Zeilen je Anfrage ueber SiteTrace (Anmeldung, Suche/Abruf/Abgabe/Selbstauskunft, Dateiabruf mit Bytes), Kanal ueber SourceEngineContext.Trace von OnApiTrace beider Ablaeufe, und SiteTrace.Short schneidet die Abfrage vor dem Auswerten."
+  },
+  "T458": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M815",
+   "title": "Die Abgabe-Antwort wird gelesen: uploads_not_enabled (403) ist eine Absage mit dem Satz der Quelle, andere 401/403 bleiben Fehlschlag, 409 ist ein Ja, 406/429 bleiben beschaeftigt."
+  },
+  "T459": {
+   "suite": "sources",
+   "checks": 9,
+   "requirement": "F-M816",
+   "title": "Abgabe-Erlaubnis erfragen und als Zusatz an die Ampel haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz \"API key not allowed for upload\" an der Ampel, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen, Balken ohne Notiz."
+  },
+  "T460": {
+   "suite": "sources",
+   "checks": 6,
+   "requirement": "F-M817",
+   "title": "Recovery-Feuer aus dem Reset der gefragten Quelle: kontingent.ResetAtUtc vor der SubDL-Kopfzeile vor dem Notanker, Feuer mit genau diesem Reset, Jitter beim Koordinator, Protokoll nennt Quelle und Reset."
+  },
+  "T461": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M818",
+   "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
+  },
+  "T462": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M819",
+   "title": "Geheimfelder loeschen: null = unveraendert, ausdruecklich leer = Eintrag entfernen (steht in written), alte Regel fort."
+  },
+  "T463": {
+   "suite": "sources",
+   "checks": 6,
+   "requirement": "F-M820",
+   "title": "Zwei Ampel-Zeilen fuer die vierte Quelle: os/osLogin, API fragt Erreichbarkeit, Login ohne Zugangsdaten gruen mit 'No key, 5 free downloads daily', mit Konto 'OK', Seite zeichnet die zweite Zeile."
+  },
+  "T464": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M821",
+   "title": "406/429 eines Abrufs wird ausgesessen und ans Recovery-Feuer delegiert: reset_time_utc als Wurzel-Zeichenkette, Klartext-Frist, Antwort-Frist vor Kontingent/Kopfzeile/Notanker, beide Abrufstellen."
+  },
+  "T465": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M822",
+   "title": "Der spaetere Termin gewinnt (LaterFire): subdl 01:00 vs os 00:30 bleibt 01:00, umgekehrte Reihenfolge verschiebt auf 01:00, ohne Termin gilt der neue, Protokoll nennt es, 'first-wins' ist fort."
+  },
+  "T466": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M823",
+   "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
+  },
+  "T467": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M824",
+   "title": "Die vierte Quelle schreibt ihre Upload-Marke: MarkEmbed/MarkSidecar mit osUploadId, MarkColumns vier Schalter aus dem Sitz, beide Schreiber reichen durch, 'hat irgendeine Quelle das Paar' zaehlt sie mit."
+  },
+  "T468": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "F-M825",
+   "title": "TMDb-Rueckfall im Serienweg: tmdb_id statt Name, zweiter Schritt auch aus dem TMDb-Weg, Eintraege anderer Folgen fallen heraus."
+  },
+  "T469": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M826",
+   "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
+  },
+  "T470": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M827",
+   "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
+  },
+  "T471": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M828",
+   "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
+  },
+  "T472": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M829",
+   "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
+  },
+  "T473": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M830, F-M835",
+   "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
+  },
+  "T474": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M831",
+   "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
+  },
+  "T475": {
+   "suite": "seasonpack",
+   "checks": 3,
+   "requirement": "F-M832",
+   "title": "Wie ein gespeicherter Fund zaehlt: ein Behaelter ist einer, wenn die Engine es sagt (FullSeason) oder die Quelle zwei Mitglieder nennt; die Signifikanz wird vor dem Behaelter-Zweig geprueft, jeder gespeicherte Fund landet in genau einem Topf; der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht."
+  },
+  "T476": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M833",
+   "title": "Sitz und Hilfetext der fuenften Quelle: die Sitzreihe fuehrt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst."
+  },
+  "T477": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "F-M834",
+   "title": "Beschriftungen der fuenften Quelle: Reiter der vierten Quelle ausgeschrieben (opensubtitles), Reiter der fuenften kurz (subsource, ohne .net), Karte der fuenften mit vollem Namen subsource.net."
+  },
+  "T478": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M835",
+   "title": "Sonderlocke der fuenften Quelle neu gefasst: nur das Minutenfenster wird ausgesessen (Zugabe 2 bis 5 s), Stunden- und Tagesfenster tragen keine Zugabe mehr und pausieren die Quelle; die Quelle fuehrt ein lesbares Kontingent (CanQuota) und der Client liest beide grossen Toepfe."
+  },
+  "T479": {
+   "suite": "sources",
+   "checks": 1,
+   "requirement": "F-M836",
+   "title": "Standardreihenfolge: subsource, subdl, tvsubtitles, moviesubtitles, os — die fuenfte Quelle fuehrt."
+  },
+  "T480": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M837",
+   "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
+  },
+  "T481": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "F-M838",
+   "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
+  },
+  "T482": {
+   "suite": "sources",
+   "checks": 7,
+   "requirement": "F-M839",
+   "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
+  },
+  "T483": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M840",
+   "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
+  },
+  "T484": {
+   "suite": "sources",
+   "checks": 1,
+   "requirement": "F-M841",
+   "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
+  },
+  "T485": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M842",
+   "title": "API-Pause und Uebertragungs-Takt wirken auch fuer die fuenfte Quelle und opensubtitles.com (gemessen 86 -> 594 ms bzw. 43 -> 546 ms)."
+  },
+  "T486": {
+   "suite": "gui-structure",
+   "checks": 4,
+   "requirement": "F-M843",
+   "title": "Der Verbindungsblock bekommt Luft: Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums."
+  },
+  "T487": {
+   "suite": "sources",
+   "checks": 7,
+   "requirement": "F-M844, F-M845",
+   "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
+  },
+  "T488": {
+   "suite": "gui-structure",
+   "checks": 5,
+   "requirement": "F-M846",
+   "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
+  },
+  "T489": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M847",
+   "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
+  },
+  "T490": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M849",
+   "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
+  },
+  "T491": {
+   "suite": "gui-structure",
+   "checks": 5,
+   "requirement": "F-M850",
+   "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
+  },
+  "T492": {
+   "suite": "gui-structure",
+   "checks": 5,
+   "requirement": "F-M851",
+   "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
+  },
+  "T493": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "F-M852",
+   "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
+  },
+  "T494": {
+   "suite": "sources",
+   "checks": 4,
+   "requirement": "F-M851",
+   "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
+  },
+  "T495": {
+   "suite": "gui-structure",
+   "checks": 4,
+   "requirement": "F-M853",
+   "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
+  },
+  "T496": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M854, F-M855",
+   "title": "Ampel-Zeilen ohne eigenen Rand, Essential ueber die volle Reiterbreite mit vier Reitern darunter, mehr Luft vor jeder Hauptueberschrift."
+  },
+  "T497": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "F-M856",
+   "title": "Endpoint configuration vor Endpoint order; Essential spannt alle vier Rasterspalten (gleiche Kanten wie Status/Expert) und ist zentriert."
+  },
+  "T498": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M857",
+   "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
+  },
+  "T499": {
+   "suite": "gui-structure",
+   "checks": 4,
+   "requirement": "F-M858, F-M859",
+   "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
+  },
+  "T500": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M860",
+   "title": "Setup (required) buendelt die drei Pflichtfelder als h4, eine Erklaerzeile fuer beide Felder, Quellkarte ohne Namenselement."
+  },
+  "T501": {
+   "suite": "gui-structure",
+   "checks": 4,
+   "requirement": "F-M861",
+   "title": "Die Reihenfolge liest die gespeicherte Liste; gezeichnet wird erst nach der Konfiguration; Pfeilklick gehoert dem Betreiber."
+  },
+  "T502": {
+   "suite": "sources",
+   "checks": 3,
+   "requirement": "F-M862",
+   "title": "Geaenderte Einstellungen stehen mit ihrem Wert im Protokoll (SourceOrderList, DownloadOrder, Zeiten); Geheimnisse bleiben verdeckt."
+  },
+  "T503": {
+   "suite": "gui-structure",
+   "checks": 3,
+   "requirement": "F-M863",
+   "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
+  },
+  "T504": {
+   "suite": "gui-structure",
+   "checks": 2,
+   "requirement": "F-M864",
+   "title": "Die Laufknoepfe tragen in der Kopfzeile keinen Rand; die Reihe schliesst mit den Reitern ab."
+  },
+  "T505": {
+   "suite": "gui-structure",
+   "checks": 1,
+   "requirement": "F-M865",
+   "title": "Der Zeitstempel des Auffrischknopfs steht unter dem Knopf."
+  },
+  "T506": {
+   "suite": "sources",
+   "checks": 13
+  },
+  "T507": {
+   "suite": "endpoints",
+   "checks": 3
+  }
+ }
 }

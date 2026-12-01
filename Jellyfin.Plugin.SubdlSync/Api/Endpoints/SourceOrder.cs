@@ -115,6 +115,37 @@ public static class SourceOrder
     public static IReadOnlyList<string> Keys() => SourceRegistry.Seats.Select(seat => seat.Key).ToList();
 
     /// <summary>
+    /// F-M867: die Anzeigereihenfolge als Schlüssel — die gespeicherte Liste des Betreibers zuerst, dann
+    /// die Sitze, die sie nicht nennt. Ohne Medienart: sie ordnet den Reiter, nicht eine Richtung, und
+    /// der alte Zwei-Werte-Vorlauf (<see cref="Sits"/>) gilt hier NICHT — er stellte tvsubtitles vor die
+    /// Hauptsuche und damit die Balken in eine Reihenfolge, die der Betreiber nicht gesetzt hat.
+    /// </summary>
+    /// <param name="config">Die Konfiguration dieses Laufs, oder null.</param>
+    /// <returns>Alle Quellenschlüssel in Anzeigereihenfolge.</returns>
+    public static IReadOnlyList<string> DisplayKeys(PluginConfiguration? config)
+    {
+        var reihe = new List<string>();
+        foreach (SubtitleProvider anbieter in Parse(config?.SourceOrderList))
+        {
+            string key = KeyOf(anbieter);
+            if (!reihe.Contains(key, StringComparer.OrdinalIgnoreCase))
+            {
+                reihe.Add(key);
+            }
+        }
+
+        foreach (SourceCapabilities sitz in SourceRegistry.Seats)
+        {
+            if (!reihe.Contains(sitz.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                reihe.Add(sitz.Key);
+            }
+        }
+
+        return reihe;
+    }
+
+    /// <summary>
     /// F-M698: ein Quellenschlüssel als Anbieter — null, wenn diese Fassung den Namen nicht kennt.
     /// Unbekanntes wird übersprungen, nicht geraten.
     /// </summary>

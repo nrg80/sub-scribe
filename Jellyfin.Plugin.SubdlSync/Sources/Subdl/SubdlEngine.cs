@@ -236,7 +236,32 @@ public sealed class SubdlEngine : ISourceEngine
             // der Alt-Wert (bzw. der Slot des Laufs) nur, solange sie nichts sagt.
             CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? Seat.CanReport,
             CanSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
+
+            // F-M866: die Selbstauskunft der Hauptsuche — Status der letzten Suchantwort und die
+            // Treffer, die sie wegen einer falschen Feldangabe verworfen hat.
+            Diagnostics = new SubdlDiagnostics(_client),
         };
+    }
+
+    /// <summary>
+    /// F-M866: die Selbstauskunft der Hauptsuche. Sie liest den Client, den sie ohnehin hält; der Lauf
+    /// sieht nur die Schnittstelle.
+    /// </summary>
+    private sealed class SubdlDiagnostics : ISourceDiagnostics
+    {
+        private readonly ScribeApiClient _client;
+
+        public SubdlDiagnostics(ScribeApiClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => _client.LastRejectedByFormat;
+
+        public string? ContainerError => null;
+
+        public string? ResolvedMediaNumber => null;
+
+        public string MediaNumberField => SourceKey;
     }
 
     /// <summary>

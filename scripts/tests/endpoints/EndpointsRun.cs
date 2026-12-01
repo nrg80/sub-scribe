@@ -5014,6 +5014,34 @@ internal static class Program
             && uploadFlach806.Contains("summary.SkippedStreams++", StringComparison.Ordinal),
             "Skip und Logzeile geprueft");
 
+        // F-M867 (Betreiberanweisung 01.12.2026: „Die qouta balken auf gui status bitte auch in die
+        // Reihenfolge subsouce, subdl, os bringen"): die Balken folgen der Anzeigereihenfolge der Seite,
+        // nicht der Reihenfolge der Selbstauskunft (die führt SubDL zuerst, weil dort das Konto sitzt).
+        // Nur die Quellen MIT Balken zählen: tvsubtitles und moviesubtitles führen kein Kontingent und
+        // stehen deshalb zwischen den Zeilen, nicht als Zeile.
+        static string[] MitBalken(IReadOnlyList<string> reihe) =>
+            reihe.Where(k => k is "subsource" or "subdl" or "os").ToArray();
+
+        var reihe867 = MitBalken(Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.DisplayKeys(
+            Conf(c => c.SourceOrderList = "subsource, subdl, tvsubtitles, moviesubtitles, os")));
+        Check(
+            "F-M867: die gespeicherte Reihenfolge stellt subsource, subdl, os voran",
+            reihe867.Length == 3 && reihe867[0] == "subsource" && reihe867[1] == "subdl" && reihe867[2] == "os",
+            string.Join(", ", reihe867));
+
+        var reihe867Leer = MitBalken(Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.DisplayKeys(Conf(_ => { })));
+        Check(
+            "F-M867: ohne gespeicherte Liste gilt dieselbe Reihenfolge (Sitze)",
+            reihe867Leer.Length == 3 && reihe867Leer[0] == "subsource" && reihe867Leer[1] == "subdl" && reihe867Leer[2] == "os",
+            string.Join(", ", reihe867Leer));
+        string quota867 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        Check(
+            "F-M867: die Kontingent-Zeilen werden nach dieser Reihenfolge geordnet",
+            quota867.Contains("registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key))", StringComparison.Ordinal)
+            && quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
+            && quota867.Contains(".DisplayKeys(plugin.Configuration)", StringComparison.Ordinal),
+            "Ordnung im Endpunkt geprueft");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

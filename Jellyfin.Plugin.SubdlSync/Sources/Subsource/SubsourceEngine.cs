@@ -182,7 +182,30 @@ public sealed class SubsourceEngine : ISourceEngine
             _client.DebugTrace += context.Trace;
         }
 
-        Capabilities = Seat;
+        // F-M866: die eigene Selbstauskunft — der Status der letzten Suchantwort. Ohne sie meldete der
+        // Lauf für jede leere Antwort „no answer" und stellte „0 Treffer" als Störung dar.
+        Capabilities = Seat with { Diagnostics = new SubsourceDiagnostics(_client) };
+    }
+
+    /// <summary>
+    /// F-M866: die Selbstauskunft dieser Quelle. Sie liest den Client, den sie ohnehin hält; der Lauf
+    /// sieht nur die Schnittstelle. Was die Quelle nicht führt, bleibt leer (0 bzw. null).
+    /// </summary>
+    private sealed class SubsourceDiagnostics : ISourceDiagnostics
+    {
+        private readonly SubsourceClient _client;
+
+        public SubsourceDiagnostics(SubsourceClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => 0;
+
+        public string? ContainerError => null;
+
+        public string? ResolvedMediaNumber => null;
+
+        public string MediaNumberField => SourceKey;
     }
 
     /// <summary>

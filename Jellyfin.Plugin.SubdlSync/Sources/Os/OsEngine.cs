@@ -132,7 +132,30 @@ public sealed class OsEngine : ISourceEngine
             _client.DebugTrace += context.Trace;
         }
 
-        Capabilities = Seat;
+        // F-M866: die eigene Selbstauskunft — der Status der letzten Suchantwort, damit eine leere
+        // Antwort als Antwort gilt und nicht als Systemstörung.
+        Capabilities = Seat with { Diagnostics = new OsDiagnostics(_client) };
+    }
+
+    /// <summary>
+    /// F-M866: die Selbstauskunft dieser Quelle über ihren eigenen Weg; der Lauf sieht nur die
+    /// Schnittstelle. Was die Quelle nicht führt, bleibt leer (0 bzw. null).
+    /// </summary>
+    private sealed class OsDiagnostics : ISourceDiagnostics
+    {
+        private readonly OpenSubtitlesClient _client;
+
+        public OsDiagnostics(OpenSubtitlesClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => 0;
+
+        public string? ContainerError => null;
+
+        public string? ResolvedMediaNumber => null;
+
+        public string MediaNumberField => SourceKey;
     }
 
     /// <summary>

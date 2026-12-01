@@ -122,6 +122,9 @@ public sealed class SubsourceClient
     /// <returns>Die Einträge, oder der Grund.</returns>
     public async Task<SubsourceLookup> SearchTitlesAsync(string? imdbId, string? name, CancellationToken ct)
     {
+        // F-M866: die Suche beginnt ohne Status — „0 Treffer" und „keine Antwort" bleiben zwei Aussagen.
+        LastStatus = 0;
+
         string pfad = string.IsNullOrWhiteSpace(imdbId)
             ? "/movies/search?searchType=text&q=" + Uri.EscapeDataString((name ?? string.Empty).Trim())
             : "/movies/search?searchType=imdb&imdb=" + Uri.EscapeDataString(imdbId.Trim());
@@ -180,6 +183,9 @@ public sealed class SubsourceClient
     public async Task<SubsourcePage> SubtitlesAsync(
         int movieId, string? siteLanguage, int page, int limit, CancellationToken ct)
     {
+        // F-M866: die Seite beginnt ohne Status; was sie nicht abruft, ist keine Antwort.
+        LastStatus = 0;
+
         var pfad = new StringBuilder("/subtitles?movieId=")
             .Append(movieId.ToString(CultureInfo.InvariantCulture))
             .Append("&page=").Append(Math.Max(1, page).ToString(CultureInfo.InvariantCulture))

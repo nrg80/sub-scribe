@@ -2083,6 +2083,12 @@ public sealed class DownloadPipeline : IDisposable
 
                 _letzteFrageOhneAntwort = false;
                 gefragteQuellen.Add(key);
+
+                // F-M866: auch die Hauptsuche sagt, was sie gehört hat. Vorher stand ihr Name NACKT in
+                // der Liste, und „kein Status lesbar" war von „hat nicht geantwortet" nicht zu
+                // unterscheiden — eine leere Antwort sah wie eine Systemstörung aus. Gezählt wird der
+                // reguläre Korb; die HI-Seite dieser Quelle hat ihren eigenen.
+                antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);
                 continue;
             }
 
