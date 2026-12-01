@@ -294,7 +294,7 @@
                     
                     
                     <div class="subdl-tab" data-tab-content="expert" style="display:none">
-                        <div class="fieldDescription" style="border:1px solid #a4262c;padding:8px 12px;margin-bottom:1em;border-radius:4px;background:#fdf0f0;color:#a4262c;font-weight:600;">
+                        <div class="fieldDescription" style="border:1px solid #a4262c;padding:8px 12px;margin-bottom:1em;border-radius:4px;background:#fdf0f0;color:#a4262c;">
                             &#9888; Expert settings — change only if you know what you are doing.
                         </div>
 
@@ -390,12 +390,12 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Archive cache — days on disk</label>
                             <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="0" max="365" />
-                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. <strong>0 = off.</strong> Default: 7.</div>
+                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. 0 = off. Default: 7.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Archive cache — ceiling (MB)</label>
                             <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="0" max="10240" />
-                            <div class="fieldDescription">Size ceiling for the archive cache; the oldest archives are dropped first. <strong>0 = off.</strong> Default: 256.</div>
+                            <div class="fieldDescription">Size ceiling for the archive cache; the oldest archives are dropped first. 0 = off. Default: 256.</div>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
@@ -459,7 +459,7 @@
 
                         <h3>Plugin database</h3>
                         <div class="fieldDescription" style="max-width:60em;">
-                            <b>Reset plugin database.</b> Deletes all persistent state. A backup is kept. Rebuild costs API quota.
+                            Reset plugin database. Deletes all persistent state. A backup is kept. Rebuild costs API quota.
                         </div>
                         <div style="margin-top:0.5em; margin-bottom:1em;">
                             <button is="emby-button" type="button" class="raised" id="ResetRegistry" style="color:#f00;">Reset plugin database…</button>
@@ -719,7 +719,12 @@
            Auslassungspunkte — der volle Text steht im Tooltip und im Log. */
         .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; flex-wrap: nowrap; }
         .subdl-light { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--color, #767676); flex-shrink: 0; }
-        .subdl-label { font-weight: 600; min-width: 8em; }
+        /* F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten
+           und eine Reduzierung vorschlagen" — Umsetzung des Vorschlags): Fettschrift bleibt an vier Stellen
+           (Summenzeile, Ergebnis-Wort, Kartenname, Pflicht-Marker). Die Zeilenbeschriftungen tragen kein Fett
+           mehr: sie sind die Masse der Seite, und fett verbreitert genau die Zeilen, die auf einem Handy in
+           eine Zeile passen muessen. */
+        .subdl-label { min-width: 8em; }
 /* F-M356 (operator wish 19.10.2026): the state word sits on the RIGHT edge of the row, in one
    column with the workers block, instead of starting right after the label. The labels here
    have different widths (SubDL Login, SubDL API, Movies 2, Test_SubDL), so a left-aligned
@@ -768,9 +773,10 @@
            date from the column edges. Keep it small and re-check the line's minimum width. */
         .subdl-when { opacity: 0.85; padding: 0 0.45em; }
         .subdl-outcome { font-weight: 600; }
-        /* Dry-run note: plain grey text beside the result word, NOT a badge and NOT its own
-           column. It must not inherit the result colour (that stays the outcome's own colour). */
-            font-size: 78%; font-weight: 600; letter-spacing: .02em; vertical-align: middle; }
+        /* F-M857 (Nebenbefund 01.12.2026): hier stand ein Deklarationsblock OHNE Selektor —
+           font-size, letter-spacing und vertical-align galten fuer nichts, der Browser verwarf den Block.
+           Er ist entfernt, statt ihn zu retten: die Zeile gehoert zum Ergebnis-Wort, und das traegt seine
+           Groesse schon. */
         .subdl-dryrun { color: #767676; margin-left: 0.25em; }
         /* Workers section only: ONE worker = ONE line, never wrapped.
            Four columns, in this order: light, name, time, result -- ALL left-aligned, so every
@@ -889,9 +895,9 @@
         }
         .subdl-tab-btn.active .itemLabelText { color: #fff; }
         #DownloadLangList { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; margin: 0.5em 0; }
-        .subdl-prio { display: inline-block; min-width: 1.1em; margin-left: 4px; color: #00a4dc; font-weight: bold; }
+        .subdl-prio { display: inline-block; min-width: 1.1em; margin-left: 4px; color: #00a4dc; font-weight: 600; }
         /* F-M228: required fields use the accent blue, never red - red means destructive or failed. */
-        .subdl-req-inline { color: #00a4dc; font-weight: 600; font-size: 0.9em; }
+        .subdl-req-inline { color: #00a4dc; font-size: 0.9em; }
         /* Dieselbe Marke steht in drei Ueberschriften (Libraries, Target languages, TMDb) - sie traegt
            dieselbe Farbe. Ohne diese Zeile faellt sie auf Fliesstextfarbe zurueck und sieht aus wie ein
            Wort der Ueberschrift statt wie ein Hinweis. */
@@ -953,8 +959,8 @@
         .subdl-order-move { padding: 0 0.5em; line-height: 1.6; }
         .subdl-source-save { margin: 0.6em 0 0 0; }
         .subdl-source-result { min-height: 1.2em; margin-top: 0.4em; }
-        .subdl-source-result.ok { color: #107c10; font-weight: 600; }
-        .subdl-source-result.fail { color: #a4262c; font-weight: 600; }
+        .subdl-source-result.ok { color: #107c10; }
+        .subdl-source-result.fail { color: #a4262c; }
         /* F-M229: links use the page accent, not the browser default. */
         #SubdlSyncConfigPage a { color: #00a4dc; }
     `;
@@ -1760,7 +1766,7 @@ workers.forEach(function (w) {
                                 for (var z = 0; z < zeilen.length; z++) {
                                     if (zeilen[z].plan) { tarif = zeilen[z].plan; break; }
                                 }
-                                lines.push('<div style="font-weight:600;' + (k ? 'margin-top:0.6em;' : '') + '">'
+                                lines.push('<div style="' + (k ? 'margin-top:0.6em;' : '') + '">'
                                     + name + (tarif ? ' — plan: ' + tarif : '') + '</div>');
                                 for (var z2 = 0; z2 < zeilen.length; z2++) {
                                     var zeile = zeilen[z2];
@@ -1775,7 +1781,7 @@ workers.forEach(function (w) {
                                 }
                             }
                         } else {
-                            lines.push('<div style="font-weight:600;">Plan: ' + (res.plan || 'Free') + '</div>');
+                            lines.push('<div style="">Plan: ' + (res.plan || 'Free') + '</div>');
                             lines.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
                             if (res.downloads) {
                                 lines.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));

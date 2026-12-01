@@ -26,7 +26,8 @@ artifacts:
 - "LanguageDetection.dll"
 changelog: >
   v12.4.0.27: Endpoint configuration steht vor Endpoint order; die Reiterleiste ist ein Raster mit vier Spalten,
-       Essential spannt alle vier (gleiche Kanten wie Status und Expert) und ist zentriert.
+       Essential spannt alle vier (gleiche Kanten wie Status und Expert) und ist zentriert; Fettschrift auf
+       fuenf Regeln reduziert, ein wirkungsloser CSS-Block ohne Selektor entfernt.
   v12.4.0.26: Ampel-Zeilen im Takt der Worker- und Verzeichnis-Zeilen, Essential ueber die volle Reiterbreite,
        vier Reiter darunter, und mehr Luft vor jeder Hauptueberschrift.
   v12.4.0.25: Essential gliedert die Quellen in zwei Hauptueberschriften (Endpoint order, Endpoint

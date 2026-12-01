@@ -1951,6 +1951,32 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten und
+    # eine Reduzierung vorschlagen" — Vorschlag umgesetzt): Fettschrift bleibt an vier Rollen plus dem kleinen
+    # Prioritaets-Zaehler; Beschriftungen, Ergebnis-Farben und der Fliesstext tragen kein Fett mehr.
+    fett = re.findall(r"[^\n{}]*\{[^}]*font-weight[^}]*\}", html)
+    check("F-M857: bold is down to five rules (outcome, total, card name, required, priority badge)",
+          len(fett) == 5
+          and all(k in html for k in (".subdl-outcome { font-weight: 600; }",
+                                      "#StatsTable .subdl-stat-total { font-weight: 600; }",
+                                      ".subdl-source-name { font-weight: 600;",
+                                      ".subdl-required { color: #00a4dc; font-weight: 600;")),
+          "gefunden: %d" % len(fett))
+    check("F-M857: the labels, the result colours and the prose carry no bold",
+          ".subdl-label { min-width: 8em; }" in html
+          and ".subdl-source-result.ok { color: #107c10; }" in html
+          and "<strong>" not in html and "<b>" not in html)
+    # F-M857 (Nebenbefund): ein Deklarationsblock ohne Selektor hat nie gewirkt und ist entfernt. Der Test
+    # haelt die Regel: im eingebetteten CSS hat jede Deklaration einen Selektor.
+    css_block = html[html.index("var css = `"):html.index("`;", html.index("var css = `"))]
+    verwaist = []
+    for treffer in re.finditer(r"([^{}]*)\{", css_block):
+        selektor = treffer.group(1).split("*/")[-1].strip()
+        if not selektor and "/*" not in treffer.group(1):
+            verwaist.append(css_block[max(0, treffer.start()-40):treffer.start()+40].replace("\n", " "))
+    check("F-M857: no declaration block without a selector in the stylesheet",
+          not verwaist, "ohne Selektor: %d (%s)" % (len(verwaist), verwaist[:1]))
+
     # F-M856 (Betreiberanweisung 01.12.2026): Bloecke getauscht, gemeinsame Reiterkanten aus dem Raster, Essential
     # zentriert.
     check("F-M856: 'Endpoint configuration' comes before 'Endpoint order', cards included",

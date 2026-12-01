@@ -1542,6 +1542,12 @@
       "checks": 2,
       "requirement": "F-M856",
       "title": "Endpoint configuration vor Endpoint order; Essential spannt alle vier Rasterspalten (gleiche Kanten wie Status/Expert) und ist zentriert."
+    },
+    "T498": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M857",
+      "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
     }
   }
 }
