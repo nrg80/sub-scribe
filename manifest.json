@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.24",
-        "changelog": "v12.4.0.24: auch die Meldung, die eine Engine selbst liefert, geht durch die Kurzform (die SSL-Meldung von\n       tvsubtitles stand noch in voller Laenge in der Ampel).",
+        "version": "12.4.0.26",
+        "changelog": "v12.4.0.26: Ampel-Zeilen im Takt der Worker- und Verzeichnis-Zeilen, Essential ueber die volle Reiterbreite,\n       vier Reiter darunter, und mehr Luft vor jeder Hauptueberschrift.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.24-dev/Jellyfin.Plugin.SubdlSync_12.4.0.24.zip",
-        "checksum": "62e091bcdf6930f9d79e569084f7b736",
-        "timestamp": "2026-12-01T05:11:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.26-dev/Jellyfin.Plugin.SubdlSync_12.4.0.26.zip",
+        "checksum": "cb44ca66db7dc5a0dd45b381757b56e8",
+        "timestamp": "2026-12-01T06:36:37Z"
       }
     ]
   }
