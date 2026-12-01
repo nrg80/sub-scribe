@@ -23,14 +23,20 @@
         <div data-role="content">
             <div class="content-primary">
                 <div id="ScribeTabs" class="subdl-tabs">
-                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="general">General</button>
+                    <!-- F-M850 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit
+                         roter Hintergrundfarbe belegt. Blöcke connections bis statistics gehen in einen neuen
+                         reiter status nach Essential in normaler reiter farbe"): der bisherige General-Reiter
+                         heisst Essential und traegt Rot; die Laufzeit-Blöcke (Connections bis Statistics) sind
+                         ein eigener Reiter direkt danach, in der normalen Reiterfarbe. -->
+                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="essential">Essential</button>
+                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="status">Status</button>
                     <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="download">Download</button>
                     <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="upload">Upload</button>
                         <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="expert">Expert</button>
                 </div>
 
                 <form id="SubdlSyncConfigForm">
-                    <div class="subdl-tab" data-tab-content="general">
+                    <div class="subdl-tab" data-tab-content="essential">
                         <div style="display:flex; flex-direction:column; gap:0.4em; align-items:flex-start; margin-bottom:1.2em;">
                             <div style="display:flex; gap:0.5em;">
                                 <button is="emby-button" type="button" class="raised button-submit" id="RunDownloadNow">▶ Run download now</button>
@@ -123,9 +129,12 @@
                         </div>
 
 
-                        <!-- Betreiberanweisung 25.11.2026, woertlich: "Status den gesamten block bitte unter
-                             workers verschieben" — der Statusblock steht deshalb unter der Worker-Liste,
-                             der Auffrischknopf bleibt der letzte Block des Reiters. -->
+                    </div>
+
+                    <!-- F-M850: ab hier beginnt der Reiter STATUS. Er traegt die Blöcke Connections, Workers und
+                         Statistics — alles, was den Lauf beschreibt statt ihn einzustellen. Der Auffrischknopf
+                         der Statistik bleibt der letzte Block dieses Reiters. -->
+                    <div class="subdl-tab" data-tab-content="status" style="display:none">
 
                         <h3>Connections</h3>
                         <div id="ScribeQuotaBox" style="margin-bottom:1em;"></div>
@@ -660,6 +669,12 @@
         .subdl-tab-btn { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
         @media (max-width: 480px) { .subdl-tabs { gap: 4px; } .subdl-tab-btn { padding: 0.6em 0.5em; font-size: 90%; } }
         .subdl-tab-btn.active { background: #00a4dc; color: #fff; }
+        /* F-M850: der Essential-Reiter ist rot hinterlegt (Betreiberanweisung 01.12.2026: "bit roter
+           Hintergrundfarbe"). Die Farbe bleibt in beiden Zustaenden rot — der Reiter soll auffallen, und
+           ein Wechsel auf das Blau der anderen Reiter wuerde ihn genau dann unsichtbar machen, wenn er
+           gewaehlt ist. Der Status-Reiter bleibt in der normalen Farbe. */
+        .subdl-tab-btn[data-tab="essential"] { background: #7a1f24; color: #fff; }
+        .subdl-tab-btn[data-tab="essential"].active { background: #a4262c; color: #fff; }
         .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; }
         .subdl-light { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--color, #767676); flex-shrink: 0; }
         .subdl-label { font-weight: 600; min-width: 8em; }
@@ -973,7 +988,7 @@
                         subdlShowTab(this.getAttribute('data-tab'));
                     });
                 }
-                subdlShowTab('general');
+                subdlShowTab('essential');
             })();
 
             var SUBDL_LANGS = [

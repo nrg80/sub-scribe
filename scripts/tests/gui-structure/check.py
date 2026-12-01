@@ -217,7 +217,9 @@ def main():
     html = open(path, encoding="utf-8").read()
 
     # ---- 1. Tabs: the Workers section belongs to the general tab, and only there ----
-    tabs = ["general", "expert", "upload", "download"]
+    # F-M850 (Betreiberanweisung 01.12.2026): der fruehere General-Reiter heisst Essential und traegt die
+    # Einstellungen; die Bloecke Connections bis Statistics sind der neue Reiter Status direkt danach.
+    tabs = ["essential", "status", "expert", "upload", "download"]
     idx = {}
     for t in tabs:
         pos = html.find('data-tab-content="%s"' % t)
@@ -226,11 +228,13 @@ def main():
 
     check("WorkerRunList occurs exactly once", html.count('id="WorkerRunList"') == 1,
           "count=%d" % html.count('id="WorkerRunList"'))
-    if idx.get("general", -1) != -1:
-        next_tab = min(p for t, p in idx.items() if t != "general" and p > idx["general"])
-        general = html[idx["general"]:next_tab]
-        check("WorkerRunList sits INSIDE the general tab",
-              'id="WorkerRunList"' in general)
+    if idx.get("status", -1) != -1:
+        next_tab = min(p for t, p in idx.items() if t != "status" and p > idx["status"])
+        status_teil = html[idx["status"]:next_tab]
+        check("WorkerRunList sits INSIDE the status tab",
+              'id="WorkerRunList"' in status_teil)
+        check("WorkerRunList is gone from the essential tab",
+              'id="WorkerRunList"' not in html[idx["essential"]:idx["status"]])
         for t in ("expert", "upload", "download"):
             if idx[t] == -1:
                 continue
@@ -257,9 +261,9 @@ def main():
     btn = html.find('id="RefreshSubdlStatus"')
     save = html.find('type="submit" class="raised button-submit block')
     check("refresh button sits ABOVE Save", btn != -1 and save != -1 and btn < save)
-    if idx.get("general", -1) != -1 and btn != -1:
-        gen_end = min(p for t, p in idx.items() if t != "general" and p > idx["general"])
-        check("refresh button sits INSIDE the general tab", idx["general"] < btn < gen_end)
+    if idx.get("status", -1) != -1 and btn != -1:
+        st_end = min(p for t, p in idx.items() if t != "status" and p > idx["status"])
+        check("refresh button sits INSIDE the status tab", idx["status"] < btn < st_end)
         for t in ("expert", "upload", "download"):
             if idx[t] == -1:
                 continue
@@ -316,8 +320,8 @@ def main():
           html.count('id="ScribeStatusTimestamp"') == 1,
           "count=%d" % html.count('id="ScribeStatusTimestamp"'))
     check("timestamp sits directly ABOVE the refresh button", ts != -1 and btn != -1 and ts < btn)
-    if idx.get("general", -1) != -1:
-        check("timestamp sits inside the general tab", idx["general"] < ts)
+    if idx.get("status", -1) != -1:
+        check("timestamp sits inside the status tab", idx["status"] < ts)
     # Neither automatic loader may stamp the line.
     check("quota loader does NOT write the stamp",
           "Store fetched time for status footer" not in html)
@@ -1095,6 +1099,29 @@ def main():
     # Einstellung ist ein Feld der SubDL-Karte geworden. Damit entfällt die Satzgleichheit beider
     # Richtungen; die Prüfung auf das Verschwinden steht weiter unten, wo `page_src` vorliegt.
 
+    # ---- F-M850 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit roter
+    # Hintergrundfarbe belegt. Blöcke connections bis statistics gehen in einen neuen reiter status nach
+    # Essential in normaler reiter farbe"): der erste Reiter heisst Essential und ist rot, der neue Reiter
+    # Status steht direkt dahinter in normaler Farbe, und die Bloecke sind sauber getrennt.
+    knopf_folge = re.findall(r'data-tab="([a-z]+)">([A-Za-z]+)</button>', html)
+    check("F-M850: the tab row reads Essential, Status, Download, Upload, Expert",
+          knopf_folge[:5] == [("essential", "Essential"), ("status", "Status"),
+                              ("download", "Download"), ("upload", "Upload"), ("expert", "Expert")],
+          "gemessen: " + str(knopf_folge[:5]))
+    ess = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
+    sta = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
+    check("F-M850: Essential carries the settings up to and including Media files",
+          "<h3>Media files</h3>" in ess and "<h3>Connections</h3>" not in ess
+          and 'id="DownloadLanguagesDisplay"' in ess)
+    check("F-M850: Status carries Connections, Workers and Statistics",
+          "<h3>Connections</h3>" in sta and "<h3>Workers</h3>" in sta and "<h3>Statistics</h3>" in sta
+          and 'id="WorkerRunList"' in sta and 'id="StatsTable"' in sta)
+    check("F-M850: the Essential tab is red, the Status tab is not",
+          '.subdl-tab-btn[data-tab="essential"] { background: #7a1f24;' in html
+          and '.subdl-tab-btn[data-tab="status"]' not in html)
+    check("F-M850: the page opens on Essential",
+          "subdlShowTab('essential')" in html and "subdlShowTab('general')" not in html)
+
     # ---- F-M337 (operator order 09.10.2026): the General tab carries everything that matters ----
     # "Target languages (download, required)" moves up under the library selection, so the first
     # tab holds the three things a run needs: which libraries, which languages, and the switches.
@@ -1108,12 +1135,12 @@ def main():
     # heading passes a text check and is still not a heading.
     # The tab boundaries are read from the DOM markers, not by counting characters: the download
     # tab is the LAST one on the page, so its section runs to the end.
-    gen_start = html.find('data-tab-content="general"')
+    gen_start = html.find('data-tab-content="essential"')
     gen_end = html.find('data-tab-content=', gen_start + 1)
     gen_section = html[gen_start:gen_end if gen_end != -1 else len(html)]
     dl_start = html.rfind('data-tab-content="download"')
     dl_section = html[dl_start:]
-    check("F-M337: Target languages sits on the General tab",
+    check("F-M337: Target languages sits on the Essential tab",
           'id="DownloadLanguagesDisplay"' in gen_section,
           "the operator asked for it there: the first page carries what a run needs")
     check("F-M337: Target languages is GONE from the Download tab",
@@ -2216,12 +2243,12 @@ def main():
     down_tab = page_src.index('data-tab-content="download"')
     up_part = page_src[up_tab:down_tab]
     rest = page_src[down_tab:]
-    nxt = [rest.find('data-tab-content="%s"' % t) for t in ("general", "expert", "upload", "download")]
+    nxt = [rest.find('data-tab-content="%s"' % t) for t in ("essential", "status", "expert", "upload", "download")]
     nxt = [n for n in nxt if n > 0]
     down_part = rest[:min(nxt)] if nxt else rest
 
-    # F-M698: der General-Reiter — die Ordnung steht dort.
-    gen_i = page_src.find('data-tab-content="general"')
+    # F-M698: der Essential-Reiter — die Ordnung steht dort.
+    gen_i = page_src.find('data-tab-content="essential"')
     gen_j = page_src.find('data-tab-content="', gen_i + 10)
     general_part = page_src[gen_i:gen_j if gen_j != -1 else len(page_src)]
     if '<script' in general_part:
@@ -2564,10 +2591,10 @@ def main():
           page_src.count('<h3>Endpoints</h3>') == 1 and page_src.count('id="SourceCards"') == 1,
           "h3=%d cards=%d" % (page_src.count('<h3>Endpoints</h3>'), page_src.count('id="SourceCards"')))
 
-    gen_q = html.find('data-tab-content="general"')
+    gen_q = html.find('data-tab-content="essential"')
     gen_end_q = html.find('data-tab-content=', gen_q + 1) if gen_q != -1 else -1
     gen_q_section = html[gen_q:gen_end_q if gen_end_q != -1 else len(html)] if gen_q != -1 else ""
-    check("F-M688: the sources section sits INSIDE the general tab (a section outside renders under every tab)",
+    check("F-M688: the sources section sits INSIDE the essential tab (a section outside renders under every tab)",
           'id="SourceCards"' in gen_q_section,
           "the cards would otherwise follow the operator onto all four tabs")
 

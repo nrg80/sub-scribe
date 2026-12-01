@@ -58,7 +58,7 @@ It does not know the remaining amount before it spends, because it asks only aft
 
 ## What the settings page shows (F-M811)
 
-The bars in the General tab are drawn per source, and each block carries the tariff that source
+The bars in the Status tab are drawn per source, and each block carries the tariff that source
 reports about itself: subdl.com answers `plan.name` on `GET /api/v2/me` (`Free`, `Max`, …),
 opensubtitles.com answers `level` on `GET /infos/user` (`Sub leecher`, `VIP` with its own 1,000-a-day
 allowance). A source that names no tariff gets no tariff line — nothing is filled in on its behalf.

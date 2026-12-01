@@ -1500,6 +1500,12 @@
       "checks": 5,
       "requirement": "F-M849",
       "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
+    },
+    "T491": {
+      "suite": "gui-structure",
+      "checks": 5,
+      "requirement": "F-M850",
+      "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
     }
   }
 }

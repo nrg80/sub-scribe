@@ -282,7 +282,7 @@ call 2.
 
 ## Where the operator sees it (F-M816/F-M817)
 
-The light for this source in General → *opensubtitles.com* carries the sentence; the bar keeps the numbers
+The light for this source in Status → *opensubtitles.com* carries the sentence; the bar keeps the numbers
 (operator: "Die upload nachricht und nur die war an der ampel schon gut. Reachable, API key not allowed for
 upload"):
 

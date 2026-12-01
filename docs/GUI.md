@@ -9,11 +9,12 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 
 | Tab | Carries |
 |---|---|
-| General | the libraries, the manual run buttons and the statistics reset (F-M18, F-M53); the Connections block and the refresh control right after the settings, then the Workers list and finally the statistics with their reset button (F-M757) |
+| Essential (red) | what a run needs, in the order it is read: the manual run buttons and the statistics reset (F-M18, F-M53), the libraries, the target languages, TMDb and the source cards, the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850) |
+| Status | the run itself, never a setting: `Connections` (status lights, quota bars, directories), `Workers` with the deferral lines, `Statistics` and the page-wide `Refresh status` button at its end (F-M850, F-M270) |
 | Upload, Download | the switches of their own direction, and only those (F-M479); no provider tab of its own |
 | Expert | the lists edited by hand: the skip directories and the file-name patterns, one entry per line in a textarea, defaults pre-filled (F-M36) |
 
-Every section begins with an intro block that says what the section does. Both controls at the end of the General tab share one footprint:
+Every section begins with an intro block that says what the section does. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
 
 ## The required fields
@@ -65,7 +66,7 @@ hand-typed copy (§22).
 
 ## The worker rows
 
-Seven rows stand in the Workers block of the General tab, one per worker: the display name, the moment the run began, and one outcome word
+Seven rows stand in the Workers block of the Status tab, one per worker: the display name, the moment the run began, and one outcome word
 with its colour. The answer behind them also carries the run's one-line detail, and the row never prints it. The rows are read from the
 plugin database, not from memory, so a Jellyfin restart neither resets them nor turns a run of two minutes ago into "never run" (F-M621); a
 worker that never ran reads `never` with an empty start (F-M365, F-M366).
@@ -121,7 +122,7 @@ previous run's cause (F-M475).
 
 ## The readouts
 
-One page-wide `Refresh status` button at the end of the General tab reloads every live readout at once (F-M270). It stands below the workers
+One page-wide `Refresh status` button at the end of the Status tab reloads every live readout at once (F-M270). It stands below the workers
 list, never next to Save, is no form action, and no tab carries a second refresh button. Its click handler is the only writer of the refresh
 timestamp, and it names the manual act: `Manually refreshed <time>`, from the click moment in the viewer's timezone, with seconds (F-M271).
 The resolution is the feedback: without the seconds a refresh inside the same minute looks like nothing happened. A GUI call to an endpoint
@@ -156,7 +157,7 @@ reset: the older copies are deleted and the copy that reset created remains (F-M
 No credential value stands in the list, only its state. The eye at the right edge asks for the stored value one field at a time, holds it
 only while the button is pressed, and the field keeps its width (F-M748); both API keys and the password carry it. No measurement and no
 path of the operator appears on the settings page (F-M299). No setting exists in two controls, which is a defect and not a convenience
-(F-M479). No live value stands on the Expert, Upload or Download tab beyond the switches; the live readouts live in the General tab
+(F-M479). No live value stands on the Expert, Upload or Download tab beyond the switches; the live readouts live in the Status tab
 (F-M270).
 
 ## The checks
