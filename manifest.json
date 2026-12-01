@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.37",
-        "changelog": "v12.4.0.37: A throttled source finally shows its numbers. subsource.net names its three buckets in\n       every answer, and the run read them only when the answer was a 200 — so a rate-limited source\n       lost its quota bars and kept being asked title after title. The counters are now read before\n       the status code: an empty hour reads as 0 of 1800, keeps its bar, and takes the source out of\n       the run instead of a 429 per title.",
+        "version": "12.4.0.38",
+        "changelog": "v12.4.0.38: The two subsource.net bars no longer show the same number. An empty hour is reported\n       with the hour bucket (1800 of 1800) and the day bar keeps its own count (for example 3608 of\n       7200), the same rule in the spent branch — rest and limit always come from the bucket the\n       bar asks about.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.37-dev/Jellyfin.Plugin.SubdlSync_12.4.0.37.zip",
-        "checksum": "20559626301409800d6d5e7998b93723",
-        "timestamp": "2026-12-01T15:01:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.38-dev/Jellyfin.Plugin.SubdlSync_12.4.0.38.zip",
+        "checksum": "1287feebc66c85c609014eb3f964130d",
+        "timestamp": "2026-12-01T15:11:44Z"
       }
     ]
   }
