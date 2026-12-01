@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.20",
-        "changelog": "v12.4.0.20: ohne Abruf gibt es keinen Reject — jeder Weg mit Status 0 zaehlt als Skip (Route source-off war\n       der Rest der 41).",
+        "version": "12.4.0.21",
+        "changelog": "v12.4.0.21: jede pack-faehige Quelle legt ihre Behaelter in die gemeinsame Ablage (Regel an der Faehigkeit),\n       und Treffer wie Ablage stehen im normalen Log.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.20-dev/Jellyfin.Plugin.SubdlSync_12.4.0.20.zip",
-        "checksum": "e9904cd44713008bd0d3225b38a4849c",
-        "timestamp": "2026-12-01T04:05:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.21-dev/Jellyfin.Plugin.SubdlSync_12.4.0.21.zip",
+        "checksum": "b3f32a47a00f2e4ffa0fed82d1e32730",
+        "timestamp": "2026-12-01T04:20:16Z"
       }
     ]
   }
