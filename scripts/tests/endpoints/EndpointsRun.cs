@@ -444,8 +444,10 @@ internal static class Program
             // F-M663: dazu kommt der Korb fuer die HI-Treffer (`hiKorb`) — die Signatur endet deshalb
             // auf `mediaHash, hiKorb, ct`, und die Absicht dieser Pruefung bleibt dieselbe: die Quelle
             // wird gefragt, BEVOR der Ausstieg bei leerer Antwort greift.
+            // F-M873: die Signatur traegt zusaetzlich die Varianten-Kennzeichnung — im HI-Durchgang
+            // fragt dieselbe Zeile den Varianten-Pool der Quelle.
             && downloadSource.Contains(
-                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct)",
+                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
                 StringComparison.Ordinal)
             && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal)
             && downloadSource.IndexOf("ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
