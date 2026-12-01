@@ -598,7 +598,7 @@ public sealed class SubdlEngine : ISourceEngine
 
         try
         {
-            ScribeReportOutcome ergebnis = await _client
+            ScribeReportResult ergebnis = await _client
                 .ReportBrokenSubtitleAsync(request.RemoteId, Category(request.Kind), request.Text, ct)
                 .ConfigureAwait(false);
 
@@ -726,9 +726,9 @@ public sealed class SubdlEngine : ISourceEngine
     /// F-M685: dasselbe für die Meldung — der Client kennt drei Ausgänge, die Grenze vier, und
     /// „beschäftigt" heißt hier wie dort dasselbe.
     /// </summary>
-    /// <param name="ergebnis">Das Ergebnis der Meldung.</param>
+    /// <param name="ergebnis">Das Ergebnis der Meldung samt Grund (F-M878).</param>
     /// <returns>Die Antwort der Grenze.</returns>
-    private SourceReportAnswer ReportVerdict(ScribeReportOutcome ergebnis)
+    private SourceReportAnswer ReportVerdict(ScribeReportResult ergebnis)
         => TranslateReport(ergebnis, _client.RateLimitResetUtc, _context.Clock);
 
     /// <summary>
@@ -738,12 +738,16 @@ public sealed class SubdlEngine : ISourceEngine
     /// <param name="resetUtc">Die Reset-Zeit der Quelle, wenn sie eine genannt hat.</param>
     /// <param name="clock">Der Zeitgeber des Laufs.</param>
     /// <returns>Die Antwort der Grenze.</returns>
-    public static SourceReportAnswer TranslateReport(ScribeReportOutcome ergebnis, DateTime? resetUtc, TimeProvider clock)
-        => ergebnis switch
+    public static SourceReportAnswer TranslateReport(ScribeReportResult ergebnis, DateTime? resetUtc, TimeProvider clock)
+        => ergebnis.Outcome switch
         {
             ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
             ScribeReportOutcome.Busy => SourceReportAnswer.Busy(
-                SourceNeutral.SecondsUntil(resetUtc, clock), "HTTP 429"),
-            _ => SourceReportAnswer.Failed("the source did not confirm the report"),
+                SourceNeutral.SecondsUntil(resetUtc, clock), ergebnis.Detail ?? "HTTP 429"),
+
+            // F-M878: der Grund kommt aus dem Versuch selbst — Status, Rumpf oder der Hinweis, dass
+            // gar nichts gesendet wurde. Der Pauschsatz „die Quelle hat nicht bestätigt" behauptete
+            // eine Ablehnung, auch wenn der Aufruf nie rausging.
+            _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the source did not confirm the report"),
         };
 }

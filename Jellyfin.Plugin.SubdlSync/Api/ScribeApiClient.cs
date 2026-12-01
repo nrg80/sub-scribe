@@ -817,11 +817,17 @@ public sealed class ScribeApiClient
     /// <param name="comment">Comment text.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Accepted, deferred (rate limited) or failed.</returns>
-    public async Task<ScribeReportOutcome> ReportBrokenSubtitleAsync(string nId, string category, string comment, CancellationToken ct)
+    public async Task<ScribeReportResult> ReportBrokenSubtitleAsync(string nId, string category, string comment, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(nId) || string.IsNullOrWhiteSpace(category))
+        // F-M878: getrennt melden, was fehlt — und dabei sagen, dass nichts rausging.
+        if (string.IsNullOrWhiteSpace(nId))
         {
-            return ScribeReportOutcome.Failed;
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id — nothing was sent");
+        }
+
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no category — nothing was sent");
         }
 
         // Downloads run on the api key alone; a report needs the session the upload path opens.
@@ -846,26 +852,43 @@ public sealed class ScribeApiClient
 
         if ((int)resp.StatusCode == 429)
         {
-            return ScribeReportOutcome.Busy;
-        }
-
-        if (!resp.IsSuccessStatusCode)
-        {
-            return ScribeReportOutcome.Failed;
+            return new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429");
         }
 
         string body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        // F-M878: der Status gehört in den Grund — nicht in einen Pauschsatz an der Meldestelle.
+        if (!resp.IsSuccessStatusCode)
+        {
+            return new ScribeReportResult(
+                ScribeReportOutcome.Failed, $"HTTP {(int)resp.StatusCode}: {Kurz(body)}");
+        }
+
         try
         {
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.True
-                ? ScribeReportOutcome.Accepted
-                : ScribeReportOutcome.Failed;
+                ? new ScribeReportResult(ScribeReportOutcome.Accepted)
+                : new ScribeReportResult(ScribeReportOutcome.Failed, $"answer without success: {Kurz(body)}");
         }
         catch (JsonException)
         {
-            return ScribeReportOutcome.Failed;
+            return new ScribeReportResult(ScribeReportOutcome.Failed, $"answer is not JSON: {Kurz(body)}");
         }
+    }
+
+    /// <summary>F-M878: eine Antwort in einer Zeile, damit der Grund lesbar bleibt.</summary>
+    /// <param name="body">Der Rumpf der Antwort.</param>
+    /// <returns>Die ersten 120 Zeichen, Zeilenumbrüche zu Leerzeichen.</returns>
+    private static string Kurz(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return "(empty body)";
+        }
+
+        string eine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return eine.Length <= 120 ? eine : eine[..120] + "…";
     }
 
     public async Task<UploadResult> UploadSubtitleAsync(
@@ -3057,6 +3080,18 @@ public sealed class SubtitleCandidate
         return JsonAnomalies.GetInt(el, name);
     }
 }
+
+/// <summary>
+/// F-M878 (Betreiber-Auftrag 01.12.2026: „Dachte das hätten wir alles längst"): der Ausgang einer
+/// Meldung MIT ihrem Grund. Vorher gab es nur den Ausgang, und der Grund wurde an der Meldestelle zu
+/// einem Pauschsatz („the source did not confirm the report") — auch dann, wenn gar nichts gesendet
+/// wurde. Gemessen am 01.12.2026: derselbe Aufruf mit richtiger Kennung antwortet
+/// <c>{"success":true,"state":"created"}</c>; die acht Fehlschläge des Laufs behaupteten also eine
+/// Ablehnung, die es nicht gab.
+/// </summary>
+/// <param name="Outcome">Was aus dem Versuch wurde.</param>
+/// <param name="Detail">Warum — nur gesetzt, wenn nichts angenommen wurde.</param>
+public readonly record struct ScribeReportResult(ScribeReportOutcome Outcome, string? Detail = null);
 
 /// <summary>F-M450: what came of one report to SubDL.</summary>
 public enum ScribeReportOutcome

@@ -517,15 +517,16 @@ public sealed class TvstEngine : ISourceEngine
 
         try
         {
-            ScribeReportOutcome ergebnis = await _client
+            ScribeReportResult ergebnis = await _client
                 .ReportBadAsync(request.RemoteId, request.Text, ct)
                 .ConfigureAwait(false);
 
-            return ergebnis switch
+            // F-M878: der Grund kommt aus dem Versuch selbst.
+            return ergebnis.Outcome switch
             {
                 ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
-                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, "HTTP 429"),
-                _ => SourceReportAnswer.Failed("the page did not confirm the report"),
+                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, ergebnis.Detail ?? "HTTP 429"),
+                _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the page did not confirm the report"),
             };
         }
         catch (OperationCanceledException)

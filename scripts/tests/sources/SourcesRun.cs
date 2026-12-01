@@ -3400,7 +3400,7 @@ internal static class Program
         foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
             (SubdlUploadFixture altHuelle, ScribeApiClient altClient) = await NeuerSubdlAsync(fall).ConfigureAwait(false);
-            ScribeReportOutcome alt = await altClient.ReportBrokenSubtitleAsync(
+            ScribeReportResult alt = await altClient.ReportBrokenSubtitleAsync(
                 "Nj3hP7BQDw", "wrong_release_info", "Package 7 ('X', EN) no usable cues.",
                 CancellationToken.None).ConfigureAwait(false);
 
@@ -3414,16 +3414,16 @@ internal static class Program
             Check(altHuelle.RumpfGleich(neuHuelle),
                 "F-M687 (g5) SubDL-Meldung " + fall + ": derselbe Rumpf — targetType, nId, reason und Kommentar, Zeichen für Zeichen",
                 RumpfBericht(altHuelle, neuHuelle));
-            Check(neu.Outcome == Meldeausgang(alt),
+            Check(neu.Outcome == Meldeausgang(alt.Outcome),
                 "F-M687 (g5) SubDL-Meldung " + fall + ": derselbe Ausgang — und damit dieselbe Wirkung auf die Zeile",
-                fall + ": alt " + alt + " / neu " + neu.Outcome);
+                fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
         foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
             var altHuelle = new TvstUploadFixture { Fall = fall };
             var altClient = new TvSubtitlesClient(new HttpClient(altHuelle));
-            ScribeReportOutcome alt = await altClient.ReportBadAsync(
+            ScribeReportResult alt = await altClient.ReportBadAsync(
                 "31911", "Package 7 ('X', EN) no usable cues.", CancellationToken.None).ConfigureAwait(false);
 
             var neuHuelle = new TvstUploadFixture { Fall = fall };
@@ -3440,9 +3440,9 @@ internal static class Program
             Check(altHuelle.RumpfGleich(neuHuelle),
                 "F-M687 (g5) tvsubtitles-Meldung " + fall + ": derselbe Rumpf an dieselbe Adresse",
                 RumpfBericht(altHuelle, neuHuelle));
-            Check(neu.Outcome == Meldeausgang(alt),
+            Check(neu.Outcome == Meldeausgang(alt.Outcome),
                 "F-M687 (g5) tvsubtitles-Meldung " + fall + ": derselbe Ausgang",
-                fall + ": alt " + alt + " / neu " + neu.Outcome);
+                fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
         // moviesubtitles.org hat KEINEN Meldeweg: der Auftrag antwortet „geht nicht" und spricht nicht
