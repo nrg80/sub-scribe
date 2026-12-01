@@ -174,10 +174,13 @@ public sealed class SubsourceStatus : ISourceStatus
             // no recovery fire." Das Stunden-Budget leer heißt also: die Quelle fällt für diesen Lauf aus
             // der Kette und es wird KEIN Feuer gestellt — der nächste Anker holt sie wieder. Deshalb
             // trägt die Auskunft hier keine Frist (F-M840: die Quelle nennt für die Stunde keinen Termin).
+            // F-M872: die ZAHLEN gehören trotzdem dem Topf der angefragten Richtung (F-M839) — die Zeile
+            // des Tages zeigt 3.608/7.200, die der Stunde 1.800/1.800. Das Urteil „Paused" gilt der
+            // Quelle, nicht dem einzelnen Topf; es entscheidet den Lauf, nicht die Zahl am Balken.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Paused,
-                Limit: topf.HourLimit ?? 0,
-                Remaining: 0,
+                Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
+                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
                 ResetAtUtc: null,
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " left) — out for this run, no fire")
@@ -192,8 +195,10 @@ public sealed class SubsourceStatus : ISourceStatus
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
+                // F-M872: auch hier die Zahl des angefragten Topfes — ist nur der Tag leer, zeigt die
+                // Stundenzeile ihren echten Rest (F-M839: Rest und Grenze aus demselben Topf).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
-                Remaining: 0,
+                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
                 // Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus 300
                 // min or later if already one scheduled." Die Quelle nennt keinen Tages-Termin (F-M840),
                 // also rechnet DayFireAt die nächste UTC-Mitternacht plus 30..300 min; ist schon ein

@@ -2614,6 +2614,13 @@ internal static class Program
               && !pausiertBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal),
             "F-M872: eine gemeldete leere STUNDE nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
 
+        int pausiertZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)", StringComparison.Ordinal);
+        string pausiertQuelle = pausiertZweig >= 0 ? subsourceStatus.Substring(pausiertZweig, 1600) : string.Empty;
+        Check(pausiertQuelle.Contains("Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0", StringComparison.Ordinal)
+              && pausiertQuelle.Contains("Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0", StringComparison.Ordinal)
+              && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
+            "F-M872: Zahl und Grenze kommen auch im Paused- und Spent-Zweig aus dem Topf der angefragten Richtung");
+
         string quotaService = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(quotaService.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal),
             "F-M872: der Balken folgt KeepsQuota — die unlesbare Zeile bleibt mit Begruendung stehen");
