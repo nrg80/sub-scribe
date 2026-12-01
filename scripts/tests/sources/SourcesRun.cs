@@ -2639,6 +2639,11 @@ internal static class Program
               && pipeline835.Contains("return new List<SubtitleCandidate>();", StringComparison.Ordinal),
             "F-M873: was der HI-Pool liefert, landet im Varianten-Korb der Quelle, nicht in der regulaeren Liste");
 
+        Check(pipeline835.Contains("bool nurVarianten = false;", StringComparison.Ordinal)
+              && pipeline835.Contains("if (!_config.DownloadHearingImpaired || variantMissing.Count == 0)", StringComparison.Ordinal)
+              && pipeline835.Contains("nurVarianten = true;", StringComparison.Ordinal),
+            "F-M873: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
+
         Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
             "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
 
