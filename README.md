@@ -35,9 +35,6 @@ The **upload** tab has the same shape, with its own gates. It is off by default.
 
 ![Upload settings](docs/images/config-upload.png?v=12.4.0.33)
 
-The server name in the header of these pictures is blurred; every credential field shows dots, because
-the page never writes a key back out.
-
 ## Requirements
 
 - Jellyfin **12.1.x** (targetAbi `12.1.0.0`)
