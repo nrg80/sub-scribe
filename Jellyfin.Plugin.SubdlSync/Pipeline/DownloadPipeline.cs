@@ -2177,7 +2177,19 @@ public sealed class DownloadPipeline : IDisposable
                 }
             }
 
-            foreach (string lang in missing)
+            // F-M873 (Betreiberanweisung 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
+            // die Varianten fehlen genauso wie eine regulaere Sprache, also laeuft die Leiter fuer sie
+            // mit — je Quelle und je Varianten-Sprache ein eigener Durchgang mit `hearingImpaired: true`.
+            // Vorher ging `variantMissing` ausschliesslich an die Hauptsuche; tvst und subsource wurden
+            // bei einem Titel, dem nur die HI-Fassung fehlte, gar nicht gefragt.
+            var frageListe = new List<(string Lang, bool Variante)>();
+            foreach (string l in missing) { frageListe.Add((l, false)); }
+            if (_config.DownloadHearingImpaired)
+            {
+                foreach (string l in variantMissing) { frageListe.Add((l, true)); }
+            }
+
+            foreach ((string lang, bool variante) in frageListe)
             {
                 ct.ThrowIfCancellationRequested();
                 var treffer = fremdProSprache.TryGetValue(lang, out var bisher)
@@ -2197,7 +2209,7 @@ public sealed class DownloadPipeline : IDisposable
                 // erkennt, landet in `hiKorb` — dem HI-Pool DIESER Engine, nicht in dieser Liste und
                 // nicht im Korb einer anderen Quelle. Die Stufenfolge innerhalb von tvst (ZIP →
                 // Einzeleintrag → HI) entscheidet der Endpunkt; hier kommt sie fertig an.
-                treffer.AddRange(await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct).ConfigureAwait(false));
+                treffer.AddRange(await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct).ConfigureAwait(false));
 
                 if (_letzteFrageOhneAntwort)
                 {
@@ -4785,6 +4797,7 @@ public sealed class DownloadPipeline : IDisposable
         string? mediaPath,
         string? mediaHash,
         List<SubtitleCandidate> hiZiel,
+        bool variante,
         CancellationToken ct)
     {
         var leer = new List<SubtitleCandidate>();
@@ -4901,7 +4914,10 @@ public sealed class DownloadPipeline : IDisposable
             season: season,
             episode: episode,
             languages: new[] { lang },
-            hearingImpaired: null,
+            // F-M873: im Varianten-Durchgang fragt der Lauf den HI-Pool der Quelle — dieselbe Sprache,
+            // andere Seite. Im regulaeren Durchgang bleibt es bei `null` (die Quelle entscheidet, was
+            // sie als HI erkennt und in den Korb legt).
+            hearingImpaired: variante ? true : null,
             wantsPack: false,
             earlyStop: 0,
             year: filmYear,
@@ -4968,6 +4984,15 @@ public sealed class DownloadPipeline : IDisposable
             // anderen Engine und nicht zum SubDL-Pool.
             var (regulaer, hi) = SplitByHearingImpaired(
                 hits, quelle, lang, isSeries ? season : 0, isSeries ? episode : 0);
+            if (variante)
+            {
+                // F-M873: in diesem Durchgang wurde der HI-Pool gefragt — jede Antwort ist ein
+                // Varianten-Kandidat, auch wenn die Quelle ihn nicht selbst als solchen kennzeichnet.
+                hiZiel.AddRange(regulaer);
+                hiZiel.AddRange(hi);
+                return new List<SubtitleCandidate>();
+            }
+
             hiZiel.AddRange(hi);
             return regulaer;
         }

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.38"
+version: "12.4.0.39"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,11 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.39: A file that only lacks the hearing-impaired variant now gets the whole ladder too.
+       Until now the variant pool went to SubDL alone, so a title with its regular German on disk
+       but no German HI copy was never asked at tvsubtitles.net or subsource.net. Each source is now
+       asked once more per missing variant language with hi=1, in the same order, and what it answers
+       stays in that source's own variant pool.
   v12.4.0.38: The two subsource.net bars no longer show the same number. An empty hour is reported
        with the hour bucket (1800 of 1800) and the day bar keeps its own count (for example 3608 of
        7200), the same rule in the spent branch — rest and limit always come from the bucket the
