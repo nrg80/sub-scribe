@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.38",
-        "changelog": "v12.4.0.38: The two subsource.net bars no longer show the same number. An empty hour is reported\n       with the hour bucket (1800 of 1800) and the day bar keeps its own count (for example 3608 of\n       7200), the same rule in the spent branch — rest and limit always come from the bucket the\n       bar asks about.",
+        "version": "12.4.0.39",
+        "changelog": "v12.4.0.39: A file that only lacks the hearing-impaired variant now gets the whole ladder too.\n       Until now the variant pool went to SubDL alone, so a title with its regular German on disk\n       but no German HI copy was never asked at tvsubtitles.net or subsource.net. Each source is now\n       asked once more per missing variant language with hi=1, in the same order, and what it answers\n       stays in that source's own variant pool.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.38-dev/Jellyfin.Plugin.SubdlSync_12.4.0.38.zip",
-        "checksum": "1287feebc66c85c609014eb3f964130d",
-        "timestamp": "2026-12-01T15:11:44Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.39-dev/Jellyfin.Plugin.SubdlSync_12.4.0.39.zip",
+        "checksum": "96760e30fb611628a52804e05355a18e",
+        "timestamp": "2026-12-01T16:17:58Z"
       }
     ]
   }
