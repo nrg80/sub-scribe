@@ -1475,63 +1475,47 @@ def main():
                   f"a flag written but never read is a mode that is not actually guarded "
                   f"(writes={_assigned}, reads={_read})")
 
-    # (2) F-M340 (operator finding 09.10.2026): "Ampel auto sync soll auf run springen". The row was
-    # STARTED but unreachably so: Start() and all five Finish() calls sat in ONE synchronous block
-    # that runs only once the download summary exists, so the row opened and closed in the same
-    # instant and the 10 s poll could never see it blue. F-M335's own check asserted the start was
-    # "before every outcome branch" - true, and useless: it named the start inside the very method
-    # whose end the finishes are. The rule is not "started early in the closing method" but "started
-    # where the RUN starts, and closed by whoever opened it".
-    #
-    # Asserted as a POSITION PAIR across two methods, because each half alone reads correct: a start
-    # left in RecordAutoSyncRow passes a "row is started" test while remaining invisible, and a start
-    # at the run edge WITHOUT the guard leaves the light blue forever after a cancelled run.
+    # (2) F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+    # wird auf run"): Die Zeile von Auto-Sync steht GENAU fuer die Dauer einer Messung auf „run" und geht
+    # danach zurueck. Sie wird nicht mehr am Rand des Download-Laufs geoeffnet — vorher war sie blau,
+    # solange der Download lief, auch wenn gar nichts auszurichten war.
     if disp_src:
-        _open_at = disp_src.find("private void MarkAutoSyncRunning(")
-        _open_body = disp_src[_open_at:disp_src.find("private void FinishAutoSyncRowIfOpen(", _open_at)] if _open_at >= 0 else ''
-        _row_at = disp_src.find("private void RecordAutoSyncRow(")
-        _row_body = disp_src[_row_at:disp_src.find("private void ApplyStatusCounters", _row_at)] if _row_at >= 0 else ''
-        check("F-M340: the Auto-Sync row is opened by its own method",
-              "runs.Start(Registry.WorkerRunRegistry.AutoSyncWorkerKey" in _open_body,
-              "the row needs a writer that runs when the RUN starts, not when its summary arrives")
-        check("F-M340: it is opened at the run's edge, before the pipeline await",
-              _open_body != '' and
-              disp_src.find("MarkAutoSyncRunning(upload, config)") >= 0 and
-              disp_src.find("MarkAutoSyncRunning(upload, config)")
-              < disp_src.find("await ExecutePipelineAsync("),
-              "opening it after the await is exactly the old defect: start and finish in one instant")
-        check("F-M340: the closing method no longer opens the row",
-              "runs.Start(Registry.WorkerRunRegistry.AutoSyncWorkerKey" not in _row_body,
-              "a start here is unreachable - the finishes are in the same synchronous block")
-        check("F-M340: a run that ends without a summary still closes the row",
-              "FinishAutoSyncRowIfOpen(upload)" in disp_src and
-              disp_src.find("FinishAutoSyncRowIfOpen(upload)")
-              < disp_src.find("FinishDirectionRow(upload);", disp_src.find("finally")),
-              "a cancelled run would otherwise leave the light blue after the run is over")
-        check("F-M340: the guard writes only what this run opened",
-              "_autoSyncRowOpened" in _open_body and
-              "_autoSyncRowOpened = false;" in _row_body,
-              "without the flag the guard cannot tell its own open row from a previous run's")
-        # The flag must be READ where it decides, not merely set: the F-M335(1) defect was a field
-        # written and never read, which no grep for the guard can see. Asserted on the guard's OWN
-        # body, bounded both ends.
-        _guard_at = disp_src.find("private void FinishAutoSyncRowIfOpen(")
-        _guard_end = disp_src.find("private ", _guard_at + 10)
-        _guard_body = disp_src[_guard_at:_guard_end if _guard_end > _guard_at else _guard_at + 900] if _guard_at >= 0 else ''
-        # The read must sit in the guard's CONDITION, not merely somewhere in its body: the body also
-        # CLEARS the flag, so a body-wide search is satisfied by a guard that never consults it. That
-        # distinction is the whole F-M335(1) lesson - a field written and never read.
-        _guard_cond = _guard_body.split("return;")[0]
-        check("F-M340: the closing guard READS the flag in its condition",
-              "_autoSyncRowOpened" in _guard_cond,
-              "a flag that is written but never read guards nothing - it would report a finished "
-              "alignment on every run, including those that never opened the row")
-        # And the OPENING side must be gated on both directions' facts: the download direction and
-        # the alignment's own switch. Either one alone promises work that cannot happen.
-        check("F-M340: the row is opened for the download only, and only with the fit switched on",
-              "if (upload || !config.QaDownloadAutoSync)" in _open_body,
-              "an upload run holds no fit at all, and with the switch off the row reports skipped - "
-              "opening it blue first would promise a run that never comes")
+        pipe_src_869 = read_source("Pipeline", "DownloadPipeline.cs")
+        _sync_at = pipe_src_869.find("private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(")
+        _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
+        check("F-M869: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
+              "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
+              and "autoSyncZeile?.Start(" in _sync_body,
+              "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
+        check("F-M869: die Oeffnung steht VOR dem Aufruf der Messung",
+              _sync_body.find("autoSyncZeile?.Start(") >= 0
+              and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
+              "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
+        check("F-M869: die Zeile geht nach der Messung wieder zurueck",
+              _sync_body.count("autoSyncZeile?.Finish(") >= 2
+              and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
+              "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
+        check("F-M869: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
+              "MarkAutoSyncRunning" not in disp_src,
+              "am Laufrand geoeffnet war sie fuer die ganze Dauer des Downloads blau")
+        check("F-M869: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
+              "private void RecordAutoSyncRow(" in disp_src
+              and "Outcome.Skipped" in disp_src[disp_src.find("private void RecordAutoSyncRow("):],
+              "die Einzelzeile je Aufruf ist keine Bilanz — die schreibt der Abschluss")
+
+    # (3) F-M870 (Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer"):
+    # Ein Stopp ist ein Stopp. Standen in einer Runde ein erschoepftes Kontingent UND der Stopp-Knopf,
+    # schrieb der Kontingent-Zweig „deferred — rescheduled" ueber das „user stop" der Stopp-Route.
+    if disp_src:
+        check("F-M870: der Stopp schlaegt das Kontingent — ein Stopp ist kein deferred",
+              "bool stopByMarker" in disp_src
+              and "if (quotaStopped && !stopByMarker)" in disp_src
+              and "user stop — quota/rate limit had stopped the run before" in disp_src,
+              "sonst liest der Betreiber nach seinem Stopp deferred — rescheduled")
+        _marker_at = disp_src.find("bool stopByMarker")
+        check("F-M870: erkannt wird der Stopp am Marker, nicht am blossen Flag",
+              _marker_at >= 0 and "PipelineStopSignal.HasMarker" in disp_src[_marker_at:_marker_at + 700],
+              "ein Neustart setzt StopRequested ebenfalls und ist kein Stopp (F-M293)")
 
     # ---- F-M50 (operator order 08.10.2026): ONE setting, TWO effects ----
     # "Die correction attempts bestimmen wieviele Kandidaten pro Sprache gesucht werden und wie oft die

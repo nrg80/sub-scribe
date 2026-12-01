@@ -1306,7 +1306,8 @@ public sealed class ScribeEventDispatcher : IDisposable
             // only once the download summary exists, so the row was opened and closed in the same
             // instant — the GUI polls every 10 s and could never see it blue. A worker that can never
             // be seen running cannot be watched, which is the one thing the row exists for (F-M322).
-            MarkAutoSyncRunning(upload, config);
+            // F-M869: die Zeile von Auto-Sync wird nicht mehr hier geoeffnet. Sie gehoert dem Aufruf
+            // selbst (DownloadPipeline.SyncMeasuredAsync) — „run" gilt genau fuer die Dauer der Messung.
 
             var progress = new Progress<double>();
             // F-M446: the scope IS the arrival statement — it hands the flags to the pipeline.
@@ -1370,7 +1371,8 @@ public sealed class ScribeEventDispatcher : IDisposable
             // path ever sees it — without this guard the light would stay blue after the run ended,
             // which is a worse lie than never lighting up at all. Runs BEFORE the direction row so a
             // failure still reads in the correct order.
-            FinishAutoSyncRowIfOpen(upload);
+            // F-M869: hier ist nichts mehr zu schliessen — die Zeile von Auto-Sync oeffnet und schliesst
+            // der Aufruf selbst (DownloadPipeline.SyncMeasuredAsync).
 
             // The direction's OWN row, written from its own fate — start and finish, one worker.
             // In the finally so a failure or a stop still closes the row it opened; a direction that
@@ -1564,12 +1566,9 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
-        // F-M340: this method CLOSES the row; it no longer opens it. The start belongs to the run's
-        // edge (MarkAutoSyncRunning), where the light can be seen — F-M335 had put it here, in the
-        // same synchronous block as the five Finish() calls below, so `run` was unreachable. The flag
-        // is cleared first: from here on the finally guard must leave the row to this method, which
-        // holds the run's real verdict.
-        _autoSyncRowOpened = false;
+        // F-M869: die Zeile wird waehrend der Runde je Aufruf geoeffnet und wieder geschlossen
+        // (DownloadPipeline.SyncMeasuredAsync); hier faellt am Ende der Runde das Urteil ueber alle
+        // Messungen und ueberschreibt damit die letzte Einzelzeile.
 
         if (downSummary.IsDryRun)
         {
@@ -1701,16 +1700,33 @@ public sealed class ScribeEventDispatcher : IDisposable
         // Rev.2: same for user-stop runs.
         bool quotaStopped = (upSummary?.QuotaStopped ?? 0) > 0 || (downSummary?.QuotaStopped ?? 0) > 0;
         bool stopRequested = upSummary?.StopRequested == true || downSummary?.StopRequested == true;
+
+        // F-M870 (Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer"): Ein
+        // Stopp ist ein Stopp. Standen in derselben Runde ein erschoepftes Kontingent UND der Stopp-Knopf,
+        // schrieb der Kontingent-Zweig „deferred — rescheduled" ueber das „user stop". Erkannt wird der
+        // Stopp am MARKER (F-M293): ein Neustart setzt StopRequested ebenfalls und ist kein Stopp.
+        bool stopByMarker = (upSummary?.StopRequested == true
+                && Pipeline.PipelineStopSignal.HasMarker(Plugin.Instance?.DataFolderPath ?? string.Empty, upload: true))
+            || (downSummary?.StopRequested == true
+                && Pipeline.PipelineStopSignal.HasMarker(Plugin.Instance?.DataFolderPath ?? string.Empty, upload: false));
         if (upload) { _upQuotaStopped = quotaStopped; } else { _downQuotaStopped = quotaStopped; }
 
         // Record the fate so the waiting task reports it instead of a blanket "ok". Quota/rate limit
         // = deferred: the cycle finished, the work did not happen and is scheduled again.
-        if (quotaStopped)
+        if (quotaStopped && !stopByMarker)
         {
             SetDirectionOutcome(
                 upload,
                 Registry.WorkerRunRegistry.Outcome.Deferred,
                 upload ? "upload quota/rate limit — rescheduled" : "download quota/rate limit — rescheduled");
+        }
+        else if (quotaStopped && stopByMarker)
+        {
+            // Beides in einer Runde: der Stopp gewinnt (F-M870), und die Zeile nennt beide Gruende.
+            SetDirectionOutcome(
+                upload,
+                Registry.WorkerRunRegistry.Outcome.Cancelled,
+                "user stop — quota/rate limit had stopped the run before");
         }
         // F-M22 (defect fixed 02.10.2026): a dry run must not take work away. This block used to
         // mark every processed item `Done` and — via the RemoveAll below — delete it from
@@ -1903,12 +1919,6 @@ public sealed class ScribeEventDispatcher : IDisposable
     private bool _dirRowWrittenUp;
     private bool _dirRowWrittenDown;
 
-    // F-M340 (operator finding 09.10.2026): true while THIS download run has the Auto-Sync row open.
-    // The row is opened at the run's edge (MarkAutoSyncRunning) and closed either by the summary path
-    // (RecordAutoSyncRow) or by the finally guard, whichever comes first. Without the flag the guard
-    // could not tell a row this run opened from one a PREVIOUS run left behind.
-    private bool _autoSyncRowOpened;
-
     // The current cycle's seeder accounting, one entry per leg. See PrepareCycleState for why.
     private int _seedLegsScanned;
     private bool _seedCoveredUp;
@@ -1996,71 +2006,6 @@ public sealed class ScribeEventDispatcher : IDisposable
             plugin.WorkerRuns.Finish(Registry.WorkerRunRegistry.DownloadWorkerKey, "Download", word, text, dryRun);
             _dirRowWrittenDown = true;
         }
-    }
-
-    /// <summary>
-    /// F-M340 (operator finding 09.10.2026): "Ampel auto sync soll auf run springen". Opens the
-    /// Auto-Sync row at the moment the DOWNLOAD run that will feed the alignment starts.
-    /// <para>
-    /// Only for the download, and only when the alignment can actually produce work: an upload run
-    /// holds no audio fit at all, and with the switch off the row reports `skipped` from the summary
-    /// path — opening it blue first would promise a run that never comes. Two conditions, because
-    /// the light means "work is in flight NOW" and nothing else.
-    /// </para>
-    /// <para>
-    /// The row is opened with no detail: a start time that is real and an outcome that is honest,
-    /// while the number of files this run will fit is unknown at this point. The detail arrives with
-    /// the summary. `Finish` keeps the start stamp it finds, so the duration shown on the page is
-    /// this run's real fit time in place of the fraction of a second the old placement produced.
-    /// </para>
-    /// </summary>
-    /// <param name="upload">Direction whose run is starting; only the download opens this row.</param>
-    /// <param name="config">Live configuration — the alignment's own switch decides.</param>
-    private void MarkAutoSyncRunning(bool upload, PluginConfiguration config)
-    {
-        if (upload || !config.QaDownloadAutoSync)
-        {
-            return;
-        }
-
-        var runs = Plugin.Instance?.WorkerRuns;
-        if (runs == null)
-        {
-            return;
-        }
-
-        runs.Start(Registry.WorkerRunRegistry.AutoSyncWorkerKey, Registry.WorkerRunRegistry.Name);
-        _autoSyncRowOpened = true;
-
-        // The wait between the two rows is the point of the exercise: the alignment runs DURING the
-        // download, so its row is open for exactly as long as the download works on it.
-        LogUtil.Detail(config.LogMode, _logger, "[Sub Scribe] auto-sync row opened with the download run.");
-    }
-
-    /// <summary>
-    /// F-M340: closes the Auto-Sync row when the run ends without ever delivering a download summary
-    /// — a cancelled run, a lock-skip, or an exception out of the pipeline.
-    /// </summary>
-    /// <remarks>
-    /// A row left on `run` after the run is over is worse than one that never lit: the operator reads
-    /// a working alignment on a plugin that has stopped working on it. The summary path clears
-    /// <see cref="_autoSyncRowOpened"/> before it writes its own verdict, so this guard never
-    /// overwrites a real result — the flag, not the outcome word, decides who writes.
-    /// </remarks>
-    /// <param name="upload">Direction that is ending; only the download owns this row.</param>
-    private void FinishAutoSyncRowIfOpen(bool upload)
-    {
-        if (upload || !_autoSyncRowOpened)
-        {
-            return;
-        }
-
-        _autoSyncRowOpened = false;
-        Plugin.Instance?.WorkerRuns.Finish(
-            Registry.WorkerRunRegistry.AutoSyncWorkerKey,
-            Registry.WorkerRunRegistry.Name,
-            Registry.WorkerRunRegistry.Outcome.Skipped,
-            "run ended before any file was measured");
     }
 
     /// <summary>

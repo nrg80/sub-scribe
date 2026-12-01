@@ -41,7 +41,7 @@ states the rule, its constants, its ground and its test.**
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 51 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
-- [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 61 requirements
+- [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 62 requirements
 - [16. Non-Goals](#16-non-goals)
 - [17. Non-Functional Requirements](#17-non-functional-requirements) — 10 non-functional entries
 - [18. Acceptance Criteria](#18-acceptance-criteria) — 7 acceptance entries
@@ -658,7 +658,7 @@ Same F-M22 defect the upload branch was already fixed for. Only one half was rep
 
 **(2) The Auto-Sync row was only ever FINISHED, never STARTED:** every writer called `Finish` for the alignment while `Start` ran for the seeder, both directions and the three refresh tasks. `Finish` falls back to "now" only when `Started` is null, so a stale stamp survived. Prod showed **a nine-hour run**: *"5 aligned, 5 already in sync (274.9s)"*. The row now opens from the download summary that holds the work, **before every outcome branch**.
 
-**F-M340 [D]:** **The Auto-Sync row must be reachable while it runs.** Concept decision: a row that opens and closes in one instant must still be visible to the status poll while the run is under way. F-M335 sets the start-row entry in the same block — the same **synchronous block** — as its five `Finish` calls. So the row opened and closed in one instant and the 10 s poll never saw it blue (prod: the stamp read 99 s LATE).
+**F-M340 [D]:** **Die Zeile von Auto-Sync ist sichtbar, solange Auto-Sync arbeitet.** Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen wird auf run". Die Zeile wird im Aufruf der Messung selbst geöffnet (`DownloadPipeline.SyncMeasuredAsync`, unmittelbar vor `AutoSyncWorker.RunAsync`) und danach wieder geschlossen — auch wenn der Aufruf abbricht. Der Abschluss der Runde schreibt sein Urteil über alle Messungen darüber (`RecordAutoSyncRow`); die Einzelzeile je Aufruf ist keine Bilanz. Am Rand des Download-Laufs wird die Zeile **nicht** geöffnet: dort war sie blau, solange der Download lief, auch wenn nichts auszurichten war. Gemessen in T508.
 
 It now opens at the **run’s edge**, before `await ExecutePipelineAsync`, and is closed by the summary path or, when a run ends without one, by the `finally` guard. **Not in the worker** (static, no `Plugin.Instance`, called PER CANDIDATE — the row would flicker) and **not around the sync measurement** (the candidate, not the run; never runs with the switch off).
 
@@ -3069,6 +3069,8 @@ The accent is also the link colour (F-M229) and the required-field colour (F-M22
 **F-M409 [P]:** **The `dry` mark carries the same grey as the word `cancel` (`#767676`).** Two shades of grey side by side on the same page claimed two meanings where one is meant: "nothing happened".
 
 **F-M293:** **A Jellyfin restart is not a user stop; the worker row reports what it actually did.**
+
+**F-M870:** **Ein Stopp ist ein Stopp — nicht „deferred".** Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer". Standen in derselben Runde ein erschöpftes Kontingent **und** der Stopp-Knopf, schrieb der Kontingent-Zweig „deferred — rescheduled" über das „user stop" der Stopp-Route. Jetzt gewinnt der Stopp: die Zeile steht auf `cancelled`, und ihr Detail nennt beide Gründe („user stop — quota/rate limit had stopped the run before"). Erkannt wird der Stopp am **Marker**, nicht am blossen `StopRequested` — ein Neustart setzt das Flag ebenfalls und ist kein Stopp (F-M293). Gemessen in T508.
 
 A restart cancels the running task exactly as the stop button does, and the token carries no reason. The task's catch therefore treated both the same — it wrote a stop marker, called the user-stop path, and that records `cancelled`/"user stop" for **both** directions at once, so a restart reported an action the user never took.
 

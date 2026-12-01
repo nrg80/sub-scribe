@@ -514,8 +514,37 @@ public sealed class DownloadPipeline : IDisposable
         string mediaPath, string content, string audioMap, string? ffmpegForDrift,
         DownloadRunSummary summary, CancellationToken ct)
     {
-        var outcome = await Qa.AutoSyncWorker.RunAsync(
-            mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct).ConfigureAwait(false);
+        // F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+        // wird auf run"): Die Zeile steht ab jetzt GENAU für diesen Aufruf auf „run" und geht danach wieder
+        // zurück. Vorher öffnete sie der Lauf am Rand des Downloads (MarkAutoSyncRunning) — sie war blau,
+        // solange der Download lief, auch wenn nichts auszurichten war.
+        var autoSyncZeile = Plugin.Instance?.WorkerRuns;
+        autoSyncZeile?.Start(
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey, Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name);
+
+        Qa.AutoSyncWorker.Outcome outcome;
+        try
+        {
+            outcome = await Qa.AutoSyncWorker.RunAsync(
+                mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            autoSyncZeile?.Finish(
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
+                "measurement aborted");
+            throw;
+        }
+
+        // Der Lauf schreibt am Ende sein Urteil über die ganze Runde (RecordAutoSyncRow); hier geht die
+        // Zeile nur für diesen einen Aufruf wieder zu, damit sie nicht dauerhaft blau stehen bleibt.
+        autoSyncZeile?.Finish(
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
+            outcome.IsBroken ? Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed : Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Ok,
+            outcome.IsBroken ? outcome.Reason : "measured one file" + (outcome.Applied ? " — corrected" : string.Empty));
 
         // F-M310: the fit's time comes off the next transfer pause. Booked here because the limiter
         // and the run total belong to the run — the worker only reports what it spent.
