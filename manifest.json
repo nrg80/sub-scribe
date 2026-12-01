@@ -12,9 +12,9 @@
         "version": "12.4.0.38",
         "changelog": "v12.4.0.38: The two subsource.net bars no longer show the same number. An empty hour is reported\n       with the hour bucket (1800 of 1800) and the day bar keeps its own count (for example 3608 of\n       7200), the same rule in the spent branch — rest and limit always come from the bucket the\n       bar asks about.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.38-dev/Jellyfin.Plugin.SubdlSync_12.4.0.38.zip",
-        "checksum": "1287feebc66c85c609014eb3f964130d",
-        "timestamp": "2026-12-01T15:11:44Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.38/Jellyfin.Plugin.SubdlSync_12.4.0.38.zip",
+        "checksum": "1081a5c3681427ad3a0fe58b36eeadee",
+        "timestamp": "2026-12-01T15:22:52Z"
       }
     ]
   }
