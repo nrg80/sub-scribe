@@ -393,6 +393,34 @@ public sealed class DownloadPipeline : IDisposable
     /// weil ein einzelner Ausrutscher (5xx, Zeitüberschreitung) nichts über die Quelle sagt, drei gleiche
     /// Fehler hintereinander aber schon.
     /// </summary>
+    /// <summary>
+    /// F-M876 (Betreiber-Korrektur 01.12.2026: „Ss hat keinen meldeweg. Was ist das für eine
+    /// Argumentation ich bilde die meldung, sag es aber keinem?"): die Kennung, unter der eine Quelle
+    /// einen Eintrag führt, steht NICHT in <c>SubdlId</c> — das Feld ist ein Rest aus der Zeit, als nur
+    /// SubDL da war. Es wird der neutral gelesen: erst <c>NId</c>, dann der Griff ohne sein Präfix
+    /// (<c>s:</c> tvst, <c>n:</c> subdl, <c>m:</c> mst, <c>f:</c> os), zuletzt <c>SubdlId</c>. Vorher
+    /// hatte ein tvst-Kandidat an dieser Stelle nichts stehen, und deshalb wurde für tvst nie gemeldet,
+    /// obwohl die Quelle einen Meldeweg hat (CanReport=true).
+    /// </summary>
+    /// <param name="cand">Der Kandidat, wie die Quelle ihn geliefert hat.</param>
+    /// <returns>Die Kennung, oder leer, wenn der Kandidat keine trägt.</returns>
+    private static string RemoteIdOf(SubtitleCandidate cand)
+    {
+        if (!string.IsNullOrWhiteSpace(cand.NId))
+        {
+            return cand.NId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(cand.SubdlId))
+        {
+            return cand.SubdlId;
+        }
+
+        string griff = cand.Handle ?? string.Empty;
+        int doppelpunkt = griff.IndexOf(':', StringComparison.Ordinal);
+        return doppelpunkt >= 0 && doppelpunkt + 1 < griff.Length ? griff[(doppelpunkt + 1)..] : string.Empty;
+    }
+
     private const int FehlschlaegeBisAusfall = 3;
 
     /// <summary>
@@ -2759,7 +2787,8 @@ public sealed class DownloadPipeline : IDisposable
                             DownloadOutcome hiDl = hi.Provider == MainSearchSource
                                 ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                 : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
-                            var hiBytes = CorrectInvisibleCues(hiDl.Content, lang);
+                            var hiBytes = StripSiteBanner(
+                                CorrectInvisibleCues(hiDl.Content, lang), lang, Path.GetFileName(mediaPath));
 
                             // F-M455/F-M460: an empty answer is asked once more after ten seconds,
                             // here as well. The SDH pool is where the uploaders put their own cuts,
@@ -2779,7 +2808,8 @@ public sealed class DownloadPipeline : IDisposable
                                 hiDl = hi.Provider == MainSearchSource
                                     ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                     : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
-                                hiBytes = CorrectInvisibleCues(hiDl.Content, lang);
+                                hiBytes = StripSiteBanner(
+                                    CorrectInvisibleCues(hiDl.Content, lang), lang, Path.GetFileName(mediaPath));
                             }
 
                             var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
@@ -2905,7 +2935,7 @@ public sealed class DownloadPipeline : IDisposable
                                             // F-M452: same rule for the variant — the kept original is not
                                             // evidence, so the release is remembered instead of refetched.
                                             _qaFails.RecordSkippedCandidates(
-                                                item.Id.ToString(), lang, new[] { hi.SubdlId },
+                                                item.Id.ToString(), lang, new[] { RemoteIdOf(hi) },
                                                 reason: "original kept — alignment refused", kind: "original");
                                         }
 
@@ -3078,9 +3108,10 @@ public sealed class DownloadPipeline : IDisposable
                                 string? hiFinding = hiBytes == null
                                     ? null // F-M456: nothing delivered, nothing measured — not a finding
                                     : BrokenSubtitleReports.FindingFromGateFailure(hiRejectReason);
+                                string hiKennung = RemoteIdOf(hi);
                                 if (Sources.SourceSwitches.ReportsBroken(hi.Provider, _config)
                                     && hiFinding != null
-                                    && !string.IsNullOrEmpty(hi.SubdlId))
+                                    && !string.IsNullOrEmpty(hiKennung))
                                 {
                                     // F-M450: the same rule as the main path — a pack report names
                                     // the file the gate measured. Here the name is the entry the
@@ -3096,7 +3127,7 @@ public sealed class DownloadPipeline : IDisposable
                                         RejectReason.CandidateRejected,
                                         new Dictionary<string, ReportFacts>
                                         {
-                                            [hi.SubdlId] = new ReportFacts(hi.NId, hiFinding, hi.ReleaseName)
+                                            [hiKennung] = new ReportFacts(hiKennung, hiFinding, hi.ReleaseName)
                                         },
                                         "qa");
 
@@ -3104,7 +3135,7 @@ public sealed class DownloadPipeline : IDisposable
                                     {
                                         if (row.ReportedAt == null
                                             && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                            && string.Equals(row.SourceId, hi.SubdlId, StringComparison.Ordinal))
+                                            && string.Equals(row.SourceId, hiKennung, StringComparison.Ordinal))
                                         {
                                             QueueReport(row);
                                         }
@@ -3474,6 +3505,10 @@ public sealed class DownloadPipeline : IDisposable
                 // candidate, and one candidate is burned once, however many of its files failed.
                 string? QaGateFailure(byte[] candidateBytes)
                 {
+                    // F-M877: still bereinigen, damit das Tor nichts beurteilt, was nicht gespeichert
+                    // wird. Die Log-Zeile je Datei entsteht im Speicherweg (kein doppeltes Melden).
+                    candidateBytes = StripSiteBanner(candidateBytes, lang);
+
                     // Gate 2: language verification (F-M15) — detected content
                     // language vs requested tag; fail-open when CLD2 has no verdict.
                     if (_config.QaDownloadVerifyLanguage)
@@ -3558,7 +3593,8 @@ public sealed class DownloadPipeline : IDisposable
 
                         // F-M388: the same correction the fetched candidate got — a gate must judge
                         // the file as it would be written, not as the archive happened to store it.
-                        siblingBytes = CorrectInvisibleCues(siblingBytes, lang) ?? siblingBytes;
+                        siblingBytes = StripSiteBanner(
+                            CorrectInvisibleCues(siblingBytes, lang) ?? siblingBytes, lang, sibling.Name);
                         string? siblingFail = QaGateFailure(siblingBytes);
                         if (siblingFail != null)
                         {
@@ -3587,7 +3623,8 @@ public sealed class DownloadPipeline : IDisposable
                     // right here, at the end of the run that measured it — a verdict on delivered bytes
                     // reads the same on a second fetch, so waiting for one would confirm nothing.
                     string? gateFinding = BrokenSubtitleReports.FindingFromGateFailure(gateFail);
-                    if (gateFinding != null && !string.IsNullOrEmpty(cand.SubdlId))
+                    string kennung = RemoteIdOf(cand);
+                    if (gateFinding != null && !string.IsNullOrEmpty(kennung))
                     {
                         // F-M450: a pack has many members and the report must say WHICH one is broken —
                         // otherwise the uploader has to guess. The member name is the one the gate
@@ -3598,7 +3635,7 @@ public sealed class DownloadPipeline : IDisposable
                             gateFinding += " ('" + packFile.Name + "')";
                         }
 
-                        qaRejectedFacts[cand.SubdlId] = new ReportFacts(cand.NId, gateFinding, cand.ReleaseName);
+                        qaRejectedFacts[kennung] = new ReportFacts(kennung, gateFinding, cand.ReleaseName);
 
                         // F-M462 (operator order 10.11.2026): the finding is filed HERE, not at the end
                         // of the language walk. That flush only runs when NOTHING was saved for the
@@ -3609,11 +3646,11 @@ public sealed class DownloadPipeline : IDisposable
                         if (Sources.SourceSwitches.ReportsBroken(cand.Provider, _config))
                         {
                             _qaFails.RecordSkippedCandidates(
-                                item.Id.ToString(), lang, new[] { cand.SubdlId },
+                                item.Id.ToString(), lang, new[] { kennung },
                                 RejectReason.CandidateRejected,
                                 new Dictionary<string, ReportFacts>
                                 {
-                                    [cand.SubdlId] = qaRejectedFacts[cand.SubdlId]
+                                    [kennung] = qaRejectedFacts[kennung]
                                 },
                                 "qa");
 
@@ -3621,7 +3658,7 @@ public sealed class DownloadPipeline : IDisposable
                             {
                                 if (row.ReportedAt == null
                                     && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                    && string.Equals(row.SourceId, cand.SubdlId, StringComparison.Ordinal))
+                                    && string.Equals(row.SourceId, kennung, StringComparison.Ordinal))
                                 {
                                     QueueReport(row);
                                 }
@@ -3764,6 +3801,18 @@ public sealed class DownloadPipeline : IDisposable
                             "[Sub Scribe-D] {File} [{Lang}] — auto-sync not applied: {Reason}",
                             Path.GetFileName(mediaPath), lang, syncResult.Reason);
                     }
+                }
+
+                // F-M877: dieselbe Bereinigung wie beim Varianten-Track — und sie steht VOR dem Hash,
+                // damit die registrierte Prüfsumme die Datei beschreibt, die auf der Platte liegt.
+                var bannerFrei = Qa.QaGates.StripBanners(content);
+                if (bannerFrei.Removed > 0)
+                {
+                    content = bannerFrei.Content;
+                    writeBytes = ContentHashRegistry.EncodeCanonical(content);
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe-D] {File} [{Lang}] — {Count} Bannerzeile(n) der Sammelseite entfernt (F-M877)",
+                        Path.GetFileName(mediaPath), lang, bannerFrei.Removed);
                 }
 
                 string contentHash = ContentHashRegistry.ComputeHash(content);
@@ -6012,6 +6061,34 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="bytes">Payload as fetched.</param>
     /// <param name="language">Language of the candidate, for the legacy-codepage fallback.</param>
     /// <returns>The text of the file.</returns>
+    /// <summary>
+    /// F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen", „Log zeile ist ok"):
+    /// entfernt die Bannerzeile der beiden Sammelseiten aus den Bytes — VOR den Toren, damit die Tore
+    /// genau das beurteilen, was gespeichert wird. Erkannt wird sie am Gastgeber-Namen im Text
+    /// (<see cref="Qa.QaGates.StripBanners"/>); fremde Werbung bleibt stehen.
+    /// </summary>
+    /// <param name="bytes">Die Bytes, wie sie aus der Quelle kamen.</param>
+    /// <param name="language">Sprachkennung für die Zeichenkodierung.</param>
+    /// <param name="fileForLog">Dateiname für die Log-Zeile, oder null für stilles Entfernen.</param>
+    /// <returns>Die bereinigten Bytes, oder die alten, wenn nichts zu entfernen war.</returns>
+    private byte[] StripSiteBanner(byte[] bytes, string? language, string? fileForLog = null)
+    {
+        var (clean, removed) = Qa.QaGates.StripBanners(DecodeSrt(bytes, language));
+        if (removed == 0)
+        {
+            return bytes;
+        }
+
+        if (!string.IsNullOrEmpty(fileForLog))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe-D] {File} [{Lang}] — {Count} Bannerzeile(n) der Sammelseite entfernt (F-M877)",
+                fileForLog, language, removed);
+        }
+
+        return ContentHashRegistry.EncodeCanonical(clean);
+    }
+
     private static string DecodeSrt(byte[] bytes, string? language = null)
     {
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
@@ -6201,7 +6278,9 @@ public sealed class DownloadPipeline : IDisposable
         string itemId, string lang, SubtitleCandidate cand, string finding, string kind,
         DownloadRunSummary summary, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(cand.SubdlId) || string.IsNullOrWhiteSpace(finding))
+        // F-M876: dieselbe neutrale Kennung wie in den beiden Gate-Zweigen.
+        string kennung = RemoteIdOf(cand);
+        if (string.IsNullOrEmpty(kennung) || string.IsNullOrWhiteSpace(finding))
         {
             return;
         }
@@ -6209,11 +6288,11 @@ public sealed class DownloadPipeline : IDisposable
         _qaFails.RecordSkippedCandidates(
             itemId,
             lang,
-            new[] { cand.SubdlId },
+            new[] { kennung },
             RejectReason.CandidateRejected,
             new Dictionary<string, ReportFacts>
             {
-                [cand.SubdlId] = new ReportFacts(cand.NId, finding, cand.ReleaseName)
+                [kennung] = new ReportFacts(kennung, finding, cand.ReleaseName)
             },
             kind);
 
@@ -6227,7 +6306,7 @@ public sealed class DownloadPipeline : IDisposable
         }
 
         var row = _qaFails.GetRows(itemId, lang)
-            .FirstOrDefault(r => string.Equals(r.SourceId, cand.SubdlId, StringComparison.Ordinal)
+            .FirstOrDefault(r => string.Equals(r.SourceId, kennung, StringComparison.Ordinal)
                                  && string.Equals(r.Kind, kind, StringComparison.Ordinal));
         if (row != null && row.ReportedAt == null)
         {

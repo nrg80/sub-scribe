@@ -247,9 +247,11 @@ internal static class Program
         Check(pipe.Contains("byte[] writeBytes = bytes;", StringComparison.Ordinal)
               && pipe.Contains("ComputeHash(content)", StringComparison.Ordinal),
             "the write and the state hash take the same, already corrected bytes");
-        Check(pipe.Contains("siblingBytes = CorrectInvisibleCues(siblingBytes, lang)", StringComparison.Ordinal),
+        Check(pipe.Contains("siblingBytes = StripSiteBanner(", StringComparison.Ordinal)
+              && pipe.Contains("CorrectInvisibleCues(siblingBytes, lang)", StringComparison.Ordinal),
             "a retried sibling of the archive is corrected as well");
-        Check(pipe.Contains("var hiBytes = CorrectInvisibleCues(", StringComparison.Ordinal),
+        Check(pipe.Contains("var hiBytes = StripSiteBanner(", StringComparison.Ordinal)
+              && pipe.Contains("CorrectInvisibleCues(hiDl.Content, lang)", StringComparison.Ordinal),
             "so is the hearing-impaired file");
 
         // ── 7. F-M390: the pack becomes a fact in the store ─────────────────────

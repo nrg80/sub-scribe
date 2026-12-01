@@ -2644,6 +2644,45 @@ internal static class Program
               && pipeline835.Contains("nurVarianten = true;", StringComparison.Ordinal),
             "F-M873: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
 
+        // ---- F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen.
+        // Vielleicht nicht ganz so scharfe Kriterien", „Log zeile ist ok"): die Bannerzeile der
+        // beiden Sammelseiten wird allein am Gastgeber-Namen erkannt und VOR den Toren entfernt.
+        string srtMitBannern = string.Join("\n", new[]
+        {
+            "1", "00:00:00,330 --> 00:00:03,110", "The Show S02E04", "",
+            "2", "00:04:10,680 --> 00:04:11,590", "-=bbs.example.com=-   Proudly Presents", "",
+            "3", "00:04:11,870 --> 00:04:13,100", "Teenagers here in the middle", "",
+            "4", "00:20:46,070 --> 00:20:47,690", "found it", "",
+            "0", "00:00:0,500 --> 00:00:2,00", "<font size=14>www.tvsubtitles.net</font>", "",
+        });
+
+        Check(Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("www.tvsubtitles.net")
+              && Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("<font color=\"#ffff00\">www.moviesubtitles.org</font>"),
+            "F-M877: beide Sammelseiten werden am Gastgeber erkannt (tvst und mst)");
+        Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("-=bbs.example.com=- Proudly Presents")
+              && !Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("Teenagers here in the middle"),
+            "F-M877: fremde Werbung und Dialog bleiben unberuehrt");
+
+        var (ohneBanner, entfernt877) = Jellyfin.Plugin.SubScribe.Qa.QaGates.StripBanners(srtMitBannern);
+        Check(entfernt877 == 1 && !ohneBanner.Contains("www.tvsubtitles.net", StringComparison.Ordinal),
+            "F-M877: genau die Sammelseiten-Bannerzeile faellt weg");
+        Check(ohneBanner.Contains("-=bbs.example.com=-", StringComparison.Ordinal)
+              && ohneBanner.Contains("00:20:46,070", StringComparison.Ordinal),
+            "F-M877: die fremde Werbung und der Dialog stehen danach unveraendert da");
+        Check(ohneBanner.StartsWith("1\n", StringComparison.Ordinal)
+              && !ohneBanner.Contains("\n5\n", StringComparison.Ordinal),
+            "F-M877: nach dem Entfernen sind die Cues neu durchnummeriert (1..4)");
+
+        var stats877 = Jellyfin.Plugin.SubScribe.Qa.QaGates.ParseSrt(srtMitBannern);
+        Check(stats877 != null && stats877.CueCount == 4 && stats877.Monotonic,
+            "F-M877: die Bannerzeile ist mit ihrer krummen Zeitzeile fuer das Tor ohnehin unsichtbar");
+
+        Check(pipeline835.Split("StripSiteBanner(").Length - 1 == 5,
+            "F-M877: bereinigt wird vor den Toren — HI, Geschwisterdatei, Tor und Speicherweg");
+        Check(pipeline835.Contains("candidateBytes = StripSiteBanner(candidateBytes, lang);", StringComparison.Ordinal)
+              && pipeline835.Contains("Bannerzeile(n) der Sammelseite entfernt", StringComparison.Ordinal),
+            "F-M877: das Tor beurteilt bereinigte Bytes, und die Log-Zeile je Datei nennt die Zahl");
+
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.

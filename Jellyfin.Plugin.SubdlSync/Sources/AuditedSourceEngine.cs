@@ -239,9 +239,13 @@ public sealed class AuditedSourceEngine : ISourceEngine
 
         if (!Capabilities.CanReport)
         {
+            // F-M876: „der Auftrag wird nicht gesendet" stand hier als Text, gesendet wurde er
+            // trotzdem — die Warnung fiel durch, der Aufruf lief weiter. Jetzt gilt es: keine
+            // Antwort, kein Auftrag.
             _logger.LogWarning(
                 "[Sub Scribe-Q] {Source} Melde — diese Quelle hat keinen Meldeweg (CanReport=false); der Auftrag wird nicht gesendet.",
                 key);
+            return SourceReportAnswer.Failed("this source has no reporting channel");
         }
 
         SourceReportAnswer antwort;
