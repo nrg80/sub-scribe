@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.36",
-        "changelog": "v12.4.0.36: A server error costs one of three strikes instead of removing the source for the rest of\n       the run, and the moviesubtitles line says what it answered last (\"reachable · films only\"), so a\n       source that was never asked no longer looks like one that failed.",
+        "version": "12.4.0.38",
+        "changelog": "v12.4.0.38: The two subsource.net bars no longer show the same number. An empty hour is reported\n       with the hour bucket (1800 of 1800) and the day bar keeps its own count (for example 3608 of\n       7200), the same rule in the spent branch — rest and limit always come from the bucket the\n       bar asks about.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.36/Jellyfin.Plugin.SubdlSync_12.4.0.36.zip",
-        "checksum": "df644c51f9cbf7929ccebf46096f0378",
-        "timestamp": "2026-12-01T14:32:58Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.38-dev/Jellyfin.Plugin.SubdlSync_12.4.0.38.zip",
+        "checksum": "1287feebc66c85c609014eb3f964130d",
+        "timestamp": "2026-12-01T15:11:44Z"
       }
     ]
   }

@@ -1614,6 +1614,12 @@
       "checks": 6,
       "requirement": "F-M871",
       "title": "Nicht gefunden, Fehler und nicht verfuegbar sind drei verschiedene Dinge."
+    },
+    "T510": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M872",
+      "title": "Die Zaehler einer Quelle werden vor ihrem Statuscode gelesen."
     }
   }
 }

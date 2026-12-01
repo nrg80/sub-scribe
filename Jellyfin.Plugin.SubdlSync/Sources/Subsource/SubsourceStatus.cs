@@ -133,19 +133,27 @@ public sealed class SubsourceStatus : ISourceStatus
 
         SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
 
-        if (topf.Status is < 200 or >= 300)
-        {
-            // Ohne lesbare Antwort keine Zahl — das ist eine Auskunft, keine Null (F-M733).
-            return new SourceQuotaAnswer(
-                SourceQuotaState.Unreadable,
-                Reason: "counters not readable (HTTP " + topf.Status.ToString(CultureInfo.InvariantCulture) + ")");
-        }
-
+        // F-M872 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht 1800/1800"):
+        // Die drei Töpfe stehen in JEDER Antwort dieses Clients — die Kopfzeilen werden in AttemptAsync
+        // unabhängig vom Statuscode gelesen (gemessen an einer 429: remaining-hour 0, limit-hour 1800,
+        // remaining-day 3592, limit-day 7200). Deshalb wird hier NICHT nach dem Statuscode gefiltert:
+        // nur eine Antwort, die wirklich keinen Topf nennt, ist „nicht lesbar". Vorher warf der
+        // Statusfilter die Zahlen weg, der Balken verschwand — und der Lauf erfuhr nie, dass die Stunde
+        // leer ist, sondern fragte weiter und kassierte 429 um 429 (gemessen: 298 Titel mit „did not
+        // answer", 0 gespeichert).
         if (topf.HourRemaining is null && topf.DayRemaining is null)
         {
+            // Ohne lesbare Zahl keine Null, sondern eine Auskunft (F-M733) — und die Zeile bleibt
+            // stehen (KeepsQuota), statt mit der Antwort zu verschwinden.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
-                Reason: "subsource.net named no hour or day counter in this answer");
+                Reason: "no hour or day counter in this answer (HTTP "
+                        + topf.Status.ToString(CultureInfo.InvariantCulture) + ")")
+            {
+                KeepsQuota = true,
+                Plan = "Free",
+                Window = forDownload ? "day" : "hour",
+            };
         }
 
         DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
@@ -166,10 +174,13 @@ public sealed class SubsourceStatus : ISourceStatus
             // no recovery fire." Das Stunden-Budget leer heißt also: die Quelle fällt für diesen Lauf aus
             // der Kette und es wird KEIN Feuer gestellt — der nächste Anker holt sie wieder. Deshalb
             // trägt die Auskunft hier keine Frist (F-M840: die Quelle nennt für die Stunde keinen Termin).
+            // F-M872: die ZAHLEN gehören trotzdem dem Topf der angefragten Richtung (F-M839) — die Zeile
+            // des Tages zeigt 3.608/7.200, die der Stunde 1.800/1.800. Das Urteil „Paused" gilt der
+            // Quelle, nicht dem einzelnen Topf; es entscheidet den Lauf, nicht die Zahl am Balken.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Paused,
-                Limit: topf.HourLimit ?? 0,
-                Remaining: 0,
+                Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
+                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
                 ResetAtUtc: null,
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " left) — out for this run, no fire")
@@ -184,8 +195,10 @@ public sealed class SubsourceStatus : ISourceStatus
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
+                // F-M872: auch hier die Zahl des angefragten Topfes — ist nur der Tag leer, zeigt die
+                // Stundenzeile ihren echten Rest (F-M839: Rest und Grenze aus demselben Topf).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
-                Remaining: 0,
+                Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
                 // Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus 300
                 // min or later if already one scheduled." Die Quelle nennt keinen Tages-Termin (F-M840),
                 // also rechnet DayFireAt die nächste UTC-Mitternacht plus 30..300 min; ist schon ein
