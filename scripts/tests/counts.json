@@ -1626,6 +1626,12 @@
       "checks": 6,
       "requirement": "F-M873",
       "title": "Die Leiter laeuft auch fuer die Varianten."
+    },
+    "T512": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M874",
+      "title": "Jedes Tageslimit bekommt die Zugabe von 30 bis 300 Minuten."
     }
   }
 }

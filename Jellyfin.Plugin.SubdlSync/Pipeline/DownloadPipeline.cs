@@ -2175,8 +2175,23 @@ public sealed class DownloadPipeline : IDisposable
                     // behält das spätere der beiden Feuer — „or later if already one scheduled".
                     if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
                     {
-                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?
-                            .ScheduleRecoveryFireAt(upload: false, ablaufFrist.UtcDateTime);
+                        // F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim
+                        // recovery fire plus 30... 300 minuten ansetzen. Alle 3 os, ss, subdl"): die
+                        // gewürfelte Zugabe gilt fuer JEDES Tageslimit, nicht nur fuer subsource. Der Weg
+                        // ueber ScheduleRecoveryFire wuerfelt sie (30..300 min, Krypto-RNG) und legt sie
+                        // auf die Frist der Quelle; ScheduleRecoveryFireAt setzt sie NICHT.
+                        // Ausnahme: subsource traegt die Zugabe schon in ihrer eigenen Frist (DayFireAt =
+                        // naechste UTC-Mitternacht + 30..300) — dort kaeme sie sonst zweimal drauf.
+                        if (string.Equals(key, "subsource", StringComparison.Ordinal))
+                        {
+                            ScheduledTasks.ScribeSchedulerCoordinator.Instance?
+                                .ScheduleRecoveryFireAt(upload: false, ablaufFrist.UtcDateTime);
+                        }
+                        else
+                        {
+                            ScheduledTasks.ScribeSchedulerCoordinator.Instance?
+                                .ScheduleRecoveryFire(upload: false, ablaufFrist.UtcDateTime);
+                        }
                     }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
