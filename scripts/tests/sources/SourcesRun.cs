@@ -2644,6 +2644,27 @@ internal static class Program
               && pipeline835.Contains("nurVarianten = true;", StringComparison.Ordinal),
             "F-M873: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
 
+        // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
+        // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
+        // und die Stundenzeile urteilt nicht mehr mit dem Tag.
+        string backoff875 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs"));
+
+        Check(backoff875.Contains("public static TimeSpan DayRecoveryOffsetOnce()", StringComparison.Ordinal)
+              && backoff875.Contains("_dayOffsetOnce ??=", StringComparison.Ordinal),
+            "F-M875: die Zugabe des Tagesfeuers wird EINMAL je Installation gewürfelt, nicht je Auskunft");
+
+        Check(subsourceStatus.Contains("topf.ResetUtc ?? _context.Clock.GetUtcNow().UtcDateTime.Date.AddDays(1)", StringComparison.Ordinal),
+            "F-M875: die Frist des Tagesfeuers ist die Selbstauskunft der Quelle, Mitternacht nur Notanker");
+
+        Check(subsourceStatus.Contains("+ SubsourceBackoff.DayRecoveryOffsetOnce()", StringComparison.Ordinal),
+            "F-M875: die 30..300 Minuten kommen auf die Frist der Quelle obendrauf");
+
+        Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
+            "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");
+
+        Check(subsourceStatus.Contains("if (!forDownload && topf.HourRemaining is not 0)", StringComparison.Ordinal),
+            "F-M875: ist nur der TAG leer, bleibt die Stundenzeile verfuegbar und traegt kein Feuer");
+
         // ---- F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim recovery
         // fire plus 30... 300 minuten ansetzen. Alle 3 os, ss, subdl"): die gewürfelte Zugabe haengt an
         // jedem Tageslimit, nicht nur am Tagesbudget der fünften Quelle.

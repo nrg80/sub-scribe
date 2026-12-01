@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.41",
-        "changelog": "v12.4.0.41: Every daily limit now gets the diced 30 to 300 minute offset, not only the day budget of\n       subsource.net. OpenSubtitles names its own reset as 23:59:59 UTC, so its fire used to sit in the\n       last minute of the old day; from now on it lands 30 to 300 minutes after the reset, and the\n       latest of all requirements still wins.",
+        "version": "12.4.0.42",
+        "changelog": "v12.4.0.42: subsource.net names its own day reset (x-ratelimit-reset, measured 06:23:48 UTC while the day\n       bucket was empty), and that reset is now used instead of UTC midnight. The 30 to 300 minute offset\n       comes on top and is diced once per installation, so the same situation no longer names a different\n       time with every read. The hour row keeps its own verdict: a spent day no longer marks it exhausted\n       or gives it a fire.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.41/Jellyfin.Plugin.SubdlSync_12.4.0.41.zip",
-        "checksum": "aac0db38f0f35cb7b5ed85721e0d2cbc",
-        "timestamp": "2026-12-01T17:03:31Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.42-dev/Jellyfin.Plugin.SubdlSync_12.4.0.42.zip",
+        "checksum": "0276e0891e92a4dca5b90b037a7651ee",
+        "timestamp": "2026-12-01T18:49:15Z"
       }
     ]
   }

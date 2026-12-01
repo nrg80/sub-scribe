@@ -158,6 +158,20 @@ public static class SubsourceBackoff
     /// Zugabe soll bei zwei gleichzeitigen Aufrufen nicht dieselbe sein.
     /// </summary>
     /// <returns>Die Zufallszahl.</returns>
+    // F-M875 (Betreiber-Frage 01.12.2026: „Wieso steht der hourly Zähler auf null aber recovery at
+    // 4am?"): die Zugabe wurde bei JEDER Auskunft neu gewürfelt, sodass ein und dieselbe Quelle je
+    // Abfrage einen anderen Termin nannte (gemessen: 00:32:08, 01:10:56, 04:26 — alle aus derselben
+    // Lage). Sie wird jetzt EINMAL je Installation gewürfelt und behalten; der Anker pro Installation
+    // ist dieselbe Regel wie beim Wartungsanker.
+    private static TimeSpan? _dayOffsetOnce;
+
+    /// <summary>
+    /// F-M875: die Zugabe des Tagesfeuers — einmal je Installation gewürfelt, danach fest.
+    /// </summary>
+    /// <returns>Die Zugabe von 30 bis 300 Minuten.</returns>
+    public static TimeSpan DayRecoveryOffsetOnce()
+        => _dayOffsetOnce ??= DayRecoveryOffset(Dice());
+
     public static double Dice()
     {
         Span<byte> puffer = stackalloc byte[4];
