@@ -1518,6 +1518,12 @@
       "checks": 2,
       "requirement": "F-M852",
       "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
+    },
+    "T494": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M851",
+      "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
     }
   }
 }

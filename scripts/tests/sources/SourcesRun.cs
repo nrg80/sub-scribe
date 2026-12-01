@@ -1778,6 +1778,19 @@ internal static class Program
               && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
             "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
 
+        Console.WriteLine("(z) Keine Systemmeldung steht in voller Laenge in der Ampel (F-M851)");
+        string statusQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
+        Check(statusQuelle.Contains("Message = Kurz(licht.Message)", StringComparison.Ordinal),
+            "F-M851: die Meldung der Engine geht durch die Kurzform");
+        Check(statusQuelle.Contains("Message = Kurz(ex.Message)", StringComparison.Ordinal),
+            "F-M851: die Meldung einer Ausnahme geht durch die Kurzform");
+        Check(statusQuelle.Contains("return \"TLS error\";", StringComparison.Ordinal)
+              && statusQuelle.Contains("return \"timeout\";", StringComparison.Ordinal),
+            "F-M851: TLS- und Zeitfehler haben je ein Wort");
+        Check(!statusQuelle.Contains("Message = ex.Message", StringComparison.Ordinal)
+              && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
+            "F-M851: kein Weg schreibt die volle Systemmeldung in die Ampel");
+
         Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (F-M849)");
 
         // F-M849 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack

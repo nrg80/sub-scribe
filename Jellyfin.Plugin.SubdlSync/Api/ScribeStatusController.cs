@@ -133,7 +133,10 @@ public class ScribeStatusController : ControllerBase
                             _ => "red",
                         },
                         RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-                        Message = licht.Message,
+                        // F-M851: AUCH die Meldung, die eine Engine selbst liefert, geht durch die Kurzform —
+                        // sonst stand die SSL-Meldung von tvsubtitles weiter in voller Länge in der Ampel
+                        // (gemessen auf prod am 01.12.2026 nach 12.4.0.23).
+                        Message = Kurz(licht.Message),
                     };
                 }
             }
