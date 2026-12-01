@@ -15,22 +15,28 @@ Licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE).
 
 ## What it looks like
 
-The general tab is the whole page in one piece. It shows the libraries you have opted into, the target
-languages, the refetch interval, quota and connection status. Below that comes the endpoints section,
-with the order in which the sources are asked and one card per source: its direction switches, what it
-serves and its credentials. At the bottom stand the statistics and the last run of every worker. The
-e-mail address in the SubDL card is blurred here; the plugin keeps it in that source's own file.
+The page has five tabs, and the three run buttons stand above all of them. **Essential** is the red
+one: the setup (libraries, target languages, TMDb key), the endpoints with the order in which the
+sources are asked, one card per source, the refetch interval and the media-file switch.
 
-![The Sub Scribe settings page](docs/images/config-general.png?v=12.3.8.63)
+![Essential settings](docs/images/config-essential.png?v=12.4.0.33)
 
-The download tab says what gets fetched, when a run happens, and which quality gates a subtitle has to
-pass before it is saved.
+**Status** is read-only: quota bars per source, the connection lights, the library directories, the
+last run of every worker and the statistics.
 
-![Download settings](docs/images/config-download.png?v=12.3.8.63)
+![Status](docs/images/config-status.png?v=12.4.0.33)
 
-The upload tab has the same shape, with its own gates. It is off by default.
+The **download** tab says what gets fetched, when a run happens, and which quality gates a subtitle has
+to pass before it is saved.
 
-![Upload settings](docs/images/config-upload.png?v=12.3.8.63)
+![Download settings](docs/images/config-download.png?v=12.4.0.33)
+
+The **upload** tab has the same shape, with its own gates. It is off by default.
+
+![Upload settings](docs/images/config-upload.png?v=12.4.0.33)
+
+The fifth tab, **Expert**, holds the switches that rarely move. The server name in the header of these
+pictures is blurred; every credential field shows dots, because the page never writes a key back out.
 
 ## Requirements
 
