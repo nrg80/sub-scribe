@@ -12,9 +12,9 @@
         "version": "12.4.0.44",
         "changelog": "v12.4.0.44: a report now says why it failed. Until now every refused report carried one sentence that\n       blamed the source — also when nothing had been sent at all because the subtitle id or the category\n       was empty. A live probe of the same call with a valid id answers HTTP 200 with success:true, so the\n       sentence was wrong. The answer now carries the reason: missing id, missing category, missing text,\n       the status code with the body, a body without success, a body that is not JSON, or a page without\n       its confirmation sentence.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.44-dev/Jellyfin.Plugin.SubdlSync_12.4.0.44.zip",
-        "checksum": "c3ecf40bb91dc3a9d631d571f5a8699c",
-        "timestamp": "2026-12-01T20:24:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.44/Jellyfin.Plugin.SubdlSync_12.4.0.44.zip",
+        "checksum": "531ffba98f5d5c28337e21055479abbb",
+        "timestamp": "2026-12-01T20:31:00Z"
       }
     ]
   }
