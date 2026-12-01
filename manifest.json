@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.29",
-        "changelog": "v12.4.0.29: Setup (required) buendelt Libraries, Zielsprachen und TMDb als Unterueberschriften, eine Erklaerzeile\n       statt zweier, Quellkarten ohne Namenselement.",
+        "version": "12.4.0.31",
+        "changelog": "v12.4.0.31: Die drei Laufknoepfe stehen nebeneinander in einem Drei-Spalten-Raster, mit den Aussenkanten\n       der Reiterleiste.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.29-dev/Jellyfin.Plugin.SubdlSync_12.4.0.29.zip",
-        "checksum": "ffe901ac3a11b86663b8d04b64239bbd",
-        "timestamp": "2026-12-01T07:28:43Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.31-dev/Jellyfin.Plugin.SubdlSync_12.4.0.31.zip",
+        "checksum": "d1a5443dd88b8e016a11e67dd2c58cab",
+        "timestamp": "2026-12-01T07:56:03Z"
       }
     ]
   }
