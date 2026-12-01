@@ -986,7 +986,13 @@
                 document.head.appendChild(el);
             })();
             var SubdlSyncConfig = {
-                pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b'
+                pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b',
+                // F-M861 (Betreiberbefund 01.12.2026: „Wieso ist die endpoint order schon wieder anders
+                // als ich sie eingestellt habe"): hier stand NUR pluginUniqueId. subdlOrderSeed las
+                // SubdlSyncConfig.config — eine Eigenschaft, die es nicht gab, also immer undefined, also
+                // immer die alte Zwei-Werte-Vorbelegung. Die gespeicherte Liste des Betreibers wurde nie
+                // gelesen. Jetzt wird sie beim Laden hier abgelegt.
+                config: null
             };
 
             // One date format for the whole page: US order (M/D/YYYY) with local AM/PM
@@ -1245,6 +1251,8 @@
                 subdlLoadSources();
                 ApiClient.getPluginConfiguration(SubdlSyncConfig.pluginUniqueId).then(function (config) {
                     console.log('[Sub Scribe] config loaded');
+                    // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
+                    SubdlSyncConfig.config = config;
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
@@ -2212,7 +2220,13 @@ workers.forEach(function (w) {
                     // The footer stamp is NOT written here any more (30.09.2026): this probe runs on
                     // the 10 s poll and after Save, so it would move the line without anyone pressing
                     // Refresh. Only that button stamps it now.
+
+                    // F-M861: die Reihenfolge darf erst gezeichnet werden, wenn diese Antwort da ist.
+                    subdlOrderFreigeben();
                 }).catch(function (err) {
+                    // F-M861: ohne Konfiguration wird die Liste trotzdem gezeichnet — lieber die
+                    // Vorbelegung als eine leere Liste. Geschrieben wird sie erst durch Speichern.
+                    subdlOrderFreigeben();
                     subdlSetLight('#SubdlLoginStatus', 'red', 'Status probe failed');
                     subdlSetLight('#ScribeApiStatus', 'red', 'Status probe failed');
                     subdlSetLight('#TmdbApiStatus', 'red', 'Status probe failed');
@@ -2951,10 +2965,37 @@ workers.forEach(function (w) {
             // versteckten Feld SourceOrderValue und geht beim Speichern der Seite mit.
             var subdlOrderKeys = [];
 
+            // F-M861: die Reihenfolge wird NICHT mehr gezeichnet, bevor die Konfiguration gelesen ist.
+            // Vorher lief beides gleichzeitig los, und die Quellen-Antwort kam zuerst — dann zeichnete die
+            // Liste die alte Vorbelegung (tvst, mst, subdl, ss, os), und ein Klick auf einen Pfeil schrieb
+            // genau die auch beim Speichern fest. Betreiberbefund: „schon wieder anders als ich sie
+            // eingestellt habe".
+            var subdlOrderBereit = false;      // die Konfiguration ist gelesen
+            var subdlOrderWartend = null;      // Quellen-Antwort, die auf die Konfiguration wartet
+            var subdlOrderGeaendert = false;   // der Betreiber hat mit den Pfeilen sortiert
+
+            function subdlOrderFreigeben() {
+                subdlOrderBereit = true;
+                var payload = subdlOrderWartend;
+                subdlOrderWartend = null;
+                if (payload) {
+                    subdlOrderSeed(payload);
+                    subdlOrderDraw(payload);
+                }
+            }
+
             function subdlOrderSeed(payload) {
+                if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }
+                // Was der Betreiber mit den Pfeilen sortiert hat, wird nicht ueberschrieben.
+                if (subdlOrderGeaendert) { return; }
                 var quellen = (payload && payload.quellen) || [];
                 var vorhanden = quellen.map(function (q) { return q.key; });
-                var liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || '';
+                // F-M861: die Wahrheit steht im Feld (dort schreibt die Konfiguration ihre Liste hinein,
+                // und von dort liest das Speichern). Erst danach die gelesene Konfiguration, erst zuletzt
+                // die alte Zwei-Werte-Vorbelegung.
+                var feld = document.getElementById('SourceOrderValue');
+                var liste = (feld && feld.value) || '';
+                if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }
 
                 // F-M701: ist noch keine Liste gespeichert, gilt die ALTE Zwei-Werte-Einstellung — und genau
                 // die muss auch angezeigt werden. Ohne diesen Rückfall zeigte die Liste die Reihenfolge der
@@ -3043,6 +3084,7 @@ workers.forEach(function (w) {
                 var hilfe = subdlOrderKeys[pos];
                 subdlOrderKeys[pos] = subdlOrderKeys[ziel];
                 subdlOrderKeys[ziel] = hilfe;
+                subdlOrderGeaendert = true;   // F-M861: diese Folge gehoert dem Betreiber
                 subdlOrderDraw(payload);
             }
 
@@ -3069,8 +3111,9 @@ workers.forEach(function (w) {
                 subdlSourceTabs(list);
 
                 // F-M698: dieselbe Antwort traegt die Reihenfolge — eine Zeile je Quelle.
+                // F-M861: gezeichnet wird erst nach der Konfiguration (sonst Vorbelegung).
                 subdlOrderSeed(payload);
-                subdlOrderDraw(payload);
+                if (subdlOrderBereit) { subdlOrderDraw(payload); }
             }
 
             // Betrieb: die Quellen stehen als Reiter, nicht als Stapel. Ein Reiter je Quelle, darunter

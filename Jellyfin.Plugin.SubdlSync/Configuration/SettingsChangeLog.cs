@@ -118,8 +118,8 @@ public static class SettingsChangeLog
                 continue;
             }
 
-            string anzeigeAlt = Anzeige(alt);
-            string anzeigeNeu = Anzeige(neu);
+            string anzeigeAlt = Anzeige(eigenschaft.Name, alt);
+            string anzeigeNeu = Anzeige(eigenschaft.Name, neu);
             if (string.Equals(anzeigeAlt, anzeigeNeu, StringComparison.Ordinal))
             {
                 anzeigeNeu += " (neu)";
@@ -163,6 +163,32 @@ public static class SettingsChangeLog
             SourceFieldKind.Switch or SourceFieldKind.Number or SourceFieldKind.Choice => wert,
             _ => "gesetzt",
         };
+    }
+
+    /// <summary>
+    /// F-M862: die Plugin-Einstellungen, deren WERT im Protokoll stehen darf.
+    /// <para>
+    /// Betreiberbefund 01.12.2026: „Wieso ist die endpoint order schon wieder anders als ich sie
+    /// eingestellt habe" — die Antwort war nicht zu geben, weil jede Zeichenkette als „gesetzt"
+    /// protokolliert wurde. Eine Reihenfolge ist kein Geheimnis; sie muss im Protokoll stehen, sonst
+    /// lässt sich ein Wechsel nicht nachweisen. Was hier NICHT steht (Schlüssel, Konten, Passwörter,
+    /// Token), bleibt bei „gesetzt".
+    /// </para>
+    /// </summary>
+    private static readonly HashSet<string> WertSichtbar = new(StringComparer.Ordinal)
+    {
+        "SourceOrderList", "DownloadOrder", "DownloadLanguages", "RandomDailyTime", "RandomWeeklyTime",
+        "RandomMonthlyTime", "RandomMonthlyDay", "RandomPruneTime", "RandomOshashTime"
+    };
+
+    private static string Anzeige(string name, object? wert)
+    {
+        if (wert is string text && WertSichtbar.Contains(name))
+        {
+            return text.Length == 0 ? "leer" : "\"" + text + "\"";
+        }
+
+        return Anzeige(wert);
     }
 
     private static string Anzeige(object? wert) => wert switch

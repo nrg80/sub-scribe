@@ -1960,6 +1960,26 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M861 (Betreiberbefund 01.12.2026: "Wieso ist die endpoint order schon wieder anders als ich sie
+    # eingestellt habe" / "Das du den fehler findest wieso nach update des plugins die Reihenfolge ändert"):
+    # subdlOrderSeed las SubdlSyncConfig.config — eine Eigenschaft, die es NIE gab (das Objekt trug nur
+    # pluginUniqueId). Also wurde immer die alte Zwei-Werte-Vorbelegung gezeichnet, und ein Pfeilklick
+    # schrieb sie beim Speichern fest. Vier Prüfungen halten den Weg jetzt fest.
+    check("F-M861: the config object carries the loaded configuration",
+          "pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b'," in html
+          and "config: null" in html
+          and "SubdlSyncConfig.config = config;" in html)
+    check("F-M861: the order is not drawn before the configuration is read",
+          "if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }" in html
+          and "if (subdlOrderBereit) { subdlOrderDraw(payload); }" in html
+          and html.count("subdlOrderFreigeben();") >= 2)
+    check("F-M861: the seed reads the saved list, not a hardcoded default",
+          "var liste = (feld && feld.value) || '';" in html
+          and "if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }" in html)
+    check("F-M861: an arrow click marks the sequence as the operator's own",
+          "subdlOrderGeaendert = true;" in html
+          and "if (subdlOrderGeaendert) { return; }" in html)
+
     # F-M860 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
     check("F-M860: one explanation line covers libraries and languages",
           "Empty = off: no libraries, no run; no languages, no download." in html

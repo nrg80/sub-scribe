@@ -1275,3 +1275,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T499:** Laufknöpfe als Kopfzeile, Balken-Rahmen je Quelle und kleine TMDb-Schreibweise (F-M858, F-M859), in `gui-structure`. **4 Prüfungen**: die drei Knöpfe stehen in einer Kopfzeile außerhalb der Reiter, keiner liegt mehr in einem Reiter, die TMDb-Überschrift schreibt `configuration` klein, und jeder Quellenblock der Balken trägt einen Rahmen.
 
 **T500:** Der Setup-Block und die entlastete Quellkarte (F-M860), in `gui-structure`. **3 Prüfungen**: eine `Setup (required)`-Überschrift mit genau einer Pflichtmarke und den drei `h4`-Feldern, eine gemeinsame Erklärzeile statt zweier, und keine Karte trägt mehr ein Namenselement (Name und Schlüssel hängen am `title`).
+
+**T501:** Die Reihenfolge liest die gespeicherte Liste (F-M861), in `gui-structure`. **4 Prüfungen**: das Konfigurationsobjekt trägt die geladene Konfiguration, die Liste wird nicht vor der Konfiguration gezeichnet (Warteschlange + Freigabe an beiden Wegen), die Vorbelegung wird erst nach Feld und Konfiguration gelesen, und ein Pfeilklick markiert die Folge als die des Betreibers.
+
+**T502:** Wert-sichtbares Einstellungs-Protokoll (F-M862), in `sources`. **3 Prüfungen**: die Liste der wertsichtbaren Einstellungen existiert, `SourceOrderList` steht darin und wird mit Wert angezeigt, und die Anzeige bekommt den Eigenschaftsnamen.

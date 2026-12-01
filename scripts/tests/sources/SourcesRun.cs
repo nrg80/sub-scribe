@@ -1791,6 +1791,21 @@ internal static class Program
               && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
             "F-M851: kein Weg schreibt die volle Systemmeldung in die Ampel");
 
+        // F-M862 (Betreiberbefund 01.12.2026: "Das du den fehler findest wieso nach update des plugins die
+        // Reihenfolge ändert"): eine geaenderte Reihenfolge muss im Protokoll nachweisbar sein — der Wert
+        // steht dort, statt hinter "gesetzt" zu verschwinden.
+        Console.WriteLine("(w2) Eine geaenderte Reihenfolge steht mit ihrem Wert im Protokoll (F-M862)");
+        {
+            string protokoll = File.ReadAllText(Path.Combine(plugin, "Configuration", "SettingsChangeLog.cs"));
+            Check(protokoll.Contains("WertSichtbar", StringComparison.Ordinal),
+                "F-M862: die wertsichtbaren Einstellungen stehen in einer Liste");
+            Check(protokoll.Contains("\"SourceOrderList\"", StringComparison.Ordinal)
+                  && protokoll.Contains("Anzeige(string name, object? wert)", StringComparison.Ordinal),
+                "F-M862: die Reihenfolge steht mit ihrem Wert im Protokoll");
+            Check(protokoll.Contains("Anzeige(eigenschaft.Name, alt)", StringComparison.Ordinal),
+                "F-M862: die Anzeige kennt den Namen der Eigenschaft");
+        }
+
         Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (F-M849)");
 
         // F-M849 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
