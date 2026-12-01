@@ -1273,3 +1273,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T498:** Fettschrift auf fünf Regeln reduziert (F-M857), in `gui-structure`. **3 Prüfungen**: genau fünf Regeln mit `font-weight` (Ergebnis, Summe, Kartenname, Pflicht, Prioritäts-Zähler), Beschriftungen/Ergebnisfarben/Fließtext ohne Fett, und kein Deklarationsblock ohne Selektor im eingebetteten CSS.
 
 **T499:** Laufknöpfe als Kopfzeile, Balken-Rahmen je Quelle und kleine TMDb-Schreibweise (F-M858, F-M859), in `gui-structure`. **4 Prüfungen**: die drei Knöpfe stehen in einer Kopfzeile außerhalb der Reiter, keiner liegt mehr in einem Reiter, die TMDb-Überschrift schreibt `configuration` klein, und jeder Quellenblock der Balken trägt einen Rahmen.
+
+**T500:** Der Setup-Block und die entlastete Quellkarte (F-M860), in `gui-structure`. **3 Prüfungen**: eine `Setup (required)`-Überschrift mit genau einer Pflichtmarke und den drei `h4`-Feldern, eine gemeinsame Erklärzeile statt zweier, und keine Karte trägt mehr ein Namenselement (Name und Schlüssel hängen am `title`).

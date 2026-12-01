@@ -47,25 +47,31 @@
                 </div>
 
                 <form id="SubdlSyncConfigForm">
-                    <div class="subdl-tab" data-tab-content="essential">                        <!-- F-M222: every required field is marked ONCE and states where to get the value. -->
-                        <h3>Libraries (opt-in, <span class="subdl-required">Required</span>)</h3>
+                    <div class="subdl-tab" data-tab-content="essential">                        <!-- F-M860 (Betreiberanweisung 01.12.2026, Vorschlag 1 angenommen: "Pflichtfelder bündeln:
+                             ... Eine gemeinsame Hauptüberschrift 'Setup (required)' mit den drei Feldern darunter
+                             spart zwei Überschriften und macht die Pflicht einmal sichtbar statt dreimal"):
+                             die drei Pflichtfelder stehen unter EINER Hauptueberschrift, die Pflicht steht dort
+                             einmal. F-M222 gilt weiter: die Pflicht ist markiert, und jedes Feld sagt, woher der
+                             Wert kommt. -->
+                        <h3>Setup (<span class="subdl-required">required</span>)</h3>
+                        <h4>Libraries (opt-in)</h4>
                         <div id="LibraryList" class="checkboxList"></div>
                         <!-- F-M230: field descriptions state function plus default value, nothing else. -->
-                        <div class="fieldDescription">Libraries to work in. Empty = no run.</div>
-
-                        <h3>Target languages (download, <span class="subdl-required">Required</span>)</h3>
+                        <h4>Target languages (download)</h4>
                         <div style="display:flex; gap:8px; align-items:center;">
                             <input id="DownloadLanguagesDisplay" type="text" is="emby-input" readonly style="flex:1;" />
                             <button is="emby-button" type="button" class="raised" id="DownloadLangPickerBtn">Select&hellip;</button>
                         </div>
-                        <div class="fieldDescription">Languages to download. Empty = download off.</div>
+                        <!-- F-M860 (Vorschlag 2 angenommen: "Erklärzeilen zusammenfassen ... Eine Zeile unter dem
+                             Block: 'Empty = off.' deckt beide"): ein Satz statt zwei. -->
+                        <div class="fieldDescription">Empty = off: no libraries, no run; no languages, no download.</div>
 
                         <!-- F-M497: der TMDb-Schluessel ist die EINZIGE Pflicht — ohne ihn startet keine
                              Richtung, und die Seite sagt das ausdruecklich. -->
                         <!-- F-M853 (Betreiberanweisung 01.12.2026: "Hauptueberschrift TMDb (Required) zu TMDb
                              Configuration (required) umbennenen"): die Ueberschrift nennt das, was darunter
                              steht — die Konfiguration. -->
-                        <h3>TMDb configuration (<span class="subdl-required">required</span>)</h3>
+                        <h4>TMDb</h4>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">TMDb API key (v3)</label>
                             <!-- F-M748: das Auge sitzt rechts IM Feld; die Breite des Feldes bleibt, wie sie
@@ -942,7 +948,6 @@
            wird — ohne Rahmen sieht man nicht, welcher Speichern-Knopf zu welchen Feldern gehoert. */
         .subdl-source-card { border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 0.8em 1em; margin: 0 0 1em 0; }
         .subdl-source-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6em; }
-        .subdl-source-name { font-weight: 600; font-size: 1.05em; }
         /* F-M693: die Reihe der Moeglichkeiten — vier Schalter, jeder mit seinem Namen. */
         .subdl-source-badges { display: flex; flex-wrap: wrap; gap: 1.2em; margin: 0.55em 0 0.8em 0; }
         .subdl-badge { display: flex; align-items: center; margin: 0; }
@@ -2737,9 +2742,11 @@ workers.forEach(function (w) {
                 card.setAttribute('data-source-key', entry.key);
 
                 var head = subdlSourceEl('div', 'subdl-source-head');
-                var nameTeil = subdlSourceEl('span', 'subdl-source-name', entry.displayName);
-                nameTeil.title = 'source key: ' + entry.key;
-                head.appendChild(nameTeil);
+                // F-M860 (Vorschlag 3 angenommen: "Der Name könnte aus der Karte raus (er steht im Reiter), das
+                // spart pro Karte eine fette Zeile"): die Karte wiederholt den Namen nicht mehr — er steht in
+                // der Reiterleiste, die zu dieser Karte fuehrt, und als Titel an der Karte (Name und Schluessel
+                // fuer Log und Datei).
+                card.title = entry.displayName + ' (source key: ' + entry.key + ')';
 
                 // F-M696 (Betreiberansage 22.11.2026: "Der der gui evtl mitgeben ob sie tvshows, movies
                 // oder nur eins von beiden macht als tag"): die Art der Quelle als Kennzeichen. Die

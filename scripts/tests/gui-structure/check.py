@@ -290,8 +290,14 @@ def main():
           h3_ec != -1 and h3_ec < ess853.find('id="SourceTabs"')
           and h3_ec < ess853.find('<h3>Endpoint order</h3>'))
     # F-M858 (Betreiberanweisung 01.12.2026: "Tmdb configuration<< configuration klein in der Überschrift")
-    check("F-M853/F-M858: the TMDb heading reads 'TMDb configuration (required)'",
-          "<h3>TMDb configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
+    # F-M860 (Vorschlag 1, angenommen): die Pflicht steht EINMAL im Setup-Block, TMDb ist eine
+    # Unterueberschrift darin.
+    check("F-M860: one 'Setup (required)' heading carries the three required fields",
+          ess853.count('<span class="subdl-required">required</span>') == 1
+          and "<h3>Setup (<span class=\"subdl-required\">required</span>)</h3>" in ess853
+          and "<h4>Libraries (opt-in)</h4>" in ess853
+          and "<h4>Target languages (download)</h4>" in ess853
+          and "<h4>TMDb</h4>" in ess853)
 
     # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
     # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
@@ -1220,7 +1226,9 @@ def main():
           "the control moved, not the machinery - moving the block must not orphan the picker")
     # The heading itself: an `<h3>` whose text names the direction, and the input is NOT inside a
     # field container any more (an `inputContainer` around it is what made it read as a field).
-    head = re.search(r"<h3>Target languages \(download, <span class=\"subdl-required\">Required</span>\)</h3>", gen_section)
+    # F-M860 (Vorschlag 1, angenommen): die Zielsprachen sind eine Unterueberschrift des Setup-Blocks; die
+    # Pflichtmarke traegt der Block, nicht mehr jedes Feld.
+    head = re.search(r"<h4>Target languages \(download\)</h4>", gen_section)
     check("F-M337: the heading names the direction it belongs to",
           head is not None,
           "a bare \"Target languages\" does not say whose languages, while its siblings name theirs")
@@ -1952,6 +1960,15 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M860 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
+    check("F-M860: one explanation line covers libraries and languages",
+          "Empty = off: no libraries, no run; no languages, no download." in html
+          and "Libraries to work in. Empty = no run." not in html
+          and "Languages to download. Empty = download off." not in html)
+    check("F-M860: the source cards carry no name element",
+          "subdl-source-name" not in html
+          and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in html)
+
     # F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die reiter als
     # header auf jeder Seite"): die drei Laufknoepfe stehen als Kopfzeile ausserhalb der Reiter.
     kopf_i = html.find('id="SubdlRunHeader"')
@@ -1976,12 +1993,13 @@ def main():
     # eine Reduzierung vorschlagen" — Vorschlag umgesetzt): Fettschrift bleibt an vier Rollen plus dem kleinen
     # Prioritaets-Zaehler; Beschriftungen, Ergebnis-Farben und der Fliesstext tragen kein Fett mehr.
     fett = re.findall(r"[^\n{}]*\{[^}]*font-weight[^}]*\}", html)
-    check("F-M857: bold is down to five rules (outcome, total, card name, required, priority badge)",
-          len(fett) == 5
+    # F-M860 nimmt den Karten-Namen heraus, damit faellt auch seine Fett-Regel: vier Rollen bleiben.
+    check("F-M857: bold is down to four rules (outcome, total, required, priority badge)",
+          len(fett) == 4
           and all(k in html for k in (".subdl-outcome { font-weight: 600; }",
                                       "#StatsTable .subdl-stat-total { font-weight: 600; }",
-                                      ".subdl-source-name { font-weight: 600;",
-                                      ".subdl-required { color: #00a4dc; font-weight: 600;")),
+                                      ".subdl-required { color: #00a4dc; font-weight: 600;",
+                                      ".subdl-prio {")),
           "gefunden: %d" % len(fett))
     check("F-M857: the labels, the result colours and the prose carry no bold",
           ".subdl-label { min-width: 8em; }" in html
@@ -2089,14 +2107,19 @@ def main():
     # Refetch-Intervall; "Endpoint order" steht darin hinter den Karten.
     _sb_start = page_src_f497.index('<h3>Endpoint configuration (')
     subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
-    tmdb_block = _section('<h3>TMDb configuration (')
+    # F-M860 (Betreiberanweisung 01.12.2026, Vorschlag 1): TMDb ist eine Unterueberschrift des Setup-Blocks.
+    def _bis(heading, ende='<h3>'):
+        start = page_src_f497.index(heading)
+        nxt = page_src_f497.find(ende, start + len(heading))
+        return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
+    tmdb_block = _bis('<h4>TMDb</h4>', '<h3>')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
     # F-M688: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
     # (apiKey) erklaert die Engine in ihrem eigenen Schema, nicht mehr die Seite.
     check("F-M497: the TMDb key is Required on the page, the SubDL key's 'required' lives in the engine's schema",
           "Required for SubDL only" not in subdl_block
           and 'id="SourceCards"' in subdl_block
-          and re.search(r'subdl-required">[Rr]equired</span>', tmdb_block) is not None
+          and re.search(r'subdl-required">required</span>', page_src_f497) is not None
           and "Free API key after registration at" in tmdb_block
           and 'id="TmdbApiKey"' in tmdb_block
           and re.search(r"new\(FieldApiKey,.*?Required: true", subdl_engine_src) is not None,
@@ -2130,9 +2153,11 @@ def main():
     # style blue"): die Pflichtmarke in den drei Ueberschriften traegt die Akzentfarbe. Der Befund war
     # eine Regression: die Klasse stand im Markup, ihre CSS-Regel war beim Karten-Umbau verloren
     # gegangen, und ohne Regel faellt ein span auf die Textfarbe der Ueberschrift zurueck.
+    # F-M860: die Pflicht steht einmal am Setup-Block statt an drei Ueberschriften — die Marke bleibt
+    # dieselbe und traegt weiter die Akzentfarbe.
     check("F-M228: the 'Required' marker in the headings is styled in the accent blue",
           ".subdl-required { color: #00a4dc" in page_src_f497
-          and page_src_f497.count('class="subdl-required"') >= 3,
+          and page_src_f497.count('class="subdl-required"') >= 2,
           "F-M228: die Marke in den Ueberschriften braucht ihre eigene CSS-Regel")
 
     # ---- F-M743 (Betreiberwunsch 25.11.2026: „for the endpoint configuration maybe we can introduce
@@ -2244,7 +2269,7 @@ def main():
     # Nur die beiden Blöcke sind getauscht; geladen und gespeichert wird über die Feld-IDs
     # (querySelector('#…')), die von ihrer Position nichts wissen — der Tausch darf dort nichts ändern.
     check("F-M497: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
-          page_src_f497.index('<h3>TMDb configuration (') < page_src_f497.index('<h3>Endpoint order</h3>')
+          page_src_f497.index('<h4>TMDb</h4>') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
           and ".value = config.TmdbApiKey" not in page_src_f497
@@ -2591,10 +2616,13 @@ def main():
 
     # F-M699 (Betreiberbefund 22.11.2026: "es ist komisch das subdl subdl hintereinander steht"): der
     # Kartenkopf nennt den Namen EINMAL; der Schluessel haengt als title am Namen.
-    check("F-M699: the card head names the source once, the key rides as a tooltip",
+    # F-M860 (Vorschlag 3, angenommen): die Karte nennt den Namen GAR nicht mehr — er steht im Reiter, der zu
+    # ihr fuehrt, und mit dem Schluessel als Titel an der Karte.
+    check("F-M699/F-M860: the card carries no name element, the name and key ride as its tooltip",
           "subdl-source-key" not in page_src
-          and "nameTeil.title = 'source key: ' + entry.key" in page_src,
-          "kein Schluessel-Element mehr im Kopf")
+          and "subdl-source-name" not in page_src
+          and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in page_src,
+          "Kartenname oder Schluessel-Element noch vorhanden")
 
     # F-M701: ohne gespeicherte Liste zeigt die Ordnung die ALTE Einstellung — sonst zeigt die Oberfläche
     # die Reihenfolge der Engines (subdl zuerst), während der Lauf "tvst first" fährt. Im Browser gemessen:

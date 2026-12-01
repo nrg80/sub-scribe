@@ -1554,6 +1554,12 @@
       "checks": 4,
       "requirement": "F-M858, F-M859",
       "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
+    },
+    "T500": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M860",
+      "title": "Setup (required) buendelt die drei Pflichtfelder als h4, eine Erklaerzeile fuer beide Felder, Quellkarte ohne Namenselement."
     }
   }
 }
