@@ -1195,19 +1195,18 @@ public sealed class DownloadPipeline : IDisposable
         };
         if (read == QuotaRead.Paused)
         {
-            // F-M835: Stunden-Budget leer — Quelle raus für diesen Lauf, ein Feuer auf der Frist der
-            // Antwort (Reset plus 2 bis 5 Minuten). Der späteste aller Termine setzt sich durch (F-M822).
+            // F-M835 (Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in
+            // run, no recovery fire"): Stunden-Budget leer — die Quelle ist für diesen Lauf raus und es wird
+            // KEIN Feuer gestellt. Der nächste Anker holt sie wieder; ein Feuer auf „jetzt plus eine Stunde"
+            // wäre geraten, weil die Quelle für die Stunde keinen Termin herausgibt (F-M840).
             if (!string.IsNullOrEmpty(quelle))
             {
                 MerkeQuelleTot(quelle);
             }
 
-            DateTime stundenFeuer = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
-            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, stundenFeuer);
             _logger.LogWarning(
-                "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (F-M835).",
-                quelle ?? "source", stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
-            return false;
+                "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
+                quelle ?? "source");
         }
 
         if (read == QuotaRead.Available)

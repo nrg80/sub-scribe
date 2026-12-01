@@ -2545,6 +2545,16 @@ internal static class Program
         Check(hatTopf,
             "F-M835: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
 
+        // Betreiberansage 01.12.2026: „no recovery fire" — auch der 429-Weg darf fuer das Stunden-Budget
+        // kein Feuer mehr stellen; er nimmt die Quelle nur aus dem Lauf.
+        string pipeline835 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
+        string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
+        Check(stundenBlock.Length > 0
+              && !stundenBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal)
+              && stundenBlock.Contains("no fire (F-M835)", StringComparison.Ordinal),
+            "F-M835: der Stunden-Zweig nimmt die Quelle aus dem Lauf und stellt KEIN Feuer");
+
         // -----------------------------------------------------------------------------------------
         // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
         // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der
