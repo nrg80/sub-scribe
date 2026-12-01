@@ -16,11 +16,8 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 
 The three run buttons and the `Stop all` button are no tab's property: they stand as a header ABOVE the tab
 strip and hold on every tab (F-M858). They sit in a three-column grid with the tab strip's own gap and share its
-outer edges to the pixel (F-M863). Jellyfin gives every `emby-button` a margin of `.3em`, which inside a grid
-column lands outside the column and pushed the row 4 px right until the header set it to `0` (F-M864).
-
-Until F-M850 the first tab was called `General`; the older requirements that name it that way (F-M53, F-M270,
-F-M337, F-M698, F-M757) describe today's Essential tab.
+outer edges to the pixel (F-M863). The header sets `margin: 0` on its buttons, because the `emby-button` margin of
+`.3em` that Jellyfin gives every button lands outside a grid column (F-M864).
 
 Every section begins with an intro block that says what the section does. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
