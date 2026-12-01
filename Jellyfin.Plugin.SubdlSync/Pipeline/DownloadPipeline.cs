@@ -2137,9 +2137,18 @@ public sealed class DownloadPipeline : IDisposable
             // F-M504: eine Zusatzquelle wird fuer ALLE fehlenden Sprachen gefragt — genau einmal je
             // Sprache —, bevor die naechste Quelle an die Reihe kommt. Ohne fehlende Sprache gibt es
             // nichts zu fragen; dann steht sie auch nicht in der Liste der gefragten Quellen.
+            // F-M873: „nichts zu fragen" gilt nur noch fuer die regulaere Seite. Fehlt die Variante,
+            // ist fuer diese Quelle sehr wohl etwas zu fragen — sonst faellt die ganze Leiter aus und
+            // die HI-Suche bleibt wieder eine Sache der Hauptsuche.
+            bool nurVarianten = false;
             if (missing.Count == 0)
             {
-                continue;
+                if (!_config.DownloadHearingImpaired || variantMissing.Count == 0)
+                {
+                    continue;
+                }
+
+                nurVarianten = true;
             }
 
             // F-M847 (Betreiber-Korrektur 30.11.2026: „Hatten wir nicht gesagt dass bei download quota zu
@@ -2183,7 +2192,10 @@ public sealed class DownloadPipeline : IDisposable
             // Vorher ging `variantMissing` ausschliesslich an die Hauptsuche; tvst und subsource wurden
             // bei einem Titel, dem nur die HI-Fassung fehlte, gar nicht gefragt.
             var frageListe = new List<(string Lang, bool Variante)>();
-            foreach (string l in missing) { frageListe.Add((l, false)); }
+            if (!nurVarianten)
+            {
+                foreach (string l in missing) { frageListe.Add((l, false)); }
+            }
             if (_config.DownloadHearingImpaired)
             {
                 foreach (string l in variantMissing) { frageListe.Add((l, true)); }
