@@ -1263,3 +1263,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T493:** Kein Speichern auf dem Status-Reiter, Auffrischknopf ganz unten (F-M852), in `gui-structure`. **2 Prüfungen**: die Speichern-Zeile verschwindet bei `status` und kommt sonst zurück; der Auffrischknopf steht unter der Statistik.
 
 **T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
+
+**T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.

@@ -1524,6 +1524,12 @@
       "checks": 4,
       "requirement": "F-M851",
       "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
+    },
+    "T495": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M853",
+      "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
     }
   }
 }

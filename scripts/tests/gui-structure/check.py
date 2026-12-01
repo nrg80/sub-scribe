@@ -273,6 +273,23 @@ def main():
     # above Statistics, so the button no longer sits below the Workers list).
     check("refresh button sits below the Connections block",
           btn > html.find('id="ScribeDirStatusList"'))
+    # F-M853 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle löschen, endpoint order
+    # zu einer Hauptüberschrift machen, und vor den endpoint reitern eine neue Hauptüberschrift Endpoint
+    # configuration (Recommended) einführen. Hauptüberschrift TMDb (Required) zu TMDb Configuration (required)
+    # umbennenen"): geprueft wird die neue Gliederung des Essential-Reiters.
+    ess853 = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
+    check("F-M853: the bare 'Endpoints' heading is gone",
+          "<h3>Endpoints</h3>" not in ess853)
+    check("F-M853: 'Endpoint order' is a main heading of its own",
+          "<h3>Endpoint order</h3>" in ess853
+          and ess853.find("<h3>Endpoint order</h3>") < ess853.find('id="SourceOrderBlock"'))
+    h3_ec = ess853.find("<h3>Endpoint configuration (<span class=\"subdl-required\">Recommended</span>)</h3>")
+    check("F-M853: 'Endpoint configuration (Recommended)' heads the source tabs",
+          h3_ec != -1 and h3_ec > ess853.find('id="SourceOrderValue"')
+          and h3_ec < ess853.find('id="SourceTabs"'))
+    check("F-M853: the TMDb heading reads 'TMDb Configuration (required)'",
+          "<h3>TMDb Configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
+
     # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
     # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
     # Statistics und dem Statistik-Reset. Vorher stand er davor.
@@ -1921,8 +1938,13 @@ def main():
     # F-M843 (Betreiberauftrag 30.11.2026: "Die Lesbarkeit von connections ist schwierig. Es wirkt
     # gedrungen." — "Ja" zu den Vorschlaegen 1-3): die Randlosigkeit aus F-M358 ist damit ueberholt;
     # die Ampel-Zeilen tragen wieder Luft und die erste Zeile jeder Quelle eine Trennlinie.
-    check("F-M843: the status rows breathe again (0.35em, supersedes the margin:0 from F-M358)",
-          "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" in html, "margin rule missing")
+    # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
+    # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
+    # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    check("F-M854: the light rows carry no margin of their own (same rhythm as workers and directories)",
+          "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
+          and "0.35em 0" not in html.split("#ScribeStatusBox .subdl-status-row")[1][:200],
+          "eigener Rand an den Ampel-Zeilen")
     # F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
     # Haarlinien aus F-M843 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
     check("F-M851: the separators at the lights are gone",
@@ -1984,15 +2006,20 @@ def main():
         nxt = page_src_f497.find('<h3>', start + len(heading))
         return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
 
-    subdl_block = _section('<h3>Endpoints</h3>')
-    tmdb_block = _section('<h3>TMDb (')
+    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift "Endpoints" ist entfallen; der Abschnitt
+    # beginnt mit der Hauptueberschrift "Endpoint order".
+    # F-M853: der Quellen-Abschnitt besteht jetzt aus ZWEI Hauptueberschriften ("Endpoint order" und
+    # "Endpoint configuration (Recommended)") — der Block reicht deshalb bis zum Refetch-Intervall.
+    _sb_start = page_src_f497.index('<h3>Endpoint order</h3>')
+    subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
+    tmdb_block = _section('<h3>TMDb Configuration (')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
     # F-M688: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
     # (apiKey) erklaert die Engine in ihrem eigenen Schema, nicht mehr die Seite.
     check("F-M497: the TMDb key is Required on the page, the SubDL key's 'required' lives in the engine's schema",
           "Required for SubDL only" not in subdl_block
           and 'id="SourceCards"' in subdl_block
-          and 'subdl-required">Required</span>' in tmdb_block
+          and re.search(r'subdl-required">[Rr]equired</span>', tmdb_block) is not None
           and "Free API key after registration at" in tmdb_block
           and 'id="TmdbApiKey"' in tmdb_block
           and re.search(r"new\(FieldApiKey,.*?Required: true", subdl_engine_src) is not None,
@@ -2140,7 +2167,7 @@ def main():
     # Nur die beiden Blöcke sind getauscht; geladen und gespeichert wird über die Feld-IDs
     # (querySelector('#…')), die von ihrer Position nichts wissen — der Tausch darf dort nichts ändern.
     check("F-M497: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
-          page_src_f497.index('<h3>TMDb (') < page_src_f497.index('<h3>Endpoints</h3>')
+          page_src_f497.index('<h3>TMDb Configuration (') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
           and ".value = config.TmdbApiKey" not in page_src_f497
@@ -2318,10 +2345,10 @@ def main():
               and "tvsubtitles.net" not in part
               and "moviesubtitles.org" not in part
               and "TMDb decides" not in part
-              and "Endpoints" not in part,
+              and "Endpoint configuration" not in part,
               "Reste: Quellen=%d Schalter=%d Endpoints=%d"
               % (part.count("tvsubtitles.net") + part.count("moviesubtitles.org"),
-                 part.count("belongs to"), part.count("Endpoints")))
+                 part.count("belongs to"), part.count("Endpoint configuration")))
 
     check("F-M525: the tvst heading is gone from the DOWNLOAD tab (operator order 17.11.2026)",
           down_part.count("<h3>tvst</h3>") == 0,
@@ -2413,9 +2440,11 @@ def main():
           'Asked in this order' not in page_src,
           "kein blabla am Block")
 
-    check("F-M707: the block is titled 'Endpoint order'",
-          ">Endpoint order</label>" in page_src,
-          "Ueberschrift Endpoint order")
+    # F-M853 (Betreiberanweisung 01.12.2026: "endpoint order zu einer Hauptüberschrift machen"): der Block
+    # traegt jetzt eine Hauptueberschrift statt eines Feld-Labels.
+    check("F-M707/F-M853: the block is headed 'Endpoint order'",
+          "<h3>Endpoint order</h3>" in page_src,
+          "Hauptueberschrift Endpoint order")
 
     # F-M705 (Betreiberbefund 22.11.2026: "Wenn ich auf save druecke kommt immer download enabled auch
     # wenn ich ausschalte. Ist eigentlich durch die tickbox abgedeckt"): nur Geaendertes geht mit, und
@@ -2430,10 +2459,10 @@ def main():
     # F-M703 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
     # einsortieren"): der Block steht im Abschnitt "Endpoints" — direkt unter der Ueberschrift und VOR den
     # Karten. Der Abschnitt liegt im General-Reiter; entscheidend ist die Position im Abschnitt.
-    _ep_start = page_src.find('<h3>Endpoints</h3>')
+    _ep_start = page_src.find('<h3>Endpoint order</h3>')
     _ep_ende = page_src.find('<h3>Media files</h3>', _ep_start)
     bereich = page_src[_ep_start:_ep_ende if _ep_ende > _ep_start else len(page_src)]
-    check("F-M703: the order sits under the Endpoints heading, before the cards",
+    check("F-M703: the order sits under the Endpoint order heading, before the cards",
           bereich.find('id="SourceOrderBlock"') >= 0
           and bereich.find('id="SourceOrderBlock"') < bereich.find('id="SourceCards"')
           and 'id="SourceOrderRows"' in bereich
@@ -2620,9 +2649,11 @@ def main():
     quellen_ende = page_src.find('// ==== F-M688 Ende ====')
     quellen = page_src[quellen_start:quellen_ende] if (quellen_start != -1 and quellen_ende > quellen_start) else ""
 
+    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift des Quellen-Abschnitts heisst jetzt
+    # "Endpoint configuration (Recommended)"; "Endpoints" allein ist entfallen.
     check("F-M688: the page carries ONE sources section, and it is a real heading",
-          page_src.count('<h3>Endpoints</h3>') == 1 and page_src.count('id="SourceCards"') == 1,
-          "h3=%d cards=%d" % (page_src.count('<h3>Endpoints</h3>'), page_src.count('id="SourceCards"')))
+          page_src.count('<h3>Endpoint configuration (') == 1 and page_src.count('id="SourceCards"') == 1,
+          "h3=%d cards=%d" % (page_src.count('<h3>Endpoint configuration ('), page_src.count('id="SourceCards"')))
 
     gen_q = html.find('data-tab-content="essential"')
     gen_end_q = html.find('data-tab-content=', gen_q + 1) if gen_q != -1 else -1
@@ -2778,10 +2809,10 @@ def main():
     # Betreiber-Anweisung 22.11.2026, woertlich: "Und Quellen ist Sources or better Endpoints auf
     # Englisch" — die Seite ist durchgehend englisch (Libraries, Target languages, Status,
     # Statistics, Workers, Media files); ein deutscher Abschnittstonfall waere der einzige.
-    check("F-M690: the section heading is English ('Endpoints'), not 'Quellen'",
-          '<h3>Endpoints</h3>' in page_src and '<h3>Quellen</h3>' not in page_src,
-          "h3 Endpoints=%d, h3 Quellen=%d"
-          % (page_src.count('<h3>Endpoints</h3>'), page_src.count('<h3>Quellen</h3>')))
+    check("F-M690/F-M853: the section heading is English ('Endpoint configuration'), not 'Quellen'",
+          '<h3>Endpoint configuration (' in page_src and '<h3>Quellen</h3>' not in page_src,
+          "h3 Endpoint configuration=%d, h3 Quellen=%d"
+          % (page_src.count('<h3>Endpoint configuration ('), page_src.count('<h3>Quellen</h3>')))
 
     # Die Woerter, die eine Karte selbst schreibt: on/off, Save, set/not set. Der Bedingungswert
     # im Schema ist sprachneutral ("set"), damit die Engine nicht die Sprache der Oberflaeche kennt.

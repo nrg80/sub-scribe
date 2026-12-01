@@ -59,7 +59,10 @@
 
                         <!-- F-M497: der TMDb-Schluessel ist die EINZIGE Pflicht — ohne ihn startet keine
                              Richtung, und die Seite sagt das ausdruecklich. -->
-                        <h3>TMDb (<span class="subdl-required">Required</span>)</h3>
+                        <!-- F-M853 (Betreiberanweisung 01.12.2026: "Hauptueberschrift TMDb (Required) zu TMDb
+                             Configuration (required) umbennenen"): die Ueberschrift nennt das, was darunter
+                             steht — die Konfiguration. -->
+                        <h3>TMDb Configuration (<span class="subdl-required">required</span>)</h3>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">TMDb API key (v3)</label>
                             <!-- F-M748: das Auge sitzt rechts IM Feld; die Breite des Feldes bleibt, wie sie
@@ -88,18 +91,19 @@
                              Die drei alten SubDL-Felder (Username, Password, ApiKey) sind damit von
                              dieser Seite verschwunden: ihr Wert lebt in sources/subdl.json als
                              account und apiKey (F-M683, Uebernahme beim ersten Start). -->
-                        <h3>Endpoints</h3>
-<!-- F-M703 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
-     einsortieren"): die Reihenfolge steht DIREKT unter der Ueberschrift "Endpoints", vor den Karten —
-     sie gehoert zu den Quellen, nicht zum allgemeinen Teil. Die Liste baut sich aus der Antwort des
-     Quellen-Endpunkts (eine Zeile je Quelle, jede Anzahl), der alte Zwei-Werte-Kasten ist weg.
-     F-M698 (Liste statt zwei Werten) und F-M701 (Vorbelegung aus der alten Einstellung) gelten weiter. -->
+                        <!-- F-M853 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle
+                             löschen, endpoint order zu einer Hauptüberschrift machen, und vor den endpoint
+                             reitern eine neue Hauptüberschrift Endpoint configuration (Recommended)
+                             einführen"): die Ueberschrift "Endpoints" faellt weg. "Endpoint order" wird eine
+                             Hauptueberschrift, und die Karten bekommen ihre eigene: "Endpoint configuration
+                             (Recommended)". -->
+                        <h3>Endpoint order</h3>
                         <div class="selectContainer" id="SourceOrderBlock">
-                            <label class="selectLabel">Endpoint order</label>
                             <div id="SourceOrderRows"></div>
                             <input id="SourceOrderValue" name="SourceOrderValue" type="hidden" value="" />
                         </div>
 
+                        <h3>Endpoint configuration (<span class="subdl-required">Recommended</span>)</h3>
                         <div id="SourceTabs" class="subdl-source-tabs" role="tablist"></div>
                         <div id="SourceCards"></div>
 
@@ -681,6 +685,12 @@
             (function () {
                 var css = `        .subdl-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 1.2em 0; }
         .subdl-tab-btn { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+        /* F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber
+           die volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"):
+           Essential belegt die erste Zeile allein (flex-basis 100%), die vier uebrigen teilen sich die
+           zweite zu gleichen Teilen (flex-basis 0). Die Reiterleiste bricht dafuer schon um. */
+        .subdl-tabs .subdl-tab-btn[data-tab="essential"] { flex: 1 0 100%; }
+        .subdl-tabs .subdl-tab-btn:not([data-tab="essential"]) { flex: 1 1 0; }
         @media (max-width: 480px) { .subdl-tabs { gap: 4px; } .subdl-tab-btn { padding: 0.6em 0.5em; font-size: 90%; } }
         .subdl-tab-btn.active { background: #00a4dc; color: #fff; }
         /* F-M850: der Essential-Reiter ist rot hinterlegt (Betreiberanweisung 01.12.2026: "bit roter
@@ -715,7 +725,12 @@
             gedrungen." — „Ja" zu den Vorschlaegen 1-3): die Ampel-Zeilen standen ohne jeden Abstand
             untereinander. Jetzt 0,35em Luft, und die erste Zeile jeder Quelle traegt eine duenne
             Trennlinie — die Selektoren nennen die vorhandenen ids, das Markup bleibt unberuehrt. */
-         #ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }
+         /* F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie
+            die anderen Ampeln unter Workers und Libaries directories auch"): die 0,35em aus F-M843 sind
+            weg. Die Worker-Liste ist ein Raster ohne row-gap, die Verzeichnis-Zeilen tragen keinen Rand —
+            beide sitzen auf der Zeilenhoehe. Die Ampeln tun das jetzt auch, statt als einziger Block
+            weiter zu atmen. */
+         #ScribeStatusBox .subdl-status-row { margin: 0; }
          /* F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
             Haarlinien je Quelle aus F-M843 sind wieder weg. Die Ampel-Zeilen tragen jetzt ihre eigene
             Ueberschrift "Connections" — die Trennung leistet die Ueberschrift, nicht eine Linie. */
