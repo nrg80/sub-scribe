@@ -2621,6 +2621,27 @@ internal static class Program
               && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
             "F-M872: Zahl und Grenze kommen auch im Paused- und Spent-Zweig aus dem Topf der angefragten Richtung");
 
+        // ---- F-M873 (Betreiberanweisung 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
+        // die Varianten fehlen wie eine regulaere Sprache, also geht die Leiter auch fuer sie durch —
+        // je Quelle ein eigener Durchgang mit hi=1.
+        Check(pipeline835.Contains("var frageListe = new List<(string Lang, bool Variante)>()", StringComparison.Ordinal)
+              && pipeline835.Contains("foreach (string l in missing) { frageListe.Add((l, false)); }", StringComparison.Ordinal)
+              && pipeline835.Contains("foreach (string l in variantMissing) { frageListe.Add((l, true)); }", StringComparison.Ordinal),
+            "F-M873: die Leiter fragt je Quelle die fehlenden Sprachen UND die fehlenden Varianten");
+
+        Check(pipeline835.Contains("if (_config.DownloadHearingImpaired)", StringComparison.Ordinal),
+            "F-M873: der Varianten-Durchgang folgt dem HI-Schalter der Einstellungen");
+
+        Check(pipeline835.Contains("hearingImpaired: variante ? true : null", StringComparison.Ordinal),
+            "F-M873: im Varianten-Durchgang fragt die Zusatzquelle ihren HI-Pool (hi=1)");
+
+        Check(pipeline835.Contains("hiZiel.AddRange(regulaer);", StringComparison.Ordinal)
+              && pipeline835.Contains("return new List<SubtitleCandidate>();", StringComparison.Ordinal),
+            "F-M873: was der HI-Pool liefert, landet im Varianten-Korb der Quelle, nicht in der regulaeren Liste");
+
+        Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
+            "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
+
         string quotaService = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
         Check(quotaService.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal),
             "F-M872: der Balken folgt KeepsQuota — die unlesbare Zeile bleibt mit Begruendung stehen");
