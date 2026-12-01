@@ -691,6 +691,12 @@
            zweite zu gleichen Teilen (flex-basis 0). Die Reiterleiste bricht dafuer schon um. */
         .subdl-tabs .subdl-tab-btn[data-tab="essential"] { flex: 1 0 100%; }
         .subdl-tabs .subdl-tab-btn:not([data-tab="essential"]) { flex: 1 1 0; }
+        /* F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer
+           neuen Hauptüberschrift gut"): jede Hauptueberschrift bekommt mehr Luft nach oben — in JEDEM
+           Reiter, weil die Gliederung ueberall dieselbe Aufgabe hat. Die erste Ueberschrift eines Reiters
+           bleibt nah am Rand: dort trennt sie nichts. */
+        .subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }
+        .subdl-tab > h3:first-of-type { margin-top: 0.5em; }
         @media (max-width: 480px) { .subdl-tabs { gap: 4px; } .subdl-tab-btn { padding: 0.6em 0.5em; font-size: 90%; } }
         .subdl-tab-btn.active { background: #00a4dc; color: #fff; }
         /* F-M850: der Essential-Reiter ist rot hinterlegt (Betreiberanweisung 01.12.2026: "bit roter

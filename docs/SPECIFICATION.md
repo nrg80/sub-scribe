@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.144
-**Status:** Implementation — v12.4.0.25.
+**Status:** Implementation — v12.4.0.26.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 91 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 93 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3633,3 +3633,7 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M852 [U]:** **Der Status-Reiter speichert nichts — dort steht unten allein der Auffrischknopf.** Betreiberanweisung 01.12.2026: „Auf Status reiter gibt es ferner nix zu saven, refresh status ganz unten genügt dort". Gemessen am selben Tag in der Seite: der `Refresh status`-Knopf stand **vor** `Workers` und `Statistics`, und der Speichern-Knopf der Seite stand unter jedem Reiter. Es gilt: **(a)** solange der Status-Reiter gewählt ist, ist die Speichern-Zeile (`#SubdlSaveRow`) ausgeblendet; auf jedem anderen Reiter ist sie wieder da. **(b)** Der `Refresh status`-Knopf (mit seinem Zeitstempel direkt darüber) ist der **letzte** Block des Status-Reiters, unter `Reset statistics`. **(c)** Ein ausgegrauter Knopf wäre die schlechtere Antwort: ein Knopf, der nichts tun kann, ist eine Frage, keine Hilfe. Gemessen in T493.
 
 **F-M853 [U]:** **Der Essential-Reiter gliedert die Quellen in zwei eigene Überschriften, und TMDb nennt seine Konfiguration.** Betreiberanweisung 01.12.2026: „In essential evtl endpoints an der Stelle löschen, endpoint order zu einer Hauptüberschrift machen, und vor den endpoint reitern eine neue Hauptüberschrift Endpoint configuration (Recommended) einführen. Hauptüberschrift TMDb (Required) zu TMDb Configuration (required) umbennenen". Es gilt: **(a)** die Überschrift `Endpoints` ist **entfallen** — sie stand über einem Block, den jetzt zwei Überschriften tragen. **(b)** `Endpoint order` ist eine **Hauptüberschrift** (vorher ein Feld-Label im Kasten). **(c)** Vor der Reiterleiste steht die Hauptüberschrift `Endpoint configuration (Recommended)`; sie gehört zu den Karten, nicht zur Reihenfolge. **(d)** Die TMDb-Überschrift heißt `TMDb Configuration (required)` — das Wort nennt das Feld darunter, und die Pflicht bleibt in der roten Schreibweise. Gemessen in T495.
+
+**F-M854 [U]:** **Die Ampel-Zeilen atmen wie ihre Nachbarn, und die Reiterleiste hat zwei Zeilen.** Betreiberanweisung 01.12.2026: „Zeilenabstand für die Ampeln unter Connections bitte wie die anderen Ampeln unter Workers und Libaries directories auch. Bei den Reitern evtl Essential in der ersten reihe uber die volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter". Es gilt: **(a)** die Ampel-Zeilen tragen **keinen** eigenen Rand mehr (die 0,35em aus F-M843 sind weg) — sie sitzen auf der Zeilenhöhe wie die Worker-Liste (Raster ohne `row-gap`) und die Verzeichnis-Zeilen. **(b)** `Essential` belegt die erste Zeile der Reiterleiste allein (`flex: 1 0 100%`); `Status`, `Download`, `Upload`, `Expert` teilen sich die zweite zu gleichen Teilen (`flex: 1 1 0`). Gemessen in T496.
+
+**F-M855 [U]:** **Vor jeder Hauptüberschrift steht mehr Luft — in jedem Reiter.** Betreiberanweisung 01.12.2026: „Und über alle Reiter wäre etwas mehr abstand vor einer neuen Hauptüberschrift gut". Die Seite hatte keine eigene Regel für `h3`; die Abstände kamen vom Thema. Jetzt gilt `.subdl-tab h3 { margin-top: 1.7em; }` für alle Reiter; die **erste** Überschrift eines Reiters bleibt mit 0,5em nah am Rand, weil sie dort nichts trennt. Gemessen in T496.

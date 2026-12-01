@@ -290,6 +290,13 @@ def main():
     check("F-M853: the TMDb heading reads 'TMDb Configuration (required)'",
           "<h3>TMDb Configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
 
+    # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
+    # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
+    # belegt die erste Zeile allein, die vier uebrigen teilen die zweite.
+    check("F-M854: Essential spans the full first row, the other four share the second",
+          '.subdl-tabs .subdl-tab-btn[data-tab="essential"] { flex: 1 0 100%; }' in html
+          and '.subdl-tabs .subdl-tab-btn:not([data-tab="essential"]) { flex: 1 1 0; }' in html)
+
     # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
     # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
     # Statistics und dem Statistik-Reset. Vorher stand er davor.
@@ -1941,6 +1948,12 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer neuen
+    # Hauptüberschrift gut"): mehr Luft vor jeder Hauptueberschrift, in jedem Reiter; die erste bleibt nah.
+    check("F-M855: every main heading gets more room above, the first one stays close",
+          ".subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }" in html
+          and ".subdl-tab > h3:first-of-type { margin-top: 0.5em; }" in html)
+
     check("F-M854: the light rows carry no margin of their own (same rhythm as workers and directories)",
           "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
           and "0.35em 0" not in html.split("#ScribeStatusBox .subdl-status-row")[1][:200],

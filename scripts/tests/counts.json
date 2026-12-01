@@ -1530,6 +1530,12 @@
       "checks": 4,
       "requirement": "F-M853",
       "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
+    },
+    "T496": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M854, F-M855",
+      "title": "Ampel-Zeilen ohne eigenen Rand, Essential ueber die volle Reiterbreite mit vier Reitern darunter, mehr Luft vor jeder Hauptueberschrift."
     }
   }
 }

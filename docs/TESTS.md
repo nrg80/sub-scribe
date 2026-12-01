@@ -1265,3 +1265,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
 
 **T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.
+
+**T496:** Zeilenabstand der Ampeln, Reiteraufteilung und Luft vor Hauptüberschriften (F-M854, F-M855), in `gui-structure`. **3 Prüfungen**: die Ampel-Zeilen tragen keinen eigenen Rand mehr, `Essential` steht über die volle Breite und die vier übrigen teilen die Zeile darunter, und jede Hauptüberschrift bekommt mehr Luft nach oben (die erste bleibt nah).
