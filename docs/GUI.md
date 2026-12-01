@@ -65,7 +65,9 @@ source's tab is written out as `opensubtitles` and the fifth keeps `subsource` w
 say `subsource.net` (F-M834). Exactly one card is visible, the first tab open when the page
 is drawn, and the strip carries the source name and a dot once the source is configured, so one glance says which sources run. Switching
 hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The
-endpoint order stands under the `Endpoints` heading, above the strip (F-M698, F-M703). The values live in one file per source beside the
+endpoint order stands under the strip, below the cards (F-M856): what a source is and can comes first, the order in
+which the sources are asked second. `Endpoint order` is not a sort of the hits — it is the order in which the sources
+are asked, and the leading rank when the candidates are ranked (F-M494, F-M504). The values live in one file per source beside the
 plugin data, not in the page and not in the plugin database, and the addresses come from the clients' constants, never from a second
 hand-typed copy (§22).
 
