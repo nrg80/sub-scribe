@@ -9,10 +9,18 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 
 | Tab | Carries |
 |---|---|
-| Essential (red) | what a run needs, in the order it is read: the manual run buttons and the statistics reset (F-M18, F-M53), the libraries, the target languages, `TMDb Configuration (required)`, then `Endpoint order` and `Endpoint configuration (Recommended)` with the source cards, the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850) |
-| Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics` and the page-wide `Refresh status` button at its end (F-M851, F-M850, F-M270) |
+| Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (F-M860), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850, F-M853, F-M856) |
+| Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics`, `Reset statistics`, the page-wide `Refresh status` button and, under it, the refresh stamp (F-M851, F-M850, F-M270, F-M865) |
 | Upload, Download | the switches of their own direction, and only those (F-M479); no provider tab of its own |
 | Expert | the lists edited by hand: the skip directories and the file-name patterns, one entry per line in a textarea, defaults pre-filled (F-M36) |
+
+The three run buttons and the `Stop all` button are no tab's property: they stand as a header ABOVE the tab
+strip and hold on every tab (F-M858). They sit in a three-column grid with the tab strip's own gap and share its
+outer edges to the pixel (F-M863). Jellyfin gives every `emby-button` a margin of `.3em`, which inside a grid
+column lands outside the column and pushed the row 4 px right until the header set it to `0` (F-M864).
+
+Until F-M850 the first tab was called `General`; the older requirements that name it that way (F-M53, F-M270,
+F-M337, F-M698, F-M757) describe today's Essential tab.
 
 Every section begins with an intro block that says what the section does. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
@@ -125,6 +133,7 @@ previous run's cause (F-M475).
 One page-wide `Refresh status` button at the end of the Status tab reloads every live readout at once (F-M270). It stands below the workers
 list, never next to Save, is no form action, and no tab carries a second refresh button. Its click handler is the only writer of the refresh
 timestamp, and it names the manual act: `Manually refreshed <time>`, from the click moment in the viewer's timezone, with seconds (F-M271).
+The stamp stands UNDER the button, not above it: it says what the button last did, and that reads below it (F-M865).
 The resolution is the feedback: without the seconds a refresh inside the same minute looks like nothing happened. A GUI call to an endpoint
 that answers `application/json` declares `dataType: "json"` (F-M216), or the Jellyfin client buffers the answer as text and the readout
 stays empty.
