@@ -136,12 +136,18 @@
                          der Statistik bleibt der letzte Block dieses Reiters. -->
                     <div class="subdl-tab" data-tab-content="status" style="display:none">
 
-                        <h3>Connections</h3>
+                        <!-- F-M851 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den
+                             balken Connections zu Qouta. Nach den Balken vor den Ampeln kommt eine weitere
+                             Hauptüberschrift Connections, libary directories wird zu einer eigenen
+                             Hauptüberschrift."): drei Hauptüberschriften statt einer — Quota, Connections,
+                             Library directories. -->
+                        <h3>Quota</h3>
                         <div id="ScribeQuotaBox" style="margin-bottom:1em;"></div>
-                        <div id="ScribeStatusBox" style="display:flex;flex-direction:column;margin-bottom:1em;">
+                        <h3>Connections</h3>
+                        <div id="ScribeStatusBox" style="display:flex;flex-direction:column;margin-bottom:0.4em;">
                             <div class="subdl-status-row" id="TmdbApiStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">TMDb API</span>
+                                <span class="subdl-label">TMDb</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <!-- F-M841 (Betreiberbefund 30.11.2026: „The order of sources seems to be rearranged
@@ -151,43 +157,44 @@
                                  erst die globale Ampel (TMDb), dann die Quellen in Sitzreihenfolge. -->
                             <div class="subdl-status-row" id="SubsourceStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">subsource.net API</span>
+                                <span class="subdl-label">subsource</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="SubdlLoginStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">SubDL.com Login</span>
+                                <span class="subdl-label">SubDL login</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="ScribeApiStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">SubDL.com API</span>
+                                <span class="subdl-label">SubDL</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="TvstStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">tvsubtitles.net</span>
+                                <span class="subdl-label">tvsubtitles</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="MstStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">moviesubtitles.org</span>
+                                <span class="subdl-label">moviesubtitles</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="OsStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">OpenSubtitles.com API</span>
+                                <span class="subdl-label">OpenSubtitles</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="OsLoginStatus">
                                 <span class="subdl-light"></span>
-                                <span class="subdl-label">OpenSubtitles.com Login</span>
+                                <span class="subdl-label">OpenSubtitles login</span>
                                 <span class="subdl-msg">—</span>
                             </div>
-                            <h4 style="margin-top:0.8em;margin-bottom:0.3em;">Library directories</h4>
-                            <div id="ScribeDirStatusList">
-                                <div class="fieldDescription">Loading…</div>
-                            </div>
+                        </div>
+
+                        <h3>Library directories</h3>
+                        <div id="ScribeDirStatusList">
+                            <div class="fieldDescription">Loading…</div>
                         </div>
 
                         <!-- One refresh for EVERY live readout (user order 30.09.2026: "es reicht wenn er
@@ -203,24 +210,7 @@
                              cached 5 min, so its fetchedAt could be minutes old) and the status
                              probe. Two writers meant the line could report a time that had nothing
                              to do with the click, and the 10 s poll could move it on its own. -->
-                        <div id="ScribeStatusTimestamp" style="margin-top:1.2em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
-
-                        <!-- Same width and height as Save, flush left AND right with it, grey so the
-                             two are never confused: Save is the blue action, this only re-reads
-                             (user order 30.09.2026). 'block' gives the width, the wrapper matches
-                             Save's own wrapper (a bare div, no extra margins) so both edges line up. -->
-                        <div>
-                            <!-- Width/depth set INLINE, not only via the 'block' class (user report
-                                 30.09.2026: the button rendered narrow and left-aligned on the phone
-                                 while it measured full width in a desktop browser). A theme or client
-                                 that orders its own .emby-button rule after .block silently wins over
-                                 the class; an inline style cannot be reordered away. display/width/
-                                 box-sizing together give Save's exact footprint. -->
-                            <!-- F-M270: ONE page-wide refresh button at the end of the General tab reloads every live
-                            readout in one click. -->
-                            <!-- F-M53: manual run buttons and the statistics reset sit on the General tab. -->
-                            <button is="emby-button" type="button" class="raised button-submit block emby-button" id="RefreshSubdlStatus" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Refresh status</button>
-                        </div>
+                        
 
                         <!-- Workers (F-M265): run status, not a setting — same genre as Statistics, so it
                              lives on the General tab with it, and directly above it (operator
@@ -266,6 +256,26 @@
                         <div>
                             <button is="emby-button" type="button" class="raised button-submit block emby-button" id="ResetStats" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Reset statistics</button>
                         </div>
+
+<div id="ScribeStatusTimestamp" style="margin-top:1.2em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
+
+                        <!-- Same width and height as Save, flush left AND right with it, grey so the
+                             two are never confused: Save is the blue action, this only re-reads
+                             (user order 30.09.2026). 'block' gives the width, the wrapper matches
+                             Save's own wrapper (a bare div, no extra margins) so both edges line up. -->
+                        <div>
+                            <!-- Width/depth set INLINE, not only via the 'block' class (user report
+                                 30.09.2026: the button rendered narrow and left-aligned on the phone
+                                 while it measured full width in a desktop browser). A theme or client
+                                 that orders its own .emby-button rule after .block silently wins over
+                                 the class; an inline style cannot be reordered away. display/width/
+                                 box-sizing together give Save's exact footprint. -->
+                            <!-- F-M270: ONE page-wide refresh button at the end of the General tab reloads every live
+                            readout in one click. -->
+                            <!-- F-M53: manual run buttons and the statistics reset sit on the General tab. -->
+                            <button is="emby-button" type="button" class="raised button-submit block emby-button" id="RefreshSubdlStatus" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Refresh status</button>
+                        </div>
+
 
                     
 
@@ -640,7 +650,11 @@
                                                 
                     </div>
 
-                    <div>
+                    <!-- F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven,
+                         refresh status ganz unten genügt dort"): der Speichern-Knopf gehoert den Reitern mit
+                         Einstellungen. Der Status-Reiter zeigt nur, er speichert nichts — dort steht unten
+                         allein der Auffrischknopf. Die Kennung traegt die Regel im Reiterwechsel. -->
+                    <div id="SubdlSaveRow">
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                             <span>Save</span>
                         </button>
@@ -675,7 +689,9 @@
            gewaehlt ist. Der Status-Reiter bleibt in der normalen Farbe. */
         .subdl-tab-btn[data-tab="essential"] { background: #7a1f24; color: #fff; }
         .subdl-tab-btn[data-tab="essential"].active { background: #a4262c; color: #fff; }
-        .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; }
+        /* F-M851: flex-wrap: nowrap haelt die Ampel-Zeile in EINER Zeile (Handy); was nicht passt, bekommt
+           Auslassungspunkte — der volle Text steht im Tooltip und im Log. */
+        .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; flex-wrap: nowrap; }
         .subdl-light { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--color, #767676); flex-shrink: 0; }
         .subdl-label { font-weight: 600; min-width: 8em; }
 /* F-M356 (operator wish 19.10.2026): the state word sits on the RIGHT edge of the row, in one
@@ -700,16 +716,15 @@
             untereinander. Jetzt 0,35em Luft, und die erste Zeile jeder Quelle traegt eine duenne
             Trennlinie — die Selektoren nennen die vorhandenen ids, das Markup bleibt unberuehrt. */
          #ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }
-         #ScribeStatusBox #SubsourceStatus,
-         #ScribeStatusBox #SubdlLoginStatus,
-         #ScribeStatusBox #TvstStatus,
-         #ScribeStatusBox #MstStatus,
-         #ScribeStatusBox #OsStatus {
-             border-top: 1px solid rgba(255, 255, 255, 0.10);
-             padding-top: 0.45em;
-             margin-top: 0.45em;
-         }
-         .subdl-msg { opacity: 0.85; margin-left: auto; text-align: right; }
+         /* F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
+            Haarlinien je Quelle aus F-M843 sind wieder weg. Die Ampel-Zeilen tragen jetzt ihre eigene
+            Ueberschrift "Connections" — die Trennung leistet die Ueberschrift, nicht eine Linie. */
+         /* F-M851 (Betreiberanweisung 01.12.2026: "die Ampeltexte so kurzen, dass alles in eine handyzeile
+            passt, inclucive Systemmeldungen wie the ssl connect...."): die Zeile bricht nicht um. Was nicht
+            passt, bekommt Auslassungspunkte; der volle Text steht im Tooltip (title) und im Log. */
+         .subdl-status-row .subdl-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+         .subdl-msg { opacity: 0.85; margin-left: auto; text-align: right; flex: 1 1 auto; min-width: 0;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* Innenluft in der Zeitspalte: the cell is max-content, so padding is what separates the
            date from the column edges. Keep it small and re-check the line's minimum width. */
         .subdl-when { opacity: 0.85; padding: 0 0.45em; }
@@ -978,6 +993,14 @@
                     } else {
                         btns[j].classList.remove('active');
                     }
+                }
+
+                // F-M852: der Status-Reiter hat nichts zu speichern — dort steht nur der Auffrischknopf.
+                // Der Save-Knopf verschwindet auf diesem Reiter (und kommt auf jedem anderen zurueck),
+                // statt ausgegraut dazustehen: ein Knopf, der nichts tun kann, ist eine Frage, keine Hilfe.
+                var saveRow = document.getElementById('SubdlSaveRow');
+                if (saveRow) {
+                    saveRow.style.display = (tab === 'status') ? 'none' : '';
                 }
             }
 

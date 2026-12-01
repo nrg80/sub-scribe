@@ -1257,3 +1257,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T490:** Die Ablage hängt an der Pack-Fähigkeit (F-M849), in `sources`. **5 Prüfungen**: jede Engine mit `CanOfferSeasonPacks = true` benutzt die gemeinsame Ablage (eigene oder über `OwnsArchiveFetch`), die Zahl der pack-fähigen Quellen ist gezählt, keine davon steht ohne Ablage da, und die Ablage meldet Treffer wie Ablage im normalen Log.
 
 **T491:** Die Reiterlaute und der Schnitt zwischen Essential und Status (F-M850), in `gui-structure`. **5 Prüfungen**: die Folge `Essential, Status, Download, Upload, Expert`; Essential trägt die Einstellungen bis einschließlich `Media files` und kein `Connections`; Status trägt `Connections`, `Workers` und `Statistics`; Essential ist rot und Status nicht; die Seite öffnet auf Essential.
+
+**T492:** Drei Hauptüberschriften im Status-Reiter, keine Trenner, einzeilige Ampeln (F-M851), in `gui-structure`. **4 Prüfungen**: `Quota` über den Balken und `Connections` über den Ampeln, `Library directories` als eigene Überschrift außerhalb des Ampelblocks, die Haarlinien sind weg, und die Zeile bricht nicht um (Auslassungspunkte).
+
+**T493:** Kein Speichern auf dem Status-Reiter, Auffrischknopf ganz unten (F-M852), in `gui-structure`. **2 Prüfungen**: die Speichern-Zeile verschwindet bei `status` und kommt sonst zurück; der Auffrischknopf steht unter der Statistik.

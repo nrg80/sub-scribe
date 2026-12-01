@@ -1506,6 +1506,18 @@
       "checks": 5,
       "requirement": "F-M850",
       "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
+    },
+    "T492": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M851",
+      "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
+    },
+    "T493": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M852",
+      "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
     }
   }
 }

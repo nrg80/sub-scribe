@@ -10,7 +10,7 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 | Tab | Carries |
 |---|---|
 | Essential (red) | what a run needs, in the order it is read: the manual run buttons and the statistics reset (F-M18, F-M53), the libraries, the target languages, TMDb and the source cards, the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850) |
-| Status | the run itself, never a setting: `Connections` (status lights, quota bars, directories), `Workers` with the deferral lines, `Statistics` and the page-wide `Refresh status` button at its end (F-M850, F-M270) |
+| Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics` and the page-wide `Refresh status` button at its end (F-M851, F-M850, F-M270) |
 | Upload, Download | the switches of their own direction, and only those (F-M479); no provider tab of its own |
 | Expert | the lists edited by hand: the skip directories and the file-name patterns, one entry per line in a textarea, defaults pre-filled (F-M36) |
 

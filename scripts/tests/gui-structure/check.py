@@ -273,8 +273,11 @@ def main():
     # above Statistics, so the button no longer sits below the Workers list).
     check("refresh button sits below the Connections block",
           btn > html.find('id="ScribeDirStatusList"'))
-    check("refresh button sits above the Workers list",
-          btn < html.find('id="WorkerRunList"'))
+    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
+    # Statistics und dem Statistik-Reset. Vorher stand er davor.
+    check("refresh button sits below the Workers list and the statistics",
+          btn > html.find('id="WorkerRunList"') and btn > html.find('id="ResetStats"'))
 
     # ---- 2b. The refresh button looks and sits like Save, without being mistaken for it ----
     # User order 30.09.2026: "Wenn der refresh button jetzt nich genauso groß wie der save Button
@@ -1119,6 +1122,28 @@ def main():
     check("F-M850: the Essential tab is red, the Status tab is not",
           '.subdl-tab-btn[data-tab="essential"] { background: #7a1f24;' in html
           and '.subdl-tab-btn[data-tab="status"]' not in html)
+    # F-M851 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den balken Connections
+    # zu Qouta ... libary directories wird zu einer eigenen Hauptüberschrift"): drei Hauptueberschriften.
+    stat851 = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
+    check("F-M851: Quota heads the bars, Connections heads the lights",
+          stat851.find("<h3>Quota</h3>") != -1
+          and stat851.find("<h3>Quota</h3>") < stat851.find('id="ScribeQuotaBox"')
+          and stat851.find("<h3>Connections</h3>") > stat851.find('id="ScribeQuotaBox"')
+          and stat851.find("<h3>Connections</h3>") < stat851.find('id="ScribeStatusBox"'))
+    check("F-M851: Library directories is a heading of its own, outside the lights box",
+          "<h3>Library directories</h3>" in stat851 and "<h4" not in stat851
+          and stat851.find("<h3>Library directories</h3>") > stat851.find('id="ScribeStatusBox"'))
+    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # ganz unten genügt dort"): der Save-Knopf verschwindet auf dem Status-Reiter, der Auffrischknopf bleibt.
+    check("F-M852: the save button hides on the Status tab and returns on every other tab",
+          'id="SubdlSaveRow"' in html
+          and "saveRow.style.display = (tab === 'status') ? 'none' : ''" in html)
+    check("F-M852: the Status tab still ends with the refresh button",
+          stat851.find('id="RefreshSubdlStatus"') > stat851.find('id="StatsTable"'))
+
+    check("F-M851: a light row never wraps and cuts its text with an ellipsis",
+          "flex-wrap: nowrap" in html and "text-overflow: ellipsis" in html)
+
     check("F-M850: the page opens on Essential",
           "subdlShowTab('essential')" in html and "subdlShowTab('general')" not in html)
 
@@ -1892,9 +1917,11 @@ def main():
     # die Ampel-Zeilen tragen wieder Luft und die erste Zeile jeder Quelle eine Trennlinie.
     check("F-M843: the status rows breathe again (0.35em, supersedes the margin:0 from F-M358)",
           "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" in html, "margin rule missing")
-    check("F-M843: the first row of every source carries a hairline",
-          "#ScribeStatusBox #SubsourceStatus" in html and "#ScribeStatusBox #OsStatus" in html,
-          "separator selectors missing")
+    # F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
+    # Haarlinien aus F-M843 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
+    check("F-M851: the separators at the lights are gone",
+          "border-top: 1px solid rgba(255, 255, 255, 0.10)" not in html,
+          "hairline rule still in the stylesheet")
     check("F-M846: the bars are 14px on a lighter track with rounded ends",
           ".subdl-bar { background: #4a4a4a; border-radius: 7px; height: 14px;" in html, "bar rule not updated")
     check("F-M843: the number keeps its contrast and uses tabular figures",
@@ -2856,10 +2883,12 @@ def main():
     # general"): die Statistik ist der LETZTE Block des Reiters. Sie beschreibt, was der
     # Auffrischknopf neu holt, und steht deshalb unter ihm — nicht mehr zwischen Dateiarbeit und
     # Worker-Liste. Der Knopf bleibt der Griff, die Zahlen stehen darunter.
-    check("F-M757: the Statistics block stands below the refresh control",
-          page_src.find('<h3>Statistics</h3>') > page_src.find('id="RefreshSubdlStatus"')
-          and page_src.find('id="StatsTable"') > page_src.find('id="RefreshSubdlStatus"'),
-          "Statistik unter dem Auffrischknopf")
+    # F-M852 (Betreiberanweisung 01.12.2026): die Reihenfolge ist umgedreht — der Auffrischknopf steht
+    # jetzt UNTER der Statistik, als letzter Block des Reiters.
+    check("F-M757/F-M852: the Statistics block stands above the refresh control",
+          page_src.find('id="RefreshSubdlStatus"') > page_src.find('<h3>Statistics</h3>')
+          and page_src.find('id="RefreshSubdlStatus"') > page_src.find('id="StatsTable"'),
+          "Statistik ueber dem Auffrischknopf")
     # F-M759 (Betreiberanweisung 26.11.2026, woertlich: "season packs downloaded unter subtitles
     # downloaded und season packs uploaded unter subtitles uploaded einfuehren … season packs dann nur
     # noch unter seasonpacks, nicht mehr unter subtitles zaehlen. Ein zip ist ein seasonpack"): je

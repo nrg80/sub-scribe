@@ -112,7 +112,7 @@ public class ScribeStatusController : ControllerBase
                                 quelle.Key,
                                 Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Bad,
                                 Configured: true,
-                                Message: ex.Message),
+                                Message: Kurz(ex.Message)),
                         });
                 }
 
@@ -120,7 +120,10 @@ public class ScribeStatusController : ControllerBase
                 {
                     lichter[licht.Key] = new ApiStatusDto
                     {
-                        Label = licht.Label,
+                        // F-M851: die Beschriftung traegt den Namen, nicht die Adresse — ".com/.net/.org" und
+                        // " API" kosten auf einem Handy die halbe Zeile. Der Reiter nennt die Quelle, die
+                        // Karte daneben nennt sie ausfuehrlich.
+                        Label = KurzLabel(licht.Label),
                         Configured = licht.Configured,
                         Light = licht.Health switch
                         {
@@ -143,7 +146,7 @@ public class ScribeStatusController : ControllerBase
                     Label = ersatz,
                     Light = "red",
                     Configured = false,
-                    Message = "die Quelle hat sich nicht gemeldet",
+                    Message = "no answer",
                 };
 
         var result = new StatusDto
@@ -458,7 +461,7 @@ public class ScribeStatusController : ControllerBase
         catch (Exception ex)
         {
             dto.Light = "red";
-            dto.Message = $"Probe error: {ex.Message}";
+            dto.Message = Kurz(ex.Message);
         }
 
         return dto;
@@ -594,4 +597,61 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
+        // F-M851 (Betreiberanweisung 01.12.2026: "die Ampeltexte so kurzen, dass alles in eine handyzeile
+        // passt, inclucive Systemmeldungen wie the ssl connect...."): eine Systemmeldung ist ein Zustand,
+        // kein Stacktrace. Bekannte Faelle bekommen ein Wort, alles andere wird beschnitten; der volle Text
+        // steht weiter im Log, wo man ihn braucht.
+    private static string KurzLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return "—";
+        }
+
+        string t = label.Trim()
+            .Replace(".com", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace(".net", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace(".org", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace(" API", string.Empty, StringComparison.Ordinal)
+            .Trim();
+
+        return t.Length == 0 ? "—" : t;
+    }
+
+    private static string Kurz(string? text)
+        {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "—";
+        }
+
+        string t = text.Trim();
+        if (t.Contains("SSL", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("TLS", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("certificate", StringComparison.OrdinalIgnoreCase))
+        {
+            return "TLS error";
+        }
+
+        if (t.Contains("timed out", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("timeout", StringComparison.OrdinalIgnoreCase))
+        {
+            return "timeout";
+        }
+
+        if (t.Contains("Name or service not known", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("No such host", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("resolve", StringComparison.OrdinalIgnoreCase))
+        {
+            return "DNS error";
+        }
+
+        if (t.Contains("Connection refused", StringComparison.OrdinalIgnoreCase))
+        {
+            return "refused";
+        }
+
+        return t.Length <= 24 ? t : t[..23].TrimEnd(' ', '.', ',') + "…";
+        }
+
 }
