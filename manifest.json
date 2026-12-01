@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.34",
-        "changelog": "v12.4.0.34: Null Treffer lesen sich als Antwort (\"HTTP 200, 0 hit(s)\") statt als Störung — alle Quellen\n       melden den Status ihrer letzten Suche; die Kontingent-Balken im Status-Reiter stehen in der\n       Anzeigereihenfolge (subsource, subdl, os).",
+        "version": "12.4.0.35",
+        "changelog": "v12.4.0.35: The eye on a source secret fetches the value once and keeps it — a short press shows it\n       now, a second press hides it, and the dimmed eye says the answer is on its way. subsource.net\n       follows the operator's windows: the minute limit is sat out with 3 to 5 seconds on top, a\n       spent hour limit takes the source out of the run with no recovery fire, and a spent day\n       limit sets one fire at the next UTC midnight plus 30 to 300 minutes. The Auto-Sync row is\n       blue only while a measurement actually runs, and a stop reads as a stop instead of\n       \"deferred\".",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.34-dev/Jellyfin.Plugin.SubdlSync_12.4.0.34.zip",
-        "checksum": "c741d1424af4c09de9c83429adf3594f",
-        "timestamp": "2026-12-01T12:05:49Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.35-dev/Jellyfin.Plugin.SubdlSync_12.4.0.35.zip",
+        "checksum": "aa6fd6c0fd7eb9fcf09604e97efdbb0d",
+        "timestamp": "2026-12-01T13:17:17Z"
       }
     ]
   }
