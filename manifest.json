@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.27",
-        "changelog": "v12.4.0.27: Endpoint configuration steht vor Endpoint order; die Reiterleiste ist ein Raster mit vier Spalten,\n       Essential spannt alle vier (gleiche Kanten wie Status und Expert) und ist zentriert; Fettschrift auf\n       fuenf Regeln reduziert, ein wirkungsloser CSS-Block ohne Selektor entfernt.",
+        "version": "12.4.0.29",
+        "changelog": "v12.4.0.29: Setup (required) buendelt Libraries, Zielsprachen und TMDb als Unterueberschriften, eine Erklaerzeile\n       statt zweier, Quellkarten ohne Namenselement.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.27-dev/Jellyfin.Plugin.SubdlSync_12.4.0.27.zip",
-        "checksum": "292b216bd566c52f16ada2b25487d39c",
-        "timestamp": "2026-12-01T06:59:08Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.29-dev/Jellyfin.Plugin.SubdlSync_12.4.0.29.zip",
+        "checksum": "ffe901ac3a11b86663b8d04b64239bbd",
+        "timestamp": "2026-12-01T07:28:43Z"
       }
     ]
   }
