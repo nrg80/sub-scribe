@@ -2644,6 +2644,20 @@ internal static class Program
               && pipeline835.Contains("nurVarianten = true;", StringComparison.Ordinal),
             "F-M873: eine Zusatzquelle wird auch dann gefragt, wenn NUR die Variante fehlt — sonst faellt die Leiter aus");
 
+        // ---- F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim recovery
+        // fire plus 30... 300 minuten ansetzen. Alle 3 os, ss, subdl"): die gewürfelte Zugabe haengt an
+        // jedem Tageslimit, nicht nur am Tagesbudget der fünften Quelle.
+        string coordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+
+        Check(pipeline835.Contains("ScheduleRecoveryFire(upload: false, ablaufFrist.UtcDateTime)", StringComparison.Ordinal),
+            "F-M874: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den Jitter-Weg (30..300 min)");
+
+        Check(pipeline835.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal),
+            "F-M874: nur subsource bleibt aussen vor — ihre Frist traegt die Zugabe schon (DayFireAt)");
+
+        Check(coordinator.Contains("fireAt.AddMinutes(30 + (int)(GetCryptoUInt32() % 271))", StringComparison.Ordinal),
+            "F-M874: die Zugabe selbst ist 30..300 Minuten, frisch gewuerfelt je Feuer");
+
         Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
             "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
 
