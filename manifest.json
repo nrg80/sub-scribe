@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.42",
-        "changelog": "v12.4.0.42: subsource.net names its own day reset (x-ratelimit-reset, measured 06:23:48 UTC while the day\n       bucket was empty), and that reset is now used instead of UTC midnight. The 30 to 300 minute offset\n       comes on top and is diced once per installation, so the same situation no longer names a different\n       time with every read. The hour row keeps its own verdict: a spent day no longer marks it exhausted\n       or gives it a fire.",
+        "version": "12.4.0.43",
+        "changelog": "v12.4.0.43: a quality verdict now reaches the source that can hear it. tvst carries its subtitle id in\n       the handle, not in the SubDL field, so its reports were never queued although the site has a report\n       form; the id is read neutrally now and a source without a reporting channel is not asked at all.\n       Both collection sites also write their own address into every file as a last cue with a malformed\n       timing — it is recognised by its host name and removed before the gates, so the gates judge the\n       file that is written. Foreign advertising and dialogue stay untouched.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.42-dev/Jellyfin.Plugin.SubdlSync_12.4.0.42.zip",
-        "checksum": "0276e0891e92a4dca5b90b037a7651ee",
-        "timestamp": "2026-12-01T18:49:15Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.43-dev/Jellyfin.Plugin.SubdlSync_12.4.0.43.zip",
+        "checksum": "0f29b0d87ee9d925b3a71e80bcbcce86",
+        "timestamp": "2026-12-01T20:15:34Z"
       }
     ]
   }
