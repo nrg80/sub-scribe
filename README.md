@@ -35,8 +35,8 @@ The **upload** tab has the same shape, with its own gates. It is off by default.
 
 ![Upload settings](docs/images/config-upload.png?v=12.4.0.33)
 
-The fifth tab, **Expert**, holds the switches that rarely move. The server name in the header of these
-pictures is blurred; every credential field shows dots, because the page never writes a key back out.
+The server name in the header of these pictures is blurred; every credential field shows dots, because
+the page never writes a key back out.
 
 ## Requirements
 
