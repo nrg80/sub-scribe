@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.144
-**Status:** Implementation — v12.4.0.26.
+**Status:** Implementation — v12.4.0.27.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 93 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 94 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3637,3 +3637,5 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M854 [U]:** **Die Ampel-Zeilen atmen wie ihre Nachbarn, und die Reiterleiste hat zwei Zeilen.** Betreiberanweisung 01.12.2026: „Zeilenabstand für die Ampeln unter Connections bitte wie die anderen Ampeln unter Workers und Libaries directories auch. Bei den Reitern evtl Essential in der ersten reihe uber die volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter". Es gilt: **(a)** alle drei Blöcke atmen im **gleichen Takt**: die Ampel-Zeilen tragen keinen eigenen Rand mehr (die 0,35em aus F-M843 sind weg), `#ScribeStatusBox` und `#WorkerRunList` bekommen `row-gap: 4px`. Gemessen im Browser bei 390 px am 01.12.2026: vorher Ampel 0/8 px (Flex-Ränder fallen nicht zusammen, Block-Ränder schon), Verzeichnisse 4 px, Worker 0 px; jetzt steht der Zeilenabstand in allen drei Blöcken auf **23 px** (19 px Zeile + 4 px Luft). **(b)** `Essential` belegt die erste Zeile der Reiterleiste allein (`flex: 1 0 100%`); `Status`, `Download`, `Upload`, `Expert` teilen sich die zweite zu gleichen Teilen (`flex: 1 1 0`). Gemessen in T496.
 
 **F-M855 [U]:** **Vor jeder Hauptüberschrift steht mehr Luft — in jedem Reiter.** Betreiberanweisung 01.12.2026: „Und über alle Reiter wäre etwas mehr abstand vor einer neuen Hauptüberschrift gut". Die Seite hatte keine eigene Regel für `h3`; die Abstände kamen vom Thema. Jetzt gilt `.subdl-tab h3 { margin-top: 1.7em; }` für alle Reiter; die **erste** Überschrift eines Reiters bleibt mit 0,5em nah am Rand, weil sie dort nichts trennt. Gemessen in T496.
+
+**F-M856 [U]:** **Die Konfiguration steht vor der Reihenfolge, und die Reiterkanten kommen aus einem Raster.** Betreiberanweisung 01.12.2026: „Der block endpoint order und den block endpoint configuration bitte tauschen. Reiter essential sollte da enden wo expert in der breite endet und da beginnen wo status in der breite beginnt. Essential bitte einmal auf dem reiter zentrieren". Es gilt: **(a)** `Endpoint configuration (Recommended)` mit Reiterleiste und Karten steht **vor** `Endpoint order` — erst was eine Quelle ist und kann, dann in welcher Folge sie gefragt wird (F-M703 gilt damit in neuer Reihenfolge: die Reihenfolge steht hinter den Karten). **(b)** Die Reiterleiste ist ein **Raster** mit vier Spalten; `Essential` spannt alle vier (`grid-column: 1 / -1`) und teilt damit exakt die Kanten der vier Reiter darunter. Gemessen im Browser am 01.12.2026: bei 390 px Essential 8–382, Status-Kante 8, Expert-Kante 382; bei 360 px 8–352; bei 800 px 8–792 — die Kanten sind in jeder Breite identisch, weil sie aus dem Raster folgen und nicht nachgerechnet sind. **(c)** Die Beschriftung `Essential` ist im Reiter zentriert (Textmitte = Knopfmitte, gemessen 195 px bei einem 390-px-Fenster). Gemessen in T497.

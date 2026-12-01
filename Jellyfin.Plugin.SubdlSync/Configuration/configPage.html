@@ -97,15 +97,19 @@
                              einführen"): die Ueberschrift "Endpoints" faellt weg. "Endpoint order" wird eine
                              Hauptueberschrift, und die Karten bekommen ihre eigene: "Endpoint configuration
                              (Recommended)". -->
+                        <!-- F-M856 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block
+                             endpoint configuration bitte tauschen"): die Konfiguration steht jetzt VOR der
+                             Reihenfolge — erst was eine Quelle ist und kann, dann in welcher Folge sie
+                             gefragt wird. -->
+                        <h3>Endpoint configuration (<span class="subdl-required">Recommended</span>)</h3>
+                        <div id="SourceTabs" class="subdl-source-tabs" role="tablist"></div>
+                        <div id="SourceCards"></div>
+
                         <h3>Endpoint order</h3>
                         <div class="selectContainer" id="SourceOrderBlock">
                             <div id="SourceOrderRows"></div>
                             <input id="SourceOrderValue" name="SourceOrderValue" type="hidden" value="" />
                         </div>
-
-                        <h3>Endpoint configuration (<span class="subdl-required">Recommended</span>)</h3>
-                        <div id="SourceTabs" class="subdl-source-tabs" role="tablist"></div>
-                        <div id="SourceCards"></div>
 
                         <!-- Betreiberanweisung 25.11.2026, woertlich: "Refetch interval bitte vor den media
                              files block einsortieren" — der Takt steht damit direkt ueber der Dateiarbeit,
@@ -689,8 +693,14 @@
            die volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"):
            Essential belegt die erste Zeile allein (flex-basis 100%), die vier uebrigen teilen sich die
            zweite zu gleichen Teilen (flex-basis 0). Die Reiterleiste bricht dafuer schon um. */
-        .subdl-tabs .subdl-tab-btn[data-tab="essential"] { flex: 1 0 100%; }
-        .subdl-tabs .subdl-tab-btn:not([data-tab="essential"]) { flex: 1 1 0; }
+        /* F-M856 (Betreiberanweisung 01.12.2026: "Reiter essential sollte da enden wo expert in der breite
+           endet und da beginnen wo status in der breite beginnt"): die Reiterleiste ist jetzt ein Raster mit
+           vier Spalten. Essential spannt alle vier (grid-column 1 / -1) und teilt damit exakt die Kanten der
+           vier Reiter darunter — die gemeinsame Kante ist eine Eigenschaft des Rasters, nicht eine
+           nachgerechnete Breite. */
+        .subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+        .subdl-tabs .subdl-tab-btn[data-tab="essential"] { grid-column: 1 / -1; grid-row: 1;
+            text-align: center; justify-content: center; }
         /* F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer
            neuen Hauptüberschrift gut"): jede Hauptueberschrift bekommt mehr Luft nach oben — in JEDEM
            Reiter, weil die Gliederung ueberall dieselbe Aufgabe hat. Die erste Ueberschrift eines Reiters

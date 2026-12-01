@@ -1267,3 +1267,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.
 
 **T496:** Zeilenabstand der Ampeln, Reiteraufteilung und Luft vor Hauptüberschriften (F-M854, F-M855), in `gui-structure`. **3 Prüfungen**: Ampel-, Verzeichnis- und Worker-Zeilen teilen einen Takt (kein eigener Rand, `row-gap: 4px`), `Essential` steht über die volle Breite und die vier übrigen teilen die Zeile darunter, und jede Hauptüberschrift bekommt mehr Luft nach oben (die erste bleibt nah).
+
+**T497:** Tausch der beiden Blöcke, gemeinsame Reiterkanten und zentrierte Essential-Beschriftung (F-M856), in `gui-structure`. **2 Prüfungen**: `Endpoint configuration` steht mit Karten vor `Endpoint order`, und die Reiterleiste ist ein Raster mit vier Spalten, in dem Essential alle vier spannt und zentriert ist.

@@ -284,18 +284,21 @@ def main():
           "<h3>Endpoint order</h3>" in ess853
           and ess853.find("<h3>Endpoint order</h3>") < ess853.find('id="SourceOrderBlock"'))
     h3_ec = ess853.find("<h3>Endpoint configuration (<span class=\"subdl-required\">Recommended</span>)</h3>")
-    check("F-M853: 'Endpoint configuration (Recommended)' heads the source tabs",
-          h3_ec != -1 and h3_ec > ess853.find('id="SourceOrderValue"')
-          and h3_ec < ess853.find('id="SourceTabs"'))
+    # F-M856 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block endpoint configuration
+    # bitte tauschen"): die Konfiguration steht jetzt VOR der Reihenfolge.
+    check("F-M853/F-M856: 'Endpoint configuration (Recommended)' heads the source tabs, before Endpoint order",
+          h3_ec != -1 and h3_ec < ess853.find('id="SourceTabs"')
+          and h3_ec < ess853.find('<h3>Endpoint order</h3>'))
     check("F-M853: the TMDb heading reads 'TMDb Configuration (required)'",
           "<h3>TMDb Configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
 
     # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
     # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
     # belegt die erste Zeile allein, die vier uebrigen teilen die zweite.
-    check("F-M854: Essential spans the full first row, the other four share the second",
-          '.subdl-tabs .subdl-tab-btn[data-tab="essential"] { flex: 1 0 100%; }' in html
-          and '.subdl-tabs .subdl-tab-btn:not([data-tab="essential"]) { flex: 1 1 0; }' in html)
+    # F-M856: die gemeinsame Kante kommt jetzt aus dem Raster (vier Spalten, Essential spannt alle vier).
+    check("F-M854/F-M856: Essential spans all four columns and is centred",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and 'grid-column: 1 / -1' in html and "justify-content: center" in html)
 
     # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
     # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
@@ -1948,6 +1951,15 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M856 (Betreiberanweisung 01.12.2026): Bloecke getauscht, gemeinsame Reiterkanten aus dem Raster, Essential
+    # zentriert.
+    check("F-M856: 'Endpoint configuration' comes before 'Endpoint order', cards included",
+          ess853.find("<h3>Endpoint configuration (") < ess853.find('id="SourceCards"')
+          and ess853.find('id="SourceCards"') < ess853.find("<h3>Endpoint order</h3>"))
+    check("F-M856: the tab strip is a four-column grid, Essential spans all four and is centred",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and "grid-column: 1 / -1" in html and "text-align: center" in html)
+
     # F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer neuen
     # Hauptüberschrift gut"): mehr Luft vor jeder Hauptueberschrift, in jedem Reiter; die erste bleibt nah.
     check("F-M855: every main heading gets more room above, the first one stays close",
@@ -2026,7 +2038,9 @@ def main():
     # beginnt mit der Hauptueberschrift "Endpoint order".
     # F-M853: der Quellen-Abschnitt besteht jetzt aus ZWEI Hauptueberschriften ("Endpoint order" und
     # "Endpoint configuration (Recommended)") — der Block reicht deshalb bis zum Refetch-Intervall.
-    _sb_start = page_src_f497.index('<h3>Endpoint order</h3>')
+    # F-M856: der Quellen-Abschnitt beginnt jetzt mit "Endpoint configuration" und endet vor dem
+    # Refetch-Intervall; "Endpoint order" steht darin hinter den Karten.
+    _sb_start = page_src_f497.index('<h3>Endpoint configuration (')
     subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
     tmdb_block = _section('<h3>TMDb Configuration (')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
@@ -2478,9 +2492,10 @@ def main():
     _ep_start = page_src.find('<h3>Endpoint order</h3>')
     _ep_ende = page_src.find('<h3>Media files</h3>', _ep_start)
     bereich = page_src[_ep_start:_ep_ende if _ep_ende > _ep_start else len(page_src)]
-    check("F-M703: the order sits under the Endpoint order heading, before the cards",
+    # F-M856: die Reihenfolge steht jetzt hinter den Karten — der Block wurde mit der Konfiguration getauscht.
+    check("F-M703/F-M856: the order sits under its own heading, now behind the cards",
           bereich.find('id="SourceOrderBlock"') >= 0
-          and bereich.find('id="SourceOrderBlock"') < bereich.find('id="SourceCards"')
+          and bereich.find('id="SourceOrderBlock"') > bereich.find('id="SourceCards"')
           and 'id="SourceOrderRows"' in bereich
           and 'id="SourceOrderValue"' in bereich
           and 'id="DownloadOrder"' not in page_src
