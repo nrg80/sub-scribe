@@ -1281,3 +1281,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T502:** Wert-sichtbares Einstellungs-Protokoll (F-M862), in `sources`. **3 Prüfungen**: die Liste der wertsichtbaren Einstellungen existiert, `SourceOrderList` steht darin und wird mit Wert angezeigt, und die Anzeige bekommt den Eigenschaftsnamen.
 
 **T503:** Die Laufknöpfe als Drei-Spalten-Raster an den Reiterkanten (F-M863), in `gui-structure`. **3 Prüfungen**: Raster mit drei gleichen Spalten und 6 px Abstand, jeder Knopf füllt seine Spalte, und die Kopfzeile steht mit denselben Außenkanten über der Reiterleiste.
+
+**T504:** Die Knopfreihe schließt mit den Reitern ab (F-M864), in `gui-structure`. **2 Prüfungen**: die Kopfzeilenknöpfe setzen `margin: 0`, und das Raster gibt jedem Knopf die volle Spaltenbreite (kein Rand außerhalb der Spalte).
+
+**T505:** Der Zeitstempel steht unter dem Auffrischknopf (F-M865), in `gui-structure`. **1 Prüfung**, zusammen mit der bestehenden Prüfung auf genau ein Element: der Stempel liegt hinter dem Knopf.

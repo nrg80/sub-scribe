@@ -348,15 +348,15 @@ def main():
           "minute-only timestamps make a manual refresh look like a no-op")
 
     # ---- 2e. The stamp belongs directly ABOVE the button, and ONLY the button writes it ----
-    # User order 30.09.2026: "Muss der Zeitstempel dann nicht direkt über den refresh button?"
-    # and "Dann nur noch vom refresh bitte". It used to sit up in the SubDL/TMDb block and had TWO
-    # automatic writers — the quota fetch (server-cached 5 min) and the status probe — so the line
-    # could show a time unrelated to any click, and the poll moved it by itself.
+    # User order 30.09.2026: "Dann nur noch vom refresh bitte" — der Zeitstempel hat nur EINEN Schreiber
+    # (den Knopf). Seine Lage hat der Betreiber am 01.12.2026 gedreht: "Text Manually refreshed bitte unter
+    # den den refresh knopf im status reiter" (F-M865) — der Text sagt, was der Knopf zuletzt getan hat,
+    # also steht er darunter.
     ts = html.find('id="ScribeStatusTimestamp"')
     check("timestamp element exists exactly once",
           html.count('id="ScribeStatusTimestamp"') == 1,
           "count=%d" % html.count('id="ScribeStatusTimestamp"'))
-    check("timestamp sits directly ABOVE the refresh button", ts != -1 and btn != -1 and ts < btn)
+    check("F-M865: timestamp sits directly BELOW the refresh button", ts != -1 and btn != -1 and ts > btn)
     if idx.get("status", -1) != -1:
         check("timestamp sits inside the status tab", idx["status"] < ts)
     # Neither automatic loader may stamp the line.
@@ -1960,6 +1960,14 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M864 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
+    # rechtsbündig zu den reitern"): Jellyfin gibt jedem emby-button margin:.3em; im Raster sass die Reihe damit
+    # versetzt. Die Kopfzeilenknoepfe setzen den Rand auf 0.
+    check("F-M864: the header buttons carry no margin of their own",
+          ".subdl-run-header > button { width: 100%; min-width: 0; margin: 0;" in html)
+    check("F-M864: no emby-button margin survives on a header button",
+          "#SubdlRunHeader .emby-button" not in html and ".subdl-run-header > button" in html)
+
     # F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder nebeneinander
     # und links und rechts außen an den reitern angepasst"): die Kopfzeile ist ein Raster mit drei Spalten und
     # demselben Abstand wie die Reiterleiste.

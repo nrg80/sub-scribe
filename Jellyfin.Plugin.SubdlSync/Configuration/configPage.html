@@ -274,7 +274,7 @@
                             <button is="emby-button" type="button" class="raised button-submit block emby-button" id="ResetStats" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Reset statistics</button>
                         </div>
 
-<div id="ScribeStatusTimestamp" style="margin-top:1.2em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
+
 
                         <!-- Same width and height as Save, flush left AND right with it, grey so the
                              two are never confused: Save is the blue action, this only re-reads
@@ -291,6 +291,10 @@
                             readout in one click. -->
                             <!-- F-M53: manual run buttons and the statistics reset sit on the General tab. -->
                             <button is="emby-button" type="button" class="raised button-submit block emby-button" id="RefreshSubdlStatus" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Refresh status</button>
+                            <!-- F-M865 (Betreiberanweisung 01.12.2026: "Text Manually refreshed bitte unter den den
+                                 refresh knopf im status reiter"): der Zeitstempel stand UEBER dem Knopf und gehoert
+                                 darunter — er sagt, was der Knopf zuletzt getan hat. -->
+                            <div id="ScribeStatusTimestamp" style="margin-top:0.4em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
                         </div>
 
 
@@ -897,7 +901,13 @@
            die Breite, statt untereinander zu rutschen. */
         .subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
                             align-items: stretch; margin: 0 0 1.1em 0; }
-        .subdl-run-header > button { width: 100%; min-width: 0; padding-left: 0.4em; padding-right: 0.4em; }
+        /* F-M864 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
+           rechtsbündig zu den reitern"): Jellyfin gibt jedem emby-button den Rand .3em (gemessen in
+           /web/main.jellyfin...css: .emby-button{...margin:.3em;padding:.9em 1em}). Im Raster sass damit jeder
+           Knopf 4,8 px von seiner Spalte ab — links fing die Reihe zu spaet an, rechts hoerte sie zu frueh auf.
+           Die Reiter tragen diese Klasse nicht, deshalb fiel es nur rechts auf. Der Rand faellt hier weg. */
+        .subdl-run-header > button { width: 100%; min-width: 0; margin: 0;
+                                     padding-left: 0.4em; padding-right: 0.4em; }
         /* F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
            rahmen"): jeder Quellenblock steht in einem eigenen Rahmen — die Balken einer Quelle gehoeren
            zusammen, und der Rahmen sagt das ohne eine weitere Ueberschrift. */

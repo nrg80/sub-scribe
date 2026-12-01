@@ -1578,6 +1578,18 @@
       "checks": 3,
       "requirement": "F-M863",
       "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
+    },
+    "T504": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M864",
+      "title": "Die Laufknoepfe tragen in der Kopfzeile keinen Rand; die Reihe schliesst mit den Reitern ab."
+    },
+    "T505": {
+      "suite": "gui-structure",
+      "checks": 1,
+      "requirement": "F-M865",
+      "title": "Der Zeitstempel des Auffrischknopfs steht unter dem Knopf."
     }
   }
 }
