@@ -1917,9 +1917,10 @@ internal static class Program
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
             "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
-        Check(subsourceStatusText.Contains("DateTimeOffset.UtcNow.AddHours(1)", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("HourRecoveryOffset", StringComparison.Ordinal),
-            "F-M840: das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten");
+        Check(!subsourceStatusText.Contains("AddHours(1)", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("ResetAtUtc: null", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("out for this run, no fire", StringComparison.Ordinal),
+            "F-M840: das erschoepfte Stunden-Budget traegt keine Frist und rechnet keine Stunde mehr — es stellt kein Feuer");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
@@ -2462,8 +2463,9 @@ internal static class Program
         // F-M835 (Betreiberansage 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
         // dann" — die Zugabe der Minute ist von 0,1-0,25 s auf 2-5 s gewachsen; Stunden- und Tagesfenster
         // werden NICHT mehr ausgesessen (die Quelle pausiert fuer den Rest des Laufs).
-        Check(Z(60, 0.0) == TimeSpan.FromSeconds(2) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4) && Z(60, 0.999999) < TimeSpan.FromSeconds(5),
-            "F-M835: Minutenfenster — Zugabe 2 bis 5 s",
+        // Betreiberansage 01.12.2026: „Minute quota exceeded: wait until reset plus 3 plus 5 seconds".
+        Check(Z(60, 0.0) == TimeSpan.FromSeconds(3) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4.9) && Z(60, 0.999999) <= TimeSpan.FromSeconds(5),
+            "F-M835: Minutenfenster — Zugabe 3 bis 5 s",
             Z(60, 0.0).TotalSeconds + " .. " + Z(60, 0.999999).TotalSeconds);
         Check(Z(3600, 0.0) == TimeSpan.Zero && Z(3600, 0.999999) == TimeSpan.Zero
               && Z(86400, 0.0) == TimeSpan.Zero && Z(0, 0.0) == TimeSpan.Zero && Z(12345, 0.0) == TimeSpan.Zero,
@@ -2518,11 +2520,25 @@ internal static class Program
             "F-M835: die fuenfte Quelle fuehrt ein lesbares Kontingent (CanQuota) — der Lauf fragt sie vor dem Aufruf");
 
         var clientTyp = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceClient);
-        var stundenZugabe = b.GetMethod("HourRecoveryOffset", new[] { typeof(double) })!;
-        TimeSpan H(double w) => (TimeSpan)stundenZugabe.Invoke(null, new object[] { w })!;
-        Check(H(0.0) == TimeSpan.FromMinutes(2) && H(0.999999) >= TimeSpan.FromMinutes(4) && H(0.999999) < TimeSpan.FromMinutes(5),
-            "F-M835: das Feuer nach einem erschoepften STUNDEN-Budget traegt 2 bis 5 Minuten Zugabe",
-            H(0.0).TotalMinutes + " .. " + H(0.999999).TotalMinutes);
+
+        // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
+        // recovery fire." — für das Stunden-Budget gibt es keine Zugabe mehr, und ein Feuer stellt nur
+        // das TAGES-Budget: Frist plus 30 bis 300 Minuten, spätestens das spätere bleibt stehen.
+        Check(b.GetMethod("HourRecoveryOffset", new[] { typeof(double) }) is null,
+            "F-M835: ein erschoepftes STUNDEN-Budget stellt kein Feuer mehr — die Zugabe ist ersatzlos weg");
+        var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
+        TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
+        Check(T(0.0) == TimeSpan.FromMinutes(30) && T(0.999999) >= TimeSpan.FromMinutes(299) && T(0.999999) <= TimeSpan.FromMinutes(300),
+            "F-M835: das Feuer nach einem erschoepften TAGES-Budget traegt 30 bis 300 Minuten Zugabe",
+            T(0.0).TotalMinutes + " .. " + T(0.999999).TotalMinutes);
+
+        var feuerMethode = b.GetMethod("DayFireAt")!;
+        var uhrFester = TimeProvider.System;
+        var feuer = (DateTime)feuerMethode.Invoke(null, new object[] { uhrFester, 0.0 })!;
+        var mitternacht = uhrFester.GetUtcNow().UtcDateTime.Date.AddDays(1);
+        Check(feuer.Date == mitternacht && feuer >= mitternacht.AddMinutes(30) && feuer <= mitternacht.AddMinutes(300),
+            "F-M835: das Tages-Feuer steht auf der naechsten UTC-Mitternacht plus 30..300 min",
+            feuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
 
         bool hatTopf = clientTyp.GetNestedType("SubsourceQuota") is not null
                        && clientTyp.GetMethod("CountersAsync") is not null;

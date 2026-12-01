@@ -162,21 +162,17 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
         {
-            // F-M835: Stunden-Budget leer — die Quelle pausiert für diesen Lauf, das Feuer steht auf der
-            // Frist der Antwort: Stunden-Reset plus 2 bis 5 Minuten gewürfelte Zugabe.
-            // F-M840 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
-            // für subsource"): die Antwort nennt NUR x-ratelimit-reset, und das ist die Frist des
-            // MINUTENfensters. Für das Stunden-Budget gibt die Quelle keinen Termin heraus, also wird
-            // eine volle Stunde gerechnet und die Zugabe 2 bis 5 Minuten daraufgelegt.
-            DateTimeOffset feuer = DateTimeOffset.UtcNow.AddHours(1)
-                                   + SubsourceBackoff.HourRecoveryOffset(SubsourceBackoff.Dice());
+            // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run,
+            // no recovery fire." Das Stunden-Budget leer heißt also: die Quelle fällt für diesen Lauf aus
+            // der Kette und es wird KEIN Feuer gestellt — der nächste Anker holt sie wieder. Deshalb
+            // trägt die Auskunft hier keine Frist (F-M840: die Quelle nennt für die Stunde keinen Termin).
             return new SourceQuotaAnswer(
                 SourceQuotaState.Paused,
                 Limit: topf.HourLimit ?? 0,
                 Remaining: 0,
-                ResetAtUtc: feuer,
+                ResetAtUtc: null,
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " left) — fire after the hour window plus 2..5 min")
+                        + " left) — out for this run, no fire")
             {
                 KeepsQuota = true,
                 Plan = "Free",
@@ -190,8 +186,11 @@ public sealed class SubsourceStatus : ISourceStatus
                 SourceQuotaState.Spent,
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: 0,
-                // F-M840: auch hier keine Frist — die Quelle nennt keinen Tages-Termin.
-                ResetAtUtc: null,
+                // Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus 300
+                // min or later if already one scheduled." Die Quelle nennt keinen Tages-Termin (F-M840),
+                // also rechnet DayFireAt die nächste UTC-Mitternacht plus 30..300 min; ist schon ein
+                // späteres Feuer gestellt, bleibt das spätere stehen (LaterFire in der Sammelstelle).
+                ResetAtUtc: new DateTimeOffset(SubsourceBackoff.DayFireAt(_context.Clock, SubsourceBackoff.Dice()), TimeSpan.Zero),
                 Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")

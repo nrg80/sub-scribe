@@ -2116,6 +2116,17 @@ public sealed class DownloadPipeline : IDisposable
                 {
                     MerkeQuelleTot(key);
                     summary.QuotaStopped++;
+
+                    // F-M835 (Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min
+                    // plus 300 min or later if already one scheduled"): nennt die Auskunft eine Frist, wird
+                    // sie zum Feuer. Das TAGES-Budget der fünften Quelle trägt sie (nächste UTC-Mitternacht
+                    // plus 30..300 min), das STUNDEN-Budget nicht mehr („no recovery fire"). Die Sammelstelle
+                    // behält das spätere der beiden Feuer — „or later if already one scheduled".
+                    if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
+                    {
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?
+                            .ScheduleRecoveryFireAt(upload: false, ablaufFrist.UtcDateTime);
+                    }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
                         Path.GetFileName(mediaPath), Api.Endpoints.Provenance.Name(quelle),

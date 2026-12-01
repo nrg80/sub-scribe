@@ -79,7 +79,7 @@
                                  das Feld traegt dasselbe Punktmuster wie eine Karte der Quellen. -->
                             <div class="subdl-secret-wrap">
                                 <input id="TmdbApiKey" name="TmdbApiKey" type="password" is="emby-input" autocomplete="new-password" />
-                                <button type="button" id="TmdbApiKeyEye" class="subdl-eye" title="Hold to show the stored value"></button>
+                                <button type="button" id="TmdbApiKeyEye" class="subdl-eye" title="Press to show the stored value"></button>
                             </div>
                             <!-- Betreiberanweisung 25.11.2026, woertlich: "Gui Beschreibung tmdb api ist noch zuviel: Free API key
                                  after registration at at themoviedb.org. mit moviedvorg als link" — eine Zeile,
@@ -945,8 +945,8 @@
         .subdl-source-tab.active { background: #00a4dc; color: #fff; }
         .subdl-source-tab-lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 6px; vertical-align: middle; background: #107c10; }
         .subdl-source-tab-lamp.off { background: transparent; box-shadow: inset 0 0 0 1px #767676; }
-            /* F-M748: die Zeile eines Geheimfelds traegt rechts ein Auge — es zeigt den abgelegten Wert,
-               solange gedrueckt wird, und gibt ihn beim Loslassen wieder her. */
+            /* F-M748/F-M868: die Zeile eines Geheimfelds traegt rechts ein Auge — ein Druck zeigt den
+               abgelegten Wert, der naechste Druck gibt ihn wieder her. */
             /* F-M748: die Huelle richtet das Feld aus (flex), sonst zaehlt die Zeilenhoehe des Textes mit
                und das Auge sitzt beim TMDb-Feld 10 px zu hoch (Betreiberbefund 25.11.2026). */
             .subdl-secret-wrap { position: relative; display: flex; align-items: center; }
@@ -959,6 +959,9 @@
             }
             .subdl-eye:hover { color: #f0f0f0; background: rgba(255, 255, 255, 0.09); }
             .subdl-eye.shown { color: #f0f0f0; }
+            /* F-M868: solange der Wert unterwegs ist, dimmt das Auge — sonst sieht der erste Druck aus,
+               als sei nichts geschehen (er dauert eine Leitungslänge). */
+            .subdl-eye.laedt { opacity: 0.55; }
         .subdl-source-pane { display: none; }
         .subdl-source-pane.active { display: block; }
         /* F-M688: eine Karte je Quelle. Der Rahmen trennt die Quellen, weil je KARTE gespeichert
@@ -2280,10 +2283,11 @@ workers.forEach(function (w) {
             // DOM-Knoten, nie aus einer Zeichenkette: das Wort `helpLink` wird im Text gesucht und
             // durch einen Anker ersetzt, alles andere bleibt Text. Steht das Wort nicht im Text,
             // bleibt es beim reinen Text.
-            // F-M748: das Auge am Geheimfeld. Es sitzt rechts IM Feld, die Breite des Feldes bleibt
-            // dieselbe (das Feld bekommt nur rechts Luft). Gedrueckt zeigt es den Wert, losgelassen sind
-            // die Punkte wieder da. Wo der Wert nicht im Feld steht (ein abgelegtes Geheimnis), holt es
-            // ihn ueber einen eigenen Weg; wo er schon dasteht (TMDb-Schluessel), schaltet es nur um.
+            // F-M748/F-M868: das Auge am Geheimfeld. Es sitzt rechts IM Feld, die Breite des Feldes
+            // bleibt dieselbe (das Feld bekommt nur rechts Luft). Ein Druck zeigt den Wert, der naechste
+            // Druck nimmt ihn wieder heraus. Wo der Wert nicht im Feld steht (ein abgelegtes Geheimnis),
+            // holt es ihn ueber einen eigenen Weg und merkt ihn sich; wo er schon dasteht
+            // (TMDb-Schluessel), schaltet es nur um.
             function subdlAugeZeichnen(auge) {
                 var ns = 'http://www.w3.org/2000/svg';
                 var bild = document.createElementNS(ns, 'svg');
@@ -2306,39 +2310,54 @@ workers.forEach(function (w) {
             }
 
             function subdlAugeVerbinden(auge, input, holen) {
-                var gedrueckt = false;
-                auge.addEventListener('pointerdown', function (ev) {
-                    ev.preventDefault();
-                    gedrueckt = true;
+                // F-M868 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
+                // nicht", „Subsource auch nicht"): Das Auge holte den Wert ERST beim Druecken und verwarf
+                // die Antwort, wenn der Finger schon wieder weg war — gemessen im Protokoll der Instanz:
+                // fuenf Druecke in 766 ms, jeder holte neu, und nichts erschien, weil der Weg ueber die
+                // Leitung laenger dauert als ein Druck. Jetzt wird der Wert EINMAL geholt und gemerkt:
+                // der erste Druck holt und blendet ein, solange die Antwort unterwegs ist dimmt das Auge,
+                // und verdeckt wird mit dem NAECHSTEN Druck auf dasselbe Auge.
+                var gemerkt = null;
+                var offen = false;
+
+                function einblenden(wert) {
+                    input.value = wert;
+                    input.type = 'text';
+                    input.setAttribute('data-shown-secret', 'true');
                     auge.classList.add('shown');
-                    if (input.value !== '') { input.type = 'text'; return; }
-                    if (!holen) { return; }
-                    holen().then(function (res) {
-                        // Wer waehrend der Antwort schon losgelassen hat, bekommt nichts zu sehen.
-                        if (!gedrueckt || !res || !res.value) { return; }
-                        input.value = res.value;
-                        input.type = 'text';
-                        input.setAttribute('data-shown-secret', 'true');
-                    }).catch(function () { });
-                });
-                var zu = function () {
-                    gedrueckt = false;
-                    auge.classList.remove('shown');
+                    offen = true;
+                }
+
+                function verbergen() {
                     if (input.getAttribute('data-shown-secret') === 'true') {
                         input.value = '';
                         input.removeAttribute('data-shown-secret');
                     }
+
                     input.type = 'password';
-                };
-                auge.addEventListener('pointerup', zu);
-                auge.addEventListener('pointerleave', zu);
-                auge.addEventListener('pointercancel', zu);
-                auge.addEventListener('blur', zu);
+                    auge.classList.remove('shown');
+                    offen = false;
+                }
+
+                auge.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    if (offen) { verbergen(); return; }
+                    if (gemerkt !== null) { einblenden(gemerkt); return; }
+                    if (input.value !== '') { einblenden(input.value); return; }
+                    if (!holen) { return; }
+                    auge.classList.add('laedt');
+                    holen().then(function (res) {
+                        auge.classList.remove('laedt');
+                        if (!res || !res.value) { return; }
+                        gemerkt = res.value;
+                        einblenden(gemerkt);
+                    }).catch(function () { auge.classList.remove('laedt'); });
+                });
             }
 
-            // F-M748/F-M753: das Auge sitzt am TMDb-Schluessel wie an jedem Geheimfeld einer Karte. Es
-            // erscheint nur, wenn ein Schluessel abgelegt ist, und zeigt ihn fuer die Dauer des Drucks —
-            // danach nimmt es ihn wieder aus dem Feld, sodass dort das Punktmuster bleibt.
+            // F-M748/F-M753/F-M868: das Auge sitzt am TMDb-Schluessel wie an jedem Geheimfeld einer Karte.
+            // Es erscheint nur, wenn ein Schluessel abgelegt ist; ein Druck zeigt ihn, der naechste nimmt
+            // ihn wieder aus dem Feld, sodass dort das Punktmuster bleibt.
             function subdlTmdbAugeStand() {
                 var auge = document.getElementById('TmdbApiKeyEye');
                 if (!auge) { return; }
@@ -2660,7 +2679,7 @@ workers.forEach(function (w) {
                         auge.type = 'button';
                         auge.className = 'subdl-eye';
                         auge.setAttribute('data-source-eye', field.key);
-                        auge.title = 'Hold to show the stored value';
+                        auge.title = 'Press to show the stored value';
                         subdlAugeZeichnen(auge);
                         subdlAugeVerbinden(auge, input, function () {
                             var url = ApiClient.getUrl('Plugins/SubdlSync/Sources/' + encodeURIComponent(entry.key)

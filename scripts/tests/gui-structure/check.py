@@ -2543,17 +2543,22 @@ def main():
           and "(aus ? '\u2716 ' : '\u2714 ')" in page_src
           and "subdlSourceResult(key, aus ? 'fail' : 'ok'" in page_src,
           "Download off, rot mit Kreuz")
-    # F-M748 (Betreiberwunsch 25.11.2026: "Können wir noch so ein auge machen das das passwort den api key
-    # statt ... einblendet für die Dauer die man draufdrückt?"): der Wert kommt auf Druck, geht beim
-    # Loslassen wieder weg, und ein gezeigtes Geheimnis zaehlt nicht als Aenderung.
-    check("F-M748: the eye shows the stored secret while pressed and gives it back on release",
+    # F-M748/F-M868 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
+    # nicht", „Subsource auch nicht"): der Wert wird beim ersten Druck geholt und GEMERKT; solange die
+    # Antwort unterwegs ist dimmt das Auge, und verdeckt wird mit dem naechsten Druck. Das alte Halten
+    # verwarf die Antwort, wenn der Finger schon weg war — und liess den Wert ueber einen blur fallen.
+    check("F-M868: the eye fetches the stored secret once, keeps it, and hides it on the next press",
           "subdlAugeVerbinden(auge, input, function () {" in page_src
-          and "auge.addEventListener('pointerdown'" in page_src
-          and "auge.addEventListener('pointerup', zu);" in page_src
-          and "auge.addEventListener('blur', zu);" in page_src
-          and "if (!gedrueckt || !res || !res.value) { return; }" in page_src
+          and "auge.addEventListener('click', function (ev) {" in page_src
+          and "if (gemerkt !== null) { einblenden(gemerkt); return; }" in page_src
+          and "gemerkt = res.value;" in page_src
+          and "auge.classList.add('laedt');" in page_src
+          and ".subdl-eye.laedt { opacity: 0.55; }" in page_src
           and "input.value = '';" in page_src
           and "function subdlAugeZeichnen(auge) {" in page_src)
+    check("F-M868: the hold-only handlers are gone — no answer is dropped because a finger moved",
+          "pointerdown" not in page_src and "pointerup" not in page_src
+          and "pointercancel" not in page_src and "gedrueckt" not in page_src)
     check("F-M748: the eye sits inside the field, at the right edge, and the field keeps its width",
           ".subdl-secret-wrap { position: relative; display: flex; align-items: center; }" in page_src
           and ".subdl-secret-wrap input { padding-right: 34px; }" in page_src

@@ -46,8 +46,11 @@ public static class SubsourceBackoff
     /// <summary>Fenster des Tages, in Sekunden (Doku: 7.200 Anfragen je Tag).</summary>
     public const int DayWindowSeconds = 86_400;
 
-    /// <summary>Untere Zugabe im Minutenfenster (0,1 s).</summary>
-    public static readonly TimeSpan MinuteLow = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// Untere Zugabe im Minutenfenster (3 s). Betreiberansage 01.12.2026: „Minute quota exceeded: wait
+    /// until reset plus 3 plus 5 seconds".
+    /// </summary>
+    public static readonly TimeSpan MinuteLow = TimeSpan.FromSeconds(3);
 
     /// <summary>Obere Zugabe im Minutenfenster (0,25 s).</summary>
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
@@ -82,29 +85,41 @@ public static class SubsourceBackoff
             return Zugabe(MinuteLow, MinuteHigh, anteil);
         }
 
-        // F-M835 (Betreiberansage 30.11.2026): „Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter".
-        // Ein Stunden- oder Tagesfenster wird NICHT mehr ausgesessen — die Quelle geht für den Rest des
-        // Laufs in Pause. Die beiden Zugaben bleiben als Zahlen stehen, damit alte Messungen lesbar
-        // bleiben; benutzt wird nur noch die der Minute.
+        // Betreiberansage 01.12.2026: nur das Minutenfenster wird ausgesessen („wait until reset plus 3
+        // plus 5 seconds"). Ein Stunden- oder Tagesfenster wartet niemand ab — die Quelle geht für den
+        // Rest des Laufs aus der Kette; das Tages-Budget stellt sein Feuer aus DayRecoveryOffset.
         return TimeSpan.Zero;
     }
 
-    /// <summary>
-    /// F-M835 (Betreiberansage 30.11.2026: „bei Stundenlimit auch Recovery fire nur halt mit plus 2 min bis
-    /// plus 5 min jitter"): untere Zugabe des Feuers nach einem erschöpften STUNDEN-Budget.
-    /// </summary>
-    public static readonly TimeSpan HourRecoveryLow = TimeSpan.FromMinutes(2);
-
-    /// <summary>Obere Zugabe des Feuers nach einem erschöpften STUNDEN-Budget (5 min).</summary>
-    public static readonly TimeSpan HourRecoveryHigh = TimeSpan.FromMinutes(5);
+    // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
+    // recovery fire." Ein erschöpftes STUNDEN-Budget stellt kein Feuer — es gibt dafür bewusst keine
+    // Zahl in dieser Datei. Die Quelle fehlt für den Rest des Laufs und kommt mit dem nächsten Anker
+    // wieder.
 
     /// <summary>
-    /// Die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget — 2 bis 5 Minuten.
+    /// F-M835: die gewürfelte Zugabe für das Feuer nach einem erschöpften TAGES-Budget — 30 bis 300
+    /// Minuten (Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus
+    /// 300 min or later if already one scheduled").
     /// </summary>
     /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
     /// <returns>Die Zugabe.</returns>
-    public static TimeSpan HourRecoveryOffset(double dice)
-        => Zugabe(HourRecoveryLow, HourRecoveryHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+    public static TimeSpan DayRecoveryOffset(double dice)
+        => Zugabe(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+
+    /// <summary>
+    /// F-M835: der Termin des Feuers nach einem erschöpften TAGES-Budget. Die Quelle nennt für den Tag
+    /// keine Frist (nur <c>x-ratelimit-reset</c> des Minutenfensters), also gilt die nächste
+    /// UTC-Mitternacht plus die gewürfelte Zugabe von 30 bis 300 Minuten.
+    /// </summary>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Der Zeitpunkt in UTC.</returns>
+    public static DateTime DayFireAt(TimeProvider clock, double dice)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
+        return jetzt.Date.AddDays(1) + DayRecoveryOffset(dice);
+    }
 
     /// <summary>
     /// F-M835: Wird dieses Fenster ausgesessen? Nur das Minutenfenster. Ein Stunden- oder Tagesfenster
