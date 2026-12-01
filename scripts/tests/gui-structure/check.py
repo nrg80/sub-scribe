@@ -1954,10 +1954,13 @@ def main():
           ".subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }" in html
           and ".subdl-tab > h3:first-of-type { margin-top: 0.5em; }" in html)
 
-    check("F-M854: the light rows carry no margin of their own (same rhythm as workers and directories)",
-          "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
-          and "0.35em 0" not in html.split("#ScribeStatusBox .subdl-status-row")[1][:200],
-          "eigener Rand an den Ampel-Zeilen")
+    # Gemessen am 01.12.2026 im Browser (390px): Ampel 0px, Verzeichnisse 4px, Worker 0px — die drei Bloecke
+    # atmeten NICHT gleich. F-M854 zieht alle drei auf 4px (Worker ueber row-gap, sie sind display:contents).
+    check("F-M854: lights, directories and worker rows share one rhythm (4px)",
+          "#ScribeStatusBox { row-gap: 4px; }" in html
+          and "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
+          and html.count("row-gap: 4px;") >= 2
+          and "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" not in html)
     # F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
     # Haarlinien aus F-M843 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
     check("F-M851: the separators at the lights are gone",

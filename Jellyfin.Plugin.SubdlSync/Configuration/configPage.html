@@ -736,6 +736,10 @@
             weg. Die Worker-Liste ist ein Raster ohne row-gap, die Verzeichnis-Zeilen tragen keinen Rand —
             beide sitzen auf der Zeilenhoehe. Die Ampeln tun das jetzt auch, statt als einziger Block
             weiter zu atmen. */
+         /* F-M854: der Abstand sitzt am Kasten, nicht an der Zeile. Im Flex-Kasten fallen zwei Raender
+            NICHT zusammen (4+4 = 8px), im Block-Layout der Verzeichnis-Zeilen dagegen schon (4px) — gemessen
+            am 01.12.2026 im Browser bei 390px. row-gap ergibt in beiden Faellen 4px. */
+         #ScribeStatusBox { row-gap: 4px; }
          #ScribeStatusBox .subdl-status-row { margin: 0; }
          /* F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
             Haarlinien je Quelle aus F-M843 sind wieder weg. Die Ampel-Zeilen tragen jetzt ihre eigene
@@ -831,6 +835,11 @@
                the worker name and the result with no breathing room. Paired with the padding
                below; the column floor is re-measured after any change here. */
             column-gap: 1.1em;
+            /* F-M854: gemessen am 01.12.2026 im Browser (390px): Ampel-Zeilen 0px, Verzeichnis-Zeilen 4px,
+               Worker-Zeilen 0px — die drei Bloecke atmeten also NICHT gleich. Jetzt tragen alle drei 4px:
+               die Ampel- und Verzeichnis-Zeilen als Rand, die Worker-Zeilen als row-gap (sie sind
+               display:contents, ein Rand wuerde dort nicht wirken). */
+            row-gap: 4px;
             /* Safety net: the trailing column is max-content (the result cell), so on a very
                narrow screen the row cannot shrink below its text and would run off the right
                edge, silently cutting off the result. Scrolling keeps it reachable.
