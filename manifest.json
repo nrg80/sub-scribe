@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.21",
-        "changelog": "v12.4.0.21: jede pack-faehige Quelle legt ihre Behaelter in die gemeinsame Ablage (Regel an der Faehigkeit),\n       und Treffer wie Ablage stehen im normalen Log.",
+        "version": "12.4.0.23",
+        "changelog": "v12.4.0.23: Status-Reiter mit drei Hauptueberschriften (Quota, Connections, Library directories), keine\n       Trenner an den Ampeln, einzeilige Ampeltexte mit Kurzmeldungen — Beschriftungen bleiben voll.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.21-dev/Jellyfin.Plugin.SubdlSync_12.4.0.21.zip",
-        "checksum": "b3f32a47a00f2e4ffa0fed82d1e32730",
-        "timestamp": "2026-12-01T04:20:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.23-dev/Jellyfin.Plugin.SubdlSync_12.4.0.23.zip",
+        "checksum": "f22576961241dccf5903dd6393b1184f",
+        "timestamp": "2026-12-01T05:00:33Z"
       }
     ]
   }
