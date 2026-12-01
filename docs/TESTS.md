@@ -1253,3 +1253,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T488:** Balken wirklich groß und keine Regel doppelt (F-M846), in `gui-structure`. **5 Prüfungen**: 14 px auf hellerer Bahn mit runder Kante, Zahl in tabular-nums ohne Transparenz, kein Selektor zweimal im Blatt, die Reset-Zeile ist eine Klasse, und die Zeile trägt ihre Luft.
 
 **T489:** Keine Suche ohne Abrufkontingent (F-M847), in `sources`. **4 Prüfungen**: die Kontingent-Frage steht vor der Suche der Zusatzquelle, gefragt wird das Abruf-Kontingent einmal je Lauf, eine erschöpfte Quelle fällt mit eigener Zeile aus der Kette, und es gibt keine quellenspezifische Ausnahme (die Sonderlocke liegt in der Auskunft der Quelle). und der Skip-Zweig greift für JEDEN Weg ohne Abruf (`NoRequest`, F-M848).
+
+**T490:** Die Ablage hängt an der Pack-Fähigkeit (F-M849), in `sources`. **5 Prüfungen**: jede Engine mit `CanOfferSeasonPacks = true` benutzt die gemeinsame Ablage (eigene oder über `OwnsArchiveFetch`), die Zahl der pack-fähigen Quellen ist gezählt, keine davon steht ohne Ablage da, und die Ablage meldet Treffer wie Ablage im normalen Log.

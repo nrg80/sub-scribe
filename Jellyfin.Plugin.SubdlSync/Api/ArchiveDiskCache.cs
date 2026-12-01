@@ -263,6 +263,11 @@ public sealed class ArchiveDiskCache
                 }
 
                 Hits++;
+                // F-M849 (Betreiberfrage 01.12.2026: „Die packs gecacht worden?"): ein Treffer ist ein
+                // Ereignis, das man im normalen Lauf sehen muss — vorher stand er nur auf `Detail`, und
+                // damit liess sich „wurde der Behälter abgelegt?" an einem Prod-Lauf nicht beantworten.
+                // Fehlschlaege bleiben auf `Detail`: sie sind der Normalfall, nicht die Ausnahme.
+                Pipeline.LogUtil.Normal(_logger, "[Sub Scribe-Cache] hit \"{Key}\" (F-M849)", key);
                 Log(
                     "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (F-M767)",
                     key, bytes.Length, (DateTime.UtcNow - info.LastWriteTimeUtc).TotalHours, Count(), SizeBytes());
@@ -286,6 +291,9 @@ public sealed class ArchiveDiskCache
     /// <param name="bytes">Archive body.</param>
     public void Put(string? key, byte[]? bytes)
     {
+        // F-M849: die Ablage ist ein Ereignis, kein Rauschen — eine Zeile je abgelegtem Behälter.
+        Pipeline.LogUtil.Normal(_logger, "[Sub Scribe-Cache] stored \"{Key}\" ({Bytes} B) (F-M849)",
+            key ?? "(no key)", bytes?.Length ?? 0);
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
         {
             Log("not stored \"{Key}\" — {Why} (F-M767)", key ?? "(no key)",

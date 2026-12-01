@@ -1778,6 +1778,33 @@ internal static class Program
               && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
             "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
 
+        Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (F-M849)");
+
+        // F-M849 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
+        // für die source da ist, diese auch gecacht werden"): die Regel haengt an der FAEHIGKEIT, nicht am
+        // Namen. Jede Engine, die Behaelter anbietet, muss die gemeinsame Ablage benutzen — die Hauptsuche
+        // ueber `OwnsArchiveFetch` (der Weg liegt in der Pipeline), jede andere in ihrer eigenen Engine.
+        var packQuellen = new List<string>();
+        foreach (var datei in Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories))
+        {
+            string quelle = File.ReadAllText(datei);
+            if (!quelle.Contains("CanOfferSeasonPacks = true", StringComparison.Ordinal)) continue;
+            string name = Path.GetFileNameWithoutExtension(datei);
+            bool eigeneAblage = quelle.Contains("ArchiveCache", StringComparison.Ordinal);
+            bool hauptweg = quelle.Contains("OwnsArchiveFetch = true", StringComparison.Ordinal);
+            packQuellen.Add((eigeneAblage || hauptweg) ? name : name + " (OHNE)");
+            Check(eigeneAblage || hauptweg,
+                "F-M849: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
+                "weder eigene Ablage noch Hauptweg");
+        }
+        Check(packQuellen.Count >= 3, "F-M849: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
+        Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
+            "F-M849: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
+        string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
+        Check(ablageQuelle.Contains("Pipeline.LogUtil.Normal", StringComparison.Ordinal)
+              && ablageQuelle.Contains("(F-M849)", StringComparison.Ordinal),
+            "F-M849: die Ablage meldet Treffer und Ablage im normalen Log (sonst ist sie nicht nachweisbar)");
+
         Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
 
         int vorSuche = abruf844.IndexOf("F-M847", StringComparison.Ordinal);

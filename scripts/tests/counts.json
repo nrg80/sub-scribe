@@ -1494,6 +1494,12 @@
       "checks": 4,
       "requirement": "F-M847",
       "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
+    },
+    "T490": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M849",
+      "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
     }
   }
 }
