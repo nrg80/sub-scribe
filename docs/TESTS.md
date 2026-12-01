@@ -1271,3 +1271,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T497:** Tausch der beiden Blöcke, gemeinsame Reiterkanten und zentrierte Essential-Beschriftung (F-M856), in `gui-structure`. **2 Prüfungen**: `Endpoint configuration` steht mit Karten vor `Endpoint order`, und die Reiterleiste ist ein Raster mit vier Spalten, in dem Essential alle vier spannt und zentriert ist.
 
 **T498:** Fettschrift auf fünf Regeln reduziert (F-M857), in `gui-structure`. **3 Prüfungen**: genau fünf Regeln mit `font-weight` (Ergebnis, Summe, Kartenname, Pflicht, Prioritäts-Zähler), Beschriftungen/Ergebnisfarben/Fließtext ohne Fett, und kein Deklarationsblock ohne Selektor im eingebetteten CSS.
+
+**T499:** Laufknöpfe als Kopfzeile, Balken-Rahmen je Quelle und kleine TMDb-Schreibweise (F-M858, F-M859), in `gui-structure`. **4 Prüfungen**: die drei Knöpfe stehen in einer Kopfzeile außerhalb der Reiter, keiner liegt mehr in einem Reiter, die TMDb-Überschrift schreibt `configuration` klein, und jeder Quellenblock der Balken trägt einen Rahmen.

@@ -35,16 +35,19 @@
                         <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="expert">Expert</button>
                 </div>
 
+                <!-- F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die
+                     reiter als header auf jeder Seite"): die drei Laufknoepfe stehen nicht mehr im
+                     Essential-Reiter, sondern als Kopfzeile unter der Reiterleiste — sie gelten auf jeder
+                     Seite, also sind sie auf jeder Seite da. Ausserhalb der Reiter, damit kein Wechsel sie
+                     versteckt. -->
+                <div id="SubdlRunHeader" class="subdl-run-header">
+                    <button is="emby-button" type="button" class="raised button-submit" id="RunDownloadNow">▶ Run download now</button>
+                    <button is="emby-button" type="button" class="raised button-submit" id="RunUploadNow">▶ Run upload now</button>
+                    <button is="emby-button" type="button" class="raised" id="StopAllNow" style="background-color:#a4262c;border-color:#a4262c;color:#fff;">■ Stop all uploads &amp; downloads</button>
+                </div>
+
                 <form id="SubdlSyncConfigForm">
-                    <div class="subdl-tab" data-tab-content="essential">
-                        <div style="display:flex; flex-direction:column; gap:0.4em; align-items:flex-start; margin-bottom:1.2em;">
-                            <div style="display:flex; gap:0.5em;">
-                                <button is="emby-button" type="button" class="raised button-submit" id="RunDownloadNow">▶ Run download now</button>
-                                <button is="emby-button" type="button" class="raised button-submit" id="RunUploadNow">▶ Run upload now</button>
-                                <button is="emby-button" type="button" class="raised" id="StopAllNow" style="background-color:#a4262c;border-color:#a4262c;color:#fff;">■ Stop all uploads &amp; downloads</button>
-                            </div>
-                        </div>
-                        <!-- F-M222: every required field is marked ONCE and states where to get the value. -->
+                    <div class="subdl-tab" data-tab-content="essential">                        <!-- F-M222: every required field is marked ONCE and states where to get the value. -->
                         <h3>Libraries (opt-in, <span class="subdl-required">Required</span>)</h3>
                         <div id="LibraryList" class="checkboxList"></div>
                         <!-- F-M230: field descriptions state function plus default value, nothing else. -->
@@ -62,7 +65,7 @@
                         <!-- F-M853 (Betreiberanweisung 01.12.2026: "Hauptueberschrift TMDb (Required) zu TMDb
                              Configuration (required) umbennenen"): die Ueberschrift nennt das, was darunter
                              steht — die Konfiguration. -->
-                        <h3>TMDb Configuration (<span class="subdl-required">required</span>)</h3>
+                        <h3>TMDb configuration (<span class="subdl-required">required</span>)</h3>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">TMDb API key (v3)</label>
                             <!-- F-M748: das Auge sitzt rechts IM Feld; die Breite des Feldes bleibt, wie sie
@@ -880,6 +883,15 @@
         .subdl-bar-fill { background: #00a4dc; height: 100%; border-radius: 7px; transition: width 0.25s ease; }
         .subdl-bar-fill.warn { background: #ffc107; }
         .subdl-bar-fill.danger { background: #a4262c; }
+        /* F-M858: die Laufknoepfe bilden eine Kopfzeile ueber allen Reitern. */
+        .subdl-run-header { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 0 0 1.1em 0; }
+        /* F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
+           rahmen"): jeder Quellenblock steht in einem eigenen Rahmen — die Balken einer Quelle gehoeren
+           zusammen, und der Rahmen sagt das ohne eine weitere Ueberschrift. */
+        .subdl-quota-source { border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
+                              padding: 0.65em 0.8em 0.75em 0.8em; margin-top: 0.7em; }
+        .subdl-quota-source:first-child { margin-top: 0.2em; }
+        .subdl-quota-source-name { font-size: 0.95em; opacity: 0.95; }
         .subdl-quota-row { margin: 0.95em 0; }
         .subdl-quota-row:first-child { margin-top: 0.2em; }
         .subdl-quota-row:last-child { margin-bottom: 0.2em; }
@@ -1766,8 +1778,10 @@ workers.forEach(function (w) {
                                 for (var z = 0; z < zeilen.length; z++) {
                                     if (zeilen[z].plan) { tarif = zeilen[z].plan; break; }
                                 }
-                                lines.push('<div style="' + (k ? 'margin-top:0.6em;' : '') + '">'
-                                    + name + (tarif ? ' — plan: ' + tarif : '') + '</div>');
+                                // F-M859: der Block einer Quelle bekommt einen Rahmen; die Zeilen sammeln
+                                // sich erst hier, damit der Rahmen sie umschliesst.
+                                var quellenBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">'
+                                    + name + (tarif ? ' — plan: ' + tarif : '') + '</div>'];
                                 for (var z2 = 0; z2 < zeilen.length; z2++) {
                                     var zeile = zeilen[z2];
                                     // F-M839: das Etikett kommt aus der Antwort. „downloads"/„requests"
@@ -1777,15 +1791,20 @@ workers.forEach(function (w) {
                                         : (zeile.direction === 'requests' ? (name + ' requests')
                                         : (name + ' ' + (zeile.direction || 'requests')));
                                     var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
-                                    lines.push(renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason));
+                                    quellenBlock.push(renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason));
                                 }
+                                quellenBlock.push('</div>');
+                                lines.push(quellenBlock.join(''));
                             }
                         } else {
-                            lines.push('<div style="">Plan: ' + (res.plan || 'Free') + '</div>');
-                            lines.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
+                            var altBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">SubDL.com — plan: '
+                                + (res.plan || 'Free') + '</div>'];
+                            altBlock.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
                             if (res.downloads) {
-                                lines.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                                altBlock.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
                             }
+                            altBlock.push('</div>');
+                            lines.push(altBlock.join(''));
                         }
                         box.innerHTML = lines.join('');
                         // The footer stamp is NOT written here any more (30.09.2026): this loader runs

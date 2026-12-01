@@ -1548,6 +1548,12 @@
       "checks": 3,
       "requirement": "F-M857",
       "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
+    },
+    "T499": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M858, F-M859",
+      "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
     }
   }
 }

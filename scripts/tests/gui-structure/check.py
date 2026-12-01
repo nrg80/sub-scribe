@@ -289,8 +289,9 @@ def main():
     check("F-M853/F-M856: 'Endpoint configuration (Recommended)' heads the source tabs, before Endpoint order",
           h3_ec != -1 and h3_ec < ess853.find('id="SourceTabs"')
           and h3_ec < ess853.find('<h3>Endpoint order</h3>'))
-    check("F-M853: the TMDb heading reads 'TMDb Configuration (required)'",
-          "<h3>TMDb Configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
+    # F-M858 (Betreiberanweisung 01.12.2026: "Tmdb configuration<< configuration klein in der Überschrift")
+    check("F-M853/F-M858: the TMDb heading reads 'TMDb configuration (required)'",
+          "<h3>TMDb configuration (<span class=\"subdl-required\">required</span>)</h3>" in ess853)
 
     # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
     # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
@@ -1951,6 +1952,26 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die reiter als
+    # header auf jeder Seite"): die drei Laufknoepfe stehen als Kopfzeile ausserhalb der Reiter.
+    kopf_i = html.find('id="SubdlRunHeader"')
+    erster_reiter_i = html.find('<div class="subdl-tab" data-tab-content=')
+    check("F-M858: the three run buttons sit in a header outside the tabs",
+          kopf_i != -1 and erster_reiter_i != -1 and kopf_i < erster_reiter_i
+          and 'id="RunDownloadNow"' in html[kopf_i:kopf_i + 1200]
+          and 'id="RunUploadNow"' in html[kopf_i:kopf_i + 1200]
+          and 'id="StopAllNow"' in html[kopf_i:kopf_i + 1200])
+    check("F-M858: no run button is left inside a tab",
+          html[erster_reiter_i:].count('id="RunDownloadNow"') == 0
+          and html[erster_reiter_i:].count('id="StopAllNow"') == 0)
+
+    # F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
+    # rahmen"): jeder Quellenblock der Balken steht in einem eigenen Rahmen.
+    check("F-M859: every source block of the bars carries a frame",
+          ".subdl-quota-source { border: 1px solid" in html
+          and 'class="subdl-quota-source"' in html
+          and html.count('subdl-quota-source-name') >= 2)
+
     # F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten und
     # eine Reduzierung vorschlagen" — Vorschlag umgesetzt): Fettschrift bleibt an vier Rollen plus dem kleinen
     # Prioritaets-Zaehler; Beschriftungen, Ergebnis-Farben und der Fliesstext tragen kein Fett mehr.
@@ -2068,7 +2089,7 @@ def main():
     # Refetch-Intervall; "Endpoint order" steht darin hinter den Karten.
     _sb_start = page_src_f497.index('<h3>Endpoint configuration (')
     subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
-    tmdb_block = _section('<h3>TMDb Configuration (')
+    tmdb_block = _section('<h3>TMDb configuration (')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
     # F-M688: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
     # (apiKey) erklaert die Engine in ihrem eigenen Schema, nicht mehr die Seite.
@@ -2223,7 +2244,7 @@ def main():
     # Nur die beiden Blöcke sind getauscht; geladen und gespeichert wird über die Feld-IDs
     # (querySelector('#…')), die von ihrer Position nichts wissen — der Tausch darf dort nichts ändern.
     check("F-M497: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
-          page_src_f497.index('<h3>TMDb Configuration (') < page_src_f497.index('<h3>Endpoint order</h3>')
+          page_src_f497.index('<h3>TMDb configuration (') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
           and ".value = config.TmdbApiKey" not in page_src_f497
