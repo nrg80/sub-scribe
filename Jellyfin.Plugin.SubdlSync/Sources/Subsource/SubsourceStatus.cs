@@ -191,6 +191,27 @@ public sealed class SubsourceStatus : ISourceStatus
             };
         }
 
+        if (!forDownload && topf.HourRemaining is not 0)
+        {
+            // F-M875: die STUNDEN-Zeile urteilte bisher mit dem Tag. Ist nur der Tag leer, hat die
+            // Stunde nichts verbrochen — sie zeigt ihre eigenen 1.800/1.800, ihr Zustand ist „Available"
+            // und sie trägt KEIN Feuer (F-M835: das Stundenfenster stellt keines). Vorher stand dort
+            // „Spent" samt einem aus der Mitternacht gewürfelten Termin — der Zähler auf null und ein
+            // Feuer um vier Uhr, obwohl die Stunde voll war.
+            return new SourceQuotaAnswer(
+                SourceQuotaState.Available,
+                Limit: topf.HourLimit ?? 0,
+                Remaining: topf.HourRemaining ?? 0,
+                ResetAtUtc: null,
+                Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                        + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?") + " left")
+            {
+                KeepsQuota = true,
+                Plan = "Free",
+                Window = "hour",
+            };
+        }
+
         if (topf.HourRemaining is 0 || topf.DayRemaining is 0)
         {
             return new SourceQuotaAnswer(
@@ -199,11 +220,16 @@ public sealed class SubsourceStatus : ISourceStatus
                 // Stundenzeile ihren echten Rest (F-M839: Rest und Grenze aus demselben Topf).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus 300
-                // min or later if already one scheduled." Die Quelle nennt keinen Tages-Termin (F-M840),
-                // also rechnet DayFireAt die nächste UTC-Mitternacht plus 30..300 min; ist schon ein
-                // späteres Feuer gestellt, bleibt das spätere stehen (LaterFire in der Sammelstelle).
-                ResetAtUtc: new DateTimeOffset(SubsourceBackoff.DayFireAt(_context.Clock, SubsourceBackoff.Dice()), TimeSpan.Zero),
+                // F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually"): subsource
+                // NENNT seinen Tages-Termin — er steht in `x-ratelimit-reset`. Gemessen 01.12.2026
+                // 18:39 UTC bei Tag 0/7200: „2026-12-02T06:23:48Z", über 75 s unverändert, also das
+                // TAGES-Fenster und nicht die Minute. Die Annahme aus F-M840 („die Quelle nennt keinen
+                // Tages-Termin") war falsch. Reihenfolge wie bei os (F-M817): Selbstauskunft der Quelle,
+                // dann UTC-Mitternacht als Notanker; die Zugabe von 30..300 min kommt nach der
+                // Betreiberregel (F-M874) obendrauf und wird einmal je Installation gewürfelt (F-M875).
+                ResetAtUtc: new DateTimeOffset(
+                    topf.ResetUtc ?? _context.Clock.GetUtcNow().UtcDateTime.Date.AddDays(1),
+                    TimeSpan.Zero) + SubsourceBackoff.DayRecoveryOffsetOnce(),
                 Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
