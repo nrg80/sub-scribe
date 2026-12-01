@@ -1291,3 +1291,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T507:** Die Kontingent-Balken stehen in der Anzeigereihenfolge (F-M867), in `endpoints`. **3 Prüfungen**: mit gespeicherter Liste und ohne stehen `subsource`, `subdl`, `os` voran, und der Kontingent-Endpunkt ordnet seine Zeilen nach dieser Reihenfolge statt nach der Selbstauskunft.
 
 **T508:** Die Zeile von Auto-Sync gehört dem Aufruf, und ein Stopp ist kein „deferred" (F-M340, F-M870), in `gui-structure`. **7 Prüfungen**: die Zeile wird im Aufruf der Messung geöffnet und wieder geschlossen (auch bei Abbruch), der Laufrand öffnet sie nicht mehr, das Urteil der Runde steht weiter im Abschluss, der Stopp schlägt ein erschöpftes Kontingent, und erkannt wird er am Marker.
+
+**T509:** Drei Fälle, drei Reaktionen (F-M871), in `sources`. **6 Prüfungen**: ein Server-Fehler kostet einen von drei Streichen und erst der dritte nimmt die Quelle aus dem Lauf, stumme Quellen fallen weiterhin sofort, mst merkt seine letzte Antwort, und die Statuszeile trägt sie neben der Erreichbarkeit.

@@ -33,6 +33,17 @@ public sealed class MsubEngine : ISourceEngine
     /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
     public const string SourceKey = "moviesubtitles";
 
+    /// <summary>
+    /// F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error, not
+    /// available. Dementsprechend den Status anpassen"): was diese Quelle zuletzt geantwortet hat, in einem
+    /// Satz fuer die Statuszeile. Drei Faelle, drei Bedeutungen: „films only" (die Quelle wurde gar nicht
+    /// gefragt — Serien fuehrt sie nicht), ein Fehler der Seite („HTTP 500"), und sonst nichts — „nichts
+    /// gefunden" ist eine Antwort und braucht keinen Vermerk.
+    /// </summary>
+    public static string? LetzteAntwort => _letzteAntwort;
+
+    private static volatile string? _letzteAntwort;
+
     /// <summary>Der Griff trägt seine Herkunft: <c>m:</c> + Filmnummer + <c>:</c> + Eintrags-Kennung.</summary>
     private const string HandlePrefix = "m:";
 
@@ -187,11 +198,13 @@ public sealed class MsubEngine : ISourceEngine
         if (!Settings.IsConfigured)
         {
             // F-M683: die eigene Datei gilt nicht — diese Quelle ist nicht eingerichtet.
+            _letzteAntwort = "not configured";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(Settings.Problem));
         }
 
         if (request.IsSeries)
         {
+            _letzteAntwort = "films only";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "moviesubtitles.org holds films only"));
         }
@@ -236,6 +249,9 @@ public sealed class MsubEngine : ISourceEngine
             }
             catch (Exception ex)
             {
+                // F-M871: ein Fehler der Seite ist eine Antwort — die Zeile nennt ihn, und im Lauf kostet er
+                // einen Streich, nicht den ganzen Lauf.
+                _letzteAntwort = Kurz(ex.Message);
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
@@ -255,6 +271,8 @@ public sealed class MsubEngine : ISourceEngine
             }
         }
 
+        _letzteAntwort = null;   // F-M871: „nichts gefunden" ist eine Antwort, kein Zustand
+
         if (kandidaten.Count == 0 && request.MediaNumber is null)
         {
             // Ohne Nummer und ohne Treffer: die Quelle kennt den Film nicht. Der Grund ist eine Aussage
@@ -264,6 +282,26 @@ public sealed class MsubEngine : ISourceEngine
         }
 
         return new SourceSearchAnswer(kandidaten);
+    }
+
+    /// <summary>
+    /// F-M871: eine Meldung der Seite auf Zeilenlänge bringen — die Statuszeile ist kein Fehlerbericht.
+    /// </summary>
+    /// <param name="text">Was die Quelle oder der Client gesagt hat.</param>
+    /// <returns>Der erste Satz, höchstens 48 Zeichen.</returns>
+    private static string Kurz(string? text)
+    {
+        string satz = (text ?? string.Empty).Split('\n')[0].Trim();
+        foreach (char ende in new[] { '.', ';' })
+        {
+            int stelle = satz.IndexOf(ende, StringComparison.Ordinal);
+            if (stelle > 0)
+            {
+                satz = satz[..stelle];
+            }
+        }
+
+        return satz.Length <= 48 ? satz : satz[..48].TrimEnd() + "…";
     }
 
     /// <inheritdoc />

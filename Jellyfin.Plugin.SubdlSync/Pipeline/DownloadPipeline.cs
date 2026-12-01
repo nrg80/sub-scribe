@@ -389,6 +389,20 @@ public sealed class DownloadPipeline : IDisposable
     private bool _letzteFrageOhneAntwort;
 
     /// <summary>
+    /// F-M871: wie viele Fehlschlaege einer Quelle eine Runde aushält, bevor sie aus dem Lauf fällt. Drei,
+    /// weil ein einzelner Ausrutscher (5xx, Zeitüberschreitung) nichts über die Quelle sagt, drei gleiche
+    /// Fehler hintereinander aber schon.
+    /// </summary>
+    private const int FehlschlaegeBisAusfall = 3;
+
+    /// <summary>
+    /// F-M871: die Fehlschlaege JE QUELLE in dieser Runde. Der Zaehler lebt nur so lange wie der Lauf —
+    /// die Kette wird je Lauf neu gebaut (<c>PluginServiceRegistrator</c>), die Striche von gestern zaehlen
+    /// also nicht mit.
+    /// </summary>
+    private readonly Dictionary<string, int> _fehlschlaege = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// F-M592 (Operator-Anweisung 17.11.2026: „Jo"): merkt eine Quelle als in diesem Lauf ausgefallen
     /// und prueft, ob ueberhaupt noch eine uebrig ist. Eine tote Quelle wird fuer den REST des Laufs
     /// nicht mehr gefragt — sonst kostet jede weitere Spur erneut den vollen Client-Timeout (90 s),
@@ -5359,22 +5373,47 @@ public sealed class DownloadPipeline : IDisposable
         // F-M686: „nicht durchgekommen" bleibt „nicht durchgekommen". Ein Fehler, der die ganze Quelle
         // betrifft (Bremse, Zugang, Netz), endet wie bisher in der Antwort „keine Suchantwort"; ein
         // Ergebnis ohne Treffer ist eine leere Liste.
+        // F-M829 (Betreiber-Korrektur 30.11.2026: „Ist doch kein technisches Versagen."): eine Quelle, die
+        // NICHT geantwortet hat (Bremse, abgelehnter Schluessel, Netz), ist fuer diesen Lauf keine suchbare
+        // Quelle mehr — und ihre Nicht-Antwort ist kein Treffer von null.
         if (answer.Fault is { } grund
-            && grund.Kind is Sources.SourceFault.RateLimited
-                or Sources.SourceFault.AuthFailed
-                or Sources.SourceFault.Transient)
+            && grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search did not come through ({Reason}) — {File}",
                 Api.Endpoints.Provenance.Name(quelle), grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
 
-            // F-M829 (Betreiber-Korrektur 30.11.2026: „Ist doch kein technisches Versagen."): eine
-            // Quelle, die nicht geantwortet hat, ist für diesen Lauf keine suchbare Quelle mehr — und
-            // ihre Nicht-Antwort ist kein Treffer von null. Beides fehlte: die Quelle blieb in der
-            // Kette (jedes weitere Item zahlte den Timeout erneut) und das Item galt als „gefragt,
-            // nichts gefunden", was den 7-Tage-Stempel von F-M661 setzte.
             _letzteFrageOhneAntwort = true;
             MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));
+            return null;
+        }
+
+        // F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error, not
+        // available. Dementsprechend den Status anpassen"): ein SERVER-FEHLER ist keine stumme Quelle. Eine
+        // 5xx ist eine Antwort — die Seite steht, sie konnte nur dieses eine Mal nicht liefern. Bisher nahm
+        // sie dieselbe Regel wie die Stille und fiel fuer den ganzen Lauf aus; gemessen am 01.12.2026 warf ein
+        // einziger HTTP 500 von moviesubtitles.org die Quelle fuer die restlichen 1.493 Titel des Laufs weg.
+        // Jetzt kostet ein Fehler einen von drei Streichen; erst der dritte nimmt die Quelle aus dem Lauf.
+        if (answer.Fault is { Kind: Sources.SourceFault.Transient } voruebergehend)
+        {
+            string name = Api.Endpoints.Provenance.Name(quelle);
+            int striche = _fehlschlaege.TryGetValue(name, out int bisher) ? bisher + 1 : 1;
+            _fehlschlaege[name] = striche;
+            _letzteFrageOhneAntwort = true;
+
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe-D] {Source} search failed ({Reason}) — strike {Strike} of {Limit}, the source keeps its place — {File}",
+                name,
+                voruebergehend.Reason ?? voruebergehend.Kind.ToString(),
+                striche,
+                FehlschlaegeBisAusfall,
+                Path.GetFileName(request.Name));
+
+            if (striche >= FehlschlaegeBisAusfall)
+            {
+                MerkeQuelleTot(name);
+            }
+
             return null;
         }
 

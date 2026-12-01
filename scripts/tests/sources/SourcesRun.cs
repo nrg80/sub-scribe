@@ -2555,6 +2555,36 @@ internal static class Program
               && stundenBlock.Contains("no fire (F-M835)", StringComparison.Ordinal),
             "F-M835: der Stunden-Zweig nimmt die Quelle aus dem Lauf und stellt KEIN Feuer");
 
+        // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
+        // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
+        Check(pipeline835.Contains("private const int FehlschlaegeBisAusfall", StringComparison.Ordinal)
+              && pipeline835.Contains("FehlschlaegeBisAusfall = 3", StringComparison.Ordinal),
+            "F-M871: ein Server-Fehler kostet einen von drei Streichen, nicht den ganzen Lauf");
+
+        Check(pipeline835.Contains("grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal),
+            "F-M871: stumm (Bremse, abgelehnter Schluessel) wirft die Quelle weiterhin sofort aus dem Lauf");
+        int fehlerZweig = pipeline835.IndexOf("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal);
+        string fehlerBlock = fehlerZweig >= 0 ? pipeline835.Substring(fehlerZweig, 1400) : string.Empty;
+        Check(fehlerBlock.Length > 0
+              && fehlerBlock.Contains("_fehlschlaege[name] = striche", StringComparison.Ordinal)
+              && fehlerBlock.Contains("if (striche >= FehlschlaegeBisAusfall)", StringComparison.Ordinal),
+            "F-M871: erst der dritte Fehlschlag nimmt die Quelle aus dem Lauf");
+
+        string msub = File.ReadAllText(Path.Combine(plugin, "Sources", "Msub", "MsubEngine.cs"));
+        Check(msub.Contains("public static string? LetzteAntwort", StringComparison.Ordinal)
+              && msub.Contains("_letzteAntwort = \"films only\";", StringComparison.Ordinal)
+              && msub.Contains("_letzteAntwort = Kurz(ex.Message);", StringComparison.Ordinal),
+            "F-M871: mst merkt seine letzte Antwort (films only, Fehler, sonst nichts)");
+
+        string reach = File.ReadAllText(Path.Combine(plugin, "Sources", "ReachabilityStatus.cs"));
+        Check(reach.Contains("private string MitZusatz(string meldung)", StringComparison.Ordinal)
+              && reach.Contains("meldung + \" · \" + zusatz", StringComparison.Ordinal),
+            "F-M871: die Statuszeile nennt Erreichbarkeit und die letzte Antwort der Quelle");
+
+        string registry871 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceRegistry.cs"));
+        Check(registry871.Contains("zusatz: () => Msub.MsubEngine.LetzteAntwort", StringComparison.Ordinal),
+            "F-M871: mst reicht seinen Zusatz an die Statuszeile durch (die anderen Quellen haben keinen)");
+
         // -----------------------------------------------------------------------------------------
         // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
         // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der

@@ -29,6 +29,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     private readonly string _lightKey;
     private readonly string _label;
     private readonly string _url;
+    private readonly Func<string?>? _zusatz;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ReachabilityStatus"/> class.
@@ -38,7 +39,18 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// <param name="label">Die Beschriftung im Klartext.</param>
     /// <param name="baseUrl">Die Adresse, die angefragt wird.</param>
     /// <param name="context">Was das Plugin reicht (HttpClient, Logger).</param>
-    public ReachabilityStatus(string key, string lightKey, string label, string baseUrl, SourceEngineContext context)
+    /// <param name="zusatz">
+    /// F-M871: was die Quelle zuletzt zu ihrem eigenen Verhalten gesagt hat (etwa „films only", wenn eine
+    /// Serie gefragt wurde). Erreichbarkeit allein sagt nichts darueber, ob die Quelle ueberhaupt gefragt
+    /// werden konnte — die Zeile nennt beides.
+    /// </param>
+    public ReachabilityStatus(
+        string key,
+        string lightKey,
+        string label,
+        string baseUrl,
+        SourceEngineContext context,
+        Func<string?>? zusatz = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(lightKey);
@@ -51,6 +63,7 @@ public sealed class ReachabilityStatus : ISourceStatus
         _label = label;
         _url = baseUrl.TrimEnd('/') + "/";
         _context = context;
+        _zusatz = zusatz;
     }
 
     /// <inheritdoc />
@@ -58,6 +71,18 @@ public sealed class ReachabilityStatus : ISourceStatus
 
     /// <inheritdoc />
     public string Name => _label;
+
+    /// <summary>
+    /// F-M871: der Zustand der Adresse und der Zustand der letzten Frage stehen in EINER Zeile, getrennt
+    /// durch „ · ". Fehlt der Zusatz, bleibt die Zeile wie sie war.
+    /// </summary>
+    /// <param name="meldung">Was die Probe ergeben hat.</param>
+    /// <returns>Die Meldung, gegebenenfalls mit dem Zusatz der Quelle.</returns>
+    private string MitZusatz(string meldung)
+    {
+        string? zusatz = _zusatz?.Invoke();
+        return string.IsNullOrWhiteSpace(zusatz) ? meldung : meldung + " · " + zusatz;
+    }
 
     /// <inheritdoc />
     public Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
@@ -87,7 +112,7 @@ public sealed class ReachabilityStatus : ISourceStatus
                 Configured: true,
                 // F-M742: „reachable" heisst erreichbar — der Code gehoert nur dann dazu, wenn er
                 // etwas zu sagen hat.
-                Message: resp.IsSuccessStatusCode ? "reachable" : $"HTTP {code}");
+                Message: MitZusatz(resp.IsSuccessStatusCode ? "reachable" : $"HTTP {code}"));
         }
         catch (OperationCanceledException)
         {
@@ -96,7 +121,7 @@ public sealed class ReachabilityStatus : ISourceStatus
         catch (Exception ex)
         {
             _context.Logger.LogDebug("[Sub Scribe-Q] {Source} status: {Msg}", Key, ex.Message);
-            licht = new SourceStatusLight(_lightKey, _label, SourceHealth.Bad, Configured: true, Message: ex.Message);
+            licht = new SourceStatusLight(_lightKey, _label, SourceHealth.Bad, Configured: true, Message: MitZusatz(ex.Message));
         }
 
         uhr.Stop();

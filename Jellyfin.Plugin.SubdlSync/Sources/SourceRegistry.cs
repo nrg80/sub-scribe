@@ -370,8 +370,15 @@ public sealed class SourceRegistry
             new Subdl.SubdlStatus(context, subdlSettings),
             new ReachabilityStatus(
                 Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context),
+            // F-M871: mst fuehrt nur Filme — die Zeile nennt deshalb, was die Quelle zuletzt geantwortet hat
+            // („films only", ein Fehler der Seite, oder nichts).
             new ReachabilityStatus(
-                Msub.MsubEngine.SourceKey, "mst", "mst (moviesubtitles.org)", Api.MovieSubtitlesClient.BaseUrl, context),
+                Msub.MsubEngine.SourceKey,
+                "mst",
+                "mst (moviesubtitles.org)",
+                Api.MovieSubtitlesClient.BaseUrl,
+                context,
+                zusatz: () => Msub.MsubEngine.LetzteAntwort),
             // Die vierte Quelle führt als einzige ein KONTO und kann ihr Kontingent selbst nennen; sie
             // liest ihren Zugang aus derselben Datei wie ihre vier Aufträge (F-M683), deshalb wird die
             // Datei hier ein zweites Mal gelesen und nicht durchgereicht.
