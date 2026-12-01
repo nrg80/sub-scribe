@@ -25,63 +25,79 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
-  v12.4.0.34: Null Treffer lesen sich als Antwort ("HTTP 200, 0 hit(s)") statt als Störung — alle Quellen
-       melden den Status ihrer letzten Suche; die Kontingent-Balken im Status-Reiter stehen in der
-       Anzeigereihenfolge (subsource, subdl, os).
-  v12.4.0.33: Die Knopfreihe schliesst mit den Reitern ab; der Zeitstempel steht unter dem Auffrischknopf im
-       Status-Reiter.
-  v12.4.0.32: Die Knopfreihe schliesst rechts und links mit den Reitern ab (der emby-button-Rand faellt in der
-       Kopfzeile weg).
-  v12.4.0.31: Die drei Laufknoepfe stehen nebeneinander in einem Drei-Spalten-Raster, mit den Aussenkanten
-       der Reiterleiste.
-  v12.4.0.30: Endpoint order liest die gespeicherte Liste (sie griff bisher ins Leere und zeichnete die
-       Vorbelegung); Einstellungs-Protokoll nennt bei Reihenfolge und Zeiten den Wert.
-  v12.4.0.29: Setup (required) buendelt Libraries, Zielsprachen und TMDb als Unterueberschriften, eine Erklaerzeile
-       statt zweier, Quellkarten ohne Namenselement.
-  v12.4.0.28: Laufknoepfe als Kopfzeile ueber allen Reitern, ein Rahmen um die Balken jeder Quelle, TMDb
-       configuration klein geschrieben.
-  v12.4.0.27: Endpoint configuration steht vor Endpoint order; die Reiterleiste ist ein Raster mit vier Spalten,
-       Essential spannt alle vier (gleiche Kanten wie Status und Expert) und ist zentriert; Fettschrift auf
-       fuenf Regeln reduziert, ein wirkungsloser CSS-Block ohne Selektor entfernt.
-  v12.4.0.26: Ampel-Zeilen im Takt der Worker- und Verzeichnis-Zeilen, Essential ueber die volle Reiterbreite,
-       vier Reiter darunter, und mehr Luft vor jeder Hauptueberschrift.
-  v12.4.0.25: Essential gliedert die Quellen in zwei Hauptueberschriften (Endpoint order, Endpoint
-       configuration (Recommended)); 'Endpoints' entfaellt, TMDb heisst 'TMDb Configuration (required)'.
-  v12.4.0.24: auch die Meldung, die eine Engine selbst liefert, geht durch die Kurzform (die SSL-Meldung von
-       tvsubtitles stand noch in voller Laenge in der Ampel).
-  v12.4.0.23: Status-Reiter mit drei Hauptueberschriften (Quota, Connections, Library directories), keine
-       Trenner an den Ampeln, einzeilige Ampeltexte mit Kurzmeldungen — Beschriftungen bleiben voll.
-  v12.4.0.22: der Reiter heisst Essential und ist rot hinterlegt; die Bloecke Connections bis Statistics sind
-       der neue Reiter Status direkt danach.
-  v12.4.0.21: jede pack-faehige Quelle legt ihre Behaelter in die gemeinsame Ablage (Regel an der Faehigkeit),
-       und Treffer wie Ablage stehen im normalen Log.
-  v12.4.0.20: ohne Abruf gibt es keinen Reject — jeder Weg mit Status 0 zaehlt als Skip (Route source-off war
-       der Rest der 41).
-  v12.4.0.19: auch eine Zusatzquelle mit erschoepftem Abrufkontingent wird nicht mehr gesucht (einmal je Lauf
-       gefragt) — F-M829 gilt jetzt fuer jede Quelle, die Sonderlocke liegt in der Auskunft der fuenften.
-  v12.4.0.18: die Balken sind wirklich groesser (14 px, hellere Bahn, runde Kanten) — die alte doppelte
-       Regel hatte die Aenderung unsichtbar gemacht; kein Selektor steht mehr zweimal im Blatt.
-  v12.4.0.17: der Skip bei erschoepftem Kontingent zaehlt in den vorhandenen Skip-Topf — kein eigener Zaehler.
-  v12.4.0.16: erschoepftes Abrufkontingent zaehlt als Skip statt Reject (eigene Zeile, kein Urteil, kein Bericht);
-       die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage und kosten nur einen Abruf.
-  v12.4.0.15: der Verbindungsblock bekommt Luft — Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken
-       12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums.
-  v12.4.0.14: der Ampel-Block der Seite fuehrt die Quellen in Sitzreihenfolge (subsource nach TMDb) — Karten,
-       gespeicherte Liste und Lauf taten das schon.
-  v12.4.0.13: subsource.net behauptet keine Reset-Zeit mehr (die Kopfzeile nennt nur die Minutenfrist); das Feuer nach erschoepftem Stunden-Budget rechnet eine volle Stunde plus 2 bis 5 Minuten.
-  v12.4.0.12: die Kontingent-Balken von subsource.net zeigen Rest und Grenze desselben Topfes (Abruf = Tag, Suche = Stunde, Grenzen 7200/1800 aus den Kopfzeilen), und opensubtitles.com behaelt seine Zeile mit dem Grund, wenn die Anmeldung scheitert (HTTP 503) — statt dass der Block verschwindet.
-  v12.4.0.11: auch subsource.net schreibt seine Abruf-Marke (Einbettung und Seitenwagen) — vorher hinterliess ein Fund dort keine Marke, und derselbe Untertitel waere im naechsten Lauf erneut geholt worden.
-  v12.4.0.10: subsource.net liest sein Kontingent aus den Kopfzeilen; erschoepftes Stundenlimit pausiert die Quelle und stellt ein Feuer mit 2 bis 5 Minuten Zugabe, erschoepftes Tageslimit stellt das Tages-Feuer (spaetester Termin aller Quellen), und nur das Minutenlimit wird ausgesessen (2 bis 5 Sekunden). Neue Standardreihenfolge: subsource, subdl, tvst, mst, os. Katalog und README nennen die fuenfte Quelle, ihre Reiter heissen opensubtitles bzw. subsource.
-  v12.4.0.9: subsource.net heisst in der ganzen GUI subsource.net (Karte, Ampel, Statuskachel), sein Reiter bleibt kurz 'subsource', und der Reiter der vierten Quelle ist zu 'opensubtitles' ausgeschrieben.
-  v12.4.0.8: subsource.net steht auch in der GEBAUTEN Registry auf dem dritten Platz — die Sitzliste allein ordnete nur die Abfrage, die Karten zeigten die fuenfte Quelle weiter zuletzt; ein Prueflauf vergleicht jetzt beide Listen.
-  v12.4.0.7: subsource.net steht auf dem dritten Sitz (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles), und der Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit Link auf die Seite.
-  v12.4.0.6: Staffel-Behaelter der fuenften Quelle — zwei Schalter (Packs, Prefer season pack), der Abruf fragt die Engine statt eine Endpoint-Klasse zu verlangen, Mitglieder mit blosser Folgennummer werden gefunden, und jeder gespeicherte Fund zaehlt in der Bilanz (saved without significance).
-  v12.4.0.5: Eine Quelle ohne Antwort ist kein Urteil: sie faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit.
-  v12.4.0.4: Die Login-Ampel cacht nicht mehr — jede Pruefung ist eine Anmeldung; die Pluginkarte nennt alle vier Quellen.
-  v12.4.0.3: Abruf-Marke der vierten Quelle: eine Herkunft, die schon ein Quellschluessel ist, bleibt sie selbst.
-  v12.4.0.2: Spaetester Termin gewinnt beim Recovery-Feuer, Hilfetexte der vierten Quelle, Upload-Marke fuer opensubtitles.com, TMDb-Rueckfall und Hash-Suche fuer Serien.
-  v12.4.0.1: Geheimfelder loeschen, zwei Ampel-Zeilen fuer opensubtitles.com (API und Login), und der 406 geht ins Recovery-Feuer.
-  v12.4.0.0: OpenSubtitles.com joins as the fourth source. It searches by IMDb, TMDb, name and content hash, fetches through the handle of its own search, converts subtitles between frame rates, keeps its own twenty downloads a day and hands back its own answers even when it comes to nothing. The quota block in the settings now draws one bar per source and per direction and names the tariff each account runs on. Both limits sit where they belong: the rate limit on the API call, one pause for every endpoint, and the daily allowance on the fetch and the send, which now asks the source that answered a 429 instead of always asking SubDL. A zero answer from a foreign filter is no longer taken as evidence, and a sent subtitle that arrives anonymously is recorded as sent and unattributed rather than as missing.
+  v12.4.0.34: Zero hits read as an answer ("HTTP 200, 0 hit(s)") instead of a fault — every source reports
+       the status of its last search; the quota bars on the status tab follow the display order
+       (subsource, subdl, os).
+  v12.4.0.33: The button row ends with the tabs; the timestamp sits under the refresh button on the status tab.
+  v12.4.0.32: The button row ends flush with the tabs left and right (the emby-button margin falls away in the
+       header row).
+  v12.4.0.31: The three run buttons sit side by side in a three-column grid, aligned with the outer edges of
+       the tab strip.
+  v12.4.0.30: Endpoint order reads the stored list (it had been reading nothing and drawing the default); the
+       settings log names the value for order and times.
+  v12.4.0.29: Setup (required) groups libraries, target languages and TMDb as sub-headings, one explanatory line
+       instead of two, source cards without a name element.
+  v12.4.0.28: Run buttons as a header row above all tabs, a frame around each source's bars, "TMDb
+       configuration" in lower case.
+  v12.4.0.27: Endpoint configuration stands before Endpoint order; the tab strip is a four-column grid,
+       Essential spans all four (same edges as Status and Expert) and is centred; bold type reduced to
+       five rules, one ineffective CSS block without a selector removed.
+  v12.4.0.26: Light rows in step with the worker and directory rows, Essential across the full tab width,
+       four tabs below it, and more air before every main heading.
+  v12.4.0.25: Essential splits the sources into two main headings (Endpoint order, Endpoint configuration
+       (Recommended)); "Endpoints" is gone, TMDb reads "TMDb Configuration (required)".
+  v12.4.0.24: The message an engine delivers itself also goes through the short form (tvsubtitles' SSL message
+       still stood in full length in the light).
+  v12.4.0.23: Status tab with three main headings (Quota, Connections, Library directories), no separators at
+       the lights, one-line light texts with short messages — labels stay full.
+  v12.4.0.22: The tab is called Essential and carries a red background; the blocks from Connections to
+       Statistics are the new Status tab right after it.
+  v12.4.0.21: Every pack-capable source puts its containers in the shared cache (the rule hangs on the
+       capability), and hits as well as stores are logged at normal level.
+  v12.4.0.20: No fetch, no reject — every path with status 0 counts as a skip (the source-off route was the
+       rest of the 41).
+  v12.4.0.19: A second source whose download allowance is spent is no longer searched either (asked once per run)
+       — F-M829 now holds for every source, the special case lives in the fifth source's own answer.
+  v12.4.0.18: The bars are really bigger (14 px, lighter track, rounded corners) — the old duplicate rule had
+       made the change invisible; no selector stands twice in the sheet any more.
+  v12.4.0.17: The skip on a spent allowance counts into the existing skip bucket — no counter of its own.
+  v12.4.0.16: A spent download allowance counts as a skip instead of a reject (its own line, no verdict, no
+       report); the fifth source's containers sit in the shared cache and cost one fetch only.
+  v12.4.0.15: The connections block gets air — light rows with spacing and a hairline per source, bars 12 px on
+       a lighter track, numbers without transparency in tabular-nums.
+  v12.4.0.14: The page's light block lists the sources in seat order (subsource after TMDb) — cards, stored list
+       and run already did.
+  v12.4.0.13: subsource.net no longer claims a reset time (the header names only the minute deadline); the fire
+       after a spent hour budget computes a full hour plus 2 to 5 minutes.
+  v12.4.0.12: subsource.net's quota bars show remaining and limit from the same bucket (fetch = day, search =
+       hour, limits 7200/1800 from the headers), and opensubtitles.com keeps its row with the reason when
+       the sign-in fails (HTTP 503) instead of the block vanishing.
+  v12.4.0.11: subsource.net writes its download mark too (embedded and sidecar) — a find there used to leave no
+       mark, and the same subtitle would have been fetched again on the next run.
+  v12.4.0.10: subsource.net reads its allowance from the headers; a spent hour limit pauses the source and sets
+       one fire with a 2 to 5 minute offset, a spent day limit sets the day fire (latest deadline of all
+       sources), and only the minute limit is sat out (2 to 5 seconds). New default order: subsource,
+       subdl, tvst, mst, os. Catalog and README name the fifth source, its tabs read opensubtitles and
+       subsource.
+  v12.4.0.9: subsource.net is called subsource.net throughout the GUI (card, light, status tile), its tab stays
+       short as "subsource", and the fourth source's tab is spelled out as "opensubtitles".
+  v12.4.0.8: subsource.net also holds third place in the BUILT registry — the seat list alone ordered the query,
+       the cards kept showing the fifth source last; a check now compares both lists.
+  v12.4.0.7: subsource.net sits on the third seat (behind SubDL and tvsubtitles, ahead of moviesubtitles and
+       opensubtitles), and its key field's help text is the SubDL card's sentence with a link to the site.
+  v12.4.0.6: Season containers from the fifth source — two switches (Packs, Prefer season pack), the fetch asks
+       the engine instead of demanding an endpoint class, members named by episode number alone are
+       found, and every saved find counts in the balance (saved without significance).
+  v12.4.0.5: A source without an answer is not a verdict: it drops out of the chain for the rest of the run, the
+       stamp is only set when every planned source answered, and the cadence carries the source state
+       along.
+  v12.4.0.4: The login light no longer caches — every check is a sign-in; the plugin card names all four
+       sources.
+  v12.4.0.3: Download mark of the fourth source: an origin that already is a source key stays itself.
+  v12.4.0.2: The latest deadline wins for the recovery fire, help texts of the fourth source, upload mark for
+       opensubtitles.com, TMDb fallback and hash search for series.
+  v12.4.0.1: Deleting secret fields, two light rows for opensubtitles.com (API and login), and the 406 goes into
+       the recovery fire.
   v12.3.8.103: A closed title is called a pause everywhere — the ladder names the date it opens again instead of claiming "closed for good", which stopped being true with the seven day pause.
   v12.3.8.102: The title ladder of tvsubtitles and moviesubtitles closes a title after two failed moves instead of four — the seven day pause does the waiting, so the third and fourth move only burned twelve seconds per title while the site was unreachable.
   v12.3.8.101: The postprocessing task is called Sub Scribe — Postprocessing as well.
