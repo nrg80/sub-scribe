@@ -2585,6 +2585,39 @@ internal static class Program
         Check(registry871.Contains("zusatz: () => Msub.MsubEngine.LetzteAntwort", StringComparison.Ordinal),
             "F-M871: mst reicht seinen Zusatz an die Statuszeile durch (die anderen Quellen haben keinen)");
 
+        // ---- F-M872 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht
+        // 1800/1800"): die Zaehler stehen in JEDER Antwort der fuenften Quelle, auch in einer 429.
+        // Gelesen wird deshalb VOR jeder Statuspruefung, und eine wirklich unlesbare Antwort behaelt
+        // ihre Zeile (KeepsQuota) statt mit dem Balken zu verschwinden.
+        string subsourceStatus = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceStatus.cs"));
+        Check(!subsourceStatus.Contains("if (topf.Status is < 200 or >= 300)", StringComparison.Ordinal),
+            "F-M872: kein Statusfilter mehr vor dem Lesen der Toepfe — eine 429 nennt ihre Zahlen");
+
+        int zaehlerZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is null && topf.DayRemaining is null)", StringComparison.Ordinal);
+        string zaehlerBlock = zaehlerZweig >= 0 ? subsourceStatus.Substring(zaehlerZweig, 700) : string.Empty;
+        Check(zaehlerBlock.Length > 0
+              && zaehlerBlock.Contains("SourceQuotaState.Unreadable", StringComparison.Ordinal)
+              && zaehlerBlock.Contains("KeepsQuota = true", StringComparison.Ordinal)
+              && zaehlerBlock.Contains("no hour or day counter in this answer", StringComparison.Ordinal),
+            "F-M872: nur eine Antwort ohne Topf ist unlesbar — und sie behaelt ihre Zeile");
+
+        string subsourceClient = File.ReadAllText(Path.Combine(plugin, "Sources", "Subsource", "SubsourceClient.cs"));
+        Check(subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-hour\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-remaining-day\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-hour\"))", StringComparison.Ordinal)
+              && subsourceClient.Contains("Zahl(Header(response, \"x-ratelimit-limit-day\"))", StringComparison.Ordinal),
+            "F-M872: Rest und Grenze beider grossen Toepfe werden unabhaengig vom Statuscode gelesen");
+
+        int pausiert = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
+        string pausiertBlock = pausiert >= 0 ? pipeline835.Substring(pausiert, 900) : string.Empty;
+        Check(pausiertBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
+              && !pausiertBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal),
+            "F-M872: eine gemeldete leere STUNDE nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
+
+        string quotaService = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
+        Check(quotaService.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal),
+            "F-M872: der Balken folgt KeepsQuota — die unlesbare Zeile bleibt mit Begruendung stehen");
+
         // -----------------------------------------------------------------------------------------
         // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
         // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der

@@ -133,19 +133,27 @@ public sealed class SubsourceStatus : ISourceStatus
 
         SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
 
-        if (topf.Status is < 200 or >= 300)
-        {
-            // Ohne lesbare Antwort keine Zahl — das ist eine Auskunft, keine Null (F-M733).
-            return new SourceQuotaAnswer(
-                SourceQuotaState.Unreadable,
-                Reason: "counters not readable (HTTP " + topf.Status.ToString(CultureInfo.InvariantCulture) + ")");
-        }
-
+        // F-M872 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht 1800/1800"):
+        // Die drei Töpfe stehen in JEDER Antwort dieses Clients — die Kopfzeilen werden in AttemptAsync
+        // unabhängig vom Statuscode gelesen (gemessen an einer 429: remaining-hour 0, limit-hour 1800,
+        // remaining-day 3592, limit-day 7200). Deshalb wird hier NICHT nach dem Statuscode gefiltert:
+        // nur eine Antwort, die wirklich keinen Topf nennt, ist „nicht lesbar". Vorher warf der
+        // Statusfilter die Zahlen weg, der Balken verschwand — und der Lauf erfuhr nie, dass die Stunde
+        // leer ist, sondern fragte weiter und kassierte 429 um 429 (gemessen: 298 Titel mit „did not
+        // answer", 0 gespeichert).
         if (topf.HourRemaining is null && topf.DayRemaining is null)
         {
+            // Ohne lesbare Zahl keine Null, sondern eine Auskunft (F-M733) — und die Zeile bleibt
+            // stehen (KeepsQuota), statt mit der Antwort zu verschwinden.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
-                Reason: "subsource.net named no hour or day counter in this answer");
+                Reason: "no hour or day counter in this answer (HTTP "
+                        + topf.Status.ToString(CultureInfo.InvariantCulture) + ")")
+            {
+                KeepsQuota = true,
+                Plan = "Free",
+                Window = forDownload ? "day" : "hour",
+            };
         }
 
         DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
