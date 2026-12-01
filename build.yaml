@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.34"
+version: "12.4.0.35"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,13 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.35: The eye on a source secret fetches the value once and keeps it — a short press shows it
+       now, a second press hides it, and the dimmed eye says the answer is on its way. subsource.net
+       follows the operator's windows: the minute limit is sat out with 3 to 5 seconds on top, a
+       spent hour limit takes the source out of the run with no recovery fire, and a spent day
+       limit sets one fire at the next UTC midnight plus 30 to 300 minutes. The Auto-Sync row is
+       blue only while a measurement actually runs, and a stop reads as a stop instead of
+       "deferred".
   v12.4.0.34: Zero hits read as an answer ("HTTP 200, 0 hit(s)") instead of a fault — every source reports
        the status of its last search; the quota bars on the status tab follow the display order
        (subsource, subdl, os).
