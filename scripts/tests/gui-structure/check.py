@@ -1143,6 +1143,12 @@ def main():
 
     check("F-M851: a light row never wraps and cuts its text with an ellipsis",
           "flex-wrap: nowrap" in html and "text-overflow: ellipsis" in html)
+    # F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
+    # Beschriftung bleibt vollstaendig — Adresse und " API" gehoeren zum Namen der Quelle.
+    check("F-M851: the labels keep their address and ' API' (never shrunk)",
+          "flex: 0 0 auto; white-space: nowrap" in html
+          and ".subdl-label { flex: 0 1 auto" not in html
+          and "OpenSubtitles.com Login" in html and "subsource.net API" in html)
 
     check("F-M850: the page opens on Essential",
           "subdlShowTab('essential')" in html and "subdlShowTab('general')" not in html)

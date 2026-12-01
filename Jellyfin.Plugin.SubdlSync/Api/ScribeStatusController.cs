@@ -120,10 +120,11 @@ public class ScribeStatusController : ControllerBase
                 {
                     lichter[licht.Key] = new ApiStatusDto
                     {
-                        // F-M851: die Beschriftung traegt den Namen, nicht die Adresse — ".com/.net/.org" und
-                        // " API" kosten auf einem Handy die halbe Zeile. Der Reiter nennt die Quelle, die
-                        // Karte daneben nennt sie ausfuehrlich.
-                        Label = KurzLabel(licht.Label),
+                        // F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen
+                        // lassen"): die Beschriftung bleibt VOLLSTAENDIG — Adresse und " API" gehoeren zum
+                        // Namen der Quelle. Gekuerzt werden nur die Systemmeldungen, und was dann noch zu
+                        // breit ist, schneidet die Zeile mit Auslassungspunkten.
+                        Label = licht.Label,
                         Configured = licht.Configured,
                         Light = licht.Health switch
                         {
@@ -601,23 +602,6 @@ public class ScribeStatusController : ControllerBase
         // passt, inclucive Systemmeldungen wie the ssl connect...."): eine Systemmeldung ist ein Zustand,
         // kein Stacktrace. Bekannte Faelle bekommen ein Wort, alles andere wird beschnitten; der volle Text
         // steht weiter im Log, wo man ihn braucht.
-    private static string KurzLabel(string? label)
-    {
-        if (string.IsNullOrWhiteSpace(label))
-        {
-            return "—";
-        }
-
-        string t = label.Trim()
-            .Replace(".com", string.Empty, StringComparison.OrdinalIgnoreCase)
-            .Replace(".net", string.Empty, StringComparison.OrdinalIgnoreCase)
-            .Replace(".org", string.Empty, StringComparison.OrdinalIgnoreCase)
-            .Replace(" API", string.Empty, StringComparison.Ordinal)
-            .Trim();
-
-        return t.Length == 0 ? "—" : t;
-    }
-
     private static string Kurz(string? text)
         {
         if (string.IsNullOrWhiteSpace(text))

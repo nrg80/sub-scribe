@@ -1509,7 +1509,7 @@
     },
     "T492": {
       "suite": "gui-structure",
-      "checks": 4,
+      "checks": 5,
       "requirement": "F-M851",
       "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
     },

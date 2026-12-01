@@ -26,7 +26,7 @@ artifacts:
 - "LanguageDetection.dll"
 changelog: >
   v12.4.0.23: Status-Reiter mit drei Hauptueberschriften (Quota, Connections, Library directories), keine
-       Trenner an den Ampeln und einzeilige Ampeltexte mit Kurzmeldungen.
+       Trenner an den Ampeln, einzeilige Ampeltexte mit Kurzmeldungen — Beschriftungen bleiben voll.
   v12.4.0.22: der Reiter heisst Essential und ist rot hinterlegt; die Bloecke Connections bis Statistics sind
        der neue Reiter Status direkt danach.
   v12.4.0.21: jede pack-faehige Quelle legt ihre Behaelter in die gemeinsame Ablage (Regel an der Faehigkeit),

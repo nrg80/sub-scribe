@@ -1258,6 +1258,6 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T491:** Die Reiterlaute und der Schnitt zwischen Essential und Status (F-M850), in `gui-structure`. **5 Prüfungen**: die Folge `Essential, Status, Download, Upload, Expert`; Essential trägt die Einstellungen bis einschließlich `Media files` und kein `Connections`; Status trägt `Connections`, `Workers` und `Statistics`; Essential ist rot und Status nicht; die Seite öffnet auf Essential.
 
-**T492:** Drei Hauptüberschriften im Status-Reiter, keine Trenner, einzeilige Ampeln (F-M851), in `gui-structure`. **4 Prüfungen**: `Quota` über den Balken und `Connections` über den Ampeln, `Library directories` als eigene Überschrift außerhalb des Ampelblocks, die Haarlinien sind weg, und die Zeile bricht nicht um (Auslassungspunkte).
+**T492:** Drei Hauptüberschriften im Status-Reiter, keine Trenner, einzeilige Ampeln (F-M851), in `gui-structure`. **5 Prüfungen**: `Quota` über den Balken und `Connections` über den Ampeln, `Library directories` als eigene Überschrift außerhalb des Ampelblocks, die Haarlinien sind weg, die Zeile bricht nicht um (Auslassungspunkte), und die Beschriftung behält Adresse und „ API" (sie schrumpft nicht).
 
 **T493:** Kein Speichern auf dem Status-Reiter, Auffrischknopf ganz unten (F-M852), in `gui-structure`. **2 Prüfungen**: die Speichern-Zeile verschwindet bei `status` und kommt sonst zurück; der Auffrischknopf steht unter der Statistik.
