@@ -12,9 +12,9 @@
         "version": "12.4.0.40",
         "changelog": "v12.4.0.40: The variant pass of 12.4.0.39 could not reach the other sources: a title whose regular files\n       are complete left the language list empty, and the ladder skipped that source before the variant\n       pass began. A source is now asked whenever a regular language OR a variant language is missing.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.40-dev/Jellyfin.Plugin.SubdlSync_12.4.0.40.zip",
-        "checksum": "e486ac24b4a324dbfe9b49ec0d8b9eae",
-        "timestamp": "2026-12-01T16:28:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.40/Jellyfin.Plugin.SubdlSync_12.4.0.40.zip",
+        "checksum": "c93682bbb388923513cb676968e52b47",
+        "timestamp": "2026-12-01T16:31:23Z"
       }
     ]
   }
