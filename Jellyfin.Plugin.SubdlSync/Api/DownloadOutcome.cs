@@ -56,8 +56,20 @@ public sealed record DownloadOutcome
         ? "no request made"
         : "HTTP " + Status + (string.IsNullOrEmpty(Error) ? string.Empty : " " + Error);
 
+    /// <summary>
+    /// F-M844 (Betreiberansage 30.11.2026: „Abrufkontingent erschöpft ist kein reject sondern ein
+    /// pass." und, praezisiert, „Kein pass sondern ein skip"): Der Kandidat wurde nicht verworfen, weil
+    /// mit ihm etwas nicht stimmt — die QUELLE darf gerade nicht. Das ist ein Auslassen, kein Reject.
+    /// </summary>
+    public bool Skipped { get; init; }
+
     /// <summary>An attempt that never happened.</summary>
     /// <param name="route">Route name to record.</param>
     /// <returns>The outcome.</returns>
     public static DownloadOutcome None(string route) => new() { Status = 0, Route = route };
+
+    /// <summary>An attempt that was left alone on purpose — the source is not allowed to answer.</summary>
+    /// <param name="route">Route name to record (why it was left alone).</param>
+    /// <returns>The outcome.</returns>
+    public static DownloadOutcome Skip(string route) => new() { Status = 0, Route = route, Skipped = true };
 }

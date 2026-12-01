@@ -130,6 +130,7 @@ public class DownloadRunSummary
     /// </summary>
     public int SkippedNoCandidates { get; set; }
 
+
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
 
@@ -259,19 +260,21 @@ public sealed class DownloadPipeline : IDisposable
     private readonly Api.Endpoints.MsubMovieResolver _msubMovies;
 
     /// <summary>
-    /// F-M504: die Quelle, deren Treffer die Hauptsuche oben bereits liefert. <c>RunV2SearchAsync</c>
-    /// fragt SubDL über ihren Id-Index (Ids, HI-Pool, Quota-Behandlung) und trägt das Ergebnis in
-    /// <c>candidates</c> ein; sie wird unten NICHT ein zweites Mal über ihren Endpunkt gefragt —
-    /// dieselbe Antwort zweimal zu holen kostet einen Aufruf und könnte eine andere sein.
+    /// F-M504/F-M769: die Quelle der HAUPTSUCHE — die, deren Treffer <c>RunV2SearchAsync</c> oben bereits
+    /// liefert (Id-Prüfung, Backfill, HI-Pool, Kontingent-Pfade), und die unten NICHT ein zweites Mal über
+    /// ihren Endpunkt gefragt wird.
     /// <para>
-    /// F-M504 (Nutzerkorrektur 15.11.2026): der Name ist ein ALIAS auf
-    /// <see cref="Api.Endpoints.SourceOrder.MainSearch"/>, weil die Frage-Reihenfolge dieselbe Aussage
-    /// braucht — an welcher Stelle der Liste diese Quelle steht, entscheidet, wann ihre Suche läuft.
-    /// Die Hauptsuche selbst auf den Endpunkt-Katalog umzustellen wäre ein eigener Umbau (die
-    /// Id-Prüfung mit Backfill, der HI-Pool, die 429-/Quota-Pfade hängen an ihr).
+    /// Sie ist keine Konstante mehr, sondern eine Frage an die Registry
+    /// (<see cref="Sources.SourceCapabilities.IsMainSearch"/>): der Name verschwindet damit aus dem Ablauf,
+    /// und dieselbe Fähigkeit sagt, wessen Suche den Sonderweg fährt.
     /// </para>
     /// </summary>
-    private const Configuration.SubtitleProvider MainSearchSource = Api.Endpoints.SourceOrder.MainSearch;
+    private string MainSearchKey => _sources.MainSearch?.Capabilities.Key ?? string.Empty;
+
+    /// <summary>F-M769: der Anbieter der Hauptsuche — für die Kandidatenform (Daten, keine Entscheidung).</summary>
+    private Configuration.SubtitleProvider MainSearchSource =>
+        Api.Endpoints.Provenance.Provider(MainSearchKey) ?? default;
+
     /// <summary>Always use the current Plugin.Instance registry so a DB reset is respected.</summary>
     private ContentHashRegistry Registry => Plugin.Instance?.Registry ?? throw new InvalidOperationException("Plugin not initialized");
     private readonly TmdbImdbResolver _tmdb;
@@ -386,26 +389,46 @@ public sealed class DownloadPipeline : IDisposable
     private bool _letzteFrageOhneAntwort;
 
     /// <summary>
+    /// F-M871: wie viele Fehlschlaege einer Quelle eine Runde aushält, bevor sie aus dem Lauf fällt. Drei,
+    /// weil ein einzelner Ausrutscher (5xx, Zeitüberschreitung) nichts über die Quelle sagt, drei gleiche
+    /// Fehler hintereinander aber schon.
+    /// </summary>
+    private const int FehlschlaegeBisAusfall = 3;
+
+    /// <summary>
+    /// F-M871: die Fehlschlaege JE QUELLE in dieser Runde. Der Zaehler lebt nur so lange wie der Lauf —
+    /// die Kette wird je Lauf neu gebaut (<c>PluginServiceRegistrator</c>), die Striche von gestern zaehlen
+    /// also nicht mit.
+    /// </summary>
+    private readonly Dictionary<string, int> _fehlschlaege = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// F-M592 (Operator-Anweisung 17.11.2026: „Jo"): merkt eine Quelle als in diesem Lauf ausgefallen
     /// und prueft, ob ueberhaupt noch eine uebrig ist. Eine tote Quelle wird fuer den REST des Laufs
     /// nicht mehr gefragt — sonst kostet jede weitere Spur erneut den vollen Client-Timeout (90 s),
     /// ohne Aussicht auf Antwort. Bleibt keine Quelle uebrig, endet der Lauf („erst wenn alle weg sind
     /// ist der Lauf ein Abbruch"). Der Schritt gilt nur fuer diesen Lauf; der naechste fragt wieder alle.
+    /// <para>
+    /// F-M769: gefragt wird mit dem Quellenschlüssel. „Ist noch eine übrig" ist eine Aussage über die
+    /// Schalter und die Einsatzbereitschaft der Registry — nicht über eine Aufzählung von Namen.
+    /// </para>
     /// </summary>
-    /// <param name="quelle">The source that did not answer.</param>
-    private void MerkeQuelleTot(Configuration.SubtitleProvider quelle)
+    /// <param name="key">The source that did not answer.</param>
+    private void MerkeQuelleTot(string key)
     {
-        if (!_quellenTot.Add(quelle))
+        if (string.IsNullOrEmpty(key) || !_quellenTot.Add(key))
         {
             return;
         }
 
         _logger.LogWarning(
             "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (F-M592).",
-            Api.Endpoints.Provenance.Name(quelle));
+            _sources.Capabilities(key)?.DisplayName ?? key);
 
-        bool lebtNochEine = Enum.GetValues<Configuration.SubtitleProvider>()
-            .Any(p => SourceAllowed(p) && _config.IsConfiguredForDownload(p) && !_quellenTot.Contains(p));
+        bool lebtNochEine = _sources.Engines.Any(e =>
+            e.Capabilities.DownloadEnabled
+            && e.Capabilities.ReadyForDownload
+            && !_quellenTot.Contains(e.Capabilities.Key));
         if (!lebtNochEine)
         {
             _stopRunNoSources = true;
@@ -418,6 +441,14 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>F-M591: wie viele Quellen dieses Vorgangs ohne Antwort blieben.</summary>
     private int _quellenOhneAntwortInDiesemItem;
+
+    /// <summary>
+    /// F-M847: die Quellen, deren Abruf-Kontingent in DIESEM Lauf schon einmal gelesen wurde. Die Frage
+    /// kostet bei manchen Quellen einen Aufruf (opensubtitles.com fragt sein Konto), und sie je Item zu
+    /// stellen hiesse: 1.493-mal dasselbe. Einmal je Lauf genügt — wird ein Kontingent spaeter leer, faengt
+    /// der Abholweg es ab (QuotaSpent, F-M844) und nimmt die Quelle aus der Kette.
+    /// </summary>
+    private readonly HashSet<string> _abrufKontingentGelesen = new(StringComparer.Ordinal);
 
     /// <summary>
     /// F-M591: Artikel in Folge, bei denen KEINE Quelle geantwortet hat. Erst dann endet der Lauf —
@@ -433,8 +464,9 @@ public sealed class DownloadPipeline : IDisposable
     /// geantwortet haben. Sie werden fuer den REST des Laufs nicht mehr gefragt — sonst kostet jede
     /// weitere Spur erneut den vollen Client-Timeout (90 s), ohne Aussicht auf Antwort. Der Schritt
     /// gilt nur fuer diesen Lauf; der naechste fragt wieder alle.
+    /// F-M769: geführt werden SCHLÜSSEL (was die Quelle ist), nicht Aufzählungswerte (wie sie heißt).
     /// </summary>
-    private readonly HashSet<Configuration.SubtitleProvider> _quellenTot = new();
+    private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
 
     // Per-item filename-title fallback (soft mode last rung)
 
@@ -496,8 +528,37 @@ public sealed class DownloadPipeline : IDisposable
         string mediaPath, string content, string audioMap, string? ffmpegForDrift,
         DownloadRunSummary summary, CancellationToken ct)
     {
-        var outcome = await Qa.AutoSyncWorker.RunAsync(
-            mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct).ConfigureAwait(false);
+        // F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+        // wird auf run"): Die Zeile steht ab jetzt GENAU für diesen Aufruf auf „run" und geht danach wieder
+        // zurück. Vorher öffnete sie der Lauf am Rand des Downloads (MarkAutoSyncRunning) — sie war blau,
+        // solange der Download lief, auch wenn nichts auszurichten war.
+        var autoSyncZeile = Plugin.Instance?.WorkerRuns;
+        autoSyncZeile?.Start(
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey, Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name);
+
+        Qa.AutoSyncWorker.Outcome outcome;
+        try
+        {
+            outcome = await Qa.AutoSyncWorker.RunAsync(
+                mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            autoSyncZeile?.Finish(
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed,
+                "measurement aborted");
+            throw;
+        }
+
+        // Der Lauf schreibt am Ende sein Urteil über die ganze Runde (RecordAutoSyncRow); hier geht die
+        // Zeile nur für diesen einen Aufruf wieder zu, damit sie nicht dauerhaft blau stehen bleibt.
+        autoSyncZeile?.Finish(
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.AutoSyncWorkerKey,
+            Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Name,
+            outcome.IsBroken ? Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Failed : Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.Outcome.Ok,
+            outcome.IsBroken ? outcome.Reason : "measured one file" + (outcome.Applied ? " — corrected" : string.Empty));
 
         // F-M310: the fit's time comes off the next transfer pause. Booked here because the limiter
         // and the run total belong to the run — the worker only reports what it spent.
@@ -560,19 +621,13 @@ public sealed class DownloadPipeline : IDisposable
         var tvClient = _tvClient;
         _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90)));
         _msubMovies = new Api.Endpoints.MsubMovieResolver(_msubClient, _logger);
-        _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
-            new[]
-            {
-                (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.ScribeDownloadEndpoint(api),
-                (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.TvSubtitlesDownloadEndpoint(tvClient),
-                (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_msubClient, _logger),
-            },
-            new[] { (Api.Endpoints.IUploadEndpoint)new Api.Endpoints.ScribeUploadEndpoint(api) });
 
         // F-M686: die Grenze zur Quellen-Engine — gebaut wie auf der Upload-Seite, aus derselben
         // Konfiguration und mit dem, was dieser Lauf schon hat: der HttpClient, der gemeinsame
         // Archiv-Cache (EINE Ablage, kein zweiter Pflegeweg), der Logger, der Zeitgeber und die drei
         // Clients samt Zugang. Suche und Holen rufen ab hier nur noch die vier Aufträge.
+        // Sie steht VOR dem Endpunkt-Katalog, weil der Endpunkt der vierten Quelle die Engine DIESES
+        // Laufs braucht (eine zweite Engine wäre eine zweite Wahrheit über denselben Zugang).
         _sources = Sources.SourceRegistry.Build(
             new Sources.SourceEngineContext(
                 // Der HttpClient des Kontexts ist der Rückfall für eine Engine, der keiner gereicht
@@ -584,8 +639,31 @@ public sealed class DownloadPipeline : IDisposable
                 Subdl: _api,
                 Tvst: _tvClient,
                 Msub: _msubClient,
-                DataFolder: Plugin.Instance?.DataFolderPath),
+                DataFolder: Plugin.Instance?.DataFolderPath,
+
+                // F-M814: derselbe Kanal, den `_api.DebugTrace += OnApiTrace` oben bekommt — die vierte
+                // Quelle schreibt damit in dasselbe Protokoll wie die drei anderen.
+                Trace: OnApiTrace),
             config);
+
+        // F-M769: der Katalog wird aus den Fähigkeiten gebaut — jede Quelle, deren Fähigkeit es sagt
+        // (UsesEngineEndpoint), steht mit dem allgemeinen Engine-Endpunkt darin. Der Katalog trägt die
+        // eine Auskunft „diese Quelle ist Teil dieses Builds"; DownloadQueryOrder nimmt eine Quelle nur
+        // auf, wenn ihr Endpunkt verdrahtet ist. Kein Quellenname im Ablauf.
+        var downloadEndpunkte = new List<Api.Endpoints.IDownloadEndpoint>
+        {
+            new Api.Endpoints.ScribeDownloadEndpoint(api),
+            new Api.Endpoints.TvSubtitlesDownloadEndpoint(tvClient),
+            new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_msubClient, _logger),
+        };
+        downloadEndpunkte.AddRange(_sources.Engines
+            .Where(engine => engine.Capabilities.UsesEngineEndpoint)
+            .Select(engine => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.OsDownloadEndpoint(
+                engine, Api.Endpoints.Provenance.Provider(engine.Capabilities.Key) ?? default)));
+
+        _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
+            downloadEndpunkte,
+            new[] { (Api.Endpoints.IUploadEndpoint)new Api.Endpoints.ScribeUploadEndpoint(api) });
     }
 
     /// <summary>Gets the effective target languages (F-M42), parsed from config, ordered, deduped.</summary>
@@ -605,6 +683,7 @@ public sealed class DownloadPipeline : IDisposable
     public async Task<DownloadRunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var summary = new DownloadRunSummary();
+        _abrufKontingentGelesen.Clear();   // F-M847: das Kontingent wird je Lauf einmal gelesen
         _gezaehlteArchive.Clear(); // F-M759: jede Archive-Kennung zaehlt einmal je Lauf
 
         // F-M598 (Operator-Anweisung 18.11.2026): auch der Download wird vermessen — Item-Liste,
@@ -961,7 +1040,7 @@ public sealed class DownloadPipeline : IDisposable
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (F-M598)", laufTakt.ElapsedMilliseconds, items.Count);
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} downloaded without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
             summary.FittedToAudio,
             (summary.FitMsTotal / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
@@ -1072,7 +1151,27 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="msg">Message from the API client.</param>
     private void OnApiLog(string msg) => LogUtil.Detail(_config.LogMode, _logger, "[Sub Scribe-D] {Msg}", msg);
 
-    private async Task<bool> WaitOutDailyLimitAsync(CancellationToken ct)
+    /// <summary>
+    /// F-M813 (Betreiber-Anweisung 29.11.2026: „Api und download/upload rate limit gelten global für alle
+    /// endpoints"): Das Kontingent gilt JE QUELLE und für ALLE ihre Endpunkte — die Reaktion auf eine 429
+    /// muss deshalb die Quelle fragen, die sie geschickt hat.
+    /// <para>
+    /// Vorher stand hier <c>_sources.QuotaAsync(forDownload: true, ct)</c> ohne Schlüssel. Diese Form
+    /// antwortet mit der ERSTEN Quelle der Registry, die ein Kontingent führt — also mit SubDL, egal wer
+    /// die 429 geschickt hat. Eine 429 von opensubtitles.com (20 Abrufe am Tag) wurde damit gegen SubDLs
+    /// Zähler geprüft, dort stand „verfügbar", und der Lauf hat sie als kurzfristige Drosselung
+    /// verbucht statt als aufgebrauchtes Tagesbudget: der Abruf lief weiter und verbrannte Anfragen.
+    /// </para>
+    /// </summary>
+    /// <param name="quelle">Der Schlüssel der Quelle, die die 429 geschickt hat; null = Vorgabe der Registry.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Wahr, wenn nach dem Warten weitergearbeitet werden soll.</returns>
+    /// <param name="quelleFrist">
+    /// F-M821: die Frist, die die <em>Antwort</em> der Quelle genannt hat (aus einem 406/429 des Abrufs),
+    /// oder null. Sie schlägt alles andere — sie ist die einzige Auskunft, die zum eben gescheiterten
+    /// Abruf gehört.
+    /// </param>
+    private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)
     {
         if (!_config.DownloadContinueAfterLimit)
         {
@@ -1099,13 +1198,31 @@ public sealed class DownloadPipeline : IDisposable
         // day-long stop: it gets one fire after JobSpacingMinutes. A spent OR
         // unreadable allowance keeps the day-long path below.
         // F-M733: Kontingent über den Status-Vertrag.
-        var kontingent = await _sources.QuotaAsync(forDownload: true, ct).ConfigureAwait(false);
+        var kontingent = await _sources.QuotaAsync(quelle, forDownload: true, ct).ConfigureAwait(false);
         var read = kontingent.State switch
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+            // F-M835: Stunde aufgebraucht — die Quelle pausiert, es wird kein Feuer gestellt.
+            Sources.SourceQuotaState.Paused => QuotaRead.Paused,
             _ => QuotaRead.Unreadable,
         };
+        if (read == QuotaRead.Paused)
+        {
+            // F-M835 (Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in
+            // run, no recovery fire"): Stunden-Budget leer — die Quelle ist für diesen Lauf raus und es wird
+            // KEIN Feuer gestellt. Der nächste Anker holt sie wieder; ein Feuer auf „jetzt plus eine Stunde"
+            // wäre geraten, weil die Quelle für die Stunde keinen Termin herausgibt (F-M840).
+            if (!string.IsNullOrEmpty(quelle))
+            {
+                MerkeQuelleTot(quelle);
+            }
+
+            _logger.LogWarning(
+                "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
+                quelle ?? "source");
+        }
+
         if (read == QuotaRead.Available)
         {
             _api.ResetRateLimitFlag();
@@ -1113,11 +1230,39 @@ public sealed class DownloadPipeline : IDisposable
             _logger.LogWarning(
                 "[Sub Scribe-D] 429 is a short-term rate limit — download allowance still has {Remaining}/{Limit} left; "
                 + "run respaced by JobSpacingMinutes, item stays due (F-M238).",
-                _api.Quota?.DownloadsRemaining, _api.Quota?.DownloadsLimit);
+                kontingent.Remaining, kontingent.Limit);
             return false;
         }
 
-        var reset = _api.RateLimitResetUtc;
+        // F-M829 (Betreiber-Korrektur 30.11.2026: „Kein retry, keine pause"): das Kontingent ist
+        // aufgebraucht — die Quelle ist damit für den REST dieses Laufs raus, nicht nur für diesen
+        // einen Abruf. Vorher fragte jedes weitere Item sie erneut: gemessen auf Prod am 30.11.2026
+        // 341 OS-Aufrufe in 29 Minuten, Median 4 s Abstand, jedes Mal dieselbe Antwort („renewed in
+        // 18 h 23 m"). Steht ein anderer Grund im Spiel (Netz, Zugang), hat F-M592 die Quelle schon
+        // genommen; hier kommt der Fall, den nur die Quelle selbst kennt.
+        if (!string.IsNullOrEmpty(quelle))
+        {
+            MerkeQuelleTot(quelle);
+        }
+
+        // F-M817 (Betreiber-Anweisung 29.11.2026: „Ferner müsste das recovery fire für ost.com auch
+        // eingeführt werden"): Der Reset kommt von der QUELLE, die die 429 geschickt hat. Bis hierher
+        // stand hier ausschließlich `_api.RateLimitResetUtc` — die Kopfzeile von subdl.com. Eine 429
+        // von opensubtitles.com hat keine solche Kopfzeile, also landete ihr Feuer auf „nächste
+        // UTC-Mitternacht", obwohl die Quelle ihren Reset selbst nennt (`reset_time_utc`, gemessen:
+        // 23:59:59 UTC). Reihenfolge: Selbstauskunft der gefragten Quelle, dann die Kopfzeile, dann
+        // UTC-Mitternacht als Notanker.
+        DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;
+        var reset = quelleReset ?? _api.RateLimitResetUtc;
+
+        if (quelleReset.HasValue)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-D] Daily limit of {Source} — it names its own reset {ResetUtc} UTC; the recovery fire hangs on that (F-M817).",
+                quelle ?? "the source",
+                quelleReset.Value.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         // F-M49/F-M54 (user decision 08.09.2026 evening): the daily-limit 429 carries
         // NO reset header in practice (verified live) — fall back to the next
@@ -1145,9 +1290,10 @@ public sealed class DownloadPipeline : IDisposable
         // every API consumer hammers SubDL at 00:00 UTC (verified: the 02:05 post-reset
         // run died on a service_busy 429 five minutes after reset, panel showed 24/2000).
         // Same anti-synchronization rationale as F-M51's per-installation anchors.
-        var effectiveReset = _api.Edge429NoHeaders || !_api.RateLimitResetUtc.HasValue
-            ? NextMidnightUtc() // F-M152 rev.10: Edge 429 (no headers) - fail-safe anchor
-            : _api.RateLimitResetUtc.Value; // exact server reset (v2 headers)
+        // F-M817: der Reset der gefragten Quelle gilt, wenn sie einen nennt; sonst die Kopfzeile; sonst
+        // der Notanker. Vorher entschied allein `_api.Edge429NoHeaders` bzw. die SubDL-Kopfzeile, sodass
+        // die vierte Quelle immer auf dem Notanker landete.
+        var effectiveReset = reset.Value;
         // F-M152 rev.10: no local dicing - the coordinator adds 30..300 min
         // per fire (direction-independent, crypto RNG).
 
@@ -1317,7 +1463,10 @@ public sealed class DownloadPipeline : IDisposable
 
         // F-M47: per-item refetch gate — never-searched items (new arrivals) pass
         // immediately; already-searched items only when the interval has elapsed
-        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets))
+        // F-M829: der Stempel führt die Quellenlage mit — eine geänderte Lage (Quelle dazu, weg oder
+        // neu eingeschaltet) hebt den Takt von selbst auf, statt ein Urteil über drei Quellen als
+        // Antwort auf eine Frage an vier stehen zu lassen.
+        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, QuellenFingerabdruck()))
         {
             summary.SkippedItems++;
             summary.SkippedNotDue++;
@@ -1707,12 +1856,12 @@ public sealed class DownloadPipeline : IDisposable
         // die HI-Treffer aller Zusatzquellen wurden danach in die Liste gekippt, die auch der
         // SubDL-HI-Pool speist — damit konnte die HI-Seite der einen Engine von der anderen gefuellt
         // werden. Hier steht deshalb ein Korb JE QUELLE, und keiner kennt den anderen.
-        var hiProQuelle = new Dictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>>();
+        var hiProQuelle = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
 
         // F-M504: welche Quellen dieser Vorgang TATSAECHLICH gefragt hat, in Frage-Reihenfolge. Die
         // Abschlusszeile nennt genau diese Liste; eine uebersprungene Quelle (Schalter aus oder nicht
         // konfiguriert) steht nicht darin.
-        var gefragteQuellen = new List<Configuration.SubtitleProvider>();
+        var gefragteQuellen = new List<string>();
 
         // F-M504: die Abfrage der Hauptsuche als eigener Schritt. Sie ist mehr als eine Suchanfrage
         // (Id-Pruefung mit Backfill, HI-Pool, Quota-Pfade) und bleibt deshalb der Block, der sie war;
@@ -1782,7 +1931,7 @@ public sealed class DownloadPipeline : IDisposable
                     _logger.LogError("[Sub Scribe-D] API key rejected (403) at {File} — this source is out for the rest "
                         + "of the run, the other sources keep working; check credentials (F-M713).",
                         Path.GetFileName(mediaPath));
-                    MerkeQuelleTot(MainSearchSource);
+                    MerkeQuelleTot(MainSearchKey);
                 }
                 else if (_api.TransientOverload)
                 {
@@ -1792,7 +1941,7 @@ public sealed class DownloadPipeline : IDisposable
                     _logger.LogWarning(
                         "[Sub Scribe-D] SubDL still overloaded (429 service_busy) after {Max} retries — stopping run at {File}; item stays due for the overload fire.",
                         maxTransientRetries, Path.GetFileName(mediaPath));
-                    MerkeQuelleTot(MainSearchSource);   // F-M713
+                    MerkeQuelleTot(MainSearchKey);   // F-M713
                 }
                 else
                 {
@@ -1803,15 +1952,38 @@ public sealed class DownloadPipeline : IDisposable
                     // free allowance is respaced. Both day-long cases MUST schedule, or the
                     // item waits for the next regular anchor instead of the reset.
                     // F-M733: Kontingent über den Status-Vertrag.
-                    var kontingent = await _sources.QuotaAsync(forDownload: false, ct).ConfigureAwait(false);
+                    // F-M813: gefragt ist die Quelle, die gesucht hat (Hauptsuchquelle dieses Laufs).
+                    var kontingent = await _sources.QuotaAsync(MainSearchKey, forDownload: false, ct).ConfigureAwait(false);
                     var read = kontingent.State switch
                     {
                         Sources.SourceQuotaState.Available => QuotaRead.Available,
                         Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+                        // F-M835: Stunde aufgebraucht — die Quelle pausiert, kein Feuer.
+                        Sources.SourceQuotaState.Paused => QuotaRead.Paused,
                         _ => QuotaRead.Unreadable,
                     };
                     bool searchExhausted = read == QuotaRead.Spent;
                     bool searchUnreadable = read == QuotaRead.Unreadable;
+
+                    // F-M835 (Betreiberansage 30.11.2026: „Bei Stundenlimit ss für den aktuellen lauf
+                    // pausieren/rausnehmen"): nur das STUNDEN-Budget ist leer — die Quelle fällt für
+                    // diesen Lauf aus der Kette, und es wird KEIN Feuer gestellt. In einer Stunde ist
+                    // sie von selbst wieder da; ein Feuer gehört allein dem TAGES-Budget.
+                    if (read == QuotaRead.Paused)
+                    {
+                        // F-M835 (Betreiberansage 30.11.2026: „bei Stundenlimit auch Recovery fire nur halt
+                        // mit plus 2 min bis plus 5 min jitter"): die Quelle pausiert für diesen Lauf, und
+                        // das Feuer steht auf der Frist der Antwort — Reset plus 2 bis 5 Minuten. Es gilt
+                        // dieselbe Sammelregel wie beim Tag: der späteste aller Termine setzt sich durch.
+                        summary.QuotaStopped++;
+                        MerkeQuelleTot(MainSearchKey);
+                        DateTime stundenFeuer = kontingent.ResetAtUtc?.UtcDateTime ?? DateTime.UtcNow.AddHours(1);
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(upload: false, stundenFeuer);
+                        _logger.LogWarning(
+                            "[Sub Scribe-D] {Source}: hour allowance spent — source paused, one recovery fire at {Fire} UTC (F-M835).",
+                            MainSearchKey, stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+                        return false;
+                    }
                     var stop = QuotaStopDecision.Decide(
                         _config.DownloadContinueAfterLimit,
                         IsArrivalRun,
@@ -1834,7 +2006,7 @@ public sealed class DownloadPipeline : IDisposable
                         // Done, removing it from the queue. `QuotaStopped` is the only flag the
                         // dispatcher reads (ScribeEventDispatcher.CleanupDirectionQueue).
                         summary.QuotaStopped++;
-                        MerkeQuelleTot(MainSearchSource);   // F-M713: nur SubDL faellt aus
+                        MerkeQuelleTot(MainSearchKey);   // F-M713: nur die Hauptsuche faellt aus
                         // Day-long: anchor on the server's reset (or the fail-safe midnight),
                         // exactly like the download-429 path. Without this the search path
                         // stopped without scheduling anything and nothing retried until the
@@ -1852,7 +2024,7 @@ public sealed class DownloadPipeline : IDisposable
                         // A spent allowance with a clean stop and no fire — still a quota stop (the work
                         // did not happen), so the counter and the queue guard apply.
                         summary.QuotaStopped++;
-                        MerkeQuelleTot(MainSearchSource);   // F-M713: nur SubDL faellt aus
+                        MerkeQuelleTot(MainSearchKey);   // F-M713: nur die Hauptsuche faellt aus
                         _logger.LogWarning(
                             "[Sub Scribe-D] Search allowance spent — this source is out at {File}; no recovery fire (continue-after-limit is off or arrival run) (F-M238).",
                             Path.GetFileName(mediaPath));
@@ -1865,7 +2037,7 @@ public sealed class DownloadPipeline : IDisposable
             candidates = ergebnis.Candidates;
             // F-M664: der HI-Pool der Hauptsuche ist der Korb DIESER Engine — er wird nicht mit dem
             // einer Zusatzquelle geteilt.
-            hiProQuelle[MainSearchSource] = ergebnis.HiCandidates;
+            hiProQuelle[MainSearchKey] = ergebnis.HiCandidates;
             usedBackup = ergebnis.UsedFilenameFallback;
             thresholdPassCount = ergebnis.ThresholdPassCount;
 
@@ -1879,28 +2051,40 @@ public sealed class DownloadPipeline : IDisposable
         // F-M521: was die Adresse geantwortet hat, je Quelle EINE kurze Angabe. Sie geht in die
         // Verdichtungszeile, damit „asked: tvsubtitles" nicht mehr behauptet werden muss: dort steht
         // dann der Status der Seite und die Zahl der Treffer.
-        var antworten = new Dictionary<Configuration.SubtitleProvider, string>();
+        var antworten = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // F-M591: welche Quellen in DIESEM Artikel gar nicht geantwortet haben.
-        var ohneAntwort = new List<Configuration.SubtitleProvider>();
+        var ohneAntwort = new List<string>();
         _quellenOhneAntwortInDiesemItem = 0;
 
-        foreach (var quelle in quellenReihenfolge)
+        // F-M829: welche geplante Quelle in diesem Artikel gar nicht erst gefragt wurde, weil sie im
+        // Lauf schon ausgefallen ist. Auch das ist keine Antwort — und damit kein Urteil, das
+        // gestempelt werden darf.
+        int uebersprungeneQuellen = 0;
+
+        foreach (var engine in quellenReihenfolge)
         {
             ct.ThrowIfCancellationRequested();
 
+            // F-M769: was diese Quelle IST und kann, steht in ihren Fähigkeiten — der Ablauf fragt
+            // sie, statt den Anbieter mit einer Konstanten zu vergleichen.
+            Sources.SourceCapabilities caps = engine.Capabilities;
+            string key = caps.Key;
+            Configuration.SubtitleProvider quelle = Api.Endpoints.Provenance.Provider(key) ?? default;
+
             // F-M592: eine Quelle, die in diesem Lauf schon stumm geblieben ist, wird nicht erneut
             // gefragt — der Timeout kostet sonst je Artikel 90 s ohne Aussicht auf Antwort.
-            if (_quellenTot.Contains(quelle))
+            if (_quellenTot.Contains(key))
             {
+                uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht "nichts gefunden"
                 continue;
             }
 
-            if (quelle == MainSearchSource)
+            if (caps.IsMainSearch)
             {
                 // F-M497: eine Quelle ohne das, was ihr Pfad braucht, tritt nicht an — sie steht
                 // dann auch nicht in der Liste der gefragten Quellen.
-                if (!_config.IsConfiguredForDownload(MainSearchSource))
+                if (!caps.ReadyForDownload)
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
                         "[Sub Scribe-D] {File} — SubDL skipped — not configured (required for SubDL only)",
@@ -1922,7 +2106,7 @@ public sealed class DownloadPipeline : IDisposable
                         Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath));
                     _letzteFrageOhneAntwort = true;
                     _quellenOhneAntwortInDiesemItem++;
-                    MerkeQuelleTot(quelle);
+                    MerkeQuelleTot(key);
                     continue;
                 }
                 catch (OperationCanceledException)
@@ -1940,7 +2124,13 @@ public sealed class DownloadPipeline : IDisposable
                 }
 
                 _letzteFrageOhneAntwort = false;
-                gefragteQuellen.Add(quelle);
+                gefragteQuellen.Add(key);
+
+                // F-M866: auch die Hauptsuche sagt, was sie gehört hat. Vorher stand ihr Name NACKT in
+                // der Liste, und „kein Status lesbar" war von „hat nicht geantwortet" nicht zu
+                // unterscheiden — eine leere Antwort sah wie eine Systemstörung aus. Gezählt wird der
+                // reguläre Korb; die HI-Seite dieser Quelle hat ihren eigenen.
+                antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);
                 continue;
             }
 
@@ -1950,6 +2140,41 @@ public sealed class DownloadPipeline : IDisposable
             if (missing.Count == 0)
             {
                 continue;
+            }
+
+            // F-M847 (Betreiber-Korrektur 30.11.2026: „Hatten wir nicht gesagt dass bei download quota zu
+            // auch die entsprechende engine nicht mehr sucht mit sonderlocke für subsource?"): F-M829 gilt
+            // für JEDE Quelle, nicht nur für die Hauptsuche. Ist das ABRUF-Kontingent dieser Quelle
+            // aufgebraucht oder pausiert sie, wird sie gar nicht erst gesucht — ein Kandidat, den man
+            // nicht holen darf, ist keiner. Gemessen am 30.11.2026 auf prod: opensubtitles.com stand bei
+            // 20/20 Abrufen und wurde trotzdem 40-mal gefragt, 39 Aufträge, 12 Fehler, 0 Treffer.
+            // Die Sonderlocke der fünften Quelle liegt in ihrer EIGENEN Auskunft: sie führt kein
+            // Abruf-Kontingent, sondern Raten je Fenster, und ihre Antwort meldet Spent/Paused schon aus
+            // dem Tages-/Stundenfenster (F-M830, F-M835). Hier wird nichts quellenspezifisch geprüft.
+            if (_abrufKontingentGelesen.Add(key))
+            {
+                var abrufKontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+                if (abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+                {
+                    MerkeQuelleTot(key);
+                    summary.QuotaStopped++;
+
+                    // F-M835 (Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min
+                    // plus 300 min or later if already one scheduled"): nennt die Auskunft eine Frist, wird
+                    // sie zum Feuer. Das TAGES-Budget der fünften Quelle trägt sie (nächste UTC-Mitternacht
+                    // plus 30..300 min), das STUNDEN-Budget nicht mehr („no recovery fire"). Die Sammelstelle
+                    // behält das spätere der beiden Feuer — „or later if already one scheduled".
+                    if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
+                    {
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?
+                            .ScheduleRecoveryFireAt(upload: false, ablaufFrist.UtcDateTime);
+                    }
+                    _logger.LogWarning(
+                        "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
+                        Path.GetFileName(mediaPath), Api.Endpoints.Provenance.Name(quelle),
+                        abrufKontingent.Reason ?? abrufKontingent.State.ToString());
+                    continue;
+                }
             }
 
             foreach (string lang in missing)
@@ -1962,34 +2187,36 @@ public sealed class DownloadPipeline : IDisposable
 
                 // F-M664: der HI-Korb DIESER Quelle. Er lebt so lange wie der Vorgang, weil eine
                 // Engine mehrere Sprachen liefert — und er ist der einzige, den diese Quelle fuellt.
-                if (!hiProQuelle.TryGetValue(quelle, out var hiKorb))
+                if (!hiProQuelle.TryGetValue(key, out var hiKorb))
                 {
                     hiKorb = new List<SubtitleCandidate>();
-                    hiProQuelle[quelle] = hiKorb;
+                    hiProQuelle[key] = hiKorb;
                 }
 
                 // F-M663/F-M664: die Methode gibt nur die regulaere Seite zurueck; was sie als HI
                 // erkennt, landet in `hiKorb` — dem HI-Pool DIESER Engine, nicht in dieser Liste und
                 // nicht im Korb einer anderen Quelle. Die Stufenfolge innerhalb von tvst (ZIP →
                 // Einzeleintrag → HI) entscheidet der Endpunkt; hier kommt sie fertig an.
-                treffer.AddRange(await ForeignCandidatesAsync(quelle, title, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct).ConfigureAwait(false));
+                treffer.AddRange(await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, ct).ConfigureAwait(false));
 
                 if (_letzteFrageOhneAntwort)
                 {
-                    ohneAntwort.Add(quelle);
+                    ohneAntwort.Add(key);
                 }
 
                 fremdProSprache[lang] = treffer;
             }
 
             // F-M521: the status of the LAST request that source made, plus the hits it produced.
-            int status = quelle == Configuration.SubtitleProvider.MovieSubtitles
-                ? _msubClient.LastStatus
-                : _tvClient?.LastStatus ?? 0;
+            // Je Quelle der Client, der sie wirklich gefahren hat; eine Quelle ohne eigenen Client in
+            // diesem Lauf (die vierte) meldet 0 = „kein Status zu lesen" statt der Zahl einer anderen.
+            // F-M769: der Status kommt aus der Selbstauskunft der Quelle, nicht aus einem Vergleich
+            // mit ihrem Namen. Führt sie keine, meldet sie 0 = „kein Status zu lesen".
+            int status = caps.Diagnostics?.LastStatus ?? 0;
             int trefferZahl = fremdProSprache.Values.Sum(liste => liste.Count(c => c.Provider == quelle));
-            antworten[quelle] = Api.SiteTrace.Answer(status, trefferZahl);
+            antworten[key] = Api.SiteTrace.Answer(status, trefferZahl);
 
-            gefragteQuellen.Add(quelle);
+            gefragteQuellen.Add(key);
         }
 
         // F-M663/F-M664: die HI-Treffer bleiben in ihren Koerben. Sie haengen an derselben Bedingung wie
@@ -2038,9 +2265,24 @@ public sealed class DownloadPipeline : IDisposable
         // Lauf nicht (ihr Schalter aus oder nicht konfiguriert), wird sie auch nicht als „gefragt"
         // gestempelt — sonst schoebe ein tvst-only-Lauf die naechste SubDL-Suche um das ganze
         // Intervall, obwohl SubDL gar nicht gefragt wurde.
-        if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchSource))
+        // F-M829: derselbe Grundsatz für den Takt selbst — ein halber Lauf ist kein Stempel. Fiel in
+        // diesem Artikel eine geplante Quelle aus (keine Antwort oder schon vorher aus dem Lauf
+        // genommen), wird gar nicht gestempelt: das Item bleibt fällig und wird im nächsten Lauf
+        // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
+        // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
+        // geänderte Quellenlage den Takt später von selbst aufhebt.
+        if (!_config.DownloadDryRun
+            && gefragteQuellen.Contains(MainSearchKey)
+            && ohneAntwort.Count == 0
+            && uebersprungeneQuellen == 0)
         {
-            _searchTracker.MarkSearched(item.Id.ToString(), targets);
+            _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
+        }
+        else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe-D] {File} — no search stamp: {Missing} source(s) of this item did not answer (F-M829); it stays due for the next run",
+                Path.GetFileName(mediaPath), ohneAntwort.Count + uebersprungeneQuellen);
         }
 
         // ID sanity check + fallback — compare the searched id with the
@@ -2148,7 +2390,7 @@ public sealed class DownloadPipeline : IDisposable
                 gefragteQuellen.Count == 0
                     ? "none"
                     : string.Join(", ", gefragteQuellen.Select(q =>
-                        Api.Endpoints.Provenance.Name(q)
+                        (_sources.Capabilities(q)?.Short ?? q)
                         + (antworten.TryGetValue(q, out var a) ? " (" + a + ")" : string.Empty))));
 
             // F-M661 (Messung 21.11.2026): 1.160 Ziele, 1.128 davon leer — bei taeglichem Takt
@@ -2157,8 +2399,14 @@ public sealed class DownloadPipeline : IDisposable
             // den Takt (EmptyGap), jede Suche MIT Treffer raeumt ihn ueber MarkSearched wieder weg.
             // Nur stempeln, wenn die Hauptsuche wirklich gefragt wurde und es kein Trockenlauf ist —
             // dieselbe Bedingung wie beim Such-Stempel daneben (F-M504).
+            // F-M829: gestempelt wird nur, wenn JEDE geplante Quelle auch geantwortet hat. Vorher
+            // zählte „keine Antwort" wie „null Treffer": auf Prod am 30.11.2026 nahm ein Lauf mit
+            // 808 SSL-Warnungen und 341 Kontingent-Absagen 224 Titel für sieben Tage aus dem Verkehr —
+            // Fragen, die niemand beantwortet hat.
+            bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;
             if (!_config.DownloadDryRun
-                && gefragteQuellen.Contains(MainSearchSource)
+                && gefragteQuellen.Contains(MainSearchKey)
+                && alleQuellenHabenGeantwortet
                 && _searchTracker.MarkSearchEmpty(item.Id.ToString()))
             {
                 LogUtil.PerItem(
@@ -2176,15 +2424,22 @@ public sealed class DownloadPipeline : IDisposable
         // F-M504: der Rang einer Quelle in der Frage-Reihenfolge — 0 heisst „zuerst gefragt". Er ist die
         // fuehrende Stufe der Rangfolge weiter unten. Bei zwei Quellen ist das dieselbe Aussage wie
         // vorher (tvsubtitles-first ⇔ tvst vor SubDL), bei drei Quellen bleibt sie richtig, ohne Umbau.
-        var quellenRang = new Dictionary<Configuration.SubtitleProvider, int>();
+        // F-M769: der Rang ist ein Rang der QUELLE (Schlüssel), kein Vergleich mit einem Namen.
+        var quellenRang = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int i = 0; i < quellenReihenfolge.Count; i++)
         {
-            quellenRang[quellenReihenfolge[i]] = i;
+            quellenRang[quellenReihenfolge[i].Capabilities.Key] = i;
         }
 
         string orderText = quellenReihenfolge.Count == 0
             ? "none"
-            : string.Join(", ", quellenReihenfolge.Select(Api.Endpoints.Provenance.Name));
+            : string.Join(", ", quellenReihenfolge.Select(e => e.Capabilities.Short));
+
+        // F-M769: die Adresse, die die Familie dieser Medienart einnimmt — aus der Registry, nicht aus
+        // einem festen Seitennamen. Sie steht nur noch als Etikett der Zeile.
+        string seitenLabel = _sources.Engines
+            .FirstOrDefault(e => e.Capabilities.Seat != e.Capabilities.Key && e.Capabilities.Serves(isSeries))
+            ?.Capabilities.Key ?? "family";
 
         string videoBase = Path.GetFileNameWithoutExtension(mediaPath);
         double? videoFps = GetVideoFps(item);
@@ -2231,27 +2486,29 @@ public sealed class DownloadPipeline : IDisposable
                 langCands = candidates.Where(c => c.Language == lang).ToList();
             }
 
-            if (gefragteQuellen.Any(quelle => quelle != MainSearchSource))
+            if (gefragteQuellen.Any(key => key != MainSearchKey))
             {
                 // Eine Zahl JE gefragter Quelle in EINER Zeile: eine Quelle, die nichts geliefert hat,
                 // ist damit im Log sichtbar und nicht mehr nur abwesend (F-M494). Die Zeile laeuft
                 // ueber die Liste der Quellen und nicht ueber zwei feste Namen (F-M504) — eine dritte
                 // Quelle steht hier ohne Umbau. Die Bedingung fragt, ob ausser der Hauptsuche
                 // ueberhaupt eine Quelle mitgelaufen ist; ohne sie waere die Zeile eine Selbstauskunft.
-                string zaehlung = string.Join(", ", quellenReihenfolge.Select(quelle =>
-                    langCands.Count(c => c.Provider == quelle).ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " " + Api.Endpoints.Provenance.Name(quelle) + " candidate(s)"
-                    + (antworten.TryGetValue(quelle, out var a) ? " (" + a + ")" : string.Empty)));
+                string zaehlung = string.Join(", ", quellenReihenfolge.Select(engine =>
+                    langCands.Count(c => Api.Endpoints.Provenance.Name(c.Provider) == engine.Capabilities.Key)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " " + engine.Capabilities.Short + " candidate(s)"
+                    + (antworten.TryGetValue(engine.Capabilities.Key, out var a) ? " (" + a + ")" : string.Empty)));
                 // F-M510 (Messung 15.11.2026, erster Film-Lauf auf jf-test): hier stand das Etikett der
                 // SERIEN-Seite fest im Text, obwohl die gefragte Adresse moviesubtitles.org war. Es
-                // nennt jetzt die Adresse, die TATSAECHLICH gefragt wurde: SourceOrder.FamilyPage(isSeries)
+                // nennt jetzt die Adresse, die TATSAECHLICH gefragt wurde: seitenLabel (der Sitz der Familie,
+                // den die Registry für diese Medienart führt)
                 // ist die eine Stelle, an der die Medienart eine Seite auswaehlt (Serie → tvsubtitles,
                 // Film → moviesubtitles). Die Aussage der Zeile bleibt unveraendert — Kandidaten JE
                 // gefragter Quelle und die Frage-Reihenfolge; die Zaehlung laeuft weiter ueber die Liste
                 // der Quellen, nicht ueber einen festen Namen.
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[{Src}-D] {File} [{Lang}] — {Counts}, order {Order}",
-                    Api.Endpoints.Provenance.Name(Api.Endpoints.SourceOrder.FamilyPage(isSeries)),
+                    seitenLabel,
                     Path.GetFileName(mediaPath), lang, zaehlung, orderText);
             }
 
@@ -2285,7 +2542,7 @@ public sealed class DownloadPipeline : IDisposable
                 // Rangfolge unveraendert (Pack vor Textscore).
                 // F-M504: „zuerst gefragt" ist ein RANG in der Frage-Reihenfolge, kein Vergleich mit
                 // einer bestimmten Quelle — bei drei Quellen sortiert dieselbe Zeile sie richtig.
-                .OrderBy(x => QuellenRang(quellenRang, x.Cand.Provider))
+                .OrderBy(x => QuellenRang(quellenRang, Api.Endpoints.Provenance.Name(x.Cand.Provider)))
                 .ThenByDescending(x => x.Pack)
                 .ThenByDescending(x => x.Score)
                 .ToList();
@@ -2461,7 +2718,7 @@ public sealed class DownloadPipeline : IDisposable
                             // F-M464: the SDH fetch carries its own outcome — no reset, no state on
                             // the client, nothing a later request could overwrite.
                             DownloadOutcome hiDl = hi.Provider == MainSearchSource
-                                ? await FetchArchiveAsync(hi.NId, ct, season, episode, null).ConfigureAwait(false)
+                                ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                 : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
                             var hiBytes = CorrectInvisibleCues(hiDl.Content, lang);
 
@@ -2481,7 +2738,7 @@ public sealed class DownloadPipeline : IDisposable
                                 _watchdog?.Heartbeat();
                                 _api.ResetRateLimitFlag();
                                 hiDl = hi.Provider == MainSearchSource
-                                    ? await FetchArchiveAsync(hi.NId, ct, season, episode, null).ConfigureAwait(false)
+                                    ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                     : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
                                 hiBytes = CorrectInvisibleCues(hiDl.Content, lang);
                             }
@@ -2650,16 +2907,19 @@ public sealed class DownloadPipeline : IDisposable
                                                         ct).ConfigureAwait(false);
 
                                                     // Same row as the HI corrected file (see the main path).
+                                                    // F-M769: Herkunft und Kennung der Quelle aus einer Auskunft.
+                                                    var herkunftHiOriginal = OriginOf(hi, _sources);
                                                     Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                                         hiOriginalHash, mediaHash, lang, true,
                                                         fileName: Path.GetFileName(hiOriginalPath), path: hiOriginalPath,
                                                         // F-M493: auch das behaltene HI-Original traegt seine Herkunft.
                                                         // Der HI-Pool ist SubDL — die Marke ist die des HI-Treffers.
-                                                        origin: Api.Endpoints.Provenance.Name(hi.Provider),
-                                                        originId: hi.Provider == Configuration.SubtitleProvider.Subdl ? hi.SubdlId : hi.Url,
-                                                        subdlDownloadId: hi.Provider == Configuration.SubtitleProvider.Subdl ? hi.SubdlId : null,
-                                                        tvSubtitlesDownloadId: hi.Provider == Configuration.SubtitleProvider.TvSubtitles ? hi.Url : null,
-                                                        moviesubtitlesDownloadId: hi.Provider == Configuration.SubtitleProvider.MovieSubtitles ? hi.Url : null));
+                                                        origin: herkunftHiOriginal.Origin,
+                                                        originId: herkunftHiOriginal.OriginId,
+                                                        subdlDownloadId: herkunftHiOriginal.Subdl,
+                                                        tvSubtitlesDownloadId: herkunftHiOriginal.Tvst,
+                                        osDownloadId: herkunftHiOriginal.Os, ssDownloadId: herkunftHiOriginal.Ss,
+                                                        moviesubtitlesDownloadId: herkunftHiOriginal.Msub));
 
                                                     if (_config.LogMode >= LogLevelMode.Verbose)
                                                     {
@@ -2677,15 +2937,18 @@ public sealed class DownloadPipeline : IDisposable
                                             }
                                         }
 
+                                        // F-M769: Herkunft und Kennung der Quelle aus einer Auskunft.
+                                        var herkunftHi = OriginOf(hi, _sources);
                                         Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                             hiHash, mediaHash, lang, true,
                                             Path.GetFileName(hiPath), hiPath,
                                             // F-M493: jede Ablage traegt ihre Herkunft, auch die HI-Fassung.
-                                            origin: Api.Endpoints.Provenance.Name(hi.Provider),
-                                            originId: hi.Provider == Configuration.SubtitleProvider.Subdl ? hi.SubdlId : hi.Url,
-                                            subdlDownloadId: hi.Provider == Configuration.SubtitleProvider.Subdl ? hi.SubdlId : null,
-                                            tvSubtitlesDownloadId: hi.Provider == Configuration.SubtitleProvider.TvSubtitles ? hi.Url : null,
-                                            moviesubtitlesDownloadId: hi.Provider == Configuration.SubtitleProvider.MovieSubtitles ? hi.Url : null));
+                                            origin: herkunftHi.Origin,
+                                            originId: herkunftHi.OriginId,
+                                            subdlDownloadId: herkunftHi.Subdl,
+                                            tvSubtitlesDownloadId: herkunftHi.Tvst,
+                                        osDownloadId: herkunftHi.Os, ssDownloadId: herkunftHi.Ss,
+                                            moviesubtitlesDownloadId: herkunftHi.Msub));
                                         _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
                                         // F-M759: auch die HI-Fassung kann aus einem Archiv kommen — dann
                                         // zaehlt sie einen Season pack, keinen Untertitel.
@@ -2847,10 +3110,28 @@ public sealed class DownloadPipeline : IDisposable
                 attempts++;
 
                 // F-M43 Stufe 1 — FPS pre-check (skip criterion when candidate fps unknown)
+                //
+                // F-M809: Wo die Quelle selbst umrechnen kann, ist eine abweichende Rate kein
+                // Ausschluss, sondern ein Auftrag. Der Kandidat traegt dann beide Raten und der Abruf
+                // schickt sie mit; entschieden wird ueber die FAEHIGKEIT, nicht ueber den Quellennamen.
+                Sources.SourceCapabilities? candCaps = _sources.ByKey(Api.Endpoints.Provenance.Name(cand.Provider))?.Capabilities;
+                bool candCanConvert = candCaps?.CanConvertFramerate == true;
                 if (videoFps.HasValue && cand.Fps > 0 && _config.DownloadFpsTolerancePercent > 0)
                 {
                     double diffPct = Math.Abs(cand.Fps - videoFps.Value) / videoFps.Value * 100.0;
-                    if (diffPct > _config.DownloadFpsTolerancePercent)
+                    if (diffPct > _config.DownloadFpsTolerancePercent && candCanConvert)
+                    {
+                        cand.ConvertFromFps = cand.Fps;
+                        cand.ConvertToFps = videoFps.Value;
+
+                        if (_config.LogMode >= LogLevelMode.Verbose)
+                        {
+                            LogUtil.PerItem(_config.LogMode, _logger,
+                                "[Sub Scribe-D] {File} [{Lang}] — FPS convert {Release}: {CandFps} -> {VidFps} (source converts)",
+                                Path.GetFileName(mediaPath), lang, cand.ReleaseName, cand.Fps, videoFps.Value);
+                        }
+                    }
+                    else if (diffPct > _config.DownloadFpsTolerancePercent)
                     {
                         if (_config.LogMode >= LogLevelMode.Verbose)
                         {
@@ -2947,7 +3228,7 @@ public sealed class DownloadPipeline : IDisposable
                 // ist das ihr Fehlschlag: der naechste Kandidat kommt dran, und die Quelle bleibt fuer
                 // den Rest des Laufs draussen. Vorher flog dieser Timeout bis zum Lauf-Ende durch —
                 // der Such-Teil war seit F-M591 abgesichert, der Abhol-Teil nicht.
-                if (_quellenTot.Contains(cand.Provider))
+                if (_quellenTot.Contains(Api.Endpoints.Provenance.Name(cand.Provider)))
                 {
                     LogUtil.PerItem(_config.LogMode, _logger,
                         "[Sub Scribe-D] {File} [{Lang}] — candidate from {Source} skipped: that source stopped answering in this run (F-M592)",
@@ -2967,7 +3248,7 @@ public sealed class DownloadPipeline : IDisposable
                         "[Sub Scribe-D] {File} [{Lang}] — {Source} did not answer while delivering the file (client timeout); trying the next candidate (F-M592).",
                         Path.GetFileName(mediaPath), lang, Api.Endpoints.Provenance.Name(cand.Provider));
                     _letzteFrageOhneAntwort = true;
-                    MerkeQuelleTot(cand.Provider);
+                    MerkeQuelleTot(Api.Endpoints.Provenance.Name(cand.Provider));
                     continue;
                 }
                 catch (OperationCanceledException)
@@ -3011,7 +3292,9 @@ public sealed class DownloadPipeline : IDisposable
 
                 // F-M49: optional daily-limit resume — wait out the quota window
                 // once, then retry the same candidate with the fresh quota.
-                if (_api.ServerRateLimited && !_api.TransientOverload && await WaitOutDailyLimitAsync(ct).ConfigureAwait(false))
+                // F-M813: die Quelle, die den Abruf beantwortet hat — nicht die Vorgabe der Registry.
+                if (_api.ServerRateLimited && !_api.TransientOverload
+                    && await WaitOutDailyLimitAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct).ConfigureAwait(false))
                 {
                     _api.ResetRateLimitFlag();
                     _watchdog?.Heartbeat();
@@ -3030,7 +3313,7 @@ public sealed class DownloadPipeline : IDisposable
                     // NICHT den Lauf, sondern nimmt diese Quelle für den Rest des Laufs heraus. Der
                     // Eintrag bleibt fällig (nicht als gesucht verbucht), die nächsten Einträge laufen
                     // mit den übrigen Quellen weiter.
-                    MerkeQuelleTot(Configuration.SubtitleProvider.Subdl);
+                    MerkeQuelleTot(MainSearchKey);
                     return;
                 }
 
@@ -3069,6 +3352,25 @@ public sealed class DownloadPipeline : IDisposable
 
                 if (bytes == null || bytes.Length < 100)
                 {
+                    // F-M844 (Betreiberansage 30.11.2026): ein Kandidat, den die Quelle nicht
+                    // beantworten DURFTE (Kontingent aufgebraucht, Quelle pausiert), ist kein Reject.
+                    // Getrennt gezaehlt, mit eigener Zeile, und ohne die Berichtswege der Rejects.
+                    // F-M848 (Betreiberfrage 01.12.2026: „41 downloads rejected after being fetched?"):
+                    // die Regel gilt fuer JEDEN Weg ohne Abruf, nicht nur fuer die Kontingent-Sperre.
+                    // Gemessen im Lauf 03:52 auf prod: 24 „rejected after fetch", davon 23 mit dem Grund
+                    // „no bytes (no request made)" — Route `source-off` (die Quelle war im Lauf schon
+                    // draussen). Ein Reject setzt einen Abruf voraus; ohne Abruf ist es ein Skip.
+                    if (dl.Skipped || dl.NoRequest)
+                    {
+                        // F-M844 (Betreiber-Korrektur 30.11.2026: „Kein eigener Zähler"): der Skip zaehlt
+                        // in den vorhandenen Skip-Topf, nicht in einen eigenen.
+                        summary.SkippedItems++;
+                        LogUtil.PerItem(_config.LogMode, _logger,
+                            "[Sub Scribe-D] {File} [{Lang}] — download skip {Release}: {Reason} (F-M844)",
+                            Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.Route);
+                        continue;
+                    }
+
                     // F-M286: fetched and thrown away — the bytes came back (or the call answered
                     // without a body) and were discarded, so the request was spent. Counted here,
                     // like every other reject path; F-M255 added the line, F-M286 the number.
@@ -3197,7 +3499,14 @@ public sealed class DownloadPipeline : IDisposable
                         byte[]? siblingBytes = eigeneQuelle is null
                             ? null
                             : (await eigeneQuelle.FetchAsync(
-                                new Sources.SourceFetchRequest("u:" + cand.Url, MemberName: sibling.Name) { Season = season },
+                                new Sources.SourceFetchRequest(
+                                    string.IsNullOrEmpty(cand.Handle) ? "u:" + cand.Url : cand.Handle,
+                                    MemberName: sibling.Name)
+                                {
+                                    Season = season,
+                                    InFps = cand.ConvertFromFps,
+                                    OutFps = cand.ConvertToFps,
+                                },
                                 ct).ConfigureAwait(false)).Bytes;
                         if (siblingBytes is { Length: 0 })
                         {
@@ -3610,6 +3919,8 @@ public sealed class DownloadPipeline : IDisposable
                                 // IsContentKnown / the content hash before doing anything — the seeder
                                 // drops the file from the queue and the uploader returns
                                 // duplicate-content. No new vocabulary, no second mechanism.
+                                // F-M769: Herkunft und Kennung der Quelle aus einer Auskunft.
+                                var herkunftOriginal = OriginOf(cand, _sources);
                                 Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                                     originalHash, mediaHash, lang, effectiveHi,
                                     fileName: Path.GetFileName(originalPath), path: originalPath,
@@ -3618,11 +3929,12 @@ public sealed class DownloadPipeline : IDisposable
                                     // eigene Zeile, also braucht SIE die Marke — sonst weiss ein spaeterer
                                     // Upload nicht, wohin die Datei gehoert (F-M487), und „kein Reup je
                                     // Quelle" (F-M489) sieht sie nicht.
-                                    origin: Api.Endpoints.Provenance.Name(cand.Provider),
-                                    originId: cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : cand.Url,
-                                    subdlDownloadId: cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : null,
-                                    tvSubtitlesDownloadId: cand.Provider == Configuration.SubtitleProvider.TvSubtitles ? cand.Url : null,
-                                    moviesubtitlesDownloadId: cand.Provider == Configuration.SubtitleProvider.MovieSubtitles ? cand.Url : null));
+                                    origin: herkunftOriginal.Origin,
+                                    originId: herkunftOriginal.OriginId,
+                                    subdlDownloadId: herkunftOriginal.Subdl,
+                                    tvSubtitlesDownloadId: herkunftOriginal.Tvst,
+                                        osDownloadId: herkunftOriginal.Os, ssDownloadId: herkunftOriginal.Ss,
+                                    moviesubtitlesDownloadId: herkunftOriginal.Msub));
 
                                 if (_config.LogMode >= LogLevelMode.Verbose)
                                 {
@@ -3648,18 +3960,21 @@ public sealed class DownloadPipeline : IDisposable
                     // for a variant that was already on disk, run after run.
                     // F-M670: die Kennung des Funds steht als `subdlDownloadId` an der Marke (Matrix
                     // `SourceId`) — der zweite Ort (`embeds.SubdlId`/`sidecars.SubdlId`) ist entfallen.
+                    // F-M769: Herkunft und Kennung der Quelle aus einer Auskunft.
+                    var herkunft = OriginOf(cand, _sources);
                     Registry.MarkAndFlush(() => Registry.MarkDownloaded(
                         contentHash, mediaHash, lang, effectiveHi,
                         Path.GetFileName(targetPath), targetPath,
                         // F-M486: die Herkunft wandert in den Store — Quelle und deren eigene Id.
                         // Ohne sie wüsste ein späterer Upload nicht, wohin dieser Fund gehört (F-M487).
                         // F-M493: benannt uebergeben, damit alle vier Schreibstellen gleich aussehen.
-                        origin: Api.Endpoints.Provenance.Name(cand.Provider),
-                        originId: cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : cand.Url,
+                        origin: herkunft.Origin,
+                        originId: herkunft.OriginId,
                         // F-M488: und zusätzlich in das eigene Feld der Quelle und Richtung.
-                        subdlDownloadId: cand.Provider == Configuration.SubtitleProvider.Subdl ? cand.SubdlId : null,
-                        tvSubtitlesDownloadId: cand.Provider == Configuration.SubtitleProvider.TvSubtitles ? cand.Url : null,
-                        moviesubtitlesDownloadId: cand.Provider == Configuration.SubtitleProvider.MovieSubtitles ? cand.Url : null));
+                        subdlDownloadId: herkunft.Subdl,
+                        tvSubtitlesDownloadId: herkunft.Tvst,
+                                        osDownloadId: herkunft.Os, ssDownloadId: herkunft.Ss,
+                        moviesubtitlesDownloadId: herkunft.Msub));
                     _qaFails.RecordSuccess(item.Id.ToString(), lang); // A real save resets the QA counter
 
                     // F-M491 (operator order 15.11.2026: "ein gefundenes und die signifikanz erfüllendes
@@ -3671,21 +3986,28 @@ public sealed class DownloadPipeline : IDisposable
                     // F-M759: ein Zip ist ein Season pack. Kommen die Bytes aus einem Archiv, zaehlt die
                     // erste bediente Folge EINEN Season pack, und die weiteren Folgen aus demselben
                     // Archiv zaehlen gar nichts mehr — weder als Pack noch als Untertitel.
+                    // F-M832 (gemessen 30.11.2026): die Signifikanz entscheidet, WIE ein Fund zählt — nicht,
+                    // OB er zählt. Vorher fiel ein Behälter, dessen einzige bediente Folge gespeichert
+                    // wurde, aber den Tonabgleich nicht bestand, in GAR KEINEN Zähler (der Pack-Zähler
+                    // verlangt Erfolg, und der Zweig darunter war für Behälter nicht erreichbar): die
+                    // Datei lag auf der Platte, und die Bilanz sagte „0 saved". Jetzt zählt jeder
+                    // gespeicherte Fund genau einmal — ohne Signifikanz in seinen eigenen Topf, mit
+                    // Signifikanz als Staffelpack (einmal je Archiv, F-M759) oder als Untertitel.
                     bool erfolg = !_config.QaDownloadAutoSync || alignedForNaming;
-                    if (IstSeasonPack(cand))
+                    if (!erfolg)
                     {
-                        if (ZaehleSeasonPack(cand, erfolg))
+                        summary.DownloadedWithoutSignificance++;
+                    }
+                    else if (IstSeasonPack(cand))
+                    {
+                        if (ZaehleSeasonPack(cand, true))
                         {
                             summary.SeasonPacksDownloaded++;
                         }
                     }
-                    else if (erfolg)
-                    {
-                        summary.Downloaded++;
-                    }
                     else
                     {
-                        summary.DownloadedWithoutSignificance++;
+                        summary.Downloaded++;
                     }
 
                     // F-M594: derselbe Griff wie bei der HI-Fassung — der Takt ist der Slot vor dem
@@ -4055,11 +4377,13 @@ public sealed class DownloadPipeline : IDisposable
         var noHi = new List<SubtitleCandidate>();
 
         // F-M497 (Operator-Anweisung 15.11.2026: „Wenn subdl nich konfiguriert -> skip subdl
-        // download"): ohne API-Schluessel gibt es keine SubDL-Suche. Sie faellt aus der Kette, statt
-        // den Lauf mit einem 403 auf ihrem ersten Aufruf zu beenden (das war der alte Reflex: der
+        // download"): ohne API-Schluessel gibt es keine Suche der Hauptsuche. Sie faellt aus der Kette,
+        // statt den Lauf mit einem 403 auf ihrem ersten Aufruf zu beenden (das war der alte Reflex: der
         // Schluessel fehlte, also starb der ganze Lauf). Die andere Quelle laeuft weiter; die Zeile
         // nennt den Grund genau einmal pro Datei.
-        if (!_config.IsConfiguredForDownload(Configuration.SubtitleProvider.Subdl))
+        // F-M769: „liegt vor, was diese Quelle braucht" ist eine Fähigkeit der Hauptsuche, kein
+        // Konfigurationsfeld mit ihrem Namen.
+        if (_sources.MainSearch?.Capabilities.ReadyForDownload != true)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {File} — SubDL skipped — not configured (required for SubDL only)",
@@ -4276,8 +4600,11 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="season">Wanted season (0 = none).</param>
     /// <param name="episode">Wanted episode (0 = none).</param>
     /// <param name="member">Member name to prefer inside the archive (null = derive from season/episode).</param>
+    /// <param name="handle">F-M808: der Griff, den die Suche ausgegeben hat. Ist er gesetzt, wird ER
+    /// dem Abruf gegeben; nur ohne Griff wird die Kennung in die Altform <c>n:</c> gekleidet, die die
+    /// Legacy-Clients fuehren.</param>
     /// <returns>What the fetch produced, with its own outcome.</returns>
-    private async Task<DownloadOutcome> FetchArchiveAsync(string? nId, CancellationToken ct, int season, int episode, string? member)
+    private async Task<DownloadOutcome> FetchArchiveAsync(string? nId, CancellationToken ct, int season, int episode, string? member, string? handle = null)
     {
         if (string.IsNullOrEmpty(nId))
         {
@@ -4302,9 +4629,19 @@ public sealed class DownloadPipeline : IDisposable
             return DownloadOutcome.None("no-source-engine");
         }
 
+        // F-M808: der Griff der Suche schlaegt die gebaute Altform. Die Form <c>n:</c> ist SubDLs
+        // Griff-Sprache; jede andere Quelle haette hier ihre eigene Kennung als Datei-Kennung bekommen.
+        string griff = string.IsNullOrEmpty(handle) ? "n:" + nId : handle;
         Sources.SourceFetchAnswer answer = await engine.FetchAsync(
-            new Sources.SourceFetchRequest("n:" + nId, episode, member) { Season = season },
+            new Sources.SourceFetchRequest(griff, episode, member) { Season = season },
             ct).ConfigureAwait(false);
+
+        // F-M821 (Betreiber-Anweisung 30.11.2026: „Den 406 dann bitte ins recovery fire delegieren"):
+        // eine Bremse DIESER Quelle ist dieselbe Lage wie eine 429 der ersten — sie wird ausgesessen und
+        // das Feuer auf die Frist der Antwort gestellt. Vorher setzte nur der SubDL-Client die Marke, ein
+        // 406 der vierten Quelle blieb folgenlos beim Kandidaten liegen.
+        answer = await DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)
+            .ConfigureAwait(false);
 
         return OutcomeOf(answer, Api.Endpoints.Provenance.Name(MainSearchSource));
     }
@@ -4333,8 +4670,13 @@ public sealed class DownloadPipeline : IDisposable
             return DownloadOutcome.None("no-source-engine");
         }
 
+        // F-M808: derselbe Grundsatz wie beim Nebenquellen-Abruf — der Griff der Suche, nicht die Adresse.
+        string griffHit = string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle;
         Sources.SourceFetchAnswer answer = await engine
-            .FetchAsync(new Sources.SourceFetchRequest(hit.Url) { Language = hit.Language }, ct)
+            .FetchAsync(new Sources.SourceFetchRequest(griffHit) { Language = hit.Language }, ct)
+            .ConfigureAwait(false);
+
+        answer = await DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)
             .ConfigureAwait(false);
 
         if (!answer.HasBytes)
@@ -4411,11 +4753,11 @@ public sealed class DownloadPipeline : IDisposable
     /// F-M507: WAS die Quelle zum Suchen braucht, unterscheidet sich und steht deshalb hier, EINMAL:
     /// tvsubtitles.net sucht über Serienname, Staffel und Folge (ohne Staffel/Folge gibt es dort nichts
     /// zu suchen), moviesubtitles.org über Film-Titel und Jahr und kennt beides nicht. Die Medienart ist
-    /// vorher schon entschieden (<see cref="Api.Endpoints.SourceOrder.AppliesTo"/>) — was hier steht, ist
+    /// vorher schon entschieden (<see cref="Sources.SourceCapabilities.Serves"/>) — was hier steht, ist
     /// die zweite Frage: hat diese Quelle für DIESE Medienart überhaupt eine Suchform?
     /// </para>
     /// </summary>
-    /// <param name="quelle">Die Zusatzquelle, die gefragt wird.</param>
+    /// <param name="engine">Die Zusatzquelle, die gefragt wird.</param>
     /// <param name="title">Serien- bzw. Filmname (Quellen ohne Id-Index suchen daraus).</param>
     /// <param name="isSeries">Falsch bei Filmen — dann gibt es keine Staffel und keine Folge.</param>
     /// <param name="season">Staffel.</param>
@@ -4432,8 +4774,9 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Die Treffer dieser Quelle; leer, wenn sie nichts hat.</returns>
     private async Task<List<SubtitleCandidate>> ForeignCandidatesAsync(
-        Configuration.SubtitleProvider quelle,
+        Sources.ISourceEngine engine,
         string title,
+        string? imdbId,
         bool isSeries,
         int season,
         int episode,
@@ -4445,7 +4788,9 @@ public sealed class DownloadPipeline : IDisposable
         CancellationToken ct)
     {
         var leer = new List<SubtitleCandidate>();
-        var endpoint = EndpointFor(quelle);
+        Sources.SourceCapabilities caps = engine.Capabilities;
+        Configuration.SubtitleProvider quelle = Api.Endpoints.Provenance.Provider(caps.Key) ?? default;
+        var endpoint = EndpointFor(caps.Key);
         if (endpoint is null || string.IsNullOrWhiteSpace(title))
         {
             return leer;
@@ -4454,18 +4799,19 @@ public sealed class DownloadPipeline : IDisposable
         // F-M497/F-M507: auch eine Zusatzquelle tritt nicht an, wenn ihr das fehlt, was ihr Weg braucht.
         // Fuer tvst und msub ist die Antwort immer wahr (keine Zugangsdaten) — die Tuer steht trotzdem
         // hier, damit die naechste Quelle mit Schluessel nicht an ihr vorbeilaeuft.
-        if (!_config.IsConfiguredForDownload(quelle))
+        if (!caps.ReadyForDownload)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[{Source}-D] {File} [{Lang}] — skipped — not configured",
-                Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath ?? title), lang);
+                caps.Short, Path.GetFileName(mediaPath ?? title), lang);
             return leer;
         }
 
-        // F-M507: die Medienart ist die erste Tuer. Sie steht hier ein zweites Mal, weil diese Methode
-        // auch aus einem spaeteren Umbau heraus aufgerufen werden koennte — der Aufrufer hat sie ueber
-        // DownloadQueryOrder schon gefiltert.
-        if (!Api.Endpoints.SourceOrder.AppliesTo(quelle, isSeries))
+        // F-M507: die Medienart ist die erste Tuer — gefragt wird die Fähigkeit der Quelle
+        // (F-M769: <see cref="Sources.SourceCapabilities.Serves"/>), nicht ihr Name. Sie steht hier ein
+        // zweites Mal, weil diese Methode auch aus einem spaeteren Umbau heraus aufgerufen werden
+        // koennte — der Aufrufer hat sie ueber DownloadQueryOrder schon gefiltert.
+        if (!caps.Serves(isSeries))
         {
             return leer;
         }
@@ -4483,7 +4829,7 @@ public sealed class DownloadPipeline : IDisposable
         int? filmYear = null;
         string? filmNummer = null;
 
-        if (quelle == Configuration.SubtitleProvider.MovieSubtitles)
+        if (caps.NeedsFilmRecord)
         {
             // F-M591: der Filmweg fragt TMDb und dann die Filmnummer der Seite — beides VOR dem
             // eigentlichen Suchversuch. Genau hier lief der Lauf am 17.11.2026 in den Timeout und
@@ -4535,7 +4881,7 @@ public sealed class DownloadPipeline : IDisposable
                     "[moviesubtitles] {File} [{Lang}] — the film record did not answer (client timeout) — the run keeps going with the other sources (F-M591).",
                     Path.GetFileName(mediaPath ?? title), lang);
                 _letzteFrageOhneAntwort = true;
-                MerkeQuelleTot(Configuration.SubtitleProvider.MovieSubtitles);
+                MerkeQuelleTot(caps.Key);
                 return leer;
             }
             catch (OperationCanceledException)
@@ -4548,7 +4894,7 @@ public sealed class DownloadPipeline : IDisposable
         // TMDb-Datensatzes (F-M507) und die Nummer die aus dem Bestand; die Serien-Adresse braucht
         // Name, Staffel und Folge.
         var abfrage = SearchRequestFor(
-            imdbId: null,
+            imdbId: imdbId,
             tmdbId: tmdbId,
             name: filmName ?? title,
             isSeries: isSeries,
@@ -4572,43 +4918,45 @@ public sealed class DownloadPipeline : IDisposable
             // hinter der Engine; der Zaehler steht am gemeinsamen Client (F-M686), den dieser Lauf
             // ohnehin haelt. Diese Methode fuehrt keine Zusammenfassung, deshalb sammelt das Feld und
             // die Schlusszeile addiert.
-            if (quelle == Configuration.SubtitleProvider.TvSubtitles && _tvClient is not null)
+            // F-M769: die Zahl der verworfenen Einträge kommt aus der Selbstauskunft der Quelle. Führt
+            // sie keine, gibt es nichts zu zählen.
+            if (caps.Diagnostics is { } auskunft)
             {
-                _tvstFormatRejected += _tvClient.LastRejectedByFormat;
+                _tvstFormatRejected += auskunft.FormatRejected;
             }
 
             // F-M663: ist die Staffel-ZIP (Stufe 1) ausgefallen — keine ZIP, kaputte ZIP, Timeout —,
             // nennt EINE Zeile den Grund. Der Einzelweg der Folgenseite laeuft dann (oder ist gelaufen);
             // Stufe 1 blockiert ihn nicht.
             if (isSeries
-                && quelle == Configuration.SubtitleProvider.TvSubtitles
-                && _tvClient?.LastSeasonPackError is { Length: > 0 } packGrund)
+                && caps.Diagnostics?.ContainerError is { Length: > 0 } packGrund)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe-D] {File} [{Lang}] — Staffel-ZIP von tvsubtitles nicht nutzbar ({Reason}); der Einzelweg der Folgenseite traegt diese Sprache (F-M663)",
                     Path.GetFileName(mediaPath ?? title), lang, packGrund);
             }
 
-            // F-M523: die Seriennummer, die die Suche gerade aufgelöst hat, geht in den Store — der
-            // Download schrieb sie bisher nie, deshalb holte jeder Lauf die Serienliste erneut. Derselbe
+            // F-M523: die Nummer, die die Suche gerade aufgelöst hat, geht in den Store — der
+            // Download schrieb sie bisher nie, deshalb holte jeder Lauf die Liste erneut. Derselbe
             // Weg wie die Filmnummer (F-M517): Hash zuerst, Pfad als zweite Adresse, bei Mehrdeutigkeit
             // gar nichts. Ein Probelauf schreibt nichts (F-M22), und eine schon gespeicherte Nummer
             // bleibt unangetastet — sie wurde geprüft, als sie geschrieben wurde.
+            // F-M769: WELCHE Nummer und in WELCHES Feld, sagt die Selbstauskunft der Quelle. Der Ablauf
+            // kennt weder die Seriennummer von tvsubtitles noch den Namen ihres Bestandsfeldes.
             if (isSeries
-                && quelle == Configuration.SubtitleProvider.TvSubtitles
+                && caps.Diagnostics is { ResolvedMediaNumber: { Length: > 0 } aufgeloest } nummerAuskunft
+                && nummerAuskunft.MediaNumberField.Length > 0
                 && !_config.DryRun
-                && _tvClient?.LastResolvedShowId is int tvstId
-                && tvstId > 0)
+                && int.TryParse(aufgeloest, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int nummer)
+                && nummer > 0)
             {
-                string? gespeichert = !string.IsNullOrEmpty(mediaHash)
-                    ? Registry.GetMedia(mediaHash!)?.TvstShowId
-                    : Registry.TvstShowIdAtPath(mediaPath);
+                string? gespeichert = Registry.MediaNumberAt(mediaHash, mediaPath, nummerAuskunft.MediaNumberField);
                 if (string.IsNullOrEmpty(gespeichert))
                 {
-                    var wie = Registry.SetTvstShowId(mediaHash, mediaPath, tvstId);
+                    var wie = Registry.SetMediaNumber(mediaHash, mediaPath, nummerAuskunft.MediaNumberField, nummer);
                     LogUtil.PerItem(_config.LogMode, _logger,
-                        "[tvsubtitles] {Media}: \"{Title}\" ist Serie {Id} — {Note}",
-                        mediaHash ?? "?", title, tvstId, Api.Endpoints.MediaNumberNote.Of(wie));
+                        "[{Source}] {Media}: \"{Title}\" ist Nummer {Id} — {Note}",
+                        caps.Short, mediaHash ?? "?", title, nummer, Api.Endpoints.MediaNumberNote.Of(wie));
                 }
             }
 
@@ -4631,7 +4979,7 @@ public sealed class DownloadPipeline : IDisposable
                 "[{Source}-D] search for {Title} [{Lang}] — no answer (client timeout) — the run keeps going with the other sources (F-M591).",
                 Api.Endpoints.Provenance.Name(quelle), title, lang);
             _letzteFrageOhneAntwort = true;
-            MerkeQuelleTot(quelle);
+            MerkeQuelleTot(caps.Key);
             return leer;
         }
         catch (OperationCanceledException)
@@ -4684,6 +5032,7 @@ public sealed class DownloadPipeline : IDisposable
                 ReleaseName = h.Release.Length > 0 ? h.Release : Api.Endpoints.Provenance.Name(provider) + " " + h.Rip,
                 Language = (lang ?? string.Empty).ToUpperInvariant(),
                 Url = h.Id,
+                Handle = h.Id,
 
                 // F-M507: ein Film hat keine Staffel und keine Folge — die Felder bleiben 0, damit weder
                 // Pack-Rang noch Folgenfilter einen Film als Folge lesen.
@@ -4756,8 +5105,8 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="lang">Zielsprache, in der Schreibweise der Kandidaten (Grossbuchstaben).</param>
     /// <returns>Die HI-Kandidaten dieser Sprache, zuerst gefragte Engine zuerst.</returns>
     public static List<SubtitleCandidate> HiPoolForLanguage(
-        IReadOnlyList<Configuration.SubtitleProvider> quellenReihenfolge,
-        IReadOnlyDictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>> hiProQuelle,
+        IReadOnlyList<Sources.ISourceEngine> quellenReihenfolge,
+        IReadOnlyDictionary<string, List<SubtitleCandidate>> hiProQuelle,
         string lang)
     {
         var seite = new List<SubtitleCandidate>();
@@ -4766,9 +5115,9 @@ public sealed class DownloadPipeline : IDisposable
             return seite;
         }
 
-        foreach (var quelle in quellenReihenfolge)
+        foreach (var engine in quellenReihenfolge)
         {
-            if (!hiProQuelle.TryGetValue(quelle, out var korb) || korb is null)
+            if (!hiProQuelle.TryGetValue(engine.Capabilities.Key, out var korb) || korb is null)
             {
                 continue;
             }
@@ -4786,6 +5135,57 @@ public sealed class DownloadPipeline : IDisposable
     }
 
     /// <summary>
+    /// F-M664/F-M769: dieselbe Frage mit Anbietern — für Aufrufer, die noch keine Engines halten (die
+    /// Prüfungen). Sie ist nur eine Sicht auf die Fassung mit Schlüsseln.
+    /// </summary>
+    /// <param name="quellenReihenfolge">Die Quellen in Frage-Reihenfolge.</param>
+    /// <param name="hiProQuelle">Der HI-Korb je Quelle.</param>
+    /// <param name="lang">Zielsprache.</param>
+    /// <returns>Die HI-Kandidaten dieser Sprache.</returns>
+    public static List<SubtitleCandidate> HiPoolForLanguage(
+        IReadOnlyList<Configuration.SubtitleProvider> quellenReihenfolge,
+        IReadOnlyDictionary<Configuration.SubtitleProvider, List<SubtitleCandidate>> hiProQuelle,
+        string lang)
+    {
+        var nachSchluessel = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.Ordinal);
+        if (hiProQuelle is not null)
+        {
+            foreach (var paar in hiProQuelle)
+            {
+                nachSchluessel[Api.Endpoints.Provenance.Name(paar.Key)] = paar.Value;
+            }
+        }
+
+        var sichten = (quellenReihenfolge ?? Array.Empty<Configuration.SubtitleProvider>())
+            .Select(quelle => new Sicht(quelle))
+            .ToList();
+        return HiPoolForLanguage(sichten, nachSchluessel, lang);
+    }
+
+    /// <summary>F-M769: eine Quelle als Sicht für die Anbieter-Fassung von <see cref="HiPoolForLanguage"/>.</summary>
+    private sealed class Sicht : Sources.ISourceEngine
+    {
+        public Sicht(Configuration.SubtitleProvider provider)
+            => Capabilities = new Sources.SourceCapabilities { Key = Api.Endpoints.Provenance.Name(provider) };
+
+        public Sources.SourceCapabilities Capabilities { get; }
+
+        public IReadOnlyList<Sources.SourceField> Fields => Array.Empty<Sources.SourceField>();
+
+        public Task<Sources.SourceSearchAnswer> SearchAsync(Sources.SourceSearchRequest request, CancellationToken ct)
+            => Task.FromResult(Sources.SourceSearchAnswer.Empty);
+
+        public Task<Sources.SourceFetchAnswer> FetchAsync(Sources.SourceFetchRequest request, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public Task<Sources.SourceSendAnswer> SendAsync(Sources.SourceSendRequest request, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public Task<Sources.SourceReportAnswer> ReportAsync(Sources.SourceReportRequest request, CancellationToken ct)
+            => throw new NotSupportedException();
+    }
+
+    /// <summary>
     /// F-M494 (Operator-Anweisung 15.11.2026: „Vor Start des jeweiligen Endpunkts pruefen ob er per
     /// Toggle freigeschaltet ist"): EIN Pruefpunkt fuer „darf diese Quelle jetzt abgerufen werden".
     ///
@@ -4798,7 +5198,80 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="provider">Die Quelle des Kandidaten, der abgerufen werden soll.</param>
     /// <returns>Wahr, wenn diese Quelle per Download-Schalter freigeschaltet ist.</returns>
-    private bool SourceAllowed(Configuration.SubtitleProvider provider) => _config.IsDownloadEnabled(provider);
+    private bool SourceAllowed(Configuration.SubtitleProvider provider) => SourceAllowed(Api.Endpoints.Provenance.Name(provider));
+
+    /// <summary>
+    /// F-M769: derselbe Schalter mit dem Quellenschlüssel — die Form, die der Ablauf benutzt. Gefragt
+    /// wird die ENGINE dieses Laufs (Capability <c>DownloadEnabled</c>), nicht ein Konfigurationsfeld je
+    /// Quelle: die Quelle sagt selbst, ob sie darf, und der Alt-Wert ist in der Schalter-Tabelle
+    /// (<see cref="Sources.SourceSwitches"/>) auf sie abgebildet.
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Wahr, wenn diese Quelle in diesem Lauf herunterladen darf.</returns>
+    private bool SourceAllowed(string key) => _sources.DownloadOn(key);
+
+    /// <summary>
+    /// F-M769: die Fähigkeiten der Quelle eines Kandidaten. Der Kandidat trägt seinen Anbieter als
+    /// GESPEICHERTEN Wert (die Herkunft in der Datenbank); was daraus folgt — Abrufweg, Schalter,
+    /// Herkunftsname —, sagt die Fähigkeit.
+    /// </summary>
+    /// <param name="provider">Der Anbieter des Kandidaten.</param>
+    /// <returns>Die Fähigkeiten; eine leere, wenn diese Fassung die Quelle nicht baut.</returns>
+    private Sources.SourceCapabilities CapsOf(Configuration.SubtitleProvider provider)
+    {
+        string key = Api.Endpoints.Provenance.Name(provider);
+        return _sources.Capabilities(key)
+            ?? Sources.SourceRegistry.Seat(key)
+            ?? new Sources.SourceCapabilities();
+    }
+
+    /// <summary>
+    /// F-M769: die fünf Angaben, die eine Ablage über ihre Herkunft braucht — der Name der Quelle und die
+    /// Kennung, die sie zu diesem Fund genannt hat.
+    /// </summary>
+    /// <param name="Origin">Der Herkunftsname (der Schlüssel der Quelle).</param>
+    /// <param name="OriginId">Die eigene Kennung des Funds.</param>
+    /// <param name="Subdl">Die Kennung in der Spalte der Hauptsuche, sonst null.</param>
+    /// <param name="Tvst">Die Kennung in der Spalte der Serien-Adresse, sonst null.</param>
+    /// <param name="Msub">Die Kennung in der Spalte der Film-Adresse, sonst null.</param>
+    private readonly record struct StoredOrigin(
+        string Origin, string OriginId, string? Subdl, string? Tvst, string? Msub, string? Os, string? Ss = null);
+
+    /// <summary>
+    /// F-M769: die Herkunft einer Ablage aus den Fähigkeiten der Quelle.
+    /// <para>
+    /// Die letzte Weiche auf einen Quellennamen im Ablauf: der Bestand führt für die drei Alt-Quellen je
+    /// eine eigene Kennungs-Spalte (<c>subdlDownloadId</c>, <c>tvSubtitlesDownloadId</c>,
+    /// <c>moviesubtitlesDownloadId</c>). Das ist SCHEMA, nicht Entscheidung — sie fällt in Schritt B mit
+    /// den Spalten. Alles davor (Name, eigene Kennung, ob es überhaupt eine gibt) kommt aus der Quelle.
+    /// </para>
+    /// </summary>
+    /// <param name="cand">Der Kandidat.</param>
+    /// <param name="sources">Die Registry dieses Laufs.</param>
+    /// <returns>Die fünf Angaben.</returns>
+    private static StoredOrigin OriginOf(SubtitleCandidate cand, Sources.SourceRegistry sources)
+    {
+        string key = Api.Endpoints.Provenance.Name(cand.Provider);
+        Sources.SourceCapabilities caps = sources.Capabilities(key)
+            ?? Sources.SourceRegistry.Seat(key)
+            ?? new Sources.SourceCapabilities();
+        string eigeneId = caps.OwnsArchiveFetch ? cand.SubdlId : cand.Url;
+
+        return caps.Key switch
+        {
+            "tvsubtitles" => new StoredOrigin(caps.Key, eigeneId, null, eigeneId, null, null),
+            "moviesubtitles" => new StoredOrigin(caps.Key, eigeneId, null, null, eigeneId, null),
+            // F-M827: die vierte Quelle fuehrt ihre eigene Kennung wie die drei Altquellen.
+            _ when string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal) =>
+                new StoredOrigin(caps.Key, eigeneId, null, null, null, eigeneId),
+            // F-M838: die fuenfte Quelle bekommt ihre Kennung in der Herkunft — ohne sie schreibt sie keine
+            // Marke (WriteTrackMark steigt bei leerem Zeitpunkt, leerer Abruf- und Abgabe-Kennung aus).
+            _ when string.Equals(caps.Key, Data.SourceStore.Subsource, StringComparison.Ordinal) =>
+                new StoredOrigin(caps.Key, eigeneId, null, null, null, null, eigeneId),
+            _ when caps.OwnsArchiveFetch => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null, null),
+            _ => new StoredOrigin(caps.Key, eigeneId, null, null, null, null),
+        };
+    }
 
     /// <summary>
     /// F-M504: die Download-Quellen, die in DIESEM Lauf gefragt werden, in Frage-Reihenfolge — die
@@ -4811,17 +5284,32 @@ public sealed class DownloadPipeline : IDisposable
     /// <para>
     /// F-M507 (Nutzerauftrag 15.11.2026: „Nur das series halt nach tv show und movies nach
     /// moviesubtitels gehen."): die MEDIENART schneidet die Seite der anderen Art heraus
-    /// (<see cref="Api.Endpoints.SourceOrder.AppliesTo"/>). Eine Serie fragt SubDL und tvsubtitles.net,
+    /// (<see cref="Sources.SourceCapabilities.Serves"/>). Eine Serie fragt SubDL und tvsubtitles.net,
     /// ein Film SubDL und moviesubtitles.org — nie die jeweils andere Seite. Die Medienart kommt aus der
     /// TMDb-Aufloesung (<c>isSeries</c>), nicht aus einem Dateinamen und nicht aus einer Bibliothek.
     /// </para>
     /// </summary>
     /// <param name="isSeries">Wahr fuer eine Serie, falsch fuer einen Film (aus TMDb).</param>
     /// <returns>Die Quellen dieses Laufs, zuerst gefragte zuerst.</returns>
-    private List<Configuration.SubtitleProvider> DownloadQueryOrder(bool isSeries) =>
-        Api.Endpoints.SourceOrder.Sequence(_config, isSeries)
-            .Where(SourceAllowed)
-            .Where(quelle => EndpointFor(quelle) is { Wired: true })
+    private List<Sources.ISourceEngine> DownloadQueryOrder(bool isSeries) =>
+        Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)
+            .Where(engine => engine.Capabilities.DownloadEnabled)
+            .Where(engine => EndpointFor(engine.Capabilities.Key) is { Wired: true })
+            .ToList();
+
+    /// <summary>
+    /// F-M829: die Quellenlage dieses Laufs als vergleichbare Liste — die eingeschalteten, verdrahteten
+    /// Quellen BEIDER Medienarten, alphabetisch. Medienunabhängig mit Absicht: gestempelt wird über die
+    /// Lage, nicht über die eine Frage eines Artikels, und ein Film fragt ohnehin andere Quellen als
+    /// eine Serie. Sortiert, damit die Frage-Reihenfolge den Vergleich nicht verstellt.
+    /// </summary>
+    /// <returns>Die Quellenschlüssel, alphabetisch.</returns>
+    private List<string> QuellenFingerabdruck()
+        => DownloadQueryOrder(isSeries: true)
+            .Concat(DownloadQueryOrder(isSeries: false))
+            .Select(engine => engine.Capabilities.Key)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(key => key, StringComparer.Ordinal)
             .ToList();
 
     /// <summary>
@@ -4832,7 +5320,14 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="provider">Die Quelle.</param>
     /// <returns>Ihr Endpunkt, oder null.</returns>
     private Api.Endpoints.IDownloadEndpoint? EndpointFor(Configuration.SubtitleProvider provider) =>
-        _endpoints.AllDownloads.FirstOrDefault(endpoint => endpoint.Provider == provider);
+        EndpointFor(Api.Endpoints.Provenance.Name(provider));
+
+    /// <summary>F-M769: derselbe Endpunkt mit dem Quellenschlüssel — die Form, die der Ablauf benutzt.</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Der Endpunkt, oder null.</returns>
+    private Api.Endpoints.IDownloadEndpoint? EndpointFor(string key) =>
+        _endpoints.AllDownloads.FirstOrDefault(
+            endpoint => string.Equals(Api.Endpoints.Provenance.Name(endpoint.Provider), key, StringComparison.Ordinal));
 
     /// <summary>
     /// F-M504: der Rang einer Quelle in der Frage-Reihenfolge; 0 heisst „zuerst gefragt". Eine Quelle
@@ -4842,8 +5337,8 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="rang">Die Raenge der Quellen dieses Laufs.</param>
     /// <param name="provider">Die Quelle des Kandidaten.</param>
     /// <returns>Der Rang; <see cref="int.MaxValue"/> fuer unbekannte Quellen.</returns>
-    private static int QuellenRang(IReadOnlyDictionary<Configuration.SubtitleProvider, int> rang, Configuration.SubtitleProvider provider) =>
-        rang.TryGetValue(provider, out int index) ? index : int.MaxValue;
+    private static int QuellenRang(IReadOnlyDictionary<string, int> rang, string key) =>
+        rang.TryGetValue(key, out int index) ? index : int.MaxValue;
 
     /// <summary>
     /// F-M686: fragt EINE Quelle — und sagt mit <c>null</c>, dass sie nicht durchkam (429, 403, 5xx,
@@ -4878,14 +5373,47 @@ public sealed class DownloadPipeline : IDisposable
         // F-M686: „nicht durchgekommen" bleibt „nicht durchgekommen". Ein Fehler, der die ganze Quelle
         // betrifft (Bremse, Zugang, Netz), endet wie bisher in der Antwort „keine Suchantwort"; ein
         // Ergebnis ohne Treffer ist eine leere Liste.
+        // F-M829 (Betreiber-Korrektur 30.11.2026: „Ist doch kein technisches Versagen."): eine Quelle, die
+        // NICHT geantwortet hat (Bremse, abgelehnter Schluessel, Netz), ist fuer diesen Lauf keine suchbare
+        // Quelle mehr — und ihre Nicht-Antwort ist kein Treffer von null.
         if (answer.Fault is { } grund
-            && grund.Kind is Sources.SourceFault.RateLimited
-                or Sources.SourceFault.AuthFailed
-                or Sources.SourceFault.Transient)
+            && grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed)
         {
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search did not come through ({Reason}) — {File}",
                 Api.Endpoints.Provenance.Name(quelle), grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
+
+            _letzteFrageOhneAntwort = true;
+            MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));
+            return null;
+        }
+
+        // F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error, not
+        // available. Dementsprechend den Status anpassen"): ein SERVER-FEHLER ist keine stumme Quelle. Eine
+        // 5xx ist eine Antwort — die Seite steht, sie konnte nur dieses eine Mal nicht liefern. Bisher nahm
+        // sie dieselbe Regel wie die Stille und fiel fuer den ganzen Lauf aus; gemessen am 01.12.2026 warf ein
+        // einziger HTTP 500 von moviesubtitles.org die Quelle fuer die restlichen 1.493 Titel des Laufs weg.
+        // Jetzt kostet ein Fehler einen von drei Streichen; erst der dritte nimmt die Quelle aus dem Lauf.
+        if (answer.Fault is { Kind: Sources.SourceFault.Transient } voruebergehend)
+        {
+            string name = Api.Endpoints.Provenance.Name(quelle);
+            int striche = _fehlschlaege.TryGetValue(name, out int bisher) ? bisher + 1 : 1;
+            _fehlschlaege[name] = striche;
+            _letzteFrageOhneAntwort = true;
+
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe-D] {Source} search failed ({Reason}) — strike {Strike} of {Limit}, the source keeps its place — {File}",
+                name,
+                voruebergehend.Reason ?? voruebergehend.Kind.ToString(),
+                striche,
+                FehlschlaegeBisAusfall,
+                Path.GetFileName(request.Name));
+
+            if (striche >= FehlschlaegeBisAusfall)
+            {
+                MerkeQuelleTot(name);
+            }
+
             return null;
         }
 
@@ -4966,6 +5494,7 @@ public sealed class DownloadPipeline : IDisposable
             ReleaseName = c.ReleaseName,
             Language = c.Language,
             Url = c.Address ?? c.Handle,
+            Handle = c.Handle ?? string.Empty,
             Season = c.Season,
             Episode = c.Episode,
             EpisodeFrom = c.EpisodeFrom,
@@ -5021,6 +5550,63 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="answer">Die Antwort der Engine.</param>
     /// <param name="route">Die Route für die Diagnose (Name der Quelle).</param>
     /// <returns>Das Urteil dieses Versuchs.</returns>
+    /// <summary>
+    /// F-M821: die Bremse einer Quelle (406/429) an das Recovery-Feuer delegieren — einmal aussitzen, dann
+    /// denselben Griff erneut holen. Die Wartezeit kommt aus der Antwort (<c>RetryAfterSeconds</c>); nennt
+    /// sie keine, entscheidet <see cref="WaitOutDailyLimitAsync"/> mit dem Kontingent der gefragten Quelle
+    /// und sonst dem Notanker.
+    /// </summary>
+    /// <param name="answer">Die Antwort der Quelle.</param>
+    /// <param name="engine">Die Engine, die gefragt wurde.</param>
+    /// <param name="griff">Der Griff des Kandidaten.</param>
+    /// <param name="episode">Die Folge (0 = keine).</param>
+    /// <param name="member">Der Name im Behältnis, oder null.</param>
+    /// <param name="season">Die Staffel (0 = keine).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="language">Die Sprache, wenn die Anfrage sie trug.</param>
+    /// <returns>Die Antwort — die alte, wenn es keine Bremse war oder das Aussitzen nichts half.</returns>
+    private async Task<Sources.SourceFetchAnswer> DelegateSourceRateLimitAsync(
+        Sources.SourceFetchAnswer answer,
+        Sources.ISourceEngine engine,
+        string griff,
+        int episode,
+        string? member,
+        int season,
+        CancellationToken ct,
+        string? language = null)
+    {
+        if (answer.Fault is not { Kind: Sources.SourceFault.RateLimited } bremse)
+        {
+            return answer;
+        }
+
+        DateTime? frist = bremse.RetryAfterSeconds is { } sekunden && sekunden > 0
+            ? DateTime.UtcNow.AddSeconds(sekunden)
+            : null;
+
+        LogUtil.Normal(
+            _logger,
+            "[Sub Scribe-D] {Source} says the allowance is spent ({Reason}) — handing the wait to the recovery fire (F-M821).",
+            engine.Capabilities.DisplayName,
+            bremse.Reason ?? "rate limited");
+
+        if (!await WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist).ConfigureAwait(false))
+        {
+            // F-M844: die Quelle darf für diesen Lauf nicht — das ist ein Auslassen (skip), kein Reject.
+            return Sources.SourceFetchAnswer.Because(
+                new Sources.SourceFaultInfo(Sources.SourceFault.QuotaSpent, "quota-exhausted"));
+        }
+
+        _watchdog?.Heartbeat();
+        return await engine
+            .FetchAsync(
+                episode > 0 || member is not null || season > 0
+                    ? new Sources.SourceFetchRequest(griff, episode, member) { Season = season, Language = language }
+                    : new Sources.SourceFetchRequest(griff) { Language = language },
+                ct)
+            .ConfigureAwait(false);
+    }
+
     private static DownloadOutcome OutcomeOf(Sources.SourceFetchAnswer answer, string route)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -5034,6 +5620,12 @@ public sealed class DownloadPipeline : IDisposable
                 Content = answer.Bytes,
                 Member = string.IsNullOrWhiteSpace(answer.FileName) ? null : answer.FileName,
             };
+        }
+
+        if (answer.Fault is { Kind: Sources.SourceFault.QuotaSpent })
+        {
+            // F-M844: kein Abruf, kein Reject — ein Auslassen mit eigenem Wort.
+            return DownloadOutcome.Skip(answer.Fault.Reason ?? "quota-exhausted");
         }
 
         return new DownloadOutcome
@@ -5073,35 +5665,48 @@ public sealed class DownloadPipeline : IDisposable
         await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
 
 
-        // F-M485/F-M504: ein Kandidat wird bei SEINEM Endpunkt geholt — die SubDL-Routen (Archiv,
-        // Cache, v2) gelten nur für die Hauptsuche. Die Frage ist nicht „zweite Quelle?", sondern
-        // „liegt dieser Kandidat bei der Hauptsuche?"; alles andere geht ueber den Katalog, damit eine
-        // dritte Quelle ohne Umbau denselben Weg nimmt.
-        if (cand.Provider != MainSearchSource)
+        // F-M485/F-M504: ein Kandidat wird bei SEINEM Endpunkt geholt. F-M769: WELCHER Weg das ist,
+        // sagt die Fähigkeit der Quelle (<c>OwnsArchiveFetch</c>) — nur die Hauptsuche holt ein ganzes
+        // Archiv über den Cache; jede andere Quelle holt einen Griff über ihren Endpunkt. Die Frage ist
+        // damit „welchen Abrufweg kann diese Quelle?", nicht „heißt sie wie die Hauptsuche?".
+        Sources.SourceCapabilities caps = CapsOf(cand.Provider);
+        if (!caps.OwnsArchiveFetch)
         {
-            var endpoint = EndpointFor(cand.Provider);
-            if (endpoint is null)
-            {
-                return new CandidateAttempt(null, null, DownloadOutcome.None("no-source-endpoint"));
-            }
+            // F-M831 (gemessen 30.11.2026): der Abruf braucht KEINE Endpoint-Klasse. Seit F-M686 holt
+            // der Ablauf einen Griff über den AUFTRAG DER ENGINE; die Endpoint-Klasse war davor die
+            // Bedingung, und eine Quelle ohne sie — subsource.net, die ihr ZIP über ihre eigene Route
+            // ausliefert — wurde VOR dem Netz verworfen: ein Staffelbehälter mit passender Folge
+            // endete als „no bytes (no request made)", null Anfragen, obwohl die Engine das Archiv
+            // auspackt. Verworfen wird jetzt nur noch, was wirklich fehlt: die Engine.
 
             // F-M686: geholt wird über den Auftrag der Engine — mit dem Griff, den ihre Suche ausgegeben
             // hat. Bytes, Name im Behälter und Status kommen zurück; was der Lauf damit tut, ist unverändert.
-            Sources.ISourceEngine? fremdEngine = _sources.ByKey(Api.Endpoints.Provenance.Name(cand.Provider));
+            Sources.ISourceEngine? fremdEngine = _sources.ByKey(caps.Key);
             if (fremdEngine is null)
             {
                 return new CandidateAttempt(null, null, DownloadOutcome.None("no-source-engine"));
             }
 
+            // F-M808: geholt wird mit dem GRIFF der Suche. Die Adresse (<c>Url</c>) ist keine Kennung —
+            // mit ihr kam bei OpenSubtitles ein fremder Film (gemessen: Satz-ID 8077308 → „Sanford and
+            // Son", 647 Cues, kroatisch). Nur wenn eine Quelle keinen Griff führt (Alt-Clients), bleibt
+            // die Adresse der Weg.
+            string griffNeben = string.IsNullOrEmpty(cand.Handle) ? cand.Url : cand.Handle;
             Sources.SourceFetchAnswer fremd = await fremdEngine.FetchAsync(
-                new Sources.SourceFetchRequest(cand.Url) { Season = season, Language = cand.Language },
+                new Sources.SourceFetchRequest(griffNeben)
+                {
+                    Season = season,
+                    Language = cand.Language,
+                    InFps = cand.ConvertFromFps,
+                    OutFps = cand.ConvertToFps,
+                },
                 ct).ConfigureAwait(false);
 
             return fremd.HasBytes
                 ? new CandidateAttempt(
                     fremd.Bytes,
                     null,
-                    OutcomeOf(fremd, Api.Endpoints.Provenance.Name(cand.Provider)))
+                    OutcomeOf(fremd, caps.Key))
                 : new CandidateAttempt(null, null, DownloadOutcome.None("second-source-empty"));
         }
 
@@ -5142,7 +5747,7 @@ public sealed class DownloadPipeline : IDisposable
             }
         }
 
-        DownloadOutcome archive = await FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name).ConfigureAwait(false);
+        DownloadOutcome archive = await FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name, cand.Handle).ConfigureAwait(false);
 
         if (archive.Content is { Length: > 0 })
         {
@@ -5724,7 +6329,11 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="cand">The candidate the saved subtitle came from.</param>
     /// <returns>True when the bytes came out of a real season archive.</returns>
     private static bool IstSeasonPack(SubtitleCandidate cand)
-        => cand.ContainerFileCount >= 2;
+        // F-M832: die Engine sagt es, und zwar als `FullSeason` — die Zahl der Mitglieder ist nur die
+        // zweite Auskunft. subsource.net führt an einem Staffel-Behälter `files: null` (gemessen
+        // 30.11.2026 am Behälter The.Rookie.S01.1080p…-NTb), der Behälter kam also mit 0 angekündigten
+        // Dateien an und zählte als gewöhnlicher Untertitel — obwohl 20 Folgen darin lagen.
+        => cand.FullSeason || cand.ContainerFileCount >= 2;
 
     /// <summary>
     /// F-M759: the identity of the archive behind a candidate — the entry id when the source names one,

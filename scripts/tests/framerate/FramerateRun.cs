@@ -129,7 +129,8 @@ Check(client.Contains("string framerate = Pipeline.ScribeFramerate.Unknown"),
       "the parameter defaults to SubDL's unknown code, not to a guessed rate");
 Check(pipeline.Contains("ScribeFramerate.CodeFor(video.AverageFrameRate, video.RealFrameRate)"),
       "the pipeline hands BOTH rates to ScribeFramerate (average first, real as fallback)");
-Check(pipeline.Contains("episode, ct, hearingImpaired, framerate)"),
+// F-M769: der Auftrag der Quelle traegt die Bildrate als Feld — der erkannte Code geht denselben Weg.
+Check(pipeline.Contains("Framerate = framerate ?? string.Empty,"),
       "the computed code reaches the API call");
 Check(pipeline.Contains("framerate: itemFramerate"),
       "the phase-3 upload hands over the item's code");

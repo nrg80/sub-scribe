@@ -251,6 +251,13 @@ public enum SourceQuotaState
     /// <summary>Für heute erschöpft.</summary>
     Spent,
 
+    /// <summary>
+    /// F-M835 (Betreiberansage 30.11.2026: „Bei Stundenlimit ss für den aktuellen lauf pausieren/rausnehmen"):
+    /// Das STUNDEN-Budget ist aufgebraucht. Die Quelle fällt für den Rest des Laufs aus der Kette — aber
+    /// OHNE Recovery-Feuer: in einer Stunde ist sie von selbst wieder da.
+    /// </summary>
+    Paused,
+
     /// <summary>Nicht lesbar — Netz, Schlüssel oder Antwort unbrauchbar.</summary>
     Unreadable,
 }
@@ -270,7 +277,32 @@ public sealed record SourceQuotaAnswer(
     int Limit = 0,
     int Remaining = -1,
     DateTimeOffset? ResetAtUtc = null,
-    string? Reason = null);
+    string? Reason = null,
+    // F-M811 (Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free, Opensubtitles plan: XXX"):
+    // Jede Quelle nennt ihren Tarif SELBST — „Sub leecher" bei opensubtitles.com, „Free" bei subdl.com.
+    // Der Name wird nicht in der Oberfläche erfunden und nicht aus einer Liste im Plugin nachgeschlagen:
+    // er ist das, was die Quelle über das Konto sagt, das die Zahlen geliefert hat. null heißt „diese
+    // Quelle nennt keinen Tarif" — dann steht dort auch keiner.
+    string? Plan = null)
+{
+    /// <summary>
+    /// F-M839: Führt diese Quelle überhaupt ein Kontingent? Nur dann gehört ihre Zeile auf die Seite —
+    /// auch wenn die Zahl gerade nicht lesbar ist (etwa weil die Anmeldung mit HTTP 503 scheitert).
+    /// Vorher entschied allein „unlesbar und keine Grenze" über das Weglassen, und damit verschwand
+    /// mit der gescheiterten Anmeldung auch der ganze Balken-Block von opensubtitles.com (gemessen
+    /// 30.11.2026 auf prod). Eine Quelle ohne Kontingent meldet weiterhin gar keine Zeile.
+    /// </summary>
+    public bool KeepsQuota { get; init; }
+
+    /// <summary>
+    /// F-M839: Nennt die Auskunft ein FENSTER statt einer Richtung? Die fuenfte Quelle kennt kein
+    /// eigenes Abruf-Kontingent — ihre Grenzen sind reine Raten je Fenster (Betreiberfrage 30.11.2026:
+    /// „Haben wir ueberhaupt ss api limits oder nur rate limits"; die Anleitung der Seite nennt nur
+    /// „60 requests per minute, 1.800 per hour, 7.200 per day"). Ihre beiden Zeilen heissen deshalb
+    /// „requests (hour)" und „requests (day)" statt „downloads"/„requests".
+    /// </summary>
+    public string? Window { get; init; }
+}
 
 /// <summary>
 /// F-M730: der DRITTE, schmale Vertrag — die Selbstauskunft einer Quelle. Betreiber-Entscheidung
@@ -288,6 +320,15 @@ public interface ISourceStatus
 {
     /// <summary>Gets der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
     string Key { get; }
+
+    /// <summary>
+    /// Gets der Name, unter dem die Quelle in der Oberfläche steht (`OpenSubtitles.com`,
+    /// `tvst (tvsubtitles.net)`). F-M811: die Balken je Quelle brauchen ihn, und er gehört zur
+    /// Selbstauskunft — die Oberfläche soll ihn nicht aus einer zweiten Liste nachschlagen müssen,
+    /// die dann anders heißt als die Kachel daneben.
+    /// </summary>
+    string Name { get; }
+
 
     /// <summary>
     /// Wie die Quelle dasteht: ihre Lichter und, wenn sie ein Konto führt, ihr Kontingent.

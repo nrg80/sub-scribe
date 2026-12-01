@@ -14,6 +14,7 @@ using System;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 namespace Jellyfin.Plugin.SubScribe.Sources;
@@ -56,6 +57,98 @@ public static class SourceSwitches
     public static Func<string?> DataFolder { get; set; } = () => Plugin.Instance?.DataFolderPath;
 
     /// <summary>
+    /// F-M768: ist die DOWNLOAD-Richtung dieser Quelle an? Gefragt wird mit dem Quellenschlüssel, nicht
+    /// mit dem Aufzählungswert: der Ablauf kennt den Schlüssel aus der Registry und muss keine Quelle
+    /// benennen. Reihenfolge der Antworten: die eigene Datei (<c>downloadEnabled</c>), dann der
+    /// Alt-Wert aus der Plugin-Konfiguration (F-M477/F-M503/F-M507), dann die Vorgabe der Quelle.
+    /// <para>
+    /// Der Alt-Wert steht in <see cref="Legacy"/> — EINE Tabelle für alle vier Quellen. Bis hierher stand
+    /// dieselbe Rangfolge als <c>switch</c> über <c>SubtitleProvider</c> in
+    /// <see cref="PluginConfiguration.IsDownloadEnabled"/>; dort ist sie jetzt nur noch eine Fassade.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel (z. B. <c>subdl</c>).</param>
+    /// <param name="config">Die Konfiguration mit den Alt-Werten, oder null.</param>
+    /// <returns>Wahr, wenn diese Quelle in dieser Richtung arbeiten darf.</returns>
+    public static bool DownloadOn(string key, PluginConfiguration? config)
+        => Flag(key, DownloadField) ?? Legacy(config, key).Download ?? true;
+
+    /// <summary>F-M768: ist die UPLOAD-Richtung dieser Quelle an? Dieselbe Rangfolge wie <see cref="DownloadOn"/>.</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <param name="config">Die Konfiguration mit den Alt-Werten, oder null.</param>
+    /// <returns>Wahr, wenn diese Quelle in dieser Richtung arbeiten darf.</returns>
+    public static bool UploadOn(string key, PluginConfiguration? config)
+        => Flag(key, UploadField) ?? Legacy(config, key).Upload ?? false;
+
+    /// <summary>F-M768: dieselbe Frage ohne Konfiguration — für Aufrufer, die nur die laufende Instanz kennen.</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Wahr, wenn die laufende Instanz diese Quelle in der Richtung freigibt.</returns>
+    public static bool DownloadOn(string key) => DownloadOn(key, Plugin.Instance?.Configuration);
+
+    /// <summary>F-M768: dieselbe Frage ohne Konfiguration.</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Wahr, wenn die laufende Instanz diese Quelle in der Richtung freigibt.</returns>
+    public static bool UploadOn(string key) => UploadOn(key, Plugin.Instance?.Configuration);
+
+    /// <summary>
+    /// F-M768: die ALT-WERTE der Plugin-Konfiguration je Quelle — die eine Tabelle, in der die früher
+    /// getrennten Felder (<c>SubdlDownloadEnabled</c>, <c>TvSubtitlesUploadEnabled</c>, …) auf den
+    /// Quellenschalter abgebildet werden. <c>null</c> heisst „diese Quelle hatte nie einen Alt-Wert".
+    /// </summary>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Die Alt-Werte, soweit es sie gibt.</returns>
+    private static (bool? Upload, bool? Download) Legacy(PluginConfiguration? config, string key)
+    {
+        if (config is null)
+        {
+            return (null, null);
+        }
+
+        return key switch
+        {
+            SubdlEngine.SourceKey => (config.SubdlUploadEnabled ?? config.UploadEnabled, config.SubdlDownloadEnabled ?? config.DownloadEnabled),
+            TvstEngine.SourceKey => (config.TvSubtitlesUploadEnabled ?? false, config.TvSubtitlesDownloadEnabled ?? true),
+            MsubEngine.SourceKey => (config.MovieSubtitlesUploadEnabled ?? false, config.MovieSubtitlesDownloadEnabled ?? true),
+
+            // Die fünfte Quelle hatte nie einen Alt-Wert in der Plugin-Konfiguration: ihr Schalter stand
+            // von Anfang an nur in ihrer eigenen Datei.
+            SubsourceEngine.SourceKey => (false, true),
+            _ => (null, null),
+        };
+    }
+
+    /// <summary>
+    /// F-M768: liegt für den DOWNLOAD vor, was diese Quelle braucht? Gefragt wird mit dem Quellenschlüssel;
+    /// die eine Ausnahme ist die Hauptsuche, deren Suche den API-Schlüssel der Plugin-Konfiguration trägt.
+    /// Jede andere Quelle dieses Builds liest öffentlich oder führt ihren Zugang in ihrer eigenen Datei —
+    /// dort prüft sie ihn selbst und antwortet mit einem Fehlschlag IHRER Quelle, nicht des Laufs.
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <returns>Wahr, wenn der Download dieser Quelle antreten kann.</returns>
+    public static bool ReadyForDownload(string key, PluginConfiguration? config) => key switch
+    {
+        SubdlEngine.SourceKey => config is not null && !string.IsNullOrWhiteSpace(config.ApiKey),
+        _ => SourceRegistry.Seat(key) is not null,
+    };
+
+    /// <summary>
+    /// F-M768: dieselbe Frage für den UPLOAD. Nur die Hauptsuche verlangt ein Login-Paar; alle übrigen
+    /// Quellen nehmen ohne Zugang an oder prüfen ihren eigenen in ihrer eigenen Datei.
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <returns>Wahr, wenn der Upload dieser Quelle antreten kann.</returns>
+    public static bool ReadyForUpload(string key, PluginConfiguration? config) => key switch
+    {
+        SubdlEngine.SourceKey => config is not null
+            && !string.IsNullOrWhiteSpace(config.Username)
+            && !string.IsNullOrWhiteSpace(config.Password),
+        _ => SourceRegistry.Seat(key) is not null,
+    };
+
+    /// <summary>
     /// F-M691: der Schlüssel, unter dem die Engine dieser Quelle ihre Datei führt. Die Zuordnung steht
     /// hier und nicht beim Aufrufer, damit die Konfiguration keinen Quellennamen aussprechen muss.
     /// </summary>
@@ -65,7 +158,13 @@ public static class SourceSwitches
     {
         SubtitleProvider.TvSubtitles => TvstEngine.SourceKey,
         SubtitleProvider.MovieSubtitles => MsubEngine.SourceKey,
-        _ => SubdlEngine.SourceKey,
+        SubtitleProvider.OpenSubtitles => Os.OsEngine.SourceKey,
+        SubtitleProvider.Subsource => Subsource.SubsourceEngine.SourceKey,
+        SubtitleProvider.Subdl => SubdlEngine.SourceKey,
+
+        // F-M769: ein Wert, den dieser Build nicht kennt, bekommt KEINEN fremden Schlüssel geliehen —
+        // sonst sähe er wie SubDL aus und HasProvider hielte ihn für eine echte Quelle.
+        _ => provider.ToString(),
     };
 
     /// <summary>F-M691: der Upload-Schalter aus der Datei dieser Quelle, oder null.</summary>

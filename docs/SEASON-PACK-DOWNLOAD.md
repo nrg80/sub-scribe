@@ -5,9 +5,11 @@ plugin takes it once, unpacks what it needs and books the result.
 
 ## The switches
 
-`Download enabled` decides whether the site is asked. `Prefer season pack` (`preferSeasonZip`) decides
-whether a site that offers archives is asked for one; on the tvsubtitles side it switches the season
-page on, and the SubDL side is ordered by the run itself.
+`Download enabled` decides whether the site is asked. `Packs` (`packsEnabled`) says whether a source may
+offer archives at all, and `Prefer season pack` (`preferSeasonZip`) decides whether a site that offers
+archives is asked for one; on the tvsubtitles side the preference switches the season page on, the SubDL
+side is ordered by the run itself, and on the subsource.net side both switches together decide whether an
+archive becomes a candidate at all (F-M831).
 
 ## The order of a run
 
@@ -28,6 +30,11 @@ the language as verification and not as correction, and a last cue that fits the
 saves nothing, and a later member of the same archive can still pass.
 
 ## What is counted
+
+A saved file always lands in exactly one bucket (F-M832): without the audio significance in *saved without
+significance*, with it as *Season packs downloaded* (one archive counts once, F-M759) or as *Downloaded*
+for a plain single. An archive is recognised from the engine's own `FullSeason` flag, not only from a
+member count — subsource.net names `files: null` on a season archive that holds twenty episodes.
 
 One archive counts once, under *Season packs downloaded*; the further episodes that come out of it
 count nothing. The archive itself stays in the cache, which [CACHING.md](CACHING.md)

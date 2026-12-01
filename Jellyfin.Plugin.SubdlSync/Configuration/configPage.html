@@ -23,37 +23,55 @@
         <div data-role="content">
             <div class="content-primary">
                 <div id="ScribeTabs" class="subdl-tabs">
-                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="general">General</button>
+                    <!-- F-M850 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit
+                         roter Hintergrundfarbe belegt. Blöcke connections bis statistics gehen in einen neuen
+                         reiter status nach Essential in normaler reiter farbe"): der bisherige General-Reiter
+                         heisst Essential und traegt Rot; die Laufzeit-Blöcke (Connections bis Statistics) sind
+                         ein eigener Reiter direkt danach, in der normalen Reiterfarbe. -->
+                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="essential">Essential</button>
+                    <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="status">Status</button>
                     <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="download">Download</button>
                     <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="upload">Upload</button>
                         <button type="button" is="emby-button" class="subdl-tab-btn raised" data-tab="expert">Expert</button>
                 </div>
 
+                <!-- F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die
+                     reiter als header auf jeder Seite"): die drei Laufknoepfe stehen nicht mehr im
+                     Essential-Reiter, sondern als Kopfzeile unter der Reiterleiste — sie gelten auf jeder
+                     Seite, also sind sie auf jeder Seite da. Ausserhalb der Reiter, damit kein Wechsel sie
+                     versteckt. -->
+                <div id="SubdlRunHeader" class="subdl-run-header">
+                    <button is="emby-button" type="button" class="raised button-submit" id="RunDownloadNow">▶ Run download now</button>
+                    <button is="emby-button" type="button" class="raised button-submit" id="RunUploadNow">▶ Run upload now</button>
+                    <button is="emby-button" type="button" class="raised" id="StopAllNow" style="background-color:#a4262c;border-color:#a4262c;color:#fff;">■ Stop all uploads &amp; downloads</button>
+                </div>
+
                 <form id="SubdlSyncConfigForm">
-                    <div class="subdl-tab" data-tab-content="general">
-                        <div style="display:flex; flex-direction:column; gap:0.4em; align-items:flex-start; margin-bottom:1.2em;">
-                            <div style="display:flex; gap:0.5em;">
-                                <button is="emby-button" type="button" class="raised button-submit" id="RunDownloadNow">▶ Run download now</button>
-                                <button is="emby-button" type="button" class="raised button-submit" id="RunUploadNow">▶ Run upload now</button>
-                                <button is="emby-button" type="button" class="raised" id="StopAllNow" style="background-color:#a4262c;border-color:#a4262c;color:#fff;">■ Stop all uploads &amp; downloads</button>
-                            </div>
-                        </div>
-                        <!-- F-M222: every required field is marked ONCE and states where to get the value. -->
-                        <h3>Libraries (opt-in, <span class="subdl-required">Required</span>)</h3>
+                    <div class="subdl-tab" data-tab-content="essential">                        <!-- F-M860 (Betreiberanweisung 01.12.2026, Vorschlag 1 angenommen: "Pflichtfelder bündeln:
+                             ... Eine gemeinsame Hauptüberschrift 'Setup (required)' mit den drei Feldern darunter
+                             spart zwei Überschriften und macht die Pflicht einmal sichtbar statt dreimal"):
+                             die drei Pflichtfelder stehen unter EINER Hauptueberschrift, die Pflicht steht dort
+                             einmal. F-M222 gilt weiter: die Pflicht ist markiert, und jedes Feld sagt, woher der
+                             Wert kommt. -->
+                        <h3>Setup (<span class="subdl-required">required</span>)</h3>
+                        <h4>Libraries (opt-in)</h4>
                         <div id="LibraryList" class="checkboxList"></div>
                         <!-- F-M230: field descriptions state function plus default value, nothing else. -->
-                        <div class="fieldDescription">Libraries to work in. Empty = no run.</div>
-
-                        <h3>Target languages (download, <span class="subdl-required">Required</span>)</h3>
+                        <h4>Target languages (download)</h4>
                         <div style="display:flex; gap:8px; align-items:center;">
                             <input id="DownloadLanguagesDisplay" type="text" is="emby-input" readonly style="flex:1;" />
                             <button is="emby-button" type="button" class="raised" id="DownloadLangPickerBtn">Select&hellip;</button>
                         </div>
-                        <div class="fieldDescription">Languages to download. Empty = download off.</div>
+                        <!-- F-M860 (Vorschlag 2 angenommen: "Erklärzeilen zusammenfassen ... Eine Zeile unter dem
+                             Block: 'Empty = off.' deckt beide"): ein Satz statt zwei. -->
+                        <div class="fieldDescription">Empty = off: no libraries, no run; no languages, no download.</div>
 
                         <!-- F-M497: der TMDb-Schluessel ist die EINZIGE Pflicht — ohne ihn startet keine
                              Richtung, und die Seite sagt das ausdruecklich. -->
-                        <h3>TMDb (<span class="subdl-required">Required</span>)</h3>
+                        <!-- F-M853 (Betreiberanweisung 01.12.2026: "Hauptueberschrift TMDb (Required) zu TMDb
+                             Configuration (required) umbennenen"): die Ueberschrift nennt das, was darunter
+                             steht — die Konfiguration. -->
+                        <h4>TMDb</h4>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="TmdbApiKey">TMDb API key (v3)</label>
                             <!-- F-M748: das Auge sitzt rechts IM Feld; die Breite des Feldes bleibt, wie sie
@@ -61,7 +79,7 @@
                                  das Feld traegt dasselbe Punktmuster wie eine Karte der Quellen. -->
                             <div class="subdl-secret-wrap">
                                 <input id="TmdbApiKey" name="TmdbApiKey" type="password" is="emby-input" autocomplete="new-password" />
-                                <button type="button" id="TmdbApiKeyEye" class="subdl-eye" title="Hold to show the stored value"></button>
+                                <button type="button" id="TmdbApiKeyEye" class="subdl-eye" title="Press to show the stored value"></button>
                             </div>
                             <!-- Betreiberanweisung 25.11.2026, woertlich: "Gui Beschreibung tmdb api ist noch zuviel: Free API key
                                  after registration at at themoviedb.org. mit moviedvorg als link" — eine Zeile,
@@ -82,20 +100,25 @@
                              Die drei alten SubDL-Felder (Username, Password, ApiKey) sind damit von
                              dieser Seite verschwunden: ihr Wert lebt in sources/subdl.json als
                              account und apiKey (F-M683, Uebernahme beim ersten Start). -->
-                        <h3>Endpoints</h3>
-<!-- F-M703 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
-     einsortieren"): die Reihenfolge steht DIREKT unter der Ueberschrift "Endpoints", vor den Karten —
-     sie gehoert zu den Quellen, nicht zum allgemeinen Teil. Die Liste baut sich aus der Antwort des
-     Quellen-Endpunkts (eine Zeile je Quelle, jede Anzahl), der alte Zwei-Werte-Kasten ist weg.
-     F-M698 (Liste statt zwei Werten) und F-M701 (Vorbelegung aus der alten Einstellung) gelten weiter. -->
+                        <!-- F-M853 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle
+                             löschen, endpoint order zu einer Hauptüberschrift machen, und vor den endpoint
+                             reitern eine neue Hauptüberschrift Endpoint configuration (Recommended)
+                             einführen"): die Ueberschrift "Endpoints" faellt weg. "Endpoint order" wird eine
+                             Hauptueberschrift, und die Karten bekommen ihre eigene: "Endpoint configuration
+                             (Recommended)". -->
+                        <!-- F-M856 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block
+                             endpoint configuration bitte tauschen"): die Konfiguration steht jetzt VOR der
+                             Reihenfolge — erst was eine Quelle ist und kann, dann in welcher Folge sie
+                             gefragt wird. -->
+                        <h3>Endpoint configuration (<span class="subdl-required">Recommended</span>)</h3>
+                        <div id="SourceTabs" class="subdl-source-tabs" role="tablist"></div>
+                        <div id="SourceCards"></div>
+
+                        <h3>Endpoint order</h3>
                         <div class="selectContainer" id="SourceOrderBlock">
-                            <label class="selectLabel">Endpoint order</label>
                             <div id="SourceOrderRows"></div>
                             <input id="SourceOrderValue" name="SourceOrderValue" type="hidden" value="" />
                         </div>
-
-                        <div id="SourceTabs" class="subdl-source-tabs" role="tablist"></div>
-                        <div id="SourceCards"></div>
 
                         <!-- Betreiberanweisung 25.11.2026, woertlich: "Refetch interval bitte vor den media
                              files block einsortieren" — der Takt steht damit direkt ueber der Dateiarbeit,
@@ -123,16 +146,35 @@
                         </div>
 
 
-                        <!-- Betreiberanweisung 25.11.2026, woertlich: "Status den gesamten block bitte unter
-                             workers verschieben" — der Statusblock steht deshalb unter der Worker-Liste,
-                             der Auffrischknopf bleibt der letzte Block des Reiters. -->
+                    </div>
 
-                        <h3>Connections</h3>
+                    <!-- F-M850: ab hier beginnt der Reiter STATUS. Er traegt die Blöcke Connections, Workers und
+                         Statistics — alles, was den Lauf beschreibt statt ihn einzustellen. Der Auffrischknopf
+                         der Statistik bleibt der letzte Block dieses Reiters. -->
+                    <div class="subdl-tab" data-tab-content="status" style="display:none">
+
+                        <!-- F-M851 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den
+                             balken Connections zu Qouta. Nach den Balken vor den Ampeln kommt eine weitere
+                             Hauptüberschrift Connections, libary directories wird zu einer eigenen
+                             Hauptüberschrift."): drei Hauptüberschriften statt einer — Quota, Connections,
+                             Library directories. -->
+                        <h3>Quota</h3>
                         <div id="ScribeQuotaBox" style="margin-bottom:1em;"></div>
-                        <div id="ScribeStatusBox" style="display:flex;flex-direction:column;margin-bottom:1em;">
+                        <h3>Connections</h3>
+                        <div id="ScribeStatusBox" style="display:flex;flex-direction:column;margin-bottom:0.4em;">
                             <div class="subdl-status-row" id="TmdbApiStatus">
                                 <span class="subdl-light"></span>
                                 <span class="subdl-label">TMDb API</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
+                            <!-- F-M841 (Betreiberbefund 30.11.2026: „The order of sources seems to be rearranged
+                                 after plugin update"): die Ampel-Zeilen standen noch in der alten Folge und
+                                 fuehrten die fuenfte Quelle ZULETZT, waehrend Karten, gespeicherte Liste und
+                                 Lauf sie auf Platz 1 fuehren. Der Statusblock folgt jetzt derselben Folge:
+                                 erst die globale Ampel (TMDb), dann die Quellen in Sitzreihenfolge. -->
+                            <div class="subdl-status-row" id="SubsourceStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">subsource.net API</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="SubdlLoginStatus">
@@ -155,10 +197,21 @@
                                 <span class="subdl-label">moviesubtitles.org</span>
                                 <span class="subdl-msg">—</span>
                             </div>
-                            <h4 style="margin-top:0.8em;margin-bottom:0.3em;">Library directories</h4>
-                            <div id="ScribeDirStatusList">
-                                <div class="fieldDescription">Loading…</div>
+                            <div class="subdl-status-row" id="OsStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">OpenSubtitles.com API</span>
+                                <span class="subdl-msg">—</span>
                             </div>
+                            <div class="subdl-status-row" id="OsLoginStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">OpenSubtitles.com Login</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
+                        </div>
+
+                        <h3>Library directories</h3>
+                        <div id="ScribeDirStatusList">
+                            <div class="fieldDescription">Loading…</div>
                         </div>
 
                         <!-- One refresh for EVERY live readout (user order 30.09.2026: "es reicht wenn er
@@ -174,24 +227,7 @@
                              cached 5 min, so its fetchedAt could be minutes old) and the status
                              probe. Two writers meant the line could report a time that had nothing
                              to do with the click, and the 10 s poll could move it on its own. -->
-                        <div id="ScribeStatusTimestamp" style="margin-top:1.2em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
-
-                        <!-- Same width and height as Save, flush left AND right with it, grey so the
-                             two are never confused: Save is the blue action, this only re-reads
-                             (user order 30.09.2026). 'block' gives the width, the wrapper matches
-                             Save's own wrapper (a bare div, no extra margins) so both edges line up. -->
-                        <div>
-                            <!-- Width/depth set INLINE, not only via the 'block' class (user report
-                                 30.09.2026: the button rendered narrow and left-aligned on the phone
-                                 while it measured full width in a desktop browser). A theme or client
-                                 that orders its own .emby-button rule after .block silently wins over
-                                 the class; an inline style cannot be reordered away. display/width/
-                                 box-sizing together give Save's exact footprint. -->
-                            <!-- F-M270: ONE page-wide refresh button at the end of the General tab reloads every live
-                            readout in one click. -->
-                            <!-- F-M53: manual run buttons and the statistics reset sit on the General tab. -->
-                            <button is="emby-button" type="button" class="raised button-submit block emby-button" id="RefreshSubdlStatus" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Refresh status</button>
-                        </div>
+                        
 
                         <!-- Workers (F-M265): run status, not a setting — same genre as Statistics, so it
                              lives on the General tab with it, and directly above it (operator
@@ -238,6 +274,30 @@
                             <button is="emby-button" type="button" class="raised button-submit block emby-button" id="ResetStats" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Reset statistics</button>
                         </div>
 
+
+
+                        <!-- Same width and height as Save, flush left AND right with it, grey so the
+                             two are never confused: Save is the blue action, this only re-reads
+                             (user order 30.09.2026). 'block' gives the width, the wrapper matches
+                             Save's own wrapper (a bare div, no extra margins) so both edges line up. -->
+                        <div>
+                            <!-- Width/depth set INLINE, not only via the 'block' class (user report
+                                 30.09.2026: the button rendered narrow and left-aligned on the phone
+                                 while it measured full width in a desktop browser). A theme or client
+                                 that orders its own .emby-button rule after .block silently wins over
+                                 the class; an inline style cannot be reordered away. display/width/
+                                 box-sizing together give Save's exact footprint. -->
+                            <!-- F-M270: ONE page-wide refresh button at the end of the General tab reloads every live
+                            readout in one click. -->
+                            <!-- F-M53: manual run buttons and the statistics reset sit on the General tab. -->
+                            <button is="emby-button" type="button" class="raised button-submit block emby-button" id="RefreshSubdlStatus" style="display:block;width:100%;box-sizing:border-box;background-color:#424242;border-color:#5a5a5a;color:rgba(255,255,255,0.85);">Refresh status</button>
+                            <!-- F-M865 (Betreiberanweisung 01.12.2026: "Text Manually refreshed bitte unter den den
+                                 refresh knopf im status reiter"): der Zeitstempel stand UEBER dem Knopf und gehoert
+                                 darunter — er sagt, was der Knopf zuletzt getan hat. -->
+                            <div id="ScribeStatusTimestamp" style="margin-top:0.4em;font-size:0.85em;opacity:0.8;">Not refreshed yet.</div>
+                        </div>
+
+
                     
 
                         
@@ -247,7 +307,7 @@
                     
                     
                     <div class="subdl-tab" data-tab-content="expert" style="display:none">
-                        <div class="fieldDescription" style="border:1px solid #a4262c;padding:8px 12px;margin-bottom:1em;border-radius:4px;background:#fdf0f0;color:#a4262c;font-weight:600;">
+                        <div class="fieldDescription" style="border:1px solid #a4262c;padding:8px 12px;margin-bottom:1em;border-radius:4px;background:#fdf0f0;color:#a4262c;">
                             &#9888; Expert settings — change only if you know what you are doing.
                         </div>
 
@@ -343,12 +403,12 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Archive cache — days on disk</label>
                             <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="0" max="365" />
-                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. <strong>0 = off.</strong> Default: 7.</div>
+                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. 0 = off. Default: 7.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Archive cache — ceiling (MB)</label>
                             <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="0" max="10240" />
-                            <div class="fieldDescription">Size ceiling for the archive cache; the oldest archives are dropped first. <strong>0 = off.</strong> Default: 256.</div>
+                            <div class="fieldDescription">Size ceiling for the archive cache; the oldest archives are dropped first. 0 = off. Default: 256.</div>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
@@ -412,7 +472,7 @@
 
                         <h3>Plugin database</h3>
                         <div class="fieldDescription" style="max-width:60em;">
-                            <b>Reset plugin database.</b> Deletes all persistent state. A backup is kept. Rebuild costs API quota.
+                            Reset plugin database. Deletes all persistent state. A backup is kept. Rebuild costs API quota.
                         </div>
                         <div style="margin-top:0.5em; margin-bottom:1em;">
                             <button is="emby-button" type="button" class="raised" id="ResetRegistry" style="color:#f00;">Reset plugin database…</button>
@@ -611,7 +671,11 @@
                                                 
                     </div>
 
-                    <div>
+                    <!-- F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven,
+                         refresh status ganz unten genügt dort"): der Speichern-Knopf gehoert den Reitern mit
+                         Einstellungen. Der Status-Reiter zeigt nur, er speichert nichts — dort steht unten
+                         allein der Auffrischknopf. Die Kennung traegt die Regel im Reiterwechsel. -->
+                    <div id="SubdlSaveRow">
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
                             <span>Save</span>
                         </button>
@@ -638,11 +702,42 @@
             (function () {
                 var css = `        .subdl-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 1.2em 0; }
         .subdl-tab-btn { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+        /* F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber
+           die volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"):
+           Essential belegt die erste Zeile allein (flex-basis 100%), die vier uebrigen teilen sich die
+           zweite zu gleichen Teilen (flex-basis 0). Die Reiterleiste bricht dafuer schon um. */
+        /* F-M856 (Betreiberanweisung 01.12.2026: "Reiter essential sollte da enden wo expert in der breite
+           endet und da beginnen wo status in der breite beginnt"): die Reiterleiste ist jetzt ein Raster mit
+           vier Spalten. Essential spannt alle vier (grid-column 1 / -1) und teilt damit exakt die Kanten der
+           vier Reiter darunter — die gemeinsame Kante ist eine Eigenschaft des Rasters, nicht eine
+           nachgerechnete Breite. */
+        .subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+        .subdl-tabs .subdl-tab-btn[data-tab="essential"] { grid-column: 1 / -1; grid-row: 1;
+            text-align: center; justify-content: center; }
+        /* F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer
+           neuen Hauptüberschrift gut"): jede Hauptueberschrift bekommt mehr Luft nach oben — in JEDEM
+           Reiter, weil die Gliederung ueberall dieselbe Aufgabe hat. Die erste Ueberschrift eines Reiters
+           bleibt nah am Rand: dort trennt sie nichts. */
+        .subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }
+        .subdl-tab > h3:first-of-type { margin-top: 0.5em; }
         @media (max-width: 480px) { .subdl-tabs { gap: 4px; } .subdl-tab-btn { padding: 0.6em 0.5em; font-size: 90%; } }
         .subdl-tab-btn.active { background: #00a4dc; color: #fff; }
-        .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; }
+        /* F-M850: der Essential-Reiter ist rot hinterlegt (Betreiberanweisung 01.12.2026: "bit roter
+           Hintergrundfarbe"). Die Farbe bleibt in beiden Zustaenden rot — der Reiter soll auffallen, und
+           ein Wechsel auf das Blau der anderen Reiter wuerde ihn genau dann unsichtbar machen, wenn er
+           gewaehlt ist. Der Status-Reiter bleibt in der normalen Farbe. */
+        .subdl-tab-btn[data-tab="essential"] { background: #7a1f24; color: #fff; }
+        .subdl-tab-btn[data-tab="essential"].active { background: #a4262c; color: #fff; }
+        /* F-M851: flex-wrap: nowrap haelt die Ampel-Zeile in EINER Zeile (Handy); was nicht passt, bekommt
+           Auslassungspunkte — der volle Text steht im Tooltip und im Log. */
+        .subdl-status-row { display: flex; align-items: center; gap: 0.6em; margin: 0.25em 0; flex-wrap: nowrap; }
         .subdl-light { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--color, #767676); flex-shrink: 0; }
-        .subdl-label { font-weight: 600; min-width: 8em; }
+        /* F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten
+           und eine Reduzierung vorschlagen" — Umsetzung des Vorschlags): Fettschrift bleibt an vier Stellen
+           (Summenzeile, Ergebnis-Wort, Kartenname, Pflicht-Marker). Die Zeilenbeschriftungen tragen kein Fett
+           mehr: sie sind die Masse der Seite, und fett verbreitert genau die Zeilen, die auf einem Handy in
+           eine Zeile passen muessen. */
+        .subdl-label { min-width: 8em; }
 /* F-M356 (operator wish 19.10.2026): the state word sits on the RIGHT edge of the row, in one
    column with the workers block, instead of starting right after the label. The labels here
    have different widths (SubDL Login, SubDL API, Movies 2, Test_SubDL), so a left-aligned
@@ -660,15 +755,41 @@
             state rows sit on the same rhythm as the worker lines. The h4 between the two groups
             keeps its own margin -- that separation is wanted.
             NO backticks in this comment: the block is a JS template literal. */
+         /* F-M843 (Betreiberauftrag 30.11.2026: „Die Lesbarkeit von connections ist schwierig. Es wirkt
+            gedrungen." — „Ja" zu den Vorschlaegen 1-3): die Ampel-Zeilen standen ohne jeden Abstand
+            untereinander. Jetzt 0,35em Luft, und die erste Zeile jeder Quelle traegt eine duenne
+            Trennlinie — die Selektoren nennen die vorhandenen ids, das Markup bleibt unberuehrt. */
+         /* F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie
+            die anderen Ampeln unter Workers und Libaries directories auch"): die 0,35em aus F-M843 sind
+            weg. Die Worker-Liste ist ein Raster ohne row-gap, die Verzeichnis-Zeilen tragen keinen Rand —
+            beide sitzen auf der Zeilenhoehe. Die Ampeln tun das jetzt auch, statt als einziger Block
+            weiter zu atmen. */
+         /* F-M854: der Abstand sitzt am Kasten, nicht an der Zeile. Im Flex-Kasten fallen zwei Raender
+            NICHT zusammen (4+4 = 8px), im Block-Layout der Verzeichnis-Zeilen dagegen schon (4px) — gemessen
+            am 01.12.2026 im Browser bei 390px. row-gap ergibt in beiden Faellen 4px. */
+         #ScribeStatusBox { row-gap: 4px; }
          #ScribeStatusBox .subdl-status-row { margin: 0; }
-         .subdl-msg { opacity: 0.85; margin-left: auto; text-align: right; }
+         /* F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
+            Haarlinien je Quelle aus F-M843 sind wieder weg. Die Ampel-Zeilen tragen jetzt ihre eigene
+            Ueberschrift "Connections" — die Trennung leistet die Ueberschrift, nicht eine Linie. */
+         /* F-M851 (Betreiberanweisung 01.12.2026: "die Ampeltexte so kurzen, dass alles in eine handyzeile
+            passt, inclucive Systemmeldungen wie the ssl connect...."): die Zeile bricht nicht um. Was nicht
+            passt, bekommt Auslassungspunkte; der volle Text steht im Tooltip (title) und im Log. */
+         /* F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
+            Beschriftung wird NICHT beschnitten — Adresse und " API" gehoeren zum Namen der Quelle. Platz
+            spart die Meldung: sie nimmt den Rest der Zeile, bekommt Auslassungspunkte, und der volle Text
+            haengt als Tooltip am Element. */
+         .subdl-status-row .subdl-label { flex: 0 0 auto; white-space: nowrap; }
+         .subdl-msg { opacity: 0.85; margin-left: auto; text-align: right; flex: 1 1 auto; min-width: 0;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* Innenluft in der Zeitspalte: the cell is max-content, so padding is what separates the
            date from the column edges. Keep it small and re-check the line's minimum width. */
         .subdl-when { opacity: 0.85; padding: 0 0.45em; }
         .subdl-outcome { font-weight: 600; }
-        /* Dry-run note: plain grey text beside the result word, NOT a badge and NOT its own
-           column. It must not inherit the result colour (that stays the outcome's own colour). */
-            font-size: 78%; font-weight: 600; letter-spacing: .02em; vertical-align: middle; }
+        /* F-M857 (Nebenbefund 01.12.2026): hier stand ein Deklarationsblock OHNE Selektor —
+           font-size, letter-spacing und vertical-align galten fuer nichts, der Browser verwarf den Block.
+           Er ist entfernt, statt ihn zu retten: die Zeile gehoert zum Ergebnis-Wort, und das traegt seine
+           Groesse schon. */
         .subdl-dryrun { color: #767676; margin-left: 0.25em; }
         /* Workers section only: ONE worker = ONE line, never wrapped.
            Four columns, in this order: light, name, time, result -- ALL left-aligned, so every
@@ -743,6 +864,11 @@
                the worker name and the result with no breathing room. Paired with the padding
                below; the column floor is re-measured after any change here. */
             column-gap: 1.1em;
+            /* F-M854: gemessen am 01.12.2026 im Browser (390px): Ampel-Zeilen 0px, Verzeichnis-Zeilen 4px,
+               Worker-Zeilen 0px — die drei Bloecke atmeten also NICHT gleich. Jetzt tragen alle drei 4px:
+               die Ampel- und Verzeichnis-Zeilen als Rand, die Worker-Zeilen als row-gap (sie sind
+               display:contents, ein Rand wuerde dort nicht wirken). */
+            row-gap: 4px;
             /* Safety net: the trailing column is max-content (the result cell), so on a very
                narrow screen the row cannot shrink below its text and would run off the right
                edge, silently cutting off the result. Scrolling keeps it reachable.
@@ -754,25 +880,59 @@
         }
         #WorkerRunList .subdl-status-row { display: contents; }
         #WorkerRunList > .subdl-status-row > * { min-width: 0; text-align: left; white-space: nowrap; }
-        .subdl-bar { background: #333; border-radius: 4px; height: 8px; margin-top: 3px; overflow: hidden; }
-        .subdl-bar-fill { background: #00a4dc; height: 100%; border-radius: 4px; }
+        /* F-M846 (Betreiberansage 30.11.2026: „Die Optik bei den Balken ist nicht groß anders. Bitte
+           einmal überlegen was man anders machen kann generell im general gui" — „Versuchen wir es"):
+           Die F-M843-Fassung stand hier die ganze Zeit, wirkte aber nicht: unmittelbar hinter ihr lag
+           die alte Fassung (8 px, #333, 0,92em, opacity 0,8) ein zweites Mal, und bei gleicher
+           Spezifität gewinnt die spätere Regel. Sechs doppelte Selektoren, alle sechs an Balken und
+           Zahl — deshalb war die Änderung unsichtbar. Die Doppelung ist entfernt, und
+           scripts/tests/gui-structure/check.py meldet sie künftig rot.
+           Die Farbe bleibt bei 75 % / 95 % Verbrauch (Entscheidung 03.10.2026) — hier wird die Form
+           geändert, nicht die Bedeutung. */
+        .subdl-bar { background: #4a4a4a; border-radius: 7px; height: 14px; margin-top: 6px; overflow: hidden; }
+        .subdl-bar-fill { background: #00a4dc; height: 100%; border-radius: 7px; transition: width 0.25s ease; }
         .subdl-bar-fill.warn { background: #ffc107; }
         .subdl-bar-fill.danger { background: #a4262c; }
-        .subdl-quota-row { margin: 0.35em 0; }
-        .subdl-quota-label { display: flex; justify-content: space-between; font-size: 0.92em; }
-        .subdl-quota-label span:last-child { opacity: 0.8; }
-        .subdl-bar { background: #333; border-radius: 4px; height: 8px; margin-top: 3px; overflow: hidden; }
-        .subdl-bar-fill { background: #00a4dc; height: 100%; border-radius: 4px; }
-        .subdl-bar-fill.warn { background: #ffc107; }
-        .subdl-bar-fill.danger { background: #a4262c; }
-        .subdl-quota-row { margin: 0.35em 0; }
-        .subdl-quota-label { display: flex; justify-content: space-between; font-size: 0.92em; }
-        .subdl-quota-label span:last-child { opacity: 0.8; }
+        /* F-M858: die Laufknoepfe bilden eine Kopfzeile ueber allen Reitern. */
+        /* F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder
+           nebeneinander und links und rechts außen an den reitern angepasst"): ein Raster mit DREI Spalten und
+           demselben Abstand wie die Reiterleiste — die drei Knoepfe stehen nebeneinander, und ihre Aussenkanten
+           sind die Aussenkanten der Reiter (links wie rechts). Kein Umbruch mehr: auf dem Handy teilen sie sich
+           die Breite, statt untereinander zu rutschen. */
+        .subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+                            align-items: stretch; margin: 0 0 1.1em 0; }
+        /* F-M864 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
+           rechtsbündig zu den reitern"): Jellyfin gibt jedem emby-button den Rand .3em (gemessen in
+           /web/main.jellyfin...css: .emby-button{...margin:.3em;padding:.9em 1em}). Im Raster sass damit jeder
+           Knopf 4,8 px von seiner Spalte ab — links fing die Reihe zu spaet an, rechts hoerte sie zu frueh auf.
+           Die Reiter tragen diese Klasse nicht, deshalb fiel es nur rechts auf. Der Rand faellt hier weg. */
+        .subdl-run-header > button { width: 100%; min-width: 0; margin: 0;
+                                     padding-left: 0.4em; padding-right: 0.4em; }
+        /* F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
+           rahmen"): jeder Quellenblock steht in einem eigenen Rahmen — die Balken einer Quelle gehoeren
+           zusammen, und der Rahmen sagt das ohne eine weitere Ueberschrift. */
+        .subdl-quota-source { border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
+                              padding: 0.65em 0.8em 0.75em 0.8em; margin-top: 0.7em; }
+        .subdl-quota-source:first-child { margin-top: 0.2em; }
+        .subdl-quota-source-name { font-size: 0.95em; opacity: 0.95; }
+        .subdl-quota-row { margin: 0.95em 0; }
+        .subdl-quota-row:first-child { margin-top: 0.2em; }
+        .subdl-quota-row:last-child { margin-bottom: 0.2em; }
+        .subdl-quota-label { display: flex; align-items: baseline; justify-content: space-between; font-size: 1em; gap: 0.6em; }
+        .subdl-quota-reset { font-size: 0.85em; opacity: 0.75; text-align: right; margin-top: 0.15em; }
+        /* F-M843: die Zahl trug opacity 0,8 — auf dunklem Grund kostet das Kontrast, und genau diese
+           Zahl ist der Zweck der Zeile. Dazu tabular-nums, damit die Ziffern untereinander stehen. */
+        .subdl-quota-label span:last-child {
+            opacity: 1;
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: 'tnum' 1;
+            white-space: nowrap;
+        }
         .subdl-tab-btn.active .itemLabelText { color: #fff; }
         #DownloadLangList { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; margin: 0.5em 0; }
-        .subdl-prio { display: inline-block; min-width: 1.1em; margin-left: 4px; color: #00a4dc; font-weight: bold; }
+        .subdl-prio { display: inline-block; min-width: 1.1em; margin-left: 4px; color: #00a4dc; font-weight: 600; }
         /* F-M228: required fields use the accent blue, never red - red means destructive or failed. */
-        .subdl-req-inline { color: #00a4dc; font-weight: 600; font-size: 0.9em; }
+        .subdl-req-inline { color: #00a4dc; font-size: 0.9em; }
         /* Dieselbe Marke steht in drei Ueberschriften (Libraries, Target languages, TMDb) - sie traegt
            dieselbe Farbe. Ohne diese Zeile faellt sie auf Fliesstextfarbe zurueck und sieht aus wie ein
            Wort der Ueberschrift statt wie ein Hinweis. */
@@ -785,8 +945,8 @@
         .subdl-source-tab.active { background: #00a4dc; color: #fff; }
         .subdl-source-tab-lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 6px; vertical-align: middle; background: #107c10; }
         .subdl-source-tab-lamp.off { background: transparent; box-shadow: inset 0 0 0 1px #767676; }
-            /* F-M748: die Zeile eines Geheimfelds traegt rechts ein Auge — es zeigt den abgelegten Wert,
-               solange gedrueckt wird, und gibt ihn beim Loslassen wieder her. */
+            /* F-M748/F-M868: die Zeile eines Geheimfelds traegt rechts ein Auge — ein Druck zeigt den
+               abgelegten Wert, der naechste Druck gibt ihn wieder her. */
             /* F-M748: die Huelle richtet das Feld aus (flex), sonst zaehlt die Zeilenhoehe des Textes mit
                und das Auge sitzt beim TMDb-Feld 10 px zu hoch (Betreiberbefund 25.11.2026). */
             .subdl-secret-wrap { position: relative; display: flex; align-items: center; }
@@ -799,13 +959,15 @@
             }
             .subdl-eye:hover { color: #f0f0f0; background: rgba(255, 255, 255, 0.09); }
             .subdl-eye.shown { color: #f0f0f0; }
+            /* F-M868: solange der Wert unterwegs ist, dimmt das Auge — sonst sieht der erste Druck aus,
+               als sei nichts geschehen (er dauert eine Leitungslänge). */
+            .subdl-eye.laedt { opacity: 0.55; }
         .subdl-source-pane { display: none; }
         .subdl-source-pane.active { display: block; }
         /* F-M688: eine Karte je Quelle. Der Rahmen trennt die Quellen, weil je KARTE gespeichert
            wird — ohne Rahmen sieht man nicht, welcher Speichern-Knopf zu welchen Feldern gehoert. */
         .subdl-source-card { border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 0.8em 1em; margin: 0 0 1em 0; }
         .subdl-source-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6em; }
-        .subdl-source-name { font-weight: 600; font-size: 1.05em; }
         /* F-M693: die Reihe der Moeglichkeiten — vier Schalter, jeder mit seinem Namen. */
         .subdl-source-badges { display: flex; flex-wrap: wrap; gap: 1.2em; margin: 0.55em 0 0.8em 0; }
         .subdl-badge { display: flex; align-items: center; margin: 0; }
@@ -834,8 +996,8 @@
         .subdl-order-move { padding: 0 0.5em; line-height: 1.6; }
         .subdl-source-save { margin: 0.6em 0 0 0; }
         .subdl-source-result { min-height: 1.2em; margin-top: 0.4em; }
-        .subdl-source-result.ok { color: #107c10; font-weight: 600; }
-        .subdl-source-result.fail { color: #a4262c; font-weight: 600; }
+        .subdl-source-result.ok { color: #107c10; }
+        .subdl-source-result.fail { color: #a4262c; }
         /* F-M229: links use the page accent, not the browser default. */
         #SubdlSyncConfigPage a { color: #00a4dc; }
     `;
@@ -844,7 +1006,13 @@
                 document.head.appendChild(el);
             })();
             var SubdlSyncConfig = {
-                pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b'
+                pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b',
+                // F-M861 (Betreiberbefund 01.12.2026: „Wieso ist die endpoint order schon wieder anders
+                // als ich sie eingestellt habe"): hier stand NUR pluginUniqueId. subdlOrderSeed las
+                // SubdlSyncConfig.config — eine Eigenschaft, die es nicht gab, also immer undefined, also
+                // immer die alte Zwei-Werte-Vorbelegung. Die gespeicherte Liste des Betreibers wurde nie
+                // gelesen. Jetzt wird sie beim Laden hier abgelegt.
+                config: null
             };
 
             // One date format for the whole page: US order (M/D/YYYY) with local AM/PM
@@ -919,6 +1087,14 @@
                         btns[j].classList.remove('active');
                     }
                 }
+
+                // F-M852: der Status-Reiter hat nichts zu speichern — dort steht nur der Auffrischknopf.
+                // Der Save-Knopf verschwindet auf diesem Reiter (und kommt auf jedem anderen zurueck),
+                // statt ausgegraut dazustehen: ein Knopf, der nichts tun kann, ist eine Frage, keine Hilfe.
+                var saveRow = document.getElementById('SubdlSaveRow');
+                if (saveRow) {
+                    saveRow.style.display = (tab === 'status') ? 'none' : '';
+                }
             }
 
             (function () {
@@ -928,7 +1104,7 @@
                         subdlShowTab(this.getAttribute('data-tab'));
                     });
                 }
-                subdlShowTab('general');
+                subdlShowTab('essential');
             })();
 
             var SUBDL_LANGS = [
@@ -1095,6 +1271,8 @@
                 subdlLoadSources();
                 ApiClient.getPluginConfiguration(SubdlSyncConfig.pluginUniqueId).then(function (config) {
                     console.log('[Sub Scribe] config loaded');
+                    // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
+                    SubdlSyncConfig.config = config;
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
@@ -1532,7 +1710,11 @@ workers.forEach(function (w) {
                         // Plan / search / downloads, errors as 429 line.
                         // Old "API requests today... as of" form dropped
                         // (user decision 15.09.2026).
-                        if (!res || !res.search) {
+                        // F-M811: die Antwort darf auch ohne die alten SubDL-Felder gezeichnet werden,
+                        // solange sie Quellenzeilen trägt — sonst verdeckt ein SubDL-Altfeld die
+                        // Balken der übrigen Quellen.
+                        var hatQuellen = !!(res && res.sources && res.sources.length);
+                        if (!res || (!res.search && !hatQuellen)) {
                             box.textContent = 'Unavailable (bad response)';
                             box.style.display = 'block';
                             var dlBad = document.querySelector('#ScribeLocalDeferLine');
@@ -1547,13 +1729,20 @@ workers.forEach(function (w) {
                         // recolour it (03.10.2026, user decision): the fill and our own wait are separate
                         // facts, and a yellow bar at 66 % read as if the allowance were nearly spent.
                         // The local deferral is reported as its own line below the Workers list.
-                        function renderBar(label, used, limit, reset) {
+                        function renderBar(label, used, limit, reset, reason) {
+                            // F-M839: keine Grenze, kein Balken — dann steht der Grund als Text da
+                            // (etwa „sign in failed (HTTP 503)"). Vorher zeichnete die Seite
+                            // "0 / -1" und behauptete damit einen Verbrauch, den es nicht gibt.
+                            if (!(limit > 0)) {
+                                return '<div class="subdl-quota-row"><div class="subdl-quota-label"><span>'
+                                    + label + '</span><span>' + (reason || 'no numbers') + '</span></div></div>';
+                            }
                             var pct = (limit > 0) ? Math.min(100, (used / limit) * 100) : 0;
                             var cls = pct >= 95 ? 'danger' : (pct >= 75 ? 'warn' : '');
                             return '<div class="subdl-quota-row">' +
                                 '<div class="subdl-quota-label"><span>' + label + '</span><span>' + n(used) + ' / ' + n(limit) + '</span></div>' +
                                 '<div class="subdl-bar"><div class="subdl-bar-fill ' + cls + '" style="width:' + pct.toFixed(1) + '%;"></div></div>' +
-                                (reset ? '<div style="font-size:0.85em;opacity:0.75;">resets ' + reset + '</div>' : '') +
+                                (reset ? '<div class="subdl-quota-reset">resets ' + reset + '</div>' : '') +
                                 '</div>';
                         }
                         // The LOCAL deferral and its cause. Worded like the Workers row, so the line
@@ -1600,10 +1789,55 @@ workers.forEach(function (w) {
                             deferLine.textContent = localLines.join('  ·  ');
                         }
                         var lines = [];
-                        lines.push('<div style="font-weight:600;">Plan: ' + (res.plan || 'Free') + '</div>');
-                        lines.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
-                        if (res.downloads) {
-                            lines.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                        // F-M811 (Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free,
+                        // Opensubtitles plan: XXX"): EIN Block je Quelle — Name, Tarif, then the bars
+                        // the source itself reports. The page names no source and counts nothing
+                        // itself: `name`, `plan`, `direction`, `used`, `limit` and `resetAtUtc` all
+                        // come from the answer, so a fifth source appears here without a change here.
+                        // The old SubDL-only rendering stays as the fallback for an answer that has no
+                        // `sources` yet (older server, cached page).
+                        if (hatQuellen) {
+                            var reihenfolge = [], proQuelle = {};
+                            for (var i = 0; i < res.sources.length; i++) {
+                                var r = res.sources[i];
+                                if (!r || !r.key) { continue; }
+                                if (!proQuelle[r.key]) { proQuelle[r.key] = []; reihenfolge.push(r.key); }
+                                proQuelle[r.key].push(r);
+                            }
+                            for (var k = 0; k < reihenfolge.length; k++) {
+                                var key = reihenfolge[k], zeilen = proQuelle[key];
+                                var name = zeilen[0].name || key;
+                                var tarif = '';
+                                for (var z = 0; z < zeilen.length; z++) {
+                                    if (zeilen[z].plan) { tarif = zeilen[z].plan; break; }
+                                }
+                                // F-M859: der Block einer Quelle bekommt einen Rahmen; die Zeilen sammeln
+                                // sich erst hier, damit der Rahmen sie umschliesst.
+                                var quellenBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">'
+                                    + name + (tarif ? ' — plan: ' + tarif : '') + '</div>'];
+                                for (var z2 = 0; z2 < zeilen.length; z2++) {
+                                    var zeile = zeilen[z2];
+                                    // F-M839: das Etikett kommt aus der Antwort. „downloads"/„requests"
+                                    // behalten ihre gewohnte Form, ein Fenster („requests (day)") steht
+                                    // woertlich da — die fuenfte Quelle kennt kein Abruf-Kontingent.
+                                    var etikett = zeile.direction === 'downloads' ? (name + ' downloads')
+                                        : (zeile.direction === 'requests' ? (name + ' requests')
+                                        : (name + ' ' + (zeile.direction || 'requests')));
+                                    var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
+                                    quellenBlock.push(renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason));
+                                }
+                                quellenBlock.push('</div>');
+                                lines.push(quellenBlock.join(''));
+                            }
+                        } else {
+                            var altBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">SubDL.com — plan: '
+                                + (res.plan || 'Free') + '</div>'];
+                            altBlock.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
+                            if (res.downloads) {
+                                altBlock.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                            }
+                            altBlock.push('</div>');
+                            lines.push(altBlock.join(''));
                         }
                         box.innerHTML = lines.join('');
                         // The footer stamp is NOT written here any more (30.09.2026): this loader runs
@@ -1950,6 +2184,7 @@ workers.forEach(function (w) {
                 subdlSetLight('#TmdbApiStatus', 'grey', 'Checking…');
                 subdlSetLight('#TvstStatus', 'grey', 'Checking…');
                 subdlSetLight('#MstStatus', 'grey', 'Checking…');
+                subdlSetLight('#OsStatus', 'grey', 'Checking…');
                 var dirList = document.querySelector('#ScribeDirStatusList');
                 if (dirList) { dirList.innerHTML = '<div class="fieldDescription">Loading…</div>'; }
 
@@ -1968,6 +2203,16 @@ workers.forEach(function (w) {
                     var mst = data.Mst || {};
                     subdlSetLight('#TvstStatus', (tvst.Light || 'grey').toLowerCase(), tvst.Message);
                     subdlSetLight('#MstStatus', (mst.Light || 'grey').toLowerCase(), mst.Message);
+                    // Die vierte Quelle meldet sich selbst — mit ZWEI Zeilen wie subdl.com: Adresse und
+                    // Anmeldung sind zwei Auskünfte (Betreiber-Anweisung 29.11.2026).
+                    var osStatus = data.Os || {};
+                    subdlSetLight('#OsStatus', (osStatus.Light || 'grey').toLowerCase(), osStatus.Message);
+                    var osLogin = data.OsLogin || {};
+                    subdlSetLight('#OsLoginStatus', (osLogin.Light || 'grey').toLowerCase(), osLogin.Message);
+
+                    // Die fünfte Quelle hat ein Licht: ihren Schlüssel.
+                    var subsource = data.Subsource || {};
+                    subdlSetLight('#SubsourceStatus', (subsource.Light || 'grey').toLowerCase(), subsource.Message);
 
                     if (dirList) {
                         var dirs = data.Directories || [];
@@ -1995,12 +2240,19 @@ workers.forEach(function (w) {
                     // The footer stamp is NOT written here any more (30.09.2026): this probe runs on
                     // the 10 s poll and after Save, so it would move the line without anyone pressing
                     // Refresh. Only that button stamps it now.
+
+                    // F-M861: die Reihenfolge darf erst gezeichnet werden, wenn diese Antwort da ist.
+                    subdlOrderFreigeben();
                 }).catch(function (err) {
+                    // F-M861: ohne Konfiguration wird die Liste trotzdem gezeichnet — lieber die
+                    // Vorbelegung als eine leere Liste. Geschrieben wird sie erst durch Speichern.
+                    subdlOrderFreigeben();
                     subdlSetLight('#SubdlLoginStatus', 'red', 'Status probe failed');
                     subdlSetLight('#ScribeApiStatus', 'red', 'Status probe failed');
                     subdlSetLight('#TmdbApiStatus', 'red', 'Status probe failed');
                     subdlSetLight('#TvstStatus', 'red', 'Status probe failed');
                     subdlSetLight('#MstStatus', 'red', 'Status probe failed');
+                    subdlSetLight('#OsStatus', 'red', 'Status probe failed');
                     if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; }
                 });
             }
@@ -2031,10 +2283,11 @@ workers.forEach(function (w) {
             // DOM-Knoten, nie aus einer Zeichenkette: das Wort `helpLink` wird im Text gesucht und
             // durch einen Anker ersetzt, alles andere bleibt Text. Steht das Wort nicht im Text,
             // bleibt es beim reinen Text.
-            // F-M748: das Auge am Geheimfeld. Es sitzt rechts IM Feld, die Breite des Feldes bleibt
-            // dieselbe (das Feld bekommt nur rechts Luft). Gedrueckt zeigt es den Wert, losgelassen sind
-            // die Punkte wieder da. Wo der Wert nicht im Feld steht (ein abgelegtes Geheimnis), holt es
-            // ihn ueber einen eigenen Weg; wo er schon dasteht (TMDb-Schluessel), schaltet es nur um.
+            // F-M748/F-M868: das Auge am Geheimfeld. Es sitzt rechts IM Feld, die Breite des Feldes
+            // bleibt dieselbe (das Feld bekommt nur rechts Luft). Ein Druck zeigt den Wert, der naechste
+            // Druck nimmt ihn wieder heraus. Wo der Wert nicht im Feld steht (ein abgelegtes Geheimnis),
+            // holt es ihn ueber einen eigenen Weg und merkt ihn sich; wo er schon dasteht
+            // (TMDb-Schluessel), schaltet es nur um.
             function subdlAugeZeichnen(auge) {
                 var ns = 'http://www.w3.org/2000/svg';
                 var bild = document.createElementNS(ns, 'svg');
@@ -2057,39 +2310,54 @@ workers.forEach(function (w) {
             }
 
             function subdlAugeVerbinden(auge, input, holen) {
-                var gedrueckt = false;
-                auge.addEventListener('pointerdown', function (ev) {
-                    ev.preventDefault();
-                    gedrueckt = true;
+                // F-M868 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
+                // nicht", „Subsource auch nicht"): Das Auge holte den Wert ERST beim Druecken und verwarf
+                // die Antwort, wenn der Finger schon wieder weg war — gemessen im Protokoll der Instanz:
+                // fuenf Druecke in 766 ms, jeder holte neu, und nichts erschien, weil der Weg ueber die
+                // Leitung laenger dauert als ein Druck. Jetzt wird der Wert EINMAL geholt und gemerkt:
+                // der erste Druck holt und blendet ein, solange die Antwort unterwegs ist dimmt das Auge,
+                // und verdeckt wird mit dem NAECHSTEN Druck auf dasselbe Auge.
+                var gemerkt = null;
+                var offen = false;
+
+                function einblenden(wert) {
+                    input.value = wert;
+                    input.type = 'text';
+                    input.setAttribute('data-shown-secret', 'true');
                     auge.classList.add('shown');
-                    if (input.value !== '') { input.type = 'text'; return; }
-                    if (!holen) { return; }
-                    holen().then(function (res) {
-                        // Wer waehrend der Antwort schon losgelassen hat, bekommt nichts zu sehen.
-                        if (!gedrueckt || !res || !res.value) { return; }
-                        input.value = res.value;
-                        input.type = 'text';
-                        input.setAttribute('data-shown-secret', 'true');
-                    }).catch(function () { });
-                });
-                var zu = function () {
-                    gedrueckt = false;
-                    auge.classList.remove('shown');
+                    offen = true;
+                }
+
+                function verbergen() {
                     if (input.getAttribute('data-shown-secret') === 'true') {
                         input.value = '';
                         input.removeAttribute('data-shown-secret');
                     }
+
                     input.type = 'password';
-                };
-                auge.addEventListener('pointerup', zu);
-                auge.addEventListener('pointerleave', zu);
-                auge.addEventListener('pointercancel', zu);
-                auge.addEventListener('blur', zu);
+                    auge.classList.remove('shown');
+                    offen = false;
+                }
+
+                auge.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    if (offen) { verbergen(); return; }
+                    if (gemerkt !== null) { einblenden(gemerkt); return; }
+                    if (input.value !== '') { einblenden(input.value); return; }
+                    if (!holen) { return; }
+                    auge.classList.add('laedt');
+                    holen().then(function (res) {
+                        auge.classList.remove('laedt');
+                        if (!res || !res.value) { return; }
+                        gemerkt = res.value;
+                        einblenden(gemerkt);
+                    }).catch(function () { auge.classList.remove('laedt'); });
+                });
             }
 
-            // F-M748/F-M753: das Auge sitzt am TMDb-Schluessel wie an jedem Geheimfeld einer Karte. Es
-            // erscheint nur, wenn ein Schluessel abgelegt ist, und zeigt ihn fuer die Dauer des Drucks —
-            // danach nimmt es ihn wieder aus dem Feld, sodass dort das Punktmuster bleibt.
+            // F-M748/F-M753/F-M868: das Auge sitzt am TMDb-Schluessel wie an jedem Geheimfeld einer Karte.
+            // Es erscheint nur, wenn ein Schluessel abgelegt ist; ein Druck zeigt ihn, der naechste nimmt
+            // ihn wieder aus dem Feld, sodass dort das Punktmuster bleibt.
             function subdlTmdbAugeStand() {
                 var auge = document.getElementById('TmdbApiKeyEye');
                 if (!auge) { return; }
@@ -2411,7 +2679,7 @@ workers.forEach(function (w) {
                         auge.type = 'button';
                         auge.className = 'subdl-eye';
                         auge.setAttribute('data-source-eye', field.key);
-                        auge.title = 'Hold to show the stored value';
+                        auge.title = 'Press to show the stored value';
                         subdlAugeZeichnen(auge);
                         subdlAugeVerbinden(auge, input, function () {
                             var url = ApiClient.getUrl('Plugins/SubdlSync/Sources/' + encodeURIComponent(entry.key)
@@ -2524,9 +2792,11 @@ workers.forEach(function (w) {
                 card.setAttribute('data-source-key', entry.key);
 
                 var head = subdlSourceEl('div', 'subdl-source-head');
-                var nameTeil = subdlSourceEl('span', 'subdl-source-name', entry.displayName);
-                nameTeil.title = 'source key: ' + entry.key;
-                head.appendChild(nameTeil);
+                // F-M860 (Vorschlag 3 angenommen: "Der Name könnte aus der Karte raus (er steht im Reiter), das
+                // spart pro Karte eine fette Zeile"): die Karte wiederholt den Namen nicht mehr — er steht in
+                // der Reiterleiste, die zu dieser Karte fuehrt, und als Titel an der Karte (Name und Schluessel
+                // fuer Log und Datei).
+                card.title = entry.displayName + ' (source key: ' + entry.key + ')';
 
                 // F-M696 (Betreiberansage 22.11.2026: "Der der gui evtl mitgeben ob sie tvshows, movies
                 // oder nur eins von beiden macht als tag"): die Art der Quelle als Kennzeichen. Die
@@ -2731,10 +3001,37 @@ workers.forEach(function (w) {
             // versteckten Feld SourceOrderValue und geht beim Speichern der Seite mit.
             var subdlOrderKeys = [];
 
+            // F-M861: die Reihenfolge wird NICHT mehr gezeichnet, bevor die Konfiguration gelesen ist.
+            // Vorher lief beides gleichzeitig los, und die Quellen-Antwort kam zuerst — dann zeichnete die
+            // Liste die alte Vorbelegung (tvst, mst, subdl, ss, os), und ein Klick auf einen Pfeil schrieb
+            // genau die auch beim Speichern fest. Betreiberbefund: „schon wieder anders als ich sie
+            // eingestellt habe".
+            var subdlOrderBereit = false;      // die Konfiguration ist gelesen
+            var subdlOrderWartend = null;      // Quellen-Antwort, die auf die Konfiguration wartet
+            var subdlOrderGeaendert = false;   // der Betreiber hat mit den Pfeilen sortiert
+
+            function subdlOrderFreigeben() {
+                subdlOrderBereit = true;
+                var payload = subdlOrderWartend;
+                subdlOrderWartend = null;
+                if (payload) {
+                    subdlOrderSeed(payload);
+                    subdlOrderDraw(payload);
+                }
+            }
+
             function subdlOrderSeed(payload) {
+                if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }
+                // Was der Betreiber mit den Pfeilen sortiert hat, wird nicht ueberschrieben.
+                if (subdlOrderGeaendert) { return; }
                 var quellen = (payload && payload.quellen) || [];
                 var vorhanden = quellen.map(function (q) { return q.key; });
-                var liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || '';
+                // F-M861: die Wahrheit steht im Feld (dort schreibt die Konfiguration ihre Liste hinein,
+                // und von dort liest das Speichern). Erst danach die gelesene Konfiguration, erst zuletzt
+                // die alte Zwei-Werte-Vorbelegung.
+                var feld = document.getElementById('SourceOrderValue');
+                var liste = (feld && feld.value) || '';
+                if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }
 
                 // F-M701: ist noch keine Liste gespeichert, gilt die ALTE Zwei-Werte-Einstellung — und genau
                 // die muss auch angezeigt werden. Ohne diesen Rückfall zeigte die Liste die Reihenfolge der
@@ -2823,6 +3120,7 @@ workers.forEach(function (w) {
                 var hilfe = subdlOrderKeys[pos];
                 subdlOrderKeys[pos] = subdlOrderKeys[ziel];
                 subdlOrderKeys[ziel] = hilfe;
+                subdlOrderGeaendert = true;   // F-M861: diese Folge gehoert dem Betreiber
                 subdlOrderDraw(payload);
             }
 
@@ -2849,8 +3147,9 @@ workers.forEach(function (w) {
                 subdlSourceTabs(list);
 
                 // F-M698: dieselbe Antwort traegt die Reihenfolge — eine Zeile je Quelle.
+                // F-M861: gezeichnet wird erst nach der Konfiguration (sonst Vorbelegung).
                 subdlOrderSeed(payload);
-                subdlOrderDraw(payload);
+                if (subdlOrderBereit) { subdlOrderDraw(payload); }
             }
 
             // Betrieb: die Quellen stehen als Reiter, nicht als Stapel. Ein Reiter je Quelle, darunter

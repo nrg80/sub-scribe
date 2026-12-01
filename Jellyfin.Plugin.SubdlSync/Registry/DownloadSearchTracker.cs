@@ -77,6 +77,25 @@ public sealed class DownloadSearchTracker
     /// <param name="currentLanguages">Languages currently configured.</param>
     /// <returns>True when a search should run.</returns>
     public bool IsDue(string itemId, TimeSpan gap, IReadOnlyList<string> currentLanguages)
+        => IsDue(itemId, gap, currentLanguages, null);
+
+    /// <summary>
+    /// F-M829: dieselbe Frage mit der Quellenlage von JETZT. Der Stempel führt seit F-M829 mit, mit
+    /// welcher Quellenmenge er geschrieben wurde; passt sie nicht zur aktuellen, deckt das alte
+    /// Urteil die heutige Frage nicht ab — das Item ist fällig, auch wenn der Takt noch läuft. Null
+    /// auf einer der beiden Seiten (alte Zeile, Aufrufer ohne Quellenlage) heißt „nicht vergleichbar"
+    /// und lässt den Takt allein entscheiden.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Refetch gap.</param>
+    /// <param name="currentLanguages">Languages currently configured.</param>
+    /// <param name="currentSources">Die Quellenlage von jetzt, oder null.</param>
+    /// <returns>True when a search should run.</returns>
+    public bool IsDue(
+        string itemId,
+        TimeSpan gap,
+        IReadOnlyList<string> currentLanguages,
+        IReadOnlyList<string>? currentSources)
     {
         var media = FindByItemId(itemId);
         if (media?.LastSearchUtc == null)
@@ -88,6 +107,16 @@ public sealed class DownloadSearchTracker
         if (!string.Equals(media.LastSearchLanguages ?? string.Empty, current, StringComparison.OrdinalIgnoreCase))
         {
             // Searched under a different language list — that verdict does not cover what we want now.
+            return true;
+        }
+
+        // F-M829: die Quellenlage hat sich geändert — der Stempel wurde mit anderen Quellen
+        // geschrieben, als heute fragen würden. Ein Urteil über drei Quellen beantwortet keine
+        // Frage an vier.
+        if (currentSources is not null
+            && media.LastSearchSources is { Length: > 0 } gespeichert
+            && !string.Equals(gespeichert, NormalizeSources(currentSources), StringComparison.Ordinal))
+        {
             return true;
         }
 
@@ -125,6 +154,7 @@ public sealed class DownloadSearchTracker
         media.LastSearchUtc = null;
         media.LastSearchLanguages = null;
         media.LastSearchEmptyUtc = null; // F-M661: der Leer-Merker haengt am Such-Stempel
+        media.LastSearchSources = null;  // F-M829: die Quellenlage gehoert zum Stempel
         _db.Files.Update(media);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] search stamp cleared for {Item} — rework due now", itemId);
         return true;
@@ -134,6 +164,17 @@ public sealed class DownloadSearchTracker
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="currentLanguages">Languages searched for.</param>
     public void MarkSearched(string itemId, IReadOnlyList<string> currentLanguages)
+        => MarkSearched(itemId, currentLanguages, null);
+
+    /// <summary>
+    /// F-M829: derselbe Stempel, zusätzlich mit der Quellenlage, mit der er geschrieben wurde. Der
+    /// Aufrufer übergibt sie nur, wenn in diesem Lauf jede geplante Quelle auch wirklich gefragt
+    /// wurde — ein Stempel über einen halben Lauf ist kein Urteil über den ganzen.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="currentLanguages">Languages searched for.</param>
+    /// <param name="sources">Die Quellenlage, oder null (nicht vergleichbar).</param>
+    public void MarkSearched(string itemId, IReadOnlyList<string> currentLanguages, IReadOnlyList<string>? sources)
     {
         var media = FindByItemId(itemId);
         if (media == null)
@@ -144,6 +185,7 @@ public sealed class DownloadSearchTracker
 
         media.LastSearchUtc = DateTime.UtcNow;
         media.LastSearchLanguages = Normalize(currentLanguages);
+        media.LastSearchSources = sources is null ? null : NormalizeSources(sources); // F-M829
 
         // F-M661: dieser Stempel heisst "gefragt, und es kam etwas" — ein alter Leer-Merker faellt.
         media.LastSearchEmptyUtc = null;
@@ -192,6 +234,7 @@ public sealed class DownloadSearchTracker
             media.LastSearchUtc = null;
             media.LastSearchLanguages = null;
             media.LastSearchEmptyUtc = null; // F-M661
+            media.LastSearchSources = null;  // F-M829
             _db.Files.Update(media);
         }
 
@@ -213,6 +256,7 @@ public sealed class DownloadSearchTracker
             media.LastSearchUtc = null;
             media.LastSearchLanguages = null;
             media.LastSearchEmptyUtc = null; // F-M661
+            media.LastSearchSources = null;  // F-M829
             _db.Files.Update(media);
         }
 
@@ -236,4 +280,14 @@ public sealed class DownloadSearchTracker
     // Schreibweise der Wunschliste und daneben in den Spuren die des Stores.
     private static string Normalize(IReadOnlyList<string> languages)
         => Language.LanguageMapper.CanonicalList(string.Join(",", languages));
+
+    /// <summary>
+    /// F-M829: die Quellenlage als vergleichbarer Fingerabdruck — Quellenschlüssel, alphabetisch,
+    /// kommagetrennt. Sortiert, damit die Frage-Reihenfolge den Vergleich nicht verstellt: dieselbe
+    /// Menge Quellen ist dieselbe Lage, auch wenn sie in anderer Reihenfolge gefragt wird.
+    /// </summary>
+    /// <param name="sources">Die Quellenschlüssel.</param>
+    /// <returns>Der Fingerabdruck; leer, wenn keine Quelle dabei ist.</returns>
+    private static string NormalizeSources(IReadOnlyList<string> sources)
+        => string.Join(",", sources.Where(s => !string.IsNullOrEmpty(s)).Select(s => s.Trim()).OrderBy(s => s, StringComparer.Ordinal));
 }

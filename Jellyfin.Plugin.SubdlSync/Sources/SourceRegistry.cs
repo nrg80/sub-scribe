@@ -17,7 +17,9 @@ using System.Linq;
 using Microsoft.Extensions.Logging;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
+using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 namespace Jellyfin.Plugin.SubScribe.Sources;
@@ -43,6 +45,69 @@ public sealed class SourceRegistry
     private readonly IReadOnlyList<ISourceEngine> _engines;
     private readonly IReadOnlyList<ISourceMaintenance> _maintenance;
     private readonly IReadOnlyList<ISourceStatus> _status;
+
+    /// <summary>
+    /// F-M768: die SITZE aller Quellen dieser Fassung — EINE Zeile je Quelle, und die einzige Stelle, an
+    /// der eine neue Quelle angemeldet wird. Ein Sitz sagt, was die Quelle ist und kann (Schlüssel,
+    /// Familie, Medienarten, Hauptsuche, Besonderheiten); die Schalter eines Laufs kommen beim Bauen der
+    /// Registry dazu.
+    /// <para>
+    /// Der Ablauf liest NUR noch hier: Reihenfolge, Aus-Gating, off-state, Herkunftsname und die
+    /// Eigenheiten einer Quelle stehen damit an einem Ort statt als <c>case</c>-Zweig in zwei Dutzend
+    /// Dateien.
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<SourceCapabilities> Seats { get; } =
+        // F-M833 (Betreiberansage 30.11.2026: „Standardmäßig subsource bitte auf pos 3 in der
+        // Reihenfolge einsortieren."): subsource.net steht auf dem dritten Sitz, hinter SubDL und
+        // tvsubtitles, vor moviesubtitles und opensubtitles. Die Zeile hier ist die Reihenfolge —
+        // Karten, Register und der Rückfall der Abfrage lesen sie (F-M767/F-M768).
+        // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1. subdl ist no. 2. Tvst ist no. 3. Mst ist no.4.
+        // os ist no. 5"): die Standardreihenfolge ist neu gesetzt — die fuenfte Quelle fuehrt.
+        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+
+    /// <summary>F-M768: der Sitz einer Quelle, oder null für einen Namen, diesen Build nicht kennt.</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Der Sitz, oder null.</returns>
+    public static SourceCapabilities? Seat(string? key) =>
+        string.IsNullOrWhiteSpace(key)
+            ? null
+            : Seats.FirstOrDefault(s => string.Equals(s.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// F-M768: der Sitz der HAUPTSUCHE — die Quelle, deren Abfrage die Id-Prüfung, den Backfill, den
+    /// HI-Pool und die Kontingent-Pfade fährt. Genau eine Quelle meldet die Fähigkeit.
+    /// </summary>
+    /// <returns>Der Sitz der Hauptsuche, oder null wenn keine Quelle sie führt.</returns>
+    public static SourceCapabilities? MainSearchSeat => Seats.FirstOrDefault(s => s.IsMainSearch);
+
+    /// <summary>
+    /// F-M768: ist die DOWNLOAD-Richtung der Hauptsuche an? Die Frage stand als
+    /// <c>config.IsDownloadEnabled(SubtitleProvider.Subdl)</c> im Ablauf; jetzt wählt die Fähigkeit
+    /// (<see cref="SourceCapabilities.IsMainSearch"/>) die Quelle, und ihr Schalter antwortet.
+    /// </summary>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <returns>Wahr, wenn die Hauptsuche herunterladen darf.</returns>
+    public static bool MainSearchDownloadOn(PluginConfiguration? config)
+        => SourceSwitches.DownloadOn(MainSearchSeat?.Key ?? string.Empty, config);
+
+    /// <summary>F-M768: ist die UPLOAD-Richtung der Hauptsuche an?</summary>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <returns>Wahr, wenn die Hauptsuche hochladen darf.</returns>
+    public static bool MainSearchUploadOn(PluginConfiguration? config)
+        => SourceSwitches.UploadOn(MainSearchSeat?.Key ?? string.Empty, config);
+
+    /// <summary>
+    /// F-M768: läuft die Serien-Adresse der Familie in dieser Richtung? Die Kontingent-Sonde und das
+    /// Einreihen fragten bisher genau diese eine Adresse (<c>IsDownloadEnabled(SubtitleProvider.TvSubtitles)</c>);
+    /// die Antwort bleibt dieselbe, die Quelle wird nur über ihre Fähigkeiten gewählt.
+    /// </summary>
+    /// <param name="config">Die Konfiguration, oder null.</param>
+    /// <returns>Wahr, wenn die Serien-Adresse der Familie herunterladen darf.</returns>
+    public static bool FamilySeriesDownloadOn(PluginConfiguration? config)
+        => Seats.Any(seat => seat.Family.Length > 0
+            && seat.ServesSeries
+            && SourceSwitches.DownloadOn(seat.Key, config));
 
     private SourceRegistry(
         IReadOnlyList<ISourceEngine> engines,
@@ -152,14 +217,35 @@ public sealed class SourceRegistry
         var msub = new MsubEngine(
             context.Msub, context, Settings(context, MsubEngine.SourceKey, MsubEngine.Declared));
 
+        // Die vierte Quelle: sie liest ihren Zugang (Verbraucher-Schlüssel, Konto, Passwort) aus ihrer
+        // eigenen Datei und bekommt den HttpClient des Laufs gereicht — sie baut weder Client noch
+        // Verbindung selbst. Sie kennt keinen Upload-Schalter des Betreibers in der Plugin-Konfiguration;
+        // ihr Schalter steht wie bei den anderen in ihrer eigenen Datei.
+        var os = new OsEngine(context, Settings(context, OsEngine.SourceKey, OsEngine.Declared));
+
+        // Die fünfte Quelle: sie liest ihren Schlüssel aus ihrer eigenen Datei und bekommt den HttpClient
+        // des Laufs gereicht. Sie kennt keinen Upload-Schalter, weil sie keinen Upload-Weg hat.
+        var subsource = new SubsourceEngine(
+            context, Settings(context, SubsourceEngine.SourceKey, SubsourceEngine.Declared));
+
         // F-M684: jede Engine geht EINMAL durch die sprechende Hülle — eine Debug-Zeile je Auftrag, eine
         // sichtbare Zeile je Fehlerfall, ein Zähler je Quelle. Die Hülle gibt Fähigkeiten und Felder
         // unverändert weiter; der Ablauf merkt nichts davon.
+        // F-M769: und danach EINMAL durch die Schalter-Hülle — sie verrechnet die Richtungsschalter
+        // dieses Laufs (eigene Datei, dann Alt-Wert) und die Frage „liegt vor, was diese Quelle braucht"
+        // in die Fähigkeiten. Der Ablauf liest danach `Capabilities.DownloadEnabled`, nicht die
+        // Konfiguration.
         var gehoert = new ISourceEngine[]
         {
-            new AuditedSourceEngine(subdl, context.Logger, config.LogMode),
-            new AuditedSourceEngine(tvst, context.Logger, config.LogMode),
-            new AuditedSourceEngine(msub, context.Logger, config.LogMode),
+            // F-M833: die Reihenfolge, in der gefragt wird, ist die Sitzreihe — subsource.net steht auf
+            // dem dritten Platz. Diese Liste ist die zweite Trägerin derselben Aussage: die SITZE sagen,
+            // was eine Quelle ist, hier steht, in welcher Folge die Engines gebaut werden. Der Prüflauf
+            // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
+            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
         };
 
         // F-M729: die Konto-Pflege steht neben den vier Auftraegen. Heute kann sie nur SubDL —
@@ -195,17 +281,45 @@ public sealed class SourceRegistry
     }
 
     /// <summary>
-    /// F-M733: das Kontingent, LIVE — gefragt wird die Quelle, deren Fähigkeiten <c>CanQuota</c> sagen.
-    /// Der Koordinator nennt dabei keine Quelle beim Namen; er fragt „wer führt ein Kontingent".
+    /// F-M733: das Kontingent, LIVE — die Antwort des Laufs. Sie ist die der ERSTEN Quelle in
+    /// Registry-Reihenfolge, die ein Kontingent führt (<c>CanQuota</c>), und das ist SubDL.
+    /// <para>
+    /// WARUM DIE ERSTE UND NICHT IRGENDEINE. Seit die vierte Quelle da ist, führen ZWEI Quellen ein
+    /// Kontingent, und beide Zahlen bedeuten etwas anderes: SubDL zählt Anfragen und Abrufe JE STUNDE
+    /// (der Takt des Laufs, <c>UploadsPerHour</c>, hängt an diesen Zählern), opensubtitles.com zählt
+    /// ABRUFE JE TAG (20 frei, VIP 1000). Eine Antwort, die mal die eine und mal die andere Zahl
+    /// trägt, wäre nicht vergleichbar — und der Lauf, der sie liest, bremste sich mit einem
+    /// Tagesbudget. Deshalb bleibt die eine Antwort des Laufs die von SubDL: dieselbe Quelle, dieselbe
+    /// Zahl, dasselbe Verhalten wie vor der vierten Quelle. Wer das Kontingent EINER Quelle braucht,
+    /// fragt sie über ihren Schlüssel (<see cref="QuotaAsync(string?, bool, CancellationToken)"/>).
+    /// </para>
     /// </summary>
     /// <param name="forDownload">True für den Download-Zähler, false für Suche/Upload.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Der Ausgang samt Zahlen, wenn die Quelle welche nennt.</returns>
-    public async Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
+    public Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
+        => QuotaAsync(null, forDownload, ct);
+
+    /// <summary>
+    /// F-M733: das Kontingent EINER Quelle, über ihren Schlüssel (<c>subdl</c>, <c>os</c>, …) — die
+    /// eindeutige Antwort, seit zwei Quellen ein Kontingent führen. Ohne Schlüssel antwortet die erste
+    /// Quelle der Registry, die eines führt (siehe <see cref="QuotaAsync(bool, CancellationToken)"/>).
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel, oder null für die Vorgabe des Laufs.</param>
+    /// <param name="forDownload">True für den Download-Zähler, false für Suche/Upload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Der Ausgang samt Zahlen, wenn die Quelle welche nennt.</returns>
+    public async Task<SourceQuotaAnswer> QuotaAsync(string? key, bool forDownload, CancellationToken ct)
     {
         foreach (var engine in _engines)
         {
             if (!engine.Capabilities.CanQuota)
+            {
+                continue;
+            }
+
+            if (key is { Length: > 0 }
+                && !string.Equals(engine.Capabilities.Key, key, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -219,7 +333,9 @@ public sealed class SourceRegistry
             }
         }
 
-        return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no source offers a quota");
+        return new SourceQuotaAnswer(
+            SourceQuotaState.Unreadable,
+            Reason: key is { Length: > 0 } ? "this source offers no quota" : "no source offers a quota");
     }
 
     /// <summary>
@@ -254,8 +370,24 @@ public sealed class SourceRegistry
             new Subdl.SubdlStatus(context, subdlSettings),
             new ReachabilityStatus(
                 Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context),
+            // F-M871: mst fuehrt nur Filme — die Zeile nennt deshalb, was die Quelle zuletzt geantwortet hat
+            // („films only", ein Fehler der Seite, oder nichts).
             new ReachabilityStatus(
-                Msub.MsubEngine.SourceKey, "mst", "mst (moviesubtitles.org)", Api.MovieSubtitlesClient.BaseUrl, context),
+                Msub.MsubEngine.SourceKey,
+                "mst",
+                "mst (moviesubtitles.org)",
+                Api.MovieSubtitlesClient.BaseUrl,
+                context,
+                zusatz: () => Msub.MsubEngine.LetzteAntwort),
+            // Die vierte Quelle führt als einzige ein KONTO und kann ihr Kontingent selbst nennen; sie
+            // liest ihren Zugang aus derselben Datei wie ihre vier Aufträge (F-M683), deshalb wird die
+            // Datei hier ein zweites Mal gelesen und nicht durchgereicht.
+            new Os.OsStatus(context, Settings(context, Os.OsEngine.SourceKey, Os.OsEngine.Declared)),
+
+            // Die fünfte Quelle antwortet mit EINEM Licht: sie führt kein Konto, dessen Kontingent sie
+            // nennen könnte (die Schnittstelle hat keinen Konto-Endpunkt) — sie prüft ihren Schlüssel.
+            new Subsource.SubsourceStatus(
+                context, Settings(context, Subsource.SubsourceEngine.SourceKey, Subsource.SubsourceEngine.Declared)),
         };
 
     /// <summary>
@@ -271,6 +403,82 @@ public sealed class SourceRegistry
         => SourceSettingsFile.Load(context.DataFolder, key, schema, context.Logger);
 
     /// <summary>
+    /// F-M769: legt die Schalter DIESES Laufs in die Fähigkeiten der Engine. Damit beantwortet die
+    /// Registry jede Schalterfrage mit demselben Objekt, das der Ablauf ohnehin in der Hand hat.
+    /// </summary>
+    /// <param name="inner">Die Engine (bereits hinter ihrer sprechenden Hülle).</param>
+    /// <param name="config">Die Einstellungen dieses Laufs.</param>
+    /// <returns>Die Engine mit verrechneten Schaltern.</returns>
+    private static ISourceEngine Seal(ISourceEngine inner, PluginConfiguration config)
+        => new SwitchedEngine(inner, config);
+
+    /// <summary>
+    /// F-M769: die Hülle, die den Richtungsschalter der Quelle (eigene Datei, dann Alt-Wert) und ihre
+    /// Einsatzbereitschaft in die Fähigkeiten schreibt. Alles andere reicht sie unverändert durch.
+    /// </summary>
+    private sealed class SwitchedEngine : ISourceEngine
+    {
+        private readonly ISourceEngine _inner;
+
+        public SwitchedEngine(ISourceEngine inner, PluginConfiguration config)
+        {
+            ArgumentNullException.ThrowIfNull(inner);
+            ArgumentNullException.ThrowIfNull(config);
+            _inner = inner;
+
+            SourceCapabilities caps = inner.Capabilities;
+            var provider = Api.Endpoints.Provenance.Provider(caps.Key);
+            Capabilities = caps with
+            {
+                DownloadEnabled = SourceSwitches.DownloadOn(caps.Key, config),
+                UploadEnabled = SourceSwitches.UploadOn(caps.Key, config),
+                ReadyForDownload = provider is { } d && config.IsConfiguredForDownload(d),
+                ReadyForUpload = provider is { } u && config.IsConfiguredForUpload(u),
+            };
+        }
+
+        public SourceCapabilities Capabilities { get; }
+
+        /// <summary>Gets die Engine HINTER dieser Hülle — für Prüfungen, nicht für den Ablauf.</summary>
+        public ISourceEngine Inner => _inner;
+
+        public IReadOnlyList<SourceField> Fields => _inner.Fields;
+
+        public Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+            => _inner.SearchAsync(request, ct);
+
+        public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+            => _inner.FetchAsync(request, ct);
+
+        public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+            => _inner.SendAsync(request, ct);
+
+        public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+            => _inner.ReportAsync(request, ct);
+    }
+
+    /// <summary>
+    /// F-M769: die Fähigkeiten EINER Quelle, wie sie in DIESEM Lauf gelten (mit Schaltern) — oder null.
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Die Fähigkeiten, oder null wenn diese Fassung die Quelle nicht baut.</returns>
+    public SourceCapabilities? Capabilities(string? key)
+        => ByKey(key)?.Capabilities;
+
+    /// <summary>F-M769: ist der Download-Schalter dieser Quelle in DIESEM Lauf an?</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Wahr, wenn sie herunterladen darf.</returns>
+    public bool DownloadOn(string? key) => Capabilities(key)?.DownloadEnabled ?? false;
+
+    /// <summary>F-M769: ist der Upload-Schalter dieser Quelle in DIESEM Lauf an?</summary>
+    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <returns>Wahr, wenn sie hochladen darf.</returns>
+    public bool UploadOn(string? key) => Capabilities(key)?.UploadEnabled ?? false;
+
+    /// <summary>F-M769: die Engine der HAUPTSUCHE (Fähigkeit <see cref="SourceCapabilities.IsMainSearch"/>), oder null.</summary>
+    public ISourceEngine? MainSearch => _engines.FirstOrDefault(e => e.Capabilities.IsMainSearch);
+
+    /// <summary>
     /// F-M684: die Engine HINTER der Hülle, nach ihrem Typ — für Prüfungen und für Aufrufer, die die
     /// Eigenheiten einer Quelle brauchen. Der Ablauf benutzt sie nicht; er kennt nur den Kontrakt.
     /// </summary>
@@ -279,6 +487,11 @@ public sealed class SourceRegistry
     public T? Engine<T>()
         where T : class, ISourceEngine
         => _engines
+            .Select(e => e switch
+            {
+                SwitchedEngine s => s.Inner,
+                _ => e,
+            })
             .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
             .OfType<T>()
             .FirstOrDefault();

@@ -9,11 +9,17 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 
 | Tab | Carries |
 |---|---|
-| General | the libraries, the manual run buttons and the statistics reset (F-M18, F-M53); the Connections block and the refresh control right after the settings, then the Workers list and finally the statistics with their reset button (F-M757) |
+| Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (F-M860), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850, F-M853, F-M856) |
+| Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics`, `Reset statistics`, the page-wide `Refresh status` button and, under it, the refresh stamp (F-M851, F-M850, F-M270, F-M865) |
 | Upload, Download | the switches of their own direction, and only those (F-M479); no provider tab of its own |
 | Expert | the lists edited by hand: the skip directories and the file-name patterns, one entry per line in a textarea, defaults pre-filled (F-M36) |
 
-Every section begins with an intro block that says what the section does. Both controls at the end of the General tab share one footprint:
+The three run buttons and the `Stop all` button are no tab's property: they stand as a header ABOVE the tab
+strip and hold on every tab (F-M858). They sit in a three-column grid with the tab strip's own gap and share its
+outer edges to the pixel (F-M863). The header sets `margin: 0` on its buttons, because the `emby-button` margin of
+`.3em` that Jellyfin gives every button lands outside a grid column (F-M864).
+
+Every section begins with an intro block that says what the section does. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
 
 ## The required fields
@@ -46,23 +52,29 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 | `subdl` | `apiKey` (secret, required), `account` (text, visible while a key is stored — the login the key belongs to), `baseUrl` (URL), `preferSeasonZip` (switch *Prefer season pack*, on, with a help line as on every card — F-M754) |
 | `tvsubtitles` | `baseUrl` (URL); the site demands no access data |
 | `moviesubtitles` | `baseUrl` (URL); the access field fell out, it was empty from the start |
+| `subsource` | `Download` switch, the `Packs` badge, `Prefer season pack` (only while *Packs* is on) and one **secret** `API key` marked required (help `Free API key after registration at subsource.net.`, linking to `https://subsource.net`); the source declares no `Upload` field, see the card section below |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source
 without access data, or with both directions closed, never looks like a running one; the hint under the name says what is missing, and grey
 marks the state, not red (F-M228).
 
-The three cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the abbreviation `SubDL`,
-`tvst` or `mst` with the full name in its tooltip and the card head (F-M746). Exactly one card is visible, the first tab open when the page
+The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the
+source's short name as its label with the full name in its tooltip and the card head (F-M746); the fourth
+source's tab is written out as `opensubtitles` and the fifth keeps `subsource` while its card, light and status tile
+say `subsource.net` (F-M834). Exactly one card is visible, the first tab open when the page
 is drawn, and the strip carries the source name and a dot once the source is configured, so one glance says which sources run. Switching
-hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The
-endpoint order stands under the `Endpoints` heading, above the strip (F-M698, F-M703). The values live in one file per source beside the
+hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The values live in one file per source beside the
 plugin data, not in the page and not in the plugin database, and the addresses come from the clients' constants, never from a second
 hand-typed copy (§22).
 
+The endpoint order stands under the strip, below the cards (F-M856). What a source is and can comes first, the order in
+which the sources are asked second. `Endpoint order` is no sort of the hits. It is the order in which the sources are asked, and
+the leading rank when the candidates are ranked (F-M494, F-M504).
+
 ## The worker rows
 
-Seven rows stand in the Workers block of the General tab, one per worker: the display name, the moment the run began, and one outcome word
+Seven rows stand in the Workers block of the Status tab, one per worker: the display name, the moment the run began, and one outcome word
 with its colour. The answer behind them also carries the run's one-line detail, and the row never prints it. The rows are read from the
 plugin database, not from memory, so a Jellyfin restart neither resets them nor turns a run of two minutes ago into "never run" (F-M621); a
 worker that never ran reads `never` with an empty start (F-M365, F-M366).
@@ -118,9 +130,10 @@ previous run's cause (F-M475).
 
 ## The readouts
 
-One page-wide `Refresh status` button at the end of the General tab reloads every live readout at once (F-M270). It stands below the workers
+One page-wide `Refresh status` button at the end of the Status tab reloads every live readout at once (F-M270). It stands below the workers
 list, never next to Save, is no form action, and no tab carries a second refresh button. Its click handler is the only writer of the refresh
 timestamp, and it names the manual act: `Manually refreshed <time>`, from the click moment in the viewer's timezone, with seconds (F-M271).
+The stamp stands UNDER the button, not above it: it says what the button last did, and that reads below it (F-M865).
 The resolution is the feedback: without the seconds a refresh inside the same minute looks like nothing happened. A GUI call to an endpoint
 that answers `application/json` declares `dataType: "json"` (F-M216), or the Jellyfin client buffers the answer as text and the readout
 stays empty.
@@ -153,7 +166,7 @@ reset: the older copies are deleted and the copy that reset created remains (F-M
 No credential value stands in the list, only its state. The eye at the right edge asks for the stored value one field at a time, holds it
 only while the button is pressed, and the field keeps its width (F-M748); both API keys and the password carry it. No measurement and no
 path of the operator appears on the settings page (F-M299). No setting exists in two controls, which is a defect and not a convenience
-(F-M479). No live value stands on the Expert, Upload or Download tab beyond the switches; the live readouts live in the General tab
+(F-M479). No live value stands on the Expert, Upload or Download tab beyond the switches; the live readouts live in the Status tab
 (F-M270).
 
 ## The checks
@@ -177,3 +190,35 @@ The endpoint is `Plugins/SubdlSync/WorkerRuns`, and the registry holds the seven
 times behind the fires stand in [RUNS.md](RUNS.md), the six statuses of the alignment in [AUTOSYNC.md](AUTOSYNC.md). The worker
 requirements are F-M65, F-M116, F-M152, F-M268, F-M289, F-M293, F-M294, F-M322, F-M328, F-M340, F-M353, F-M359, F-M365, F-M366, F-M368,
 F-M401, F-M436, F-M445, F-M475, F-M621 and F-M623.
+
+## The opensubtitles.com card
+
+The card carries two switches (Upload off, Download on), a **secret key** field, and — visible only while
+a key is set — the account's **username** and **password**. The help lines are short and name only the field
+and where it comes from (F-M823): `Key from your opensubtitles.com account page.` and
+`Login of the opensubtitles.com account.` The key field links to `opensubtitles.com` and its consumers page.
+Below the switches stands the search switch for machine-translated subtitles (`Allow AI translated subs`,
+off by default, sent as `ai_translated=exclude`) and the refetch interval of the card.
+
+The status section shows this source in **two lines**, exactly like subdl.com (F-M820):
+`OpenSubtitles.com API` — is the site reachable (asked through the small `format` answer, needs only the
+key) — and `OpenSubtitles.com Login` — does the account answer (asked through `/infos/user`, needs the
+login). The login line **signs in afresh on every check** and never inherits a cached session (F-M828), so a
+wrong password turns it red immediately; subdl.com's login line has always worked that way. Without any
+credentials the login line stays **green** and says `No key, 5 free downloads daily`.
+
+## The subsource.net card
+
+The card carries the `Download` switch, the `Packs` badge and one **secret key** field, `API key`, marked
+required, with the help line `Key from your subsource.net account, see api-docs.` and a link to the site's
+api-docs page (F-M753, F-M823). Below them stands `Prefer season pack` — the same two pack switches, key for
+key and word for word, as on the SubDL and tvsubtitles cards (F-M831): `Packs` decides whether season
+archives are offered, and the preference is only visible and only effective while `Packs` is on. It declares **no `Upload` field**: the documented API has no submit route, so the source
+has no upload capability to switch. F-M478 asks for a visible, switched-off switch with its reason where a
+capability is missing; here the card carries none at all, and that gap is recorded in
+[SUBSOURCE.md](SUBSOURCE.md) rather than glossed over.
+
+The status section shows this source in **one line**, `Subsource`, asked with the key alone: a keyed
+request answered `200` turns it green, `401` turns it red with `sign in failed (HTTP 401)`, and no key
+gives the contract's not-configured state with `No key`. The answer is never cached, so a revoked key is
+visible on the next check. The site names no account route, so there is no second line for a login.

@@ -24,7 +24,13 @@ public enum QuotaRead
     Spent,
 
     /// <summary>No usable counter was returned; the allowance is unknown.</summary>
-    Unreadable
+    Unreadable,
+
+    /// <summary>
+    /// F-M835: nur das STUNDEN-Budget ist aufgebraucht. Die Quelle pausiert für diesen Lauf, ohne
+    /// Recovery-Feuer — ein Feuer wäre in einer Stunde von selbst fällig.
+    /// </summary>
+    Paused
 }
 
 /// <summary>

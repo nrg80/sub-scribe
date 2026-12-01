@@ -107,6 +107,14 @@
       "suite": "followup",
       "checks": 25
     },
+    "T163": {
+      "suite": "seasonpack",
+      "checks": 84
+    },
+    "T165": {
+      "suite": "langcorrect",
+      "checks": 19
+    },
     "T176": {
       "suite": "reporting",
       "checks": 4
@@ -1003,14 +1011,6 @@
       "suite": "spec-doc",
       "checks": 1
     },
-    "T163": {
-      "suite": "seasonpack",
-      "checks": 84
-    },
-    "T165": {
-      "suite": "langcorrect",
-      "checks": 19
-    },
     "T404": {
       "suite": "gui-structure",
       "checks": 4
@@ -1266,6 +1266,354 @@
       "checks": 3,
       "requirement": "F-M807",
       "title": "Jede Anfrage der Einstellungsseite traegt das Sitzungstoken: ein Helfer baut den Kopf, kein fetch() schickt nur Accept"
+    },
+    "T452": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M808",
+      "title": "Der Abruf nimmt den Griff, nicht die Adresse: der Kandidat traegt seinen Griff als eigenes Feld, jede Abrufstelle nimmt ihn, die Adresse ist nur Rueckfall fuer Alt-Clients, OpenSubtitles verweist auf die Seite des Eintrags"
+    },
+    "T453": {
+      "suite": "sources",
+      "checks": 8,
+      "requirement": "F-M809",
+      "title": "Die Bildraten-Umrechnung ist eine Faehigkeit: CanConvertFramerate im Vertrag, InFps/OutFps im Auftrag, in_fps/out_fps im Abruf, Vorpruefung fragt die Faehigkeit statt den Quellennamen"
+    },
+    "T454": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M811",
+      "title": "Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt: Plan am Kontingent-Vertrag, gefuellt aus /api/v2/me (subdl.com) und /infos/user (opensubtitles.com); der Endpunkt fragt jede Quelle der Registrierung in beiden Richtungen und laesst Zeilen ohne Kontingent weg; die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif."
+    },
+    "T455": {
+      "suite": "sources",
+      "checks": 12,
+      "requirement": "F-M812",
+      "title": "Zwei Grenzen, zwei Stellen: die Drosselung haengt an der HTTP-Kette (PacingHandler in NewHttpClient, halbe Sekunde aus MinCallPauseSec, nach jeder Antwort), das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, und der Lauf drosselt nicht an den Aufrufstellen. Der innere Handler bleibt der alte (HttpClientHandler) — nur die Pause ist neu."
+    },
+    "T456": {
+      "suite": "sources",
+      "checks": 10,
+      "requirement": "F-M813",
+      "title": "Das Kontingent gilt je Quelle fuer alle ihre Endpunkte: die Reaktion auf eine 429 fragt die Quelle, die sie schickte (Abruf: Herkunft des Kandidaten, Suche und Abgabe: Hauptsuchquelle), keine schluessellose Kontingentfrage mehr im Code, Protokoll nennt die Zahlen der gefragten Quelle."
+    },
+    "T457": {
+      "suite": "sources",
+      "checks": 11,
+      "requirement": "F-M814",
+      "title": "Debug-Kanal der vierten Quelle: DebugTrace im Client, zwei Zeilen je Anfrage ueber SiteTrace (Anmeldung, Suche/Abruf/Abgabe/Selbstauskunft, Dateiabruf mit Bytes), Kanal ueber SourceEngineContext.Trace von OnApiTrace beider Ablaeufe, und SiteTrace.Short schneidet die Abfrage vor dem Auswerten."
+    },
+    "T458": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M815",
+      "title": "Die Abgabe-Antwort wird gelesen: uploads_not_enabled (403) ist eine Absage mit dem Satz der Quelle, andere 401/403 bleiben Fehlschlag, 409 ist ein Ja, 406/429 bleiben beschaeftigt."
+    },
+    "T459": {
+      "suite": "sources",
+      "checks": 9,
+      "requirement": "F-M816",
+      "title": "Abgabe-Erlaubnis erfragen und als Zusatz an die Ampel haengen: leere Sonde ohne Anmeldung, uploads_not_enabled = nicht erlaubt, Feld-Absage = erlaubt, Satz \"API key not allowed for upload\" an der Ampel, nur bei eingeschalteter Abgabe, eine Stunde gemerkt, Ampel ohne Zahlen, Balken ohne Notiz."
+    },
+    "T460": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M817",
+      "title": "Recovery-Feuer aus dem Reset der gefragten Quelle: kontingent.ResetAtUtc vor der SubDL-Kopfzeile vor dem Notanker, Feuer mit genau diesem Reset, Jitter beim Koordinator, Protokoll nennt Quelle und Reset."
+    },
+    "T461": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M818",
+      "title": "Schluessel allein traegt die Erreichbarkeit (/infos/formats), Konto die Zahlen; ohne Konto 'reachable · no account' und keine Kontingent-Zeile; Konto = Benutzer UND Kennwort."
+    },
+    "T462": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M819",
+      "title": "Geheimfelder loeschen: null = unveraendert, ausdruecklich leer = Eintrag entfernen (steht in written), alte Regel fort."
+    },
+    "T463": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M820",
+      "title": "Zwei Ampel-Zeilen fuer die vierte Quelle: os/osLogin, API fragt Erreichbarkeit, Login ohne Zugangsdaten gruen mit 'No key, 5 free downloads daily', mit Konto 'OK', Seite zeichnet die zweite Zeile."
+    },
+    "T464": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M821",
+      "title": "406/429 eines Abrufs wird ausgesessen und ans Recovery-Feuer delegiert: reset_time_utc als Wurzel-Zeichenkette, Klartext-Frist, Antwort-Frist vor Kontingent/Kopfzeile/Notanker, beide Abrufstellen."
+    },
+    "T465": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M822",
+      "title": "Der spaetere Termin gewinnt (LaterFire): subdl 01:00 vs os 00:30 bleibt 01:00, umgekehrte Reihenfolge verschiebt auf 01:00, ohne Termin gilt der neue, Protokoll nennt es, 'first-wins' ist fort."
+    },
+    "T466": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M823",
+      "title": "Hilfetexte der vierten Quelle ohne 'Free' und ohne 'raises the daily downloads' — nur Feld und Herkunft."
+    },
+    "T467": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M824",
+      "title": "Die vierte Quelle schreibt ihre Upload-Marke: MarkEmbed/MarkSidecar mit osUploadId, MarkColumns vier Schalter aus dem Sitz, beide Schreiber reichen durch, 'hat irgendeine Quelle das Paar' zaehlt sie mit."
+    },
+    "T468": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M825",
+      "title": "TMDb-Rueckfall im Serienweg: tmdb_id statt Name, zweiter Schritt auch aus dem TMDb-Weg, Eintraege anderer Folgen fallen heraus."
+    },
+    "T469": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M826",
+      "title": "Der Datei-Hash im Serienweg: moviehash wird gefragt, und die Leiter lautet Hash, IMDb, TMDb, Name."
+    },
+    "T470": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M827",
+      "title": "Die Abruf-Marke der vierten Quelle: SourceNameOf laesst 'os' stehen, kennt 'opensubtitles', laesst die drei Altquellen und ihre Textformen unberuehrt, und der Abruf schreibt osDownloadId."
+    },
+    "T471": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M828",
+      "title": "Die Login-Ampel cacht nicht: die vierte Quelle meldet sich bei jeder Pruefung an, subdl.com fragt ohnehin an, keine Stelle nimmt die gemerkte Sitzung."
+    },
+    "T472": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M829",
+      "title": "Wer nicht antwortet, ist kein Urteil: Quelle faellt fuer den Rest des Laufs aus der Kette, gestempelt wird nur bei Antwort von jeder geplanten Quelle, und der Takt fuehrt die Quellenlage mit"
+    },
+    "T473": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M830, F-M835",
+      "title": "Die drei Fenster der Sonderlocke subsource.net: Minute +0,1-0,25 s, Stunde +30-90 s, Tag +30-300 min, unbekanntes Fenster = Tag, Fenster aus x-ratelimit-window."
+    },
+    "T474": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M831",
+      "title": "Die zwei Packs-Schalter der fuenften Quelle: 'Packs' als Badge (Vorgabe an), 'Prefer season pack' nur sichtbar wenn Packs an, Vorliebe nur wenn beide an, mit Vorliebe Behälter UND Einzelfolge, ohne Vorliebe nur die Einzelfolge bei gleicher Seitensuche."
+    },
+    "T475": {
+      "suite": "seasonpack",
+      "checks": 3,
+      "requirement": "F-M832",
+      "title": "Wie ein gespeicherter Fund zaehlt: ein Behaelter ist einer, wenn die Engine es sagt (FullSeason) oder die Quelle zwei Mitglieder nennt; die Signifikanz wird vor dem Behaelter-Zweig geprueft, jeder gespeicherte Fund landet in genau einem Topf; der Pack-Zaehler bekommt die Signifikanz nicht mehr durchgereicht."
+    },
+    "T476": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M833",
+      "title": "Sitz und Hilfetext der fuenften Quelle: die Sitzreihe fuehrt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst."
+    },
+    "T477": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M834",
+      "title": "Beschriftungen der fuenften Quelle: Reiter der vierten Quelle ausgeschrieben (opensubtitles), Reiter der fuenften kurz (subsource, ohne .net), Karte der fuenften mit vollem Namen subsource.net."
+    },
+    "T478": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M835",
+      "title": "Sonderlocke der fuenften Quelle neu gefasst: nur das Minutenfenster wird ausgesessen (Zugabe 2 bis 5 s), Stunden- und Tagesfenster tragen keine Zugabe mehr und pausieren die Quelle; die Quelle fuehrt ein lesbares Kontingent (CanQuota) und der Client liest beide grossen Toepfe."
+    },
+    "T479": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M836",
+      "title": "Standardreihenfolge: subsource, subdl, tvsubtitles, moviesubtitles, os — die fuenfte Quelle fuehrt."
+    },
+    "T480": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M837",
+      "title": "Katalog und Anleitung nennen die fuenfte Quelle: manifest.json im Ueberblick, README.md mit eigenem Schritt fuer den Schluessel."
+    },
+    "T481": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M838",
+      "title": "Abruf-Marke der fuenften Quelle: gemessen in sub-scribe.sqlite (vier reference-Zeilen fuer subsource, erneuert 17:08:56 UTC); beide Marken-Zweige schreiben sie jetzt ueber WriteTrackMark, MarkSidecar und MarkEmbed nehmen ssDownloadId an, und der Ablauf reicht die Kennung an allen vier Stellen durch."
+    },
+    "T482": {
+      "suite": "sources",
+      "checks": 7,
+      "requirement": "F-M839",
+      "title": "Kontingent-Balken stimmen (Rest und Grenze aus demselben Topf) und eine unlesbare Zahl nimmt ihren Balken nicht mit."
+    },
+    "T483": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M840",
+      "title": "Die fuenfte Quelle behauptet keine Frist, die sie nicht nennt; das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten."
+    },
+    "T484": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M841",
+      "title": "Die Ampel-Zeilen der Seite stehen in der Sitzreihenfolge (subsource vor subdl vor tvst vor os)."
+    },
+    "T485": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M842",
+      "title": "API-Pause und Uebertragungs-Takt wirken auch fuer die fuenfte Quelle und opensubtitles.com (gemessen 86 -> 594 ms bzw. 43 -> 546 ms)."
+    },
+    "T486": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M843",
+      "title": "Der Verbindungsblock bekommt Luft: Ampel-Zeilen mit Abstand und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in tabular-nums."
+    },
+    "T487": {
+      "suite": "sources",
+      "checks": 7,
+      "requirement": "F-M844, F-M845",
+      "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
+    },
+    "T488": {
+      "suite": "gui-structure",
+      "checks": 5,
+      "requirement": "F-M846",
+      "title": "Die Balken sind 14 px hoch auf hellerer Bahn, und keine Regel steht zweimal im Blatt (die doppelte alte Fassung hatte F-M843 unsichtbar gemacht)."
+    },
+    "T489": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M847",
+      "title": "Eine Zusatzquelle mit erschoepftem Abrufkontingent wird gar nicht erst gesucht (einmal je Lauf gefragt, eigene Zeile, keine quellenspezifische Ausnahme)."
+    },
+    "T490": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M849",
+      "title": "Jede pack-faehige Quelle benutzt die gemeinsame Ablage (Regel haengt an der Faehigkeit), und Treffer wie Ablage stehen im normalen Log."
+    },
+    "T491": {
+      "suite": "gui-structure",
+      "checks": 5,
+      "requirement": "F-M850",
+      "title": "Der erste Reiter heisst Essential (rot) und traegt die Einstellungen bis Media files; der neue Reiter Status direkt danach traegt Connections, Workers und Statistics in normaler Farbe."
+    },
+    "T492": {
+      "suite": "gui-structure",
+      "checks": 5,
+      "requirement": "F-M851",
+      "title": "Der Status-Reiter traegt die Hauptueberschriften Quota, Connections und Library directories, die Ampel-Trenner sind weg und jede Ampelzeile bleibt eine Zeile."
+    },
+    "T493": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M852",
+      "title": "Auf dem Status-Reiter gibt es nichts zu speichern (Speichern-Zeile ausgeblendet) und der Auffrischknopf ist der letzte Block."
+    },
+    "T494": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M851",
+      "title": "Keine Systemmeldung steht in voller Laenge in der Ampel: Engine- und Ausnahmemeldungen gehen durch die Kurzform."
+    },
+    "T495": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M853",
+      "title": "Essential: 'Endpoints' entfaellt, 'Endpoint order' und 'Endpoint configuration (Recommended)' sind Hauptueberschriften, TMDb heisst 'TMDb Configuration (required)'."
+    },
+    "T496": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M854, F-M855",
+      "title": "Ampel-Zeilen ohne eigenen Rand, Essential ueber die volle Reiterbreite mit vier Reitern darunter, mehr Luft vor jeder Hauptueberschrift."
+    },
+    "T497": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M856",
+      "title": "Endpoint configuration vor Endpoint order; Essential spannt alle vier Rasterspalten (gleiche Kanten wie Status/Expert) und ist zentriert."
+    },
+    "T498": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M857",
+      "title": "Fettschrift auf fuenf Regeln reduziert; Beschriftungen, Ergebnisfarben und Fliesstext ohne Fett; kein Deklarationsblock ohne Selektor."
+    },
+    "T499": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M858, F-M859",
+      "title": "Laufknoepfe als Kopfzeile ueber allen Reitern, Balken-Rahmen je Quelle, TMDb configuration klein geschrieben."
+    },
+    "T500": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M860",
+      "title": "Setup (required) buendelt die drei Pflichtfelder als h4, eine Erklaerzeile fuer beide Felder, Quellkarte ohne Namenselement."
+    },
+    "T501": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M861",
+      "title": "Die Reihenfolge liest die gespeicherte Liste; gezeichnet wird erst nach der Konfiguration; Pfeilklick gehoert dem Betreiber."
+    },
+    "T502": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M862",
+      "title": "Geaenderte Einstellungen stehen mit ihrem Wert im Protokoll (SourceOrderList, DownloadOrder, Zeiten); Geheimnisse bleiben verdeckt."
+    },
+    "T503": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M863",
+      "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
+    },
+    "T504": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M864",
+      "title": "Die Laufknoepfe tragen in der Kopfzeile keinen Rand; die Reihe schliesst mit den Reitern ab."
+    },
+    "T505": {
+      "suite": "gui-structure",
+      "checks": 1,
+      "requirement": "F-M865",
+      "title": "Der Zeitstempel des Auffrischknopfs steht unter dem Knopf."
+    },
+    "T506": {
+      "suite": "sources",
+      "checks": 13,
+      "requirement": "F-M866",
+      "title": "Null Treffer sind eine Antwort, keine Stoerung: jede Engine meldet den Status ihres Weges."
+    },
+    "T507": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M867",
+      "title": "Die Kontingent-Balken stehen in der Anzeigereihenfolge der Seite."
+    },
+    "T508": {
+      "suite": "gui-structure",
+      "checks": 7,
+      "requirement": "F-M340/F-M870",
+      "title": "Die Auto-Sync-Zeile gehoert dem Aufruf; ein Stopp ist kein deferred."
+    },
+    "T509": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M871",
+      "title": "Nicht gefunden, Fehler und nicht verfuegbar sind drei verschiedene Dinge."
     }
   }
 }

@@ -89,8 +89,40 @@ public static class SourceStore
     /// <summary>Die dritte Quelle. Derselbe Wert wie <c>Api.Endpoints.Provenance.MovieSubtitles</c> — die Store-Schicht nennt ihn selbst, damit sie nicht von der API-Schicht abhängt.</summary>
     public const string MovieSubtitles = "moviesubtitles";
 
+    /// <summary>
+    /// Die vierte Quelle (opensubtitles.com). Derselbe Wert wie
+    /// <c>Api.Endpoints.Provenance.OpenSubtitles</c> und <c>Sources.Os.OsEngine.SourceKey</c>.
+    /// <para>
+    /// Sie steht NICHT in <see cref="Sources"/>: die drei Einträge dort sind die Spalten/Zeilen der
+    /// alten Matrix-Übernahme (jede Quelle hat genau eine Alt-Spalte), und die vierte hat keine. Eine
+    /// vierte Zeile in jener Liste würde die Übernahme einen vierten Altbestand lesen lassen, den es
+    /// nie gab. Geschrieben und gelesen wird ihre Marke trotzdem — über den Namen aus
+    /// <c>ContentHashRegistry.Quelle</c>.
+    /// </para>
+    /// </summary>
+    public const string OpenSubtitles = "os";
+
+    /// <summary>
+    /// Die fünfte Quelle (subsource.net). Derselbe Wert wie <c>Api.Endpoints.Provenance.SubsSource</c>
+    /// und <c>Sources.Subsource.SubsourceEngine.SourceKey</c>.
+    /// <para>
+    /// Auch sie hat keine Alt-Spalte der Matrix-Übernahme und steht deshalb NICHT in
+    /// <see cref="Sources"/> — nur in <see cref="MarkSources"/>, weil sie wie die anderen eine
+    /// Abruf-Marke führt.
+    /// </para>
+    /// </summary>
+    public const string Subsource = "subsource";
+
     /// <summary>Alle drei Quellen in der Reihenfolge, in der sie berichtet werden.</summary>
     public static readonly string[] Sources = { Subdl, TvSubtitles, MovieSubtitles };
+
+    /// <summary>
+    /// Alle Quellen, die eine MARKE führen können — die drei der Übernahme und die vierte. Getrennt von
+    /// <see cref="Sources"/>, weil jene Liste die Alt-Spalten der Matrix-Übernahme benennt und die
+    /// vierte Quelle keine hat. Lese-Stellen, die „irgendeine Quelle" meinen (irgendeine geschlossene
+    /// Marke, jüngster Abschluss), nehmen DIESE Liste.
+    /// </summary>
+    public static readonly string[] MarkSources = { Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource };
 
     /// <summary>
     /// Der feste Positionswert eines SEITENWAGENS (−1). Ein Seitenwagen ist eine Datei neben dem Video,
@@ -1241,6 +1273,15 @@ public static class SourceStore
     /// <returns>One of <see cref="Sources"/>.</returns>
     public static string SourceNameOf(string origin)
     {
+        // F-M827 (Betreiber-Auftrag 30.11.2026: „Download mark für os bitte auch prüfen"): eine Herkunft,
+        // die schon ein Quellschluessel ist, bleibt sie selbst. Bis hierher fiel alles, was nicht nach
+        // „tvsub" oder „movie/msub" aussah, auf SubDL zurueck — eine Herkunft „os" schrieb ihre
+        // Abruf-Kennung damit in die Zeile von subdl.com, und SubDL sah einen Fund, den es nie gemacht hat.
+        if (Array.IndexOf(MarkSources, origin) >= 0)
+        {
+            return origin;
+        }
+
         if (origin.Contains("tvsub", StringComparison.OrdinalIgnoreCase))
         {
             return TvSubtitles;
@@ -1250,6 +1291,13 @@ public static class SourceStore
             || origin.Contains("msub", StringComparison.OrdinalIgnoreCase))
         {
             return MovieSubtitles;
+        }
+
+        // F-M827: eine von Hand geschriebene oder alte Herkunft, die die Seite beim Namen nennt, gehoert
+        // ebenfalls zu dieser Quelle — vorher fiel sie auf SubDL.
+        if (origin.Contains("opensubtitle", StringComparison.OrdinalIgnoreCase))
+        {
+            return OpenSubtitles;
         }
 
         return Subdl;

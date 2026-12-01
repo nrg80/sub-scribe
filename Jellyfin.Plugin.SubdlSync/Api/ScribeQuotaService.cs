@@ -10,6 +10,7 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -48,6 +49,13 @@ public class ScribeQuota : ControllerBase
     private static (DateTime ExpiresUtc, DateTime FetchedUtc, string Key, JsonElement Body)? _cached;
     private static readonly object CacheLock = new();
 
+    // F-M811: Die Zeilen je Quelle tragen die Zahlen, die die Quellen SELBST nennen (SubDL zwei
+    // Zähler, opensubtitles.com einen). Sie werden getrennt zwischengespeichert, weil sie einen
+    // anderen Weg gehen (Kontingent-Abfrage je Quelle statt ein /me-Aufruf) — und mit derselben
+    // Fünf-Minuten-Frist, damit ein Neuladen der Seite keine Fremdaufrufe auslöst.
+    private static (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)? _cachedRows;
+    private static readonly object RowsLock = new();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="ScribeQuota"/> class.
     /// </summary>
@@ -77,15 +85,20 @@ public class ScribeQuota : ControllerBase
 
         if (string.IsNullOrWhiteSpace(key))
         {
-            return Ok(new { error = "no-api-key" });
+            return Ok(new { error = "no-api-key", sources = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false) });
         }
+
+        // F-M811: die Zeilen aller Quellen stehen neben der alten Antwort. Sie werden VOR dem Schloss
+        // geholt — ein await im lock-Body ist in C# nicht erlaubt (CS1996), und das Schloss soll
+        // ohnehin nur den Zwischenspeicher schützen, nicht einen Netzzugriff umklammern.
+        var zeilen = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false);
 
         lock (CacheLock)
         {
             if (_cached.HasValue && _cached.Value.ExpiresUtc > DateTime.UtcNow
                 && string.Equals(_cached.Value.Key, key, StringComparison.Ordinal))
             {
-                return Ok(Wrap(_cached.Value.Body, _cached.Value.FetchedUtc, cached: true));
+                return Ok(WrapWithSources(_cached.Value.Body, _cached.Value.FetchedUtc, cached: true, zeilen));
             }
         }
 
@@ -99,7 +112,7 @@ public class ScribeQuota : ControllerBase
             if (!resp.IsSuccessStatusCode)
             {
                 _logger.LogWarning("[Sub Scribe] Quota endpoint: /me answered HTTP {Code}", (int)resp.StatusCode);
-                return Ok(new { error = "subdl-http-" + (int)resp.StatusCode });
+                return Ok(new { error = "subdl-http-" + (int)resp.StatusCode, sources = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false) });
             }
 
             var json = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
@@ -111,7 +124,7 @@ public class ScribeQuota : ControllerBase
                 _cached = (DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow, key, root);
             }
 
-            return Ok(Wrap(root, DateTime.UtcNow, cached: false));
+            return Ok(WrapWithSources(root, DateTime.UtcNow, cached: false, zeilen));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -120,7 +133,7 @@ public class ScribeQuota : ControllerBase
         catch (Exception ex)
         {
             _logger.LogWarning("[Sub Scribe] Quota endpoint failed: {Msg}", ex.Message);
-            return Ok(new { error = "unreachable" });
+            return Ok(new { error = "unreachable", sources = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false) });
         }
     }
 
@@ -388,6 +401,165 @@ public class ScribeQuota : ControllerBase
         return (row?.Outcome, row?.Detail);
     }
 
+    /// <summary>
+    /// F-M811 (Betreiber-Auftrag 29.11.2026: „Da haben wir ein Balkendiagramm in der GUI … muss jetzt
+    /// SubDL plan: free, Opensubtitles plan: XXX"): die Balken JE QUELLE.
+    /// <para>
+    /// Der Weg ist quellenblind: die Registrierung wird gebaut, jede Quelle wird nach ihrem Kontingent
+    /// gefragt, und wer keines führt, sagt das selbst („this source keeps no quota"). Hier steht kein
+    /// Name einer Quelle und keine Verzweigung über einen Quellenschlüssel — eine fünfte Quelle
+    /// erscheint im Diagramm, sobald sie <c>CanQuota</c> setzt und ihr Kontingent beantwortet.
+    /// </para>
+    /// <para>
+    /// Zwei Zeilen je Quelle: die Abrufe (<c>forDownload: true</c>) und die Anfragen
+    /// (<c>forDownload: false</c>). SubDL zählt beides, opensubtitles.com nur die Abrufe und sagt das
+    /// für die Anfragen ausdrücklich — eine Zeile, die es nicht gibt, wird deshalb weggelassen und
+    /// nicht mit einer Null gefüllt. Der Tarif steht an jeder Zeile, weil er zur Auskunft gehört.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Eine Zeile je Zähler und Quelle; leer, solange die Registrierung nicht steht.</returns>
+    private async Task<System.Collections.Generic.List<object>> QuotaRowsAsync(CancellationToken ct)
+    {
+        lock (RowsLock)
+        {
+            if (_cachedRows.HasValue && _cachedRows.Value.ExpiresUtc > DateTime.UtcNow)
+            {
+                return _cachedRows.Value.Rows;
+            }
+        }
+
+        var rows = new System.Collections.Generic.List<object>();
+        try
+        {
+            var plugin = Plugin.Instance;
+            if (plugin == null)
+            {
+                return rows;
+            }
+
+            using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(15));
+            var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
+                new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
+                    http,
+                    _logger,
+                    TimeProvider.System,
+                    DataFolder: plugin.DataFolderPath),
+                plugin.Configuration ?? new PluginConfiguration());
+
+            // F-M867 (Betreiberanweisung 01.12.2026: „Die qouta balken auf gui status bitte auch in
+            // die Reihenfolge subsouce, subdl, os bringen"): die Balken folgen derselben Reihenfolge wie
+            // Karten, Reiter und Läufe — der gespeicherten Liste des Betreibers, sonst den Sitzen. Die
+            // Reihenfolge der Selbstauskunft ist dafür NICHT maßgeblich: sie führt SubDL zuerst, weil
+            // dort das Konto sitzt, und die Balken liefen der Seite damit hinterher.
+            var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
+                .DisplayKeys(plugin.Configuration)
+                .ToList();
+
+            foreach (var quelle in registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key)))
+            {
+                foreach (var richtung in new[] { true, false })
+                {
+                    Jellyfin.Plugin.SubScribe.Sources.SourceQuotaAnswer antwort;
+                    try
+                    {
+                        antwort = await quelle.QuotaAsync(richtung, ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", quelle.Key, richtung ? "downloads" : "requests", ex.Message);
+                        // F-M839: ein Fehler beim Lesen ist keine Auskunft über das Kontingent — die
+                        // Zeile bleibt stehen und nennt ihn. Vorher verschwand mit der Ausnahme auch
+                        // der ganze Block der Quelle.
+                        rows.Add(new
+                        {
+                            key = quelle.Key,
+                            name = quelle.Name,
+                            direction = richtung ? "downloads" : "requests",
+                            plan = (string?)null,
+                            state = "Unreadable",
+                            limit = 0,
+                            remaining = -1,
+                            used = 0,
+                            resetAtUtc = (string?)null,
+                            reason = "read failed: " + ex.Message
+                        });
+                        continue;
+                    }
+
+                    // F-M839: nur eine Quelle OHNE Kontingent bekommt keine Zeile. Eine, die eines
+                    // führt und es gerade nicht lesen kann, behält ihre Zeile — sonst nimmt eine
+                    // gescheiterte Anmeldung (HTTP 503, gemessen 30.11.2026) den Balken mit.
+                    if (!antwort.KeepsQuota)
+                    {
+                        continue;
+                    }
+
+                    rows.Add(new
+                    {
+                        key = quelle.Key,
+                        name = quelle.Name,
+                        // F-M839: eine Quelle ohne eigenes Abruf-Kontingent nennt ihre Zeile nach dem
+                        // Fenster ihrer Rate ("requests (hour)"), nicht nach einer Richtung, die es dort
+                        // nicht gibt.
+                        direction = antwort.Window is { Length: > 0 } fenster839
+                            ? "requests (" + fenster839 + ")"
+                            : (richtung ? "downloads" : "requests"),
+                        plan = antwort.Plan,
+                        state = antwort.State.ToString(),
+                        limit = antwort.Limit,
+                        remaining = antwort.Remaining,
+                        used = antwort.Limit > 0 && antwort.Remaining >= 0 ? antwort.Limit - antwort.Remaining : 0,
+                        resetAtUtc = antwort.ResetAtUtc?.ToString("O"),
+                        reason = antwort.Reason
+                    });
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Die Zeilen sind eine Zugabe zur alten Antwort — sie dürfen das Kontingent selbst nie
+            // scheitern lassen. Was fehlt, fehlt sichtbar: dann steht kein Balken da.
+            _logger.LogDebug("[Sub Scribe-Q] quota rows failed: {Msg}", ex.Message);
+        }
+
+        lock (RowsLock)
+        {
+            _cachedRows = (DateTime.UtcNow.AddMinutes(5), rows);
+        }
+
+        return rows;
+    }
+
+    // F-M811: die alte Antwort (Plan/Suche/Abrufe von SubDL) plus die Zeilen aller Quellen. Die alten
+    // Felder bleiben unverändert, weil die Seite sie schon liest und die Abschaffung ein eigener
+    // Schritt wäre — die neuen Zeilen stehen daneben.
+    private static object WrapWithSources(JsonElement me, DateTime fetchedUtc, bool cached, System.Collections.Generic.List<object> rows)
+    {
+        var alt = (System.Collections.Generic.IDictionary<string, object?>)ToDictionary(Wrap(me, fetchedUtc, cached));
+        alt["sources"] = rows;
+        return alt;
+    }
+
+    private static System.Collections.Generic.Dictionary<string, object?> ToDictionary(object anonym)
+    {
+        var map = new System.Collections.Generic.Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var feld in anonym.GetType().GetProperties())
+        {
+            map[feld.Name] = feld.GetValue(anonym);
+        }
+
+        return map;
+    }
+
     private static object Wrap(JsonElement me, DateTime fetchedUtc, bool cached)
     {
         string plan = "Free";
@@ -408,5 +580,18 @@ public class ScribeQuota : ControllerBase
 
         // FetchedAt: ISO-8601 UTC; the UI renders it in the viewer's timezone (user decision 09.09.2026)
         return new { plan, search, downloads, cached, local = LocalRateLimitState(), fetchedAt = fetchedUtc.ToString("O") };
+    }
+
+    /// <summary>
+    /// F-M867: der Platz einer Quelle in der Anzeigereihenfolge; was die Reihenfolge nicht nennt,
+    /// steht hinten.
+    /// </summary>
+    /// <param name="reihe">Die Anzeigereihenfolge als Schlüssel.</param>
+    /// <param name="key">Der Schlüssel der Quelle.</param>
+    /// <returns>Der Platz, oder <see cref="int.MaxValue"/>.</returns>
+    private static int Rang(System.Collections.Generic.List<string> reihe, string key)
+    {
+        int platz = reihe.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+        return platz < 0 ? int.MaxValue : platz;
     }
 }

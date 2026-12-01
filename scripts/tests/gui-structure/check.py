@@ -217,7 +217,9 @@ def main():
     html = open(path, encoding="utf-8").read()
 
     # ---- 1. Tabs: the Workers section belongs to the general tab, and only there ----
-    tabs = ["general", "expert", "upload", "download"]
+    # F-M850 (Betreiberanweisung 01.12.2026): der fruehere General-Reiter heisst Essential und traegt die
+    # Einstellungen; die Bloecke Connections bis Statistics sind der neue Reiter Status direkt danach.
+    tabs = ["essential", "status", "expert", "upload", "download"]
     idx = {}
     for t in tabs:
         pos = html.find('data-tab-content="%s"' % t)
@@ -226,11 +228,13 @@ def main():
 
     check("WorkerRunList occurs exactly once", html.count('id="WorkerRunList"') == 1,
           "count=%d" % html.count('id="WorkerRunList"'))
-    if idx.get("general", -1) != -1:
-        next_tab = min(p for t, p in idx.items() if t != "general" and p > idx["general"])
-        general = html[idx["general"]:next_tab]
-        check("WorkerRunList sits INSIDE the general tab",
-              'id="WorkerRunList"' in general)
+    if idx.get("status", -1) != -1:
+        next_tab = min(p for t, p in idx.items() if t != "status" and p > idx["status"])
+        status_teil = html[idx["status"]:next_tab]
+        check("WorkerRunList sits INSIDE the status tab",
+              'id="WorkerRunList"' in status_teil)
+        check("WorkerRunList is gone from the essential tab",
+              'id="WorkerRunList"' not in html[idx["essential"]:idx["status"]])
         for t in ("expert", "upload", "download"):
             if idx[t] == -1:
                 continue
@@ -257,9 +261,9 @@ def main():
     btn = html.find('id="RefreshSubdlStatus"')
     save = html.find('type="submit" class="raised button-submit block')
     check("refresh button sits ABOVE Save", btn != -1 and save != -1 and btn < save)
-    if idx.get("general", -1) != -1 and btn != -1:
-        gen_end = min(p for t, p in idx.items() if t != "general" and p > idx["general"])
-        check("refresh button sits INSIDE the general tab", idx["general"] < btn < gen_end)
+    if idx.get("status", -1) != -1 and btn != -1:
+        st_end = min(p for t, p in idx.items() if t != "status" and p > idx["status"])
+        check("refresh button sits INSIDE the status tab", idx["status"] < btn < st_end)
         for t in ("expert", "upload", "download"):
             if idx[t] == -1:
                 continue
@@ -269,8 +273,45 @@ def main():
     # above Statistics, so the button no longer sits below the Workers list).
     check("refresh button sits below the Connections block",
           btn > html.find('id="ScribeDirStatusList"'))
-    check("refresh button sits above the Workers list",
-          btn < html.find('id="WorkerRunList"'))
+    # F-M853 (Betreiberanweisung 01.12.2026: "In essential evtl endpoints an der Stelle löschen, endpoint order
+    # zu einer Hauptüberschrift machen, und vor den endpoint reitern eine neue Hauptüberschrift Endpoint
+    # configuration (Recommended) einführen. Hauptüberschrift TMDb (Required) zu TMDb Configuration (required)
+    # umbennenen"): geprueft wird die neue Gliederung des Essential-Reiters.
+    ess853 = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
+    check("F-M853: the bare 'Endpoints' heading is gone",
+          "<h3>Endpoints</h3>" not in ess853)
+    check("F-M853: 'Endpoint order' is a main heading of its own",
+          "<h3>Endpoint order</h3>" in ess853
+          and ess853.find("<h3>Endpoint order</h3>") < ess853.find('id="SourceOrderBlock"'))
+    h3_ec = ess853.find("<h3>Endpoint configuration (<span class=\"subdl-required\">Recommended</span>)</h3>")
+    # F-M856 (Betreiberanweisung 01.12.2026: "Der block endpoint order und den block endpoint configuration
+    # bitte tauschen"): die Konfiguration steht jetzt VOR der Reihenfolge.
+    check("F-M853/F-M856: 'Endpoint configuration (Recommended)' heads the source tabs, before Endpoint order",
+          h3_ec != -1 and h3_ec < ess853.find('id="SourceTabs"')
+          and h3_ec < ess853.find('<h3>Endpoint order</h3>'))
+    # F-M858 (Betreiberanweisung 01.12.2026: "Tmdb configuration<< configuration klein in der Überschrift")
+    # F-M860 (Vorschlag 1, angenommen): die Pflicht steht EINMAL im Setup-Block, TMDb ist eine
+    # Unterueberschrift darin.
+    check("F-M860: one 'Setup (required)' heading carries the three required fields",
+          ess853.count('<span class="subdl-required">required</span>') == 1
+          and "<h3>Setup (<span class=\"subdl-required\">required</span>)</h3>" in ess853
+          and "<h4>Libraries (opt-in)</h4>" in ess853
+          and "<h4>Target languages (download)</h4>" in ess853
+          and "<h4>TMDb</h4>" in ess853)
+
+    # F-M854 (Betreiberanweisung 01.12.2026: "Bei den Reitern evtl Essential in der ersten reihe uber die
+    # volle breite und Status, Download, upload, expert nebeneinander in der reihe darunter"): Essential
+    # belegt die erste Zeile allein, die vier uebrigen teilen die zweite.
+    # F-M856: die gemeinsame Kante kommt jetzt aus dem Raster (vier Spalten, Essential spannt alle vier).
+    check("F-M854/F-M856: Essential spans all four columns and is centred",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and 'grid-column: 1 / -1' in html and "justify-content: center" in html)
+
+    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # ganz unten genügt dort"): der Auffrischknopf ist der LETZTE Block des Reiters — unter Workers,
+    # Statistics und dem Statistik-Reset. Vorher stand er davor.
+    check("refresh button sits below the Workers list and the statistics",
+          btn > html.find('id="WorkerRunList"') and btn > html.find('id="ResetStats"'))
 
     # ---- 2b. The refresh button looks and sits like Save, without being mistaken for it ----
     # User order 30.09.2026: "Wenn der refresh button jetzt nich genauso groß wie der save Button
@@ -307,17 +348,17 @@ def main():
           "minute-only timestamps make a manual refresh look like a no-op")
 
     # ---- 2e. The stamp belongs directly ABOVE the button, and ONLY the button writes it ----
-    # User order 30.09.2026: "Muss der Zeitstempel dann nicht direkt über den refresh button?"
-    # and "Dann nur noch vom refresh bitte". It used to sit up in the SubDL/TMDb block and had TWO
-    # automatic writers — the quota fetch (server-cached 5 min) and the status probe — so the line
-    # could show a time unrelated to any click, and the poll moved it by itself.
+    # User order 30.09.2026: "Dann nur noch vom refresh bitte" — der Zeitstempel hat nur EINEN Schreiber
+    # (den Knopf). Seine Lage hat der Betreiber am 01.12.2026 gedreht: "Text Manually refreshed bitte unter
+    # den den refresh knopf im status reiter" (F-M865) — der Text sagt, was der Knopf zuletzt getan hat,
+    # also steht er darunter.
     ts = html.find('id="ScribeStatusTimestamp"')
     check("timestamp element exists exactly once",
           html.count('id="ScribeStatusTimestamp"') == 1,
           "count=%d" % html.count('id="ScribeStatusTimestamp"'))
-    check("timestamp sits directly ABOVE the refresh button", ts != -1 and btn != -1 and ts < btn)
-    if idx.get("general", -1) != -1:
-        check("timestamp sits inside the general tab", idx["general"] < ts)
+    check("F-M865: timestamp sits directly BELOW the refresh button", ts != -1 and btn != -1 and ts > btn)
+    if idx.get("status", -1) != -1:
+        check("timestamp sits inside the status tab", idx["status"] < ts)
     # Neither automatic loader may stamp the line.
     check("quota loader does NOT write the stamp",
           "Store fetched time for status footer" not in html)
@@ -1095,6 +1136,57 @@ def main():
     # Einstellung ist ein Feld der SubDL-Karte geworden. Damit entfällt die Satzgleichheit beider
     # Richtungen; die Prüfung auf das Verschwinden steht weiter unten, wo `page_src` vorliegt.
 
+    # ---- F-M850 (Betreiberanweisung 01.12.2026: "der reiter wird aber zu Essential umbennant und bit roter
+    # Hintergrundfarbe belegt. Blöcke connections bis statistics gehen in einen neuen reiter status nach
+    # Essential in normaler reiter farbe"): der erste Reiter heisst Essential und ist rot, der neue Reiter
+    # Status steht direkt dahinter in normaler Farbe, und die Bloecke sind sauber getrennt.
+    knopf_folge = re.findall(r'data-tab="([a-z]+)">([A-Za-z]+)</button>', html)
+    check("F-M850: the tab row reads Essential, Status, Download, Upload, Expert",
+          knopf_folge[:5] == [("essential", "Essential"), ("status", "Status"),
+                              ("download", "Download"), ("upload", "Upload"), ("expert", "Expert")],
+          "gemessen: " + str(knopf_folge[:5]))
+    ess = html[html.find('data-tab-content="essential"'):html.find('data-tab-content="status"')]
+    sta = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
+    check("F-M850: Essential carries the settings up to and including Media files",
+          "<h3>Media files</h3>" in ess and "<h3>Connections</h3>" not in ess
+          and 'id="DownloadLanguagesDisplay"' in ess)
+    check("F-M850: Status carries Connections, Workers and Statistics",
+          "<h3>Connections</h3>" in sta and "<h3>Workers</h3>" in sta and "<h3>Statistics</h3>" in sta
+          and 'id="WorkerRunList"' in sta and 'id="StatsTable"' in sta)
+    check("F-M850: the Essential tab is red, the Status tab is not",
+          '.subdl-tab-btn[data-tab="essential"] { background: #7a1f24;' in html
+          and '.subdl-tab-btn[data-tab="status"]' not in html)
+    # F-M851 (Betreiberanweisung 01.12.2026: "In status wird die Hauptüberschrift über den balken Connections
+    # zu Qouta ... libary directories wird zu einer eigenen Hauptüberschrift"): drei Hauptueberschriften.
+    stat851 = html[html.find('data-tab-content="status"'):html.find('data-tab-content="expert"')]
+    check("F-M851: Quota heads the bars, Connections heads the lights",
+          stat851.find("<h3>Quota</h3>") != -1
+          and stat851.find("<h3>Quota</h3>") < stat851.find('id="ScribeQuotaBox"')
+          and stat851.find("<h3>Connections</h3>") > stat851.find('id="ScribeQuotaBox"')
+          and stat851.find("<h3>Connections</h3>") < stat851.find('id="ScribeStatusBox"'))
+    check("F-M851: Library directories is a heading of its own, outside the lights box",
+          "<h3>Library directories</h3>" in stat851 and "<h4" not in stat851
+          and stat851.find("<h3>Library directories</h3>") > stat851.find('id="ScribeStatusBox"'))
+    # F-M852 (Betreiberanweisung 01.12.2026: "Auf Status reiter gibt es ferner nix zu saven, refresh status
+    # ganz unten genügt dort"): der Save-Knopf verschwindet auf dem Status-Reiter, der Auffrischknopf bleibt.
+    check("F-M852: the save button hides on the Status tab and returns on every other tab",
+          'id="SubdlSaveRow"' in html
+          and "saveRow.style.display = (tab === 'status') ? 'none' : ''" in html)
+    check("F-M852: the Status tab still ends with the refresh button",
+          stat851.find('id="RefreshSubdlStatus"') > stat851.find('id="StatsTable"'))
+
+    check("F-M851: a light row never wraps and cuts its text with an ellipsis",
+          "flex-wrap: nowrap" in html and "text-overflow: ellipsis" in html)
+    # F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
+    # Beschriftung bleibt vollstaendig — Adresse und " API" gehoeren zum Namen der Quelle.
+    check("F-M851: the labels keep their address and ' API' (never shrunk)",
+          "flex: 0 0 auto; white-space: nowrap" in html
+          and ".subdl-label { flex: 0 1 auto" not in html
+          and "OpenSubtitles.com Login" in html and "subsource.net API" in html)
+
+    check("F-M850: the page opens on Essential",
+          "subdlShowTab('essential')" in html and "subdlShowTab('general')" not in html)
+
     # ---- F-M337 (operator order 09.10.2026): the General tab carries everything that matters ----
     # "Target languages (download, required)" moves up under the library selection, so the first
     # tab holds the three things a run needs: which libraries, which languages, and the switches.
@@ -1108,12 +1200,12 @@ def main():
     # heading passes a text check and is still not a heading.
     # The tab boundaries are read from the DOM markers, not by counting characters: the download
     # tab is the LAST one on the page, so its section runs to the end.
-    gen_start = html.find('data-tab-content="general"')
+    gen_start = html.find('data-tab-content="essential"')
     gen_end = html.find('data-tab-content=', gen_start + 1)
     gen_section = html[gen_start:gen_end if gen_end != -1 else len(html)]
     dl_start = html.rfind('data-tab-content="download"')
     dl_section = html[dl_start:]
-    check("F-M337: Target languages sits on the General tab",
+    check("F-M337: Target languages sits on the Essential tab",
           'id="DownloadLanguagesDisplay"' in gen_section,
           "the operator asked for it there: the first page carries what a run needs")
     check("F-M337: Target languages is GONE from the Download tab",
@@ -1134,7 +1226,9 @@ def main():
           "the control moved, not the machinery - moving the block must not orphan the picker")
     # The heading itself: an `<h3>` whose text names the direction, and the input is NOT inside a
     # field container any more (an `inputContainer` around it is what made it read as a field).
-    head = re.search(r"<h3>Target languages \(download, <span class=\"subdl-required\">Required</span>\)</h3>", gen_section)
+    # F-M860 (Vorschlag 1, angenommen): die Zielsprachen sind eine Unterueberschrift des Setup-Blocks; die
+    # Pflichtmarke traegt der Block, nicht mehr jedes Feld.
+    head = re.search(r"<h4>Target languages \(download\)</h4>", gen_section)
     check("F-M337: the heading names the direction it belongs to",
           head is not None,
           "a bare \"Target languages\" does not say whose languages, while its siblings name theirs")
@@ -1381,63 +1475,47 @@ def main():
                   f"a flag written but never read is a mode that is not actually guarded "
                   f"(writes={_assigned}, reads={_read})")
 
-    # (2) F-M340 (operator finding 09.10.2026): "Ampel auto sync soll auf run springen". The row was
-    # STARTED but unreachably so: Start() and all five Finish() calls sat in ONE synchronous block
-    # that runs only once the download summary exists, so the row opened and closed in the same
-    # instant and the 10 s poll could never see it blue. F-M335's own check asserted the start was
-    # "before every outcome branch" - true, and useless: it named the start inside the very method
-    # whose end the finishes are. The rule is not "started early in the closing method" but "started
-    # where the RUN starts, and closed by whoever opened it".
-    #
-    # Asserted as a POSITION PAIR across two methods, because each half alone reads correct: a start
-    # left in RecordAutoSyncRow passes a "row is started" test while remaining invisible, and a start
-    # at the run edge WITHOUT the guard leaves the light blue forever after a cancelled run.
+    # (2) F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+    # wird auf run"): Die Zeile von Auto-Sync steht GENAU fuer die Dauer einer Messung auf „run" und geht
+    # danach zurueck. Sie wird nicht mehr am Rand des Download-Laufs geoeffnet — vorher war sie blau,
+    # solange der Download lief, auch wenn gar nichts auszurichten war.
     if disp_src:
-        _open_at = disp_src.find("private void MarkAutoSyncRunning(")
-        _open_body = disp_src[_open_at:disp_src.find("private void FinishAutoSyncRowIfOpen(", _open_at)] if _open_at >= 0 else ''
-        _row_at = disp_src.find("private void RecordAutoSyncRow(")
-        _row_body = disp_src[_row_at:disp_src.find("private void ApplyStatusCounters", _row_at)] if _row_at >= 0 else ''
-        check("F-M340: the Auto-Sync row is opened by its own method",
-              "runs.Start(Registry.WorkerRunRegistry.AutoSyncWorkerKey" in _open_body,
-              "the row needs a writer that runs when the RUN starts, not when its summary arrives")
-        check("F-M340: it is opened at the run's edge, before the pipeline await",
-              _open_body != '' and
-              disp_src.find("MarkAutoSyncRunning(upload, config)") >= 0 and
-              disp_src.find("MarkAutoSyncRunning(upload, config)")
-              < disp_src.find("await ExecutePipelineAsync("),
-              "opening it after the await is exactly the old defect: start and finish in one instant")
-        check("F-M340: the closing method no longer opens the row",
-              "runs.Start(Registry.WorkerRunRegistry.AutoSyncWorkerKey" not in _row_body,
-              "a start here is unreachable - the finishes are in the same synchronous block")
-        check("F-M340: a run that ends without a summary still closes the row",
-              "FinishAutoSyncRowIfOpen(upload)" in disp_src and
-              disp_src.find("FinishAutoSyncRowIfOpen(upload)")
-              < disp_src.find("FinishDirectionRow(upload);", disp_src.find("finally")),
-              "a cancelled run would otherwise leave the light blue after the run is over")
-        check("F-M340: the guard writes only what this run opened",
-              "_autoSyncRowOpened" in _open_body and
-              "_autoSyncRowOpened = false;" in _row_body,
-              "without the flag the guard cannot tell its own open row from a previous run's")
-        # The flag must be READ where it decides, not merely set: the F-M335(1) defect was a field
-        # written and never read, which no grep for the guard can see. Asserted on the guard's OWN
-        # body, bounded both ends.
-        _guard_at = disp_src.find("private void FinishAutoSyncRowIfOpen(")
-        _guard_end = disp_src.find("private ", _guard_at + 10)
-        _guard_body = disp_src[_guard_at:_guard_end if _guard_end > _guard_at else _guard_at + 900] if _guard_at >= 0 else ''
-        # The read must sit in the guard's CONDITION, not merely somewhere in its body: the body also
-        # CLEARS the flag, so a body-wide search is satisfied by a guard that never consults it. That
-        # distinction is the whole F-M335(1) lesson - a field written and never read.
-        _guard_cond = _guard_body.split("return;")[0]
-        check("F-M340: the closing guard READS the flag in its condition",
-              "_autoSyncRowOpened" in _guard_cond,
-              "a flag that is written but never read guards nothing - it would report a finished "
-              "alignment on every run, including those that never opened the row")
-        # And the OPENING side must be gated on both directions' facts: the download direction and
-        # the alignment's own switch. Either one alone promises work that cannot happen.
-        check("F-M340: the row is opened for the download only, and only with the fit switched on",
-              "if (upload || !config.QaDownloadAutoSync)" in _open_body,
-              "an upload run holds no fit at all, and with the switch off the row reports skipped - "
-              "opening it blue first would promise a run that never comes")
+        pipe_src_869 = read_source("Pipeline", "DownloadPipeline.cs")
+        _sync_at = pipe_src_869.find("private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(")
+        _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
+        check("F-M869: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
+              "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
+              and "autoSyncZeile?.Start(" in _sync_body,
+              "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
+        check("F-M869: die Oeffnung steht VOR dem Aufruf der Messung",
+              _sync_body.find("autoSyncZeile?.Start(") >= 0
+              and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
+              "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
+        check("F-M869: die Zeile geht nach der Messung wieder zurueck",
+              _sync_body.count("autoSyncZeile?.Finish(") >= 2
+              and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
+              "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
+        check("F-M869: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
+              "MarkAutoSyncRunning" not in disp_src,
+              "am Laufrand geoeffnet war sie fuer die ganze Dauer des Downloads blau")
+        check("F-M869: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
+              "private void RecordAutoSyncRow(" in disp_src
+              and "Outcome.Skipped" in disp_src[disp_src.find("private void RecordAutoSyncRow("):],
+              "die Einzelzeile je Aufruf ist keine Bilanz — die schreibt der Abschluss")
+
+    # (3) F-M870 (Betreiberanweisung 01.12.2026: „Wenn download auf stopp geht ist es nicht defer"):
+    # Ein Stopp ist ein Stopp. Standen in einer Runde ein erschoepftes Kontingent UND der Stopp-Knopf,
+    # schrieb der Kontingent-Zweig „deferred — rescheduled" ueber das „user stop" der Stopp-Route.
+    if disp_src:
+        check("F-M870: der Stopp schlaegt das Kontingent — ein Stopp ist kein deferred",
+              "bool stopByMarker" in disp_src
+              and "if (quotaStopped && !stopByMarker)" in disp_src
+              and "user stop — quota/rate limit had stopped the run before" in disp_src,
+              "sonst liest der Betreiber nach seinem Stopp deferred — rescheduled")
+        _marker_at = disp_src.find("bool stopByMarker")
+        check("F-M870: erkannt wird der Stopp am Marker, nicht am blossen Flag",
+              _marker_at >= 0 and "PipelineStopSignal.HasMarker" in disp_src[_marker_at:_marker_at + 700],
+              "ein Neustart setzt StopRequested ebenfalls und ist kein Stopp (F-M293)")
 
     # ---- F-M50 (operator order 08.10.2026): ONE setting, TWO effects ----
     # "Die correction attempts bestimmen wieviele Kandidaten pro Sprache gesucht werden und wie oft die
@@ -1709,8 +1787,10 @@ def main():
         # ...and the AUTOMATIC path must still be bound, or the removal took the rule with it.
         # F-M445: the automatic path is bound to the upload switch AND to the armed moment — there is
         # no cadence left to test against.
+        # F-M769: die Bindung ist dieselbe — die Quelle wird jetzt ueber ihre Faehigkeit gewaehlt
+        # (MainSearchUploadOn), nicht mehr ueber ihren Namen.
         check("the automatic path is still bound to the upload switch",
-              "config.IsUploadEnabled(SubtitleProvider.Subdl) && _postprocessArmUtc != DateTime.MinValue" in sched,
+              "Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue" in sched,
               "removing the rule entirely would let the schedule run with upload off")
     # The description names the BOUND half and only that. Operator order 08.10.2026: the trailing
     # "the button below always runs" had to go — the button sits directly beneath this line, so
@@ -1858,8 +1938,152 @@ def main():
     # --- F-M358: the status rows sit on the same rhythm as the worker lines ----------------------
     check("F-M358: the status box no longer adds a flex gap of its own",
           "gap:0.8em" not in html, "the inline gap is still on #ScribeStatusBox")
-    check("F-M358: its rows carry no margin (same rhythm as the workers block)",
-          "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html, "margin:0 rule missing")
+    # F-M843 (Betreiberauftrag 30.11.2026: "Die Lesbarkeit von connections ist schwierig. Es wirkt
+    # gedrungen." — "Ja" zu den Vorschlaegen 1-3): die Randlosigkeit aus F-M358 ist damit ueberholt;
+    # die Ampel-Zeilen tragen wieder Luft und die erste Zeile jeder Quelle eine Trennlinie.
+    # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
+    # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
+    # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M864 (Betreiberbefund 01.12.2026: "Kleiner Schönheitsfehler die Knöpfreihe up/down/stop endet nicht
+    # rechtsbündig zu den reitern"): Jellyfin gibt jedem emby-button margin:.3em; im Raster sass die Reihe damit
+    # versetzt. Die Kopfzeilenknoepfe setzen den Rand auf 0.
+    check("F-M864: the header buttons carry no margin of their own",
+          ".subdl-run-header > button { width: 100%; min-width: 0; margin: 0;" in html)
+    check("F-M864: no emby-button margin survives on a header button",
+          "#SubdlRunHeader .emby-button" not in html and ".subdl-run-header > button" in html)
+
+    # F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder nebeneinander
+    # und links und rechts außen an den reitern angepasst"): die Kopfzeile ist ein Raster mit drei Spalten und
+    # demselben Abstand wie die Reiterleiste.
+    check("F-M863: the run buttons sit in three equal columns with the tab strip's gap",
+          ".subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;" in html)
+    check("F-M863: each run button fills its column",
+          ".subdl-run-header > button { width: 100%; min-width: 0;" in html)
+    check("F-M863: the run header sits between tab strip and form, sharing its edges",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and '<div id="ScribeTabs" class="subdl-tabs">' in html
+          and html.find('<div id="ScribeTabs"') < html.find('id="SubdlRunHeader"') < html.find('id="SubdlSyncConfigForm"'))
+
+    # F-M861 (Betreiberbefund 01.12.2026: "Wieso ist die endpoint order schon wieder anders als ich sie
+    # eingestellt habe" / "Das du den fehler findest wieso nach update des plugins die Reihenfolge ändert"):
+    # subdlOrderSeed las SubdlSyncConfig.config — eine Eigenschaft, die es NIE gab (das Objekt trug nur
+    # pluginUniqueId). Also wurde immer die alte Zwei-Werte-Vorbelegung gezeichnet, und ein Pfeilklick
+    # schrieb sie beim Speichern fest. Vier Prüfungen halten den Weg jetzt fest.
+    check("F-M861: the config object carries the loaded configuration",
+          "pluginUniqueId: '7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b'," in html
+          and "config: null" in html
+          and "SubdlSyncConfig.config = config;" in html)
+    check("F-M861: the order is not drawn before the configuration is read",
+          "if (!subdlOrderBereit) { subdlOrderWartend = payload; return; }" in html
+          and "if (subdlOrderBereit) { subdlOrderDraw(payload); }" in html
+          and html.count("subdlOrderFreigeben();") >= 2)
+    check("F-M861: the seed reads the saved list, not a hardcoded default",
+          "var liste = (feld && feld.value) || '';" in html
+          and "if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }" in html)
+    check("F-M861: an arrow click marks the sequence as the operator's own",
+          "subdlOrderGeaendert = true;" in html
+          and "if (subdlOrderGeaendert) { return; }" in html)
+
+    # F-M860 (Betreiberanweisung 01.12.2026: "Ok fur 1 bis 3"): Setup-Block, eine Erklaerzeile, Karte ohne Namen.
+    check("F-M860: one explanation line covers libraries and languages",
+          "Empty = off: no libraries, no run; no languages, no download." in html
+          and "Libraries to work in. Empty = no run." not in html
+          and "Languages to download. Empty = download off." not in html)
+    check("F-M860: the source cards carry no name element",
+          "subdl-source-name" not in html
+          and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in html)
+
+    # F-M858 (Betreiberanweisung 01.12.2026: "Die Knöpfe run down, run up, stopp all bitte wie die reiter als
+    # header auf jeder Seite"): die drei Laufknoepfe stehen als Kopfzeile ausserhalb der Reiter.
+    kopf_i = html.find('id="SubdlRunHeader"')
+    erster_reiter_i = html.find('<div class="subdl-tab" data-tab-content=')
+    check("F-M858: the three run buttons sit in a header outside the tabs",
+          kopf_i != -1 and erster_reiter_i != -1 and kopf_i < erster_reiter_i
+          and 'id="RunDownloadNow"' in html[kopf_i:kopf_i + 1200]
+          and 'id="RunUploadNow"' in html[kopf_i:kopf_i + 1200]
+          and 'id="StopAllNow"' in html[kopf_i:kopf_i + 1200])
+    check("F-M858: no run button is left inside a tab",
+          html[erster_reiter_i:].count('id="RunDownloadNow"') == 0
+          and html[erster_reiter_i:].count('id="StopAllNow"') == 0)
+
+    # F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
+    # rahmen"): jeder Quellenblock der Balken steht in einem eigenen Rahmen.
+    check("F-M859: every source block of the bars carries a frame",
+          ".subdl-quota-source { border: 1px solid" in html
+          and 'class="subdl-quota-source"' in html
+          and html.count('subdl-quota-source-name') >= 2)
+
+    # F-M857 (Betreiberanweisung 01.12.2026: "den gebrauch von Fettschrift aus Lesbarkeitsgrunden bewerten und
+    # eine Reduzierung vorschlagen" — Vorschlag umgesetzt): Fettschrift bleibt an vier Rollen plus dem kleinen
+    # Prioritaets-Zaehler; Beschriftungen, Ergebnis-Farben und der Fliesstext tragen kein Fett mehr.
+    fett = re.findall(r"[^\n{}]*\{[^}]*font-weight[^}]*\}", html)
+    # F-M860 nimmt den Karten-Namen heraus, damit faellt auch seine Fett-Regel: vier Rollen bleiben.
+    check("F-M857: bold is down to four rules (outcome, total, required, priority badge)",
+          len(fett) == 4
+          and all(k in html for k in (".subdl-outcome { font-weight: 600; }",
+                                      "#StatsTable .subdl-stat-total { font-weight: 600; }",
+                                      ".subdl-required { color: #00a4dc; font-weight: 600;",
+                                      ".subdl-prio {")),
+          "gefunden: %d" % len(fett))
+    check("F-M857: the labels, the result colours and the prose carry no bold",
+          ".subdl-label { min-width: 8em; }" in html
+          and ".subdl-source-result.ok { color: #107c10; }" in html
+          and "<strong>" not in html and "<b>" not in html)
+    # F-M857 (Nebenbefund): ein Deklarationsblock ohne Selektor hat nie gewirkt und ist entfernt. Der Test
+    # haelt die Regel: im eingebetteten CSS hat jede Deklaration einen Selektor.
+    css_block = html[html.index("var css = `"):html.index("`;", html.index("var css = `"))]
+    verwaist = []
+    for treffer in re.finditer(r"([^{}]*)\{", css_block):
+        selektor = treffer.group(1).split("*/")[-1].strip()
+        if not selektor and "/*" not in treffer.group(1):
+            verwaist.append(css_block[max(0, treffer.start()-40):treffer.start()+40].replace("\n", " "))
+    check("F-M857: no declaration block without a selector in the stylesheet",
+          not verwaist, "ohne Selektor: %d (%s)" % (len(verwaist), verwaist[:1]))
+
+    # F-M856 (Betreiberanweisung 01.12.2026): Bloecke getauscht, gemeinsame Reiterkanten aus dem Raster, Essential
+    # zentriert.
+    check("F-M856: 'Endpoint configuration' comes before 'Endpoint order', cards included",
+          ess853.find("<h3>Endpoint configuration (") < ess853.find('id="SourceCards"')
+          and ess853.find('id="SourceCards"') < ess853.find("<h3>Endpoint order</h3>"))
+    check("F-M856: the tab strip is a four-column grid, Essential spans all four and is centred",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and "grid-column: 1 / -1" in html and "text-align: center" in html)
+
+    # F-M855 (Betreiberanweisung 01.12.2026: "Und über alle Reiter wäre etwas mehr abstand vor einer neuen
+    # Hauptüberschrift gut"): mehr Luft vor jeder Hauptueberschrift, in jedem Reiter; die erste bleibt nah.
+    check("F-M855: every main heading gets more room above, the first one stays close",
+          ".subdl-tab > h3, .subdl-tab h3 { margin-top: 1.7em; }" in html
+          and ".subdl-tab > h3:first-of-type { margin-top: 0.5em; }" in html)
+
+    # Gemessen am 01.12.2026 im Browser (390px): Ampel 0px, Verzeichnisse 4px, Worker 0px — die drei Bloecke
+    # atmeten NICHT gleich. F-M854 zieht alle drei auf 4px (Worker ueber row-gap, sie sind display:contents).
+    check("F-M854: lights, directories and worker rows share one rhythm (4px)",
+          "#ScribeStatusBox { row-gap: 4px; }" in html
+          and "#ScribeStatusBox .subdl-status-row { margin: 0; }" in html
+          and html.count("row-gap: 4px;") >= 2
+          and "#ScribeStatusBox .subdl-status-row { margin: 0.35em 0; }" not in html)
+    # F-M851 (Betreiberanweisung 01.12.2026: "Die trennern bei den Ampeln bitte wieder entfernen"): die
+    # Haarlinien aus F-M843 sind wieder weg — die Trennung leistet jetzt die Ueberschrift "Connections".
+    check("F-M851: the separators at the lights are gone",
+          "border-top: 1px solid rgba(255, 255, 255, 0.10)" not in html,
+          "hairline rule still in the stylesheet")
+    check("F-M846: the bars are 14px on a lighter track with rounded ends",
+          ".subdl-bar { background: #4a4a4a; border-radius: 7px; height: 14px;" in html, "bar rule not updated")
+    check("F-M843: the number keeps its contrast and uses tabular figures",
+          "font-variant-numeric: tabular-nums" in html and "opacity: 1;" in html, "number rule not updated")
+    # F-M846 (30.11.2026, nachdem F-M843 unsichtbar blieb): eine Regel, die zweimal dasteht, gewinnt
+    # mit der spaeteren Fassung — und die war die alte. Sechs Selektoren waren doppelt, alle sechs an
+    # Balken und Zahl. Diese Pruefung haelt den Block einschliesslich seiner Randzeilen sauber.
+    _seen = {}
+    _dup = []
+    for _m in re.finditer(r"(?m)^\s*(\.[\w\-]+(?:\.[\w\-]+)*)\s*\{", html):
+        _k = _m.group(1)
+        _seen[_k] = _seen.get(_k, 0) + 1
+    _dup = sorted(k for k, v in _seen.items() if v > 1)
+    check("F-M846: no selector in the stylesheet is declared twice (a later copy silently wins)",
+          not _dup, "declared twice: " + ", ".join(_dup[:6]))
+    check("F-M846: the reset line is a class, not an inline style",
+          "class=\"subdl-quota-reset\"" in html and ".subdl-quota-reset {" in html, "reset line not a class")
     # --- F-M359: the deferral note names the DAY of the next attempt, not just the time --------
     check("F-M359: a day+time formatter exists",
           "var subdlFmtDayTime = function (iso)" in html, "subdlFmtDayTime missing")
@@ -1899,15 +2123,27 @@ def main():
         nxt = page_src_f497.find('<h3>', start + len(heading))
         return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
 
-    subdl_block = _section('<h3>Endpoints</h3>')
-    tmdb_block = _section('<h3>TMDb (')
+    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift "Endpoints" ist entfallen; der Abschnitt
+    # beginnt mit der Hauptueberschrift "Endpoint order".
+    # F-M853: der Quellen-Abschnitt besteht jetzt aus ZWEI Hauptueberschriften ("Endpoint order" und
+    # "Endpoint configuration (Recommended)") — der Block reicht deshalb bis zum Refetch-Intervall.
+    # F-M856: der Quellen-Abschnitt beginnt jetzt mit "Endpoint configuration" und endet vor dem
+    # Refetch-Intervall; "Endpoint order" steht darin hinter den Karten.
+    _sb_start = page_src_f497.index('<h3>Endpoint configuration (')
+    subdl_block = page_src_f497[_sb_start:page_src_f497.index('<h3>Refetch interval</h3>')]
+    # F-M860 (Betreiberanweisung 01.12.2026, Vorschlag 1): TMDb ist eine Unterueberschrift des Setup-Blocks.
+    def _bis(heading, ende='<h3>'):
+        start = page_src_f497.index(heading)
+        nxt = page_src_f497.find(ende, start + len(heading))
+        return page_src_f497[start:nxt if nxt != -1 else len(page_src_f497)]
+    tmdb_block = _bis('<h4>TMDb</h4>', '<h3>')
     subdl_engine_src = read_source("Sources", "Subdl", "SubdlEngine.cs")
     # F-M688: der Block heisst jetzt "Quellen" und traegt die Karten; die Pflicht der Quelle
     # (apiKey) erklaert die Engine in ihrem eigenen Schema, nicht mehr die Seite.
     check("F-M497: the TMDb key is Required on the page, the SubDL key's 'required' lives in the engine's schema",
           "Required for SubDL only" not in subdl_block
           and 'id="SourceCards"' in subdl_block
-          and 'subdl-required">Required</span>' in tmdb_block
+          and re.search(r'subdl-required">required</span>', page_src_f497) is not None
           and "Free API key after registration at" in tmdb_block
           and 'id="TmdbApiKey"' in tmdb_block
           and re.search(r"new\(FieldApiKey,.*?Required: true", subdl_engine_src) is not None,
@@ -1941,9 +2177,11 @@ def main():
     # style blue"): die Pflichtmarke in den drei Ueberschriften traegt die Akzentfarbe. Der Befund war
     # eine Regression: die Klasse stand im Markup, ihre CSS-Regel war beim Karten-Umbau verloren
     # gegangen, und ohne Regel faellt ein span auf die Textfarbe der Ueberschrift zurueck.
+    # F-M860: die Pflicht steht einmal am Setup-Block statt an drei Ueberschriften — die Marke bleibt
+    # dieselbe und traegt weiter die Akzentfarbe.
     check("F-M228: the 'Required' marker in the headings is styled in the accent blue",
           ".subdl-required { color: #00a4dc" in page_src_f497
-          and page_src_f497.count('class="subdl-required"') >= 3,
+          and page_src_f497.count('class="subdl-required"') >= 2,
           "F-M228: die Marke in den Ueberschriften braucht ihre eigene CSS-Regel")
 
     # ---- F-M743 (Betreiberwunsch 25.11.2026: „for the endpoint configuration maybe we can introduce
@@ -2055,7 +2293,7 @@ def main():
     # Nur die beiden Blöcke sind getauscht; geladen und gespeichert wird über die Feld-IDs
     # (querySelector('#…')), die von ihrer Position nichts wissen — der Tausch darf dort nichts ändern.
     check("F-M497: the TMDb block stands BEFORE the sources section, and only TMDb is bound to the form",
-          page_src_f497.index('<h3>TMDb (') < page_src_f497.index('<h3>Endpoints</h3>')
+          page_src_f497.index('<h4>TMDb</h4>') < page_src_f497.index('<h3>Endpoint order</h3>')
           and page_src_f497.index('id="TmdbApiKey"') < page_src_f497.index('id="SourceCards"')
           and "subdlTmdbAbgelegt = String(config.TmdbApiKey || '');" in page_src_f497
           and ".value = config.TmdbApiKey" not in page_src_f497
@@ -2191,12 +2429,12 @@ def main():
     down_tab = page_src.index('data-tab-content="download"')
     up_part = page_src[up_tab:down_tab]
     rest = page_src[down_tab:]
-    nxt = [rest.find('data-tab-content="%s"' % t) for t in ("general", "expert", "upload", "download")]
+    nxt = [rest.find('data-tab-content="%s"' % t) for t in ("essential", "status", "expert", "upload", "download")]
     nxt = [n for n in nxt if n > 0]
     down_part = rest[:min(nxt)] if nxt else rest
 
-    # F-M698: der General-Reiter — die Ordnung steht dort.
-    gen_i = page_src.find('data-tab-content="general"')
+    # F-M698: der Essential-Reiter — die Ordnung steht dort.
+    gen_i = page_src.find('data-tab-content="essential"')
     gen_j = page_src.find('data-tab-content="', gen_i + 10)
     general_part = page_src[gen_i:gen_j if gen_j != -1 else len(page_src)]
     if '<script' in general_part:
@@ -2233,10 +2471,10 @@ def main():
               and "tvsubtitles.net" not in part
               and "moviesubtitles.org" not in part
               and "TMDb decides" not in part
-              and "Endpoints" not in part,
+              and "Endpoint configuration" not in part,
               "Reste: Quellen=%d Schalter=%d Endpoints=%d"
               % (part.count("tvsubtitles.net") + part.count("moviesubtitles.org"),
-                 part.count("belongs to"), part.count("Endpoints")))
+                 part.count("belongs to"), part.count("Endpoint configuration")))
 
     check("F-M525: the tvst heading is gone from the DOWNLOAD tab (operator order 17.11.2026)",
           down_part.count("<h3>tvst</h3>") == 0,
@@ -2289,17 +2527,22 @@ def main():
           and "(aus ? '\u2716 ' : '\u2714 ')" in page_src
           and "subdlSourceResult(key, aus ? 'fail' : 'ok'" in page_src,
           "Download off, rot mit Kreuz")
-    # F-M748 (Betreiberwunsch 25.11.2026: "Können wir noch so ein auge machen das das passwort den api key
-    # statt ... einblendet für die Dauer die man draufdrückt?"): der Wert kommt auf Druck, geht beim
-    # Loslassen wieder weg, und ein gezeigtes Geheimnis zaehlt nicht als Aenderung.
-    check("F-M748: the eye shows the stored secret while pressed and gives it back on release",
+    # F-M748/F-M868 (Betreiberbefund 01.12.2026: „Der os api auge klappt gerade nicht", „Subdl auch
+    # nicht", „Subsource auch nicht"): der Wert wird beim ersten Druck geholt und GEMERKT; solange die
+    # Antwort unterwegs ist dimmt das Auge, und verdeckt wird mit dem naechsten Druck. Das alte Halten
+    # verwarf die Antwort, wenn der Finger schon weg war — und liess den Wert ueber einen blur fallen.
+    check("F-M868: the eye fetches the stored secret once, keeps it, and hides it on the next press",
           "subdlAugeVerbinden(auge, input, function () {" in page_src
-          and "auge.addEventListener('pointerdown'" in page_src
-          and "auge.addEventListener('pointerup', zu);" in page_src
-          and "auge.addEventListener('blur', zu);" in page_src
-          and "if (!gedrueckt || !res || !res.value) { return; }" in page_src
+          and "auge.addEventListener('click', function (ev) {" in page_src
+          and "if (gemerkt !== null) { einblenden(gemerkt); return; }" in page_src
+          and "gemerkt = res.value;" in page_src
+          and "auge.classList.add('laedt');" in page_src
+          and ".subdl-eye.laedt { opacity: 0.55; }" in page_src
           and "input.value = '';" in page_src
           and "function subdlAugeZeichnen(auge) {" in page_src)
+    check("F-M868: the hold-only handlers are gone — no answer is dropped because a finger moved",
+          "pointerdown" not in page_src and "pointerup" not in page_src
+          and "pointercancel" not in page_src and "gedrueckt" not in page_src)
     check("F-M748: the eye sits inside the field, at the right edge, and the field keeps its width",
           ".subdl-secret-wrap { position: relative; display: flex; align-items: center; }" in page_src
           and ".subdl-secret-wrap input { padding-right: 34px; }" in page_src
@@ -2328,9 +2571,11 @@ def main():
           'Asked in this order' not in page_src,
           "kein blabla am Block")
 
-    check("F-M707: the block is titled 'Endpoint order'",
-          ">Endpoint order</label>" in page_src,
-          "Ueberschrift Endpoint order")
+    # F-M853 (Betreiberanweisung 01.12.2026: "endpoint order zu einer Hauptüberschrift machen"): der Block
+    # traegt jetzt eine Hauptueberschrift statt eines Feld-Labels.
+    check("F-M707/F-M853: the block is headed 'Endpoint order'",
+          "<h3>Endpoint order</h3>" in page_src,
+          "Hauptueberschrift Endpoint order")
 
     # F-M705 (Betreiberbefund 22.11.2026: "Wenn ich auf save druecke kommt immer download enabled auch
     # wenn ich ausschalte. Ist eigentlich durch die tickbox abgedeckt"): nur Geaendertes geht mit, und
@@ -2345,12 +2590,13 @@ def main():
     # F-M703 (Betreiberansage 22.11.2026: "Source order bitte direkt bei endpoints unter der Ueberschrift
     # einsortieren"): der Block steht im Abschnitt "Endpoints" — direkt unter der Ueberschrift und VOR den
     # Karten. Der Abschnitt liegt im General-Reiter; entscheidend ist die Position im Abschnitt.
-    _ep_start = page_src.find('<h3>Endpoints</h3>')
+    _ep_start = page_src.find('<h3>Endpoint order</h3>')
     _ep_ende = page_src.find('<h3>Media files</h3>', _ep_start)
     bereich = page_src[_ep_start:_ep_ende if _ep_ende > _ep_start else len(page_src)]
-    check("F-M703: the order sits under the Endpoints heading, before the cards",
+    # F-M856: die Reihenfolge steht jetzt hinter den Karten — der Block wurde mit der Konfiguration getauscht.
+    check("F-M703/F-M856: the order sits under its own heading, now behind the cards",
           bereich.find('id="SourceOrderBlock"') >= 0
-          and bereich.find('id="SourceOrderBlock"') < bereich.find('id="SourceCards"')
+          and bereich.find('id="SourceOrderBlock"') > bereich.find('id="SourceCards"')
           and 'id="SourceOrderRows"' in bereich
           and 'id="SourceOrderValue"' in bereich
           and 'id="DownloadOrder"' not in page_src
@@ -2399,10 +2645,13 @@ def main():
 
     # F-M699 (Betreiberbefund 22.11.2026: "es ist komisch das subdl subdl hintereinander steht"): der
     # Kartenkopf nennt den Namen EINMAL; der Schluessel haengt als title am Namen.
-    check("F-M699: the card head names the source once, the key rides as a tooltip",
+    # F-M860 (Vorschlag 3, angenommen): die Karte nennt den Namen GAR nicht mehr — er steht im Reiter, der zu
+    # ihr fuehrt, und mit dem Schluessel als Titel an der Karte.
+    check("F-M699/F-M860: the card carries no name element, the name and key ride as its tooltip",
           "subdl-source-key" not in page_src
-          and "nameTeil.title = 'source key: ' + entry.key" in page_src,
-          "kein Schluessel-Element mehr im Kopf")
+          and "subdl-source-name" not in page_src
+          and "card.title = entry.displayName + ' (source key: ' + entry.key + ')'" in page_src,
+          "Kartenname oder Schluessel-Element noch vorhanden")
 
     # F-M701: ohne gespeicherte Liste zeigt die Ordnung die ALTE Einstellung — sonst zeigt die Oberfläche
     # die Reihenfolge der Engines (subdl zuerst), während der Lauf "tvst first" fährt. Im Browser gemessen:
@@ -2535,14 +2784,16 @@ def main():
     quellen_ende = page_src.find('// ==== F-M688 Ende ====')
     quellen = page_src[quellen_start:quellen_ende] if (quellen_start != -1 and quellen_ende > quellen_start) else ""
 
+    # F-M853 (Betreiberanweisung 01.12.2026): die Ueberschrift des Quellen-Abschnitts heisst jetzt
+    # "Endpoint configuration (Recommended)"; "Endpoints" allein ist entfallen.
     check("F-M688: the page carries ONE sources section, and it is a real heading",
-          page_src.count('<h3>Endpoints</h3>') == 1 and page_src.count('id="SourceCards"') == 1,
-          "h3=%d cards=%d" % (page_src.count('<h3>Endpoints</h3>'), page_src.count('id="SourceCards"')))
+          page_src.count('<h3>Endpoint configuration (') == 1 and page_src.count('id="SourceCards"') == 1,
+          "h3=%d cards=%d" % (page_src.count('<h3>Endpoint configuration ('), page_src.count('id="SourceCards"')))
 
-    gen_q = html.find('data-tab-content="general"')
+    gen_q = html.find('data-tab-content="essential"')
     gen_end_q = html.find('data-tab-content=', gen_q + 1) if gen_q != -1 else -1
     gen_q_section = html[gen_q:gen_end_q if gen_end_q != -1 else len(html)] if gen_q != -1 else ""
-    check("F-M688: the sources section sits INSIDE the general tab (a section outside renders under every tab)",
+    check("F-M688: the sources section sits INSIDE the essential tab (a section outside renders under every tab)",
           'id="SourceCards"' in gen_q_section,
           "the cards would otherwise follow the operator onto all four tabs")
 
@@ -2693,10 +2944,10 @@ def main():
     # Betreiber-Anweisung 22.11.2026, woertlich: "Und Quellen ist Sources or better Endpoints auf
     # Englisch" — die Seite ist durchgehend englisch (Libraries, Target languages, Status,
     # Statistics, Workers, Media files); ein deutscher Abschnittstonfall waere der einzige.
-    check("F-M690: the section heading is English ('Endpoints'), not 'Quellen'",
-          '<h3>Endpoints</h3>' in page_src and '<h3>Quellen</h3>' not in page_src,
-          "h3 Endpoints=%d, h3 Quellen=%d"
-          % (page_src.count('<h3>Endpoints</h3>'), page_src.count('<h3>Quellen</h3>')))
+    check("F-M690/F-M853: the section heading is English ('Endpoint configuration'), not 'Quellen'",
+          '<h3>Endpoint configuration (' in page_src and '<h3>Quellen</h3>' not in page_src,
+          "h3 Endpoint configuration=%d, h3 Quellen=%d"
+          % (page_src.count('<h3>Endpoint configuration ('), page_src.count('<h3>Quellen</h3>')))
 
     # Die Woerter, die eine Karte selbst schreibt: on/off, Save, set/not set. Der Bedingungswert
     # im Schema ist sprachneutral ("set"), damit die Engine nicht die Sprache der Oberflaeche kennt.
@@ -2804,10 +3055,12 @@ def main():
     # general"): die Statistik ist der LETZTE Block des Reiters. Sie beschreibt, was der
     # Auffrischknopf neu holt, und steht deshalb unter ihm — nicht mehr zwischen Dateiarbeit und
     # Worker-Liste. Der Knopf bleibt der Griff, die Zahlen stehen darunter.
-    check("F-M757: the Statistics block stands below the refresh control",
-          page_src.find('<h3>Statistics</h3>') > page_src.find('id="RefreshSubdlStatus"')
-          and page_src.find('id="StatsTable"') > page_src.find('id="RefreshSubdlStatus"'),
-          "Statistik unter dem Auffrischknopf")
+    # F-M852 (Betreiberanweisung 01.12.2026): die Reihenfolge ist umgedreht — der Auffrischknopf steht
+    # jetzt UNTER der Statistik, als letzter Block des Reiters.
+    check("F-M757/F-M852: the Statistics block stands above the refresh control",
+          page_src.find('id="RefreshSubdlStatus"') > page_src.find('<h3>Statistics</h3>')
+          and page_src.find('id="RefreshSubdlStatus"') > page_src.find('id="StatsTable"'),
+          "Statistik ueber dem Auffrischknopf")
     # F-M759 (Betreiberanweisung 26.11.2026, woertlich: "season packs downloaded unter subtitles
     # downloaded und season packs uploaded unter subtitles uploaded einfuehren … season packs dann nur
     # noch unter seasonpacks, nicht mehr unter subtitles zaehlen. Ein zip ist ein seasonpack"): je

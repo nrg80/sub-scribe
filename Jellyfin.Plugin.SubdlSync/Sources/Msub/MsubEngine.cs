@@ -33,6 +33,17 @@ public sealed class MsubEngine : ISourceEngine
     /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
     public const string SourceKey = "moviesubtitles";
 
+    /// <summary>
+    /// F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error, not
+    /// available. Dementsprechend den Status anpassen"): was diese Quelle zuletzt geantwortet hat, in einem
+    /// Satz fuer die Statuszeile. Drei Faelle, drei Bedeutungen: „films only" (die Quelle wurde gar nicht
+    /// gefragt — Serien fuehrt sie nicht), ein Fehler der Seite („HTTP 500"), und sonst nichts — „nichts
+    /// gefunden" ist eine Antwort und braucht keinen Vermerk.
+    /// </summary>
+    public static string? LetzteAntwort => _letzteAntwort;
+
+    private static volatile string? _letzteAntwort;
+
     /// <summary>Der Griff trägt seine Herkunft: <c>m:</c> + Filmnummer + <c>:</c> + Eintrags-Kennung.</summary>
     private const string HandlePrefix = "m:";
 
@@ -103,33 +114,66 @@ public sealed class MsubEngine : ISourceEngine
         // F-M692: kein Adressvergleich mehr — die Adresse ist kein Feld. `Settings.Url` läse sonst den
         // Vorgabewert eines nicht erklärten Feldes ("") und meldete bei jedem Aufruf eine leere Adresse.
 
-        Capabilities = new SourceCapabilities
+        Capabilities = Seat with
         {
-            Key = SourceKey,
-            DisplayName = "moviesubtitles.org",
-            TabName = "mst",   // F-M746: Beschriftung des Reiters
-
-            // F-M712: Upload ist eine Fähigkeit DIESER Quelle. Der Betreiber hat sie eingefordert
-            // („Wir haben schon auf mst hochgeladen"); die Sperre ist nicht die Fähigkeit, sondern der
-            // Schalter in der eigenen Datei — seine Vorgabe ist AUS (F-M508: „Bevor wir falsche Sprachen
-            // hochladen, laden wir nix hoch.").
-            CanUpload = true,
-            // F-M696: moviesubtitles.org fuehrt ausschliesslich Filme.
-            ServesSeries = false,
-            ServesMovies = true,
-            CanReport = false,
-            CanHearingImpaired = false,
-            CanOfferSeasonPacks = false,
-            CanSeasonPacks = false,
-            CanCreateTitle = true,
-            SearchesByImdb = false,
-            SearchesByTmdb = false,
-            SearchesByName = true,
-            SearchesByHash = false,
-            Pace = new SourcePace(),
-            Language = SourceLanguages.Voice(SourceKey),
+            // F-M769: die Selbstauskunft dieser Quelle — der Ablauf liest den Status ihres Weges,
+            // ohne den Film-Client zu kennen.
+            Diagnostics = new MsubDiagnostics(_client),
         };
     }
+
+    /// <summary>F-M769: die Selbstauskunft der Film-Adresse — sie liest nur den Status ihres Weges.</summary>
+    private sealed class MsubDiagnostics : ISourceDiagnostics
+    {
+        private readonly MovieSubtitlesClient _client;
+
+        public MsubDiagnostics(MovieSubtitlesClient client) => _client = client;
+
+        public int LastStatus => _client.LastStatus;
+
+        public int FormatRejected => 0;
+
+        public string? ContainerError => null;
+
+        public string? ResolvedMediaNumber => null;
+
+        public string MediaNumberField => string.Empty;
+    }
+
+    /// <summary>
+    /// F-M768: was moviesubtitles.org IST. Der SITZ ist <c>tvst</c> — gemeinsam mit der Serien-Adresse,
+    /// und die Medienart entscheidet, welche von beiden ihn einnimmt.
+    /// F-M769: <see cref="SourceCapabilities.NeedsFilmRecord"/> ist ihre Eigenheit: sie sucht über Titel
+    /// und Jahr eines TMDb-Films und braucht vorher die Nummer, unter der die Seite den Film führt.
+    /// </summary>
+    public static SourceCapabilities Seat { get; } = new SourceCapabilities
+    {
+        Key = SourceKey,
+        DisplayName = "moviesubtitles.org",
+        TabName = "mst",   // F-M746: Beschriftung des Reiters
+        Family = "tvst",   // F-M768: ein Sitz, zwei Adressen
+
+        // F-M712: Upload ist eine Fähigkeit DIESER Quelle. Der Betreiber hat sie eingefordert
+        // („Wir haben schon auf mst hochgeladen"); die Sperre ist nicht die Fähigkeit, sondern der
+        // Schalter in der eigenen Datei — seine Vorgabe ist AUS (F-M508: „Bevor wir falsche Sprachen
+        // hochladen, laden wir nix hoch.").
+        CanUpload = true,
+        // F-M696: moviesubtitles.org fuehrt ausschliesslich Filme.
+        ServesSeries = false,
+        ServesMovies = true,
+        CanReport = false,
+        CanHearingImpaired = false,
+        CanOfferSeasonPacks = false,
+        CanSeasonPacks = false,
+        CanCreateTitle = true,
+        NeedsFilmRecord = true,   // F-M769: Titel/Jahr aus TMDb + Filmnummer aus dem Bestand
+        SearchesByImdb = false,
+        SearchesByTmdb = false,
+        SearchesByName = true,
+        SearchesByHash = false,
+        Pace = new SourcePace(),
+        Language = SourceLanguages.Voice(SourceKey),
+    };
 
     /// <inheritdoc />
     public SourceCapabilities Capabilities { get; }
@@ -154,11 +198,13 @@ public sealed class MsubEngine : ISourceEngine
         if (!Settings.IsConfigured)
         {
             // F-M683: die eigene Datei gilt nicht — diese Quelle ist nicht eingerichtet.
+            _letzteAntwort = "not configured";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(Settings.Problem));
         }
 
         if (request.IsSeries)
         {
+            _letzteAntwort = "films only";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "moviesubtitles.org holds films only"));
         }
@@ -203,6 +249,9 @@ public sealed class MsubEngine : ISourceEngine
             }
             catch (Exception ex)
             {
+                // F-M871: ein Fehler der Seite ist eine Antwort — die Zeile nennt ihn, und im Lauf kostet er
+                // einen Streich, nicht den ganzen Lauf.
+                _letzteAntwort = Kurz(ex.Message);
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
@@ -222,6 +271,8 @@ public sealed class MsubEngine : ISourceEngine
             }
         }
 
+        _letzteAntwort = null;   // F-M871: „nichts gefunden" ist eine Antwort, kein Zustand
+
         if (kandidaten.Count == 0 && request.MediaNumber is null)
         {
             // Ohne Nummer und ohne Treffer: die Quelle kennt den Film nicht. Der Grund ist eine Aussage
@@ -231,6 +282,26 @@ public sealed class MsubEngine : ISourceEngine
         }
 
         return new SourceSearchAnswer(kandidaten);
+    }
+
+    /// <summary>
+    /// F-M871: eine Meldung der Seite auf Zeilenlänge bringen — die Statuszeile ist kein Fehlerbericht.
+    /// </summary>
+    /// <param name="text">Was die Quelle oder der Client gesagt hat.</param>
+    /// <returns>Der erste Satz, höchstens 48 Zeichen.</returns>
+    private static string Kurz(string? text)
+    {
+        string satz = (text ?? string.Empty).Split('\n')[0].Trim();
+        foreach (char ende in new[] { '.', ';' })
+        {
+            int stelle = satz.IndexOf(ende, StringComparison.Ordinal);
+            if (stelle > 0)
+            {
+                satz = satz[..stelle];
+            }
+        }
+
+        return satz.Length <= 48 ? satz : satz[..48].TrimEnd() + "…";
     }
 
     /// <inheritdoc />

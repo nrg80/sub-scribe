@@ -25,7 +25,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [12. Tests of the data model and persistence (§14)](#12-tests-of-the-data-model-and-persistence-14) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
-- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
+- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 13 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 92 tests
 
 **404 tests** in 16 chapters. The number is the identity: a test keeps its
@@ -1176,3 +1176,120 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T449:** Jede Route der Plugin-API verlangt eine Anmeldung (F-M805), in `endpoints`. **15 Prüfungen**. Keine der sieben Controller-Dateien enthält noch `[AllowAnonymous]`, und in jeder Datei trägt jede Aktion ein `Authorize`-Attribut. Einzeln geprüft: Diagnostics, Status, Stats, WorkerRuns, PostprocessStatus, List und Quota verlangen einen angemeldeten Nutzer; Stop, Resume, StatsReset, PostprocessUploads, CountMySubtitles, AdoptUploads und die drei schreibenden Aktionen in `ScribeReset` verlangen `RequiresElevation`. Die Quellen-Schreibroute `POST Plugins/SubdlSync/Sources/{key}` hängt als Klassenregel an `RequiresElevation` und nicht mehr an der IP-Policy. Zuletzt: keine Datei benutzt `LocalAccessOrRequiresElevation` — hinter einem Reverse-Proxy wäre die IP-Prüfung wirkungslos (live gemessen: `GET Plugins/SubdlSync/Sources` antwortete vor dem Fix 200 ohne Key).
 **T450:** Die Herkunft wird mitvererbt (F-M806), in `endpoints`. **6 Prüfungen**. Die Vererbung wird im Pfad der losen Seitenwagen gefragt und ist genau einmal definiert; sie steht NACH der Inhaltsfrage aus F-M804 und nie an ihrer Stelle; ihr Anker ist der reservierte Block (`IsOriginalSidecar`), verglichen in Sprache und Variante; die Marke wird für den EIGENEN Hash der Kopie geschrieben (`MarkDownloaded(looseHash, …)`, `path: loosePath`); die Herkunft selbst kommt vom behaltenen Original (`GetOrigin(keptHash)`, `origin`/`originId`); und eine beerbte Datei wird übersprungen und im Log benannt.
 **T451:** Jede Anfrage der Einstellungsseite trägt das Sitzungstoken (F-M807), in `gui-structure`. **3 Prüfungen**. Die Seite hat genau einen Helfer, der den Kopf baut und dabei `ApiClient.accessToken()` liest; kein `fetch()` schickt einen blanken `Accept`-Kopf; und der Helfer wird an jeder Stelle benutzt, die eine Plugin-Route ruft.
+
+**T452:** Der Abruf nimmt den Griff, nicht die Adresse (F-M808), in `sources`. **10 Prüfungen**. Der Kandidat trägt seinen Griff als eigenes Feld, und Staffel und Folge sind beim Einbau nicht verloren gegangen. Der Kandidat der Hauptsuche bekommt den Griff der Quelle; der Nebenquellen-, der Zusatzquellen- und der Behälter-Abruf nehmen ihn und lassen die Adresse nur als Rückfall stehen; die Hauptsuche kleidet nur noch ohne Griff in die Altform `n:`. Keine Abrufstelle gibt eine Adresse ungeprüft als Griff aus. OpenSubtitles legt seine Satz-Kennung nicht mehr ins Adressfeld, sondern verweist auf die Seite des Eintrags.
+
+**T453:** Die Bildraten-Umrechnung ist eine Fähigkeit (F-M809), in `sources`. **8 Prüfungen**. `CanConvertFramerate` steht im Vertrag, `InFps`/`OutFps` im Abrufauftrag, und OpenSubtitles.com erklärt die Fähigkeit. Der Client schickt `in_fps` und `out_fps` und lässt beide weg, wenn eine Rate fehlt. Die Vorprüfung entscheidet über die Fähigkeit und nicht über den Quellennamen, schreibt `FPS convert` ins Protokoll, und BEIDE Kandidaten-Abrufe geben die Raten mit; die Engine reicht sie an den Client durch.
+
+**T454:** Die Balken je Quelle tragen den Tarif, den die Quelle selbst nennt (F-M811), in `sources`. **10 Prüfungen**. Der Kontingent-Vertrag trägt `Plan`, die Quelle nennt ihren Anzeigenamen selbst (`ISourceStatus.Name`), subdl.com füllt den Tarif aus `plan.name`, opensubtitles.com aus `level`, der Endpunkt fragt `quelle.QuotaAsync(richtung, ct)` und setzt `name = quelle.Name`, jede Zeile nennt ihren Zähler (`downloads`/`requests`), im Endpunkt steht keine Verzweigung über einen Quellenschlüssel, und die Oberfläche zeichnet je Quelle eine Überschrift „… — plan: …" samt Balken nach `direction`.
+
+**T455:** Zwei Grenzen, zwei Stellen: Takt am API-Aufruf, Kontingent an Abruf und Abgabe (F-M812), in `sources`. **12 Prüfungen**. `ScribeApiClient.NewHttpClient` hängt `PacingHandler` in jede Kette (vorher ein nackter `HttpClient`, weshalb tvsubtitles, moviesubtitles und opensubtitles.com ohne Takt liefen), der Takt ist die dokumentierte halbe Sekunde aus `MinCallPauseSec` und wird nach jeder Antwort gezogen, `ExternalApiPacer` kennt weder Kontingent noch Abruf noch Abgabe, das Tageskontingent bremst über `WaitOutDailyLimitAsync` den Abruf, der Lauf drosselt nicht selbst, und die Engines bekommen ihre Kette aus dieser einen Stelle.
+
+**T456:** Beide Grenzen gelten je Quelle für alle ihre Endpunkte (F-M813), in `sources`. **10 Prüfungen**. `WaitOutDailyLimitAsync` nimmt in Abruf und Abgabe den Schlüssel der Quelle entgegen und fragt genau diese (`QuotaAsync(quelle, …)`), der Abruf reicht die Herkunft des Kandidaten (`Provenance.Name(cand.Provider)`), Suche und Abgabe die Hauptsuchquelle mit, im Code der Pipelines steht keine schlüssellose Kontingentfrage mehr (Kommentarzeilen ausgenommen), und das Protokoll nennt die Zahlen der gefragten Quelle statt `_api.Quota`.
+
+**T457:** Debug-Kanal der vierten Quelle (F-M814), in `sources`. **11 Prüfungen**. Der Client führt `DebugTrace` und schreibt Anmeldung, den einen Weg aller übrigen Anfragen und den Dateiabruf (mit Bytes) durch `SiteTrace`; `SourceEngineContext` trägt den Kanal, die Engine hängt ihn an ihren Client, beide Abläufe reichen `OnApiTrace` hinein; und `SiteTrace.Short` schneidet die Abfrage vor dem Auswerten und lässt Dateiadressen stehen, damit weder Schlüssel noch Suchwort in eine Protokolldatei geraten.
+
+**T458:** Die Abgabe-Antwort der vierten Quelle wird gelesen, nicht nur gezählt (F-M815), in `sources`. **5 Prüfungen**. `OsEngine.Translate` führt `uploads_not_enabled` als Absage mit dem Satz der Quelle (`Rejected`, nicht `Failed`), jeder andere 401/403 bleibt ein Fehlschlag, 409 „already in database" bleibt ein Ja, und 406/429 bleiben „beschäftigt".
+
+**T459:** Die Abgabe-Erlaubnis wird erfragt und in der Ampel genannt (F-M816), in `sources`. **9 Prüfungen**. Die Sonde schickt einen leeren Auftrag (kein `subcontent`, kein `moviehash` — sie kann nichts speichern), liest `uploads_not_enabled` als „nicht erlaubt" und jede Feld-Absage als „erlaubt"; `OsStatus` hängt den Satz an die Ampel, merkt ihn eine Stunde, fragt nur bei eingeschalteter Abgabe-Richtung dieser Quelle, braucht keine Anmeldung (die Erlaubnis hängt am Schlüssel, nicht am Konto), und der Status-Client hängt am selben Trace-Kanal wie die Engine. Der Satz lautet genau „API key not allowed for upload" und steht als Zusatz an der Ampel („reachable · API key not allowed for upload"); die Ampel wiederholt die Zahlen des Balkens nicht, und der Balken trägt keine Notiz.
+
+**T460:** Das Recovery-Feuer hängt am Reset der gefragten Quelle (F-M817), in `sources`. **6 Prüfungen**. `WaitOutDailyLimitAsync` nimmt zuerst `kontingent.ResetAtUtc` (opensubtitles.com nennt `reset_time_utc`), dann die SubDL-Kopfzeile, dann den Notanker; das Feuer wird mit genau diesem Reset gestellt, der Jitter bleibt beim Koordinator, und das Protokoll nennt Quelle und Reset.
+
+**T461:** Der Schlüssel allein trägt die Erreichbarkeit, das Konto die Zahlen (F-M818), in `sources`. **5 Prüfungen**. Die Erreichbarkeit wird über `/infos/formats` gefragt (nicht über das Konto, das ohne Merkzeichen 401 antwortet); ohne Konto meldet die Ampel „reachable · no account", es gibt keine Kontingent-Zeile sondern die Auskunft „no account: nothing to count", und „Konto" heißt Benutzer **und** Kennwort.
+
+**T462:** Geheimfelder löschen (F-M819), in `sources`. **4 Prüfungen** plus die umgestellte Prüfung aus F-M683. `null` heißt „ich sage nichts dazu" (Wert bleibt), der ausdrücklich leere Text löscht den Eintrag und steht in `written`, die alte Regel (leer = unverändert) ist fort.
+
+
+**T463:** Zwei Ampel-Zeilen für die vierte Quelle (F-M820), in `sources`. **6 Prüfungen**. Eigene Schlüssel `os` und `osLogin`, Etiketten „OpenSubtitles.com API" und „OpenSubtitles.com Login". Die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto. Ohne Zugangsdaten ist die Login-Zeile **grün** und sagt „No key, 5 free downloads daily"; mit Konto sagt sie „OK". Die Seite zeichnet die zweite Zeile und liest den Schlüssel `OsLogin`.
+
+**T464:** Der 406 geht ins Recovery-Feuer (F-M821), in `sources`. **5 Prüfungen**. `reset_time_utc` an der Wurzel ist eine Zeichenkette (vorher als Objekt erwartet und verworfen); die Klartext-Form („renewed in … (… UTC)") wird gelesen; `WaitOutDailyLimitAsync` nimmt die Frist der Antwort zuerst; beide Abrufstellen (Haupt- und Nebenquelle) delegieren über `DelegateSourceRateLimitAsync`; das Protokoll sagt es.
+
+**T465:** Der spätere Termin gewinnt (F-M822), in `sources`. **5 Prüfungen**, drei davon rechnen mit `LaterFire`: subdl 01:00 gegen os 00:30 bleibt 01:00; os 00:30 zuerst und subdl 01:00 danach verschiebt auf 01:00; ohne gestellten Termin gilt der neue. Dazu: der Koordinator nimmt `LaterFire(existing, fireAt)` und nennt es im Protokoll, und die alte „first-wins"-Regel ist fort.
+
+**T466:** Die zwei Hilfetexte der vierten Quelle (F-M823), in `sources`. **2 Prüfungen**: der Schlüssel-Hilfetext lautet `Key from your opensubtitles.com account page.`, der Kontoname-Hilfetext `Login of the opensubtitles.com account.` — ohne „Free", ohne „raises the daily downloads".
+
+**T467:** Die vierte Quelle schreibt ihre Upload-Marke (F-M824), in `sources`. **5 Prüfungen**: `MarkEmbed` nimmt `osUploadId`/`osUploadedAt` und schreibt sie an die Spur; der Seitenwagen-Weg schreibt sie an die Seitenwagen-Position; `MarkColumns` liefert vier Schalter aus dem Sitz der Quelle; beide Schreiber des Laufs reichen sie durch; „hat irgendeine Quelle das Paar" zählt die vierte mit.
+
+**T468:** TMDb-Rückfall im Serienweg (F-M825), in `sources`. **3 Prüfungen**: ohne IMDb-Kennung fragt der Serienweg `tmdb_id` der Serie (vor dem Namen); der zweite Schritt (Eltern-Kennung) läuft auch aus dem TMDb-Weg; ein Eintrag mit anderer Staffel/Folge fällt heraus.
+
+**T469:** Der Datei-Hash im Serienweg (F-M826), in `sources`. **2 Prüfungen**: der Serienweg fragt `moviehash`; und die Leiter steht in der Reihenfolge Hash → IMDb → TMDb → Name.
+
+**T470:** Die Abruf-Marke der vierten Quelle (F-M827), in `sources`. **5 Prüfungen** mit echten Aufrufen von `SourceStore.SourceNameOf`: `os` bleibt `os`; `opensubtitles` gehört zur vierten Quelle; die drei Altquellen bleiben, was sie sind; die alten Textformen (`tvsubtitles.net`, `moviesubtitles.org`) werden weiter erkannt; der Abruf schreibt die Kennung in das eigene Feld der Quelle.
+
+**T471:** Die Login-Ampel cacht nicht (F-M828), in `sources`. **4 Prüfungen**: die vierte Quelle ruft `AccountAsync(ct, freshSignIn: true)`; der Weg ohne Cache ist `SignInAsync(force: …)` selbst; subdl.com fragt ohnehin bei jeder Prüfung an; keine Stelle der Ampel nimmt die gemerkte Sitzung.
+
+**T472:** Wer nicht antwortet, ist kein Urteil (F-M829), in `endpoints`. **4 Prüfungen**: die Quellenlage des Stempels steht als späte Spalte `LastSearchSources` an `file` — im Modell, in der DDL und im additiven Nachzug für Altdateien. `IsDue` vergleicht sie mit der Lage von heute und macht das Item bei Abweichung fällig; `MarkSearched` schreibt sie. Eine Quelle ohne Antwort fällt über `MerkeQuelleTot` für den Rest des Laufs aus der Kette — im Suchweg wie im Kontingent-Fall des Abholwegs, der dafür den Quellenschlüssel übergibt. Gestempelt wird, für Takt wie Leer-Merker, nur bei Antwort von jeder geplanten Quelle; eine übersprungene Quelle zählt als Nicht-Antwort.
+
+**T473:** Die Fenster der Sonderlocke subsource.net (F-M830, F-M835), in `sources`. **4 Prüfungen** mit echten Aufrufen von `SubsourceBackoff`: Minutenfenster +0,1–0,25 s; Stundenfenster +30–90 s; Tagesfenster +30–300 min; ein unbekanntes Fenster gilt als Tagesfenster; das Fenster kommt aus `x-ratelimit-window` (fehlt es, gilt der Tag); die Sonderlocke steht in ihrer eigenen Datei bei der fünften Quelle.
+
+**T474:** Die zwei Packs-Schalter der fünften Quelle (F-M831), in `sources`. **5 Prüfungen** an der eigenen Datei und an einer Suche gegen die Seite im Kleinen: `Packs` ist ein Badge mit Vorgabe an, `Prefer season pack` steht als Zeile darunter und ist nur sichtbar, wenn `Packs` an ist; die Vorliebe gilt nur, wenn BEIDE Schalter an sind; mit Vorliebe liefert die Suche den Behälter (`p:…`) UND die Einzelfolge (`s:…`); ohne Vorliebe bleibt der Behälter draußen und nur die Einzelfolge kommt an — bei derselben Seitensuche, denn abgeschaltet wird am Angebot, nicht am Netz.
+
+**T475:** Wie ein gespeicherter Fund zählt (F-M832), in `seasonpack`. **3 Prüfungen**: ein Behälter ist einer, wenn die Engine es sagt (`FullSeason`) ODER die Quelle zwei Mitglieder nennt — der gemessene subsource-Behälter meldet `files: null` und ist trotzdem einer; die Signifikanz wird VOR dem Behälter-Zweig geprüft, damit jeder gespeicherte Fund in genau einem Topf landet; und der Pack-Zähler bekommt die Signifikanz nicht mehr durchgereicht.
+
+**T486:** Der Verbindungsblock bekommt Luft (F-M843), in `gui-structure`. **4 Prüfungen**: Ampel-Zeilen mit 0,35em und Haarlinie je Quelle, Balken 12 px auf hellerer Bahn, Zahl ohne Transparenz in `tabular-nums`.
+
+**T476:** Sitz und Hilfetext der fünften Quelle (F-M833), in `sources`. **2 Prüfungen**: die Sitzreihe führt subsource an dritter Stelle (hinter SubDL und tvsubtitles, vor moviesubtitles und opensubtitles); der Hilfetext des Schlüsselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite und dem Link auf die Seite selbst.
+
+**T477:** Die Beschriftungen der fünften Quelle (F-M834), in `sources`. **3 Prüfungen**: der Reiter der vierten Quelle ist ausgeschrieben (`opensubtitles`), der Reiter der fünften bleibt kurz (`subsource`, ohne `.net`), und die Karte der fünften trägt den vollen Namen `subsource.net`.
+
+**T478:** Die neu gefasste Sonderlocke der fünften Quelle (F-M835), in `sources`. **4 Prüfungen**: nur das Minutenfenster wird ausgesessen, Stunde und Tag nicht; die Quelle führt ein lesbares Kontingent (`CanQuota`); der Client liest beide großen Töpfe (`x-ratelimit-remaining-hour/-day`) in einem eigenen Aufruf.
+
+**T479:** Die Standardreihenfolge der Quellen (F-M836), in `sources`. **1 Prüfung**: die Sitzreihe lautet `subsource, subdl, tvsubtitles, moviesubtitles, os`.
+
+**T480:** Katalog und Anleitung nennen die fünfte Quelle (F-M837), in `sources`. **2 Prüfungen**: `manifest.json` nennt `subsource.net`, und die `README.md` führt den Schlüssel als eigenen Schritt mit dem Hilfetext der Karte.
+
+**T481:** Die Abruf-Marke der fünften Quelle (F-M838), in `sources`. **3 Prüfungen** (die Marke selbst wurde am 30.11.2026 in `sub-scribe.sqlite` gemessen — vier `reference`-Zeilen für `subsource`, erneuert um 17:08:56 UTC): beide Zweige schreiben die Marke, `MarkSidecar`/`MarkEmbed` nehmen `ssDownloadId` an, und der Ablauf reicht die Kennung an allen vier Marken-Stellen durch.
+
+**T482:** Die Kontingent-Balken (F-M839), in `sources`. **7 Prüfungen**: Rest und Grenze kommen aus demselben Topf (Abruf = Tag, Suche = Stunde), die Grenzen der großen Töpfe werden gelesen, nur eine Quelle ohne Kontingent verliert ihre Zeile, der Vertrag trägt `KeepsQuota`, und die Seite zeichnet ohne Grenze den Grund als Text; die Zeilen der fünften Quelle heißen nach dem Fenster.
+
+**T483:** Keine erfundene Frist bei der fünften Quelle (F-M840), in `sources`. **2 Prüfungen**: die Auskunft behauptet keine Frist für Tag oder Stunde, und das Stunden-Feuer rechnet eine volle Stunde plus 2 bis 5 Minuten.
+
+**T484:** Die Ampel-Zeilen stehen in Sitzreihenfolge (F-M841), in `sources`. **1 Prüfung**: `SubsourceStatus` steht vor `SubdlLoginStatus` vor `TvstStatus` vor `OsStatus`.
+
+**T485:** Die Drosseln erreichen auch die fünfte Quelle und opensubtitles.com (F-M842), in `sources`. **4 Prüfungen**: die Client-Fabrik hängt die API-Pause an jede Kette, beide Engines rufen über den Kontext-Client ab, der Übertragungs-Takt steht in Abruf und Abgabe, und der Slot im Abruf sitzt im quellenneutralen Weg. Gemessen: 86 → 594 ms (subsource.net), 43 → 546 ms (opensubtitles.com) bei `MinCallPauseSec` 0,5.
+
+**T487:** Erschöpftes Kontingent ist ein Skip und subsource-Packs liegen in der Ablage (F-M844, F-M845), in `sources`. **7 Prüfungen**: Zählung im vorhandenen Skip-Topf ohne eigenen Zähler, eigene Zeile, kein Urteil und kein Reject im Skip-Zweig, Vertrag und Ergebnis kennen `QuotaSpent`/`Skipped`, die fünfte Quelle liest und schreibt die Ablage, abgelegt wird nur ein ZIP, und die Antwort nennt `ServedFromCache`.
+
+**T488:** Balken wirklich groß und keine Regel doppelt (F-M846), in `gui-structure`. **5 Prüfungen**: 14 px auf hellerer Bahn mit runder Kante, Zahl in tabular-nums ohne Transparenz, kein Selektor zweimal im Blatt, die Reset-Zeile ist eine Klasse, und die Zeile trägt ihre Luft.
+
+**T489:** Keine Suche ohne Abrufkontingent (F-M847), in `sources`. **4 Prüfungen**: die Kontingent-Frage steht vor der Suche der Zusatzquelle, gefragt wird das Abruf-Kontingent einmal je Lauf, eine erschöpfte Quelle fällt mit eigener Zeile aus der Kette, und es gibt keine quellenspezifische Ausnahme (die Sonderlocke liegt in der Auskunft der Quelle). und der Skip-Zweig greift für JEDEN Weg ohne Abruf (`NoRequest`, F-M848).
+
+**T490:** Die Ablage hängt an der Pack-Fähigkeit (F-M849), in `sources`. **5 Prüfungen**: jede Engine mit `CanOfferSeasonPacks = true` benutzt die gemeinsame Ablage (eigene oder über `OwnsArchiveFetch`), die Zahl der pack-fähigen Quellen ist gezählt, keine davon steht ohne Ablage da, und die Ablage meldet Treffer wie Ablage im normalen Log.
+
+**T491:** Die Reiterlaute und der Schnitt zwischen Essential und Status (F-M850), in `gui-structure`. **5 Prüfungen**: die Folge `Essential, Status, Download, Upload, Expert`; Essential trägt die Einstellungen bis einschließlich `Media files` und kein `Connections`; Status trägt `Connections`, `Workers` und `Statistics`; Essential ist rot und Status nicht; die Seite öffnet auf Essential.
+
+**T492:** Drei Hauptüberschriften im Status-Reiter, keine Trenner, einzeilige Ampeln (F-M851), in `gui-structure`. **5 Prüfungen**: `Quota` über den Balken und `Connections` über den Ampeln, `Library directories` als eigene Überschrift außerhalb des Ampelblocks, die Haarlinien sind weg, die Zeile bricht nicht um (Auslassungspunkte), und die Beschriftung behält Adresse und „ API" (sie schrumpft nicht).
+
+**T493:** Kein Speichern auf dem Status-Reiter, Auffrischknopf ganz unten (F-M852), in `gui-structure`. **2 Prüfungen**: die Speichern-Zeile verschwindet bei `status` und kommt sonst zurück; der Auffrischknopf steht unter der Statistik.
+
+**T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
+
+**T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.
+
+**T496:** Zeilenabstand der Ampeln, Reiteraufteilung und Luft vor Hauptüberschriften (F-M854, F-M855), in `gui-structure`. **3 Prüfungen**: Ampel-, Verzeichnis- und Worker-Zeilen teilen einen Takt (kein eigener Rand, `row-gap: 4px`), `Essential` steht über die volle Breite und die vier übrigen teilen die Zeile darunter, und jede Hauptüberschrift bekommt mehr Luft nach oben (die erste bleibt nah).
+
+**T497:** Tausch der beiden Blöcke, gemeinsame Reiterkanten und zentrierte Essential-Beschriftung (F-M856), in `gui-structure`. **2 Prüfungen**: `Endpoint configuration` steht mit Karten vor `Endpoint order`, und die Reiterleiste ist ein Raster mit vier Spalten, in dem Essential alle vier spannt und zentriert ist.
+
+**T498:** Fettschrift auf fünf Regeln reduziert (F-M857), in `gui-structure`. **3 Prüfungen**: genau fünf Regeln mit `font-weight` (Ergebnis, Summe, Kartenname, Pflicht, Prioritäts-Zähler), Beschriftungen/Ergebnisfarben/Fließtext ohne Fett, und kein Deklarationsblock ohne Selektor im eingebetteten CSS.
+
+**T499:** Laufknöpfe als Kopfzeile, Balken-Rahmen je Quelle und kleine TMDb-Schreibweise (F-M858, F-M859), in `gui-structure`. **4 Prüfungen**: die drei Knöpfe stehen in einer Kopfzeile außerhalb der Reiter, keiner liegt mehr in einem Reiter, die TMDb-Überschrift schreibt `configuration` klein, und jeder Quellenblock der Balken trägt einen Rahmen.
+
+**T500:** Der Setup-Block und die entlastete Quellkarte (F-M860), in `gui-structure`. **3 Prüfungen**: eine `Setup (required)`-Überschrift mit genau einer Pflichtmarke und den drei `h4`-Feldern, eine gemeinsame Erklärzeile statt zweier, und keine Karte trägt mehr ein Namenselement (Name und Schlüssel hängen am `title`).
+
+**T501:** Die Reihenfolge liest die gespeicherte Liste (F-M861), in `gui-structure`. **4 Prüfungen**: das Konfigurationsobjekt trägt die geladene Konfiguration, die Liste wird nicht vor der Konfiguration gezeichnet (Warteschlange + Freigabe an beiden Wegen), die Vorbelegung wird erst nach Feld und Konfiguration gelesen, und ein Pfeilklick markiert die Folge als die des Betreibers.
+
+**T502:** Wert-sichtbares Einstellungs-Protokoll (F-M862), in `sources`. **3 Prüfungen**: die Liste der wertsichtbaren Einstellungen existiert, `SourceOrderList` steht darin und wird mit Wert angezeigt, und die Anzeige bekommt den Eigenschaftsnamen.
+
+**T503:** Die Laufknöpfe als Drei-Spalten-Raster an den Reiterkanten (F-M863), in `gui-structure`. **3 Prüfungen**: Raster mit drei gleichen Spalten und 6 px Abstand, jeder Knopf füllt seine Spalte, und die Kopfzeile steht mit denselben Außenkanten über der Reiterleiste.
+
+**T504:** Die Knopfreihe schließt mit den Reitern ab (F-M864), in `gui-structure`. **2 Prüfungen**: die Kopfzeilenknöpfe setzen `margin: 0`, und das Raster gibt jedem Knopf die volle Spaltenbreite (kein Rand außerhalb der Spalte).
+
+**T505:** Der Zeitstempel steht unter dem Auffrischknopf (F-M865), in `gui-structure`. **1 Prüfung**, zusammen mit der bestehenden Prüfung auf genau ein Element: der Stempel liegt hinter dem Knopf.
+
+**T506:** Null Treffer sind eine Antwort, keine Störung (F-M866), in `sources`. **13 Prüfungen**: jede der fünf Engines meldet den Status ihres Weges und keine bleibt ohne Auskunft, `no answer` steht nur für Status 0, die Hauptsuche schreibt Status und Trefferzahl in die Verdichtungszeile, und alle drei Suchwege setzen den Status am Suchbeginn zurück.
+
+**T507:** Die Kontingent-Balken stehen in der Anzeigereihenfolge (F-M867), in `endpoints`. **3 Prüfungen**: mit gespeicherter Liste und ohne stehen `subsource`, `subdl`, `os` voran, und der Kontingent-Endpunkt ordnet seine Zeilen nach dieser Reihenfolge statt nach der Selbstauskunft.
+
+**T508:** Die Zeile von Auto-Sync gehört dem Aufruf, und ein Stopp ist kein „deferred" (F-M340, F-M870), in `gui-structure`. **7 Prüfungen**: die Zeile wird im Aufruf der Messung geöffnet und wieder geschlossen (auch bei Abbruch), der Laufrand öffnet sie nicht mehr, das Urteil der Runde steht weiter im Abschluss, der Stopp schlägt ein erschöpftes Kontingent, und erkannt wird er am Marker.
+
+**T509:** Drei Fälle, drei Reaktionen (F-M871), in `sources`. **6 Prüfungen**: ein Server-Fehler kostet einen von drei Streichen und erst der dritte nimmt die Quelle aus dem Lauf, stumme Quellen fallen weiterhin sofort, mst merkt seine letzte Antwort, und die Statuszeile trägt sie neben der Erreichbarkeit.

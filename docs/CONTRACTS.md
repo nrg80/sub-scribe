@@ -16,6 +16,12 @@ The job contract covers search, fetch, send and report. The account-ledger contr
 | --- | --- | --- |
 | Search | Which subtitles do you have for this title? | Candidates with an opaque handle, language, release name, pack membership |
 | Fetch | Give me this subtitle. | Bytes, file name, foreign identifier, content hash |
+
+The fetch is addressed by the handle the search returned and by nothing else: an address, a page url or an
+id rebuilt from a neighbour field is not a handle, and a site may answer such a fetch with a perfectly
+valid file of a different record (F-M808). A source that can convert the frame rate says so as a capability,
+and the two rates then ride along in the fetch job as optional fields; a source without that capability
+never reads them (F-M809).
 | Send | Take this subtitle (single or as a pack). | accepted · rejected · busy · failed |
 | Report | This entry is broken. | accepted · rejected · busy · failed |
 

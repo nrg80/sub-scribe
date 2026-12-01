@@ -839,20 +839,27 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         ScheduleRecoveryFireInternal(upload, fireAtUtc, overload, alreadyJittered: false, why: "overload");
     }
 
+    /// <summary>
+    /// F-M822: der spätere von zwei Terminen. Die Anforderung des Betreibers (30.11.2026): ein Feuer je
+    /// Richtung, und es gilt die späteste aller Anforderungen — hat subdl.com seine Frist um 01:00 und
+    /// opensubtitles.com um 00:30, dann feuert der Lauf um 01:00, nicht um 00:30.
+    /// </summary>
+    /// <param name="existing">Der schon gestellte Termin, oder null.</param>
+    /// <param name="candidate">Der neue Termin.</param>
+    /// <returns>Der spätere der beiden; der neue, wenn keiner gestellt war.</returns>
+    public static DateTime LaterFire(DateTime? existing, DateTime candidate)
+        => existing is { } e && e >= candidate ? e : candidate;
+
     private void ScheduleRecoveryFireInternal(bool upload, DateTime fireAtUtc, bool overload, bool alreadyJittered, string why)
     {
-        // F-M65 (user decision 09.09.2026): one recovery fire per direction, not one
-        // per run — if a direction already has a pending recovery fire, keep the
-        // existing one (first-wins) and skip the duplicate.
+        // F-M822 (Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr.
+        // Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen
+        // genommen werden"): es gibt EIN Feuer je Richtung, und es gilt die SPÄTESTE aller Anforderungen.
+        // Bis hierher galt „first-wins": wer zuerst fragte, besaß den Termin — lag seine Frist früher als
+        // die einer anderen Quelle, startete der Lauf, während die andere noch gesperrt war, und der
+        // Lauf lief in dieselbe Wand. Die Entscheidung steht in <see cref="LaterFire"/> und wird unten
+        // nach der Jitter-Zugabe gefällt.
         var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (existing.HasValue)
-        {
-            LogUtil.Normal(_logger, 
-                "[Sub Scribe] Recovery fire already scheduled ({Direction}): {Existing:yyyy-MM-dd HH:mm} local — skipping duplicate (F-M65).",
-                upload ? "upload" : "download",
-                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local));
-            return;
-        }
 
         var fireAt = fireAtUtc;
         // NOTE: the overload path (service_busy) and the respacing path
@@ -875,6 +882,32 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // Collective-restart herd (rationale).
             fireAt = fireAt.AddMinutes(30 + (int)(GetCryptoUInt32() % 271)); // +30..300 min
         }
+
+        // F-M822: der spätere Termin gewinnt. Der Jitter verschiebt nur nach hinten, also liegt ein
+        // späterer Termin nie vor der Frist einer früheren Anforderung — das Maximum ist die sichere Wahl.
+        DateTime gewaehlt = LaterFire(existing, fireAt);
+        if (existing.HasValue && gewaehlt == existing.Value)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}): {Existing:yyyy-MM-dd HH:mm} local is later than {New:yyyy-MM-dd HH:mm} local — keeping the later one (F-M822).",
+                upload ? "upload" : "download",
+                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
+            return;
+        }
+
+        if (existing.HasValue)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}) moved later: {Previous:yyyy-MM-dd HH:mm} local -> {Chosen:yyyy-MM-dd HH:mm} local — the later requirement wins (F-M822).",
+                upload ? "upload" : "download",
+                TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
+                TimeZoneInfo.ConvertTimeFromUtc(gewaehlt, TimeZoneInfo.Local));
+        }
+
+        fireAt = gewaehlt;
 
         if (upload)
         {
@@ -1242,7 +1275,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // re-arms it ("the last order wins"). Upload switched off means nothing is armed at all: the
         // postprocessing resolves rejected uploads, work that only exists while the direction is on
         // (F-M291).
-        if (config.IsUploadEnabled(SubtitleProvider.Subdl) && _postprocessArmUtc != DateTime.MinValue)
+        if (Sources.SourceRegistry.MainSearchUploadOn(config) && _postprocessArmUtc != DateTime.MinValue)
         {
             if (nowUtc >= _postprocessArmUtc)
             {
@@ -1323,7 +1356,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 nowUtc,
                 GetUploadPostprocessDue(),
                 Pipeline.UploadPipeline.IsPostprocessingRunning,
-                config.IsUploadEnabled(SubtitleProvider.Subdl),
+                Sources.SourceRegistry.MainSearchUploadOn(config),
                 config.UploadPostprocessDelayMinutes);
             if (postprocessHold is not null)
             {
@@ -1361,8 +1394,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // QueueScheduledTask then drops the fire silently. Test this BEFORE the
             // marker is consumed so the slot stays claimable for the next tick.
             // Checked for both directions, since either may be missing.
-            if ((config.IsDownloadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (config.IsUploadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeUploadTask>()))
+            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
+                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // marker NOT set → fires on a later tick
             }
@@ -1383,8 +1416,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // the cycle via the dispatcher (seed → down → up). The per-direction
             // task queueing stays as the delivery mechanism — both tasks forward
             // to TriggerCycle, which is idempotent (one cycle at a time).
-            bool downloadJoins = config.IsDownloadEnabled(SubtitleProvider.Subdl);
-            bool uploadJoins = config.IsUploadEnabled(SubtitleProvider.Subdl);
+            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
             if (downloadJoins)
             {
@@ -1422,8 +1455,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // F-M212: catch-up queueing needs the same registration guard as the
             // regular fire — an early-startup miss would otherwise set _catchUpFired
             // and drop the cycle for the whole day.
-            if ((config.IsDownloadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeDownloadTask>())
-                || (config.IsUploadEnabled(SubtitleProvider.Subdl) && !IsTaskRegistered<ScribeUploadTask>()))
+            if ((Sources.SourceRegistry.MainSearchDownloadOn(config) && !IsTaskRegistered<ScribeDownloadTask>())
+                || (Sources.SourceRegistry.MainSearchUploadOn(config) && !IsTaskRegistered<ScribeUploadTask>()))
             {
                 return; // retry on a later tick
             }
@@ -1433,8 +1466,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             LogUtil.Normal(_logger, 
                 "[Sub Scribe] Refetch catch-up: missed anchor window — queueing one cycle (F-M156).");
 
-            bool downloadJoins = config.IsDownloadEnabled(SubtitleProvider.Subdl);
-            bool uploadJoins = config.IsUploadEnabled(SubtitleProvider.Subdl);
+            bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
+            bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
             if (downloadJoins)
             {

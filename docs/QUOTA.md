@@ -1,10 +1,14 @@
 # The daily allowance
 
-One of the three sources counts what a day may spend, and every run has to live inside that count. This paper says which source keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the questions the plugin cannot answer at all.
+Two of the five sources count what a day may spend, and every run has to live inside that count —
+subdl.com with its tariff tiers and opensubtitles.com with twenty downloads a day on a signed-in account.
+subsource.net is not one of them: its API has no account route, so there is no allowance to read and none
+to report ([SUBSOURCE.md](SUBSOURCE.md)). This paper says which source keeps such an allowance and how the
+plugin learns what it spent. It then follows each direction through a spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the questions the plugin cannot answer at all.
 
 ## Who keeps an allowance
 
-SubDL is the only source that keeps one. Its capabilities promise a quota, and the registry asks the quota task of the source that promises it, not of a name. tvsubtitles.net and moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no quota. A run that asks across all three therefore receives one set of numbers and two refusals, and the refusals are not an error.
+Two sources keep one, and the registry asks the quota task of whichever source promises it, not of a name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance — twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a VIP plan, reset at midnight UTC — and the number it reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read `4 of 20 downloads left`. tvsubtitles.net and moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no quota. A run that asks across all four therefore receives two sets of numbers and two refusals, and the refusals are not an er
 
 ## Two numbers, one account
 
@@ -51,3 +55,79 @@ Each direction has its own switch, and both stand on until somebody turns them o
 It does not know the remaining amount before it spends, because it asks only after a refusal, and it cannot tell a spent allowance from one it failed to read. It does not know the plan's numbers at all: neither limit is a constant in the plugin, both arrive in the answer, and a limit that does not arrive is unknown rather than free. It does not know the hourly upload ceiling until the site says so. It does not know what a run will cost either, since one unit is paid per archive and not per subtitle, and an archive already on disk pays nothing. And the numbers are the account's, not the run's: anything else using the same account spends out of the same allowance, and the plugin cannot see who took what.
 
 [SPECIFICATION.md](SPECIFICATION.md), F-M20, F-M49, F-M58, F-M62, F-M65, F-M70, F-M72, F-M116, F-M152, F-M182, F-M206, F-M238, F-M351, F-M369, F-M370, F-M386, F-M625, F-M713, F-M714, F-M733. Guarded by `sources` (F-M733) and `stopfire` (F-M351).
+
+## What the settings page shows (F-M811)
+
+The bars in the Status tab are drawn per source, and each block carries the tariff that source
+reports about itself: subdl.com answers `plan.name` on `GET /api/v2/me` (`Free`, `Max`, …),
+opensubtitles.com answers `level` on `GET /infos/user` (`Sub leecher`, `VIP` with its own 1,000-a-day
+allowance). A source that names no tariff gets no tariff line — nothing is filled in on its behalf.
+
+Which bars appear is decided by the source, not by the page: the endpoint builds the registry and asks
+every source for its allowance in both directions, so subdl.com contributes two bars (requests and
+downloads) and opensubtitles.com one (downloads only — its search is not counted). A source with no
+allowance is left out instead of being drawn as a zero.
+
+What the fourth source counts, *measured* on 30.11.2026 (`GET /infos/user`, signed in): `downloads_count`,
+`remaining_downloads`, `allowed_downloads` (`0 / 20 / 20`), plus `allowed_translations`, `level` and `vip`.
+There is **no request counter** in the answer. Search is therefore free of quota — by identifier, by file
+hash or by name — and costs only the pacer's half second. The key alone fetches five subtitles in twenty-four
+hours; the account login raises it to twenty a day. Nothing in the quota endpoint or the page
+compares a source key, so a fifth source with `CanQuota` shows up here without a change in either place.
+
+## Two limits, two places (F-M812)
+
+Operator order 29.11.2026: „Das api rate limit auf die api calls, das andere limit auf upload/download" —
+and: the sources that already worked this way are the yardstick („wie die anderen auch").
+
+- **The rate limit hangs on the API call.** `ExternalApiPacer` draws a pause after *every* external answer
+  (`MinCallPauseSec`, default 0,5 s); `PacingHandler` sits inside the HTTP chain, so the pause is paid per
+  attempt, retries included. Measured before: four calls in one to two seconds — at the documented ceiling of
+  forty calls per ten seconds. Measured after: three calls in 3,558 ms, and 29 ms for the same answer served
+  from the five-minute cache.
+- **The allowance hangs on the fetch and the send.** The daily counter stops downloads
+  (`WaitOutDailyLimitAsync`, `SourceQuotaState.Spent`); it never stops the asking. A source short of downloads
+  can still be searched, and a run never spends the search rate as if it were the download allowance.
+
+The one place that was wrong: `ScribeApiClient.NewHttpClient` built a bare `HttpClient`, so the chains for
+tvsubtitles, moviesubtitles and opensubtitles.com ran **without** the pacer while the SubDL/TMDb chain had it —
+the comment on `PacingHandler` claimed "every HTTP chain of the plugin" and was true for exactly one. The
+operator's own rule of 16.11.2026 asked for exactly this and only TMDb/SubDL got it: "und nur wenn eine externe
+api tmdb,subdl gefragt wird oder tvst/mst das api rate limit (einstellbar 0.5 sec) einziehen".
+
+The handler now sits in `NewHttpClient`, and every source built there inherits it. **Nothing else changed:** the
+inner handler stays the one a bare `HttpClient` used (`HttpClientHandler`), so cookies, redirects, compression
+and timeouts behave as before — the pause is the only addition. The three older sources read and set their
+cookies through headers themselves anyway (F-M678) and never depended on the client holding a jar.
+
+## Both limits are global — per source, across all its endpoints (F-M813)
+
+Operator order 29.11.2026: „Api und download/upload rate limit gelten global für alle endpoints". Two
+consequences, and one of them was not implemented:
+
+- **The pace** sits once in the HTTP chain (F-M812) and therefore counts for every endpoint of a source —
+  search, file fetch, send, account read. There is no per-endpoint pause to configure, and none should be
+  added: an endpoint that skipped it would be an exception nobody would notice.
+- **The allowance** belongs to the source, not to an endpoint. A download spends the same twenty a day
+  whether it came from a film search, an episode search or a pack; the search counter is the same one for
+  every search endpoint. So the reaction to a `429` has to ask *the source that answered*.
+
+That last sentence was wrong in the code: `WaitOutDailyLimitAsync` called
+`_sources.QuotaAsync(forDownload: …, ct)` **without a key**, which answers with the first source in registry
+order that keeps an allowance — subdl.com, no matter who sent the `429`. An opensubtitles.com `429` (twenty
+downloads a day) was therefore checked against SubDL's counters, read "available", and was recorded as a
+short-term trip instead of a spent day: the run kept going and kept burning requests. Both directions now
+pass the source key (the candidate's provenance on a fetch, the run's main search key on a search or a send),
+and the log line prints the numbers of the source that was asked instead of `_api.Quota`, which only ever
+reads subdl.com.
+
+## The recovery fire hangs on the reset of the source that said 429 (F-M817)
+
+Operator order 29.11.2026: „Ferner müsste das recovery fire für ost.com auch eingeführt werden". The fire was
+armed from `_api.RateLimitResetUtc` — subdl.com's header — and from the fallback "next UTC midnight". The
+fourth source sends no such header but names its own reset in its answer (`reset_time_utc` = `23:59:59Z`,
+measured), so its fire landed on the fallback instead of on the time it had just told us.
+
+Order now: `kontingent.ResetAtUtc` (the source that sent the 429) → the subdl.com header → UTC midnight as the
+last anchor. The fire is armed with exactly that time; the 30–300 minute jitter stays with the coordinator
+(F-M152), so the anti-herd property is unchanged.

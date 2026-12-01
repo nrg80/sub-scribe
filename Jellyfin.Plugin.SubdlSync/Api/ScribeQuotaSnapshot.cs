@@ -53,6 +53,13 @@ public sealed class ScribeQuotaSnapshot
     public DateTime? ResetAtUtc { get; set; }
 
     /// <summary>
+    /// Gets or sets the tariff the account runs on, as the source names it (`plan.name` on
+    /// <c>GET /api/v2/me</c>, e.g. `Free` or `Max`). Empty when the answer carried no plan —
+    /// then the page shows no tariff rather than an invented one (F-M811).
+    /// </summary>
+    public string? PlanName { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether the search allowance is spent. Falls back to
     /// comparing used against limit when the endpoint sends no explicit remaining value,
     /// so a missing field cannot read as "plenty left".
@@ -99,6 +106,13 @@ public sealed class ScribeQuotaSnapshot
             }
 
             var snap = new ScribeQuotaSnapshot();
+
+            // F-M811: der Tarif steht neben den Zählern, nicht in ihnen.
+            if (root.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.Object
+                && plan.TryGetProperty("name", out var planName) && planName.ValueKind == JsonValueKind.String)
+            {
+                snap.PlanName = planName.GetString();
+            }
 
             // The counters sit under "usage" on v2; accept the flat legacy shape too,
             // because the endpoint decides the shape and a silent zero would be

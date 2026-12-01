@@ -1,8 +1,10 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with three subtitle sites —
-[SubDL](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net) and
-[moviesubtitles.org](https://www.moviesubtitles.org). It **downloads** the subtitles that are missing for
+Sub Scribe keeps your Jellyfin library subtitled. It works with five subtitle sites —
+[SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
+[moviesubtitles.org](https://www.moviesubtitles.org),
+[opensubtitles.com](https://www.opensubtitles.com) and
+[subsource.net](https://subsource.net). It **downloads** the subtitles that are missing for
 the languages and libraries you pick, **synchronizes them to the audio track**, and **uploads** the
 subtitle tracks that already sit inside your own media files. Every source has its own download and
 upload switch, and you decide in which order the sources are asked.
@@ -13,29 +15,37 @@ Licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE).
 
 ## What it looks like
 
-The general tab is the whole page in one piece. It shows the libraries you have opted into, the target
-languages, the refetch interval, quota and connection status. Below that comes the endpoints section,
-with the order in which the sources are asked and one card per source: its direction switches, what it
-serves and its credentials. At the bottom stand the statistics and the last run of every worker. The
-e-mail address in the SubDL card is blurred here; the plugin keeps it in that source's own file.
+The page has five tabs, and the three run buttons stand above all of them. **Essential** is the red
+one: the setup (libraries, target languages, TMDb key), the endpoints with the order in which the
+sources are asked, one card per source, the refetch interval and the media-file switch.
 
-![The Sub Scribe settings page](docs/images/config-general.png?v=12.3.8.63)
+![Essential settings](docs/images/config-essential.png?v=12.4.0.33)
 
-The download tab says what gets fetched, when a run happens, and which quality gates a subtitle has to
-pass before it is saved.
+**Status** is read-only: quota bars per source, the connection lights, the library directories, the
+last run of every worker and the statistics.
 
-![Download settings](docs/images/config-download.png?v=12.3.8.63)
+![Status](docs/images/config-status.png?v=12.4.0.33)
 
-The upload tab has the same shape, with its own gates. It is off by default.
+The **download** tab says what gets fetched, when a run happens, and which quality gates a subtitle has
+to pass before it is saved.
 
-![Upload settings](docs/images/config-upload.png?v=12.3.8.63)
+![Download settings](docs/images/config-download.png?v=12.4.0.33)
+
+The **upload** tab has the same shape, with its own gates. It is off by default.
+
+![Upload settings](docs/images/config-upload.png?v=12.4.0.33)
 
 ## Requirements
 
 - Jellyfin **12.1.x** (targetAbi `12.1.0.0`)
 - A **TMDb API key** — the only mandatory credential
 - Optional, per source: a [SubDL](https://subdl.com) account (API key for downloads, username and
-  password for uploads). Without it, SubDL is skipped and the remaining source keeps running.
+  password for uploads), a [subsource.net](https://subsource.net) key
+  (`Free API key after registration at subsource.net.`) for downloads from that source, and an
+  [opensubtitles.com](https://www.opensubtitles.com) consumer key
+  (`Key from your opensubtitles.com account page.`) with an optional account login — without the
+  login that source fetches five subtitles a day instead of twenty. A source without its credentials
+  is skipped and the remaining sources keep running.
 
 ## Installation
 
@@ -80,14 +90,20 @@ Open **Dashboard → Plugins → Sub Scribe** and fill in:
 5. **Download order** — which source is asked first; the second one gets its own attempt.
 6. **SubDL API key** and **SubDL username/password** — *required for SubDL only*. Without them that
    source simply drops out of the chain.
+7. **subsource.net key** — *required for subsource.net only*; a free key is enough
+   (`Free API key after registration at subsource.net.`). Without it that source stays out of the chain.
+8. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
+   fetches five subtitles a day, the login raises that to twenty.
 
 Save.
 
 ## Upload (off by default)
 
 The upload side sends the subtitle tracks that are embedded in your media files. You turn it on under
-**Dashboard → Plugins → Sub Scribe → Upload → Upload enabled**. Both endpoints are then tried in turn,
-in the source order you configured. A source is skipped — and the next one still runs — when it is
+**Dashboard → Plugins → Sub Scribe → Upload → Upload enabled**. Every source whose upload switch is on
+is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
+consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
+default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
 switched off, not configured, already holding that subtitle, or not allowed to take it. A subtitle that
 came out of a download never travels to another source. The quality gates and the duplicate protection
 work here exactly as they do on the download side.
@@ -128,8 +144,9 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The three sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
-  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md)
+- The five sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
+  [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)
 - How a single download runs: [docs/SINGLE-DOWNLOAD.md](docs/SINGLE-DOWNLOAD.md)

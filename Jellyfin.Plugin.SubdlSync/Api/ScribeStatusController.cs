@@ -112,7 +112,7 @@ public class ScribeStatusController : ControllerBase
                                 quelle.Key,
                                 Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Bad,
                                 Configured: true,
-                                Message: ex.Message),
+                                Message: Kurz(ex.Message)),
                         });
                 }
 
@@ -120,6 +120,10 @@ public class ScribeStatusController : ControllerBase
                 {
                     lichter[licht.Key] = new ApiStatusDto
                     {
+                        // F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen
+                        // lassen"): die Beschriftung bleibt VOLLSTAENDIG — Adresse und " API" gehoeren zum
+                        // Namen der Quelle. Gekuerzt werden nur die Systemmeldungen, und was dann noch zu
+                        // breit ist, schneidet die Zeile mit Auslassungspunkten.
                         Label = licht.Label,
                         Configured = licht.Configured,
                         Light = licht.Health switch
@@ -129,7 +133,10 @@ public class ScribeStatusController : ControllerBase
                             _ => "red",
                         },
                         RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-                        Message = licht.Message,
+                        // F-M851: AUCH die Meldung, die eine Engine selbst liefert, geht durch die Kurzform —
+                        // sonst stand die SSL-Meldung von tvsubtitles weiter in voller Länge in der Ampel
+                        // (gemessen auf prod am 01.12.2026 nach 12.4.0.23).
+                        Message = Kurz(licht.Message),
                     };
                 }
             }
@@ -143,7 +150,7 @@ public class ScribeStatusController : ControllerBase
                     Label = ersatz,
                     Light = "red",
                     Configured = false,
-                    Message = "die Quelle hat sich nicht gemeldet",
+                    Message = "no answer",
                 };
 
         var result = new StatusDto
@@ -153,6 +160,16 @@ public class ScribeStatusController : ControllerBase
             Tmdb = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
             Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
             Mst = Kachel("mst", "mst (moviesubtitles.org)"),
+
+            // Die vierte Quelle meldet sich selbst (OsStatus) — dieselbe Kachelform, keine eigene Probe in
+            // diesem Controller. F-M820: sie führt ZWEI Zeilen wie subdl.com (Adresse und Anmeldung); beide
+            // müssen hier durch, sonst fehlt die zweite in der Antwort und die Seite zeigt „—".
+            Os = Kachel("os", "OpenSubtitles.com API"),
+            OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
+
+            // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
+            // über ihren Schlüssel führt und sonst nichts zu sagen hat.
+            Subsource = Kachel("subsource", "subsource.net API"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -448,7 +465,7 @@ public class ScribeStatusController : ControllerBase
         catch (Exception ex)
         {
             dto.Light = "red";
-            dto.Message = $"Probe error: {ex.Message}";
+            dto.Message = Kurz(ex.Message);
         }
 
         return dto;
@@ -545,6 +562,21 @@ public class ScribeStatusController : ControllerBase
 
         /// <summary>See <see cref="Tvst"/>: the film address of the same family.</summary>
         public ApiStatusDto Mst { get; set; } = new();
+
+        /// <summary>
+        /// Die vierte Quelle (opensubtitles.com). Ihre Selbstauskunft nennt Kontingent und Erreichbarkeit;
+        /// die Kachel trägt beides, weil die Seite nur malt, was die Quelle sagt.
+        /// </summary>
+        public ApiStatusDto Os { get; set; } = new();
+
+        /// <summary>Gets or sets die Anmelde-Zeile der vierten Quelle (F-M820, wie <c>SubdlLogin</c>).</summary>
+        public ApiStatusDto OsLogin { get; set; } = new();
+
+        /// <summary>
+        /// Die fünfte Quelle (subsource.net). Sie führt EIN Licht: ihren Schlüssel — ein Konto, dessen
+        /// Kontingent eine zweite Zeile füllen könnte, kennt ihre Schnittstelle nicht.
+        /// </summary>
+        public ApiStatusDto Subsource { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }
@@ -569,4 +601,44 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
+        // F-M851 (Betreiberanweisung 01.12.2026: "die Ampeltexte so kurzen, dass alles in eine handyzeile
+        // passt, inclucive Systemmeldungen wie the ssl connect...."): eine Systemmeldung ist ein Zustand,
+        // kein Stacktrace. Bekannte Faelle bekommen ein Wort, alles andere wird beschnitten; der volle Text
+        // steht weiter im Log, wo man ihn braucht.
+    private static string Kurz(string? text)
+        {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "—";
+        }
+
+        string t = text.Trim();
+        if (t.Contains("SSL", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("TLS", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("certificate", StringComparison.OrdinalIgnoreCase))
+        {
+            return "TLS error";
+        }
+
+        if (t.Contains("timed out", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("timeout", StringComparison.OrdinalIgnoreCase))
+        {
+            return "timeout";
+        }
+
+        if (t.Contains("Name or service not known", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("No such host", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("resolve", StringComparison.OrdinalIgnoreCase))
+        {
+            return "DNS error";
+        }
+
+        if (t.Contains("Connection refused", StringComparison.OrdinalIgnoreCase))
+        {
+            return "refused";
+        }
+
+        return t.Length <= 24 ? t : t[..23].TrimEnd(' ', '.', ',') + "…";
+        }
+
 }

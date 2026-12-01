@@ -167,6 +167,37 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     MovieSubtitles,
+
+    /// <summary>
+    /// Die vierte Quelle: opensubtitles.com über seine REST-Schnittstelle. Sie führt Filme UND Serien,
+    /// wird über Kennungen (IMDb, TMDb, Datei-Hash) oder einen Namen gefunden und führt ein
+    /// Tageskontingent an Abrufen.
+    /// <para>
+    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2) — dieselbe Regel wie bei
+    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>.
+    /// </para>
+    /// <para>
+    /// Sie ist eine eigene Quelle neben SubDL und der tvst-Familie, keine Adresse der Familie: sie
+    /// unterscheidet die Medienart NICHT (<c>Api.Endpoints.SourceOrder.AppliesTo</c> antwortet für
+    /// beide wahr), sie kennt keinen Staffel-Behälter, und ihr Zugang (Verbraucher-Schlüssel, Konto,
+    /// Passwort) steht in ihrer eigenen Datei <c>sources/os.json</c>.
+    /// </para>
+    /// </summary>
+    OpenSubtitles,
+
+    /// <summary>
+    /// Die fünfte Quelle: subsource.net über <c>api.subsource.net</c>. Sie führt Filme UND Serien,
+    /// wird über eine IMDb-Kennung oder einen Namen gefunden, führt Staffel-Behälter — und hat weder
+    /// einen Abgabe- noch einen Meldeweg, ist also reines Herunterladen.
+    /// <para>
+    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3) — dieselbe Regel wie bei
+    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>. Der Wert ist zugleich ihr
+    /// Quellenschlüssel, damit die Registry über denselben Namen gefragt wird.
+    /// </para>
+    /// </summary>
+    Subsource,
 }
 
 /// <summary>
@@ -887,16 +918,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when this source has what its upload path needs.</returns>
-    public bool IsConfiguredForUpload(SubtitleProvider provider) => provider switch
-    {
-        SubtitleProvider.Subdl => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(Password),
-        SubtitleProvider.TvSubtitles => true,
-
-        // F-M507: moviesubtitles.org nimmt keinen Zugang — wie tvsubtitles.net hat die Quelle nichts
-        // zu konfigurieren, also fehlt ihr auch nichts.
-        SubtitleProvider.MovieSubtitles => true,
-        _ => false,
-    };
+    public bool IsConfiguredForUpload(SubtitleProvider provider) =>
+        // F-M769: die Regel steht EINMAL in SourceSwitches.ReadyForUpload (je Quellenschlüssel) — hier
+        // wird sie nur noch mit dem Schlüssel dieser Quelle gefragt.
+        HasProvider(provider) && SourceSwitches.ReadyForUpload(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
     /// F-M497: is this source configured for the DOWNLOAD direction?
@@ -908,15 +933,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when this source has what its download path needs.</returns>
-    public bool IsConfiguredForDownload(SubtitleProvider provider) => provider switch
-    {
-        SubtitleProvider.Subdl => !string.IsNullOrWhiteSpace(ApiKey),
-        SubtitleProvider.TvSubtitles => true,
-
-        // F-M507: kein Schlüssel, kein Login — eine HTML-Seite, die jeder lesen darf.
-        SubtitleProvider.MovieSubtitles => true,
-        _ => false,
-    };
+    public bool IsConfiguredForDownload(SubtitleProvider provider) =>
+        // F-M769: dieselbe eine Regel in SourceSwitches.ReadyForDownload.
+        HasProvider(provider) && SourceSwitches.ReadyForDownload(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
     /// Gets or sets the REQUIRED TMDB API key (v3), the TMDb-authoritative source for
@@ -959,21 +978,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when the download direction runs for this source.</returns>
-    public bool IsDownloadEnabled(SubtitleProvider provider) => provider switch
-    {
-        // F-M691: die Datei der Quelle antwortet ZUERST (Betreiberansage „ins source feld"); sagt sie
-        // nichts — Bestand von vor F-M691, von Hand gekürzte Datei —, antwortet der Alt-Wert wie bisher.
-        SubtitleProvider.Subdl =>
-            HasProvider(provider) && (SourceSwitches.Download(provider) ?? SubdlDownloadEnabled ?? DownloadEnabled),
-        SubtitleProvider.TvSubtitles =>
-            HasProvider(provider) && (SourceSwitches.Download(provider) ?? TvSubtitlesDownloadEnabled ?? true),
-
-        // F-M507: moviesubtitles.org hat keinen Alt-Wert — wie tvst ist ein ungesetzter Download AN
-        // und ein gespeichertes false AUS.
-        SubtitleProvider.MovieSubtitles =>
-            HasProvider(provider) && (SourceSwitches.Download(provider) ?? MovieSubtitlesDownloadEnabled ?? true),
-        _ => false,
-    };
+    public bool IsDownloadEnabled(SubtitleProvider provider) =>
+        // F-M769: die Rangfolge (eigene Datei → Alt-Wert → Vorgabe) steht EINMAL in
+        // SourceSwitches.DownloadOn und wird hier nur noch mit dem Schlüssel der Quelle gefragt. Damit
+        // gibt es keinen zweiten Ort, an dem ein Alt-Wert anders gelesen würde als der Ablauf ihn liest.
+        HasProvider(provider) && SourceSwitches.DownloadOn(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
     /// Gets a value indicating whether the DOWNLOAD direction runs at all — for ANY source.
@@ -996,19 +1005,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when the upload direction runs for this source.</returns>
-    public bool IsUploadEnabled(SubtitleProvider provider) => provider switch
-    {
-        // F-M691: Datei zuerst, dann der Alt-Wert (siehe IsDownloadEnabled).
-        SubtitleProvider.Subdl =>
-            HasProvider(provider) && (SourceSwitches.Upload(provider) ?? SubdlUploadEnabled ?? UploadEnabled),
-        SubtitleProvider.TvSubtitles =>
-            HasProvider(provider) && (SourceSwitches.Upload(provider) ?? TvSubtitlesUploadEnabled ?? false),
-
-        // F-M507: der Upload dieser Quelle ist default AUS (F-M503-Regel: Download an, Upload aus).
-        SubtitleProvider.MovieSubtitles =>
-            HasProvider(provider) && (SourceSwitches.Upload(provider) ?? MovieSubtitlesUploadEnabled ?? false),
-        _ => false,
-    };
+    public bool IsUploadEnabled(SubtitleProvider provider) =>
+        // F-M769: dieselbe eine Rangfolge wie beim Download (SourceSwitches.UploadOn).
+        HasProvider(provider) && SourceSwitches.UploadOn(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
     /// F-M478 (weitergeführt von F-M485/F-M503/F-M507): does a provider exist for this source? Every
@@ -1017,7 +1016,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// place a caller asks it (<see cref="IsDownloadEnabled"/>, <see cref="IsUploadEnabled"/>).
     /// </summary>
     public static bool HasProvider(SubtitleProvider provider) =>
-        provider is SubtitleProvider.Subdl or SubtitleProvider.TvSubtitles or SubtitleProvider.MovieSubtitles;
+        // F-M769: „gibt es diese Quelle in DIESEM Build" beantwortet die Registry über ihren Sitz —
+        // eine Aufzählung aller vier Namen stand hier bis F-M767.
+        Sources.SourceRegistry.Seat(SourceSwitches.KeyOf(provider)) is not null;
 
     /// <summary>
     /// F-M478: the operator-facing reason a switch is inert, or null when it works. The page prints it
@@ -1038,6 +1039,12 @@ public class PluginConfiguration : BasePluginConfiguration
             + "der HI-Pool bleiben bei SubDL.",
         SubtitleProvider.MovieSubtitles => "tvst (Film-Adresse) — moviesubtitles.org für Filme. "
             + "Download: Standard an. Upload: gesperrt, bis die Sprachabbildung belegt ist (F-M508).",
+        SubtitleProvider.OpenSubtitles => "opensubtitles.com — Filme und Serien über eine REST-Schnittstelle. "
+            + "Download: Standard an (Tageskontingent, 20 Abrufe frei). Upload: Beta-Route ohne Wirkung, "
+            + "Standard aus.",
+        SubtitleProvider.Subsource => "subsource.net — Filme und Serien über eine REST-Schnittstelle. "
+            + "Download: Standard an (kostenloser Schlüssel, 60 Anfragen je Minute). "
+            + "Upload: kein Weg vorhanden, nur Herunterladen.",
         _ => null,
     };
     /// F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into

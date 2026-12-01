@@ -542,7 +542,10 @@ public sealed class UploadPipeline : IPackFiller
                 Subdl: _api,
                 Tvst: _tvstClient,
                 Msub: _msubClient,
-                DataFolder: Plugin.Instance?.DataFolderPath),
+                DataFolder: Plugin.Instance?.DataFolderPath,
+
+                // F-M814: siehe DownloadPipeline — ein Kanal für alle Quellen.
+                Trace: OnApiTrace),
             config);
     }
 
@@ -2808,10 +2811,10 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M714 (Betreiberansage 22.11.2026: „Gilt eigentlich generell. Wenn eine Quelle ausfällt
                 // machen die anderen weiter"): auch ein abgelehnter Schlüssel nimmt nur DIESE Quelle aus
                 // dem Lauf. Die anderen senden weiter — ihr Versand braucht diesen Schlüssel nicht.
-                if (_api.AuthBroken && !_quellenAus.Contains(Configuration.SubtitleProvider.Subdl))
+                if (_api.AuthBroken && !_quellenAus.Contains(MainSearchKey))
                 {
                     summary.QuotaStopped++;
-                    _quellenAus.Add(Configuration.SubtitleProvider.Subdl);
+                    _quellenAus.Add(MainSearchKey);
                     _api.ResetRateLimitFlag();
                     _logger.LogError("[Sub Scribe] SubDL API key rejected (403) — SubDL is out for the rest of this run; "
                         + "the other sources keep uploading. Check the credentials (F-M714).");
@@ -2822,12 +2825,12 @@ public sealed class UploadPipeline : IPackFiller
                 // The candidate stays due (skip, not fail); the run stops cleanly and
                 // the overload-recovery fire retries within 10–30 min when the next
                 // hourly budget is available.
-                if (_api.HourlyUploadCapHit && !_quellenAus.Contains(Configuration.SubtitleProvider.Subdl))
+                if (_api.HourlyUploadCapHit && !_quellenAus.Contains(MainSearchKey))
                 {
                     // F-M714: das Stundenbudget gehört dem SubDL-Konto — es nimmt SubDL aus dem Lauf,
                     // nicht die anderen Quellen.
                     summary.QuotaStopped++;
-                    _quellenAus.Add(Configuration.SubtitleProvider.Subdl);
+                    _quellenAus.Add(MainSearchKey);
                     _api.ResetHourlyCapFlag();
                     _logger.LogWarning("[Sub Scribe] SubDL hourly cap (500/h) — SubDL is out for the rest of this run; "
                         + "the other sources keep uploading (F-M714). Next SubDL budget: next hour.");
@@ -2838,13 +2841,13 @@ public sealed class UploadPipeline : IPackFiller
                 // nimmt NUR SubDL aus dem Lauf. Die Prüfung gilt deshalb nur, solange SubDL noch
                 // mitmacht — sonst würde sie jeden weiteren Eintrag erneut auslösen und den Lauf
                 // genau so beenden, wie es hier vorher stand.
-                if (_api.ServerRateLimited && !_quellenAus.Contains(Configuration.SubtitleProvider.Subdl))
+                if (_api.ServerRateLimited && !_quellenAus.Contains(MainSearchKey))
                 {
                     // Arrival runs never wait out the daily limit
                     if (IsArrivalRun)
                     {
                         summary.QuotaStopped++;
-                        _quellenAus.Add(Configuration.SubtitleProvider.Subdl);
+                        _quellenAus.Add(MainSearchKey);
                         _api.ResetRateLimitFlag();
                         _logger.LogWarning(
                             "[Sub Scribe] Daily limit (429), arrival run — SubDL is out for the rest of this run; "
@@ -2852,7 +2855,7 @@ public sealed class UploadPipeline : IPackFiller
                         continue;
                     }
 
-                    if (await WaitOutDailyLimitAsync(watchdog, runCt).ConfigureAwait(false))
+                    if (await WaitOutDailyLimitAsync(MainSearchKey, watchdog, runCt).ConfigureAwait(false))
                     {
                         _api.ResetRateLimitFlag();
                         watchdog.Heartbeat();
@@ -2861,7 +2864,7 @@ public sealed class UploadPipeline : IPackFiller
                     {
                         var fireInfoUp = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);
                         summary.QuotaStopped++;
-                        _quellenAus.Add(Configuration.SubtitleProvider.Subdl);
+                        _quellenAus.Add(MainSearchKey);
                         _api.ResetRateLimitFlag();
                         _logger.LogWarning(
                             "[Sub Scribe] SubDL account daily limit (HTTP 429) — SubDL is out for the rest of this run; "
@@ -3577,9 +3580,13 @@ public sealed class UploadPipeline : IPackFiller
     {
         string marke = string.IsNullOrWhiteSpace(id) ? "own:" + Guid.NewGuid().ToString("N") : id;
         var jetzt = DateTime.UtcNow;
-        string? subdlId = quelle == Configuration.SubtitleProvider.Subdl ? marke : null;
-        string? tvstId = quelle == Configuration.SubtitleProvider.TvSubtitles ? marke : null;
-        string? msubId = quelle == Configuration.SubtitleProvider.MovieSubtitles ? marke : null;
+        // F-M769: die Spalte, in die die Marke gehoert, kommt aus dem SITZ der Quelle (das Alt-Schema
+        // fuehrt je Alt-Quelle eine Spalte; Schritt B faellt sie mit den Spalten).
+        var spalten = MarkColumns(quelle);
+        string? subdlId = spalten.Subdl ? marke : null;
+        string? tvstId = spalten.Tvst ? marke : null;
+        string? msubId = spalten.Msub ? marke : null;
+        string? osId = spalten.Os ? marke : null;
 
         lock (_sofortMarkeLock)
         {
@@ -3594,7 +3601,9 @@ public sealed class UploadPipeline : IPackFiller
                     moviesubtitlesUploadId: msubId,
                     subdlUploadedAt: subdlId != null ? jetzt : null,
                     tvSubtitlesUploadedAt: tvstId != null ? jetzt : null,
-                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null));
+                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? jetzt : null));
             }
             else
             {
@@ -3606,7 +3615,9 @@ public sealed class UploadPipeline : IPackFiller
                     moviesubtitlesUploadId: msubId,
                     subdlUploadedAt: subdlId != null ? jetzt : null,
                     tvSubtitlesUploadedAt: tvstId != null ? jetzt : null,
-                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null));
+                    moviesubtitlesUploadedAt: msubId != null ? jetzt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? jetzt : null));
             }
         }
 
@@ -3837,7 +3848,7 @@ public sealed class UploadPipeline : IPackFiller
             // den TMDb-Schluessel) — die Quelle faellt aus der Kette, die andere laeuft weiter, und der
             // Grund steht einmal im Log. Im Trockenlauf gilt die Frage NICHT: er macht keinen Aufruf
             // und braucht deshalb keine Zugangsdaten (F-M496) — er zeigt, was ein echter Lauf taete.
-            if (!_config.DryRun && !_config.IsConfiguredForUpload(quelle))
+            if (!_config.DryRun && !CapsOf(quelle).ReadyForUpload)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} skipped — not configured (required for SubDL only)",
@@ -3941,7 +3952,7 @@ public sealed class UploadPipeline : IPackFiller
                 _logger.LogWarning(
                     "[Sub Scribe] source {Source} did not answer for {Name} [{Lang}] (client timeout) — the other source keeps going.",
                     Api.Endpoints.Provenance.Name(quelle), quellName, lang);
-                if (_quellenAus.Add(quelle))
+                if (_quellenAus.Add(Api.Endpoints.Provenance.Name(quelle)))
                 {
                     _logger.LogWarning(
                         "[Sub Scribe] {Source} stays out for the rest of this run — a source that stops answering is not "
@@ -4060,18 +4071,27 @@ public sealed class UploadPipeline : IPackFiller
 
         bool Genommen(Configuration.SubtitleProvider provider) => Ergebnis(provider) is { Ok: true };
 
-        bool subdlGenommen = Genommen(Configuration.SubtitleProvider.Subdl);
-        bool zweiteGenommen = Genommen(Configuration.SubtitleProvider.TvSubtitles);
+        // F-M769: „hat die Hauptsuche genommen" — die Quelle wird über ihre Fähigkeit gewählt, nicht
+        // über ihren Namen. Ihre Antwort trägt die Eintrags-Id (F-M588).
+        bool subdlGenommen = Api.Endpoints.Provenance.Provider(MainSearchKey) is { } haupt
+            && Genommen(haupt);
 
-        // F-M508: die Film-Adresse fuehrt ihr eigenes „genommen" — es wird NICHT in zweiteGenommen
-        // gemischt, sonst traege die tvst-Marke den Zeitstempel einer anderen Adresse. Und weil die
-        // Seite keine Id nennt, steht hier, was gilt: angenommen, Id unbekannt.
-        bool dritteGenommen = Genommen(Configuration.SubtitleProvider.MovieSubtitles);
-        if (dritteGenommen)
+        // F-M508: die Film-Adresse fuehrt ihr eigenes „genommen" — es wird NICHT mit einer anderen
+        // Adresse gemischt, sonst traege ihre Marke den Zeitstempel einer fremden. Und weil die Seite
+        // keine Id nennt, steht hier, was gilt: angenommen, Id unbekannt.
+        // F-M769: gefragt wird die Fähigkeit (NeedsFilmRecord), nicht der Name der Film-Adresse.
+        foreach (var filmEngine in _sources.Engines.Where(e => e.Capabilities.NeedsFilmRecord))
         {
+            if (Api.Endpoints.Provenance.Provider(filmEngine.Capabilities.Key) is not { } filmQuelle
+                || !Genommen(filmQuelle))
+            {
+                continue;
+            }
+
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — accepted, id unknown: the site names none (own mark minted)",
-                SourceFileName(Configuration.SubtitleProvider.MovieSubtitles, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired), lang);
+                "[{Source}] {Name} [{Lang}] — accepted, id unknown: the site names none (own mark minted)",
+                filmEngine.Capabilities.Short,
+                SourceFileName(filmQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired), lang);
         }
 
         // Was der Rest der Methode liest: die Fassung, die genommen hat — in Kettenreihenfolge, denn dort
@@ -4273,7 +4293,15 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="msg">Message from the API client.</param>
     private void OnApiLog(string msg) => LogUtil.Detail(_config.LogMode, _logger, "[Sub Scribe] {Msg}", msg);
 
-    private async Task<bool> WaitOutDailyLimitAsync(RunWatchdog watchdog, CancellationToken ct)
+    /// <summary>
+    /// F-M813: wie im Download — das Kontingent gilt je Quelle für alle Endpunkte, also wird die
+    /// Quelle gefragt, die die 429 geschickt hat, und nicht die Vorgabe der Registry.
+    /// </summary>
+    /// <param name="quelle">Der Schlüssel der Quelle, die die 429 geschickt hat.</param>
+    /// <param name="watchdog">Der Wachhund des Laufs.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Wahr, wenn nach dem Warten weitergearbeitet werden soll.</returns>
+    private async Task<bool> WaitOutDailyLimitAsync(string? quelle, RunWatchdog watchdog, CancellationToken ct)
     {
         if (!_config.UploadContinueAfterLimit)
         {
@@ -4289,11 +4317,13 @@ public sealed class UploadPipeline : IPackFiller
         // left requests free is a rate-limit respacing (one fire after JobSpacingMinutes),
         // not a day-long stop. A spent OR unreadable allowance keeps the day-long path.
         // F-M733: das Kontingent kommt aus dem Status-Vertrag — die Pipeline fragt keine Quelle direkt.
-        var kontingent = await _sources.QuotaAsync(forDownload: false, ct).ConfigureAwait(false);
+        var kontingent = await _sources.QuotaAsync(quelle, forDownload: false, ct).ConfigureAwait(false);
         var read = kontingent.State switch
         {
             Sources.SourceQuotaState.Available => QuotaRead.Available,
             Sources.SourceQuotaState.Spent => QuotaRead.Spent,
+            // F-M835: Stunde aufgebraucht — die Quelle pausiert, es wird kein Feuer gestellt.
+            Sources.SourceQuotaState.Paused => QuotaRead.Paused,
             _ => QuotaRead.Unreadable,
         };
         if (read == QuotaRead.Available)
@@ -4303,7 +4333,7 @@ public sealed class UploadPipeline : IPackFiller
             _logger.LogWarning(
                 "[Sub Scribe] 429 is a short-term rate limit — search allowance still has {Remaining}/{Limit} left; "
                 + "run respaced by JobSpacingMinutes, items stay due (F-M238).",
-                _api.Quota?.SearchRemaining, _api.Quota?.SearchLimit);
+                kontingent.Remaining, kontingent.Limit);
             return false;
         }
 
@@ -5856,7 +5886,9 @@ public sealed class UploadPipeline : IPackFiller
         // F-M670: die Kennung stand in ZWEI Feldern (`SubdlId` an der Zeile und `SubdlUploadId`); die
         // Spalte ist entfallen, `UploadId` an der Spur-Marke der Matrix ist der einzige Ort — und der,
         // den `UploadIdFor` ohnehin schon las.
-        string? absorbed = Registry.UploadIdFor(proofMediaHash, lang, hearingImpaired, SubtitleProvider.Subdl);
+        string? absorbed = Api.Endpoints.Provenance.Provider(MainSearchKey) is { } hauptQuelle
+            ? Registry.UploadIdFor(proofMediaHash, lang, hearingImpaired, hauptQuelle)
+            : null;
         return PackCandidate(
             item, mediaHash, imdbId, TmdbOfEpisode(item), season, episode, lang, hearingImpaired,
             forced: false, subPos, srt, mediaPath, GetFramerateCode(item), width, height, codec,
@@ -7079,7 +7111,7 @@ public sealed class UploadPipeline : IPackFiller
     /// </para>
     /// <para>
     /// F-M508: die Film-Adresse wird nur erreicht, wenn die Medienart ein Film ist — das entscheidet die
-    /// Liste (<see cref="UploadSourceOrder"/>) ueber <c>SourceOrder.AppliesTo</c>, nicht diese Methode.
+    /// Liste (<see cref="UploadSourceOrder"/>) ueber die Fähigkeit <c>Serves</c>, nicht diese Methode.
     /// </para>
     /// </summary>
     /// <param name="quelle">Die Quelle, die senden soll.</param>
@@ -7182,17 +7214,44 @@ public sealed class UploadPipeline : IPackFiller
         Configuration.SubtitleProvider quelle, string srtContent, string neutralName, string lang,
         string releaseName, string quality, string? imdbId, string? tmdbId, bool isSeries,
         int season, int episode, bool hearingImpaired, string? mediaHash, string? mediaPath,
-        string? framerate, string contentHash, CancellationToken ct) => quelle switch
+        string? framerate, string contentHash, CancellationToken ct)
     {
-        // SubDL braucht keine Vorprüfung außer denen, die die Kette schon gestellt hat (IMDb-Kennung,
-        // Schalter, Herkunft). Der Auftrag trägt den dokumentierten Qualitätscode und die Bildrate, die
-        // der Lauf aus dem Release-Namen gelesen hat (F-M344/F-M350).
-        Configuration.SubtitleProvider.Subdl => SendAsync(
+        // F-M769: was an DIESE Quelle geht, sind die Fähigkeiten der Quelle — kein Zweig je Name.
+        //   * Eine Adresse einer FAMILIE trägt ihren eigenen Dateinamen (die Seite braucht ihre
+        //     Sprachkennung im Namen und prüft ihn); alle übrigen bekommen den neutralen.
+        //   * Eine Quelle, die eine Datei über ihren Hash und ihre Größe zuordnet, bekommt beides mit;
+        //     alle anderen nicht.
+        // Der Auftrag selbst ist für jede Quelle derselbe — er ging schon vorher an die Engine.
+        Sources.SourceCapabilities caps = CapsOf(quelle);
+        bool familienAdresse = caps.Family.Length > 0;
+        string fileName = familienAdresse
+            ? SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash, hearingImpaired)
+            : neutralName;
+
+        // Die beiden ALTEN Adressen der tvst-Familie führen je eine eigene Vorprüfung in ihrem Weg
+        // (Titel anlegen, Seriennummer, Sprachset der Seite) — die bleibt, bis Schritt B die Endpunkt-
+        // klassen verschmilzt. Sie ist die Einzige verbleibende Weiche, und sie fragt den SITZ
+        // (Family) und die Eigenheit (NeedsFilmRecord) — nie einen Quellennamen.
+        if (familienAdresse)
+        {
+            if (caps.NeedsFilmRecord)
+            {
+                return SendToMovieSubtitlesAsync(
+                    srtContent, fileName, lang, releaseName, quality, imdbId, tmdbId, isSeries, mediaHash,
+                    mediaPath, ct);
+            }
+
+            return SendToTvSubtitlesAsync(
+                srtContent, fileName, lang, releaseName, quality, imdbId, tmdbId, isSeries, season,
+                episode, hearingImpaired, mediaHash, mediaPath, ct);
+        }
+
+        return SendAsync(
             quelle,
             new Sources.SourceSendRequest
             {
                 Bytes = System.Text.Encoding.UTF8.GetBytes(srtContent),
-                FileName = neutralName,
+                FileName = fileName,
                 Language = lang,
                 HearingImpaired = hearingImpaired,
                 ReleaseName = releaseName,
@@ -7201,20 +7260,42 @@ public sealed class UploadPipeline : IPackFiller
                 Target = new Sources.SourceSendTarget(
                     IsSeries: isSeries, ImdbId: imdbId, TmdbId: tmdbId, Season: season, Episode: episode),
                 AsPack = false,
+
+                // F-M769: nur eine Quelle, die es verlangt (SendsMediaHash), bekommt den Hash der
+                // VIDEODATEI und ihre Größe mit. Fehlt einer der beiden, bleibt das Feld leer bzw. 0 —
+                // geraten wird nichts.
+                MediaHash = caps.SendsMediaHash ? mediaHash ?? string.Empty : string.Empty,
+                MediaBytes = caps.SendsMediaHash ? MediaLength(mediaPath) : 0,
             },
-            ct),
-        Configuration.SubtitleProvider.TvSubtitles => SendToTvSubtitlesAsync(
-            srtContent,
-            SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash, hearingImpaired),
-            lang, releaseName, quality, imdbId, tmdbId, isSeries, season,
-            episode, hearingImpaired, mediaHash, mediaPath, ct),
-        Configuration.SubtitleProvider.MovieSubtitles => SendToMovieSubtitlesAsync(
-            srtContent,
-            SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash, hearingImpaired),
-            lang, releaseName, quality, imdbId, tmdbId, isSeries, mediaHash,
-            mediaPath, ct),
-        _ => Task.FromResult(UploadResult.Skipped("no-upload-path")),
-    };
+            ct);
+    }
+
+    /// <summary>
+    /// Die Größe der Videodatei in Bytes, 0 wenn sie nicht lesbar ist. Sie geht als
+    /// <c>moviebytesize</c> an die vierte Quelle — dieselbe Angabe, deren erste Hälfte der
+    /// <c>mediaHash</c> ist (OpenSubtitles identifiziert eine Datei über beides zusammen).
+    /// </summary>
+    /// <param name="mediaPath">Der Pfad der Videodatei, oder null.</param>
+    /// <returns>Die Größe in Bytes, oder 0.</returns>
+    private static long MediaLength(string? mediaPath)
+    {
+        if (string.IsNullOrWhiteSpace(mediaPath))
+        {
+            return 0;
+        }
+
+        try
+        {
+            var datei = new System.IO.FileInfo(mediaPath);
+            return datei.Exists ? datei.Length : 0;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Nicht lesbar heißt „keine Angabe" — die Abgabe geht ohne Größe hinaus, statt den Lauf zu
+            // stoppen (dieselbe Regel wie beim Hash).
+            return 0;
+        }
+    }
 
     /// <summary>
     /// F-M687: der EINE Versandweg — der Auftrag geht an die Engine des Quellenschlüssels, ihre Antwort
@@ -7478,6 +7559,27 @@ public sealed class UploadPipeline : IPackFiller
         "[" + Api.Endpoints.Provenance.Name(quelle) + "] DRY-RUN would upload {Name} [{Lang}]";
 
     /// <summary>
+    /// F-M769: welche der drei Alt-Spalten die Marke einer Quelle trägt. Das ist das Gespeicherte SCHEMA
+    /// (<c>subdlUploadId</c>, <c>tvSubtitlesUploadId</c>, <c>moviesubtitlesUploadId</c>), keine
+    /// Entscheidung: eine vierte Quelle hat keine eigene Spalte und bekommt deshalb keine Marke dort —
+    /// ihre Herkunft steht in der Zeile der Matrix, die es seit F-M668 gibt.
+    /// </summary>
+    /// <param name="quelle">Die Quelle.</param>
+    /// <returns>Drei Schalter, je Alt-Spalte einer.</returns>
+    private static (bool Subdl, bool Tvst, bool Msub, bool Os) MarkColumns(Configuration.SubtitleProvider quelle)
+    {
+        Sources.SourceCapabilities caps = Sources.SourceRegistry.Seat(Api.Endpoints.Provenance.Name(quelle))
+            ?? new Sources.SourceCapabilities();
+        return (
+            caps.OwnsArchiveFetch,
+            caps.Seat == "tvst" && !caps.NeedsFilmRecord,
+            caps.NeedsFilmRecord,
+            // F-M824: die vierte Quelle führt ihre Marke wie die anderen. Der Speicher kennt Marken je
+            // Quelle (`SourceStore.MarkSources`); was fehlte, war der SCHREIBER, nicht der Platz.
+            string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// F-M488/F-M490/F-M508: die Marke EINER Quelle aus den Ergebnissen der Kette. Hat die Quelle
     /// genommen, ist ihre Marke ihre eigene Id — oder, wenn sie keine nennt, eine selbst vergebene
     /// (<c>own:&lt;quelle&gt;:&lt;Zeit&gt;:&lt;hex&gt;</c>). Hat sie nicht genommen, bleibt beides leer; eine
@@ -7500,12 +7602,16 @@ public sealed class UploadPipeline : IPackFiller
         bool isLoose, string? loosePath, string? mediaHash, int subPos, string lang, bool hearingImpaired,
         bool forced, string contentHash, Configuration.SubtitleProvider quelle, string id, DateTime at)
     {
-        string? subdl = quelle == Configuration.SubtitleProvider.Subdl ? id : null;
-        string? tvst = quelle == Configuration.SubtitleProvider.TvSubtitles ? id : null;
-        string? msub = quelle == Configuration.SubtitleProvider.MovieSubtitles ? id : null;
-        DateTime? subdlAt = quelle == Configuration.SubtitleProvider.Subdl ? at : null;
-        DateTime? tvstAt = quelle == Configuration.SubtitleProvider.TvSubtitles ? at : null;
-        DateTime? msubAt = quelle == Configuration.SubtitleProvider.MovieSubtitles ? at : null;
+        // F-M769: welche Spalte die Marke traegt, sagt der SITZ der Quelle (siehe MarkColumns).
+        var spalten = MarkColumns(quelle);
+        string? subdl = spalten.Subdl ? id : null;
+        string? tvst = spalten.Tvst ? id : null;
+        string? msub = spalten.Msub ? id : null;
+        string? os = spalten.Os ? id : null;
+        DateTime? subdlAt = spalten.Subdl ? at : null;
+        DateTime? tvstAt = spalten.Tvst ? at : null;
+        DateTime? msubAt = spalten.Msub ? at : null;
+        DateTime? osAt = spalten.Os ? at : null;
 
         Registry.MarkAndFlush(() =>
         {
@@ -7515,14 +7621,16 @@ public sealed class UploadPipeline : IPackFiller
                     contentHash, mediaHash ?? contentHash, lang, hearingImpaired, forced, SubtitleStatus.Uploaded,
                     fileName: Path.GetFileName(loosePath), path: loosePath,
                     subdlUploadId: subdl, tvSubtitlesUploadId: tvst, moviesubtitlesUploadId: msub,
-                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt);
+                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt,
+                    osUploadId: os, osUploadedAt: osAt);
             }
             else
             {
                 Registry.MarkEmbed(
                     mediaHash, subPos, lang, hearingImpaired, SubtitleStatus.Uploaded, contentHash: contentHash,
                     subdlUploadId: subdl, tvSubtitlesUploadId: tvst, moviesubtitlesUploadId: msub,
-                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt);
+                    subdlUploadedAt: subdlAt, tvSubtitlesUploadedAt: tvstAt, moviesubtitlesUploadedAt: msubAt,
+                    osUploadId: os, osUploadedAt: osAt);
             }
         });
     }
@@ -7930,15 +8038,32 @@ public sealed class UploadPipeline : IPackFiller
     /// übrigen Quellen senden weiter, weil ihr Versand kein SubDL-Kontingent verbraucht.
     /// </summary>
     private bool SourceAllowed(Configuration.SubtitleProvider provider) =>
-        _config.IsUploadEnabled(provider) && !_quellenAus.Contains(provider);
+        SourceAllowed(Api.Endpoints.Provenance.Name(provider));
 
     /// <summary>
-    /// F-M721: derselbe Schalter, gefragt mit dem Quellenschlüssel — die Form, die das Tor benutzt,
-    /// weil sie ohne Aufzählung auskommt.
+    /// F-M769: der Schlüssel der Hauptsuche — die Quelle, deren Konto Kontingent und Stundendeckel
+    /// führt (Fähigkeit <see cref="Sources.SourceCapabilities.IsMainSearch"/>). Wo der Lauf bisher
+    /// „SubDL fällt aus" sagte, sagt er jetzt „die Hauptsuche fällt aus".
+    /// </summary>
+    private string MainSearchKey => _sources.MainSearch?.Capabilities.Key ?? string.Empty;
+
+    /// <summary>
+    /// F-M769: derselbe Schalter mit dem Quellenschlüssel. Gefragt wird die Fähigkeit der ENGINE
+    /// (<see cref="Sources.SourceCapabilities.UploadEnabled"/>): die Quelle sagt selbst, ob sie darf, und
+    /// der Alt-Wert der Konfiguration ist in <see cref="Sources.SourceSwitches"/> auf sie abgebildet.
     /// </summary>
     /// <param name="key">Der Quellenschlüssel.</param>
     /// <returns>Wahr, wenn diese Quelle in diesem Lauf senden darf.</returns>
-    private bool SourceAllowed(string key) => Api.Endpoints.Provenance.Provider(key) is { } provider && SourceAllowed(provider);
+    private bool SourceAllowed(string key) => _sources.UploadOn(key) && !_quellenAus.Contains(key);
+
+    /// <summary>F-M769: die Fähigkeiten der Quelle eines gespeicherten Anbieters (Schalter, Bereitschaft, Eigenheiten).</summary>
+    /// <param name="provider">Der Anbieter.</param>
+    /// <returns>Die Fähigkeiten; eine leere, wenn diese Fassung die Quelle nicht baut.</returns>
+    private Sources.SourceCapabilities CapsOf(Configuration.SubtitleProvider provider)
+        => _sources.Capabilities(Api.Endpoints.Provenance.Name(provider))
+            ?? Sources.SourceRegistry.Seat(Api.Endpoints.Provenance.Name(provider))
+            ?? new Sources.SourceCapabilities();
+
 
     /// <summary>
     /// F-M465: welche Quellen DIESES Laufs haben einen Nachlauf? Gefragt wird die Fähigkeit
@@ -7967,8 +8092,9 @@ public sealed class UploadPipeline : IPackFiller
         => Api.Endpoints.Provenance.Provider(key) is { } provider
             && Registry.IsUploadedToPosition(mediaHash, position, lang, hearingImpaired, provider);
 
-    /// <summary>F-M713: Quellen, die in DIESEM Lauf ausgefallen sind (Kontingent, Schlüssel). Der nächste Lauf fragt sie wieder.</summary>
-    private readonly HashSet<Configuration.SubtitleProvider> _quellenAus = new();
+    /// <summary>F-M713: Quellen, die in DIESEM Lauf ausgefallen sind (Kontingent, Schlüssel). Der nächste Lauf fragt sie wieder.
+    /// F-M769: geführt als Schlüssel — was eine Quelle IST, nicht wie sie heißt.</summary>
+    private readonly HashSet<string> _quellenAus = new(StringComparer.Ordinal);
 
     /// <summary>
     /// F-M499 (gemessen 15.11.2026, 16:17): die Quellen, die in DIESEM Lauf wirklich antreten — die
@@ -8009,7 +8135,7 @@ public sealed class UploadPipeline : IPackFiller
     private List<Configuration.SubtitleProvider> UploadSources(bool? isSeries) =>
         UploadSourceOrder(isSeries)
             .Where(SourceAllowed)
-            .Where(quelle => _config.DryRun || _config.IsConfiguredForUpload(quelle))
+            .Where(quelle => _config.DryRun || CapsOf(quelle).ReadyForUpload)
             .Where(QueuedForSource)
             .ToList();
 
@@ -8054,16 +8180,25 @@ public sealed class UploadPipeline : IPackFiller
     /// </summary>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film, null wenn nicht bekannt.</param>
     /// <returns>Die Quellen in der Reihenfolge, in der sie angetreten werden — ohne Quellen, die keinen Upload-Weg haben.</returns>
-    private Configuration.SubtitleProvider[] UploadSourceOrder(bool? isSeries) =>
+    private Configuration.SubtitleProvider[] UploadSourceOrder(bool? isSeries)
+    {
         // F-M698: die Reihenfolge kommt aus der gespeicherten Liste (jede Anzahl Quellen), nicht mehr
         // aus zwei Werten. Ist die Medienart unbekannt, zaehlen beide Arten — jede Quelle einmal.
-        (isSeries is { } art
-            ? Api.Endpoints.SourceOrder.Sequence(_config, art)
-            : Api.Endpoints.SourceOrder.Sequence(_config, isSeries: true)
-                .Concat(Api.Endpoints.SourceOrder.Sequence(_config, isSeries: false))
-                .Distinct())
-            .Where(Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath)
+        // F-M769: die Frage „kann diese Quelle ueberhaupt hochladen" ist ihre Fähigkeit (CanUpload),
+        // nicht eine Aufzaehlung von Namen in einem Katalog.
+        IEnumerable<Sources.ISourceEngine> reihe = isSeries is { } art
+            ? Api.Endpoints.SourceOrder.Engines(_sources, _config, art)
+            : Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries: true)
+                .Concat(Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries: false))
+                .DistinctBy(engine => engine.Capabilities.Key);
+
+        return reihe
+            .Where(engine => engine.Capabilities.CanUpload)
+            .Select(engine => Api.Endpoints.Provenance.Provider(engine.Capabilities.Key))
+            .Where(provider => provider is not null)
+            .Select(provider => provider!.Value)
             .ToArray();
+    }
 
     /// <summary>
     /// F-M489: has ANY upload source still to get this pair? Asked per source, because a tvst upload must
@@ -8106,22 +8241,19 @@ public sealed class UploadPipeline : IPackFiller
     /// beim Namen. SubDL führt keine Liste und ist damit von selbst offen; die beiden Seiten führen je
     /// eine geschlossene und sagen bei Unbekanntem nein.
     /// </remarks>
-    public static bool NimmtSprache(Configuration.SubtitleProvider quelle, string? language, bool? isSeries) => quelle switch
+    public static bool NimmtSprache(Configuration.SubtitleProvider quelle, string? language, bool? isSeries)
     {
-        // F-M509: die Serienseite ist nur fuer Serien zustaendig, die Filmseite nur fuer Filme. Ist die
-        // Medienart unbekannt, zaehlt jede Seite, die die Sprache fuehrt — das kann eine Quelle hoechstens
-        // WEITER als offen zaehlen, nie eine faelschlich schliessen.
-        Configuration.SubtitleProvider.TvSubtitles =>
-            Sources.SourceLanguages.NimmtSprache(
-                Api.Endpoints.SourceOrder.KeyOf(Configuration.SubtitleProvider.TvSubtitles), language)
-            && isSeries != false,
-        Configuration.SubtitleProvider.MovieSubtitles =>
-            Sources.SourceLanguages.NimmtSprache(
-                Api.Endpoints.SourceOrder.KeyOf(Configuration.SubtitleProvider.MovieSubtitles), language)
-            && isSeries != true,
-        _ => Sources.SourceLanguages.NimmtSprache(
-            Api.Endpoints.SourceOrder.KeyOf(quelle), language),
-    };
+        // F-M509: eine Quelle, die eine Medienart nicht bedient, nimmt deren Sprachen nicht an. Ist die
+        // Medienart unbekannt, zaehlt jede Quelle, die die Sprache fuehrt — das kann eine Quelle
+        // hoechstens WEITER als offen zaehlen, nie eine faelschlich schliessen.
+        // F-M769: beide Haelften sind Fähigkeiten der Quelle (Sprachauskunft und Medienarten), nicht
+        // zwei Namen mit je einer Sonderregel.
+        Sources.SourceCapabilities seat = Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))
+            ?? new Sources.SourceCapabilities { Key = Api.Endpoints.SourceOrder.KeyOf(quelle), ServesSeries = true, ServesMovies = true };
+
+        bool medienart = isSeries is not { } art || seat.Serves(art);
+        return medienart && Sources.SourceLanguages.NimmtSprache(seat.Key, language);
+    }
 
     private bool AnyUploadSourceStillWants(
         string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null) =>
@@ -8254,10 +8386,32 @@ public sealed class UploadPipeline : IPackFiller
     /// Aussage und darf als <c>duplicate-self-echo</c> im Store stehen.
     /// </summary>
     private bool IrgendeineQuelleHat(
-        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null) =>
-        Marke(Configuration.SubtitleProvider.Subdl, mediaHash, language, hearingImpaired, subPos)
-        || (isSeries && Marke(Configuration.SubtitleProvider.TvSubtitles, mediaHash, language, hearingImpaired, subPos))
-        || (!isSeries && Marke(Configuration.SubtitleProvider.MovieSubtitles, mediaHash, language, hearingImpaired, subPos));
+        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null)
+    {
+        // F-M769: „hat irgendeine Quelle dieses Paar" laeuft ueber die SITZE: nur eine Quelle, die die
+        // Medienart bedient und eine eigene Mark-Spalte fuehrt, kann hier etwas stehen haben.
+        foreach (var seat in Sources.SourceRegistry.Seats)
+        {
+            if (!seat.CanUpload || !seat.Serves(isSeries)
+                || Api.Endpoints.Provenance.Provider(seat.Key) is not { } quelle)
+            {
+                continue;
+            }
+
+            var spalten = MarkColumns(quelle);
+            if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub && !spalten.Os)
+            {
+                continue;
+            }
+
+            if (Marke(quelle, mediaHash, language, hearingImpaired, subPos))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// F-M669: EINE Stelle, die die Marke einer Quelle mit oder ohne Position fragt — der Aufrufer, der

@@ -42,7 +42,9 @@ using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
+using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -184,11 +186,11 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        Check(mitTvst.Engines.Count == 3,
-            "F-M682 (c): die Registry gibt die drei Engines als Liste heraus",
+        Check(mitTvst.Engines.Count == 5,
+            "F-M682 (c): die Registry gibt die fünf Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subdl", "tvsubtitles", "moviesubtitles" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -198,14 +200,14 @@ internal static class Program
             .ToList();
         Check(ohneKey.Count == 0,
             "F-M682 (c): jede Engine nennt ihren Key und ihren Anzeigenamen",
-            ohneKey.Count == 0 ? "3 von 3" : "ohne: " + string.Join(", ", ohneKey));
+            ohneKey.Count == 0 ? "4 von 4" : "ohne: " + string.Join(", ", ohneKey));
 
         var nichtNachschlagbar = mitTvst.Keys
             .Where(k => mitTvst.ByKey(k) is null)
             .ToList();
         Check(nichtNachschlagbar.Count == 0 && mitTvst.ByKey("gibtesnicht") is null,
             "F-M682 (c): ByKey findet jede Engine und erfindet keine",
-            nichtNachschlagbar.Count == 0 ? "3 von 3, unbekannt → null" : "fehlt: " + string.Join(", ", nichtNachschlagbar));
+            nichtNachschlagbar.Count == 0 ? "4 von 4, unbekannt → null" : "fehlt: " + string.Join(", ", nichtNachschlagbar));
 
         var sprachlos = mitTvst.Engines
             .Where(e => e.Capabilities.Language?.ToSite("DEU") is not { Length: > 0 })
@@ -225,6 +227,35 @@ internal static class Program
             "subdl imdb=" + subdlCap.SearchesByImdb + " packs=" + subdlCap.CanSeasonPacks
             + ", tvst name=" + tvstCap.SearchesByName + ", msub packs=" + msubCap.CanSeasonPacks
             + " report=" + msubCap.CanReport);
+
+        // Die vierte Quelle: Filme UND Serien, Suche über alle vier Schlüssel, Abgabe gebaut (aber ohne
+        // Nachlauf), KEIN Meldeweg und KEIN Staffelpack — beides gemessen (404 auf den Melde-Pfad, kein
+        // Behälter in der Schnittstelle), nicht behauptet.
+        var osCap = mitTvst.ByKey("os")!.Capabilities;
+        Check(osCap.CanUpload && !osCap.CanReport && !osCap.CanPostprocess
+              && osCap.ServesSeries && osCap.ServesMovies
+              && osCap.SearchesByImdb && osCap.SearchesByTmdb && osCap.SearchesByName && osCap.SearchesByHash
+              && osCap.CanQuota && !osCap.CanOfferSeasonPacks && !osCap.CanSeasonPacks,
+            "F-M682: die vierte Quelle sagt, was sie kann — Abgabe und Kontingent ja, Meldeweg und Behälter nein",
+            "os upload=" + osCap.CanUpload + " report=" + osCap.CanReport
+            + " packs=" + osCap.CanSeasonPacks + " quota=" + osCap.CanQuota
+            + " imdb/tmdb/name/hash=" + osCap.SearchesByImdb + "/" + osCap.SearchesByTmdb + "/"
+            + osCap.SearchesByName + "/" + osCap.SearchesByHash);
+
+        // Die Sprachbrücke der vierten Quelle in beide Richtungen, samt dem DREI-buchstabigen Kennzeichen,
+        // das nur die Abgabe braucht (sublanguageid). Gemessen ist die Liste der Seite (105 Kennzeichen,
+        // GET /infos/languages) — hier wird die Umrechnung geprüft, nicht die Liste.
+        Check(osCap.Language is not null
+              && osCap.Language.ToSite("DEU") == "de" && osCap.Language.ToSite("ENG") == "en"
+              && osCap.Language.ToSite("POR") == "pt-pt" && osCap.Language.ToSite("POB") == "pt-br"
+              && OsLanguages.UploadCode("DEU") == "ger" && OsLanguages.UploadCode("ENG") == "eng"
+              && osCap.Language.FromSite("de") == "DEU",
+            "F-M735: die vierte Quelle rechnet unsere ISO-Kennzeichen auf ihre Zweisteller um — und zurück",
+            "DEU→" + (osCap.Language?.ToSite("DEU") ?? "<null>")
+            + " POR→" + (osCap.Language?.ToSite("POR") ?? "<null>")
+            + " POB→" + (osCap.Language?.ToSite("POB") ?? "<null>")
+            + " de→" + (osCap.Language?.FromSite("de") ?? "<null>")
+            + " Upload(DEU)→" + (OsLanguages.UploadCode("DEU") ?? "<null>"));
 
         // -----------------------------------------------------------------------------------------
         // (d) Die vier Aufträge sind die EINZIGEN öffentlichen Methoden des Kontrakts.
@@ -338,6 +369,9 @@ internal static class Program
 
             // ---- D: die Übernahme beim ersten Start ----
             var ersterLauf = SourceSettingsSeed.Ensure(tmp, uebernahmeConfig);
+            // Die vierte Quelle hat keinen Alt-Wert in der Plugin-Konfiguration (kein Konto, kein
+            // Schlüssel) — sie bekommt beim ersten Start KEINE Datei, sondern lebt von den Vorgaben ihrer
+            // Erklärung, bis der Betreiber ihren Schlüssel einträgt. Deshalb stehen hier weiter drei.
             string[] quellen = { "subdl", "tvsubtitles", "moviesubtitles" };
             Check(ersterLauf.Count == 3 && quellen.All(k => File.Exists(SourceSettingsFile.PathIn(tmp, k))),
                 "F-M683 (D): der erste Start schreibt je Quelle GENAU EINE Datei unter sources/",
@@ -377,11 +411,15 @@ internal static class Program
                 registry.Engine<SubdlEngine>()!.Settings.Path,
                 registry.Engine<TvstEngine>()!.Settings.Path,
                 registry.Engine<MsubEngine>()!.Settings.Path,
+                registry.Engine<OsEngine>()!.Settings.Path,
+                registry.Engine<SubsourceEngine>()!.Settings.Path,
             };
-            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 3
+            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 5
                   && quellen.Select(k => string.Equals(dateien[Array.IndexOf(quellen, k)],
-                      SourceSettingsFile.PathIn(tmp, k), StringComparison.Ordinal)).All(x => x),
-                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — drei verschiedene Pfade, je <key>.json",
+                      SourceSettingsFile.PathIn(tmp, k), StringComparison.Ordinal)).All(x => x)
+                  && string.Equals(dateien[3], SourceSettingsFile.PathIn(tmp, OsEngine.SourceKey), StringComparison.Ordinal)
+                  && string.Equals(dateien[4], SourceSettingsFile.PathIn(tmp, SubsourceEngine.SourceKey), StringComparison.Ordinal),
+                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — fünf verschiedene Pfade, je <key>.json",
                 string.Join(", ", dateien.Select(d => Path.GetFileName(d!))));
 
             // Eine kopierte Datei gehört weiter der Quelle, die in ihr steht: sie gilt für die andere
@@ -395,7 +433,7 @@ internal static class Program
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            Check(sicht.Count == 3 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
+            Check(sicht.Count == 5 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
                 "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
@@ -441,6 +479,12 @@ internal static class Program
             // nur den Download (F-M508).
             var erwarteteFelder = new[]
             {
+                // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1."): die fuenfte Quelle fuehrt die Reihe —
+                // ihre Felder stehen deshalb zuerst. NUR der Download: einen Upload-Weg gibt es nicht,
+                // also auch kein Abgabe-Badge; der Schluessel ist Pflicht, und seit F-M831 stehen die
+                // zwei Packs-Schalter danach — wie bei SubDL.
+                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
+                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
                 "subdl uploadEnabled = false", "subdl downloadEnabled = true",
                 "subdl packsEnabled = true", "subdl reportEnabled = true",
                 "subdl apiKey = [leer]", "subdl account = [leer]", "subdl password = [leer]",
@@ -453,6 +497,14 @@ internal static class Program
                 "tvsubtitles preferSeasonZip = true",
                 // F-M712: moviesubtitles.org fuehrt jetzt auch einen Upload-Schalter — Vorgabe AUS.
                 "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
+                // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
+                // (die Adresse steht im Client), kein Pack- und kein Melde-Schalter — beides kann sie
+                // nicht. Die Vorgabe der Abgabe ist AUS, wie bei den anderen.
+                "os uploadEnabled = false", "os downloadEnabled = true",
+                "os apiKey = [leer]", "os account = [leer]", "os password = [leer]",
+                // Die dokumentierte Suche-Einstellung ai_translated als Schalter dieser Quelle — AUS,
+                // wie die Plugin-Einstellung fuer SubDL.
+                "os allowAiTranslatedSubs = false",
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
@@ -482,15 +534,21 @@ internal static class Program
             };
             var reiheFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: false);
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
-            Check(reiheFilm.Count == 2
+            // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
+            // genannten behalten ihre Reihenfolge, die neue steht dahinter.
+            Check(reiheFilm.Count == 4
                   && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl,
-                "F-M698: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest",
+                  && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
+                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
                 string.Join(", ", reiheFilm));
-            Check(reiheSerie.Count == 2
+            Check(reiheSerie.Count == 4
                   && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
-                  && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl,
-                "F-M698: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
+                  && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
+                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
             var nurSubdl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -498,10 +556,12 @@ internal static class Program
                 SourceOrderList = "subdl",
             };
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            Check(restFilm.Count == 2
+            Check(restFilm.Count == 4
                   && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles,
-                "F-M698: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus",
+                  && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
+                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
+                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
                 string.Join(", ", restFilm));
 
             var ohneListe = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -569,7 +629,8 @@ internal static class Program
                 e => (e.Capabilities.ServesSeries, e.Capabilities.ServesMovies));
             Check(arten["subdl"] == (true, true)
                   && arten["tvsubtitles"] == (true, false)
-                  && arten["moviesubtitles"] == (false, true),
+                  && arten["moviesubtitles"] == (false, true)
+                  && arten["os"] == (true, true),
                 "F-M696: jede Quelle sagt, ob sie Serien, Filme oder beides fuehrt",
                 string.Join(", ", arten.Select(kv => kv.Key + "=" + (kv.Value.ServesSeries ? "S" : "")
                     + (kv.Value.ServesMovies ? "F" : ""))));
@@ -703,9 +764,11 @@ internal static class Program
                   && !f713Download.Contains("_stopRun = false", StringComparison.Ordinal),
                 "F-M713: der Download-Lauf kennt keinen Abbruch des GANZEN Laufs wegen eines Kontingents mehr",
                 "_stopRun ist aus dem Code verschwunden");
-            Check(f713Download.Contains("MerkeQuelleTot(Configuration.SubtitleProvider.Subdl)", StringComparison.Ordinal),
-                "F-M713: ein Download-429 nimmt SubDL aus dem Lauf",
-                "MerkeQuelleTot(Subdl) im 429-Zweig");
+            // F-M769: der 429 nimmt die HAUPTSUCHE aus dem Lauf — gewaehlt ueber ihre Faehigkeit, nicht
+            // ueber ihren Namen.
+            Check(f713Download.Contains("MerkeQuelleTot(MainSearchKey)", StringComparison.Ordinal),
+                "F-M713: ein Download-429 nimmt die Hauptsuche aus dem Lauf",
+                "MerkeQuelleTot(MainSearchKey) im 429-Zweig");
             Check(f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
                   && f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
                   && f713Download.Contains("F-M713: die Hauptsuche ist ausgefallen", StringComparison.Ordinal),
@@ -713,12 +776,14 @@ internal static class Program
                 "continue statt return");
 
             string f713Upload = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
-            Check(f713Upload.Contains("_config.IsUploadEnabled(provider) && !_quellenAus.Contains(provider)", StringComparison.Ordinal),
+            // F-M769: die Frage lautet jetzt „darf diese Quelle ueberhaupt senden (ihre Faehigkeit) und
+            // ist sie in diesem Lauf noch dabei" — gefragt mit dem Schluessel.
+            Check(f713Upload.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal),
                 "F-M713: der Upload fragt Schalter UND Ausfall — eine ausgefallene Quelle tritt nicht mehr an",
-                "_config.IsUploadEnabled(provider) && !_quellenAus.Contains(provider)");
-            Check(f713Upload.Contains("_quellenAus.Add(Configuration.SubtitleProvider.Subdl)", StringComparison.Ordinal)
+                "_sources.UploadOn(key) && !_quellenAus.Contains(key)");
+            Check(f713Upload.Contains("_quellenAus.Add(MainSearchKey)", StringComparison.Ordinal)
                   && !f713Upload.Contains("stopping upload run early", StringComparison.Ordinal),
-                "F-M713: ein Upload-429 nimmt SubDL aus dem Lauf, statt den Lauf zu beenden",
+                "F-M713: ein Upload-429 nimmt die Hauptsuche aus dem Lauf, statt den Lauf zu beenden",
                 "kein 'stopping upload run early' mehr");
 
             // F-M714 (Betreiberansage 22.11.2026: „Gilt eigentlich generell. Wenn eine Quelle ausfällt
@@ -735,7 +800,7 @@ internal static class Program
 
             // F-M715: eine Quelle, die in den Timeout laeuft, bleibt fuer den Rest des Laufs draussen —
             // sonst zahlt jede weitere Spur erneut den vollen Client-Timeout.
-            Check(f713Upload.Contains("_quellenAus.Add(quelle)", StringComparison.Ordinal)
+            Check(f713Upload.Contains("_quellenAus.Add(Api.Endpoints.Provenance.Name(quelle))", StringComparison.Ordinal)
                   && f713Upload.Contains("(F-M715)", StringComparison.Ordinal)
                   && f713Upload.Contains("the other source keeps going", StringComparison.Ordinal),
                 "F-M715: ein Timeout nimmt die Quelle fuer den Rest des Laufs heraus, die andere macht weiter",
@@ -874,14 +939,47 @@ internal static class Program
             var badges = SubdlEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var tvstBadges = TvstEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             var msubBadges = MsubEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
+            // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
+            // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
+            var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
+            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
+                "F-M836: die Standardreihenfolge ist subsource, subdl, tvst, mst, os — die fuenfte Quelle fuehrt (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+                "Reihe: " + string.Join(",", sitzReihe));
+            // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
+            // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
+            // Engine-Liste nicht: die Karten zeigten subsource weiter auf Platz 5.
+            var gebauteReihe = registry.Engines.Select(x => x.Capabilities.Key).ToList();
+            Check(gebauteReihe.SequenceEqual(sitzReihe),
+                "F-M833: die gebaute Registry traegt dieselbe Folge wie die Sitzreihe — Karten und Abfrage sehen subsource auf Platz 3",
+                "Registry: " + string.Join(",", gebauteReihe));
+            // F-M834 (Betreiberansage 30.11.2026): „Subsource bitte als subsource.net durchgängig in der
+            // GUI" und „Os im reiter bitte zu opensubtitles ausschreiben", danach „im reiter das .net
+            // weglassen". Der Reiter trägt die kurze Beschriftung, die Karte den vollen Namen.
+            Check(OsEngine.Seat.Tab == "opensubtitles",
+                "F-M834: der Reiter der vierten Quelle ist ausgeschrieben — opensubtitles statt os",
+                OsEngine.Seat.Tab);
+            Check(SubsourceEngine.Seat.Tab == "subsource",
+                "F-M834: der Reiter der fuenften Quelle bleibt kurz — subsource, ohne .net",
+                SubsourceEngine.Seat.Tab);
+            Check(SubsourceEngine.Seat.DisplayName == "subsource.net",
+                "F-M834: die Karte der fuenften Quelle traegt den vollen Namen subsource.net",
+                SubsourceEngine.Seat.DisplayName);
+            var subsourceKey = SubsourceEngine.Declared.First(f => f.Key == SubsourceEngine.FieldApiKey);
+            Check(subsourceKey.Help == "Free API key after registration at subsource.net."
+                  && subsourceKey.HelpUrl == "https://subsource.net"
+                  && subsourceKey.HelpLink == "subsource.net",
+                "F-M833: der Hilfetext des Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite, und der Link fuehrt auf die Seite selbst",
+                $"Help=\"{subsourceKey.Help}\" Url={subsourceKey.HelpUrl} Link={subsourceKey.HelpLink}");
+            var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
                   && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled" })
+                  && subsourceBadges.SequenceEqual(new[] { "downloadEnabled", "packsEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
                 "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles nur der Download (F-M508), und kein Zugangsfeld steht in der Reihe",
+                + "moviesubtitles nur der Download (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
-                + " msub=" + string.Join(",", msubBadges));
+                + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
             Check(feldStand.SequenceEqual(erwarteteFelder),
                 "F-M683 (A)/F-M691: die Felder der drei Quellen sind die vereinbarten — Richtungen zuerst, "
@@ -921,10 +1019,23 @@ internal static class Program
                 registry, tmp, SubdlEngine.SourceKey,
                 new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = string.Empty });
             var nachLeerem = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
-            Check(leerGeheim.Ok && nachLeerem.Has(SubdlEngine.FieldApiKey)
-                  && string.Equals(nachLeerem.Secret(SubdlEngine.FieldApiKey), PruefSchluessel, StringComparison.Ordinal),
-                "F-M683 (C): ein leeres Geheimfeld bedeutet „unverändert lassen\" — der abgelegte Wert bleibt",
+            // F-M819 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): die Regel von F-M683
+            // gilt jetzt nur noch fuer `null` („ich sage nichts dazu"). Der ausdruecklich leere Text
+            // loescht — vorher blieb er stillschweigend folgenlos, und ein Geheimnis war nicht zu entfernen.
+            Check(leerGeheim.Ok && !nachLeerem.Has(SubdlEngine.FieldApiKey),
+                "F-M819: ein ausdruecklich leeres Geheimfeld loescht den abgelegten Wert",
                 "gesetzt=" + nachLeerem.Has(SubdlEngine.FieldApiKey));
+
+            // Erst wieder einen Wert ablegen — sonst prueft der null-Fall an einem bereits geloeschten Feld.
+            _ = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
+                registry, tmp, SubdlEngine.SourceKey,
+                new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = PruefSchluessel });
+            var stillGeheim = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Save(
+                registry, tmp, SubdlEngine.SourceKey,
+                new Dictionary<string, string?> { [SubdlEngine.FieldApiKey] = null });
+            var nachNull = SourceSettingsFile.Load(tmp, SubdlEngine.SourceKey, SubdlEngine.Declared);
+            Check(stillGeheim.Ok && nachNull.Has(SubdlEngine.FieldApiKey),
+                "F-M819: null heisst 'ich sage nichts dazu' — der abgelegte Wert bleibt stehen");
 
             // ---- F-M754: derselbe Schalter, derselbe Name, dieselbe Zeile Hilfe --------------------
             // Betreiberanweisung 25.11.2026: "Die gui Beschreibung zu prefer season zips bitte auch zum
@@ -1527,10 +1638,1106 @@ internal static class Program
         Sprachauskunft(root, plugin);
 
         // -----------------------------------------------------------------------------------------
+        // (p) Die vierte Quelle im LAUF: Auftragsfelder, Bindung Provider -> Engine, Frage-Reihenfolge,
+        //     verdrahteter Endpunkt — und die Anfrage, die sie wirklich stellt (gezählter Fake).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(p) die vierte Quelle steht im Lauf, nicht nur im Build");
+        VierteQuelleImLauf(root, plugin);
+
+        // -----------------------------------------------------------------------------------------
+        // (q) F-M808: geholt wird mit dem GRIFF der Suche, nie mit der Adresse des Kandidaten.
+        //     Anlass: OpenSubtitles fuehrte die Satz-Kennung im Adressfeld, der Lauf gab sie als
+        //     Datei-Kennung aus und bekam einen fremden Film (8077308 -> 647 Cues, kroatisch,
+        //     statt der angefragten 1861 Cues deutsch).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(q) Griff statt Adresse beim Abruf (F-M808)");
+
+        string kandidatDatei = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(kandidatDatei.Contains("public string Handle { get; set; }", StringComparison.Ordinal),
+            "F-M808: der Kandidat traegt seinen Griff getrennt von der Adresse");
+        Check(kandidatDatei.Contains("public int Season { get; set; }", StringComparison.Ordinal)
+              && kandidatDatei.Contains("public int Episode { get; set; }", StringComparison.Ordinal),
+            "F-M808: Staffel und Folge sind beim Einbau des Griffs nicht verloren gegangen");
+
+        string laufDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(laufDatei.Contains("Handle = c.Handle ?? string.Empty,", StringComparison.Ordinal),
+            "F-M808: der Kandidat der Hauptsuche bekommt den Griff der Quelle");
+        Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? cand.Url : cand.Handle", StringComparison.Ordinal),
+            "F-M808: der Nebenquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
+        Check(laufDatei.Contains("string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle", StringComparison.Ordinal),
+            "F-M808: der Zusatzquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
+        Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal),
+            "F-M808: das Behaelter-Mitglied wird ueber den Griff geholt");
+        Check(laufDatei.Contains("string.IsNullOrEmpty(handle) ? \"n:\" + nId : handle", StringComparison.Ordinal),
+            "F-M808: die Hauptsuche kleidet nur noch ohne Griff in die Altform n:");
+        Check(!laufDatei.Contains("new Sources.SourceFetchRequest(cand.Url)", StringComparison.Ordinal)
+              && !laufDatei.Contains("new Sources.SourceFetchRequest(hit.Url)", StringComparison.Ordinal),
+            "F-M808: keine Abrufstelle gibt die Adresse ungeprueft als Griff aus");
+
+        string osDatei = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
+        Check(!osDatei.Contains("Address = t.SrtId,", StringComparison.Ordinal),
+            "F-M808: OpenSubtitles legt die Satz-Kennung nicht mehr ins Adressfeld");
+        Check(osDatei.Contains("opensubtitles.com/en/subtitles/", StringComparison.Ordinal),
+            "F-M808: die Adresse ist die Seite des Eintrags");
+
+        // -----------------------------------------------------------------------------------------
+        // (r) F-M809: die Bildraten-Umrechnung ist eine FAEHIGKEIT der Quelle, kein Sonderweg im Lauf.
+        //     Gemessen an OpenSubtitles.com: ein Untertitel mit 25 fps, mit in_fps=25/out_fps=23.976
+        //     geholt, wird um 25/23.976 gestreckt (letzte Zeitmarke 01:21:05,869 -> 01:24:33,687 bei
+        //     gleicher Cue-Zahl 1103).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(r) Bildraten-Umrechnung als Faehigkeit (F-M809)");
+
+        string vertrag = File.ReadAllText(Path.Combine(sourcesDir, "SourceContract.cs"));
+        Check(vertrag.Contains("public bool CanConvertFramerate { get; init; }", StringComparison.Ordinal),
+            "F-M809: die Umrechnung ist eine Faehigkeit der Quelle");
+        Check(vertrag.Contains("public double InFps { get; init; }", StringComparison.Ordinal)
+              && vertrag.Contains("public double OutFps { get; init; }", StringComparison.Ordinal),
+            "F-M809: der Abrufauftrag traegt beide Bildraten");
+        Check(osDatei.Contains("CanConvertFramerate = true,", StringComparison.Ordinal),
+            "F-M809: OpenSubtitles.deklariert die Faehigkeit");
+
+        string client = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(client.Contains("felder[\"in_fps\"] = inFps;", StringComparison.Ordinal)
+              && client.Contains("felder[\"out_fps\"] = outFps;", StringComparison.Ordinal),
+            "F-M809: der Client schickt in_fps und out_fps");
+
+        Check(laufDatei.Contains("candCaps?.CanConvertFramerate == true", StringComparison.Ordinal),
+            "F-M809: die Vorpruefung entscheidet ueber die Faehigkeit, nicht ueber den Quellennamen");
+        Check(laufDatei.Contains("— FPS convert {Release}", StringComparison.Ordinal),
+            "F-M809: die Umrechnung steht im Protokoll");
+        int ratenStellen = 0;
+        for (int i = laufDatei.IndexOf("InFps = cand.ConvertFromFps,", StringComparison.Ordinal);
+             i >= 0;
+             i = laufDatei.IndexOf("InFps = cand.ConvertFromFps,", i + 1, StringComparison.Ordinal))
+        {
+            ratenStellen++;
+        }
+
+        Check(ratenStellen >= 2,
+            "F-M809: BEIDE Kandidaten-Abrufe geben die Raten mit");
+        Check(osDatei.Contains("DownloadAsync(dateiId, request.InFps, request.OutFps, ct)", StringComparison.Ordinal),
+            "F-M809: die Engine reicht die Raten an den Client durch");
+
+        // -----------------------------------------------------------------------------------------
+        // (s) F-M811: die Balken JE QUELLE tragen den Tarif, den die Quelle SELBST nennt.
+        //     Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free, Opensubtitles plan: XXX".
+        //     Geprueft wird der Weg, nicht ein Name: der Tarif steht am schmalen Kontingent-Vertrag,
+        //     beide Quellen fuellen ihn aus ihrer eigenen Auskunft, und die Zeilen im Endpunkt sowie
+        //     die Zeichnung in der Oberflaeche verzweigen ueber keine Quelle.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M839 (Betreiberbefund 30.11.2026: „Subsource balken konnen so nicht stimmen os balken sind
+        // weg"): der Balken rechnet used = Grenze - Rest. Rest und Grenze muessen aus DEMSELBEN Topf
+        // kommen, und eine Quelle, die ein Kontingent fuehrt, behaelt ihre Zeile auch dann, wenn sie
+        // es gerade nicht lesen kann (gescheiterte Anmeldung, HTTP 503).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M841 (Betreiberbefund 30.11.2026: "The order of sources seems to be rearranged after plugin
+        // update"): Karten, gespeicherte Liste und Lauf fuehren die fuenfte Quelle auf Platz 1, der
+        // Ampel-Block der Seite stand aber noch in der alten Folge und fuehrte sie zuletzt.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M842 (Betreiberauftrag 30.11.2026: "Und bitte einmal pruefen ob die api rate limits und
+        // download/upload rate limits auch auf subsource und os wirken"): beide Drosseln sitzen in
+        // gemeinsamem Code, nicht je Quelle — die API-Pause in der einen Client-Fabrik, der
+        // Uebertragungs-Takt im gemeinsamen Abruf- und Abgabeweg. Gemessen am 30.11.2026.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        // -----------------------------------------------------------------------------------------
+        // F-M844 (Betreiberansage 30.11.2026: "Abrufkontingent erschöpft ist kein reject sondern ein
+        // pass." / "Kein pass sondern ein skip") und F-M845 ("Und auch subsource hat packs die
+        // gechacht werden sollten").
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(w) Erschoepftes Kontingent ist ein Skip, subsource-Packs liegen in der Ablage");
+
+        string abruf844 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(!abruf844.Contains("SkippedByQuota", StringComparison.Ordinal)
+              && abruf844.Contains("summary.SkippedItems++;", StringComparison.Ordinal),
+            "F-M844: der Skip zaehlt in den vorhandenen Skip-Topf, ohne eigenen Zaehler");
+        Check(abruf844.Contains("download skip {Release}", StringComparison.Ordinal),
+            "F-M844: die Zeile heisst \"download skip\", nicht \"download reject\"");
+        Check(abruf844.Contains("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal),
+            "F-M848: jeder Weg OHNE Abruf ist ein Skip, nicht nur die Kontingent-Sperre");
+        int skipBlock = abruf844.IndexOf("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal);
+        int skipEnde = skipBlock < 0 ? -1 : abruf844.IndexOf("continue;", skipBlock, StringComparison.Ordinal);
+        Check(skipBlock > 0 && skipEnde > skipBlock
+              && !abruf844[skipBlock..skipEnde].Contains("RememberAndReportAsync", StringComparison.Ordinal)
+              && !abruf844[skipBlock..skipEnde].Contains("RejectedCandidates", StringComparison.Ordinal),
+            "F-M844: ein Skip schreibt kein Urteil und erhoeht keinen Reject-Zaehler");
+
+        string vertrag844 = File.ReadAllText(Path.Combine(sourcesDir, "SourceContract.cs"));
+        Check(vertrag844.Contains("QuotaSpent", StringComparison.Ordinal)
+              && File.ReadAllText(Path.Combine(plugin, "Api", "DownloadOutcome.cs")).Contains("public bool Skipped", StringComparison.Ordinal),
+            "F-M844: Vertrag und Ergebnis kennen den Grund \"Kontingent erschoepft\" und das Skip-Kennzeichen");
+
+        Console.WriteLine("(z) Keine Systemmeldung steht in voller Laenge in der Ampel (F-M851)");
+        string statusQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
+        Check(statusQuelle.Contains("Message = Kurz(licht.Message)", StringComparison.Ordinal),
+            "F-M851: die Meldung der Engine geht durch die Kurzform");
+        Check(statusQuelle.Contains("Message = Kurz(ex.Message)", StringComparison.Ordinal),
+            "F-M851: die Meldung einer Ausnahme geht durch die Kurzform");
+        Check(statusQuelle.Contains("return \"TLS error\";", StringComparison.Ordinal)
+              && statusQuelle.Contains("return \"timeout\";", StringComparison.Ordinal),
+            "F-M851: TLS- und Zeitfehler haben je ein Wort");
+        Check(!statusQuelle.Contains("Message = ex.Message", StringComparison.Ordinal)
+              && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
+            "F-M851: kein Weg schreibt die volle Systemmeldung in die Ampel");
+
+        // F-M862 (Betreiberbefund 01.12.2026: "Das du den fehler findest wieso nach update des plugins die
+        // Reihenfolge ändert"): eine geaenderte Reihenfolge muss im Protokoll nachweisbar sein — der Wert
+        // steht dort, statt hinter "gesetzt" zu verschwinden.
+        Console.WriteLine("(w2) Eine geaenderte Reihenfolge steht mit ihrem Wert im Protokoll (F-M862)");
+        {
+            string protokoll = File.ReadAllText(Path.Combine(plugin, "Configuration", "SettingsChangeLog.cs"));
+            Check(protokoll.Contains("WertSichtbar", StringComparison.Ordinal),
+                "F-M862: die wertsichtbaren Einstellungen stehen in einer Liste");
+            Check(protokoll.Contains("\"SourceOrderList\"", StringComparison.Ordinal)
+                  && protokoll.Contains("Anzeige(string name, object? wert)", StringComparison.Ordinal),
+                "F-M862: die Reihenfolge steht mit ihrem Wert im Protokoll");
+            Check(protokoll.Contains("Anzeige(eigenschaft.Name, alt)", StringComparison.Ordinal),
+                "F-M862: die Anzeige kennt den Namen der Eigenschaft");
+        }
+
+        Console.WriteLine("(y) Jede pack-faehige Quelle legt ihre Behaelter in die Ablage (F-M849)");
+
+        // F-M849 (Betreiberansage 01.12.2026: „Evtl eine generelle Regel einführen dass wenn capability pack
+        // für die source da ist, diese auch gecacht werden"): die Regel haengt an der FAEHIGKEIT, nicht am
+        // Namen. Jede Engine, die Behaelter anbietet, muss die gemeinsame Ablage benutzen — die Hauptsuche
+        // ueber `OwnsArchiveFetch` (der Weg liegt in der Pipeline), jede andere in ihrer eigenen Engine.
+        var packQuellen = new List<string>();
+        foreach (var datei in Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories))
+        {
+            string quelle = File.ReadAllText(datei);
+            if (!quelle.Contains("CanOfferSeasonPacks = true", StringComparison.Ordinal)) continue;
+            string name = Path.GetFileNameWithoutExtension(datei);
+            bool eigeneAblage = quelle.Contains("ArchiveCache", StringComparison.Ordinal);
+            bool hauptweg = quelle.Contains("OwnsArchiveFetch = true", StringComparison.Ordinal);
+            packQuellen.Add((eigeneAblage || hauptweg) ? name : name + " (OHNE)");
+            Check(eigeneAblage || hauptweg,
+                "F-M849: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
+                "weder eigene Ablage noch Hauptweg");
+        }
+        Check(packQuellen.Count >= 3, "F-M849: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
+        Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
+            "F-M849: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
+        string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
+        Check(ablageQuelle.Contains("Pipeline.LogUtil.Normal", StringComparison.Ordinal)
+              && ablageQuelle.Contains("(F-M849)", StringComparison.Ordinal),
+            "F-M849: die Ablage meldet Treffer und Ablage im normalen Log (sonst ist sie nicht nachweisbar)");
+
+        Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
+
+        int vorSuche = abruf844.IndexOf("F-M847", StringComparison.Ordinal);
+        int ersteSuche = abruf844.IndexOf("ForeignCandidatesAsync(", StringComparison.Ordinal);
+        Check(vorSuche > 0 && ersteSuche > vorSuche,
+            "F-M847: die Kontingent-Frage steht VOR der Suche der Zusatzquelle");
+        Check(abruf844.Contains("_sources.QuotaAsync(key, forDownload: true", StringComparison.Ordinal)
+              && abruf844.Contains("_abrufKontingentGelesen.Add(key)", StringComparison.Ordinal),
+            "F-M847: gefragt wird das ABRUF-Kontingent, einmal je Lauf");
+        Check(abruf844.Contains("source not asked this run (F-M847)", StringComparison.Ordinal)
+              && abruf844.Contains("MerkeQuelleTot(key);", StringComparison.Ordinal),
+            "F-M847: eine erschoepfte Quelle faellt mit eigener Zeile aus der Kette");
+        Check(!abruf844.Contains("Subsource", StringComparison.Ordinal) || !abruf844.Contains("abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused && quelle ==", StringComparison.Ordinal),
+            "F-M847: keine quellenspezifische Ausnahme — die Sonderlocke liegt in der Auskunft der Quelle");
+
+        string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
+        Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
+              && ss845.Contains("_ablage.TryGet(ablageSchluessel", StringComparison.Ordinal)
+              && ss845.Contains("_ablage.Put(ablageSchluessel", StringComparison.Ordinal),
+            "F-M845: die fuenfte Quelle legt ihre Behaelter in die gemeinsame Ablage und liest sie zuerst");
+        Check(ss845.Contains("IstBehaelter(zip)", StringComparison.Ordinal),
+            "F-M845: abgelegt wird nur ein Archiv (ZIP-Signatur), keine einzelne SRT");
+        Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
+            "F-M845: die Antwort sagt, ob die Bytes aus der Ablage kamen");
+
+        Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
+
+        string fabrik = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(fabrik.Contains("new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal),
+            "F-M842: die gemeinsame Client-Fabrik haengt die API-Pause an jede Kette");
+
+        string ssEngine = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
+        string osEngineText = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
+        Check(ssEngine.Contains("new SubsourceClient(context.Http", StringComparison.Ordinal)
+              && osEngineText.Contains("new OpenSubtitlesClient(context.Http", StringComparison.Ordinal),
+            "F-M842: fuenfte Quelle und os rufen ueber den Client des Kontexts ab — also ueber die gedrosselte Kette");
+
+        string abruf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        string abgabe = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(abruf.Contains("await _limiter.WaitForTransferSlotAsync(ct)", StringComparison.Ordinal)
+              && abgabe.Contains("await _limiter.WaitForTransferSlotAsync(runCt)", StringComparison.Ordinal),
+            "F-M842: der Uebertragungs-Takt wird im gemeinsamen Abruf- UND Abgabeweg genommen");
+
+        int slot = abruf.IndexOf("WaitForTransferSlotAsync(ct)", StringComparison.Ordinal);
+        Check(slot > 0 && abruf.LastIndexOf("DownloadCandidateRawAsync", slot, StringComparison.Ordinal) >= 0,
+            "F-M842: der Slot steht im quellenneutralen Abrufweg (ein Kandidat, jede Quelle)");
+
+        Console.WriteLine("(u) Ampel-Block in Sitzreihenfolge (F-M841)");
+
+        string seite841 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        int posSub = seite841.IndexOf("id=\"SubsourceStatus\"", StringComparison.Ordinal);
+        int posSubdl = seite841.IndexOf("id=\"SubdlLoginStatus\"", StringComparison.Ordinal);
+        int posTvst = seite841.IndexOf("id=\"TvstStatus\"", StringComparison.Ordinal);
+        int posOs = seite841.IndexOf("id=\"OsStatus\"", StringComparison.Ordinal);
+        Check(posSub > 0 && posSub < posSubdl && posSubdl < posTvst && posTvst < posOs,
+            "F-M841: die Ampel-Zeilen stehen in der Sitzreihenfolge (subsource, subdl, tvst, os)");
+
+        Console.WriteLine("(t) Balken stimmen und bleiben stehen (F-M839)");
+
+        var subsourceStatusText = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
+        Check(subsourceStatusText.Contains("forDownload ? topf.DayRemaining : topf.HourRemaining", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("forDownload ? topf.DayLimit : topf.HourLimit", StringComparison.Ordinal),
+            "F-M839: Rest und Grenze des subsource-Balkens kommen aus demselben Topf (Abruf = Tag, Suche = Stunde)");
+
+        Check(subsourceStatusText.Contains("KeepsQuota = true", StringComparison.Ordinal),
+            "F-M839: die subsource-Auskunft meldet, dass sie ein Kontingent fuehrt");
+
+        string clientText839 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
+        Check(clientText839.Contains("x-ratelimit-limit-hour", StringComparison.Ordinal)
+              && clientText839.Contains("x-ratelimit-limit-day", StringComparison.Ordinal),
+            "F-M839: die Grenzen der grossen Toepfe werden aus den Kopfzeilen gelesen (gemessen: 1800 und 7200)");
+
+        string dienstText = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
+        Check(dienstText.Contains("if (!antwort.KeepsQuota)", StringComparison.Ordinal)
+              && !dienstText.Contains("antwort.Limit <= 0 && antwort.Plan == null", StringComparison.Ordinal),
+            "F-M839: nur eine Quelle OHNE Kontingent verliert ihre Zeile — nicht eine, deren Zahl unlesbar ist");
+
+        string seiteText = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        // F-M840 (Betreiberbefund 30.11.2026: „Aber das resets at... Kann eigentlich nicht stimmen —
+        // für subsource"): die einzige Frist, die die Quelle nennt, gehört dem Minutentopf. An einer
+        // Tages- oder Stundenzahl war sie falsch; stehen darf nur, was die Quelle selbst sagt.
+        Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
+                @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
+            "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
+        Check(!subsourceStatusText.Contains("AddHours(1)", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("ResetAtUtc: null", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("out for this run, no fire", StringComparison.Ordinal),
+            "F-M840: das erschoepfte Stunden-Budget traegt keine Frist und rechnet keine Stunde mehr — es stellt kein Feuer");
+
+        Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
+              && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
+            "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
+
+        Check(seiteText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
+              && seiteText.Contains("renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason)", StringComparison.Ordinal),
+            "F-M839: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
+
+        Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
+
+        string vertragM = File.ReadAllText(Path.Combine(sourcesDir, "MaintenanceContract.cs"));
+        Check(vertragM.Contains("string? Plan = null)", StringComparison.Ordinal),
+            "F-M811: der Kontingent-Vertrag traegt den Tarif");
+        Check(vertragM.Contains("public bool KeepsQuota", StringComparison.Ordinal),
+            "F-M839: der Kontingent-Vertrag sagt, ob eine Quelle ueberhaupt ein Kontingent fuehrt");
+        Check(vertragM.Contains("string Name { get; }", StringComparison.Ordinal),
+            "F-M811: die Quelle nennt ihren Anzeigenamen selbst");
+
+        string osStatus = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsStatus.cs"));
+        Check(osStatus.Contains("Plan: string.IsNullOrWhiteSpace(konto.Level)", StringComparison.Ordinal),
+            "F-M811: opensubtitles.com nennt seinen Tarif aus der eigenen Kontoauskunft");
+
+        string subdlStatus = File.ReadAllText(Path.Combine(sourcesDir, "Subdl", "SubdlStatus.cs"));
+        Check(subdlStatus.Contains("Plan: zahlen?.PlanName,", StringComparison.Ordinal),
+            "F-M811: subdl.com nennt seinen Tarif aus /api/v2/me");
+
+        string snapshot = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaSnapshot.cs"));
+        Check(snapshot.Contains("public string? PlanName { get; set; }", StringComparison.Ordinal),
+            "F-M811: der Tarif wird aus plan.name gelesen");
+
+        string quota = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
+        Check(quota.Contains("await quelle.QuotaAsync(richtung, ct)", StringComparison.Ordinal)
+              && quota.Contains("name = quelle.Name,", StringComparison.Ordinal),
+            "F-M811: die Zeilen fragen jede Quelle der Registrierung, ohne Quellennamen im Code");
+        Check(quota.Contains("direction = richtung ? \"downloads\" : \"requests\",", StringComparison.Ordinal),
+            "F-M811: jede Zeile nennt ihren Zaehler (Abrufe oder Anfragen)");
+        Check(!quota.Contains("SubdlEngine.SourceKey, StringComparison", StringComparison.Ordinal),
+            "F-M811: keine Verzweigung ueber einen Quellenschluessel im Kontingent-Endpunkt");
+
+        string seite = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(seite.Contains("res.sources[i]", StringComparison.Ordinal)
+              && seite.Contains("' — plan: ' + tarif", StringComparison.Ordinal),
+            "F-M811: die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif");
+        Check(seite.Contains("zeile.direction === 'downloads'", StringComparison.Ordinal),
+            "F-M811: die Balken richten sich nach dem Zaehler, den die Zeile nennt");
+
+        // -----------------------------------------------------------------------------------------
+        // (t) F-M812: zwei Grenzen, zwei Stellen. Betreiber-Anweisung 29.11.2026: „Das api rate limit
+        //     auf die api calls, das andere limit auf upload/download" — und „wie die anderen auch".
+        //     Geprueft wird die TRENNUNG: der Takt haengt an der HTTP-Kette (jede Quelle, jeder
+        //     Versuch), das Kontingent an Abruf und Abgabe — und der Takt kennt kein Kontingent.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(t) Rate-Limit am API-Aufruf, Kontingent an Abruf/Abgabe (F-M812)");
+
+        string apiClient = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(apiClient.Contains("new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal),
+            "F-M812: jeder hier gebaute Client traegt den Takt (vorher: nackter HttpClient)");
+        Check(apiClient.Contains("HttpClientHandler", StringComparison.Ordinal)
+              && !apiClient.Contains("new PacingHandler(new System.Net.Http.SocketsHttpHandler())", StringComparison.Ordinal),
+            "F-M812: der innere Handler bleibt der alte — nur die Pause kommt hinzu, sonst aendert sich nichts");
+
+        string pacer = File.ReadAllText(Path.Combine(plugin, "Api", "ExternalApiPacer.cs"));
+        Check(pacer.Contains("public const int DefaultPauseMs = 500;", StringComparison.Ordinal),
+            "F-M812: der Takt ist die dokumentierte halbe Sekunde");
+        Check(pacer.Contains("minCallPauseSec < 0", StringComparison.Ordinal)
+              && pacer.Contains("Volatile.Write(ref _pauseMs, ms < 0 ? 0 : ms);", StringComparison.Ordinal),
+            "F-M812: der Takt kommt aus MinCallPauseSec, 0 schaltet ihn ab");
+
+        string pacing = File.ReadAllText(Path.Combine(plugin, "Api", "PacingHandler.cs"));
+        Check(pacing.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal),
+            "F-M812: die Pause wird nach JEDER Antwort gezogen, auch nach einer Absage");
+
+        // Die Trennung selbst: der Takt kennt weder Abruf noch Kontingent noch Abgabe.
+        foreach (var verboten in new[] { "Quota", "Download", "Upload", "SourceQuotaState" })
+        {
+            Check(!pacer.Contains(verboten, StringComparison.Ordinal),
+                "F-M812: der Takt kennt " + verboten + " nicht — er ist keine Kontingent-Bremse");
+        }
+
+        // Das Kontingent haengt an Abruf und Abgabe, nicht am Takt.
+        Check(laufDatei.Contains("WaitOutDailyLimitAsync", StringComparison.Ordinal),
+            "F-M812: das Tageskontingent bremst den Abruf (WaitOutDailyLimitAsync), nicht die Anfrage");
+        Check(!laufDatei.Contains("ExternalApiPacer.", StringComparison.Ordinal),
+            "F-M812: der Lauf drosselt nicht selbst — der Takt sitzt in der Kette, nicht an den Aufrufstellen");
+
+        // Die Quellen bekommen ihre Kette aus derselben Stelle, also mit Takt.
+        string ablauf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(ablauf.Contains("ScribeApiClient.NewHttpClient(", StringComparison.Ordinal),
+            "F-M812: der Lauf reicht den Client dieser einen Stelle an die Engines");
+
+        // -----------------------------------------------------------------------------------------
+        // (u) F-M813: das Kontingent gilt JE QUELLE und fuer ALLE ihre Endpunkte. Betreiber-Anweisung
+        //     29.11.2026: „Api und download/upload rate limit gelten global fuer alle endpoints".
+        //     Geprueft wird, dass die Reaktion auf eine 429 die Quelle fragt, die sie geschickt hat:
+        //     die alte Form ohne Schluessel antwortete mit der ersten Quelle der Registry (SubDL) und
+        //     verbuchte eine erschoepfte Tagesquote von opensubtitles.com als kurzfristige Drosselung.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(u) Kontingent gilt je Quelle fuer alle Endpunkte (F-M813)");
+
+        Check(laufDatei.Contains("WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal),
+            "F-M813: die Tagesgrenze im Abruf kennt die Quelle, die die 429 schickte (und seit F-M821 zusaetzlich die Frist der Antwort)");
+        Check(laufDatei.Contains("_sources.QuotaAsync(quelle, forDownload: true, ct)", StringComparison.Ordinal),
+            "F-M813: sie fragt genau diese Quelle, nicht die Vorgabe der Registry");
+        Check(laufDatei.Contains("WaitOutDailyLimitAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct)", StringComparison.Ordinal),
+            "F-M813: die Quelle kommt vom Kandidaten, der den Abruf beantwortet hat");
+        Check(laufDatei.Contains("_sources.QuotaAsync(MainSearchKey, forDownload: false, ct)", StringComparison.Ordinal),
+            "F-M813: die Suchgrenze fragt die Hauptsuchquelle dieses Laufs");
+
+        string uploadDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(uploadDatei.Contains("WaitOutDailyLimitAsync(string? quelle, RunWatchdog watchdog, CancellationToken ct)", StringComparison.Ordinal),
+            "F-M813: die Tagesgrenze der Abgabe kennt die Quelle ebenfalls");
+        Check(uploadDatei.Contains("_sources.QuotaAsync(quelle, forDownload: false, ct)", StringComparison.Ordinal),
+            "F-M813: sie fragt genau diese Quelle");
+        Check(uploadDatei.Contains("WaitOutDailyLimitAsync(MainSearchKey, watchdog, runCt)", StringComparison.Ordinal),
+            "F-M813: die Abgabe reicht ihre Zielquelle mit");
+
+        // Keine schluessellose Kontingentfrage mehr im CODE der Pipelines — sie waere immer SubDL.
+        // Kommentarzeilen zaehlen nicht mit: der DocComment an der Methode nennt die alte Form
+        // absichtlich, damit der naechste Leser weiss, was hier stand und warum es falsch war.
+        int ohneSchluessel = 0;
+        foreach (var datei in new[] { laufDatei, uploadDatei })
+        {
+            foreach (var zeile in datei.Split('\n'))
+            {
+                string blank = zeile.TrimStart();
+                if (blank.StartsWith('/') || blank.StartsWith('*'))
+                {
+                    continue;
+                }
+
+                foreach (var form in new[] { "_sources.QuotaAsync(forDownload: true, ct)", "_sources.QuotaAsync(forDownload: false, ct)" })
+                {
+                    for (int i = blank.IndexOf(form, StringComparison.Ordinal); i >= 0; i = blank.IndexOf(form, i + 1, StringComparison.Ordinal))
+                    {
+                        ohneSchluessel++;
+                    }
+                }
+            }
+        }
+
+        Check(ohneSchluessel == 0,
+            "F-M813: keine schluessellose Kontingentfrage mehr in den Pipelines (waere immer die erste Quelle)");
+
+        // Die Protokollzeile nennt die Zahlen der gefragten Quelle, nicht die von SubDL.
+        Check(!laufDatei.Contains("_api.Quota?.DownloadsRemaining, _api.Quota?.DownloadsLimit", StringComparison.Ordinal)
+              && laufDatei.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
+            "F-M813: das Protokoll nennt die Zahlen der gefragten Quelle");
+        Check(!uploadDatei.Contains("_api.Quota?.SearchRemaining, _api.Quota?.SearchLimit", StringComparison.Ordinal)
+              && uploadDatei.Contains("kontingent.Remaining, kontingent.Limit", StringComparison.Ordinal),
+            "F-M813: dasselbe bei der Abgabe");
+
+        // -----------------------------------------------------------------------------------------
+        // (v) F-M814: der Debug-Kanal der vierten Quelle. Betreiber-Frage 29.11.2026: „Haben wir debug
+        //     fuer os eingefuehrt?" — Antwort war nein: 0 Protokollaufrufe im Client und in der Engine,
+        //     waehrend ScribeApiClient 23 hat und die beiden Seiten-Clients ueber SiteTrace zwei Zeilen
+        //     je Anfrage schreiben. Geprueft wird der Kanal und sein Versprechen: keine Abfrage in der
+        //     Zeile, also kein Schluessel und kein Suchwort in einer Protokolldatei.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(v) Debug-Kanal der vierten Quelle (F-M814)");
+
+        string osClient2 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(osClient2.Contains("public event Action<string>? DebugTrace;", StringComparison.Ordinal),
+            "F-M814: der Client fuehrt denselben Kanal wie die drei anderen");
+        Check(osClient2.Contains("TraceCall(\"POST\", TraceUrl(\"/login\"))", StringComparison.Ordinal)
+              && osClient2.Contains("TraceResponse(\"POST\", TraceUrl(\"/login\"), LastStatus)", StringComparison.Ordinal),
+            "F-M814: die Anmeldung schreibt ihre zwei Zeilen");
+        Check(osClient2.Contains("TraceCall(methode.Method, TraceUrl(pfad))", StringComparison.Ordinal)
+              && osClient2.Contains("TraceResponse(methode.Method, TraceUrl(pfad), LastStatus)", StringComparison.Ordinal),
+            "F-M814: der eine Weg aller uebrigen Anfragen (Suche, Abruf, Abgabe, Selbstauskunft) auch");
+        Check(osClient2.Contains("\" bytes\")", StringComparison.Ordinal),
+            "F-M814: der Dateiabruf nennt die Bytes in der Antwortzeile");
+        Check(osClient2.Contains("private static string TraceUrl(string pfad) => BaseUrl + pfad;", StringComparison.Ordinal),
+            "F-M814: die Zeile traegt die volle Adresse — ein nackter Pfad wurde als Datei gelesen");
+
+        string vertrag2 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceContract.cs"));
+        Check(vertrag2.Contains("Action<string>? Trace = null);", StringComparison.Ordinal),
+            "F-M814: der Kontext traegt den Kanal (ein Weg fuer alle Quellen)");
+        Check(osDatei.Contains("if (context.Trace is not null)", StringComparison.Ordinal)
+              && osDatei.Contains("_client.DebugTrace += context.Trace;", StringComparison.Ordinal),
+            "F-M814: die Engine haengt ihn an ihren Client");
+        Check(laufDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
+            "F-M814: der Ablauf reicht den Kanal in den Kontext");
+        Check(uploadDatei.Contains("Trace: OnApiTrace),", StringComparison.Ordinal),
+            "F-M814: die Abgabe auch");
+
+        // Das Versprechen der Zeile: erst schneiden, dann deuten.
+        string siteTrace = File.ReadAllText(Path.Combine(plugin, "Api", "SiteTrace.cs"));
+        Check(siteTrace.Contains("int frage = url.IndexOf('?', StringComparison.Ordinal);", StringComparison.Ordinal)
+              && siteTrace.Contains("|| uri.IsFile", StringComparison.Ordinal),
+            "F-M814: die Kurzform schneidet die Abfrage VOR dem Auswerten (sonst wird /pfad?x zur Datei)");
+        Check(siteTrace.Contains("public static string Response(string method, string url, int status, string? detail)", StringComparison.Ordinal),
+            "F-M814: die Antwortzeile kann einen Nachtrag tragen, ohne eine dritte Zeile zu erzeugen (F-M24a)");
+
+        // -----------------------------------------------------------------------------------------
+        // (w) F-M815: die Abgabe-Antwort wird GELESEN. Gemessen 29.11.2026, 21:34: 403 mit
+        //     {"error_code":"uploads_not_enabled"} — dieser Verbraucherschluessel darf gar nicht abgeben.
+        //     Vorher galt 403 als Fehlschlag und sah wie ein Netzfehler aus, den der naechste Lauf
+        //     wieder versucht. Geprueft wird die Zuordnung der Ausgaenge.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(w) Die Abgabe-Antwort wird gelesen (F-M815)");
+
+        Check(osDatei.Contains("ruhig.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+            "F-M815: die Engine liest den Klartext der Absage");
+        Check(osDatei.Contains("uploads are not enabled for this API consumer — opensubtitles.com must grant upload access", StringComparison.Ordinal),
+            "F-M815: die Absage nennt den Grund in Worten");
+        Check(osDatei.Contains("if (ergebnis.Status is 401 or 403)", StringComparison.Ordinal),
+            "F-M815: jeder andere 401/403 bleibt ein Fehlschlag (keine pauschale Umdeutung)");
+        Check(osDatei.Contains("if (ergebnis.Status == 409)", StringComparison.Ordinal)
+              && osDatei.Contains("already in database", StringComparison.Ordinal),
+            "F-M815: 409 \"already in database\" bleibt ein Ja");
+        Check(osDatei.Contains("if (ergebnis.Status is 406 or 429)", StringComparison.Ordinal),
+            "F-M815: 406/429 bleiben beschaeftigt");
+
+        // -----------------------------------------------------------------------------------------
+        // (x) F-M816: „How to check and communicate api key not cleared for upload?" — es gibt kein Feld
+        //     dafuer (/infos/user kennt keine Erlaubnis), also ist die Sonde der LEERE Auftrag: die Route
+        //     prueft die Erlaubnis vor dem Inhalt, und ein leerer Auftrag kann nichts speichern.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(x) Abgabe-Erlaubnis erfragen und in der Ampel nennen (F-M816)");
+
+        Check(osClient2.Contains("public async Task<OsUploadPermission> CheckUploadPermissionAsync(CancellationToken ct)", StringComparison.Ordinal),
+            "F-M816: die Frage hat eine eigene Auskunft");
+        Check(osClient2.Contains("Message(HttpMethod.Post, \"/subtitles/upload\", \"{}\")", StringComparison.Ordinal),
+            "F-M816: die Sonde schickt den LEEREN Auftrag — kein subcontent, kein moviehash, nichts speicherbar");
+        Check(osClient2.Contains("if (LastStatus == 403 && body.Contains(\"uploads_not_enabled\", StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal),
+            "F-M816: uploads_not_enabled heisst nicht erlaubt");
+        Check(osClient2.Contains("return LastStatus is 400 or 422 or 200 or 201", StringComparison.Ordinal),
+            "F-M816: eine Feld-Absage heisst erlaubt (die Route hat den Inhalt geprueft)");
+        Check(osClient2.Contains("public enum OsUploadPermission", StringComparison.Ordinal)
+              && osClient2.Contains("NotEnabled,", StringComparison.Ordinal),
+            "F-M816: drei Auskuenfte, keine Behauptung bei Schweigen");
+        // Gemessen 29.11.2026: die Erlaubnis haengt am Schluessel, nicht am Konto — die Sonde braucht
+        // keine Anmeldung. Damit kann ein falsches Kontokennwort die Auskunft nicht verfaelschen.
+        int probeStart = osClient2.IndexOf("public async Task<OsUploadPermission> CheckUploadPermissionAsync", StringComparison.Ordinal);
+        int probeEnde = osClient2.IndexOf("/// <summary>Anmelden und das Merkzeichen holen.</summary>", probeStart, StringComparison.Ordinal);
+        string probeRumpf = probeEnde > probeStart ? osClient2[probeStart..probeEnde] : string.Empty;
+        Check(probeRumpf.Length > 0 && !probeRumpf.Contains("SignInAsync", StringComparison.Ordinal),
+            "F-M816: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
+
+        string osStatus2 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
+        Check(osStatus2.Contains("jetzt - _erlaubnisZeit < 3600", StringComparison.Ordinal),
+            "F-M816: die Antwort wird eine Stunde gemerkt (die Ampel wird oft gelesen)");
+        Check(osStatus2.Contains("_erlaubnisSatz", StringComparison.Ordinal)
+              && osStatus2.Contains("client.DebugTrace += _context.Trace;", StringComparison.Ordinal),
+            "F-M816: der Satz steht an der Ampel, und die Selbstauskunft haengt am selben Trace-Kanal");
+
+        // -----------------------------------------------------------------------------------------
+        // (y) F-M817: das Recovery-Feuer haengt am Reset der QUELLE. Betreiber-Anweisung 29.11.2026:
+        //     „Ferner muesste das recovery fire fuer ost.com auch eingefuehrt werden". Vorher zog es
+        //     ausschliesslich die SubDL-Kopfzeile; die vierte Quelle nennt ihren Reset selbst
+        //     (reset_time_utc, gemessen 23:59:59 UTC) und landete trotzdem auf dem Notanker.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(y) Recovery-Feuer aus dem Reset der Quelle (F-M817)");
+
+        Check(laufDatei.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+            "F-M817: der Reset kommt zuerst aus der Antwort, dann aus der Selbstauskunft der gefragten Quelle");
+        Check(laufDatei.Contains("var reset = quelleReset ?? _api.RateLimitResetUtc;", StringComparison.Ordinal),
+            "F-M817: erst die Quelle, dann die Kopfzeile von subdl.com");
+        Check(laufDatei.Contains("var effectiveReset = reset.Value;", StringComparison.Ordinal),
+            "F-M817: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
+        Check(!laufDatei.Contains("var effectiveReset = _api.Edge429NoHeaders", StringComparison.Ordinal),
+            "F-M817: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
+        Check(laufDatei.Contains("ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime())", StringComparison.Ordinal),
+            "F-M817: das Feuer wird mit genau diesem Reset gestellt (Jitter weiter beim Koordinator)");
+        Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
+            "F-M817: das Protokoll nennt Quelle und ihren Reset");
+
+        // Betreiber-Korrektur 29.11.2026: „API key not allowed for upload und nur wenn upload ...
+        // eingeschaltet" — kurzer Satz, und die Frage steht nur bei eingeschalteter Abgabe an.
+        Check(osStatus2.Contains("if (!_settings.Switch(SourceSwitches.UploadField))", StringComparison.Ordinal),
+            "F-M816: die Frage steht nur an, wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist");
+        Check(osStatus2.Contains("\"API key not allowed for upload\"", StringComparison.Ordinal),
+            "F-M816: der Satz lautet genau \"API key not allowed for upload\"");
+        // Betreiber-Korrektur 29.11.2026: „Die upload nachricht und nur die war an der ampel schon gut.
+        // Reachable, API key not allowed for upload" — die Zahlen bleiben im Balken, der Satz zur Abgabe
+        // steht an der Ampel. Genau diese Trennung: Ampel = Zustand, Balken = Zahlen.
+        Check(!osStatus2.Contains("downloads left", StringComparison.Ordinal),
+            "F-M811: die Ampel wiederholt die Zahlen des Balkens nicht");
+        Check(osStatus2.Contains("lichter[stelle] = lichter[stelle] with { Message = lichter[stelle].Message + \" · \" + abgabe };", StringComparison.Ordinal),
+            "F-M816: die API-Zeile der Ampel traegt den Satz zur Abgabe (reachable · API key not allowed for upload)");
+        Check(!osStatus2.Contains("Note:", StringComparison.Ordinal),
+            "F-M816: die Balkenzeile bleibt bei den Zahlen — keine Notiz im Kontingent-Vertrag");
+
+        // -----------------------------------------------------------------------------------------
+        // (z) F-M818: „Fuer ost mussten wir eigentlich schauen ob die api erreichbar ist. Wenn username
+        //     und PW fuer ost nicht benoetigt werden, brauchen wir auch nur api key abfragen." Gemessen:
+        //     /infos/user verlangt ein Merkzeichen (401 "No token in request"), /infos/formats antwortet
+        //     dem Schluessel allein mit 200. Also: Schluessel traegt Erreichbarkeit, Konto traegt Zahlen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(z) Schluessel allein traegt die Erreichbarkeit, Konto die Zahlen (F-M818)");
+
+        Check(osClient2.Contains("public async Task<int> ReachAsync(CancellationToken ct)", StringComparison.Ordinal)
+              && osClient2.Contains("GetAsync(\"/infos/formats\"", StringComparison.Ordinal),
+            "F-M818: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
+        Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
+            "F-M818: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
+        Check(osStatus2.Contains("No key, 5 free downloads daily", StringComparison.Ordinal),
+            "F-M818/F-M820: ohne Konto sagt die Login-Zeile 'No key, 5 free downloads daily'");
+        Check(osStatus2.Contains("no account: nothing to count", StringComparison.Ordinal),
+            "F-M818: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'nothing to count'");
+        Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
+              && osStatus2.Contains("_settings.Secret(OsEngine.FieldPassword).Length > 0", StringComparison.Ordinal),
+            "F-M818: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
+
+        // -----------------------------------------------------------------------------------------
+        // (aa) F-M819: „Geheimfelder bitte fixen" — ein Geheimnis liess sich ueber die Route nicht
+        //      loeschen (weder null noch "", beide stillschweigend uebergangen). Jetzt: null = ich sage
+        //      nichts dazu (Wert bleibt), ausdruecklich leerer Text = loeschen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(aa) Geheimfelder loeschen (F-M819)");
+
+        string speicher = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
+        Check(speicher.Contains("if (feld.IsSecret && paar.Value is null)", StringComparison.Ordinal),
+            "F-M819: null heisst 'ich sage nichts dazu' — der Wert bleibt stehen");
+        Check(speicher.Contains("if (feld.IsSecret && paar.Value!.Length == 0)", StringComparison.Ordinal)
+              && speicher.Contains("merged.Remove(feld.Key);", StringComparison.Ordinal),
+            "F-M819: der ausdruecklich leere Text loescht den Eintrag");
+        Check(speicher.Contains("geschrieben.Add(feld.Key);\n                continue;", StringComparison.Ordinal),
+            "F-M819: das Loeschen steht in der Meldung (written) — keine stille Aenderung");
+        Check(!speicher.Contains("if (feld.IsSecret && string.IsNullOrWhiteSpace(paar.Value))", StringComparison.Ordinal),
+            "F-M819: die alte Regel (leer = unveraendert) ist weg");
+
+        // -----------------------------------------------------------------------------------------
+        // (ab) F-M820: „Und die ampel bitte wie subdl in opensubtitles.com API und Login" — zwei Zeilen,
+        //      Adresse und Anmeldung getrennt, wie bei subdl.com.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ab) Zwei Ampel-Zeilen fuer die vierte Quelle (F-M820)");
+
+        Check(osStatus2.Contains("private const string ApiLightKey = \"os\";", StringComparison.Ordinal)
+              && osStatus2.Contains("private const string LoginLightKey = \"osLogin\";", StringComparison.Ordinal),
+            "F-M820: zwei Lichter mit eigenen Schluesseln (os, osLogin)");
+        Check(osStatus2.Contains("\"OpenSubtitles.com API\"", StringComparison.Ordinal)
+              && osStatus2.Contains("\"OpenSubtitles.com Login\"", StringComparison.Ordinal),
+            "F-M820: die Zeilen heissen 'OpenSubtitles.com API' und 'OpenSubtitles.com Login'");
+        Check(osStatus2.Contains("await client.ReachAsync(ct)", StringComparison.Ordinal),
+            "F-M820: die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto");
+        Check(osStatus2.Contains("Message: \"No key, 5 free downloads daily\"", StringComparison.Ordinal)
+              && osStatus2.Contains("LoginLightKey, LoginLightLabel, SourceHealth.Good", StringComparison.Ordinal),
+            "F-M820: ohne Zugangsdaten ist die Login-Zeile GRUEN und nennt 'No key, 5 free downloads daily'");
+        Check(osStatus2.Contains("Configured: true, Message: \"OK\"", StringComparison.Ordinal),
+            "F-M820: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
+        string seiteDatei = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(seiteDatei.Contains("id=\"OsLoginStatus\"", StringComparison.Ordinal)
+              && seiteDatei.Contains("data.OsLogin", StringComparison.Ordinal),
+            "F-M820: die Seite zeichnet die zweite Zeile und liest den Schluessel OsLogin");
+
+        // -----------------------------------------------------------------------------------------
+        // (ac) F-M821: „Den 406 dann bitte ins recovery fire delegieren" — die Frist der ANTWORT gilt, und
+        //      eine Bremse einer Quelle ausser der ersten wird genauso ausgesessen.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ac) Der 406 geht ins Recovery-Feuer (F-M821)");
+
+        string osClient3 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        string lauf3 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+
+        Check(osClient3.Contains("if (el.ValueKind == JsonValueKind.String)", StringComparison.Ordinal),
+            "F-M821: reset_time_utc an der Wurzel ist eine ZEICHENKETTE — vorher wurde dort ein Objekt erwartet und die Frist verworfen");
+        Check(osClient3.Contains("private static DateTime? ResetFromText(string body)", StringComparison.Ordinal)
+              && osClient3.Contains("renewed in (", StringComparison.Ordinal),
+            "F-M821: die Frist steht bei dieser Quelle auch im Klartext — beide Formen werden gelesen");
+        Check(lauf3.Contains("private async Task<bool> WaitOutDailyLimitAsync(string? quelle, CancellationToken ct, DateTime? quelleFrist = null)", StringComparison.Ordinal)
+              && lauf3.Contains("DateTime? quelleReset = quelleFrist ?? kontingent.ResetAtUtc?.UtcDateTime;", StringComparison.Ordinal),
+            "F-M821: die Frist der Antwort schlaegt alles andere");
+        Check(lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)", StringComparison.Ordinal)
+              && lauf3.Contains("DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)", StringComparison.Ordinal),
+            "F-M821: BEIDE Abrufstellen delegieren die Bremse an das Feuer (Haupt- und Nebenquelle)");
+        Check(lauf3.Contains("handing the wait to the recovery fire (F-M821)", StringComparison.Ordinal),
+            "F-M821: das Protokoll sagt, dass die Wartezeit ans Feuer geht");
+
+        // -----------------------------------------------------------------------------------------
+        // (ad) F-M822: „Es muss jeweils der spätere aller Anforderungen genommen werden" — ein Feuer je
+        //      Richtung, und der SPÄTE Termin gewinnt (Beispiel des Betreibers: subdl 01:00, os 00:30).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ad) Der spaetere Termin gewinnt (F-M822)");
+
+        DateTime frueh = new DateTime(2026, 12, 1, 0, 30, 0, DateTimeKind.Utc);
+        DateTime spaet = new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc);
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(spaet, frueh) == spaet,
+            "F-M822: steht subdl auf 01:00 und os fragt fuer 00:30, bleibt 01:00");
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(frueh, spaet) == spaet,
+            "F-M822: fragt os zuerst 00:30 und subdl danach 01:00, wird auf 01:00 verschoben");
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(null, frueh) == frueh,
+            "F-M822: ohne gestellten Termin gilt der neue");
+
+        string koordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+        Check(koordinator.Contains("DateTime gewaehlt = LaterFire(existing, fireAt);", StringComparison.Ordinal)
+              && koordinator.Contains("the later requirement wins (F-M822)", StringComparison.Ordinal),
+            "F-M822: das Feuer nimmt den spaeteren Termin und sagt es im Protokoll");
+        Check(!koordinator.Contains("skipping duplicate (F-M65)", StringComparison.Ordinal),
+            "F-M822: die alte Regel 'first-wins' ist fort — sie liess den Lauf in die Sperre der anderen Quelle laufen");
+
+        // -----------------------------------------------------------------------------------------
+        // (ae) F-M823: „Für os bitte nur Key from your…. ohne free. Und nur login of the
+        //      opensubtitles.com account, ohne raises…" — die zwei Hilfetexte der vierten Quelle.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ae) Hilfetexte der vierten Quelle (F-M823)");
+
+        string osEngineDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
+        Check(osEngineDatei.Contains("Help: \"Key from your opensubtitles.com account page.\"", StringComparison.Ordinal)
+              && !osEngineDatei.Contains("Free API key from your opensubtitles.com", StringComparison.Ordinal),
+            "F-M823: der Schluessel-Hilfetext sagt nicht mehr 'Free'");
+        Check(osEngineDatei.Contains("Help: \"Login of the opensubtitles.com account.\"", StringComparison.Ordinal)
+              && !osEngineDatei.Contains("raises the daily downloads", StringComparison.Ordinal),
+            "F-M823: der Kontoname-Hilfetext sagt nicht mehr 'raises the daily downloads'");
+
+        // -----------------------------------------------------------------------------------------
+        // (af) F-M824: "Wenn zu hochgeladen muss auch fuer os mark ein uploaded mark rein damit er beim
+        //      naechsten Mal nicht das gleiche macht" — die vierte Quelle schreibt ihre Marke wie die drei
+        //      Altquellen. Vorher schrieb sie niemand: das Alt-Schema hatte drei Spalten.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(af) Die vierte Quelle schreibt ihre Upload-Marke (F-M824)");
+
+        string registryDatei = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
+        string laufDatei2 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(registryDatei.Contains("string? osUploadId = null, DateTime? osUploadedAt = null", StringComparison.Ordinal)
+              && registryDatei.Contains("SourceStore.OpenSubtitles, language, hearingImpaired, subPos,", StringComparison.Ordinal),
+            "F-M824: MarkEmbed nimmt die Marke der vierten Quelle und schreibt sie an ihre Spur");
+        Check(registryDatei.Contains("SourceStore.SidecarPosition, osUploadedAt, null, osUploadId)", StringComparison.Ordinal),
+            "F-M824: auch der Seitenwagen-Weg schreibt die Marke der vierten Quelle");
+        Check(laufDatei2.Contains("private static (bool Subdl, bool Tvst, bool Msub, bool Os) MarkColumns", StringComparison.Ordinal)
+              && laufDatei2.Contains("string.Equals(caps.Key, Data.SourceStore.OpenSubtitles, StringComparison.Ordinal));", StringComparison.Ordinal),
+            "F-M824: der Ablauf fragt den Sitz der Quelle, welche Spalte ihre Marke traegt — vier statt drei");
+        Check(laufDatei2.Contains("osUploadId: osId,", StringComparison.Ordinal)
+              && laufDatei2.Contains("osUploadId: os, osUploadedAt: osAt);", StringComparison.Ordinal),
+            "F-M824: beide Marken-Schreiber des Laufs reichen die vierte Marke durch");
+        Check(laufDatei2.Contains("if (!spalten.Subdl && !spalten.Tvst && !spalten.Msub && !spalten.Os)", StringComparison.Ordinal),
+            "F-M824: 'hat irgendeine Quelle das Paar' zaehlt die vierte Quelle mit");
+
+        // -----------------------------------------------------------------------------------------
+        // (ag) F-M825: "Dann Rueckfall einbauen" — der Serienweg kannte nur die IMDb-Kennung. Gemessen
+        //      am 30.11.2026 an Breaking Bad (TMDb 1396): der TMDb-Weg liefert dieselben 8 Kandidaten
+        //      wie der IMDb-Weg, alle S01E01 (die Quelle selbst filtert die Folge nicht mit).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ag) TMDb-Rueckfall im Serienweg (F-M825)");
+
+        string osQuelle = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
+        int serienZweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
+        int serienEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", serienZweig, StringComparison.Ordinal);
+        string serienText = serienZweig >= 0 && serienEnde > serienZweig
+            ? osQuelle.Substring(serienZweig, serienEnde - serienZweig)
+            : string.Empty;
+        Check(serienText.Contains("else if (tmdb.Length > 0)", StringComparison.Ordinal)
+              && serienText.Contains("OsSearchBy.Tmdb, tmdb, Series: true,", StringComparison.Ordinal),
+            "F-M825: ohne IMDb-Kennung fragt der Serienweg die TMDb-Nummer der Serie, bevor er auf den Namen faellt");
+        Check(osQuelle.Contains("if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)", StringComparison.Ordinal),
+            "F-M825: auch der TMDb-Weg zieht danach die Eltern-Kennung nach");
+        Check(osQuelle.Contains("t.Season == request.Season && t.Episode == request.Episode", StringComparison.Ordinal),
+            "F-M825: ein Eintrag, der eine andere Folge nennt, faellt heraus (die Quelle filtert Staffel und Folge nicht mit)");
+
+        // -----------------------------------------------------------------------------------------
+        // (ah) F-M826: "Wieso haben wir keine hash suche fuer Serien bei os? Ladder: hash, imdb, tmdb,
+        //      name?" — der Hash stand nur im Film-Zweig. Jetzt fragt ihn jede Medienart zuerst.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ah) Der Datei-Hash im Serienweg (F-M826)");
+
+        int zweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
+        int zweigEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", zweig, StringComparison.Ordinal);
+        string serie = zweig >= 0 && zweigEnde > zweig
+            ? osQuelle.Substring(zweig, zweigEnde - zweig)
+            : string.Empty;
+        Check(serie.Contains("if (hash is not null)", StringComparison.Ordinal)
+              && serie.Contains("new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen)", StringComparison.Ordinal),
+            "F-M826: der Serienweg fragt den Datei-Hash");
+        int hashStelle = serie.IndexOf("OsSearchBy.MovieHash", StringComparison.Ordinal);
+        int imdbStelle = serie.IndexOf("OsSearchBy.Imdb", StringComparison.Ordinal);
+        int tmdbStelle = serie.IndexOf("OsSearchBy.Tmdb", StringComparison.Ordinal);
+        int nameStelle = serie.IndexOf("OsSearchBy.Name", StringComparison.Ordinal);
+        Check(hashStelle >= 0 && hashStelle < imdbStelle && imdbStelle < tmdbStelle && tmdbStelle < nameStelle,
+            "F-M826: die Leiter im Serienweg lautet Hash, IMDb, TMDb, Name — in dieser Reihenfolge");
+
+        // -----------------------------------------------------------------------------------------
+        // (ai) F-M827: "Download mark fuer os bitte auch pruefen" — die Zuordnung Herkunft -> Quellzeile
+        //      fiel fuer alles Unbekannte auf SubDL zurueck. Hier mit ECHTEN Aufrufen geprueft.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ai) Die Abruf-Marke der vierten Quelle (F-M827)");
+
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("os") == "os",
+            "F-M827: eine Herkunft 'os' bleibt 'os' (vorher wurde daraus 'subdl')");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("opensubtitles") == "os",
+            "F-M827: auch die ausgeschriebene Herkunft gehoert zur vierten Quelle");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("subdl") == "subdl"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles") == "tvsubtitles"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles") == "moviesubtitles",
+            "F-M827: die drei Altquellen bleiben, was sie sind");
+        Check(Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("tvsubtitles.net") == "tvsubtitles"
+              && Jellyfin.Plugin.SubScribe.Data.SourceStore.SourceNameOf("moviesubtitles.org") == "moviesubtitles",
+            "F-M827: die alten Textformen werden weiter erkannt");
+        Check(registryDatei.Contains("string? osDownloadId = null)") || File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs")).Contains("osDownloadId", StringComparison.Ordinal),
+            "F-M827: der Abruf schreibt die Kennung der vierten Quelle in ihr eigenes Feld");
+
+        // -----------------------------------------------------------------------------------------
+        // (aj) F-M828: "Login Ampel nicht cachen. Nicht fuer subdl nicht fuer os." — die Ampel fragt,
+        //      sie erbt keine Sitzung.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(aj) Die Login-Ampel cacht nicht (F-M828)");
+
+        string osStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsStatus.cs"));
+        string osClientDatei = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        string subdlStatusDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
+        Check(osStatusDatei.Contains("AccountAsync(ct, freshSignIn: true)", StringComparison.Ordinal),
+            "F-M828: die vierte Quelle meldet sich bei jeder Pruefung wirklich an (kein gemerktes Merkzeichen)");
+        Check(osClientDatei.Contains("AccountAsync(CancellationToken ct, bool freshSignIn = false)", StringComparison.Ordinal)
+              && osClientDatei.Contains("SignInAsync(force: freshSignIn, ct)", StringComparison.Ordinal),
+            "F-M828: der Weg ohne Cache ist der Anmeldeweg selbst (force statt gemerkter Sitzung)");
+        Check(subdlStatusDatei.Contains("await _client.LoginAsync(ct)", StringComparison.Ordinal),
+            "F-M828: subdl.com fragt ohnehin bei jeder Pruefung an — der Login steht dort nicht hinter einem Cache");
+        Check(!osStatusDatei.Contains("freshSignIn: false", StringComparison.Ordinal),
+            "F-M828: keine Stelle der Ampel nimmt die gemerkte Sitzung");
+
+        // -----------------------------------------------------------------------------------------
+        // (ak) F-M830: "per minute abwarten plus 0.1 bis 0.25 Sekunden... Ist ne sonderlocke fuer
+        //      subsource" — die drei Fenster mit ECHTEN Aufrufen der Rechnung geprueft.
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine();
+        Console.WriteLine("(ak) Die drei Fenster der Sonderlocke (F-M830)");
+
+        var b = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff);
+        var offsetFor = b.GetMethod("OffsetFor", new[] { typeof(int), typeof(double) })!;
+        var windowOf = b.GetMethod("WindowOf", new[] { typeof(string) })!;
+        TimeSpan Z(int fenster, double w) => (TimeSpan)offsetFor.Invoke(null, new object[] { fenster, w })!;
+
+        // F-M835 (Betreiberansage 30.11.2026): "Minutenlimit aussitzen aber plus 2 plus 5 Sekunden jitter
+        // dann" — die Zugabe der Minute ist von 0,1-0,25 s auf 2-5 s gewachsen; Stunden- und Tagesfenster
+        // werden NICHT mehr ausgesessen (die Quelle pausiert fuer den Rest des Laufs).
+        // Betreiberansage 01.12.2026: „Minute quota exceeded: wait until reset plus 3 plus 5 seconds".
+        Check(Z(60, 0.0) == TimeSpan.FromSeconds(3) && Z(60, 0.999999) >= TimeSpan.FromSeconds(4.9) && Z(60, 0.999999) <= TimeSpan.FromSeconds(5),
+            "F-M835: Minutenfenster — Zugabe 3 bis 5 s",
+            Z(60, 0.0).TotalSeconds + " .. " + Z(60, 0.999999).TotalSeconds);
+        Check(Z(3600, 0.0) == TimeSpan.Zero && Z(3600, 0.999999) == TimeSpan.Zero
+              && Z(86400, 0.0) == TimeSpan.Zero && Z(0, 0.0) == TimeSpan.Zero && Z(12345, 0.0) == TimeSpan.Zero,
+            "F-M835: Stunden- und Tagesfenster tragen keine Zugabe mehr — sie werden nicht ausgesessen");
+        Check((int)windowOf.Invoke(null, new object?[] { null })! == 86400
+              && (int)windowOf.Invoke(null, new object?[] { "60" })! == 60
+              && (int)windowOf.Invoke(null, new object?[] { "unsinn" })! == 86400,
+            "F-M830: das Fenster kommt aus x-ratelimit-window; fehlt es, gilt der Tag");
+        Check(System.IO.File.Exists(Path.Combine(plugin, "Sources", "Subsource", "SubsourceBackoff.cs")),
+            "F-M830: die Sonderlocke steht in ihrer eigenen Datei bei der fuenften Quelle");
+
+        // F-M837 (Betreiberansage 30.11.2026: „Subsource noch im manifest und in readme.md verankern").
+        string manifestText = File.ReadAllText(Path.Combine(root, "manifest.json"));
+        Check(manifestText.Contains("subsource.net", StringComparison.Ordinal),
+            "F-M837: der Katalog-Ueberblick in manifest.json nennt die fuenfte Quelle");
+        string readmeText = File.ReadAllText(Path.Combine(root, "README.md"));
+        Check(readmeText.Contains("subsource.net key", StringComparison.Ordinal)
+              && readmeText.Contains("Free API key after registration at subsource.net.", StringComparison.Ordinal),
+            "F-M837: die README fuehrt den Schluessel der fuenften Quelle als eigenen Schritt");
+
+        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
+        // werden"): WriteTrackMark steigt aus, wenn Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind — die
+        // fuenfte Quelle hatte keine der drei und schrieb deshalb NICHTS. Jetzt traegt sie ihre Kennung.
+        string registryText = File.ReadAllText(Path.Combine(plugin, "Registry", "ContentHashRegistry.cs"));
+        int ssMarken = System.Text.RegularExpressions.Regex.Matches(
+            registryText, @"WriteTrackMark\([^;]*SourceStore\.Subsource").Count;
+        Check(ssMarken >= 2,
+            "F-M838: beide Zweige (Einbettung und Seitenwagen) schreiben die Marke der fuenften Quelle",
+            ssMarken + " Stelle(n)");
+
+        var markSidecar = typeof(Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry)
+            .GetMethod("MarkSidecar")!;
+        var markEmbed = typeof(Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry)
+            .GetMethod("MarkEmbed")!;
+        Check(markSidecar.GetParameters().Any(z => z.Name == "ssDownloadId")
+              && markEmbed.GetParameters().Any(z => z.Name == "ssDownloadId"),
+            "F-M838: MarkSidecar und MarkEmbed nehmen die Abruf-Kennung der fuenften Quelle an");
+
+        var pipelineText = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        int durchgereicht = System.Text.RegularExpressions.Regex.Matches(pipelineText, @"ssDownloadId: herkunft").Count;
+        Check(durchgereicht >= 4
+              && pipelineText.Contains("Data.SourceStore.Subsource", StringComparison.Ordinal),
+            "F-M838: der Ablauf reicht die Kennung an allen vier Marken-Stellen durch und die Herkunft kennt die Quelle",
+            durchgereicht + " Stelle(n)");
+
+        var wirdAusgesessen = b.GetMethod("WirdAusgesessen", new[] { typeof(int) })!;
+        bool A(int fenster) => (bool)wirdAusgesessen.Invoke(null, new object[] { fenster })!;
+        Check(A(60) && !A(3600) && !A(86400),
+            "F-M835: nur das Minutenfenster wird ausgesessen — Stunde und Tag pausieren die Quelle");
+
+        Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine.Seat.CanQuota,
+            "F-M835: die fuenfte Quelle fuehrt ein lesbares Kontingent (CanQuota) — der Lauf fragt sie vor dem Aufruf");
+
+        var clientTyp = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceClient);
+
+        // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
+        // recovery fire." — für das Stunden-Budget gibt es keine Zugabe mehr, und ein Feuer stellt nur
+        // das TAGES-Budget: Frist plus 30 bis 300 Minuten, spätestens das spätere bleibt stehen.
+        Check(b.GetMethod("HourRecoveryOffset", new[] { typeof(double) }) is null,
+            "F-M835: ein erschoepftes STUNDEN-Budget stellt kein Feuer mehr — die Zugabe ist ersatzlos weg");
+        var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
+        TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
+        Check(T(0.0) == TimeSpan.FromMinutes(30) && T(0.999999) >= TimeSpan.FromMinutes(299) && T(0.999999) <= TimeSpan.FromMinutes(300),
+            "F-M835: das Feuer nach einem erschoepften TAGES-Budget traegt 30 bis 300 Minuten Zugabe",
+            T(0.0).TotalMinutes + " .. " + T(0.999999).TotalMinutes);
+
+        var feuerMethode = b.GetMethod("DayFireAt")!;
+        var uhrFester = TimeProvider.System;
+        var feuer = (DateTime)feuerMethode.Invoke(null, new object[] { uhrFester, 0.0 })!;
+        var mitternacht = uhrFester.GetUtcNow().UtcDateTime.Date.AddDays(1);
+        Check(feuer.Date == mitternacht && feuer >= mitternacht.AddMinutes(30) && feuer <= mitternacht.AddMinutes(300),
+            "F-M835: das Tages-Feuer steht auf der naechsten UTC-Mitternacht plus 30..300 min",
+            feuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC");
+
+        bool hatTopf = clientTyp.GetNestedType("SubsourceQuota") is not null
+                       && clientTyp.GetMethod("CountersAsync") is not null;
+        Check(hatTopf,
+            "F-M835: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
+
+        // Betreiberansage 01.12.2026: „no recovery fire" — auch der 429-Weg darf fuer das Stunden-Budget
+        // kein Feuer mehr stellen; er nimmt die Quelle nur aus dem Lauf.
+        string pipeline835 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
+        string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
+        Check(stundenBlock.Length > 0
+              && !stundenBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal)
+              && stundenBlock.Contains("no fire (F-M835)", StringComparison.Ordinal),
+            "F-M835: der Stunden-Zweig nimmt die Quelle aus dem Lauf und stellt KEIN Feuer");
+
+        // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
+        // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
+        Check(pipeline835.Contains("private const int FehlschlaegeBisAusfall", StringComparison.Ordinal)
+              && pipeline835.Contains("FehlschlaegeBisAusfall = 3", StringComparison.Ordinal),
+            "F-M871: ein Server-Fehler kostet einen von drei Streichen, nicht den ganzen Lauf");
+
+        Check(pipeline835.Contains("grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal),
+            "F-M871: stumm (Bremse, abgelehnter Schluessel) wirft die Quelle weiterhin sofort aus dem Lauf");
+        int fehlerZweig = pipeline835.IndexOf("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal);
+        string fehlerBlock = fehlerZweig >= 0 ? pipeline835.Substring(fehlerZweig, 1400) : string.Empty;
+        Check(fehlerBlock.Length > 0
+              && fehlerBlock.Contains("_fehlschlaege[name] = striche", StringComparison.Ordinal)
+              && fehlerBlock.Contains("if (striche >= FehlschlaegeBisAusfall)", StringComparison.Ordinal),
+            "F-M871: erst der dritte Fehlschlag nimmt die Quelle aus dem Lauf");
+
+        string msub = File.ReadAllText(Path.Combine(plugin, "Sources", "Msub", "MsubEngine.cs"));
+        Check(msub.Contains("public static string? LetzteAntwort", StringComparison.Ordinal)
+              && msub.Contains("_letzteAntwort = \"films only\";", StringComparison.Ordinal)
+              && msub.Contains("_letzteAntwort = Kurz(ex.Message);", StringComparison.Ordinal),
+            "F-M871: mst merkt seine letzte Antwort (films only, Fehler, sonst nichts)");
+
+        string reach = File.ReadAllText(Path.Combine(plugin, "Sources", "ReachabilityStatus.cs"));
+        Check(reach.Contains("private string MitZusatz(string meldung)", StringComparison.Ordinal)
+              && reach.Contains("meldung + \" · \" + zusatz", StringComparison.Ordinal),
+            "F-M871: die Statuszeile nennt Erreichbarkeit und die letzte Antwort der Quelle");
+
+        string registry871 = File.ReadAllText(Path.Combine(plugin, "Sources", "SourceRegistry.cs"));
+        Check(registry871.Contains("zusatz: () => Msub.MsubEngine.LetzteAntwort", StringComparison.Ordinal),
+            "F-M871: mst reicht seinen Zusatz an die Statuszeile durch (die anderen Quellen haben keinen)");
+
+        // -----------------------------------------------------------------------------------------
+        // (al) F-M831: "Packs werden unterstuetzt und sind getestet?" — die zwei Schalter der fuenften
+        // Quelle, gemessen am Kandidaten, den ihre Suche liefert. Der Behälter in der Vorlage ist der
+        // aus dem echten Lauf vom 30.11.2026 (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb).
+        // -----------------------------------------------------------------------------------------
+        Console.WriteLine("(am) Jede Quelle meldet ihren letzten Status — 0 Treffer sind keine Stoerung (F-M866)");
+
+        // Betreiberansage 01.12.2026: „Zero hits muss sauber erkannt werden und ist keine Systemstörung"
+        // und „Für alle engines". Vorher meldeten nur tvst und msub ihren Status; fuer subsource, os und
+        // die Hauptsuche stand deshalb in jeder Verdichtungszeile „no answer", obwohl dieselben Laeufe
+        // 87 Aufrufe (subsource) und 96 Aufrufe (os) in ihren Zaehlern zeigten. Die Regel haengt an der
+        // ENGINE, nicht am Namen: wer sucht, sagt auch, was er gehoert hat.
+        var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
+                or "MsubEngine.cs" or "OsEngine.cs")
+            .ToList();
+        Check(engineMitSuche.Count == 5, "F-M866: alle fuenf Engines gefunden (" + engineMitSuche.Count + ")");
+        var ohneAuskunft = new List<string>();
+        foreach (var engineTyp in new[]
+                 {
+                     typeof(SubsourceEngine), typeof(SubdlEngine), typeof(TvstEngine),
+                     typeof(MsubEngine), typeof(OsEngine),
+                 })
+        {
+            // Nachgesehen am TYP, nicht im Text: die Selbstauskunft ist ein geschachtelter Typ, der die
+            // Schnittstelle traegt — ein Textvergleich wuerde auch einen toten Restcode durchlassen.
+            bool meldet = engineTyp
+                .GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Any(t => typeof(ISourceDiagnostics).IsAssignableFrom(t));
+            string quelle = File.ReadAllText(Path.Combine(
+                sourcesDir,
+                engineTyp.Name.Replace("Engine", string.Empty, StringComparison.Ordinal),
+                engineTyp.Name + ".cs"));
+            bool zugewiesen = quelle.Contains("Diagnostics = new ", StringComparison.Ordinal);
+            if (!meldet || !zugewiesen)
+            {
+                ohneAuskunft.Add(engineTyp.Name);
+            }
+
+            Check(meldet && zugewiesen,
+                "F-M866: " + engineTyp.Name + " meldet den Status ihres eigenen Weges",
+                "Auskunft=" + meldet + " zugewiesen=" + zugewiesen);
+        }
+
+        Check(ohneAuskunft.Count == 0,
+            "F-M866: keine Engine ohne Selbstauskunft — " + string.Join(", ", ohneAuskunft));
+
+        // Gerendert, nicht gelesen: die Zeile selbst muss die beiden Faelle auseinanderhalten.
+        Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0) == "HTTP 200, 0 hit(s)",
+            "F-M866: null Treffer lesen sich als Antwort — \"HTTP 200, 0 hit(s)\"",
+            Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(200, 0));
+        Check(Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0) == "no answer, 0 hit(s)",
+            "F-M866: \"no answer\" bleibt dem Status 0 vorbehalten (keine Antwort erhalten)",
+            Jellyfin.Plugin.SubScribe.Api.SiteTrace.Answer(0, 0));
+
+        string ablauf866 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(ablauf866.Contains("antworten[key] = Api.SiteTrace.Answer(caps.Diagnostics?.LastStatus ?? 0, candidates.Count);", StringComparison.Ordinal),
+            "F-M866: die Verdichtungszeile nennt auch fuer die Hauptsuche Status und Trefferzahl — kein nackter Name mehr");
+
+        string ssClient866 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceClient.cs"));
+        Check(ssClient866.Split("LastStatus = 0;").Length - 1 >= 2,
+            "F-M866: beide Suchwege der fuenften Quelle beginnen ohne Status (sonst erbt eine Anfrage-freie Suche den alten)");
+        string osClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(osClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
+            "F-M866: die Suche bei opensubtitles.com beginnt ohne Status");
+        string subdlClient866 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
+        Check(subdlClient866.Contains("public int LastStatus", StringComparison.Ordinal)
+              && subdlClient866.Contains("LastStatus = (int)resp.StatusCode;", StringComparison.Ordinal)
+              && subdlClient866.Contains("LastStatus = 0;", StringComparison.Ordinal),
+            "F-M866: die Hauptsuche schreibt den Status ihrer Suchantwort auf und setzt ihn am Suchbeginn zurueck");
+
+        Console.WriteLine("(al) Die Packs-Schalter der fuenften Quelle (F-M831)");
+
+        var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);
+        var preferFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPreferSeasonZip);
+        Check(packsFeld.Kind == SourceFieldKind.Switch && packsFeld.Default == "true" && packsFeld.IsBadge
+              && preferFeld.Kind == SourceFieldKind.Switch && preferFeld.Default == "true" && !preferFeld.IsBadge
+              && preferFeld.VisibleWhen is { } sichtbar
+              && sichtbar.Field == SubsourceEngine.FieldPacksEnabled && sichtbar.Value == "set",
+            "F-M831: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
+            + "(Zeile, Vorgabe an, nur sichtbar wenn Packs an) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
+            "packs=" + packsFeld.Default + "/badge=" + packsFeld.IsBadge
+            + " prefer=" + preferFeld.Default + "/badge=" + preferFeld.IsBadge);
+
+        var packLage = Path.Combine(Path.GetTempPath(), "subsource-packs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packLage);
+        var ssSchema = SubsourceEngine.Declared;
+        var ssApi = new Dictionary<string, string> { ["apiKey"] = "key-for-the-probe" };
+        var ssHuelle = new SubsourcePacksFixture();
+
+        SubsourceEngine PackEngine(Dictionary<string, string> werte)
+        {
+            QuelleSchreiben(packLage, SubsourceEngine.SourceKey, ssSchema, werte);
+            var client = new SubsourceClient(new HttpClient(ssHuelle), TimeProvider.System, NullLogger.Instance);
+            var kontext = new SourceEngineContext(
+                new HttpClient(ssHuelle), NullLogger.Instance, TimeProvider.System);
+            return new SubsourceEngine(
+                kontext, SourceSettingsFile.Load(packLage, SubsourceEngine.SourceKey, ssSchema), client);
+        }
+
+        var ssAn = PackEngine(ssApi);
+        var ssPacksAus = PackEngine(new Dictionary<string, string>(ssApi)
+        {
+            [SubsourceEngine.FieldPacksEnabled] = "false",
+        });
+        var ssPreferAus = PackEngine(new Dictionary<string, string>(ssApi)
+        {
+            [SubsourceEngine.FieldPreferSeasonZip] = "false",
+        });
+
+        Check(ssAn.PreferSeasonZip && !ssPacksAus.PreferSeasonZip && !ssPreferAus.PreferSeasonZip,
+            "F-M831: die Vorliebe gilt nur, wenn BEIDE Schalter an sind — 'Packs' aus nimmt auch die "
+            + "Vorliebe zurueck (wie F-M719 bei SubDL), 'Prefer season pack' aus ebenso",
+            "an=" + ssAn.PreferSeasonZip + " packsAus=" + ssPacksAus.PreferSeasonZip
+            + " preferAus=" + ssPreferAus.PreferSeasonZip);
+
+        var ssSuche = new SourceSearchRequest
+        {
+            ImdbId = "tt7587890",
+            Name = "The Rookie",
+            IsSeries = true,
+            Season = 1,
+            Episode = 2,
+            Languages = new[] { "deu" },
+        };
+
+        SourceSearchAnswer ssMit = ssAn.SearchAsync(ssSuche, CancellationToken.None).GetAwaiter().GetResult();
+        SourceSearchAnswer ssOhne = ssPreferAus.SearchAsync(ssSuche, CancellationToken.None).GetAwaiter().GetResult();
+
+        bool hatBehaelter = ssMit.Candidates.Any(c => c.IsPack && c.Handle.StartsWith("p:", StringComparison.Ordinal));
+        bool hatEinzel = ssMit.Candidates.Any(c => !c.IsPack && c.Handle.StartsWith("s:", StringComparison.Ordinal));
+        bool ohneBehaelter = ssOhne.Candidates.All(c => !c.IsPack)
+            && ssOhne.Candidates.Any(c => c.Handle.StartsWith("s:", StringComparison.Ordinal));
+
+        Check(hatBehaelter && hatEinzel,
+            "F-M831: mit Vorliebe liefert die Suche BEIDE Formen — den Behälter (Griff 'p:…') und die "
+            + "Einzelfolge (Griff 's:…')",
+            "Kandidaten=" + ssMit.Candidates.Count + " Behälter=" + hatBehaelter + " Einzel=" + hatEinzel);
+        Check(ohneBehaelter,
+            "F-M831: ohne Vorliebe bleibt der Behälter draussen und nur die Einzelfolge kommt an — "
+            + "die Frage 'Behälter oder Folge' beantwortet die Quelle, nicht der Ablauf",
+            "Kandidaten=" + ssOhne.Candidates.Count + " ohneBehälter=" + ohneBehaelter);
+        Check(ssHuelle.Suchen == 2 && ssHuelle.Seiten == 2,
+            "F-M831: abgeschaltet wird am ANGEBOT, nicht am Netz — beide Suchen lesen dieselbe Seite "
+            + "(zwei Titelsuchen, zwei Seiten), nur der Behälter faellt aus der Antwort",
+            "Suchen=" + ssHuelle.Suchen + " Seiten=" + ssHuelle.Seiten);
+
+
+        // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, F-M682-F-M735)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M831)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
@@ -2950,17 +4157,19 @@ internal static class Program
             .ToArray();
         // F-M733 hat das LIVE-Kontingent dazugetan: die Laufsteuerung braucht es frisch, die Kachel darf
         // eine zwischengespeicherte Zahl zeigen.
-        Check(mitglieder.SequenceEqual(new[] { "Key", "QuotaAsync", "StatusAsync" })
+        // F-M811 hat den Anzeigenamen dazugetan: die Balken je Quelle beschriften sich aus der
+        // Selbstauskunft, nicht aus einer zweiten Namensliste in der Oberflaeche.
+        Check(mitglieder.SequenceEqual(new[] { "Key", "Name", "QuotaAsync", "StatusAsync" })
               && File.ReadAllText(Path.Combine(plugin, "Sources", "MaintenanceContract.cs")).Contains("interface ISourceStatus", StringComparison.Ordinal),
-            "F-M730/F-M733 (1): ISourceStatus traegt Key, StatusAsync und QuotaAsync — neben der Konto-Pflege, nicht darin",
+            "F-M730/F-M733 (1): ISourceStatus traegt Key, Name, StatusAsync und QuotaAsync — neben der Konto-Pflege, nicht darin",
             string.Join(", ", mitglieder));
 
         // (2) JEDE Quelle kann sie beantworten — auch die ohne Konto.
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "subdl", "tvsubtitles" }),
-            "F-M730 (2): alle drei Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles)",
+        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subsource", "tvsubtitles" }),
+            "F-M730 (2): alle fünf Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -3126,12 +4335,14 @@ internal static class Program
             var quotaContext = new SourceEngineContext(
                 new HttpClient(fänger), NullLogger.Instance, TimeProvider.System, DataFolder: dataDir);
             var quotaRegistry = SourceRegistry.Build(quotaContext, new PluginConfiguration());
-            var antwort = quotaRegistry.QuotaAsync(forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
+            // F-M835: seit die fuenfte Quelle ebenfalls ein lesbares Kontingent fuehrt, ist „die erste mit
+            // CanQuota" nicht mehr eindeutig — hier wird ausdruecklich SubDL gefragt (sein /me).
+            var antwort = quotaRegistry.QuotaAsync(SubdlEngine.SourceKey, forDownload: false, CancellationToken.None).GetAwaiter().GetResult();
             Check(antwort.State == SourceQuotaState.Unreadable
                   && fänger.Urls.Count > 0
                   && fänger.Urls.All(u => u.Contains("/api/v2/me", StringComparison.Ordinal))
                   && fänger.Urls.All(u => u.Contains("api_key=" + PruefKey, StringComparison.Ordinal)),
-                "F-M733 (5): allein die Quelle mit CanQuota wird gefragt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
+                "F-M733 (5)/F-M835: gefragt wird die Quelle, die das Kontingent fuehrt (SubDLs /me), mit dem Schluessel aus der Quelldatei",
                 antwort.State + ", " + fänger.Urls.Count + " Anfrage(n)");
 
             // (6) Eine Quelle ohne Konto fuehrt kein Kontingent — sie sagt das, statt zu antworten.
@@ -3266,6 +4477,246 @@ internal static class Program
     }
 
     /// <summary>
+    /// Die vierte Quelle IM LAUF: der Auftrag trägt ihre zwei Felder, der Provider-Wert bindet an den
+    /// Engine-Schlüssel, die Frage-Reihenfolge nennt sie, ihr Endpunkt ist verdrahtet — und die Engine
+    /// stellt ihre Anfrage wirklich (gezählter Fake, keine echte API, kein Upload, kein Abruf).
+    /// </summary>
+    /// <param name="root">Repo-Wurzel.</param>
+    /// <param name="plugin">Pfad des Plugin-Projekts.</param>
+    private static void VierteQuelleImLauf(string root, string plugin)
+    {
+        // (1) Der Auftrag trägt die zwei Felder, ohne seine Form zu ändern: keine Positionsparameter,
+        //     Vorgaben leer/0. Bestehende Konstruktionen kompilieren damit unverändert.
+        var leer = new SourceSendRequest();
+        var parameter = typeof(SourceSendRequest).GetConstructors().Single().GetParameters();
+        Check(parameter.Length == 0 && leer.MediaHash.Length == 0 && leer.MediaBytes == 0,
+            "der Sende-Auftrag trägt MediaHash und MediaBytes als init-Felder — weiter ohne Positionsparameter",
+            "Parameter=" + parameter.Length + ", MediaHash=\"" + leer.MediaHash + "\", MediaBytes=" + leer.MediaBytes);
+
+        // (2) Die vierte Quelle reicht beide in ihre Abgabe (moviehash/moviebytesize) und rät nichts,
+        //     wenn sie fehlen; unser Bestands-Hash in falscher Form geht NICHT als moviehash hinaus.
+        var ziel = new SourceSendTarget(IsSeries: true, ImdbId: "tt0108399");
+        var bytes = new byte[] { 1, 2, 3 };
+        var mitHash = OsEngine.BuildUpload(
+            new SourceSendRequest
+            {
+                Bytes = bytes, FileName = "x.srt", Language = "DEU", Target = ziel,
+                MediaHash = "8D2DD2BE936615F3", MediaBytes = 123456789,
+            },
+            "ger", "108399");
+        var ohne = OsEngine.BuildUpload(
+            new SourceSendRequest { Bytes = bytes, FileName = "x.srt", Language = "DEU", Target = ziel },
+            "ger", "108399");
+        var fremd = OsEngine.BuildUpload(
+            new SourceSendRequest
+            {
+                Bytes = bytes, FileName = "x.srt", Language = "DEU", Target = ziel,
+                MediaHash = "abc123", MediaBytes = 5,
+            },
+            "ger", "108399");
+        Check(mitHash.MovieHash == "8d2dd2be936615f3" && mitHash.MovieSize == 123456789
+              && ohne.MovieHash is null && ohne.MovieSize is null
+              && fremd.MovieHash is null && fremd.MovieSize == 5,
+            "die vierte Quelle schickt moviehash/moviebytesize, wenn sie da sind — fehlt etwas, bleibt es leer statt geraten",
+            "mit=" + (mitHash.MovieHash ?? "<null>") + "/" + mitHash.MovieSize
+            + " ohne=" + (ohne.MovieHash ?? "<null>") + "/" + (ohne.MovieSize?.ToString() ?? "<null>")
+            + " fremd=" + (fremd.MovieHash ?? "<null>") + "/" + fremd.MovieSize);
+
+        // (3) Der Lauf setzt beide Werte im Auftrag: den oshash aus dem Bestand (derselbe Hash, den
+        //     ContentHashRegistry/OshashCache führt) und die Dateigröße aus der Datei selbst.
+        string upload = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        // F-M769: der Zweig „OpenSubtitles => SendAsync(" ist weg — die vierte Quelle nimmt den
+        // allgemeinen Weg, und die beiden Felder haengen an der Faehigkeit `SendsMediaHash`.
+        Check(!upload.Contains("Configuration.SubtitleProvider.OpenSubtitles => SendAsync(", StringComparison.Ordinal)
+              && upload.Contains("MediaHash = caps.SendsMediaHash ? mediaHash ?? string.Empty : string.Empty", StringComparison.Ordinal)
+              && upload.Contains("MediaBytes = caps.SendsMediaHash ? MediaLength(mediaPath) : 0", StringComparison.Ordinal)
+              && upload.Contains("private static long MediaLength(string? mediaPath)", StringComparison.Ordinal),
+            "der Lauf setzt MediaHash (oshash aus dem Bestand) und MediaBytes (Dateilänge) im Auftrag an die vierte Quelle — über ihre Faehigkeit, ohne eigenen Zweig");
+
+        // (4) Das Enum wächst am ENDE: die bestehenden Zahlen bleiben, wo sie waren.
+        Check((int)SubtitleProvider.Subdl == 0 && (int)SubtitleProvider.TvSubtitles == 1
+              && (int)SubtitleProvider.MovieSubtitles == 2 && (int)SubtitleProvider.OpenSubtitles == 3,
+            "die vierte Quelle steht am ENDE des Enums — die drei bestehenden Zahlen sind unverändert",
+            "Subdl=" + (int)SubtitleProvider.Subdl + ", TvSubtitles=" + (int)SubtitleProvider.TvSubtitles
+            + ", MovieSubtitles=" + (int)SubtitleProvider.MovieSubtitles
+            + ", OpenSubtitles=" + (int)SubtitleProvider.OpenSubtitles);
+
+        // (5) Die Bindung Provider-Wert -> Engine-Schlüssel ist EIN Name, an EINER Stelle gebildet
+        //     (Provenance), und die Registry findet die Engine genau darüber.
+        var config = new PluginConfiguration();
+        var registry = SourceRegistry.Build(
+            new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System), config);
+        string schluessel = Provenance.Name(SubtitleProvider.OpenSubtitles);
+        Check(schluessel == "os"
+              && SourceOrder.KeyOf(SubtitleProvider.OpenSubtitles) == schluessel
+              && SourceSwitches.KeyOf(SubtitleProvider.OpenSubtitles) == schluessel
+              && SourceOrder.Provider(schluessel) == SubtitleProvider.OpenSubtitles
+              && Provenance.Parse(schluessel) == SubtitleProvider.OpenSubtitles
+              && PluginConfiguration.HasProvider(SubtitleProvider.OpenSubtitles)
+              && registry.ByKey(schluessel)?.Capabilities.Key == OsEngine.SourceKey,
+            "Provider-Wert und Engine-Schlüssel sind derselbe Name — der Lauf findet die Engine über die Registry, nicht über einen Namensvergleich",
+            "Provenance=" + schluessel + ", Registry=" + (registry.ByKey(schluessel)?.Capabilities.Key ?? "<null>"));
+
+        // (6) Die Frage-Reihenfolge nennt sie in JEDER Medienart und auch dann, wenn der Bestand nur
+        //     die alte Zwei-Werte-Einstellung oder eine kurze Liste führt — am Ende, hinter den drei.
+        var reiheFilm = SourceOrder.Sequence(config, isSeries: false);
+        var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
+        var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
+        var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
+        Check(reiheFilm[^2] == SubtitleProvider.Subsource
+              && reiheSerie[^2] == SubtitleProvider.Subsource
+              && reiheKurz.Contains(SubtitleProvider.Subsource)
+              && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
+              && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
+              && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
+              && reiheFilm.Count == 4 && reiheSerie.Count == 4 && reiheKurz.Count == 4,
+            "F-M833: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor opensubtitles, und ohne die Reihenfolge der genannten zu verschieben",
+            "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
+            + " liste=subdl → " + string.Join(",", reiheKurz));
+
+        // (7) Der Lauf nimmt eine Quelle auf, wenn ihr Schalter an ist UND ihr Endpunkt verdrahtet ist
+        //     (DownloadQueryOrder). Beides mit den ECHTEN Bausteinen nachgebaut.
+        var katalog = new SubtitleEndpointCatalog(
+            new IDownloadEndpoint[]
+            {
+                new ScribeDownloadEndpoint(new ScribeApiClient(new HttpClient())),
+                new TvSubtitlesDownloadEndpoint(new TvSubtitlesClient(new HttpClient())),
+                new MovieSubtitlesDownloadEndpoint(new MovieSubtitlesClient(new HttpClient()), NullLogger.Instance),
+                new OsDownloadEndpoint(registry.ByKey(Provenance.OpenSubtitles)),
+            },
+            Array.Empty<IUploadEndpoint>());
+        var laufReihe = SourceOrder.Sequence(config, isSeries: false)
+            .Where(config.IsDownloadEnabled)
+            .Where(quelle => katalog.AllDownloads.Any(endpunkt => endpunkt.Provider == quelle && endpunkt.Wired))
+            .ToList();
+        Check(laufReihe.Contains(SubtitleProvider.OpenSubtitles)
+              && katalog.AllDownloads.Single(e => e.Provider == SubtitleProvider.OpenSubtitles).Wired
+              && config.IsDownloadEnabled(SubtitleProvider.OpenSubtitles),
+            "der Lauf fragt die vierte Quelle: ihr Schalter ist an und ihr Endpunkt steht im Katalog",
+            "Reihe=" + string.Join(",", laufReihe));
+
+        // (8) Und sie stellt die Anfrage wirklich: ein gezählter Fake beantwortet die Suche, der
+        //     Verbraucher-Schlüssel kommt aus DIESER Datei, die Frage geht als imdb_id hinaus, und
+        //     maschinenübersetzte Untertitel sind ausgeschlossen (ai_translated=exclude).
+        string dir = Path.Combine(Path.GetTempPath(), "sources-os-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string PruefSchluessel = "pruef-key-os";
+            SourceSettingsFile.Save(dir, OsEngine.SourceKey, OsEngine.Declared, new Dictionary<string, string>
+            {
+                [SourceSwitches.UploadField] = "false",
+                [SourceSwitches.DownloadField] = "true",
+                [OsEngine.FieldApiKey] = PruefSchluessel,
+                [OsEngine.FieldAccount] = "probe@example.org",
+                [OsEngine.FieldPassword] = "probe-pass",
+            });
+
+            var faenger = new OsSuchFaenger();
+            var osRegistry = SourceRegistry.Build(
+                new SourceEngineContext(
+                    new HttpClient(faenger), NullLogger.Instance, TimeProvider.System, DataFolder: dir),
+                new PluginConfiguration());
+
+            var antwort = osRegistry.ByKey(OsEngine.SourceKey)!
+                .SearchAsync(
+                    new SourceSearchRequest
+                    {
+                        ImdbId = "tt0108399",
+                        Name = "Test",
+                        IsSeries = false,
+                        Languages = new[] { "DEU" },
+                    },
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+
+            Check(antwort.Fault is null
+                  && antwort.Candidates.Count == 1
+                  && antwort.Candidates[0].Handle == "f:77:55"
+                  && antwort.Candidates[0].EntryId == "55"
+                  && faenger.Urls.Count == 1
+                  && faenger.Urls[0].StartsWith("https://api.opensubtitles.com/api/v1/subtitles?", StringComparison.Ordinal)
+                  && faenger.Urls[0].Contains("imdb_id=0108399", StringComparison.Ordinal)
+                  && faenger.Urls[0].Contains("languages=de", StringComparison.Ordinal)
+                  && faenger.Urls[0].Contains("ai_translated=exclude", StringComparison.Ordinal)
+                  && faenger.Schluessel.All(k => k == PruefSchluessel),
+                "die vierte Quelle wird GEFRAGT: eine Anfrage an ihre Suche, mit dem Schlüssel aus ihrer Datei und ohne maschinenübersetzte Untertitel",
+                "Urls=" + string.Join(" | ", faenger.Urls));
+
+            // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
+            //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).
+            int vorher = faenger.Urls.Count;
+            var vorgabe = osRegistry.QuotaAsync(forDownload: true, CancellationToken.None).GetAwaiter().GetResult();
+            bool vorgabeFragteOs = faenger.Urls.Skip(vorher).Any(u => u.Contains("/infos/user", StringComparison.Ordinal));
+            var osKontingent = osRegistry
+                .QuotaAsync(OsEngine.SourceKey, forDownload: true, CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Check(!vorgabeFragteOs
+                  && osKontingent.State == SourceQuotaState.Available
+                  && osKontingent.Limit == 20
+                  && osKontingent.Remaining == 15
+                  && faenger.Urls.Any(u => u.Contains("/infos/user", StringComparison.Ordinal)),
+                "das Kontingent ist je Quelle abfragbar: die Vorgabe des Laufs bleibt SubDLs Antwort, 'os' antwortet selbst",
+                "Vorgabe=" + vorgabe.State + " os=" + osKontingent.State
+                + "/" + osKontingent.Remaining + " von " + osKontingent.Limit
+                + " [kontingent-quelle=" + string.Join(" | ", faenger.Urls.Skip(vorher)) + "]");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// Ein Fake für die Schnittstelle der vierten Quelle: er zeichnet Adresse und <c>Api-Key</c> jeder
+    /// Anfrage auf und antwortet auf die Suche mit einem Treffer, auf <c>/infos/user</c> mit einem Konto.
+    /// Kein Netz, kein Abruf, kein Upload.
+    /// </summary>
+    private sealed class OsSuchFaenger : HttpMessageHandler
+    {
+        /// <summary>Gets die angefragten Adressen in der Reihenfolge des Aufrufs.</summary>
+        public List<string> Urls { get; } = new();
+
+        /// <summary>Gets der <c>Api-Key</c> jeder Anfrage.</summary>
+        public List<string> Schluessel { get; } = new();
+
+        /// <inheritdoc />
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Urls.Add(request.RequestUri!.ToString());
+            Schluessel.Add(request.Headers.TryGetValues("Api-Key", out var werte)
+                ? string.Join(",", werte)
+                : string.Empty);
+
+            string pfad = request.RequestUri.AbsolutePath;
+            if (pfad.EndsWith("/login", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"token\":\"probe-token\",\"status\":200}", Encoding.UTF8, "application/json"),
+                });
+            }
+
+            string rumpf = pfad.EndsWith("/infos/user", StringComparison.Ordinal)
+                ? "{\"data\":{\"allowed_downloads\":20,\"remaining_downloads\":15,"
+                  + "\"reset_time_utc\":\"2026-11-30T00:00:00Z\",\"level\":\"Sub leecher\",\"vip\":false}}"
+                : "{\"total_count\":1,\"data\":[{\"id\":\"55\",\"attributes\":{"
+                  + "\"language\":\"de\",\"release\":\"Test.Release\",\"hearing_impaired\":false,"
+                  + "\"fps\":23.976,\"download_count\":12,"
+                  + "\"files\":[{\"file_id\":77,\"file_name\":\"test.srt\"}],"
+                  + "\"feature_details\":{\"title\":\"Test\",\"year\":2001,"
+                  + "\"season_number\":0,\"episode_number\":0,\"parent_imdb_id\":0}}}]}";
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    /// <summary>
     /// F-M735: die Sprachauskunft der Quelle — beide Richtungen, geschlossene Liste oder offen, und der
     /// Ablauf fragt die Quelle statt den Client beim Namen.
     /// </summary>
@@ -3389,6 +4840,59 @@ internal static class Program
             catch (IOException)
             {
             }
+        }
+    }
+
+    /// <summary>
+    /// F-M831: die Seite von subsource.net im Kleinen — eine Titelsuche und eine Seite mit einer
+    /// Einzelfolge und einem Staffel-Behälter. Die Namen sind die aus dem echten Lauf vom 30.11.2026,
+    /// damit die Behälter-Erkennung an derselben Form gemessen wird und nicht an einer erfundenen.
+    /// </summary>
+    private sealed class SubsourcePacksFixture : HttpMessageHandler
+    {
+        private const string Titel =
+            "{\"data\":[{\"movieId\":94389,\"title\":\"The Rookie\",\"type\":\"tvseries\",\"releaseYear\":2018,\"season\":1,"
+            + "\"subtitleCount\":2,\"imdbId\":\"tt7587890\"}],\"pagination\":{\"page\":1,\"pages\":1}}";
+
+        private const string Seite =
+            "{\"data\":["
+            + "{\"subtitleId\":2600001,\"language\":\"german\","
+            + "\"releaseInfo\":[\"The.Rookie.S01E02.1080p.WEB.h264-ZeroQw4\"],"
+            + "\"hearingImpaired\":false,\"files\":null,\"framerate\":25.0,\"downloads\":42,\"mediaType\":\"movie\"},"
+            + "{\"subtitleId\":2575332,\"language\":\"german\","
+            + "\"releaseInfo\":[\"The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb\"],"
+            + "\"hearingImpaired\":false,\"files\":20,\"framerate\":null,\"downloads\":311,\"mediaType\":\"tv\"}"
+            + "],\"pagination\":{\"page\":1,\"pages\":1,\"limit\":20,\"total\":2}}";
+
+        /// <summary>Gets wie oft die Titelsuche gefragt wurde.</summary>
+        public int Suchen { get; private set; }
+
+        /// <summary>Gets wie oft eine Seite gelesen wurde.</summary>
+        public int Seiten { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string url = request.RequestUri!.ToString();
+            string? rumpf = null;
+
+            if (url.Contains("/movies/search", StringComparison.Ordinal))
+            {
+                Suchen++;
+                rumpf = Titel;
+            }
+            else if (url.Contains("/subtitles?", StringComparison.Ordinal))
+            {
+                Seiten++;
+                rumpf = Seite;
+            }
+
+            return Task.FromResult(rumpf is null
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
+                });
         }
     }
 

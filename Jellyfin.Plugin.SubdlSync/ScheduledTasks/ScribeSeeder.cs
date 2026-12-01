@@ -394,7 +394,7 @@ public sealed class ScribeSeeder
                 // obwohl 27 Folgen ohne ES-Untertitel dastanden). `downloadAllowed` sagt nur, ob das
                 // SubDL-Konto noch darf; ist eine andere Quelle da, haelt es das Einreihen nicht auf.
                 bool downloadQueueable = config.AnyDownloadEnabled
-                    && (downloadAllowed || config.IsDownloadEnabled(SubtitleProvider.TvSubtitles));
+                    && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
                 if (dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
                     && IsDownloadTodo(item, mediaPath, config, itemStreams))
@@ -829,12 +829,15 @@ public sealed class ScribeSeeder
     private static List<Configuration.SubtitleProvider> UploadSources(
         Configuration.PluginConfiguration config, bool? isSeries = null)
     {
+        // F-M769: die Quellen kommen aus den SITZEN der Registry — Fähigkeit (kann hochladen?), Medienart
+        // und Schalter sagen die Quellen selbst. Eine neue Quelle erscheint hier ohne Aenderung.
         var quellen = new List<Configuration.SubtitleProvider>();
-        foreach (var quelle in Enum.GetValues<Configuration.SubtitleProvider>()
-                     .Where(Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath)
-                     .Where(quelle => isSeries is not { } art || Api.Endpoints.SourceOrder.AppliesTo(quelle, art)))
+        foreach (Sources.SourceCapabilities seat in Sources.SourceRegistry.Seats
+                     .Where(seat => seat.CanUpload)
+                     .Where(seat => isSeries is not { } art || seat.Serves(art))
+                     .Where(seat => Sources.SourceSwitches.UploadOn(seat.Key, config)))
         {
-            if (config.IsUploadEnabled(quelle) && config.IsConfiguredForUpload(quelle))
+            if (Api.Endpoints.Provenance.Provider(seat.Key) is { } quelle && config.IsConfiguredForUpload(quelle))
             {
                 quellen.Add(quelle);
             }
@@ -960,7 +963,9 @@ public sealed class ScribeSeeder
             // Der Rest der Prüfung bleibt unverändert — die Marken je Quelle liest weiter
             // ArePositionsTerminalFor/CountKnownPairsFor (F-M499).
             // ============================================================
-            if (quelle is Configuration.SubtitleProvider.TvSubtitles or Configuration.SubtitleProvider.MovieSubtitles)
+            // F-M769: die Pruefung gilt jeder Quelle, die eine GESCHLOSSENE Sprachliste fuehrt — die
+            // Sprachauskunft der Quelle sagt das selbst (SubDL fuehrt keine und bleibt offen).
+            if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))?.Language?.Supported is not null)
             {
                 bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));
                 bool anyCarried = textStreams.Any(s =>

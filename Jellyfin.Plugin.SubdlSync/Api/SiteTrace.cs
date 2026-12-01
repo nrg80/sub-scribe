@@ -48,6 +48,21 @@ public static class SiteTrace
         => $"API response {method} {Short(url)} → {status}";
 
     /// <summary>
+    /// F-M814: dieselbe Antwortzeile mit einem Nachtrag, den nur die Quelle kennt — wie viele Einträge
+    /// die Suche ergab, wie viele Bytes ein Abruf brachte, wie viele Abrufe übrig blieben. Der Nachtrag
+    /// steht in Klammern hinter dem Status und macht aus zwei Zeilen je Anfrage keine dritte (F-M24a).
+    /// </summary>
+    /// <param name="method">HTTP method as sent.</param>
+    /// <param name="url">The request URL.</param>
+    /// <param name="status">The status code the site returned.</param>
+    /// <param name="detail">What the source adds: counts, bytes, remaining allowance.</param>
+    /// <returns>The line handed to the debug channel.</returns>
+    public static string Response(string method, string url, int status, string? detail)
+        => string.IsNullOrWhiteSpace(detail)
+            ? Response(method, url, status)
+            : $"API response {method} {Short(url)} → {status} ({detail})";
+
+    /// <summary>
     /// The short form used inside a run's summary line: how the site answered and how many hits came
     /// out of it. A failure before any answer reads as <c>no answer</c>, not as a status of zero.
     /// </summary>
@@ -59,8 +74,17 @@ public static class SiteTrace
             + ", " + hits.ToString(System.Globalization.CultureInfo.InvariantCulture) + " hit(s)";
 
     /// <summary>Host and path of a URL, query and fragment stripped.</summary>
-    /// <param name="url">The full URL.</param>
-    /// <returns>The short form; the input unchanged when it cannot be parsed.</returns>
+    /// <param name="url">The full URL, or a bare path.</param>
+    /// <returns>The short form; a bare path with its query already cut off.</returns>
+    /// <remarks>
+    /// F-M814: Die Abfrage wird VOR dem Auswerten geschnitten, nicht danach. Gemessen am 29.11.2026 an der
+    /// vierten Quelle: ein relativer Pfad (<c>/subtitles?imdb_id=…</c>) wurde von <see cref="Uri"/> als
+    /// DATEI gelesen, und die Kurzform lautete dann
+    /// <c>file:///subtitles%3Fimdb_id=0101414&amp;type=movie&amp;languages=de</c> — das Fragezeichen war
+    /// Prozent-Kodierung mitten im Pfad, die Abfrage also NICHT entfernt. Für eine Adresse, die ihren
+    /// Schlüssel in der Abfrage trägt (SubDL tut das), wäre das der Weg in die Protokolldatei gewesen,
+    /// den diese Stelle verhindern soll. Erst schneiden, dann deuten: ein relativer Pfad bleibt ein Pfad.
+    /// </remarks>
     internal static string Short(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -68,7 +92,15 @@ public static class SiteTrace
             return string.Empty;
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        int frage = url.IndexOf('?', StringComparison.Ordinal);
+        int raute = url.IndexOf('#', StringComparison.Ordinal);
+        int schnitt = frage < 0 ? raute : (raute < 0 ? frage : Math.Min(frage, raute));
+        if (schnitt >= 0)
+        {
+            url = url[..schnitt];
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.IsAbsoluteUri || uri.IsFile)
         {
             return url;
         }

@@ -363,8 +363,9 @@ public static class SourceTraffic
     /// <summary>F-M684: die Zählung läuft, solange ein Auftrag der Grenze läuft (siehe <see cref="SourceTraffic.EngineScope"/>).</summary>
     private static readonly AsyncLocal<int> EngineDepth = new();
 
-    /// <summary>Gets die drei Quellen dieser Fassung — dieselben Schlüssel wie im Bestand.</summary>
-    public static IReadOnlyList<string> KnownKeys { get; } = new[] { "subdl", "tvsubtitles", "moviesubtitles" };
+    /// <summary>Gets die fünf Quellen dieser Fassung — dieselben Schlüssel wie im Bestand.</summary>
+    public static IReadOnlyList<string> KnownKeys { get; } =
+        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource" };
 
     /// <summary>F-M684: der Zähler EINER Quelle; er entsteht beim ersten Zugriff mit Nullen.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>
@@ -525,6 +526,8 @@ public static class SourceTraffic
         "subdl" => "SubDL.com",
         "tvsubtitles" => "tvsubtitles.net",
         "moviesubtitles" => "moviesubtitles.org",
+        "os" => "opensubtitles.com",
+        "subsource" => "subsource.net",
         _ => key,
     };
 
@@ -552,6 +555,20 @@ public static class SourceTraffic
         if (host.EndsWith("moviesubtitles.org", StringComparison.OrdinalIgnoreCase))
         {
             return "moviesubtitles";
+        }
+
+        // Die vierte Quelle: die Suche läuft auf api.opensubtitles.com, die Bytes kommen von
+        // www.opensubtitles.com — beide gehören derselben Quelle.
+        if (host.EndsWith("opensubtitles.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return "os";
+        }
+
+        // Die fünfte Quelle: die Schnittstelle liegt auf api.subsource.net, die Seiten selbst auf
+        // subsource.net — beide gehören derselben Quelle.
+        if (host.EndsWith("subsource.net", StringComparison.OrdinalIgnoreCase))
+        {
+            return "subsource";
         }
 
         return null;

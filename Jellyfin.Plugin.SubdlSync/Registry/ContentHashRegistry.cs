@@ -438,6 +438,59 @@ public sealed class ContentHashRegistry : IDisposable
             media => media.TvstShowId = showId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
+    /// F-M769: die Nummer, die DIESES Medium bei einer Quelle hat — gelesen über den Hash, sonst über den
+    /// Pfad, in dem Feld, das die Quelle nennt (<c>tvst</c>, <c>mst</c>). Das ist der quellenneutrale Weg
+    /// für den Satz „was die Quelle gerade selbst aufgelöst hat, merken wir uns".
+    /// </summary>
+    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
+    /// <param name="mediaPath">Pfad der Mediendatei.</param>
+    /// <param name="field">Das Feld (<c>tvst</c> oder <c>mst</c>).</param>
+    /// <returns>Die gespeicherte Nummer, oder null.</returns>
+    public string? MediaNumberAt(string? mediaHash, string? mediaPath, string field)
+    {
+        if (string.IsNullOrEmpty(field))
+        {
+            return null;
+        }
+
+        FileEntity? zeile = string.IsNullOrEmpty(mediaHash) ? null : GetMedia(mediaHash!);
+        if (zeile is null && MediaAtPath(mediaPath) is { Count: 1 } rows)
+        {
+            zeile = rows[0];
+        }
+
+        return zeile is null
+            ? null
+            : field switch
+            {
+                "tvst" => zeile.TvstShowId,
+                "mst" => zeile.MsubMovieId,
+                _ => null,
+            };
+    }
+
+    /// <summary>
+    /// F-M769: schreibt die Nummer, die eine Quelle selbst aufgelöst hat, in ihr Feld — derselbe eine
+    /// Schreibweg wie <see cref="SetTvstShowId"/> und <see cref="SetMsubMovieId"/>, nur mit dem Feldnamen,
+    /// den die Quelle nennt.
+    /// </summary>
+    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
+    /// <param name="mediaPath">Pfad der Mediendatei.</param>
+    /// <param name="field">Das Feld (<c>tvst</c> oder <c>mst</c>).</param>
+    /// <param name="number">Die Nummer.</param>
+    /// <returns>Wie geschrieben wurde — oder <see cref="MediaNumberWrite.None"/>.</returns>
+    public MediaNumberWrite SetMediaNumber(string? mediaHash, string? mediaPath, string field, int number)
+    {
+        string wert = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return field switch
+        {
+            "tvst" => SetMediaNumber(mediaHash, mediaPath, media => media.TvstShowId = wert),
+            "mst" => SetMediaNumber(mediaHash, mediaPath, media => media.MsubMovieId = wert),
+            _ => MediaNumberWrite.None,
+        };
+    }
+
+    /// <summary>
     /// F-M517: der eine Schreibweg für beide Nummern. Hash zuerst (die Zeile ist dann per Id
     /// adressiert), Pfad als zweite Adresse — und nur, wenn genau EINE Zeile ihn trägt.
     /// </summary>
@@ -797,7 +850,9 @@ public sealed class ContentHashRegistry : IDisposable
                           string? subdlDownloadId = null, string? tvSubtitlesDownloadId = null,
                           DateTime? subdlUploadedAt = null, DateTime? tvSubtitlesUploadedAt = null,
                           string? moviesubtitlesDownloadId = null, string? moviesubtitlesUploadId = null,
-                          DateTime? moviesubtitlesUploadedAt = null)
+                          DateTime? moviesubtitlesUploadedAt = null,
+                          string? osUploadId = null, DateTime? osUploadedAt = null,
+                          string? ssDownloadId = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -844,6 +899,17 @@ public sealed class ContentHashRegistry : IDisposable
             tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired, subPos,
             moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        // F-M824 (Betreiber-Anweisung 30.11.2026: „Wenn zu hochgeladen muss auch fuer os mark ein uploaded
+        // mark rein damit er beim naechsten Mal nicht das gleiche macht"): die vierte Quelle bekommt ihre
+        // Marke wie die drei Altquellen — der Speicher fuehrt Marken je QUELLE (`MarkSources`), die Marke
+        // selbst ist quellenunabhaengig. Vorher schrieb sie niemand, weil das Alt-Schema nur drei Spalten
+        // hatte: ein an opensubtitles.com abgegebener Untertitel blieb fuer den naechsten Lauf offen und
+        // ging erneut raus.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
+            osUploadedAt, null, osUploadId);
+        // F-M838: die Marke der fuenften Quelle im Einbettungs-Zweig — dieselbe Luecke wie im Seitenwagen-Zweig.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired, subPos,
+            null, ssDownloadId, null);
 
         RefreshMediaAggregates(mediaHash);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} {Status} {Lang}", mediaHash, subPos, status, language);
@@ -1403,12 +1469,19 @@ public sealed class ContentHashRegistry : IDisposable
     /// <summary>F-M668: der Quellenname einer Marke — dieselben Werte, die die Matrix im Feld <c>Source</c> führt.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The source's mark name.</returns>
-    private static string Quelle(SubtitleProvider provider) => provider switch
-    {
-        SubtitleProvider.Subdl => SourceStore.Subdl,
-        SubtitleProvider.TvSubtitles => SourceStore.TvSubtitles,
-        _ => SourceStore.MovieSubtitles,
-    };
+    /// <summary>
+    /// F-M769: ist das die Hauptsuche? Für die F-M500-Regel („eine `uploaded`-Zeile ohne Quellenmarke
+    /// stammt aus der Zeit VOR der Mehrquellen-Kette und damit von der Hauptsuche") ist das die richtige
+    /// Frage — sie wird über die Fähigkeit beantwortet, nicht über den Namen.
+    /// </summary>
+    /// <param name="provider">Die Quelle.</param>
+    /// <returns>Wahr, wenn diese Quelle die Hauptsuche führt.</returns>
+    private static bool IstHauptsuche(SubtitleProvider provider)
+        => Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.IsMainSearch ?? false;
+
+    private static string Quelle(SubtitleProvider provider)
+        => Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.Key
+            ?? SourceStore.MovieSubtitles;
 
     /// <summary>
     /// F-M668/F-M653: die Einsende-Id, die diese Quelle an dieser Spur hinterlassen hat — die Kennung,
@@ -1442,7 +1515,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="hearingImpaired">Die HI-Variante des Paars.</param>
     /// <returns>Wahr, wenn mindestens eine Quelle das Paar geschlossen hat.</returns>
     private bool AnySourceClosed(string? mediaHash, string language, bool hearingImpaired)
-        => SourceStore.Sources.Any(quelle =>
+        => SourceStore.MarkSources.Any(quelle =>
             SourceStore.TrackMark(_db, mediaHash, quelle, language, hearingImpaired).IsClosed);
 
     /// <summary>
@@ -1741,7 +1814,9 @@ public sealed class ContentHashRegistry : IDisposable
                             string? subdlUploadId = null, string? tvSubtitlesDownloadId = null,
                             string? tvSubtitlesUploadId = null, DateTime? subdlUploadedAt = null,
                             DateTime? tvSubtitlesUploadedAt = null, string? moviesubtitlesDownloadId = null,
-                            string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null)
+                            string? moviesubtitlesUploadId = null, DateTime? moviesubtitlesUploadedAt = null,
+                            string? osUploadId = null, DateTime? osUploadedAt = null,
+                            string? osDownloadId = null, string? ssDownloadId = null)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1805,6 +1880,10 @@ public sealed class ContentHashRegistry : IDisposable
         if (!string.IsNullOrEmpty(originId))
         {
             SourceStore.SetDownloadSourceId(_db, existing.TrackId, origin, originId);
+        // F-M827: die Abruf-Kennung der vierten Quelle steht zusaetzlich in IHREM Feld — dieselbe Spur wie
+        // die drei Altquellen, damit „diese Quelle hat ihn schon" (F-M488) auch fuer sie antwortet.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
+            SourceStore.SidecarPosition, null, osDownloadId, null);
         }
 
         // F-M488/F-M490/F-M507 — F-M668: die Marken je Quelle und Richtung stehen nicht mehr als Spalten
@@ -1818,6 +1897,15 @@ public sealed class ContentHashRegistry : IDisposable
             SourceStore.SidecarPosition, tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        // F-M824: die vierte Quelle schreibt ihre Marke im Seitenwagen-Zweig genauso.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
+            SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
+        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
+        // werden"): die fuenfte Quelle schrieb bisher GAR KEINE Marke — WriteTrackMark steigt aus, wenn
+        // Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind (gemessen im Quelltext, nicht im Lauf), und
+        // ss hatte keine der drei. Folge: derselbe Untertitel wurde im naechsten Lauf erneut geholt.
+        SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired,
+            SourceStore.SidecarPosition, null, ssDownloadId, null);
 
         LogUtil.Debug(_logger, "[Sub Scribe-DB] sidecar {Hash} {Status} {Lang}", contentHash, status, language);
     }
@@ -2007,7 +2095,7 @@ public sealed class ContentHashRegistry : IDisposable
 
         // F-M500: eine `uploaded`-Zeile OHNE jede Quellenmarke stammt aus der Zeit vor der
         // Zwei-Quellen-Kette und damit von SubDL — für tvst zaehlt sie nicht.
-        return provider == SubtitleProvider.Subdl
+        return IstHauptsuche(provider)
                && row.Status == SubtitleStatus.Uploaded
                && !AnySourceClosed(row.MediaHash, row.Language, row.HearingImpaired ?? false);
     }
@@ -2765,7 +2853,7 @@ public sealed class ContentHashRegistry : IDisposable
         // die Übernahme in die Matrix gehoben, wo sie die Marke oben schon schließt. Was bleibt, ist die
         // F-M500-Regel: eine `uploaded`-Zeile ohne jede Quellenmarke zählt für SubDL (vor der
         // Zwei-Quellen-Kette war SubDL das einzige Ziel).
-        if (provider != SubtitleProvider.Subdl || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))
+        if (!IstHauptsuche(provider) || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))
         {
             return false;
         }
@@ -2898,12 +2986,14 @@ public sealed class ContentHashRegistry : IDisposable
                                string? fileName = null, string? path = null,
                                string? origin = null, string? originId = null,
                                string? subdlDownloadId = null, string? tvSubtitlesDownloadId = null,
-                               string? moviesubtitlesDownloadId = null)
+                               string? moviesubtitlesDownloadId = null, string? osDownloadId = null,
+                               string? ssDownloadId = null)
         => MarkSidecar(contentHash, mediaHash, language, hearingImpaired, forced: false,
                        SubtitleStatus.Downloaded, reason: null, fileName: fileName, path: path,
                        origin: origin, originId: originId, subdlDownloadId: subdlDownloadId,
                        tvSubtitlesDownloadId: tvSubtitlesDownloadId,
-                       moviesubtitlesDownloadId: moviesubtitlesDownloadId);
+                       moviesubtitlesDownloadId: moviesubtitlesDownloadId,
+                       osDownloadId: osDownloadId, ssDownloadId: ssDownloadId);
 
     /// <summary>
     /// F-M486/F-M487: the provenance of a subtitle the plugin knows by its content hash. Empty strings
@@ -3275,7 +3365,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         DateTime? neuester = null;
-        foreach (var quelle in SourceStore.Sources)
+        foreach (var quelle in SourceStore.MarkSources)
         {
             if (SourceStore.FileMark(_db, mediaHash, quelle).ClosedAt is { } wert
                 && (neuester == null || wert > neuester.Value))

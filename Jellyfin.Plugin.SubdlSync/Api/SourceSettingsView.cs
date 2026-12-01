@@ -222,14 +222,33 @@ public static class SourceSettingsView
         var merged = new Dictionary<string, string>(current.Stored, StringComparer.Ordinal);
         var geschrieben = new List<string>();
 
+        // F-M819: was in DIESEM Aufruf ausdrücklich geleert wurde. Ein Pflichtfeld, das der Betreiber
+        // gerade löscht, ist danach nicht „fehlt", sondern „weg" — die Quelle steht dann als nicht
+        // eingerichtet da (`Configured: false`), und das ist eine gültige Auskunft, kein Fehler.
+        var geloescht = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (KeyValuePair<string, string?> paar in updates ?? new Dictionary<string, string?>())
         {
             SourceField feld = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
 
-            // Ein leeres Geheimnis ist „unverändert lassen" — nicht „lösche den Schlüssel". Wer den
-            // Schlüssel wirklich loswerden will, schreibt ihn über die Datei oder setzt einen neuen.
-            if (feld.IsSecret && string.IsNullOrWhiteSpace(paar.Value))
+            // F-M819 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): Ein Geheimnis ließ
+            // sich über diese Route NICHT löschen — weder mit `null` noch mit `""`; beide wurden
+            // stillschweigend übergangen (`written: []`), der alte Wert blieb in der Datei stehen.
+            // Jetzt zwei getrennte Auskünfte: `null` heißt „ich sage nichts dazu" und lässt den Wert
+            // stehen; der ausdrücklich leere Text heißt „lösche ihn" und entfernt den Eintrag. Die Seite
+            // sendet ein Geheimnis ohnehin nur, wenn wirklich etwas getippt wurde (F-M705/F-M748), also
+            // kann ein leeres Feld von dort nicht kommen — für Skripte und den Betreiber ist der Weg
+            // damit aber offen.
+            if (feld.IsSecret && paar.Value is null)
             {
+                continue;
+            }
+
+            if (feld.IsSecret && paar.Value!.Length == 0)
+            {
+                merged.Remove(feld.Key);
+                geloescht.Add(feld.Key);
+                geschrieben.Add(feld.Key);
                 continue;
             }
 
@@ -242,7 +261,7 @@ public static class SourceSettingsView
             geschrieben.Add(feld.Key);
         }
 
-        foreach (SourceField feld in schema.Where(f => f.Required))
+        foreach (SourceField feld in schema.Where(f => f.Required && !geloescht.Contains(f.Key)))
         {
             string wert = merged.TryGetValue(feld.Key, out string? vorhanden) ? vorhanden : feld.Default;
             if (wert.Length == 0)
@@ -262,7 +281,9 @@ public static class SourceSettingsView
                 key,
                 feld,
                 current.Stored.TryGetValue(feldKey, out string? vorher) ? vorher : null,
-                merged[feldKey],
+                // F-M819: ein gelöschtes Feld steht nicht mehr im Stand — `merged[feldKey]` warf hier
+                // KeyNotFoundException, und das Speichern endete als Ausnahme statt als Meldung.
+                merged.TryGetValue(feldKey, out string? nachher) ? nachher : null,
                 mode);
         }
 

@@ -697,8 +697,10 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).ConfigureAwait(false);
         Check(
             "F-M523: the download writes the number — same path as the film id, nothing on a dry run",
-            dlQuelle.Contains("Registry.SetTvstShowId(mediaHash, mediaPath, tvstId)", StringComparison.Ordinal)
-            && dlQuelle.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
+            // F-M769: die Nummer und ihr Feld kommen aus der Selbstauskunft der Quelle; der Ablauf ruft
+            // denselben Schreibweg wie bei der Filmnummer.
+            dlQuelle.Contains("Registry.SetMediaNumber(mediaHash, mediaPath, nummerAuskunft.MediaNumberField, nummer)", StringComparison.Ordinal)
+            && dlQuelle.Contains("Registry.MediaNumberAt(mediaHash, mediaPath, nummerAuskunft.MediaNumberField)", StringComparison.Ordinal)
             && dlQuelle.Contains("&& !_config.DryRun", StringComparison.Ordinal));
 
         // ---- F-M543: die Folgenseite wird je Lauf einmal gesucht, nicht je Anfrage -----------------
