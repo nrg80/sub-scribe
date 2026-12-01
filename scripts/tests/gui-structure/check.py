@@ -1960,6 +1960,18 @@ def main():
     # F-M854 (Betreiberanweisung 01.12.2026: "Zeilenabstand für die Ampeln unter Connections bitte wie die
     # anderen Ampeln unter Workers und Libaries directories auch"): der eigene Rand der Ampel-Zeilen ist
     # wieder weg — sie sitzen wie Worker- und Verzeichnis-Zeilen auf der Zeilenhoehe.
+    # F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder nebeneinander
+    # und links und rechts außen an den reitern angepasst"): die Kopfzeile ist ein Raster mit drei Spalten und
+    # demselben Abstand wie die Reiterleiste.
+    check("F-M863: the run buttons sit in three equal columns with the tab strip's gap",
+          ".subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;" in html)
+    check("F-M863: each run button fills its column",
+          ".subdl-run-header > button { width: 100%; min-width: 0;" in html)
+    check("F-M863: the run header sits between tab strip and form, sharing its edges",
+          ".subdl-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }" in html
+          and '<div id="ScribeTabs" class="subdl-tabs">' in html
+          and html.find('<div id="ScribeTabs"') < html.find('id="SubdlRunHeader"') < html.find('id="SubdlSyncConfigForm"'))
+
     # F-M861 (Betreiberbefund 01.12.2026: "Wieso ist die endpoint order schon wieder anders als ich sie
     # eingestellt habe" / "Das du den fehler findest wieso nach update des plugins die Reihenfolge ändert"):
     # subdlOrderSeed las SubdlSyncConfig.config — eine Eigenschaft, die es NIE gab (das Objekt trug nur

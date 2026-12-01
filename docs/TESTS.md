@@ -1279,3 +1279,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T501:** Die Reihenfolge liest die gespeicherte Liste (F-M861), in `gui-structure`. **4 Prüfungen**: das Konfigurationsobjekt trägt die geladene Konfiguration, die Liste wird nicht vor der Konfiguration gezeichnet (Warteschlange + Freigabe an beiden Wegen), die Vorbelegung wird erst nach Feld und Konfiguration gelesen, und ein Pfeilklick markiert die Folge als die des Betreibers.
 
 **T502:** Wert-sichtbares Einstellungs-Protokoll (F-M862), in `sources`. **3 Prüfungen**: die Liste der wertsichtbaren Einstellungen existiert, `SourceOrderList` steht darin und wird mit Wert angezeigt, und die Anzeige bekommt den Eigenschaftsnamen.
+
+**T503:** Die Laufknöpfe als Drei-Spalten-Raster an den Reiterkanten (F-M863), in `gui-structure`. **3 Prüfungen**: Raster mit drei gleichen Spalten und 6 px Abstand, jeder Knopf füllt seine Spalte, und die Kopfzeile steht mit denselben Außenkanten über der Reiterleiste.

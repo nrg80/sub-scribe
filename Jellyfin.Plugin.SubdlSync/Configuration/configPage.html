@@ -890,7 +890,14 @@
         .subdl-bar-fill.warn { background: #ffc107; }
         .subdl-bar-fill.danger { background: #a4262c; }
         /* F-M858: die Laufknoepfe bilden eine Kopfzeile ueber allen Reitern. */
-        .subdl-run-header { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 0 0 1.1em 0; }
+        /* F-M863 (Betreiberanweisung 01.12.2026: "Dann die Knöpfe upload download stop bitte wieder
+           nebeneinander und links und rechts außen an den reitern angepasst"): ein Raster mit DREI Spalten und
+           demselben Abstand wie die Reiterleiste — die drei Knoepfe stehen nebeneinander, und ihre Aussenkanten
+           sind die Aussenkanten der Reiter (links wie rechts). Kein Umbruch mehr: auf dem Handy teilen sie sich
+           die Breite, statt untereinander zu rutschen. */
+        .subdl-run-header { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+                            align-items: stretch; margin: 0 0 1.1em 0; }
+        .subdl-run-header > button { width: 100%; min-width: 0; padding-left: 0.4em; padding-right: 0.4em; }
         /* F-M859 (Betreiberanweisung 01.12.2026: "Um die qouta balkendiagramme pro ss, os und subdl evtl ein
            rahmen"): jeder Quellenblock steht in einem eigenen Rahmen — die Balken einer Quelle gehoeren
            zusammen, und der Rahmen sagt das ohne eine weitere Ueberschrift. */

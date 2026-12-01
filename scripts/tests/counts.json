@@ -1572,6 +1572,12 @@
       "checks": 3,
       "requirement": "F-M862",
       "title": "Geaenderte Einstellungen stehen mit ihrem Wert im Protokoll (SourceOrderList, DownloadOrder, Zeiten); Geheimnisse bleiben verdeckt."
+    },
+    "T503": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M863",
+      "title": "Die drei Laufknoepfe stehen in einem Drei-Spalten-Raster nebeneinander, mit den Aussenkanten der Reiterleiste."
     }
   }
 }
