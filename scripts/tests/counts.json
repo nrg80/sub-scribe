@@ -1479,7 +1479,7 @@
     },
     "T487": {
       "suite": "sources",
-      "checks": 6,
+      "checks": 7,
       "requirement": "F-M844, F-M845",
       "title": "Erschoepftes Kontingent ist ein Skip (eigener Zaehler, kein Urteil, kein Reject) und die Behaelter der fuenften Quelle liegen in der gemeinsamen Ablage (nur ZIPs, ServedFromCache)."
     },

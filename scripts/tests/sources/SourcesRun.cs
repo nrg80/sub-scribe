@@ -1764,7 +1764,9 @@ internal static class Program
             "F-M844: der Skip zaehlt in den vorhandenen Skip-Topf, ohne eigenen Zaehler");
         Check(abruf844.Contains("download skip {Release}", StringComparison.Ordinal),
             "F-M844: die Zeile heisst \"download skip\", nicht \"download reject\"");
-        int skipBlock = abruf844.IndexOf("if (dl.Skipped)", StringComparison.Ordinal);
+        Check(abruf844.Contains("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal),
+            "F-M848: jeder Weg OHNE Abruf ist ein Skip, nicht nur die Kontingent-Sperre");
+        int skipBlock = abruf844.IndexOf("if (dl.Skipped || dl.NoRequest)", StringComparison.Ordinal);
         int skipEnde = skipBlock < 0 ? -1 : abruf844.IndexOf("continue;", skipBlock, StringComparison.Ordinal);
         Check(skipBlock > 0 && skipEnde > skipBlock
               && !abruf844[skipBlock..skipEnde].Contains("RememberAndReportAsync", StringComparison.Ordinal)

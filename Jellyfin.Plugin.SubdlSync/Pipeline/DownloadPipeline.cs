@@ -3296,7 +3296,12 @@ public sealed class DownloadPipeline : IDisposable
                     // F-M844 (Betreiberansage 30.11.2026): ein Kandidat, den die Quelle nicht
                     // beantworten DURFTE (Kontingent aufgebraucht, Quelle pausiert), ist kein Reject.
                     // Getrennt gezaehlt, mit eigener Zeile, und ohne die Berichtswege der Rejects.
-                    if (dl.Skipped)
+                    // F-M848 (Betreiberfrage 01.12.2026: „41 downloads rejected after being fetched?"):
+                    // die Regel gilt fuer JEDEN Weg ohne Abruf, nicht nur fuer die Kontingent-Sperre.
+                    // Gemessen im Lauf 03:52 auf prod: 24 „rejected after fetch", davon 23 mit dem Grund
+                    // „no bytes (no request made)" — Route `source-off` (die Quelle war im Lauf schon
+                    // draussen). Ein Reject setzt einen Abruf voraus; ohne Abruf ist es ein Skip.
+                    if (dl.Skipped || dl.NoRequest)
                     {
                         // F-M844 (Betreiber-Korrektur 30.11.2026: „Kein eigener Zähler"): der Skip zaehlt
                         // in den vorhandenen Skip-Topf, nicht in einen eigenen.
