@@ -1638,6 +1638,18 @@
       "checks": 5,
       "requirement": "F-M875",
       "title": "Der Tages-Termin von subsource kommt aus ihrer eigenen Auskunft."
+    },
+    "T515": {
+      "suite": "reporting",
+      "checks": 6,
+      "requirement": "F-M878",
+      "title": "Der Ausgang einer Meldung traegt ihren Grund."
+    },
+    "T514": {
+      "suite": "sources",
+      "checks": 8,
+      "requirement": "F-M877",
+      "title": "Werbezeilen der Sammelseiten sind kein Dialog und brechen die Zeitfolge nicht."
     }
   }
 }

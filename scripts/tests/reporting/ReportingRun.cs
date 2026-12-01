@@ -34,6 +34,7 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Data;
 using Jellyfin.Plugin.SubScribe.Registry;
+using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 
 namespace ReportingRun;
@@ -332,13 +333,13 @@ internal static class ReportingRun
         Check(pipeline.Contains("_emptyRetried.Add(\"hi|\"", StringComparison.Ordinal),
             "F-M455/F-M460: the SDH fetch also asks once more after ten seconds before anything is said");
         Check(pipeline.Contains("QueueReport(row);", StringComparison.Ordinal)
-              && pipeline.Contains("string.Equals(row.SourceId, hi.SubdlId, StringComparison.Ordinal)", StringComparison.Ordinal),
+              && pipeline.Contains("string.Equals(row.SourceId, hiKennung, StringComparison.Ordinal)", StringComparison.Ordinal),
             "F-M460: the SDH finding is queued right there, not at a run end that only runs when nothing was saved");
 
         // F-M462 (operator order 10.11.2026): a gate verdict died as soon as a LATER candidate saved
         // the language, because the only flush sat behind "nothing was saved". It is filed where it is
         // measured now — before the walk moves on.
-        int gateFact = pipeline.IndexOf("qaRejectedFacts[cand.SubdlId] = new ReportFacts", StringComparison.Ordinal);
+        int gateFact = pipeline.IndexOf("qaRejectedFacts[kennung] = new ReportFacts", StringComparison.Ordinal);
         int gateFile = pipeline.IndexOf("F-M462", StringComparison.Ordinal);
         int runEndFlush = pipeline.IndexOf("if (!savedAny && attempts > 0)", StringComparison.Ordinal);
         Check(gateFact > 0 && gateFile > gateFact && runEndFlush > gateFile
@@ -474,6 +475,42 @@ internal static class ReportingRun
             "F-M747: the pipeline never asks the global switch and asks the source at every filing site");
         Check(!Read(plugin, "Configuration/configPage.html").Contains("ReportBrokenSubtitles", StringComparison.Ordinal),
             "F-M747: the download section carries no report switch any more — the card is the only place");
+
+        // ── F-M878 (Betreiber-Auftrag 01.12.2026: „Dachte das hätten wir alles längst"): der Ausgang
+        // einer Meldung trägt ihren Grund. Gemessen am 01.12.2026 antwortet derselbe Aufruf mit
+        // richtiger Kennung {"success":true,"state":"created"} — der Pauschsatz behauptete dagegen
+        // achtmal eine Ablehnung, die nie stattfand.
+        var uhr = TimeProvider.System;
+        var mitGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
+            new ScribeReportResult(ScribeReportOutcome.Failed, "HTTP 403: forbidden"), null, uhr);
+        Check(mitGrund.Outcome == SourceOutcome.Failed && mitGrund.Reason == "HTTP 403: forbidden",
+            "F-M878: der Grund der Quelle steht in der Antwort, nicht ein Pauschsatz");
+
+        var ohneGrund = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
+            new ScribeReportResult(ScribeReportOutcome.Failed), null, uhr);
+        Check(ohneGrund.Outcome == SourceOutcome.Failed && ohneGrund.Reason == "the source did not confirm the report",
+            "F-M878: der alte Satz bleibt nur als Rueckfall, wenn kein Grund vorliegt");
+
+        var belegt = Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.TranslateReport(
+            new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429"), null, uhr);
+        Check(belegt.Outcome == SourceOutcome.Busy,
+            "F-M878: die Auslastung traegt ihren Grund ebenfalls");
+
+        string apiClient = Read(plugin, "Api/ScribeApiClient.cs");
+        int leerId = apiClient.IndexOf("no subtitle id", StringComparison.Ordinal);
+        int leerKategorie = apiClient.IndexOf("no category", StringComparison.Ordinal);
+        int meldeAufruf = apiClient.IndexOf("{ApiBase}/report", StringComparison.Ordinal);
+        Check(leerId > 0 && leerKategorie > leerId && meldeAufruf > leerKategorie,
+            "F-M878: fehlende Kennung und fehlende Kategorie stehen VOR dem Aufruf — nichts geht raus");
+        Check(apiClient.Contains("answer without success:", StringComparison.Ordinal)
+              && apiClient.Contains("answer is not JSON:", StringComparison.Ordinal)
+              && apiClient.Contains("HTTP {(int)resp.StatusCode}", StringComparison.Ordinal),
+            "F-M878: Status, Antwort ohne success und Nicht-JSON werden unterschieden");
+
+        string tvstClient = Read(plugin, "Api/TvSubtitlesClient.cs");
+        Check(tvstClient.Contains("no subtitle id", StringComparison.Ordinal)
+              && tvstClient.Contains("page without confirmation:", StringComparison.Ordinal),
+            "F-M878: die zweite Quelle meldet ihre Gruende genauso");
 
         Console.WriteLine(Failures.Count == 0
             ? $"reporting: {_checks} checks, all green."

@@ -805,12 +805,18 @@ public sealed class TvSubtitlesClient
     /// <param name="message">Report text.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Accepted, deferred (rate limited) or failed.</returns>
-    public async Task<ScribeReportOutcome> ReportBadAsync(
+    public async Task<ScribeReportResult> ReportBadAsync(
         string subtitleId, string message, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(subtitleId) || string.IsNullOrWhiteSpace(message))
+        // F-M878: derselbe Grund-Satz wie bei SubDL — ein fehlender Parameter ist kein Urteil der Seite.
+        if (string.IsNullOrWhiteSpace(subtitleId))
         {
-            return ScribeReportOutcome.Failed;
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id — nothing was sent");
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no report text — nothing was sent");
         }
 
         string url = WithClient(BaseUrl + "/report_bad.php");
@@ -826,18 +832,35 @@ public sealed class TvSubtitlesClient
 
         if ((int)response.StatusCode == 429)
         {
-            return ScribeReportOutcome.Busy;
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            return ScribeReportOutcome.Failed;
+            return new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429");
         }
 
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            return new ScribeReportResult(
+                ScribeReportOutcome.Failed, $"HTTP {(int)response.StatusCode}: {Kurz(body)}");
+        }
+
+        // Die Seite bestätigt mit ihrem eigenen Satz („Thank you …"); alles andere ist keine Annahme.
         return body.Contains("thank", StringComparison.OrdinalIgnoreCase)
-            ? ScribeReportOutcome.Accepted
-            : ScribeReportOutcome.Failed;
+            ? new ScribeReportResult(ScribeReportOutcome.Accepted)
+            : new ScribeReportResult(
+                ScribeReportOutcome.Failed, $"page without confirmation: {Kurz(body)}");
+    }
+
+    /// <summary>F-M878: eine Seite in einer Zeile, damit der Grund lesbar bleibt.</summary>
+    /// <param name="body">Der Rumpf der Antwort.</param>
+    /// <returns>Die ersten 120 Zeichen, Zeilenumbrüche zu Leerzeichen.</returns>
+    private static string Kurz(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return "(empty body)";
+        }
+
+        string eine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return eine.Length <= 120 ? eine : eine[..120] + "…";
     }
 
     public async Task<string?> FindUploadedIdAsync(

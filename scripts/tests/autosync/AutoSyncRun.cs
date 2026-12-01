@@ -1735,9 +1735,11 @@ public static class AutoSyncRun
             string src = System.IO.File.ReadAllText(pipeline);
             int canonical = System.Text.RegularExpressions.Regex.Matches(
                 src, @"[Ww]riteBytes\s*=\s*ContentHashRegistry\.EncodeCanonical\(").Count;
-            Check("both corrected-file writes still go out canonical", canonical == 2,
-                $"EncodeCanonical {canonical}/2");
-            f += canonical == 2 ? 0 : 1;
+            // F-M877: die dritte Stelle ist die Bannerbereinigung im Speicherweg — sie muss ebenso
+            // kanonisch schreiben, sonst beschreibt die Prüfsumme nicht die Datei auf der Platte.
+            Check("all corrected-file writes still go out canonical (two corrections + the banner cleanup)", canonical == 3,
+                $"EncodeCanonical {canonical}/3");
+            f += canonical == 3 ? 0 : 1;
         }
 
         Console.WriteLine();

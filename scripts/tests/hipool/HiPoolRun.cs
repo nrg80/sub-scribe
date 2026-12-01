@@ -139,7 +139,7 @@ internal static class HiPoolRun
         Check("the store records it as hearing-impaired",
             Regex.IsMatch(fn, @"MarkDownloaded\([\s\S]{0,120}?lang, true,", RegexOptions.Singleline));
         Check("the SDH lines are NOT stripped on the way in",
-            !Regex.IsMatch(fn, @"Strip|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
+            !Regex.IsMatch(fn, @"Strip(?!SiteBanner)|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
         Check("the fetch keeps the correction for invisible cues only",
             fn.Contains("CorrectInvisibleCues(hiDl.Content, lang)", StringComparison.Ordinal));
 

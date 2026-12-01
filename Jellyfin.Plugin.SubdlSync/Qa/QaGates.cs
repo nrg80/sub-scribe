@@ -49,7 +49,21 @@ public static class QaGates
 
         /// <summary>Longest cue duration in ms.</summary>
         public long MaxCueMs;
+
+
     }
+
+    /// <summary>
+    /// F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen. Vielleicht nicht
+    /// ganz so scharfe Kriterien"): erkannt wird die Bannerzeile der beiden Sammelseiten allein an
+    /// ihrem Gastgeber-Namen im Text. Nummer und Zeitzeile werden NICHT geprüft — die schreiben beide
+    /// Seiten ohnehin regelwidrig (`00:00:0,500 --> 00:00:2,00`, einstellige Sekunden), also taugen
+    /// sie nicht als Bedingung. Gemessen 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
+    /// `www.moviesubtitles.org` — je Datei genau eine solche Zeile, als letzter Block.
+    /// </summary>
+    private static readonly string[] SiteBannerHosts = { "tvsubtitles.net", "moviesubtitles.org" };
+
+    private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
 
     private static readonly Regex CueRegex = new(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", RegexOptions.Compiled);
 
@@ -88,6 +102,92 @@ public static class QaGates
         }
 
         return any ? stats : null;
+    }
+
+    /// <summary>
+    /// F-M877: ist dieser Cue-Text eine Werbe-/Bannerzeile? Gemessen wird am Text ohne Markup.
+    /// </summary>
+    /// <param name="text">Der Text des Cues.</param>
+    /// <returns>True, wenn er ein URL-Token trägt.</returns>
+    public static bool IsBannerCue(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string klar = TagRegex.Replace(text, " ");
+        foreach (string gastgeber in SiteBannerHosts)
+        {
+            if (klar.Contains(gastgeber, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// F-M877: die Werbe-/Bannerzeilen aus einer SRT entfernen und die Zähler neu vergeben. Was
+    /// übrig bleibt, ist der Dialog; die Datei bleibt sonst unverändert.
+    /// </summary>
+    /// <param name="content">Die SRT als Text.</param>
+    /// <returns>Der bereinigte Text und die Zahl der entfernten Blöcke.</returns>
+    public static (string Content, int Removed) StripBanners(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return (content ?? string.Empty, 0);
+        }
+
+        string[] blöcke = Regex.Split(content.Replace("\r\n", "\n", StringComparison.Ordinal), @"\n\s*\n");
+        var behalten = new List<string>(blöcke.Length);
+        int entfernt = 0;
+        foreach (string block in blöcke)
+        {
+            if (string.IsNullOrWhiteSpace(block))
+            {
+                continue;
+            }
+
+            string[] zeilen = block.Split('\n');
+            int zeit = Array.FindIndex(zeilen, z => z.Contains("-->", StringComparison.Ordinal));
+            if (zeit >= 0 && IsBannerCue(string.Join("\n", zeilen.Skip(zeit + 1))))
+            {
+                entfernt++;
+                continue;
+            }
+
+            behalten.Add(block);
+        }
+
+        if (entfernt == 0)
+        {
+            return (content, 0);
+        }
+
+        var neu = new System.Text.StringBuilder(content.Length);
+        for (int i = 0; i < behalten.Count; i++)
+        {
+            string block = behalten[i];
+            string[] zeilen = block.Split('\n');
+            int zeit = Array.FindIndex(zeilen, z => z.Contains("-->", StringComparison.Ordinal));
+            if (zeit > 0)
+            {
+                zeilen[zeit - 1] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else if (zeit == 0)
+            {
+                zeilen = new[] { (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) }
+                    .Concat(zeilen).ToArray();
+            }
+
+            neu.Append(string.Join("\n", zeilen));
+            neu.Append("\n\n");
+        }
+
+        return (neu.ToString().TrimEnd() + "\n", entfernt);
     }
 
     private static long ToMs(Match m, int offset) =>
