@@ -17,7 +17,7 @@ states the rule, its constants, its ground and its test.**
 ## Contents
 
 - [1. Objective and Scope](#1-objective-and-scope) — 2 requirements
-- [2. Seeder — what enters the queue](#2-seeder-what-enters-the-queue) — 13 requirements
+- [2. Seeder — what enters the queue](#2-seeder-what-enters-the-queue) — 14 requirements
 - [3. Upload Pipeline](#3-upload-pipeline) — 136 requirements
  - [3.1 Quality Gates — Upload](#31-quality-gates-upload) — 11 requirements
  - [3.2 Dry Run — Upload](#32-dry-run-upload) — 3 requirements
@@ -113,6 +113,8 @@ Content is the key, not the path, and the hash is the uploader's own function. T
 **F-M278 [D]:** **An unlabelled loose subtitle is detected and then RENAMED to the shape this plugin writes — `<base>.<lang>[.sdh].srt`. Only a file whose name carries no language token is touched.** The run order is detect, then rename, then record. Detection reads the file's own text (no ffmpeg pass). The gates apply unchanged and in this order: switch **`Allocate missing language codes` off** (F-M314 — the same switch as the pack write, NOT the resolution of undetermined language codes), text below the 2 KB floor (F-M16), or no language found. All of them mean **the file is left exactly as it is** — no rename, no row; only a detection that names a language renames. A file that already carries a language token is never renamed. A taken combination takes the next free slot (`<base>.<lang>.01.srt`, F-M316; then `.02.srt`, `.03.srt`, …), never an overwrite, and the slot is per combination. A rename moves the stored row's location with it: the content hash — the row key — is unchanged, so the row keeps its verdict. A refused rename is not a failed observation: a file that cannot be renamed is recorded under its current name.
 
 **F-M55:** **Download-on-arrival as its own switch** + UI restructure: "Download subtitles on arrival" checkbox (Download tab), independent of the upload arrival setting. Both directions share the same diced anchors/jitter.
+
+**F-M888 [D]:** **Eine Ankunft startet, sobald der Lock frei ist — der Kontingentstand wird vorher nicht gefragt.** Betreiberanweisung 02.12.2026, wörtlich: „Arrival downloads und uploads bei freiem lock bitte immer anstoßen. Egal ob quota irgendwo besetzt oder nicht." Der Ankunftspfad (`OnItemAdded` → Entprellfenster → `TimerFiredAsync` → `RunCycleAsync("event", …)`) liest vor dem Start weder ein Kontingent noch ein anstehendes Wiederanlauf-Feuer: ist kein Zyklus aktiv, läuft er. Eine Quelle ohne Kontingent fällt währenddessen heraus (F-M847), die übrigen arbeiten weiter. Die Wartelogik aus F-M886 sitzt ausschließlich in den beiden Aufgaben (`ScribeDownloadTask`, `ScribeUploadTask`) und darf den Ankunftspfad nie erreichen. Gemessen in T522.
 
 **F-M57:** **Symmetric per-direction config, one shared rhythm:** each direction carries its own "… on arrival" checkbox — "Upload subtitles on arrival" and "Download subtitles on arrival". The scheduled rhythm is **not** per direction: the single refetch dropdown governs both (F-M111). Both directions share the same diced anchors; `Manual` suppresses the scheduled pipeline fires for both.
 

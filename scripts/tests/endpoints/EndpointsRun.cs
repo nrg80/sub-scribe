@@ -796,6 +796,24 @@ internal static class Program
             && !taskSource.Contains("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
             && uploadTaskSource.IndexOf("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
                < uploadTaskSource.IndexOf("TriggerCycle(\"scheduled-upload\")", StringComparison.Ordinal));
+
+        // F-M888 (Betreiberanweisung 02.12.2026: „Arrival downloads und uploads bei freiem lock bitte immer
+        // anstoßen. Egal ob quota irgendwo besetzt oder nicht."): eine Ankunft startet, sobald kein Zyklus
+        // läuft. Der Ankunftspfad fragt vorher WEDER ein Kontingent NOCH ein anstehendes Feuer — die
+        // Wartelogik aus F-M886 lebt nur in den beiden Aufgaben und darf hier nie ankommen.
+        var dispatcherSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        int timerStart = dispatcherSrc.IndexOf("private async Task TimerFiredAsync()", StringComparison.Ordinal);
+        int arrivalStart = dispatcherSrc.IndexOf("await RunCycleAsync(\"event\", eventDirection)", StringComparison.Ordinal);
+        var arrivalPath = timerStart >= 0 && arrivalStart > timerStart
+            ? dispatcherSrc.Substring(timerStart, arrivalStart - timerStart)
+            : string.Empty;
+        Check("F-M888: a free lock is enough for an arrival run — no quota is read before it starts",
+            arrivalPath.Length > 0
+            && arrivalPath.IndexOf("Quota", StringComparison.OrdinalIgnoreCase) < 0
+            && !arrivalPath.Contains("GetPendingFireUtc"),
+            $"Ankunftspfad {arrivalPath.Length} Zeichen");
+        Check("F-M888: the F-M886 wait never reaches the arrival path",
+            dispatcherSrc.Length > 0 && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal));
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)

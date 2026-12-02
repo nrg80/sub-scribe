@@ -1317,3 +1317,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T520:** Der Anker wartet auf das Feuer seiner Richtung (F-M886), in `endpoints`. **2 Prüfungen**: der Download-Task tritt zurück, solange ein Download-Feuer in der Zukunft ansteht (die Abfrage steht vor dem `TriggerCycle`), und der Upload-Task tut dasselbe nur für sein eigenes Feuer — die Richtungen bleiben getrennt.
 
 **T521:** Ein mehrzeiliges Feld steht unter seiner Überschrift (F-M887), in `gui-structure`. **1 Prüfung**: jedes `<textarea>` der Konfigurationsseite trägt `class="emby-input"` — rot gemessen mit dem alten Markup (Feld stand 50 px über der Überschrift), grün mit der Klasse.
+
+**T522:** Eine Ankunft startet bei freiem Lock ohne Kontingent-Abfrage (F-M888), in `endpoints`. **2 Prüfungen**: der Ankunftspfad bis `RunCycleAsync("event", …)` nennt weder ein Kontingent noch ein Wiederanlauf-Feuer, und die Warte-Logik aus F-M886 kommt im Dispatcher nicht vor.

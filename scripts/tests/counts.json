@@ -1686,6 +1686,12 @@
       "checks": 1,
       "requirement": "F-M887",
       "title": "Jedes Textfeld traegt emby-input, damit Ueberschrift, Feld und Beschreibung in dieser Reihenfolge stehen."
+    },
+    "T522": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M888",
+      "title": "Ein Ankunfts-Lauf startet bei freiem Lock, ohne Kontingent oder anstehendes Feuer zu fragen."
     }
   }
 }
