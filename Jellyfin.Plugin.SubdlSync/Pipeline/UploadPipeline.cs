@@ -1478,14 +1478,26 @@ public sealed class UploadPipeline : IPackFiller
             // Title for the API search: for a series the SERIES name is required,
             // never the episode title. Jellyfin knows it for a real Episode; for a
             // mis-typed one the file name carries it.
+            // F-M231/F-M217 (02.12.2026, Trinity): the FILE NAME's title wins for a series,
+            // exactly as in the download pipeline. The Jellyfin series name is the value that
+            // may itself be pinned to the wrong show (Trinity.2026 sat under "Trinity Blood"),
+            // and a lookup keyed on it can only confirm the mistake — it answered
+            // "strict title+year test found no hit for \"Trinity Blood\" (2026)" while the
+            // file name's "Trinity" + 2026 would have matched tmdb 294607 exactly.
             string searchTitle =
                 isSeries
-                    ? (item as Episode)?.Series?.Name ?? parsedName.Title ?? item.Name
+                    ? (parsedName.IsSeries && parsedName.Title is { Length: >= 2 } parsedTitle
+                        ? parsedTitle
+                        : (item as Episode)?.Series?.Name ?? item.Name)
                     : item.Name;
+            // Same source for BOTH halves of the pair: title and year must come from the file
+            // name, never one from the name and one from Jellyfin — a mixed pair ("Trinity
+            // Blood" + 2026) cannot exist and therefore never confirms anything.
             int? searchYear =
-                (item as Movie)?.ProductionYear is int py ? py
-                : (item as Episode)?.Series?.ProductionYear is int sy ? sy
-                : parsedName.Year;
+                parsedName.Year
+                ?? ((item as Movie)?.ProductionYear is int py ? py
+                    : (item as Episode)?.Series?.ProductionYear is int sy ? sy
+                    : null);
 
             // F-M231 (27.09.2026, user decision "Wir testen jfs id immer gegen tmdb"): the
             // FILE NAME's year wins for the id test. Jellyfin takes its year from the same
