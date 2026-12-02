@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.0",
-        "changelog": "v12.4.1.0: the banner lines that are cut out of a fetched subtitle are a setting now, not code.\n       Listed under Expert -> Download, one regular expression per line, read once when the plugin\n       starts; a line that is not a valid expression is dropped on its own and named in the log, an\n       empty list removes nothing. The default names the three hosts -- tvsubtitles.net,\n       moviesubtitles.org and the new addic7ed.com, whose `Se7enOfNin9 for addic7ed.com` came through\n       from an opensubtitles.com file. The preparation of fetched bytes (invisible cues, banner line,\n       canonical form) sits at one place now; it stood at four.",
+        "version": "12.4.1.1",
+        "changelog": "v12.4.1.1: the field in Expert -> Download is called \"Banner line removal\" and says what it does\n       in one sentence: cues with this expression are removed from the subtitles.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.0-dev/Jellyfin.Plugin.SubdlSync_12.4.1.0.zip",
-        "checksum": "5a158ec1ba8e35bd809808bc10118e59",
-        "timestamp": "2026-12-02T04:25:22Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.1-dev/Jellyfin.Plugin.SubdlSync_12.4.1.1.zip",
+        "checksum": "e4536fed30cb8c4607fa4cce17164ee5",
+        "timestamp": "2026-12-02T04:32:36Z"
       }
     ]
   }
