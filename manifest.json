@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.1",
-        "changelog": "v12.4.1.1: the field in Expert -> Download is called \"Banner line removal\" and says what it does\n       in one sentence: cues with this expression are removed from the subtitles.",
+        "version": "12.4.1.2",
+        "changelog": "v12.4.1.2: the banner field sits the way every other field sits: label, field, description, one\n       under the other. It was the only block where the heading came out below the box.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.1-dev/Jellyfin.Plugin.SubdlSync_12.4.1.1.zip",
-        "checksum": "e4536fed30cb8c4607fa4cce17164ee5",
-        "timestamp": "2026-12-02T04:32:36Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.2-dev/Jellyfin.Plugin.SubdlSync_12.4.1.2.zip",
+        "checksum": "05d908bb99f86dc7a3c9f1a73378e41a",
+        "timestamp": "2026-12-02T04:38:04Z"
       }
     ]
   }
