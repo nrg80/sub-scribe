@@ -2719,6 +2719,25 @@ internal static class Program
               && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
             "F-M882: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
 
+        // F-M884 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
+        // arbeitet. ohne GB an RAM"): ein Lauf nennt seine Kosten selbst — Allokation, lebender
+        // Heap, Arbeitssatz. Bis dahin war „das Plugin braucht 1 GB" eine Vermutung aus dem
+        // Prozessspeicher, in dem Jellyfins Scans mitzaehlen; die drei Zahlen trennen „teuer"
+        // (Allokation je Lauf) von „haelt Speicher" (Heap, Arbeitssatz).
+        Check(pipeline835.Split("GC.GetTotalAllocatedBytes(precise: true)").Length - 1 >= 2,
+            "F-M884: die Allokation wird am Lauf-Anfang und am Lauf-Ende gelesen, nicht geschaetzt");
+        Check(pipeline835.Contains("memory: one run allocated", StringComparison.Ordinal)
+              && pipeline835.Contains("MB/item", StringComparison.Ordinal),
+            "F-M884: die Zeile nennt die Allokation des Laufs und rechnet sie auf das Item um");
+        Check(pipeline835.Contains("GC.GetTotalMemory(forceFullCollection: false)", StringComparison.Ordinal)
+              && pipeline835.Contains("WorkingSet64", StringComparison.Ordinal),
+            "F-M884: neben der Allokation stehen lebender Heap und Arbeitssatz des Prozesses");
+
+        int memoryIdx = pipeline835.IndexOf("memory: one run allocated", StringComparison.Ordinal);
+        string memoryUmfeld = memoryIdx > 200 ? pipeline835.Substring(memoryIdx - 200, 200) : string.Empty;
+        Check(memoryUmfeld.Contains("LogUtil.Debug(", StringComparison.Ordinal),
+            "F-M884: die Zeile steht auf Debug und erscheint damit nur im Debug-Modus");
+
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.

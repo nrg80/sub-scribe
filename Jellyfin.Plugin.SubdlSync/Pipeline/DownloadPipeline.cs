@@ -809,6 +809,17 @@ public sealed class DownloadPipeline : IDisposable
         _watchdog.Heartbeat();
         _watchdog.Start();
 
+        // F-M884 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
+        // arbeitet. ohne GB an RAM"): eine gemessene Zahl je Lauf statt einer Vermutung.
+        // `GC.GetTotalAllocatedBytes` zaehlt ALLE Allokationen des Prozesses waehrend des Laufs,
+        // auch die sofort wieder verworfenen — genau die Groesse, die einen Lauf teuer macht und
+        // die im `docker stats`-Bild nicht auftaucht, weil sie laengst eingesammelt ist. Der
+        // Anfangsstand wird HIER genommen, nicht beim Prozessstart: fremde Arbeit (Jellyfins
+        // Scans, Bildverarbeitung) laeuft im selben Heap und wuerde die Zahl sonst verfaelschen.
+        // Grenze der Messung: ueberlappt sich der Lauf mit einem Scan, traegt er dessen Anteil
+        // mit — die Zahl ist dann zu hoch, nie zu niedrig.
+        long allocStart = GC.GetTotalAllocatedBytes(precise: true);
+
         Registry.BeginBatch(); // F-M602: ein Commit je Lauf (bzw. je 500 Zeilen) statt einem je Zeile
 
         // F-M24a (fixed 09.09.2026, user decision): run START is Normal-level —
@@ -1066,6 +1077,26 @@ public sealed class DownloadPipeline : IDisposable
         summary.RejectedCandidates += _tvstFormatRejected; // F-M533
 
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (F-M598)", laufTakt.ElapsedMilliseconds, items.Count);
+
+        // F-M884: die Messung des Laufs. `allocated` ist der Verbrauch, den der Lauf VERURSACHT hat
+        // (Summe aller Allokationen, auch der verworfenen); `live heap` ist das, was danach noch im
+        // GC steht, `working set` das, was der Prozess beim Betriebssystem belegt. Die drei Zahlen
+        // zusammen trennen „teuer" von „haelt Speicher": ein Lauf mit 40 MB Allokation und 300 MB
+        // Working Set ist billig, einer mit 2 GB Allokation ist es nicht, auch wenn er danach
+        // wieder klein aussieht.
+        long allocEnd = GC.GetTotalAllocatedBytes(precise: true);
+        double allocMb = (allocEnd - allocStart) / 1048576.0;
+        double perItemMb = items.Count <= 0 ? 0 : allocMb / items.Count;
+        double heapMb = GC.GetTotalMemory(forceFullCollection: false) / 1048576.0;
+        double wsMb = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576.0;
+        LogUtil.Debug(
+            _logger,
+            "[Sub Scribe-D] memory: one run allocated {Alloc} MB for {Items} item(s) ({PerItem} MB/item); live heap {Heap} MB, working set {Ws} MB (F-M884)",
+            allocMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+            items.Count,
+            perItemMb.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+            heapMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+            wsMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
 
         LogUtil.Normal(_logger, 
             "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
