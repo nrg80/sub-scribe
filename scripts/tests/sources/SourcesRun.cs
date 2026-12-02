@@ -2707,6 +2707,13 @@ internal static class Program
               && quota879.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal),
             "F-M879: die Auskunft nennt das eine Wiederanlauf-Feuer des Abrufs (spaetester Termin, Jitter enthalten)");
 
+        // F-M879: nach einem Neustart haelt der Zeitplan kein Feuer mehr — der Termin wird dann aus dem
+        // erschoepften Tagesbudget der Quellen selbst gerechnet (Frist bzw. Mitternacht plus Zugabe).
+        Check(quota879.Contains("_latestDailyRecoveryUtc", StringComparison.Ordinal)
+              && quota879.Contains("DayRecoveryOffsetOnce()", StringComparison.Ordinal)
+              && quota879.Contains("return a >= b ? a : b;", StringComparison.Ordinal),
+            "F-M879: der Termin ist auch ohne geplantes Feuer da — der spaetere von Zeitplan und Rechnung gilt");
+
         string page = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         Check(page.Contains("res.local.recoveryFire", StringComparison.Ordinal)
               && page.Contains("<span>Recovery fire</span>", StringComparison.Ordinal),

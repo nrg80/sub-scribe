@@ -1641,7 +1641,7 @@
     },
     "T516": {
       "suite": "sources",
-      "checks": 4,
+      "checks": 5,
       "requirement": "F-M879",
       "title": "Der Balken ist netto, der Wiederanlauf steht als eine Zeile darunter."
     },

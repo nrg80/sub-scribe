@@ -208,6 +208,11 @@ public class ScribeQuota : ControllerBase
         return null;
     }
 
+    // F-M879: der spaeteste Wiederanlauf der Tagesbalken, gerechnet aus dem, was die Quellen selbst
+    // melden (ihre Frist, sonst die UTC-Mitternacht) plus der gewuerfelten Zugabe von 30..300 min.
+    // Er wird zusammen mit den Zeilen gelesen und gilt bis zum naechsten Lesen.
+    private static DateTime? _latestDailyRecoveryUtc;
+
     private static object LocalRateLimitState()
     {
         var entries = new System.Collections.Generic.List<object>();
@@ -331,15 +336,27 @@ public class ScribeQuota : ControllerBase
     /// <returns>Der Zeitpunkt in UTC, oder null, wenn kein Feuer ansteht.</returns>
     private static DateTime? RecoveryFireUtc()
     {
+        DateTime? geplant = null;
         try
         {
-            return Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance
+            geplant = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance
                 ?.GetPendingFireUtc(upload: false);
         }
         catch (InvalidOperationException)
         {
-            return null;
+            geplant = null;
         }
+
+        // F-M879: nach einem Neustart haelt der Zeitplan kein Feuer mehr (die Felder leben im
+        // Speicher), die Quellen sind aber weiterhin erschoepft. Deshalb gilt der spaetere der beiden
+        // Termine — „or later if already one scheduled" (F-M822).
+        DateTime? gerechnet = _latestDailyRecoveryUtc;
+        if (geplant is { } a && gerechnet is { } b)
+        {
+            return a >= b ? a : b;
+        }
+
+        return geplant ?? gerechnet;
     }
 
     /// <summary>
@@ -518,6 +535,25 @@ public class ScribeQuota : ControllerBase
                     if (!antwort.KeepsQuota)
                     {
                         continue;
+                    }
+
+                    // F-M879: „Recovery fire (latest der single daily recovery fires inklusive jitter von
+                    // ss, os, subdl)" — je erschoepftem TAGESbudget die Frist der Quelle (sonst die
+                    // UTC-Mitternacht) plus die Zugabe; der spaeteste gewinnt (F-M822).
+                    if (richtung && antwort.State == Jellyfin.Plugin.SubScribe.Sources.SourceQuotaState.Spent)
+                    {
+                        DateTime grundlage = antwort.ResetAtUtc?.UtcDateTime
+                                             ?? DateTime.UtcNow.Date.AddDays(1);
+                        DateTime kandidat = grundlage + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce();
+                        if (kandidat.Kind != DateTimeKind.Utc)
+                        {
+                            kandidat = DateTime.SpecifyKind(kandidat, DateTimeKind.Utc);
+                        }
+
+                        if (_latestDailyRecoveryUtc is not { } bisher || kandidat > bisher)
+                        {
+                            _latestDailyRecoveryUtc = kandidat;
+                        }
                     }
 
                     rows.Add(new
