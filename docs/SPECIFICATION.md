@@ -1243,6 +1243,8 @@ The seeder parses the file name before it asks TMDb (the same parser, F-M217), a
 
 Year source: the file name's year first, Jellyfin's only as fallback (Jellyfin's film year, else Jellyfin's series year) — Jellyfin's year comes from the metadata that may be pinned to the wrong title.
 
+Title source: **the same rule applies to the title, and it was missing.** The parsed file name's title comes first; Jellyfin's series name is only the fallback (UploadPipeline.cs, as the download path has always done under F-M217). Measured 02.12.2026: `Trinity.2026.S01…` lay under the 2005 anime "Trinity Blood", and the upload path asked TMDb with Jellyfin's **title** and the name's **year**. "Trinity Blood" (2026) is a pair that cannot exist, so TMDb answered nothing, the strict twin refused to correct, and 245 entries went up under `tt0791163` while the file name stated `tt37433759`. A mixed pair is not a conservative default — it is a guaranteed non-match: title and year must come from the SAME source, and that source is the release name.
+
 Correction only on an EXACT year match (the strict year match, the strict twin of the multi-search). No exact hit ⇒ Jellyfin's ids stand, so a missing year or a differently spelled title costs nothing (F-M190).
 
 **F-M738 [D]:** **The identity check decides on the PAIR, not on an identifier.** Finding: `Too Good to Be True` lay in the library as a series with the IMDb identifier of the 2024 four-parter and the TMDb identifier of the 2003 two-parter — two entities in one item.
