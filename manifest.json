@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.44",
-        "changelog": "v12.4.0.44: a report now says why it failed. Until now every refused report carried one sentence that\n       blamed the source — also when nothing had been sent at all because the subtitle id or the category\n       was empty. A live probe of the same call with a valid id answers HTTP 200 with success:true, so the\n       sentence was wrong. The answer now carries the reason: missing id, missing category, missing text,\n       the status code with the body, a body without success, a body that is not JSON, or a page without\n       its confirmation sentence.",
+        "version": "12.4.0.45",
+        "changelog": "v12.4.0.45: the quota bars show only what the source itself reports — its counter, its limit and the\n       deadline it names. The jitter of 30 to 300 minutes no longer sits on the daily bar; it belongs to\n       the one \"Recovery fire\" line below the bars, which names the run's next attempt as the schedule\n       holds it (the latest of the pending daily fires, each source's jitter already included).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.44-dev/Jellyfin.Plugin.SubdlSync_12.4.0.44.zip",
-        "checksum": "c3ecf40bb91dc3a9d631d571f5a8699c",
-        "timestamp": "2026-12-01T20:24:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.45-dev/Jellyfin.Plugin.SubdlSync_12.4.0.45.zip",
+        "checksum": "17b38ceac3474876da57bcbb16d4ad59",
+        "timestamp": "2026-12-02T01:52:01Z"
       }
     ]
   }
