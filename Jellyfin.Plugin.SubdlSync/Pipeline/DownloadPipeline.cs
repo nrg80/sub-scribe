@@ -2791,8 +2791,7 @@ public sealed class DownloadPipeline : IDisposable
                             DownloadOutcome hiDl = hi.Provider == MainSearchSource
                                 ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                 : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
-                            var hiBytes = StripSiteBanner(
-                                CorrectInvisibleCues(hiDl.Content, lang), lang, Path.GetFileName(mediaPath));
+                            byte[]? hiBytes = hiDl.Content;
 
                             // F-M455/F-M460: an empty answer is asked once more after ten seconds,
                             // here as well. The SDH pool is where the uploaders put their own cuts,
@@ -2812,9 +2811,12 @@ public sealed class DownloadPipeline : IDisposable
                                 hiDl = hi.Provider == MainSearchSource
                                     ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
                                     : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
-                                hiBytes = StripSiteBanner(
-                                    CorrectInvisibleCues(hiDl.Content, lang), lang, Path.GetFileName(mediaPath));
+                                hiBytes = hiDl.Content;
                             }
+
+                            // F-M882: EINE Stelle für Korrektur und Bannerbereinigung — nach der
+                            // letzten Antwort des Abrufs, weil die Wiederholung frische Bytes bringt.
+                            hiBytes = PrepareFetchedBytes(hiBytes, lang, Path.GetFileName(mediaPath));
 
                             var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
                             bool hiStructureOk = hiStats != null
@@ -3507,11 +3509,15 @@ public sealed class DownloadPipeline : IDisposable
                 //
                 // The counters and the burned candidate stay with the CALLER: they belong to the
                 // candidate, and one candidate is burned once, however many of its files failed.
-                string? QaGateFailure(byte[] candidateBytes)
+                string? QaGateFailure(ref byte[] candidateBytes)
                 {
-                    // F-M877: still bereinigen, damit das Tor nichts beurteilt, was nicht gespeichert
-                    // wird. Die Log-Zeile je Datei entsteht im Speicherweg (kein doppeltes Melden).
-                    candidateBytes = StripSiteBanner(candidateBytes, lang);
+                    // F-M882 (Betreiber-Anweisung 02.12.2026: „Dann bau so wie geplant"): Korrektur
+                    // und Bannerbereinigung sitzen an EINER Stelle — am Eingang der Tore — und geben
+                    // die bereinigten Bytes per `ref` an den Aufrufer zurück. Vorher bereinigte das
+                    // Tor still (Ergebnis verworfen) und der Speicherweg ein zweites Mal; jetzt
+                    // beurteilt das Tor genau die Bytes, die danach geschrieben werden.
+                    candidateBytes = PrepareFetchedBytes(candidateBytes, lang, Path.GetFileName(mediaPath))
+                        ?? candidateBytes;
 
                     // Gate 2: language verification (F-M15) — detected content
                     // language vs requested tag; fail-open when CLD2 has no verdict.
@@ -3556,7 +3562,7 @@ public sealed class DownloadPipeline : IDisposable
                     return null;
                 }
 
-                string? gateFail = QaGateFailure(bytes);
+                string? gateFail = QaGateFailure(ref bytes);
 
                 // F-M387: before the candidate is given up, ask the archive that is already here for
                 // its next file for this episode. SDH is matched with SDH only (operator order
@@ -3597,9 +3603,9 @@ public sealed class DownloadPipeline : IDisposable
 
                         // F-M388: the same correction the fetched candidate got — a gate must judge
                         // the file as it would be written, not as the archive happened to store it.
-                        siblingBytes = StripSiteBanner(
-                            CorrectInvisibleCues(siblingBytes, lang) ?? siblingBytes, lang, sibling.Name);
-                        string? siblingFail = QaGateFailure(siblingBytes);
+                        // F-M882: die Bereinigung macht der Eingang der Tore (`QaGateFailure`, per
+                        // `ref`) — hier stand vorher eine eigene Kopie derselben Zeile.
+                        string? siblingFail = QaGateFailure(ref siblingBytes);
                         if (siblingFail != null)
                         {
                             gateFail = siblingFail;
@@ -3807,17 +3813,10 @@ public sealed class DownloadPipeline : IDisposable
                     }
                 }
 
-                // F-M877: dieselbe Bereinigung wie beim Varianten-Track — und sie steht VOR dem Hash,
-                // damit die registrierte Prüfsumme die Datei beschreibt, die auf der Platte liegt.
-                var bannerFrei = Qa.QaGates.StripBanners(content);
-                if (bannerFrei.Removed > 0)
-                {
-                    content = bannerFrei.Content;
-                    writeBytes = ContentHashRegistry.EncodeCanonical(content);
-                    LogUtil.PerItem(_config.LogMode, _logger,
-                        "[Sub Scribe-D] {File} [{Lang}] — {Count} Bannerzeile(n) der Sammelseite entfernt (F-M877)",
-                        Path.GetFileName(mediaPath), lang, bannerFrei.Removed);
-                }
+                // F-M882: hier stand die zweite Bereinigung (F-M877). Sie ist überflüssig: die Bytes
+                // kommen bereits bereinigt und kanonisch aus der einen Stelle
+                // (`PrepareFetchedBytes`), und der Tonabgleich ändert nur Zeiten, keine Bannerzeilen.
+                // Der Hash beschreibt damit weiterhin genau die Datei, die auf die Platte geht.
 
                 string contentHash = ContentHashRegistry.ComputeHash(content);
 
@@ -6067,20 +6066,73 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>The text of the file.</returns>
     /// <summary>
     /// F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen", „Log zeile ist ok"):
-    /// entfernt die Bannerzeile der beiden Sammelseiten aus den Bytes — VOR den Toren, damit die Tore
+    /// entfernt die Bannerzeile der Sammelseiten aus den Bytes — VOR den Toren, damit die Tore
     /// genau das beurteilen, was gespeichert wird. Erkannt wird sie am Gastgeber-Namen im Text
     /// (<see cref="Qa.QaGates.StripBanners"/>); fremde Werbung bleibt stehen.
+    /// F-M882 (02.12.2026): die Liste der Gastgeber führt auch `addic7ed.com` — die Zeile
+    /// `Se7enOfNin9 for addic7ed.com` kam aus einer opensubtitles.com-Datei und blieb bisher stehen.
     /// </summary>
-    /// <param name="bytes">Die Bytes, wie sie aus der Quelle kamen.</param>
+    /// <para>
+    /// F-M882 (Betreiber-Anweisung 02.12.2026: „Dann bau so wie geplant"): diese Methode ist die
+    /// EINE Stelle, an der ein abgerufener Untertitel für Tore und Ablage vorbereitet wird —
+    /// unsichtbare Cues fallen weg, die Bannerzeile der Sammelseiten fällt weg, das Ergebnis ist
+    /// kanonisch. Vorher lagen dieselben zwei Schritte an vier Stellen im Ablauf (HI-Abruf,
+    /// HI-Wiederholung, Geschwisterdatei, Tor, Speicherweg) — eine Kopie mehr, sobald ein fünfter
+    /// Abrufweg dazukommt.
+    /// </para>
+    /// <param name="raw">Die Bytes, wie sie aus der Quelle kamen (null, wenn nichts kam).</param>
     /// <param name="language">Sprachkennung für die Zeichenkodierung.</param>
     /// <param name="fileForLog">Dateiname für die Log-Zeile, oder null für stilles Entfernen.</param>
-    /// <returns>Die bereinigten Bytes, oder die alten, wenn nichts zu entfernen war.</returns>
-    private byte[] StripSiteBanner(byte[] bytes, string? language, string? fileForLog = null)
+    /// <returns>Die bereinigten Bytes, unverändert, wenn nichts zu entfernen war — oder null.</returns>
+    /// <summary>
+    /// F-M883: die Banner-Muster aus der Einstellung, EINMAL beim Start eingelesen. Ein Lauf liest
+    /// sie nicht neu — der Betreiber hat das so angesagt („Einlesen nur beim start"), und ein Lauf
+    /// soll sich während seiner Laufzeit nicht ändern. Unbrauchbare Zeilen werden einzeln verworfen
+    /// und einmal gemeldet; ist die Einstellung leer, gilt die Vorgabe des Plugins.
+    /// </summary>
+    /// <returns>Die kompilierten Muster.</returns>
+    private IReadOnlyList<Regex> BannerMuster()
     {
-        var (clean, removed) = Qa.QaGates.StripBanners(DecodeSrt(bytes, language));
+        if (_bannerMuster != null)
+        {
+            return _bannerMuster;
+        }
+
+        string quelle = _config.DownloadBannerPatterns ?? string.Empty;
+        var zeilen = quelle.Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0).ToList();
+        if (zeilen.Count == 0)
+        {
+            _bannerMuster = Qa.QaGates.DefaultBannerPatterns;
+            return _bannerMuster;
+        }
+
+        Regex[]? kompiliert = Qa.QaGates.CompileBannerPatterns(zeilen);
+        int brauchbar = kompiliert?.Length ?? 0;
+        if (brauchbar < zeilen.Count)
+        {
+            _logger.LogWarning(
+                "[Sub Scribe-D] banner patterns: {Invalid} of {Total} line(s) are not valid regular expressions and are ignored",
+                zeilen.Count - brauchbar, zeilen.Count);
+        }
+
+        _bannerMuster = kompiliert is { Length: > 0 } ? kompiliert : Array.Empty<Regex>();
+        return _bannerMuster;
+    }
+
+    private IReadOnlyList<Regex>? _bannerMuster;
+
+    private byte[]? PrepareFetchedBytes(byte[]? raw, string? language, string? fileForLog = null)
+    {
+        byte[]? korrigiert = CorrectInvisibleCues(raw, language);
+        if (korrigiert is not { Length: > 0 })
+        {
+            return korrigiert;
+        }
+
+        var (clean, removed) = Qa.QaGates.StripBanners(DecodeSrt(korrigiert, language), BannerMuster());
         if (removed == 0)
         {
-            return bytes;
+            return korrigiert;
         }
 
         if (!string.IsNullOrEmpty(fileForLog))

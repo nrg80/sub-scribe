@@ -127,7 +127,7 @@ internal static class Program
             "the unpacker extracts the named entry, never a guessed one");
 
         var pipe = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        Check(pipe.Contains("string? QaGateFailure(byte[] candidateBytes)", StringComparison.Ordinal),
+        Check(pipe.Contains("string? QaGateFailure(ref byte[] candidateBytes)", StringComparison.Ordinal),
             "the four content gates live in one function");
         Check(pipe.Contains("cand.FindUnpackFiles(season, episode, effectiveHi)", StringComparison.Ordinal),
             "the retry walks the archive's files with the wanted HI flag");
@@ -240,18 +240,19 @@ internal static class Program
         // ── 6. And the correction happens BEFORE the gates and before the write ─
         Console.WriteLine("6. Order of operations");
         var wrapper = pipe.IndexOf("DownloadCandidateRawAsync(", StringComparison.Ordinal);
-        var gate = pipe.IndexOf("string? gateFail = QaGateFailure(bytes);", StringComparison.Ordinal);
+        var gate = pipe.IndexOf("string? gateFail = QaGateFailure(ref bytes);", StringComparison.Ordinal);
         Check(wrapper > 0 && pipe.Contains("byte[]? corrected = CorrectInvisibleCues(raw, cand.Language);", StringComparison.Ordinal),
             "the fetched payload is corrected in the download itself");
         Check(gate > 0, "the gates run on the corrected bytes");
         Check(pipe.Contains("byte[] writeBytes = bytes;", StringComparison.Ordinal)
               && pipe.Contains("ComputeHash(content)", StringComparison.Ordinal),
             "the write and the state hash take the same, already corrected bytes");
-        Check(pipe.Contains("siblingBytes = StripSiteBanner(", StringComparison.Ordinal)
-              && pipe.Contains("CorrectInvisibleCues(siblingBytes, lang)", StringComparison.Ordinal),
+        // F-M882: die Vorbereitung (unsichtbare Cues + Bannerzeile) sitzt an EINER Stelle und
+        // kommt dem Geschwister per `ref` aus dem Tor-Eingang zugute.
+        Check(pipe.Contains("QaGateFailure(ref siblingBytes)", StringComparison.Ordinal)
+              && pipe.Contains("candidateBytes = PrepareFetchedBytes(candidateBytes, lang", StringComparison.Ordinal),
             "a retried sibling of the archive is corrected as well");
-        Check(pipe.Contains("var hiBytes = StripSiteBanner(", StringComparison.Ordinal)
-              && pipe.Contains("CorrectInvisibleCues(hiDl.Content, lang)", StringComparison.Ordinal),
+        Check(pipe.Contains("hiBytes = PrepareFetchedBytes(hiBytes, lang", StringComparison.Ordinal),
             "so is the hearing-impaired file");
 
         // ── 7. F-M390: the pack becomes a fact in the store ─────────────────────

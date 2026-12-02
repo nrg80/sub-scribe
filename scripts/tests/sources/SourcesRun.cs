@@ -2678,11 +2678,46 @@ internal static class Program
         Check(stats877 != null && stats877.CueCount == 4 && stats877.Monotonic,
             "F-M877: die Bannerzeile ist mit ihrer krummen Zeitzeile fuer das Tor ohnehin unsichtbar");
 
-        Check(pipeline835.Split("StripSiteBanner(").Length - 1 == 5,
-            "F-M877: bereinigt wird vor den Toren — HI, Geschwisterdatei, Tor und Speicherweg");
-        Check(pipeline835.Contains("candidateBytes = StripSiteBanner(candidateBytes, lang);", StringComparison.Ordinal)
+        // F-M882 (Betreiber-Anweisung 02.12.2026: „Dann bau so wie geplant"): Korrektur und
+        // Bannerbereinigung liegen an EINER Stelle — `PrepareFetchedBytes`, aufgerufen am Eingang
+        // der Tore (per `ref`, damit das Tor die Bytes beurteilt, die geschrieben werden) und im
+        // HI-Zweig. Die vier alten Aufrufstellen sind verschwunden.
+        Check(pipeline835.Contains("private byte[]? PrepareFetchedBytes(", StringComparison.Ordinal)
+              && pipeline835.Split("= PrepareFetchedBytes(").Length - 1 == 2,
+            "F-M882: Korrektur und Bannerbereinigung sitzen an einer Stelle (Tor-Eingang, HI-Zweig)");
+        Check(!pipeline835.Contains("StripSiteBanner", StringComparison.Ordinal)
               && pipeline835.Contains("Bannerzeile(n) der Sammelseite entfernt", StringComparison.Ordinal),
-            "F-M877: das Tor beurteilt bereinigte Bytes, und die Log-Zeile je Datei nennt die Zahl");
+            "F-M882: die vier alten Aufrufstellen sind weg, die Log-Zeile je Datei bleibt");
+
+        // F-M883 (Betreiber-Anweisung 02.12.2026: „Bannerzeilen unter expert gui download aus der
+        // gui editierbar", „Einlesen nur beim start"): die Liste ist eine Einstellung, in der GUI
+        // unter Expert → Download editierbar, und wird einmal beim Start gelesen.
+        string config883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "PluginConfiguration.cs"));
+        string gui883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(config883.Contains("public string DownloadBannerPatterns { get; set; }", StringComparison.Ordinal)
+              && config883.Contains("string.Join(\"\\n\", Qa.QaGates.DefaultBannerHosts)", StringComparison.Ordinal),
+            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die drei Gastgeber");
+        Check(gui883.Contains("id=\"DownloadBannerPatterns\"", StringComparison.Ordinal)
+              && gui883.Contains("config.DownloadBannerPatterns", StringComparison.Ordinal)
+              && Jellyfin.Plugin.SubScribe.Qa.QaGates.DefaultBannerHosts.SequenceEqual(
+                  new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com" }),
+            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die drei Gastgeber");
+
+        // F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
+        // tvst bannern entfernen"): gemessen 02.12.2026 an 31 Dateien von opensubtitles.com — genau
+        // eine trug `Se7enOfNin9 for addic7ed.com` (The Hunting Party S02E06). Die Zeile faellt jetzt
+        // mit weg, der Dialog daneben bleibt.
+        string srtMitAddic7ed = string.Join("\n", new[]
+        {
+            "1", "00:00:04,100 --> 00:00:06,200", "We bury what we find", "",
+            "2", "00:21:30,000 --> 00:21:32,000", "Se7enOfNin9 for addic7ed.com", "",
+        });
+        var (ohneAddic7ed, entfernt882) = Jellyfin.Plugin.SubScribe.Qa.QaGates.StripBanners(srtMitAddic7ed);
+        Check(Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("Se7enOfNin9 for addic7ed.com")
+              && entfernt882 == 1
+              && !ohneAddic7ed.Contains("addic7ed.com", StringComparison.Ordinal)
+              && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
+            "F-M882: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
 
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,

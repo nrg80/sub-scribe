@@ -55,13 +55,74 @@ public static class QaGates
 
     /// <summary>
     /// F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen. Vielleicht nicht
-    /// ganz so scharfe Kriterien"): erkannt wird die Bannerzeile der beiden Sammelseiten allein an
+    /// ganz so scharfe Kriterien"): erkannt wird die Bannerzeile der Sammelseiten allein an
     /// ihrem Gastgeber-Namen im Text. Nummer und Zeitzeile werden NICHT geprüft — die schreiben beide
     /// Seiten ohnehin regelwidrig (`00:00:0,500 --> 00:00:2,00`, einstellige Sekunden), also taugen
     /// sie nicht als Bedingung. Gemessen 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
     /// `www.moviesubtitles.org` — je Datei genau eine solche Zeile, als letzter Block.
+    /// <para>
+    /// F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
+    /// tvst bannern entfernen"): addic7ed.com steht als dritter Gastgeber auf der Liste. Gemessen
+    /// 02.12.2026 an 31 gespeicherten Untertiteln von opensubtitles.com: genau einer trug eine solche
+    /// Zeile (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). Erkannt wird sie wie die
+    /// anderen am Gastgeber-Namen — die Zeile ist eine Gutschrift, kein Dialog, und sie kam durch,
+    /// weil opensubtitles.com nie auf der Liste stand.
+    /// </para>
     /// </summary>
-    private static readonly string[] SiteBannerHosts = { "tvsubtitles.net", "moviesubtitles.org" };
+    private static readonly string[] SiteBannerHosts = { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com" };
+
+    /// <summary>
+    /// F-M883 (Betreiber-Anweisung 02.12.2026: „Wie banner bitte extern in eine json schreiben mit
+    /// regexes, die aus subs zu entfernen sind" und „Bannerzeilen unter expert gui download aus der
+    /// gui editierbar"): die Liste ist eine Einstellung, nicht mehr Code. Hier steht nur noch die
+    /// VORGABE — sie gilt, solange die Einstellung leer ist, und sie ist das, was ein frisch
+    /// installiertes Plugin entfernt.
+    /// </summary>
+    public static IReadOnlyList<string> DefaultBannerHosts => SiteBannerHosts;
+
+    /// <summary>F-M883: die Vorgabe als kompilierte Ausdrücke (einmal je Prozess).</summary>
+    private static readonly Regex[] DefaultBannerRegex = CompileBannerPatterns(SiteBannerHosts)!;
+
+    /// <summary>
+    /// F-M883: wandelt eine Liste von Mustern in kompilierte Ausdrücke. Ein Muster ohne
+    /// Regex-Sonderzeichen ist ein Teilstring-Vergleich — das ist der Fall der drei Gastgeber.
+    /// Ein unbrauchbares Muster wird EINZELN verworfen, nicht die ganze Liste: ein Tippfehler in
+    /// Zeile 3 darf nicht dazu führen, dass Zeile 1 und 2 nicht mehr greifen.
+    /// </summary>
+    /// <param name="muster">Muster, je Zeile eines.</param>
+    /// <returns>Die brauchbaren Ausdrücke; leer, wenn keines übrig bleibt.</returns>
+    public static Regex[]? CompileBannerPatterns(IEnumerable<string>? muster)
+    {
+        if (muster is null)
+        {
+            return null;
+        }
+
+        var liste = new List<Regex>();
+        foreach (string zeile in muster)
+        {
+            string m = (zeile ?? string.Empty).Trim();
+            if (m.Length == 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                liste.Add(new Regex(m, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                    TimeSpan.FromMilliseconds(250)));
+            }
+            catch (ArgumentException)
+            {
+                // unbrauchbares Muster: überspringen. Der Aufrufer meldet es einmal.
+            }
+        }
+
+        return liste.ToArray();
+    }
+
+    /// <summary>F-M883: die Vorgabe als Ausdrücke.</summary>
+    public static IReadOnlyList<Regex> DefaultBannerPatterns => DefaultBannerRegex;
 
     private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
 
@@ -109,7 +170,15 @@ public static class QaGates
     /// </summary>
     /// <param name="text">Der Text des Cues.</param>
     /// <returns>True, wenn er ein URL-Token trägt.</returns>
-    public static bool IsBannerCue(string? text)
+    public static bool IsBannerCue(string? text) => IsBannerCue(text, DefaultBannerRegex);
+
+    /// <summary>
+    /// F-M883: dieselbe Frage mit einer von außen gereichten Musterliste (Einstellung).
+    /// </summary>
+    /// <param name="text">Der Text des Cues.</param>
+    /// <param name="muster">Die kompilierten Muster.</param>
+    /// <returns>True, wenn eines der Muster im Text ohne Markup trifft.</returns>
+    public static bool IsBannerCue(string? text, IEnumerable<Regex> muster)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -117,9 +186,9 @@ public static class QaGates
         }
 
         string klar = TagRegex.Replace(text, " ");
-        foreach (string gastgeber in SiteBannerHosts)
+        foreach (Regex ausdruck in muster)
         {
-            if (klar.Contains(gastgeber, StringComparison.OrdinalIgnoreCase))
+            if (ausdruck.IsMatch(klar))
             {
                 return true;
             }
@@ -135,6 +204,15 @@ public static class QaGates
     /// <param name="content">Die SRT als Text.</param>
     /// <returns>Der bereinigte Text und die Zahl der entfernten Blöcke.</returns>
     public static (string Content, int Removed) StripBanners(string content)
+        => StripBanners(content, DefaultBannerRegex);
+
+    /// <summary>
+    /// F-M883: dieselbe Bereinigung mit einer von außen gereichten Musterliste (Einstellung).
+    /// </summary>
+    /// <param name="content">Die SRT als Text.</param>
+    /// <param name="muster">Die kompilierten Muster.</param>
+    /// <returns>Der bereinigte Text und die Zahl der entfernten Blöcke.</returns>
+    public static (string Content, int Removed) StripBanners(string content, IEnumerable<Regex> muster)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
@@ -153,7 +231,7 @@ public static class QaGates
 
             string[] zeilen = block.Split('\n');
             int zeit = Array.FindIndex(zeilen, z => z.Contains("-->", StringComparison.Ordinal));
-            if (zeit >= 0 && IsBannerCue(string.Join("\n", zeilen.Skip(zeit + 1))))
+            if (zeit >= 0 && IsBannerCue(string.Join("\n", zeilen.Skip(zeit + 1)), muster))
             {
                 entfernt++;
                 continue;

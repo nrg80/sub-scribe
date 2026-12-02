@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.48"
+version: "12.4.1.0"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,13 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.1.0: the banner lines that are cut out of a fetched subtitle are a setting now, not code.
+       Listed under Expert -> Download, one regular expression per line, read once when the plugin
+       starts; a line that is not a valid expression is dropped on its own and named in the log, an
+       empty list removes nothing. The default names the three hosts -- tvsubtitles.net,
+       moviesubtitles.org and the new addic7ed.com, whose `Se7enOfNin9 for addic7ed.com` came through
+       from an opensubtitles.com file. The preparation of fetched bytes (invisible cues, banner line,
+       canonical form) sits at one place now; it stood at four.
   v12.4.0.48: the Recovery fire line moves out of the quota box and under the Workers list, where it
        belongs, and only appears while a fire is actually pending. The quota answer no longer carries it:
        those bars describe the source's allowance, this line describes our own wait.

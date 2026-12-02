@@ -424,6 +424,14 @@
                             </label>
                             <div class="fieldDescription">Search only — no file is downloaded and nothing is saved. Reports, per language, the release it would pick with its score and its hearing-impaired flag; with more than one slot per language it also names the slots it would fill, and while the hearing-impaired switch is on the candidate from that pool. Costs one search per language set. Default: off.</div>
                         </div>
+                        <!-- F-M883 (Betreiber-Anweisung 02.12.2026: „Wie banner bitte extern ... mit
+                             regexes, die aus subs zu entfernen sind", „Bannerzeilen unter expert gui
+                             download aus der gui editierbar", „Einlesen nur beim start"). -->
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadBannerPatterns">Banner lines to remove — one regular expression per line</label>
+                            <textarea id="DownloadBannerPatterns" name="DownloadBannerPatterns" is="emby-textarea" rows="4"></textarea>
+                            <div class="fieldDescription">Matched against the cue text without markup; a matching cue is dropped whole (number, timing, text). Loaded once when the plugin starts, so an edit takes effect after a restart. Empty = remove nothing. Default: tvsubtitles.net, moviesubtitles.org, addic7ed.com.</div>
+                        </div>
 
 <h3>Download — Ranking</h3>
 <div class="inputContainer">
@@ -1376,6 +1384,9 @@
                                                 document.querySelector('#DownloadOnArrival').checked = config.DownloadOnArrival;
                         document.querySelector('#DownloadDryRun').checked = config.DownloadDryRun;
                         document.querySelector('#DownloadArchiveCacheDays').value = config.DownloadArchiveCacheDays ?? 7;
+                        // F-M883: die Banner-Muster als Text, eine Zeile je Ausdruck.
+                        document.querySelector('#DownloadBannerPatterns').value = config.DownloadBannerPatterns
+                            ?? 'tvsubtitles.net\nmoviesubtitles.org\naddic7ed.com';
                         document.querySelector('#DownloadArchiveCacheMaxMb').value = config.DownloadArchiveCacheMaxMb ?? 256;
 
                         // F-M23 (rework 25.09.2026): the counters live in the database now, so the GUI
@@ -2166,6 +2177,10 @@ workers.forEach(function (w) {
                                                 config.DownloadOnArrival = document.querySelector('#DownloadOnArrival').checked;
                         config.DownloadDryRun = document.querySelector('#DownloadDryRun').checked;
                         config.DownloadArchiveCacheDays = Math.max(0, parseInt(document.querySelector('#DownloadArchiveCacheDays').value || '0', 10) || 0);
+                        // F-M883: Roh-Text uebernehmen, Zeilen trimmen, leere weg — die Pruefung der
+                        // Ausdruecke macht das Plugin beim Start (ein Tippfehler darf nichts blockieren).
+                        config.DownloadBannerPatterns = (document.querySelector('#DownloadBannerPatterns').value || '')
+                            .split('\n').map(z => z.trim()).filter(z => z.length > 0).join('\n');
                         config.DownloadArchiveCacheMaxMb = Math.max(0, parseInt(document.querySelector('#DownloadArchiveCacheMaxMb').value || '0', 10) || 0);
                         // Union of both library views — a tick in either the
                         // General or the Download tab selects the library.
