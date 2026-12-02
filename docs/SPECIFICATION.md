@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.1.6.
+**Status:** Implementation — v12.4.1.7.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -39,7 +39,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 24 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
-- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 51 requirements
+- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
 - [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 62 requirements
 - [16. Non-Goals](#16-non-goals)
@@ -2146,6 +2146,8 @@ key is stored, and it takes the shown value back on release. An empty field mean
 alone* — the same rule that governs a secret in a card. The field is therefore no longer a required HTML
 input; the page keeps the requirement and refuses to save while neither a stored nor a typed key exists.
 Checked in `gui-structure`.
+
+**F-M887 [D]:** **Ein mehrzeiliges Feld steht unter seiner Überschrift.** Betreibermeldung 02.12.2026, wörtlich: „Jetzt ist zwar die farbe anders aber das textfeld wieder nicht unter der Überschrift und darunter die Beschreibung." Ursache gemessen im Browser mit der ausgelieferten Seite: ein `<textarea>` ohne die Klasse `emby-input` ist `inline-block` mit Default-Breite, rutscht neben das `label` und zieht es über die Baseline-Ausrichtung nach unten (Feld `top 193`, Überschrift `top 243` — das Feld stand 50 px HÖHER als seine eigene Überschrift). Jedes Textfeld der Konfigurationsseite trägt deshalb `class="emby-input"`: dieselbe Regel, die die einzeiligen Felder auf `display:block; width:100%` bringt, damit die Reihenfolge Überschrift → Feld → Beschreibung gilt. Die Farben kommen aus derselben Klasse wie bei den einzeiligen Feldern. Gemessen in T521.
 
 **F-M754 [G]:** **The season-pack switch carries one name and one help line on every card that offers it.** Concept
 decision: the switch reads `Prefer season pack` on the SubDL card and on the tvsubtitles card alike. Both carry the

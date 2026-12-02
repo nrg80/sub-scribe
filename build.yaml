@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.1.6"
+version: "12.4.1.7"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.1.7: a text field without the emby-input class sits beside its label instead of under it — the
+       tall field pulls the label down by baseline alignment, so the heading appeared below the box.
+       Every textarea on the configuration page now carries the class (F-M887).
   v12.4.1.6: the scheduled run now waits while a recovery fire stands for its own direction. The fire
        is armed for the latest quota reset of all sources, so the anchor no longer burns a run on a
        partial source set — and an upload fire still leaves the download alone (and the other way round).
