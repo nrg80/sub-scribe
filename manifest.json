@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.46",
-        "changelog": "v12.4.0.46: the Recovery fire line no longer goes blank after a restart. The schedule keeps its fire\n       in memory, so a restart left the line empty while the sources were still spent; the deadline is now\n       also derived from the exhausted daily budgets themselves (their own deadline, otherwise midnight,\n       plus the jitter) and the later of the two wins.",
+        "version": "12.4.0.47",
+        "changelog": "v12.4.0.47: two jitter windows instead of one. subsource.net draws its recovery offset from 15 to 45\n       minutes, os and subdl keep 30 to 300. The fire takes its bounds as parameters and dices with them,\n       and the Recovery fire line computes per source in its own window — since the bars stopped carrying\n       the offset, every path to a fire has to roll it itself.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.46-dev/Jellyfin.Plugin.SubdlSync_12.4.0.46.zip",
-        "checksum": "838cd45465bdd1ef7ddf5f301a94330b",
-        "timestamp": "2026-12-02T02:08:59Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.47-dev/Jellyfin.Plugin.SubdlSync_12.4.0.47.zip",
+        "checksum": "4e22ef1c5aa63cb0da652a501589175d",
+        "timestamp": "2026-12-02T02:19:46Z"
       }
     ]
   }
