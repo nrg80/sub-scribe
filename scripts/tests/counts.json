@@ -1639,6 +1639,12 @@
       "requirement": "F-M875",
       "title": "Der Tages-Termin von subsource kommt aus ihrer eigenen Auskunft."
     },
+    "T516": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M879",
+      "title": "Der Balken ist netto, der Wiederanlauf steht als eine Zeile darunter."
+    },
     "T515": {
       "suite": "reporting",
       "checks": 6,
