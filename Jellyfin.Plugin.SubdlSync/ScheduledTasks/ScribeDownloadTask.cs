@@ -114,6 +114,23 @@ public class ScribeDownloadTask : IScheduledTask
             return;
         }
 
+        // F-M886 (Betreiberanweisung 02.12.2026: „wenn ein Download Recovery fire ansteht soll der
+        // scheduled download übersprungen werden" — und „wir warten mit dem scheduled run quasi bis
+        // wieder alles frei ist"): der Anker tritt zurueck, solange der Koordinator fuer DIESE
+        // Richtung ein Feuer haelt. Das Feuer steht auf dem spaetesten Reset aller Quellen (F-M822),
+        // also ist Warten hier kein Verlust, sondern genau der Termin, auf den die Richtung schon
+        // wartet. Nur diese Richtung: ein Upload-Feuer sagt nichts ueber den Download.
+        // Ein bereits abgelaufener, noch nicht abgeholter Termin blockiert nicht (er ist kein
+        // anstehendes Feuer, F-M368) — der Tick holt ihn im naechsten Durchgang ab.
+        // Das Feuer selbst laeuft unberuehrt: der Koordinator loescht den Termin, BEVOR er diesen
+        // Task einreiht, hier steht dann nichts mehr an.
+        if (ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false) is { } downloadFire
+            && downloadFire > DateTime.UtcNow)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe-D] recovery fire pending for {Fire:yyyy-MM-dd HH:mm} UTC — scheduled run skipped, no worker row (F-M886).", downloadFire);
+            return;
+        }
+
         // F-M111 (user decision 12.09.2026): the task hands over to the event
         // dispatcher (seed → download → upload → reseed). Idempotent: a cycle
         // already running makes this a no-op.

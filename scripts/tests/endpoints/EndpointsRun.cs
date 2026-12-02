@@ -778,6 +778,24 @@ internal static class Program
         Check("the download task asks whether ANY source downloads, not whether SubDL does",
             taskSource.Contains("if (!config.AnyDownloadEnabled)", StringComparison.Ordinal)
             && !taskSource.Contains("IsDownloadEnabled(SubtitleProvider.Subdl)", StringComparison.Ordinal));
+
+        // F-M886 (Betreiberanweisung 02.12.2026: „wenn ein Download Recovery fire ansteht soll der
+        // scheduled download übersprungen werden" / „wir warten mit dem scheduled run quasi bis wieder
+        // alles frei ist"): der Anker tritt zurueck, solange fuer SEINE Richtung ein Feuer ansteht —
+        // vor dem Trigger, richtungsgebunden, und nur solange der Termin in der Zukunft liegt.
+        var uploadTaskSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeUploadTask.cs"));
+        Check("the scheduled download steps aside while a download recovery fire is pending (F-M886)",
+            taskSource.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
+            && taskSource.Contains("downloadFire > DateTime.UtcNow", StringComparison.Ordinal)
+            && taskSource.IndexOf("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
+               < taskSource.IndexOf("TriggerCycle(\"scheduled-download\")", StringComparison.Ordinal));
+        Check("the scheduled upload steps aside for its own fire only — the directions stay separate (F-M886)",
+            uploadTaskSource.Contains("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
+            && uploadTaskSource.Contains("uploadFire > DateTime.UtcNow", StringComparison.Ordinal)
+            && !uploadTaskSource.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
+            && !taskSource.Contains("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
+            && uploadTaskSource.IndexOf("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
+               < uploadTaskSource.IndexOf("TriggerCycle(\"scheduled-upload\")", StringComparison.Ordinal));
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)
