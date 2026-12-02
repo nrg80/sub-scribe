@@ -245,13 +245,12 @@
                              selbst hat keine Worker-Zeile — sein aufgeschobener Anker bekommt deshalb
                              seine eigene Zeile. Leer und unsichtbar, solange nichts aufgeschoben ist. -->
                         <div class="fieldDescription" id="CycleDueLine" style="margin-top:0.25em; display:none;"></div>
-                        <!-- F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in
-                             die workers zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat
-                             niemand gegeben"): der Wiederanlauf-TERMIN gehört zur Workers-Liste, nicht in den
-                             Quota-Kasten — er beschreibt unsere Wartezeit, nicht das Kontingent der Quelle.
-                             Leer und unsichtbar, solange kein Feuer ansteht (F-M368: ein abgelaufener Termin
-                             ist kein anstehendes Feuer). -->
-                        <div class="fieldDescription" id="RecoveryFireLine" style="margin-top:0.25em; display:none;"></div>
+                        <!-- F-M885 (Betreiberanweisung 02.12.2026, wörtlich: „Recovery fire steht jetzt 2x da.
+                             Bitte das recovery fire thu ... Entfernen und nur einmal melden"): die eigene
+                             Zeile ist wieder weg. Der Termin steht schon in der Worker-Zeile des
+                             aufgeschobenen Laufs („… rescheduled — next attempt Thu 1:43 AM"), und eine
+                             zweite Zeile mit derselben Uhrzeit liest sich wie zwei verschiedene Termine.
+                             F-M881 bleibt erfüllt: der Wiederanlauf steht bei den Workern, und zwar einmal. -->
                         <!-- The LOCAL deferral line (F-M288): sits under the last worker light, in the
                              page's normal text colour. Empty while nothing is deferred, so it costs no
                              space. It is NOT part of the quota box — those bars describe the server's
@@ -1534,13 +1533,6 @@
                                     cyLine.textContent = '';
                                 }
                                 cyLine.style.display = cyWhen ? '' : 'none';
-                            }
-                            var rfLine = document.querySelector('#RecoveryFireLine');
-                            if (rfLine) {
-                                // F-M881: „nur wenn es ansteht" — kein Termin, keine Zeile.
-                                var rfWhen = d && d.RecoveryFire ? subdlFmtDayTime(d.RecoveryFire) : '';
-                                rfLine.textContent = rfWhen ? 'Recovery fire ' + rfWhen + '.' : '';
-                                rfLine.style.display = rfWhen ? '' : 'none';
                             }
                             var ppLine = document.querySelector('#PostprocessDueLine');
                             if (ppLine) {
