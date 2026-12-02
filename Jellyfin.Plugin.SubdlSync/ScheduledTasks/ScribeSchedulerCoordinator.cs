@@ -98,6 +98,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     // pipeline hits the daily limit with ContinueAfterLimit OFF, it stops clean AND asks
     // the coordinator to re-fire JUST that direction after the quota reset
     // (next reset + 30..300 min jitter, F-M152 rev.11; 's 5..30 window replaced).
+    // F-M880: die fünfte Quelle bekommt ein eigenes Fenster (SubsourceBackoff.DayLow/DayHigh, 15..45).
+
+    /// <summary>F-M152: untere Zugabe der Kontingent-Feuer in Minuten (os und subdl).</summary>
+    public const int QuotaJitterLowMinutes = 30;
+
+    /// <summary>F-M152: obere Zugabe der Kontingent-Feuer in Minuten (os und subdl).</summary>
+    public const int QuotaJitterHighMinutes = 300;
     // One entry per direction; consumed on fire (one-shot, no persistence — a
     // restart before the reset simply falls back to the regular anchors, acceptable).
     private DateTime? _recoveryFireDownloadUtc;
@@ -357,13 +364,26 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// Called by a pipeline that stopped on the daily limit with ContinueAfterLimit OFF.
     /// </summary>
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc)
+        => ScheduleRecoveryFire(upload, resetUtc, QuotaJitterLowMinutes, QuotaJitterHighMinutes);
+
+    /// <summary>
+    /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
+    /// wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): dasselbe Feuer mit eigenen
+    /// Grenzen — die fünfte Quelle würfelt 15..45 Minuten, die anderen bleiben bei 30..300.
+    /// </summary>
+    /// <param name="upload">Die Richtung.</param>
+    /// <param name="resetUtc">Die Frist der Quelle.</param>
+    /// <param name="lowMinutes">Untere Zugabe in Minuten.</param>
+    /// <param name="highMinutes">Obere Zugabe in Minuten.</param>
+    public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)
     {
         // F-M67 (user decision 09.09.2026, "bei sowas evtl den nach 00 uhr retry
         // triggern"): overload variant — a transient service_busy stop (NOT a quota
         // problem) gets a SHORT recovery window so the retry happens soon, not
         // tomorrow night. Same dedup (one pending fire per direction, first-wins);
         // a pending quota fire is NOT overwritten by an overload fire and vice versa.
-        ScheduleRecoveryFireInternal(upload, resetUtc, overload: false, alreadyJittered: false, why: "quota");
+        ScheduleRecoveryFireInternal(
+            upload, resetUtc, overload: false, alreadyJittered: false, why: "quota", lowMinutes, highMinutes);
     }
 
     /// <summary>
@@ -850,7 +870,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     public static DateTime LaterFire(DateTime? existing, DateTime candidate)
         => existing is { } e && e >= candidate ? e : candidate;
 
-    private void ScheduleRecoveryFireInternal(bool upload, DateTime fireAtUtc, bool overload, bool alreadyJittered, string why)
+    private void ScheduleRecoveryFireInternal(
+        bool upload,
+        DateTime fireAtUtc,
+        bool overload,
+        bool alreadyJittered,
+        string why,
+        int lowMinutes = QuotaJitterLowMinutes,
+        int highMinutes = QuotaJitterHighMinutes)
     {
         // F-M822 (Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr.
         // Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen
@@ -880,7 +907,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // direction-independent (upload and download fires roll separately).
             // Replaces the 5..30 window. Keeps away from the 00:00 UTC
             // Collective-restart herd (rationale).
-            fireAt = fireAt.AddMinutes(30 + (int)(GetCryptoUInt32() % 271)); // +30..300 min
+            fireAt = fireAt.AddMinutes(lowMinutes + (int)(GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)));
         }
 
         // F-M822: der spätere Termin gewinnt. Der Jitter verschiebt nur nach hinten, also liegt ein
@@ -944,9 +971,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         else
         {
             LogUtil.Normal(_logger, 
-                "[Sub Scribe] Recovery fire scheduled ({Direction}): quota reset {Reset:yyyy-MM-dd HH:mm} local + 30..300 min jitter → fire ~{FireAt:yyyy-MM-dd HH:mm} local — re-firing this direction once after the reset (F-M65, F-M152).",
+                "[Sub Scribe] Recovery fire scheduled ({Direction}): quota reset {Reset:yyyy-MM-dd HH:mm} local + {Low}..{High} min jitter → fire ~{FireAt:yyyy-MM-dd HH:mm} local — re-firing this direction once after the reset (F-M65, F-M152).",
                 upload ? "upload" : "download",
                 TimeZoneInfo.ConvertTimeFromUtc(fireAtUtc, TimeZoneInfo.Local),
+                lowMinutes,
+                highMinutes,
                 TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
         }
     }

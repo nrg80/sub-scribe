@@ -213,6 +213,20 @@ public class ScribeQuota : ControllerBase
     // Er wird zusammen mit den Zeilen gelesen und gilt bis zum naechsten Lesen.
     private static DateTime? _latestDailyRecoveryUtc;
 
+    /// <summary>
+    /// F-M880: die Zugabe der Quellen mit dem weiteren Fenster (os, subdl) — 30..300 Minuten, einmal je
+    /// Installation gewürfelt, damit die Zeile „Recovery fire" nicht bei jedem Lesen springt. Die fünfte
+    /// Quelle bringt ihre eigene Zugabe mit (<see cref="Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce"/>,
+    /// 15..45 Minuten).
+    /// </summary>
+    private static readonly TimeSpan OthersDailyOffsetOnce = TimeSpan.FromMinutes(
+        Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes
+        + (int)(System.Security.Cryptography.RandomNumberGenerator.GetInt32(
+            0,
+            Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes
+            - Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes
+            + 1)));
+
     private static object LocalRateLimitState()
     {
         var entries = new System.Collections.Generic.List<object>();
@@ -544,7 +558,10 @@ public class ScribeQuota : ControllerBase
                     {
                         DateTime grundlage = antwort.ResetAtUtc?.UtcDateTime
                                              ?? DateTime.UtcNow.Date.AddDays(1);
-                        DateTime kandidat = grundlage + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce();
+                        TimeSpan zugabe = string.Equals(quelle.Key, "subsource", StringComparison.Ordinal)
+                            ? Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce()
+                            : OthersDailyOffsetOnce;
+                        DateTime kandidat = grundlage + zugabe;
                         if (kandidat.Kind != DateTimeKind.Utc)
                         {
                             kandidat = DateTime.SpecifyKind(kandidat, DateTimeKind.Utc);

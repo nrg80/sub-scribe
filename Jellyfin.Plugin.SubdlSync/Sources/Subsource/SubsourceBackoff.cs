@@ -61,11 +61,14 @@ public static class SubsourceBackoff
     /// <summary>Obere Zugabe im Stundenfenster (90 s).</summary>
     public static readonly TimeSpan HourHigh = TimeSpan.FromSeconds(90);
 
-    /// <summary>Untere Zugabe im Tagesfenster (30 min).</summary>
-    public static readonly TimeSpan DayLow = TimeSpan.FromMinutes(30);
+    /// <summary>
+    /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
+    /// wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): untere Zugabe der fünften Quelle.
+    /// </summary>
+    public static readonly TimeSpan DayLow = TimeSpan.FromMinutes(15);
 
-    /// <summary>Obere Zugabe im Tagesfenster (300 min).</summary>
-    public static readonly TimeSpan DayHigh = TimeSpan.FromMinutes(300);
+    /// <summary>F-M880: obere Zugabe der fünften Quelle (45 min) — os und subdl behalten 30..300.</summary>
+    public static readonly TimeSpan DayHigh = TimeSpan.FromMinutes(45);
 
     /// <summary>
     /// Die Zugabe zu einem Fenster. Reine Rechnung, damit sie prüfbar bleibt: <paramref name="dice"/>
@@ -97,9 +100,9 @@ public static class SubsourceBackoff
     // wieder.
 
     /// <summary>
-    /// F-M835: die gewürfelte Zugabe für das Feuer nach einem erschöpften TAGES-Budget — 30 bis 300
-    /// Minuten (Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min plus
-    /// 300 min or later if already one scheduled").
+    /// F-M835/F-M880: die gewürfelte Zugabe für das Feuer nach einem erschöpften TAGES-Budget der
+    /// fünften Quelle — 15 bis 45 Minuten (Betreiberansage 02.12.2026: „Jitter für ss bitte ausreichend
+    /// auf 15 bis 45 Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten").
     /// </summary>
     /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
     /// <returns>Die Zugabe.</returns>

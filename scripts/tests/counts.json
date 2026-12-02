@@ -1639,6 +1639,12 @@
       "requirement": "F-M875",
       "title": "Der Tages-Termin von subsource kommt aus ihrer eigenen Auskunft."
     },
+    "T517": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M880",
+      "title": "Zwei Jitter-Fenster: ss 15..45 min, os und subdl 30..300 min."
+    },
     "T516": {
       "suite": "sources",
       "checks": 5,
