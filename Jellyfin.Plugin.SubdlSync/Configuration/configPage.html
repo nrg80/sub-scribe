@@ -428,9 +428,9 @@
                              regexes, die aus subs zu entfernen sind", „Bannerzeilen unter expert gui
                              download aus der gui editierbar", „Einlesen nur beim start"). -->
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="DownloadBannerPatterns">Banner lines to remove — one regular expression per line</label>
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadBannerPatterns">Banner line removal</label>
                             <textarea id="DownloadBannerPatterns" name="DownloadBannerPatterns" is="emby-textarea" rows="4"></textarea>
-                            <div class="fieldDescription">Matched against the cue text without markup; a matching cue is dropped whole (number, timing, text). Loaded once when the plugin starts, so an edit takes effect after a restart. Empty = remove nothing. Default: tvsubtitles.net, moviesubtitles.org, addic7ed.com.</div>
+                            <div class="fieldDescription">Cues with this expression are removed from the subtitles.</div>
                         </div>
 
 <h3>Download — Ranking</h3>
