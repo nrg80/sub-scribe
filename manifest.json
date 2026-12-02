@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.47",
-        "changelog": "v12.4.0.47: two jitter windows instead of one. subsource.net draws its recovery offset from 15 to 45\n       minutes, os and subdl keep 30 to 300. The fire takes its bounds as parameters and dices with them,\n       and the Recovery fire line computes per source in its own window — since the bars stopped carrying\n       the offset, every path to a fire has to roll it itself.",
+        "version": "12.4.0.48",
+        "changelog": "v12.4.0.48: the Recovery fire line moves out of the quota box and under the Workers list, where it\n       belongs, and only appears while a fire is actually pending. The quota answer no longer carries it:\n       those bars describe the source's allowance, this line describes our own wait.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.47-dev/Jellyfin.Plugin.SubdlSync_12.4.0.47.zip",
-        "checksum": "4e22ef1c5aa63cb0da652a501589175d",
-        "timestamp": "2026-12-02T02:19:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.48-dev/Jellyfin.Plugin.SubdlSync_12.4.0.48.zip",
+        "checksum": "9937825401bab6780f7b7cafdf48f7c5",
+        "timestamp": "2026-12-02T02:33:46Z"
       }
     ]
   }
