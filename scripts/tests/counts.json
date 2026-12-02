@@ -1692,6 +1692,12 @@
       "checks": 2,
       "requirement": "F-M888",
       "title": "Ein Ankunfts-Lauf startet bei freiem Lock, ohne Kontingent oder anstehendes Feuer zu fragen."
+    },
+    "T523": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M889",
+      "title": "Eine Ankunft stellt kein Wiederanlauf-Feuer und wartet JobSpacing."
     }
   }
 }

@@ -1319,3 +1319,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T521:** Ein mehrzeiliges Feld steht unter seiner Überschrift (F-M887), in `gui-structure`. **1 Prüfung**: jedes `<textarea>` der Konfigurationsseite trägt `class="emby-input"` — rot gemessen mit dem alten Markup (Feld stand 50 px über der Überschrift), grün mit der Klasse.
 
 **T522:** Eine Ankunft startet bei freiem Lock ohne Kontingent-Abfrage (F-M888), in `endpoints`. **2 Prüfungen**: der Ankunftspfad bis `RunCycleAsync("event", …)` nennt weder ein Kontingent noch ein Wiederanlauf-Feuer, und die Warte-Logik aus F-M886 kommt im Dispatcher nicht vor.
+
+**T523:** Eine Ankunft stellt kein Wiederanlauf-Feuer und wartet JobSpacing (F-M889), in `endpoints`. **4 Prüfungen**: der Ankunfts-Zyklus meldet sich an und ab, alle drei Wege ein Feuer zu stellen fragen zuerst nach der Ankunft, eine Ankunft stellt gar kein Feuer (auch kein gestelltes wird angefasst), und ein aufgeschobener Ankunfts-Lauf wartet JobSpacing statt 90 Sekunden.

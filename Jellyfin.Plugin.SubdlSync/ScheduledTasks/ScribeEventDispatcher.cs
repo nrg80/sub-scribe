@@ -127,6 +127,13 @@ public sealed class ScribeEventDispatcher : IDisposable
     private HashSet<string> _purgedIds = new(System.StringComparer.OrdinalIgnoreCase);
     private bool _purgedDirty;
     private volatile bool _runActive;
+    /// <summary>
+    /// F-M889: true, solange ein Ankunfts-Zyklus laeuft. Der Koordinator laesst ein bereits
+    /// gestelltes Wiederanlauf-Feuer dann unveraendert (ein anstehendes Recovery bleibt vom
+    /// arrival unberuehrt) — sonst wuerde der Lauf denselben Reset mit frischem Jitter neu wuerfeln.
+    /// </summary>
+    public static volatile bool ArrivalCycleActive;
+
     private volatile bool _upQuotaStopped;   // Direction hit quota/rate limit in THIS cycle
     private volatile bool _downQuotaStopped; // → drain loop must not re-seed/re-run that direction
 
@@ -472,12 +479,16 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             return;
         }
-        LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] during-cycle arrivals still pending at cycle end — follow-up cycle in 90 s.");
+        // F-M889 (Betreiberanweisung 02.12.2026: "Sie laufen bei freiem lock einfach, sonst verzoegert um
+        // job spacing"): der Nachlauf wartet JobSpacingMinutes, nicht 90 Sekunden — derselbe Abstand, den
+        // jeder andere aufgeschobene Lauf bekommt.
+        var followUpDelay = Math.Clamp(Plugin.Instance?.Configuration.JobSpacingMinutes ?? 15, 5, 120);
+        LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] during-cycle arrivals still pending at cycle end — follow-up cycle in {Min} min (JobSpacing, F-M889).", followUpDelay);
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(90), _cts.Token).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMinutes(followUpDelay), _cts.Token).ConfigureAwait(false);
                 TriggerCycle("arrival-followup"); // DirectionOf default → Both
             }
             catch (OperationCanceledException)
@@ -694,6 +705,9 @@ public sealed class ScribeEventDispatcher : IDisposable
         // sat at the CYCLE's start, so both directions lit blue while the seeder was still scanning —
         // measured on prod, Seeder 19:12:52 and Upload 19:12:52 from one and the same cycle, two lit
         // lamps for one worker. Each direction now marks itself when its own run begins.
+        // F-M889: der Ankunfts-Lauf meldet sich an — der Koordinator laesst ein gestelltes Feuer stehen.
+        ArrivalCycleActive = IsArrivalTrigger(trigger);
+
         try
         {
             await RunCycleBodyAsync(trigger, dir, onlyLibs, onlyItems).ConfigureAwait(false);
@@ -707,6 +721,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         }
         finally
         {
+            ArrivalCycleActive = false; // F-M889
             if (IsArrivalTrigger(trigger))
             {
                 RecordArrivalDirectionFinish(dir);
