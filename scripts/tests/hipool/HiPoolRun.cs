@@ -140,8 +140,10 @@ internal static class HiPoolRun
             Regex.IsMatch(fn, @"MarkDownloaded\([\s\S]{0,120}?lang, true,", RegexOptions.Singleline));
         Check("the SDH lines are NOT stripped on the way in",
             !Regex.IsMatch(fn, @"Strip(?!SiteBanner)|RemoveSdh|StripHi|SdhTags", RegexOptions.Singleline));
-        Check("the fetch keeps the correction for invisible cues only",
-            fn.Contains("CorrectInvisibleCues(hiDl.Content, lang)", StringComparison.Ordinal));
+        // F-M882: der HI-Abruf laesst seine Bytes an der einen Stelle vorbereiten (unsichtbare
+        // Cues weg, Bannerzeile der Sammelseiten weg) — SDH-Zeilen bleiben unangetastet.
+        Check("the fetch prepares its bytes at the one place (correction + banner line)",
+            fn.Contains("PrepareFetchedBytes(hiBytes, lang", StringComparison.Ordinal));
 
         // 5. THE LOG. One line, two readings — a reader must be able to tell which case happened.
         Check("a save as main track is not logged as a variant",

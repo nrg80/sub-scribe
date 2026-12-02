@@ -116,6 +116,31 @@ def main():
     check("the name carries no installation, machine or user identifier", not ident,
           ", ".join(ident) if ident else "none — F-M29 stands")
 
+    # --- der Titel/Jahr, mit dem der strikte Id-Test fragt (02.12.2026, Trinity) --------------
+    # Gemessen: "Trinity.2026.S01…" lag unter "Trinity Blood"; der Test fragte "Trinity Blood"
+    # (2026), fand nichts und ließ die falschen Kennungen stehen — obwohl der Dateiname mit
+    # "Trinity" + 2026 exakt auf tmdb 294607 zeigt. Titel und Jahr müssen aus DEMSELBEN Namen
+    # kommen (dem Dateinamen); ein gemischtes Paar ist unmöglich und bestätigt nie etwas.
+    t_start = src.find("string searchTitle =")
+    t_block = src[t_start:t_start + 700] if t_start >= 0 else ""
+    check("a series search title prefers the FILE NAME's title",
+          bool(t_block) and t_block.find("parsedName.Title") >= 0
+          and 0 <= t_block.find("parsedName.Title") < t_block.find("Series?.Name"),
+          "parsedName.Title before Series?.Name" if t_block else "searchTitle not found")
+    check("the mixed old order (Jellyfin title first) is gone",
+          "(item as Episode)?.Series?.Name ?? parsedName.Title" not in src,
+          "no Series.Name-first fallback left")
+
+    y_start = src.find("int? searchYear =")
+    y_block = src[y_start:y_start + 400] if y_start >= 0 else ""
+    check("the search year prefers the FILE NAME's year",
+          bool(y_block) and y_block.find("parsedName.Year") >= 0
+          and 0 <= y_block.find("parsedName.Year") < y_block.find("ProductionYear"),
+          "parsedName.Year before ProductionYear" if y_block else "searchYear not found")
+    check("the strict id test gets title and year from that same name",
+          "VerifyIdsAgainstTmdbAsync(imdbId, tmdbIdRaw, searchTitle, idTestYear" in src,
+          "searchTitle + idTestYear")
+
     return report()
 
 

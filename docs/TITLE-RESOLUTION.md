@@ -11,8 +11,9 @@ search inherits whatever type Jellyfin guessed, and a name with no year cannot b
 ladder therefore descends from the identifier already held to the release name that can only be read. A
 rung runs only when the one above it returned nothing (DownloadPipeline.cs:1453, 1458, 1497), and any rung
 may be answered without a request, because every question passes the shelf first
-(TmdbImdbResolver.cs:209-231). The upload path uses the same middle rungs and parses the name before it
-asks (UploadPipeline.cs:1464-1485).
+(TmdbImdbResolver.cs:209-231). The upload path uses the same middle rungs, and it parses the name
+BEFORE it asks: title AND year of the id test come from the release name, Jellyfin's title only as the
+fallback (UploadPipeline.cs:1481-1505).
 
 | Rung | The question | When it does not run |
 | --- | --- | --- |
@@ -50,9 +51,11 @@ parameter (TmdbCacheHandler.cs:63-85), and the media or subtitle bytes, only the
 
 A title with no match keeps no identity: the download run logs `no id resolvable (TMDb ladder failed)` and
 skips the file; the upload run counts a `not-found` and requeues the item (DownloadPipeline.cs:1577-1589,
-UploadPipeline.cs:1586-1598). An ambiguous year is the second limit. Jellyfin's year is often the import
+UploadPipeline.cs:1598-1610). An ambiguous year is the second limit. Jellyfin's year is often the import
 year, so the typed search repeats without it when the filter is empty, and the strict twin refuses a hit
-with another year (TmdbImdbResolver.cs:326-330, 655-698).
+with another year (TmdbImdbResolver.cs:326-330, 655-698). The third limit is a MIXED pair: a title from one
+source and a year from another can never be confirmed, and the refusal then looks exactly like a healthy
+"no contradiction found" — measured with "Trinity Blood" (Jellyfin's title) and 2026 (the name's year).
 
 ## The requirements it needs
 

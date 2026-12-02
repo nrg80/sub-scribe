@@ -1665,9 +1665,15 @@
     },
     "T514": {
       "suite": "sources",
-      "checks": 8,
+      "checks": 11,
       "requirement": "F-M877",
       "title": "Werbezeilen der Sammelseiten sind kein Dialog und brechen die Zeitfolge nicht."
+    },
+    "T519": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M884",
+      "title": "Ein Lauf nennt seine eigenen Kosten: Allokation, lebender Heap, Arbeitssatz."
     }
   }
 }

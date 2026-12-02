@@ -492,6 +492,15 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int DownloadRuntimeToleranceSharePercent { get; set; } = Qa.RuntimeWindow.DefaultSharePercent;
 
+    /// <summary>
+    /// Gets or sets the banner patterns that are removed from a fetched subtitle before the gates
+    /// judge it (F-M883). One regular expression per line, matched against the cue text without
+    /// markup; a matching cue is dropped whole. Loaded once when the plugin starts — an edit takes
+    /// effect after a restart, not mid-run. Empty means "remove nothing"; the value a fresh install
+    /// carries is <see cref="Qa.QaGates.DefaultBannerHosts"/>.
+    /// </summary>
+    public string DownloadBannerPatterns { get; set; } = string.Join("\n", Qa.QaGates.DefaultBannerHosts);
+
     /// <summary>Gets or sets a value indicating whether the hearing-impaired (SDH) variant is additionally downloaded when available (F-M42b). Default off: regular subs only.</summary>
     public bool DownloadHearingImpaired { get; set; }
 
