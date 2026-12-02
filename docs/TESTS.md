@@ -1306,6 +1306,9 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T515:** Der Ausgang einer Meldung trägt ihren Grund (F-M878), in `reporting`. **6 Prüfungen**: der Grund der Quelle steht in der Antwort, der alte Pauschsatz bleibt nur als Rückfall, die Auslastung trägt ihren Grund, fehlende Kennung und Kategorie stehen vor dem Aufruf (nichts geht raus), Status/Antwort ohne `success`/Nicht-JSON werden unterschieden, und die zweite Quelle meldet ihre Gründe genauso.
 
-**T516:** Der Balken ist netto, der Wiederanlauf steht als eine Zeile darunter (F-M879), in `sources`. **5 Prüfungen**: die Tageszeile trägt die Frist der Quelle wörtlich, die Zugabe von 30..300 min steht nicht mehr am Balken, die Auskunft nennt das eine Wiederanlauf-Feuer aus dem Zeitplan (`local.recoveryFire`), die Seite zeigt dafür eine Zeile „Recovery fire" mit Datum und Uhrzeit, und der Termin steht auch ohne geplantes Feuer da (aus dem erschöpften Tagesbudget gerechnet, der spätere gewinnt).
+**T516:** Der Balken ist netto (F-M879), in `sources`. **2 Prüfungen**: die Tageszeile trägt die Frist der Quelle wörtlich, die Zugabe von 30..300 min steht nicht mehr am Balken, die Auskunft nennt das eine Wiederanlauf-Feuer aus dem Zeitplan (`local.recoveryFire`), die Seite zeigt dafür eine Zeile „Recovery fire" mit Datum und Uhrzeit, und der Termin steht auch ohne geplantes Feuer da (aus dem erschöpften Tagesbudget gerechnet, der spätere gewinnt).
 
 **T517:** Zwei Jitter-Fenster (F-M880), in `sources`. **4 Prüfungen**: die fünfte Quelle würfelt 15 bis 45 Minuten, os und subdl bleiben bei 30 bis 300, das Feuer nimmt seine Grenzen als Parameter statt sie fest zu kennen, und die Zeile „Recovery fire" rechnet je Quelle im eigenen Fenster. Die bestehenden Prüfungen aus F-M835/F-M874 tragen jetzt dieselben Grenzen.
+
+**T518:** Der Wiederanlauf gehört zur Workers-Liste (F-M881), in `sources`. **4 Prüfungen**: die Quota-Auskunft und der Quota-Kasten tragen kein Feuer mehr, die Workers-Auskunft meldet das anstehende Feuer des Abrufs, und die Zeile entfällt, wenn nichts ansteht.
+

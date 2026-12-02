@@ -2704,21 +2704,28 @@ internal static class Program
             "F-M879: die Zugabe von 30..300 min steht nicht mehr am Balken — der Balken ist netto");
 
         string quota879 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
-        Check(quota879.Contains("recoveryFire = RecoveryFireUtc()", StringComparison.Ordinal)
-              && quota879.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal),
-            "F-M879: die Auskunft nennt das eine Wiederanlauf-Feuer des Abrufs (spaetester Termin, Jitter enthalten)");
-
-        // F-M879: nach einem Neustart haelt der Zeitplan kein Feuer mehr — der Termin wird dann aus dem
-        // erschoepften Tagesbudget der Quellen selbst gerechnet (Frist bzw. Mitternacht plus Zugabe).
-        Check(quota879.Contains("_latestDailyRecoveryUtc", StringComparison.Ordinal)
-              && quota879.Contains("DayRecoveryOffsetOnce()", StringComparison.Ordinal)
-              && quota879.Contains("return a >= b ? a : b;", StringComparison.Ordinal),
-            "F-M879: der Termin ist auch ohne geplantes Feuer da — der spaetere von Zeitplan und Rechnung gilt");
-
+        string status881 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeStatusController.cs"));
         string page = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        Check(page.Contains("res.local.recoveryFire", StringComparison.Ordinal)
-              && page.Contains("<span>Recovery fire</span>", StringComparison.Ordinal),
-            "F-M879: die Seite zeigt darunter EINE Zeile Recovery fire mit Datum und Uhrzeit");
+
+        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
+        // zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben"): der
+        // Quota-Kasten traegt KEIN Feuer mehr — er beschreibt das Kontingent der Quelle, nicht unsere Wartezeit.
+        Check(!quota879.Contains("recoveryFire", StringComparison.Ordinal)
+              && !quota879.Contains("RecoveryFireUtc", StringComparison.Ordinal),
+            "F-M881: die Quota-Auskunft nennt kein Wiederanlauf-Feuer mehr");
+
+        Check(!page.Contains("<span>Recovery fire</span>", StringComparison.Ordinal)
+              && !page.Contains("res.local.recoveryFire", StringComparison.Ordinal),
+            "F-M881: im Quota-Kasten steht keine Zeile Recovery fire mehr");
+
+        Check(status881.Contains("RecoveryFire = recoveryFire?.ToString(", StringComparison.Ordinal)
+              && status881.Contains("WorkerRunRegistry.DownloadWorkerKey", StringComparison.Ordinal),
+            "F-M881: die Workers-Auskunft traegt das anstehende Feuer des Abrufs");
+
+        Check(page.Contains("id=\"RecoveryFireLine\"", StringComparison.Ordinal)
+              && page.Contains("rfLine.textContent = rfWhen ? 'Recovery fire ' + rfWhen + '.' : '';", StringComparison.Ordinal)
+              && page.Contains("rfLine.style.display = rfWhen ? '' : 'none';", StringComparison.Ordinal),
+            "F-M881: die Zeile Recovery fire steht unter der Workers-Liste und entfaellt, wenn nichts ansteht");
 
         Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
             "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");
@@ -2915,9 +2922,10 @@ internal static class Program
         Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal),
             "F-M880: das Feuer nimmt seine Grenzen als Parameter, statt sie zu kennen");
 
-        Check(quota879.Contains("SubsourceBackoff.DayRecoveryOffsetOnce()", StringComparison.Ordinal)
-              && quota879.Contains("OthersDailyOffsetOnce", StringComparison.Ordinal),
-            "F-M880: auch die Zeile Recovery fire rechnet je Quelle im eigenen Fenster");
+        string pipeline881 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
+        Check(pipeline881.Contains("QuotaJitterHighMinutes", StringComparison.Ordinal)
+              && pipeline881.Contains("SubsourceBackoff.DayHigh", StringComparison.Ordinal),
+            "F-M880: beide Fenster sind im Abruf verdrahtet — 15..45 fuer die fuenfte Quelle, 30..300 fuer die anderen");
 
         Console.WriteLine();
         Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M831)");

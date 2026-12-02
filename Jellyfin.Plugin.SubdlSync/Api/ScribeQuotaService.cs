@@ -162,6 +162,7 @@ public class ScribeQuota : ControllerBase
     /// </para>
     /// </summary>
     /// <returns>The deferred workers, each with its short name, cause and due moment; empty when nothing is deferred.</returns>
+
     /// <summary>
     /// F-M475: the reason of the PENDING attempt that belongs to this worker, or null when the worker
     /// has no pending fire (or is not one of the two directions). Kept out of the note loop so the loop
@@ -208,25 +209,6 @@ public class ScribeQuota : ControllerBase
         return null;
     }
 
-    // F-M879: der spaeteste Wiederanlauf der Tagesbalken, gerechnet aus dem, was die Quellen selbst
-    // melden (ihre Frist, sonst die UTC-Mitternacht) plus der gewuerfelten Zugabe von 30..300 min.
-    // Er wird zusammen mit den Zeilen gelesen und gilt bis zum naechsten Lesen.
-    private static DateTime? _latestDailyRecoveryUtc;
-
-    /// <summary>
-    /// F-M880: die Zugabe der Quellen mit dem weiteren Fenster (os, subdl) — 30..300 Minuten, einmal je
-    /// Installation gewürfelt, damit die Zeile „Recovery fire" nicht bei jedem Lesen springt. Die fünfte
-    /// Quelle bringt ihre eigene Zugabe mit (<see cref="Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce"/>,
-    /// 15..45 Minuten).
-    /// </summary>
-    private static readonly TimeSpan OthersDailyOffsetOnce = TimeSpan.FromMinutes(
-        Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes
-        + (int)(System.Security.Cryptography.RandomNumberGenerator.GetInt32(
-            0,
-            Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes
-            - Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes
-            + 1)));
-
     private static object LocalRateLimitState()
     {
         var entries = new System.Collections.Generic.List<object>();
@@ -241,7 +223,7 @@ public class ScribeQuota : ControllerBase
             var coord = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
             if (coord == null)
             {
-                return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
+                return new { deferred = entries, notes = offEntries };
             }
 
             var fires = coord.GetPendingFires();
@@ -337,7 +319,7 @@ public class ScribeQuota : ControllerBase
             // simply carries no note; it must never fail the quota call itself.
         }
 
-        return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
+        return new { deferred = entries, notes = offEntries };
     }
 
     /// <summary>
@@ -348,30 +330,6 @@ public class ScribeQuota : ControllerBase
     /// dagegen nur, was die Quelle selbst meldet: ihr Zähler und ihre eigene Frist.
     /// </summary>
     /// <returns>Der Zeitpunkt in UTC, oder null, wenn kein Feuer ansteht.</returns>
-    private static DateTime? RecoveryFireUtc()
-    {
-        DateTime? geplant = null;
-        try
-        {
-            geplant = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance
-                ?.GetPendingFireUtc(upload: false);
-        }
-        catch (InvalidOperationException)
-        {
-            geplant = null;
-        }
-
-        // F-M879: nach einem Neustart haelt der Zeitplan kein Feuer mehr (die Felder leben im
-        // Speicher), die Quellen sind aber weiterhin erschoepft. Deshalb gilt der spaetere der beiden
-        // Termine — „or later if already one scheduled" (F-M822).
-        DateTime? gerechnet = _latestDailyRecoveryUtc;
-        if (geplant is { } a && gerechnet is { } b)
-        {
-            return a >= b ? a : b;
-        }
-
-        return geplant ?? gerechnet;
-    }
 
     /// <summary>
     /// F-M352: what the status line says about directions and maintenance workers that do not run on
@@ -549,28 +507,6 @@ public class ScribeQuota : ControllerBase
                     if (!antwort.KeepsQuota)
                     {
                         continue;
-                    }
-
-                    // F-M879: „Recovery fire (latest der single daily recovery fires inklusive jitter von
-                    // ss, os, subdl)" — je erschoepftem TAGESbudget die Frist der Quelle (sonst die
-                    // UTC-Mitternacht) plus die Zugabe; der spaeteste gewinnt (F-M822).
-                    if (richtung && antwort.State == Jellyfin.Plugin.SubScribe.Sources.SourceQuotaState.Spent)
-                    {
-                        DateTime grundlage = antwort.ResetAtUtc?.UtcDateTime
-                                             ?? DateTime.UtcNow.Date.AddDays(1);
-                        TimeSpan zugabe = string.Equals(quelle.Key, "subsource", StringComparison.Ordinal)
-                            ? Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayRecoveryOffsetOnce()
-                            : OthersDailyOffsetOnce;
-                        DateTime kandidat = grundlage + zugabe;
-                        if (kandidat.Kind != DateTimeKind.Utc)
-                        {
-                            kandidat = DateTime.SpecifyKind(kandidat, DateTimeKind.Utc);
-                        }
-
-                        if (_latestDailyRecoveryUtc is not { } bisher || kandidat > bisher)
-                        {
-                            _latestDailyRecoveryUtc = kandidat;
-                        }
                     }
 
                     rows.Add(new

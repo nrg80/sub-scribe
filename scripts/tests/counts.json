@@ -1639,6 +1639,12 @@
       "requirement": "F-M875",
       "title": "Der Tages-Termin von subsource kommt aus ihrer eigenen Auskunft."
     },
+    "T518": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M881",
+      "title": "Der Wiederanlauf steht unter der Workers-Liste, nicht im Quota-Kasten, und nur wenn er ansteht."
+    },
     "T517": {
       "suite": "sources",
       "checks": 4,
@@ -1647,7 +1653,7 @@
     },
     "T516": {
       "suite": "sources",
-      "checks": 5,
+      "checks": 2,
       "requirement": "F-M879",
       "title": "Der Balken ist netto, der Wiederanlauf steht als eine Zeile darunter."
     },
