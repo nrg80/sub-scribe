@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.0.45",
-        "changelog": "v12.4.0.45: the quota bars show only what the source itself reports — its counter, its limit and the\n       deadline it names. The jitter of 30 to 300 minutes no longer sits on the daily bar; it belongs to\n       the one \"Recovery fire\" line below the bars, which names the run's next attempt as the schedule\n       holds it (the latest of the pending daily fires, each source's jitter already included).",
+        "version": "12.4.0.48",
+        "changelog": "v12.4.0.48: the Recovery fire line moves out of the quota box and under the Workers list, where it\n       belongs, and only appears while a fire is actually pending. The quota answer no longer carries it:\n       those bars describe the source's allowance, this line describes our own wait.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.45/Jellyfin.Plugin.SubdlSync_12.4.0.45.zip",
-        "checksum": "8194d201563da9ba89415d0eb9a201ac",
-        "timestamp": "2026-12-02T01:58:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.0.48-dev/Jellyfin.Plugin.SubdlSync_12.4.0.48.zip",
+        "checksum": "9937825401bab6780f7b7cafdf48f7c5",
+        "timestamp": "2026-12-02T02:33:46Z"
       }
     ]
   }

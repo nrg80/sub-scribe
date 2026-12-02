@@ -338,9 +338,24 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
+        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
+        // zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben"): der
+        // Wiederanlauf gehört zur Workers-Liste, nicht in den Quota-Kasten. Gemeldet wird nur ein
+        // ANSTEHENDES Feuer — GetPendingFires lässt abgelaufene Termine schon weg (F-M368), und der
+        // Abruf ist die Richtung, um die es geht (ss, os, subdl).
+        DateTime? recoveryFire = null;
+        if (workerFires.TryGetValue(
+                Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.DownloadWorkerKey,
+                out var recoveryDue))
+        {
+            recoveryFire = recoveryDue;
+        }
+
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            // F-M881: leer, solange nichts ansteht — die Seite schreibt dann keine Zeile.
+            RecoveryFire = recoveryFire?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             // F-M623: der Zyklus selbst — Faelligkeit, Grund, Versuch. Leer, wenn nichts aufgeschoben ist.
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,

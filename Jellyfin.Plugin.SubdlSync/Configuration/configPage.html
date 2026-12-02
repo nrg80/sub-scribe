@@ -245,6 +245,13 @@
                              selbst hat keine Worker-Zeile — sein aufgeschobener Anker bekommt deshalb
                              seine eigene Zeile. Leer und unsichtbar, solange nichts aufgeschoben ist. -->
                         <div class="fieldDescription" id="CycleDueLine" style="margin-top:0.25em; display:none;"></div>
+                        <!-- F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in
+                             die workers zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat
+                             niemand gegeben"): der Wiederanlauf-TERMIN gehört zur Workers-Liste, nicht in den
+                             Quota-Kasten — er beschreibt unsere Wartezeit, nicht das Kontingent der Quelle.
+                             Leer und unsichtbar, solange kein Feuer ansteht (F-M368: ein abgelaufener Termin
+                             ist kein anstehendes Feuer). -->
+                        <div class="fieldDescription" id="RecoveryFireLine" style="margin-top:0.25em; display:none;"></div>
                         <!-- The LOCAL deferral line (F-M288): sits under the last worker light, in the
                              page's normal text colour. Empty while nothing is deferred, so it costs no
                              space. It is NOT part of the quota box — those bars describe the server's
@@ -1517,6 +1524,13 @@
                                 }
                                 cyLine.style.display = cyWhen ? '' : 'none';
                             }
+                            var rfLine = document.querySelector('#RecoveryFireLine');
+                            if (rfLine) {
+                                // F-M881: „nur wenn es ansteht" — kein Termin, keine Zeile.
+                                var rfWhen = d && d.RecoveryFire ? subdlFmtDayTime(d.RecoveryFire) : '';
+                                rfLine.textContent = rfWhen ? 'Recovery fire ' + rfWhen + '.' : '';
+                                rfLine.style.display = rfWhen ? '' : 'none';
+                            }
                             var ppLine = document.querySelector('#PostprocessDueLine');
                             if (ppLine) {
                                 // F-M445: the armed postprocessing order, in the same words as the rest of
@@ -1840,14 +1854,13 @@ workers.forEach(function (w) {
                             lines.push(altBlock.join(''));
                         }
                         // F-M879 (Betreiberanweisung 02.12.2026: „Balkendiagramm netto jeweils was für das
-                        // limit gemeldet wurde. Recovery fire (latest der single daily recovery fires
-                        // inklusive jitter von ss, os, subdl)"): die Balken zeigen die Zahlen und Fristen
-                        // der Quellen selbst. Der Wiederanlauf steht darunter als EINE Zeile — der
-                        // späteste der anstehenden Tagesfeuer, die gewürfelte Zugabe ist darin schon
-                        // enthalten, weil der Zeitplan den Termin so führt (F-M822/F-M874).
-                        var feuerZeit = (res.local && res.local.recoveryFire) ? subdlFmtDayTime(res.local.recoveryFire) : '';
-                        lines.push('<div class="subdl-quota-row"><div class="subdl-quota-label"><span>Recovery fire</span>'
-                            + '<span>' + (feuerZeit || 'none pending') + '</span></div></div>');
+                        // limit gemeldet wurde"): die Balken zeigen die Zahlen und Fristen der Quellen
+                        // selbst — nichts gerechnet, nichts addiert.
+                        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in
+                        // die workers zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat
+                        // niemand gegeben"): die Zeile „Recovery fire" steht NICHT mehr im Quota-Kasten —
+                        // sie gehört zur Workers-Liste, weil sie unseren Wartezeitpunkt beschreibt und
+                        // nicht das Kontingent der Quelle.
                         box.innerHTML = lines.join('');
                         // The footer stamp is NOT written here any more (30.09.2026): this loader runs
                         // on a 60 s poll and the server caches the quota answer for 5 minutes, so its

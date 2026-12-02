@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.0.45"
+version: "12.4.0.48"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,17 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.0.48: the Recovery fire line moves out of the quota box and under the Workers list, where it
+       belongs, and only appears while a fire is actually pending. The quota answer no longer carries it:
+       those bars describe the source's allowance, this line describes our own wait.
+  v12.4.0.47: two jitter windows instead of one. subsource.net draws its recovery offset from 15 to 45
+       minutes, os and subdl keep 30 to 300. The fire takes its bounds as parameters and dices with them,
+       and the Recovery fire line computes per source in its own window — since the bars stopped carrying
+       the offset, every path to a fire has to roll it itself.
+  v12.4.0.46: the Recovery fire line no longer goes blank after a restart. The schedule keeps its fire
+       in memory, so a restart left the line empty while the sources were still spent; the deadline is now
+       also derived from the exhausted daily budgets themselves (their own deadline, otherwise midnight,
+       plus the jitter) and the later of the two wins.
   v12.4.0.45: the quota bars show only what the source itself reports — its counter, its limit and the
        deadline it names. The jitter of 30 to 300 minutes no longer sits on the daily bar; it belongs to
        the one "Recovery fire" line below the bars, which names the run's next attempt as the schedule

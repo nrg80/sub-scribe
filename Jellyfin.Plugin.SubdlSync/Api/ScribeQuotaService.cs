@@ -162,6 +162,7 @@ public class ScribeQuota : ControllerBase
     /// </para>
     /// </summary>
     /// <returns>The deferred workers, each with its short name, cause and due moment; empty when nothing is deferred.</returns>
+
     /// <summary>
     /// F-M475: the reason of the PENDING attempt that belongs to this worker, or null when the worker
     /// has no pending fire (or is not one of the two directions). Kept out of the note loop so the loop
@@ -222,7 +223,7 @@ public class ScribeQuota : ControllerBase
             var coord = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
             if (coord == null)
             {
-                return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
+                return new { deferred = entries, notes = offEntries };
             }
 
             var fires = coord.GetPendingFires();
@@ -318,7 +319,7 @@ public class ScribeQuota : ControllerBase
             // simply carries no note; it must never fail the quota call itself.
         }
 
-        return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
+        return new { deferred = entries, notes = offEntries };
     }
 
     /// <summary>
@@ -329,18 +330,6 @@ public class ScribeQuota : ControllerBase
     /// dagegen nur, was die Quelle selbst meldet: ihr Zähler und ihre eigene Frist.
     /// </summary>
     /// <returns>Der Zeitpunkt in UTC, oder null, wenn kein Feuer ansteht.</returns>
-    private static DateTime? RecoveryFireUtc()
-    {
-        try
-        {
-            return Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance
-                ?.GetPendingFireUtc(upload: false);
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
 
     /// <summary>
     /// F-M352: what the status line says about directions and maintenance workers that do not run on

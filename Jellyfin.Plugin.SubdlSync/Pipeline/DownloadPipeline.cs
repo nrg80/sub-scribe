@@ -2210,16 +2210,20 @@ public sealed class DownloadPipeline : IDisposable
                         // auf die Frist der Quelle; ScheduleRecoveryFireAt setzt sie NICHT.
                         // Ausnahme: subsource traegt die Zugabe schon in ihrer eigenen Frist (DayFireAt =
                         // naechste UTC-Mitternacht + 30..300) — dort kaeme sie sonst zweimal drauf.
-                        if (string.Equals(key, "subsource", StringComparison.Ordinal))
-                        {
-                            ScheduledTasks.ScribeSchedulerCoordinator.Instance?
-                                .ScheduleRecoveryFireAt(upload: false, ablaufFrist.UtcDateTime);
-                        }
-                        else
-                        {
-                            ScheduledTasks.ScribeSchedulerCoordinator.Instance?
-                                .ScheduleRecoveryFire(upload: false, ablaufFrist.UtcDateTime);
-                        }
+                        // F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
+                        // Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): die fünfte
+                        // Quelle wuerfelt ihr eigenes Fenster, die anderen bleiben bei 30..300. Beide Wege
+                        // wuerfeln jetzt — F-M879 hat die Zugabe vom Balken genommen, also darf sie hier
+                        // nicht mehr fehlen (vorher trug die Frist der fuenften Quelle sie schon).
+                        var zugabe = string.Equals(key, "subsource", StringComparison.Ordinal)
+                            ? (Sources.Subsource.SubsourceBackoff.DayLow, Sources.Subsource.SubsourceBackoff.DayHigh)
+                            : (TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes),
+                               TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes));
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+                            upload: false,
+                            ablaufFrist.UtcDateTime,
+                            (int)zugabe.Item1.TotalMinutes,
+                            (int)zugabe.Item2.TotalMinutes);
                     }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
