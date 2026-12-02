@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.5",
-        "changelog": "v12.4.1.5: the status page named the same appointment twice (\"Recovery fire Thu 1:43 AM\" above the\n       worker row that already says \"next attempt Thu 1:43 AM\"). The second line is gone; the time is\n       reported once, where the deferred run says it.",
+        "version": "12.4.1.6",
+        "changelog": "v12.4.1.6: the scheduled run now waits while a recovery fire stands for its own direction. The fire\n       is armed for the latest quota reset of all sources, so the anchor no longer burns a run on a\n       partial source set — and an upload fire still leaves the download alone (and the other way round).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.5-dev/Jellyfin.Plugin.SubdlSync_12.4.1.5.zip",
-        "checksum": "ef85cac0a12631481a92f78e29057624",
-        "timestamp": "2026-12-02T11:11:03Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.6-dev/Jellyfin.Plugin.SubdlSync_12.4.1.6.zip",
+        "checksum": "90063c733377fb0c50af4eeeb19bfdf0",
+        "timestamp": "2026-12-02T11:46:44Z"
       }
     ]
   }
