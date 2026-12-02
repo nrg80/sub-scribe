@@ -1695,9 +1695,9 @@
     },
     "T523": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M889",
-      "title": "Ein Ankunfts-Lauf laesst ein gestelltes Wiederanlauf-Feuer stehen und wuerfelt es nicht neu."
+      "title": "Eine Ankunft stellt kein Wiederanlauf-Feuer und wartet JobSpacing."
     }
   }
 }

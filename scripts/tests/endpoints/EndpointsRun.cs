@@ -815,9 +815,10 @@ internal static class Program
         Check("F-M888: the F-M886 wait never reaches the arrival path",
             dispatcherSrc.Length > 0 && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal));
 
-        // F-M889 (Betreiberanweisung 02.12.2026: "Ein anstehendes Recovery bleibt vom arrival unberuehrt"):
-        // ein Ankunfts-Lauf wuerfelt ein gestelltes Feuer nicht neu. Gemessen 02.12.2026, 13:41:12 —
-        // die Ankunft schob das Download-Feuer von 01:43 auf 03:13, obwohl die Frist dieselbe war.
+        // F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
+        // laufen bei freiem lock einfach, sonst verzoegert um job spacing. Ein bereits anstehendes recovery
+        // bleibt unberuehrt. Das einzige was einen Recovery run triggert bei erschoepftem tagesquota ist damit
+        // ein scheduled run."): der Ankunfts-Zyklus stellt nie ein Feuer, und der Nachlauf wartet JobSpacing.
         var coordinatorSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
         int fireAtPos = coordinatorSrc.IndexOf("public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)", StringComparison.Ordinal);
         int firePos = coordinatorSrc.IndexOf("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal);
@@ -834,14 +835,19 @@ internal static class Program
             }
 
             int next = coordinatorSrc.IndexOf("\n    public ", pos + 10, StringComparison.Ordinal);
-            int guard = coordinatorSrc.IndexOf("ArrivalKeepsPendingFire(upload)", pos, StringComparison.Ordinal);
+            int guard = coordinatorSrc.IndexOf("ArrivalArmsNoFire(upload)", pos, StringComparison.Ordinal);
             return guard > pos && (next < 0 || guard < next);
         }
 
-        Check("F-M889: a pending fire survives an arrival — every way of arming one asks first",
+        Check("F-M889: every way of arming a fire asks the arrival first",
             GuardInside(fireAtPos) && GuardInside(firePos) && GuardInside(overloadPos));
-        Check("F-M889: without a pending fire the run may still arm one",
-            coordinatorSrc.Contains("if (!existing.HasValue)\n        {\n            return false;\n        }", StringComparison.Ordinal));
+        Check("F-M889: an arrival arms no fire at all — pending or not",
+            coordinatorSrc.Contains("an arrival run does not arm one; a scheduled run does (F-M889)", StringComparison.Ordinal)
+            && !coordinatorSrc.Contains("ArrivalKeepsPendingFire", StringComparison.Ordinal));
+        Check("F-M889: a deferred arrival waits JobSpacing, not 90 seconds",
+            dispatcherSrc.Contains("var followUpDelay = Math.Clamp(Plugin.Instance?.Configuration.JobSpacingMinutes ?? 15, 5, 120)", StringComparison.Ordinal)
+            && dispatcherSrc.Contains("TimeSpan.FromMinutes(followUpDelay)", StringComparison.Ordinal)
+            && !dispatcherSrc.Contains("TimeSpan.FromSeconds(90)", StringComparison.Ordinal));
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)

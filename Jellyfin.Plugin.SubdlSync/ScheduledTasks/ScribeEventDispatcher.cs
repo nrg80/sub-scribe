@@ -479,12 +479,16 @@ public sealed class ScribeEventDispatcher : IDisposable
         {
             return;
         }
-        LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] during-cycle arrivals still pending at cycle end — follow-up cycle in 90 s.");
+        // F-M889 (Betreiberanweisung 02.12.2026: "Sie laufen bei freiem lock einfach, sonst verzoegert um
+        // job spacing"): der Nachlauf wartet JobSpacingMinutes, nicht 90 Sekunden — derselbe Abstand, den
+        // jeder andere aufgeschobene Lauf bekommt.
+        var followUpDelay = Math.Clamp(Plugin.Instance?.Configuration.JobSpacingMinutes ?? 15, 5, 120);
+        LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] during-cycle arrivals still pending at cycle end — follow-up cycle in {Min} min (JobSpacing, F-M889).", followUpDelay);
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(90), _cts.Token).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMinutes(followUpDelay), _cts.Token).ConfigureAwait(false);
                 TriggerCycle("arrival-followup"); // DirectionOf default → Both
             }
             catch (OperationCanceledException)

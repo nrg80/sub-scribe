@@ -377,7 +377,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="highMinutes">Obere Zugabe in Minuten.</param>
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)
     {
-        if (ArrivalKeepsPendingFire(upload))
+        if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
         }
@@ -539,7 +539,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // cannot push the work forward forever (user decision 25.09.2026:
         // "stop rescheduling at the limit"). The duplicate check below still keeps the
         // fire from stacking.
-        if (ArrivalKeepsPendingFire(upload))
+        if (ArrivalArmsNoFire(upload))
         {
             return true; // F-M889: das gestellte Feuer steht, der Ankunfts-Lauf ruehrt es nicht an
         }
@@ -835,7 +835,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="nowUtc">Stop moment; the fire lands JobSpacingMinutes after this (F-M152 rev.10).</param>
     public void ScheduleOverloadFire(bool upload, DateTime nowUtc)
     {
-        if (ArrivalKeepsPendingFire(upload))
+        if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
         }
@@ -886,31 +886,24 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         => existing is { } e && e >= candidate ? e : candidate;
 
     /// <summary>
-    /// F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Ein anstehendes Recovery bleibt vom arrival
-    /// unberuehrt"): laeuft gerade ein Ankunfts-Zyklus, bleibt ein bereits gestelltes Feuer fuer diese
-    /// Richtung unangetastet. Ohne diese Sperre wuerfelt der Lauf denselben Reset mit frischem Jitter
-    /// neu (gemessen 02.12.2026, 13:41:12 — die Ankunft "Man.Of.War.(2026)" schob das Download-Feuer
-    /// von 01:43 auf 03:13, obwohl sich an der Frist nichts geaendert hatte). Ohne anstehendes Feuer
-    /// darf der Lauf eines stellen — dann gibt es nichts zu bewahren.
+    /// F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
+    /// laufen bei freiem lock einfach, sonst verzoegert um job spacing. Ein bereits anstehendes recovery
+    /// bleibt unberuehrt. Das einzige was einen Recovery run triggert bei erschoepftem tagesquota ist
+    /// damit ein scheduled run."): ein Ankunfts-Zyklus stellt NIE ein Feuer — kein Tageskontingent-Feuer,
+    /// kein Overload-Feuer. Er laeuft einfach; ein bereits gestelltes Feuer bleibt unangetastet, und wenn
+    /// seine Quellen erschoepft sind, faellt es aus (F-M847) und der naechste Anker stellt das Feuer.
     /// </summary>
-    private bool ArrivalKeepsPendingFire(bool upload)
+    private bool ArrivalArmsNoFire(bool upload)
     {
         if (!ScheduledTasks.ScribeEventDispatcher.ArrivalCycleActive)
         {
             return false;
         }
 
-        var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (!existing.HasValue)
-        {
-            return false;
-        }
-
         LogUtil.Normal(
             _logger,
-            "[Sub Scribe] Recovery fire ({Direction}) stays at {Fire:yyyy-MM-dd HH:mm} UTC — an arrival does not touch a pending recovery (F-M889).",
-            upload ? "upload" : "download",
-            existing.Value);
+            "[Sub Scribe] no recovery fire for {Direction} — an arrival run does not arm one; a scheduled run does (F-M889).",
+            upload ? "upload" : "download");
         return true;
     }
 
