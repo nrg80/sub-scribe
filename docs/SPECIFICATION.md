@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 118 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 119 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
