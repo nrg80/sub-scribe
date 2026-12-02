@@ -3130,6 +3130,17 @@ def main():
           and reihenfolge == sorted(reihenfolge),
           "Positionen: %s" % reihenfolge)
 
+    # F-M887 (02.12.2026, Betreiber: „das textfeld wieder nicht unter der Überschrift und darunter
+    # die Beschreibung"): ein mehrzeiliges Feld traegt dieselbe Klasse wie die einzeiligen.
+    # Ohne sie ist ein <textarea> inline-block mit Default-Breite, rutscht neben die Ueberschrift
+    # und zieht sie per Baseline mit nach unten (im Browser gemessen: Feld top 193, Label top 243 —
+    # das Feld stand 50 px HOEHER als seine eigene Ueberschrift).
+    felder = re.findall(r"<textarea[^>]*>", page_src)
+    ohne = [f for f in felder if "emby-input" not in f]
+    check("F-M887: jedes Textfeld traegt die Klasse emby-input und steht damit unter seiner Ueberschrift",
+          bool(felder) and not ohne,
+          "%d Textfelder, ohne Klasse: %s" % (len(felder), ohne))
+
     probe_ok, probe_detail = run_case_probe(page_src)
     check("F-M689: the translation runs against a real endpoint answer (all six field kinds)",
           probe_ok, probe_detail)

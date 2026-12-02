@@ -1674,6 +1674,18 @@
       "checks": 4,
       "requirement": "F-M884",
       "title": "Ein Lauf nennt seine eigenen Kosten: Allokation, lebender Heap, Arbeitssatz."
+    },
+    "T520": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M886",
+      "title": "Der Anker wartet auf das Feuer seiner eigenen Richtung: Download und Upload getrennt, nur bei einem Termin in der Zukunft."
+    },
+    "T521": {
+      "suite": "gui-structure",
+      "checks": 1,
+      "requirement": "F-M887",
+      "title": "Jedes Textfeld traegt emby-input, damit Ueberschrift, Feld und Beschreibung in dieser Reihenfolge stehen."
     }
   }
 }

@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.4",
-        "changelog": "v12.4.1.4: the banner field looks like the fields around it — it was the only one carrying a\n       class the page does not know, so it came out in the browser's own colours. And a run now\n       says what it cost: one Debug line per run naming the allocation of the run, the live heap\n       and the working set of the process, so \"the plugin needs a gigabyte\" can be measured\n       instead of guessed.",
+        "version": "12.4.1.7",
+        "changelog": "v12.4.1.7: a text field without the emby-input class sits beside its label instead of under it — the\n       tall field pulls the label down by baseline alignment, so the heading appeared below the box.\n       Every textarea on the configuration page now carries the class (F-M887).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.4-dev/Jellyfin.Plugin.SubdlSync_12.4.1.4.zip",
-        "checksum": "b8671e4911bac88ca921f4584e87d369",
-        "timestamp": "2026-12-02T07:41:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.7-dev/Jellyfin.Plugin.SubdlSync_12.4.1.7.zip",
+        "checksum": "14a076839665b94c3ec7ddef3d545602",
+        "timestamp": "2026-12-02T12:02:16Z"
       }
     ]
   }

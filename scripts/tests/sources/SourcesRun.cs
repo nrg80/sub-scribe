@@ -2776,10 +2776,9 @@ internal static class Program
               && status881.Contains("WorkerRunRegistry.DownloadWorkerKey", StringComparison.Ordinal),
             "F-M881: die Workers-Auskunft traegt das anstehende Feuer des Abrufs");
 
-        Check(page.Contains("id=\"RecoveryFireLine\"", StringComparison.Ordinal)
-              && page.Contains("rfLine.textContent = rfWhen ? 'Recovery fire ' + rfWhen + '.' : '';", StringComparison.Ordinal)
-              && page.Contains("rfLine.style.display = rfWhen ? '' : 'none';", StringComparison.Ordinal),
-            "F-M881: die Zeile Recovery fire steht unter der Workers-Liste und entfaellt, wenn nichts ansteht");
+        Check(!page.Contains("id=\"RecoveryFireLine\"", StringComparison.Ordinal)
+              && !page.Contains("'Recovery fire ' + rfWhen", StringComparison.Ordinal),
+            "F-M885: die zweite Zeile Recovery fire ist weg — der Termin steht nur noch in der Worker-Zeile");
 
         Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
             "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");

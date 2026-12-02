@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.1.4.
+**Status:** Implementation — v12.4.1.7.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -39,7 +39,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 24 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
-- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 51 requirements
+- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
 - [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 62 requirements
 - [16. Non-Goals](#16-non-goals)
@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 118 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 120 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -2147,6 +2147,8 @@ alone* — the same rule that governs a secret in a card. The field is therefore
 input; the page keeps the requirement and refuses to save while neither a stored nor a typed key exists.
 Checked in `gui-structure`.
 
+**F-M887 [D]:** **Ein mehrzeiliges Feld steht unter seiner Überschrift.** Betreibermeldung 02.12.2026, wörtlich: „Jetzt ist zwar die farbe anders aber das textfeld wieder nicht unter der Überschrift und darunter die Beschreibung." Ursache gemessen im Browser mit der ausgelieferten Seite: ein `<textarea>` ohne die Klasse `emby-input` ist `inline-block` mit Default-Breite, rutscht neben das `label` und zieht es über die Baseline-Ausrichtung nach unten (Feld `top 193`, Überschrift `top 243` — das Feld stand 50 px HÖHER als seine eigene Überschrift). Jedes Textfeld der Konfigurationsseite trägt deshalb `class="emby-input"`: dieselbe Regel, die die einzeiligen Felder auf `display:block; width:100%` bringt, damit die Reihenfolge Überschrift → Feld → Beschreibung gilt. Die Farben kommen aus derselben Klasse wie bei den einzeiligen Feldern. Gemessen in T521.
+
 **F-M754 [G]:** **The season-pack switch carries one name and one help line on every card that offers it.** Concept
 decision: the switch reads `Prefer season pack` on the SubDL card and on the tvsubtitles card alike. Both carry the
 sentence `Takes the season pack instead of single episodes.` A switch that means the same thing says the same thing —
@@ -3618,6 +3620,10 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M880 [D]:** **Zwei Jitter-Fenster.** Betreiber-Anweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten". Die fünfte Quelle würfelt ihre Zugabe damit aus 15 bis 45 Minuten (`SubsourceBackoff.DayLow/DayHigh`), os und subdl behalten 30 bis 300 (`ScribeSchedulerCoordinator.QuotaJitterLowMinutes/HighMinutes`). Das Feuer nimmt seine Grenzen als Parameter (`ScheduleRecoveryFire(upload, resetUtc, lowMinutes, highMinutes)`) und rechnet sie, statt feste Zahlen zu kennen; die Log-Zeile nennt die tatsächlichen Grenzen. Auch die Zeile **Recovery fire** rechnet je Quelle im eigenen Fenster. Grund für die Änderung: seit F-M879 trägt der Balken die Zugabe nicht mehr, also muss jeder Feuerweg sie selbst würfeln — vorher hing die fünfte Quelle an `ScheduleRecoveryFireAt` ohne Jitter. Gemessen in T517.
 
 **F-M881 [D]:** **Der Wiederanlauf steht bei den Workern, und nur wenn er ansteht.** Betreiber-Anweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben". Die Kontingent-Auskunft (`/Plugins/SubdlQuota/Get`) trägt kein `recoveryFire` mehr, der Quota-Kasten keine Zeile dafür. Stattdessen meldet `/Plugins/SubdlSync/WorkerRuns` das anstehende Feuer des Abrufs (`RecoveryFire`, aus den geführten Feuern; ein abgelaufener Termin ist kein anstehendes Feuer, F-M368), und die Seite schreibt darunter EINE Zeile „Recovery fire" mit Tag und Uhrzeit — ohne Termin entfällt sie. Gemessen in T518.
+
+**F-M885 [D]:** **Der Wiederanlauf wird nur einmal genannt.** Betreiber-Anweisung 02.12.2026, wörtlich: „Recovery fire steht jetzt 2x da. Bitte das recovery fire thu ... Entfernen und nur einmal melden". Die eigene Zeile unter der Workers-Liste ist entfallen (`#RecoveryFireLine` und das Skript, das sie füllte, sind weg): der Termin steht bereits in der Worker-Zeile des aufgeschobenen Laufs („… rescheduled — next attempt Thu 1:43 AM"). Zwei Zeilen mit derselben Uhrzeit lesen sich wie zwei verschiedene Termine, und der Betreiber hat genau das gemeldet. `/Plugins/SubdlSync/WorkerRuns` trägt `RecoveryFire` unverändert weiter (F-M881 gilt), die Seite nennt es nur noch an einer Stelle. Gemessen in T518.
+
+**F-M886 [D]:** **Der Anker wartet, solange das Feuer seiner Richtung ansteht.** Betreiberanweisung 02.12.2026, wörtlich: „wenn ein Download Recovery fire ansteht soll der scheduled download übersprungen werden. Genauso für upload. Wenn nur Recovery für download scheduled upload trotzdem stattfinden lassen" und „Wir warten mit dem scheduled run quasi bis wieder alles frei ist". `ScribeDownloadTask` und `ScribeUploadTask` lesen vor dem `TriggerCycle` den Termin ihrer EIGENEN Richtung (`GetPendingFireUtc(upload: false|true)`), und wenn er in der Zukunft liegt, endet der Lauf ohne Zyklus: Logzeile `recovery fire pending for … UTC — scheduled run skipped, no worker row` (F-M366: kein Eintrag für einen Lauf, der nichts getan hat). Das Warten kostet nichts, weil das Feuer auf dem spätesten Reset aller Quellen steht (F-M822) — es ist genau der Termin, an dem wieder alles frei ist. Ein abgelaufener, noch nicht abgeholter Termin blockiert nicht (F-M368); das Feuer selbst läuft unberührt, weil der Koordinator den Termin löscht, bevor er den Task einreiht. Die Richtungen bleiben getrennt: ein Download-Feuer lässt den Upload laufen. Gemessen in T520.
 
 **F-M830 [U]:** **Sonderlocke subsource.net — die Quelle nennt ihr Fenster selbst, nur die Minute wird ausgesessen.** Betreiber-Anweisung 01.12.2026: „Minute quota exceeded: wait until reset plus 3 plus 5 seconds", zur Abgrenzung „Ist ne sonderlocke für subsource". Gilt **ausschließlich** für subsource.net; die vier anderen Quellen behalten ihre Behandlung (F-M821, F-M817, F-M829). Grund: die Quelle nennt ihre Grenze in jeder Antwort selbst (`x-ratelimit-window`; gemessen am 30.11.2026: `limit 60`, `window 60`, `reset` als Zeitstempel; Doku: 60/min, 1.800/h, 7.200/Tag). **Nur das Minutenfenster wird ausgesessen**: bis zur Frist aus `reset` plus eine frisch gewürfelte Zugabe von **3 bis 5 s**. Die Zugabe wird nie gespeichert und bei jedem Ereignis neu gezogen (kryptografisch); sie ist der Puffer gegen die gemeinsame Uhr aller Nutzer, kein zweites Limit. Nennt eine Antwort kein Fenster, gilt das Tagesfenster als längster Fall. Stunde und Tag werden nicht ausgesessen — was dort geschieht, steht in F-M835. **Kein Widerspruch zu F-M829:** ein *erschöpftes Abruf-Kontingent* wirft die Engine weiter aus der Kette, gewartet wird nur auf eine *Fenster-Grenze* der Schnittstelle.
 

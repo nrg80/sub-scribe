@@ -1312,5 +1312,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T519:** Ein Lauf nennt seine eigenen Kosten (F-M884), in `sources`. **4 Prüfungen**: die Allokation wird am Lauf-Anfang und am Lauf-Ende gelesen statt geschätzt, die Zeile nennt die Allokation des Laufs als MB je Item, neben ihr stehen lebender Heap und Arbeitssatz des Prozesses, und sie steht auf Debug, damit sie das Normal-Protokoll nicht verlärmt.
 
-**T518:** Der Wiederanlauf gehört zur Workers-Liste (F-M881), in `sources`. **4 Prüfungen**: die Quota-Auskunft und der Quota-Kasten tragen kein Feuer mehr, die Workers-Auskunft meldet das anstehende Feuer des Abrufs, und die Zeile entfällt, wenn nichts ansteht.
+**T518:** Der Wiederanlauf gehört zur Workers-Liste (F-M881), in `sources`. **4 Prüfungen**: die Quota-Auskunft und der Quota-Kasten tragen kein Feuer mehr, die Workers-Auskunft meldet das anstehende Feuer des Abrufs, und der Termin wird nur einmal genannt (die eigene Zeile `Recovery fire` ist entfallen, F-M885).
 
+**T520:** Der Anker wartet auf das Feuer seiner Richtung (F-M886), in `endpoints`. **2 Prüfungen**: der Download-Task tritt zurück, solange ein Download-Feuer in der Zukunft ansteht (die Abfrage steht vor dem `TriggerCycle`), und der Upload-Task tut dasselbe nur für sein eigenes Feuer — die Richtungen bleiben getrennt.
+
+**T521:** Ein mehrzeiliges Feld steht unter seiner Überschrift (F-M887), in `gui-structure`. **1 Prüfung**: jedes `<textarea>` der Konfigurationsseite trägt `class="emby-input"` — rot gemessen mit dem alten Markup (Feld stand 50 px über der Überschrift), grün mit der Klasse.
