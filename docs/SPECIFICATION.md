@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.1.7.
+**Status:** Implementation — v12.4.1.8.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -51,7 +51,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 120 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 121 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3581,6 +3581,8 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M821 [U]:** **Eine Bremse wird ausgesessen und ans Recovery-Feuer delegiert — mit der Frist, die die Antwort nennt.** Betreiber-Anweisung 30.11.2026: „Den 406 dann bitte ins recovery fire delegieren". Drei Befunde sperrten zusammen den Weg. (a) `reset_time_utc` steht in der 406-Antwort der vierten Quelle als **Zeichenkette an der Wurzel** (`{"reset_time_utc":"2026-11-30T23:59:58.000Z",…}`), der Leser erwartete dort ein Objekt und verwarf die Frist — sie stand da und wurde nicht gelesen; (b) die anonyme Bremse schreibt ihre Frist sogar im **Klartext** („renewed in 20 hours and 17 minutes (2026-11-30 23:59:58 UTC)"), was gar nicht gelesen wurde; (c) die Marke `ServerRateLimited`, die den Aussitz-Weg (`WaitOutDailyLimitAsync`) und damit das Feuer auslöst, sitzt ausschließlich am SubDL-Client — ein 406 der vierten Quelle blieb folgenlos beim Kandidaten liegen. Jetzt gilt: `ResetOf` liest die Zeichenkette an der Wurzel, die unter `data` und den Klartext (absolute wie relative Form). Eine `RateLimited`-Antwort eines Abrufs (Haupt- wie Nebenquelle) geht durch `DelegateSourceRateLimitAsync`; das sitzt einmal aus und holt denselben Griff erneut. `WaitOutDailyLimitAsync` nimmt die Frist der Antwort als ersten Wert (`quelleFrist ?? kontingent.ResetAtUtc ?? Kopfzeile ?? Mitternacht`). Gemessen: der 406 trug danach `RetryAfterSeconds=73038` → Frist `2026-11-30 23:59:58 UTC`, also die Zeit der Quelle statt des Notankers.
 
 **F-M822 [U]:** **Es gilt der späteste aller Termine — ein Feuer je Richtung, und die späteste Anforderung gewinnt.** Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr. Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen genommen werden." Bis hierher galt „first-wins" (F-M65): wer zuerst fragte, besaß den Termin der Richtung, und ein später fragender Lauf wurde stillschweigend übersprungen. Lag die Frist der zuerst fragenden Quelle früher, startete der Lauf, während die andere noch gesperrt war — und lief in dieselbe Wand. Jetzt entscheidet `LaterFire(existing, candidate)`: der spätere der beiden Termine gilt, ein früherer verschiebt nichts nach vorn. Der Zufallszuschlag (30–300 min, F-M152) kommt vor dem Vergleich dazu und verschiebt nur nach hinten — ein späterer Termin liegt damit nie vor der Frist einer früheren Anforderung. Im Protokoll steht, welcher Termin gehalten und welcher verworfen wurde.
+
+**F-M889 [D]:** **Ein anstehendes Wiederanlauf-Feuer bleibt von einer Ankunft unberührt.** Betreiberanweisung 02.12.2026, wörtlich: „Ein anstehendes Recovery bleibt vom arrival unberührt." Während ein Ankunfts-Zyklus läuft (`ScribeEventDispatcher.ArrivalCycleActive`), lässt der Koordinator ein bereits gestelltes Feuer für diese Richtung stehen; er würfelt es insbesondere nicht mit frischem Jitter neu. Gemessen 02.12.2026, 13:41:12: die Ankunft „Man.Of.War.(2026)" schob das Download-Feuer von 01:43 auf 03:13, obwohl sich an der Frist nichts geändert hatte — reine Neu-Würfelung desselben Resets. Die Sperre greift in allen drei Wegen, ein Feuer zu stellen (`ScheduleRecoveryFire`, `ScheduleRecoveryFireAt`, `ScheduleOverloadFire`); ist KEIN Feuer gestellt, darf der Lauf eines stellen — dann gibt es nichts zu bewahren. Gemessen in T523.
 
 **F-M823 [U]:** **Die zwei Hilfetexte der vierten Quelle nennen nur noch Feld und Herkunft — kein „Free", kein „raises".** Betreiber-Anweisung 30.11.2026 (wörtlich, mit den alten Sätzen zitiert): „Für os bitte nur Key from your…. ohne free. Und nur login of the opensubtitles.com account, ohne raises…". Der Schlüssel-Hilfetext lautet jetzt `Key from your opensubtitles.com account page.` (vorher „Free API key from your opensubtitles.com account page."), der Kontoname-Hilfetext `Login of the opensubtitles.com account.` (vorher mit dem Zusatz „(raises the daily downloads)"). Beides betrifft NUR diese Quelle — die gleichlautenden Texte von SubDL und TMDb bleiben unangetastet.
 

@@ -127,6 +127,13 @@ public sealed class ScribeEventDispatcher : IDisposable
     private HashSet<string> _purgedIds = new(System.StringComparer.OrdinalIgnoreCase);
     private bool _purgedDirty;
     private volatile bool _runActive;
+    /// <summary>
+    /// F-M889: true, solange ein Ankunfts-Zyklus laeuft. Der Koordinator laesst ein bereits
+    /// gestelltes Wiederanlauf-Feuer dann unveraendert (ein anstehendes Recovery bleibt vom
+    /// arrival unberuehrt) — sonst wuerde der Lauf denselben Reset mit frischem Jitter neu wuerfeln.
+    /// </summary>
+    public static volatile bool ArrivalCycleActive;
+
     private volatile bool _upQuotaStopped;   // Direction hit quota/rate limit in THIS cycle
     private volatile bool _downQuotaStopped; // → drain loop must not re-seed/re-run that direction
 
@@ -694,6 +701,9 @@ public sealed class ScribeEventDispatcher : IDisposable
         // sat at the CYCLE's start, so both directions lit blue while the seeder was still scanning —
         // measured on prod, Seeder 19:12:52 and Upload 19:12:52 from one and the same cycle, two lit
         // lamps for one worker. Each direction now marks itself when its own run begins.
+        // F-M889: der Ankunfts-Lauf meldet sich an — der Koordinator laesst ein gestelltes Feuer stehen.
+        ArrivalCycleActive = IsArrivalTrigger(trigger);
+
         try
         {
             await RunCycleBodyAsync(trigger, dir, onlyLibs, onlyItems).ConfigureAwait(false);
@@ -707,6 +717,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         }
         finally
         {
+            ArrivalCycleActive = false; // F-M889
             if (IsArrivalTrigger(trigger))
             {
                 RecordArrivalDirectionFinish(dir);

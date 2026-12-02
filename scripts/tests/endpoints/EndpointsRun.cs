@@ -814,6 +814,34 @@ internal static class Program
             $"Ankunftspfad {arrivalPath.Length} Zeichen");
         Check("F-M888: the F-M886 wait never reaches the arrival path",
             dispatcherSrc.Length > 0 && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal));
+
+        // F-M889 (Betreiberanweisung 02.12.2026: "Ein anstehendes Recovery bleibt vom arrival unberuehrt"):
+        // ein Ankunfts-Lauf wuerfelt ein gestelltes Feuer nicht neu. Gemessen 02.12.2026, 13:41:12 —
+        // die Ankunft schob das Download-Feuer von 01:43 auf 03:13, obwohl die Frist dieselbe war.
+        var coordinatorSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        int fireAtPos = coordinatorSrc.IndexOf("public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)", StringComparison.Ordinal);
+        int firePos = coordinatorSrc.IndexOf("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal);
+        int overloadPos = coordinatorSrc.IndexOf("public void ScheduleOverloadFire(bool upload, DateTime nowUtc)", StringComparison.Ordinal);
+        Check("F-M889: an arrival marks itself, so the coordinator can tell it apart",
+            dispatcherSrc.Contains("public static volatile bool ArrivalCycleActive", StringComparison.Ordinal)
+            && dispatcherSrc.Contains("ArrivalCycleActive = IsArrivalTrigger(trigger)", StringComparison.Ordinal)
+            && dispatcherSrc.Contains("ArrivalCycleActive = false; // F-M889", StringComparison.Ordinal));
+        bool GuardInside(int pos)
+        {
+            if (pos < 0)
+            {
+                return false;
+            }
+
+            int next = coordinatorSrc.IndexOf("\n    public ", pos + 10, StringComparison.Ordinal);
+            int guard = coordinatorSrc.IndexOf("ArrivalKeepsPendingFire(upload)", pos, StringComparison.Ordinal);
+            return guard > pos && (next < 0 || guard < next);
+        }
+
+        Check("F-M889: a pending fire survives an arrival — every way of arming one asks first",
+            GuardInside(fireAtPos) && GuardInside(firePos) && GuardInside(overloadPos));
+        Check("F-M889: without a pending fire the run may still arm one",
+            coordinatorSrc.Contains("if (!existing.HasValue)\n        {\n            return false;\n        }", StringComparison.Ordinal));
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)
