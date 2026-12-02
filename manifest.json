@@ -12,9 +12,9 @@
         "version": "12.4.1.9",
         "changelog": "v12.4.1.9: an arrival run arms no recovery fire at all — it just runs when the lock is free, and a\n       deferred arrival now waits JobSpacingMinutes instead of 90 seconds. A fire that is already scheduled\n       stays untouched; at an exhausted daily quota the next scheduled run is what arms it (F-M889).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.9-dev/Jellyfin.Plugin.SubdlSync_12.4.1.9.zip",
-        "checksum": "44fbc5a3533fbfe980416ba6df557ae0",
-        "timestamp": "2026-12-02T12:57:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.9/Jellyfin.Plugin.SubdlSync_12.4.1.9.zip",
+        "checksum": "e5354a5dfd395808f4bfd7b5880b5508",
+        "timestamp": "2026-12-02T15:58:49Z"
       }
     ]
   }
