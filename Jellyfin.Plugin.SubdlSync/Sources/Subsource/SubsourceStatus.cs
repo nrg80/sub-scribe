@@ -227,9 +227,14 @@ public sealed class SubsourceStatus : ISourceStatus
                 // Tages-Termin") war falsch. Reihenfolge wie bei os (F-M817): Selbstauskunft der Quelle,
                 // dann UTC-Mitternacht als Notanker; die Zugabe von 30..300 min kommt nach der
                 // Betreiberregel (F-M874) obendrauf und wird einmal je Installation gewürfelt (F-M875).
-                ResetAtUtc: new DateTimeOffset(
-                    topf.ResetUtc ?? _context.Clock.GetUtcNow().UtcDateTime.Date.AddDays(1),
-                    TimeSpan.Zero) + SubsourceBackoff.DayRecoveryOffsetOnce(),
+                // F-M879 (Betreiberanweisung 02.12.2026: „Balkendiagramm netto jeweils was für das limit
+                // gemeldet wurde"): der Balken zeigt, was die Quelle SELBST meldet — ihren Termin aus
+                // `x-ratelimit-reset`, und sonst keinen. Die gewürfelte Zugabe (30..300 min) gehört nicht
+                // an den Balken, sondern an die eine Zeile „Recovery fire" (spätester der drei
+                // Tagesfeuer, inklusive Jitter).
+                ResetAtUtc: topf.ResetUtc is { } frist
+                    ? new DateTimeOffset(frist, TimeSpan.Zero)
+                    : null,
                 Reason: "hour " + (topf.HourRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + " of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
                         + ", day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")

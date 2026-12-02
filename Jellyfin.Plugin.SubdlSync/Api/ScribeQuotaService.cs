@@ -222,7 +222,7 @@ public class ScribeQuota : ControllerBase
             var coord = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
             if (coord == null)
             {
-                return new { deferred = entries, notes = offEntries };
+                return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
             }
 
             var fires = coord.GetPendingFires();
@@ -318,7 +318,28 @@ public class ScribeQuota : ControllerBase
             // simply carries no note; it must never fail the quota call itself.
         }
 
-        return new { deferred = entries, notes = offEntries };
+        return new { deferred = entries, notes = offEntries, recoveryFire = RecoveryFireUtc() };
+    }
+
+    /// <summary>
+    /// F-M879 (Betreiberanweisung 02.12.2026: „Recovery fire (latest der single daily recovery fires
+    /// inklusive jitter von ss, os, subdl)"): das EINE Wiederanlauf-Feuer des Abrufs, so wie der
+    /// Zeitplan es führt — die Sammelstelle behält den spätesten aller anstehenden Termine (F-M822),
+    /// und jede Quelle bringt ihre gewürfelte Zugabe schon mit (30..300 min, F-M874). Die Balken zeigen
+    /// dagegen nur, was die Quelle selbst meldet: ihr Zähler und ihre eigene Frist.
+    /// </summary>
+    /// <returns>Der Zeitpunkt in UTC, oder null, wenn kein Feuer ansteht.</returns>
+    private static DateTime? RecoveryFireUtc()
+    {
+        try
+        {
+            return Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance
+                ?.GetPendingFireUtc(upload: false);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

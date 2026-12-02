@@ -1839,6 +1839,15 @@ workers.forEach(function (w) {
                             altBlock.push('</div>');
                             lines.push(altBlock.join(''));
                         }
+                        // F-M879 (Betreiberanweisung 02.12.2026: „Balkendiagramm netto jeweils was für das
+                        // limit gemeldet wurde. Recovery fire (latest der single daily recovery fires
+                        // inklusive jitter von ss, os, subdl)"): die Balken zeigen die Zahlen und Fristen
+                        // der Quellen selbst. Der Wiederanlauf steht darunter als EINE Zeile — der
+                        // späteste der anstehenden Tagesfeuer, die gewürfelte Zugabe ist darin schon
+                        // enthalten, weil der Zeitplan den Termin so führt (F-M822/F-M874).
+                        var feuerZeit = (res.local && res.local.recoveryFire) ? subdlFmtDayTime(res.local.recoveryFire) : '';
+                        lines.push('<div class="subdl-quota-row"><div class="subdl-quota-label"><span>Recovery fire</span>'
+                            + '<span>' + (feuerZeit || 'none pending') + '</span></div></div>');
                         box.innerHTML = lines.join('');
                         // The footer stamp is NOT written here any more (30.09.2026): this loader runs
                         // on a 60 s poll and the server caches the quota answer for 5 minutes, so its

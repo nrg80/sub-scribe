@@ -2692,11 +2692,25 @@ internal static class Program
               && backoff875.Contains("_dayOffsetOnce ??=", StringComparison.Ordinal),
             "F-M875: die Zugabe des Tagesfeuers wird EINMAL je Installation gewürfelt, nicht je Auskunft");
 
-        Check(subsourceStatus.Contains("topf.ResetUtc ?? _context.Clock.GetUtcNow().UtcDateTime.Date.AddDays(1)", StringComparison.Ordinal),
-            "F-M875: die Frist des Tagesfeuers ist die Selbstauskunft der Quelle, Mitternacht nur Notanker");
+        // F-M879 (Betreiberkorrektur 02.12.2026: „Balkendiagramm netto jeweils was für das limit
+        // gemeldet wurde"): die Tageszeile nimmt die Selbstauskunft der Quelle WOERTLICH. Die gewuerfelte
+        // Zugabe steht nicht mehr am Balken — sie gehoert an die eine Zeile „Recovery fire", die der
+        // Zeitplan fuehrt (der spaeteste der anstehenden Tagesfeuer, F-M822/F-M874).
+        Check(subsourceStatus.Contains("ResetAtUtc: topf.ResetUtc is { } frist", StringComparison.Ordinal),
+            "F-M879: die Tageszeile traegt die Frist der Quelle woertlich — netto, was sie meldet");
 
-        Check(subsourceStatus.Contains("+ SubsourceBackoff.DayRecoveryOffsetOnce()", StringComparison.Ordinal),
-            "F-M875: die 30..300 Minuten kommen auf die Frist der Quelle obendrauf");
+        Check(!subsourceStatus.Contains("DayRecoveryOffsetOnce()", StringComparison.Ordinal),
+            "F-M879: die Zugabe von 30..300 min steht nicht mehr am Balken — der Balken ist netto");
+
+        string quota879 = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs"));
+        Check(quota879.Contains("recoveryFire = RecoveryFireUtc()", StringComparison.Ordinal)
+              && quota879.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal),
+            "F-M879: die Auskunft nennt das eine Wiederanlauf-Feuer des Abrufs (spaetester Termin, Jitter enthalten)");
+
+        string page = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(page.Contains("res.local.recoveryFire", StringComparison.Ordinal)
+              && page.Contains("<span>Recovery fire</span>", StringComparison.Ordinal),
+            "F-M879: die Seite zeigt darunter EINE Zeile Recovery fire mit Datum und Uhrzeit");
 
         Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
             "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");
