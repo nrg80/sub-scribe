@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.5",
-        "changelog": "v12.4.2.5: a read timestamp never kills the postprocessing walk. On 01.-03.12.2026 the walk over the\n       account's published list died on every single day with \"The UTC time represented when the offset is\n       applied must be between year 0 and 10,000\", so the published list could be read on no day at all:\n       the fallback for pack ids and the move from upload id to published entry id never happened (\"0\n       stored handle(s) moved\"). A guard now reads every parsed timestamp without ever throwing, all\n       three places that convert the watermark use it, the quota deadline of the source goes through it\n       as well, and the warning names the exception type and carries its stack (F-M894).",
+        "version": "12.4.2.6",
+        "changelog": "v12.4.2.6: the walk over the published list compares timestamps instead of converting them. `CreatedAtUtc > newestSeen` compares a DateTimeOffset with a DateTime, and the silent conversion of `newestSeen` (= DateTime.MinValue, Kind Unspecified) added the local offset and ran out of range — the very exception that made the published list unreadable on 01.-03.12.2026. Both sides are now compared as UTC instants (F-M894).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.5-dev/Jellyfin.Plugin.SubdlSync_12.4.2.5.zip",
-        "checksum": "53fccb8bf6ec3f361bcd23778c2508c6",
-        "timestamp": "2026-12-03T13:50:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.6-dev/Jellyfin.Plugin.SubdlSync_12.4.2.6.zip",
+        "checksum": "7231b39a04a9e71e1a22e1992f258d41",
+        "timestamp": "2026-12-03T13:55:51Z"
       }
     ]
   }
