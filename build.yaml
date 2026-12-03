@@ -25,6 +25,13 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.5: a read timestamp never kills the postprocessing walk. On 01.-03.12.2026 the walk over the
+       account's published list died on every single day with "The UTC time represented when the offset is
+       applied must be between year 0 and 10,000", so the published list could be read on no day at all:
+       the fallback for pack ids and the move from upload id to published entry id never happened ("0
+       stored handle(s) moved"). A guard now reads every parsed timestamp without ever throwing, all
+       three places that convert the watermark use it, the quota deadline of the source goes through it
+       as well, and the warning names the exception type and carries its stack (F-M894).
   v12.4.2.4: a burned candidate now carries the source it really came from. RecordSkippedCandidates
        defaulted to "subdl", and no call site passed one, so tvsubtitles packs and subsource ids were
        stored as SubDL rows and later queued for the SubDL report route — which does not know them.
