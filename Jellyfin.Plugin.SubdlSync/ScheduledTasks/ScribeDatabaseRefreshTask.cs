@@ -107,6 +107,24 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubdlSyncDatabaseRefreshTask", Name);
 
+        // F-M891 (Betreiberanweisung 03.12.2026: „Database in den database reset und refresh mit
+        // aufnehmen"): die Meldedatenbank wird hier gepflegt, weil dieser Task auch dann läuft, wenn
+        // kein Download stattfindet — Vorhaltezeit 65 Tage für jeden Zustand, erledigt oder nicht.
+        try
+        {
+            var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
+            meldungen.Ensure();
+            int weg = meldungen.PurgeExpired(DateTime.UtcNow);
+            (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
+            LogUtil.Normal(_logger,
+                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (F-M891).",
+                weg, offen, erledigt, aufgegeben);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("[Sub Scribe-Refresh] Meldedatenbank nicht gepflegt: {Msg}", ex.Message);
+        }
+
         string dataDir;
         try
         {

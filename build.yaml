@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.1.9"
+version: "12.4.2.0"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,19 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.0: a measured verdict no longer dies with the run. Broken-subtitle reports live in their own
+       database (sub-scribe-reports.sqlite) with a 65 day retention for every state, are written before
+       anything is sent, and are pulled in at the start of the next run — a stop marker or a spent
+       quota no longer takes them along. One finding per FILE, with the member name: a good sibling
+       file heals the episode for us, not for the source. Only the four gate verdicts are reported and
+       only to sources that carry a report route. A "no request made" answer in the SDH path counts as
+       a skip now instead of a reject, and a duplicate blocks its candidate for the rest of the run,
+       not for good. Reset takes the report database along (new scope "reports", scope "all" includes
+       it) and the refresh task prunes it (F-M891).
+  v12.4.1.10: the third temporary failure no longer takes a source out for the rest of the run — it
+       pauses it for JobSpacingMinutes (15, 5..120) and asks again afterwards; a failure after the
+       pause starts the strikes over at one. A rejected key and a spent day quota still leave the run
+       (F-M890). The title lock is a five day pause instead of seven (F-M771).
   v12.4.1.9: an arrival run arms no recovery fire at all — it just runs when the lock is free, and a
        deferred arrival now waits JobSpacingMinutes instead of 90 seconds. A fire that is already scheduled
        stays untouched; at an exhausted daily quota the next scheduled run is what arms it (F-M889).

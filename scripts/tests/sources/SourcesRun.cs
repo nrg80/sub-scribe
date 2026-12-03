@@ -2738,6 +2738,53 @@ internal static class Program
         Check(memoryUmfeld.Contains("LogUtil.Debug(", StringComparison.Ordinal),
             "F-M884: die Zeile steht auf Debug und erscheint damit nur im Debug-Modus");
 
+        // ---- T520 / F-M891 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank.
+        // Vorhaltezeit 65 tage egal ob erledigt oder nicht. Was gemeldet wurde wird als erledigt
+        // markiert." + „Nach 65 tagen raus. Database in den database reset und refresh mit
+        // aufnehmen"): Meldeaufträge liegen in einer eigenen Datei, überleben den Lauf und werden
+        // erst nach der Annahme der Quelle als erledigt markiert.
+        string meldeStore = File.ReadAllText(Path.Combine(plugin, "Data", "ReportStore.cs"));
+        string meldeReset = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeReset.cs"));
+        string meldeRefresh = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
+        string meldeRegistrator = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "PluginServiceRegistrator.cs"));
+
+        Check(meldeStore.Contains("sub-scribe-reports.sqlite", StringComparison.Ordinal)
+              && meldeStore.Contains("CREATE TABLE IF NOT EXISTS report_job", StringComparison.Ordinal),
+            "F-M891: die Meldeauftraege liegen in einer EIGENEN Datei mit eigenem Schema");
+        Check(meldeStore.Contains("RetentionDays = 65", StringComparison.Ordinal)
+              && meldeStore.Contains("DELETE FROM report_job WHERE expires_at <= $now", StringComparison.Ordinal),
+            "F-M891: Vorhaltezeit 65 Tage fuer jeden Zustand, Aufraeumen ueber expires_at");
+        Check(meldeStore.Contains("dedupe_key", StringComparison.Ordinal)
+              && meldeStore.Contains("member", StringComparison.Ordinal)
+              && meldeStore.Contains("CHECK (category IN ('not_a_subtitle','other','wrong_release_info'))", StringComparison.Ordinal),
+            "F-M891: ein Finding je Datei — Schluessel mit Mitgliedsname, nur die drei definierten Kategorien");
+        Check(meldeStore.Contains("StateDone = \"done\"", StringComparison.Ordinal)
+              && meldeStore.Contains("reported_at = $at", StringComparison.Ordinal),
+            "F-M891: erledigt wird eine Meldung erst mit reported_at, also nach der Annahme der Quelle");
+        Check(!pipeline835.Contains("_pendingReports", StringComparison.Ordinal)
+              && pipeline835.Contains("private readonly Data.ReportStore _reports", StringComparison.Ordinal)
+              && pipeline835.Contains("IReadOnlyList<Data.ReportJob> faellig = _reports.Due(jetzt)", StringComparison.Ordinal),
+            "F-M891: der Flush liest die Auftraege aus der Datenbank, nicht aus einer Feldliste des Laufs");
+        Check(pipeline835.Contains("QueueReportForMember(", StringComparison.Ordinal)
+              && pipeline835.Contains("QueueReportForMember(cand, lang, mediaPath, item, ersterName, ersterBefund)", StringComparison.Ordinal),
+            "F-M891: eine angenommene Schwesterdatei widerruft den Befund zur kaputten Datei nicht");
+        Check(pipeline835.Contains("hiDl.Skipped || hiDl.NoRequest", StringComparison.Ordinal),
+            "F-M891: der HI-Zweig bucht 'no request made' als Skip, nicht als Reject (F-M844/F-M848)");
+        Check(meldeReset.Contains("scope.Equals(\"reports\"", StringComparison.Ordinal)
+              && meldeReset.Contains("ClearReportStore()", StringComparison.Ordinal),
+            "F-M891: Reset nimmt die Meldedatenbank mit — Scope reports und Scope all");
+        Check(meldeRefresh.Contains("PurgeExpired(DateTime.UtcNow)", StringComparison.Ordinal)
+              && meldeRefresh.Contains("meldungen.Counts()", StringComparison.Ordinal),
+            "F-M891: der Refresh-Task pflegt die Meldedatenbank, auch ohne Download-Lauf");
+        Check(meldeRegistrator.Contains("new Data.ReportStore(", StringComparison.Ordinal),
+            "F-M891: der Lauf bekommt den Meldebestand als eigene Abhaengigkeit, nicht als Feldliste");
+        Check(pipeline835.Contains("private readonly HashSet<string> _duplikateImLauf", StringComparison.Ordinal)
+              && pipeline835.Contains("_duplikateImLauf.Add(KandidatSchluessel(hi));", StringComparison.Ordinal),
+            "F-M891: ein als bekannt verworfenes Duplikat sperrt den Kandidaten fuer den Rest des Laufs");
+        Check(pipeline835.Contains("if (_duplikateImLauf.Contains(KandidatSchluessel(hi)))", StringComparison.Ordinal)
+              && pipeline835.Contains("its content was already fetched once in this run (F-M891)", StringComparison.Ordinal),
+            "F-M891: die Laufsperre wird VOR dem Abruf geprueft — kein zweiter Request, ein Skip statt Reject");
+
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.
@@ -2778,7 +2825,7 @@ internal static class Program
 
         Check(!page.Contains("id=\"RecoveryFireLine\"", StringComparison.Ordinal)
               && !page.Contains("'Recovery fire ' + rfWhen", StringComparison.Ordinal),
-            "F-M885: die zweite Zeile Recovery fire ist weg — der Termin steht nur noch in der Worker-Zeile");
+            "F-M891: die zweite Zeile Recovery fire ist weg — der Termin steht nur noch in der Worker-Zeile");
 
         Check(!subsourceStatus.Contains("Die Quelle nennt keinen Tages-Termin (F-M840)", StringComparison.Ordinal),
             "F-M875: die falsche Annahme aus F-M840 (kein Tages-Termin) ist aus dem Code verschwunden");

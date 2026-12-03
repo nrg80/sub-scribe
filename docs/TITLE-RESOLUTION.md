@@ -35,7 +35,7 @@ so the fact carries its title and year in its key and a different title reads as
 Four failed attempts close a title, with pauses of two, four and eight seconds between them
 (TitleLadder.cs:26, 66-70). Only a verdict closes it: a disturbance, or a title carried without a readable
 identifier, closes the pair, never the title (TitleLadder.cs:100-106). Nothing schedules the reopening: the
-row carries the moment it was written, and reopening is computed from that date plus seven days and an
+row carries the moment it was written, and reopening is computed from that date plus five days and an
 offset of up to six hours from the lock key (TitleFailureStore.cs:164, 320-324). A failed probe writes a
 new date (TitleFailureStore.cs:255-258).
 

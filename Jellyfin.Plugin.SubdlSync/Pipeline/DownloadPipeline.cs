@@ -287,7 +287,21 @@ public sealed class DownloadPipeline : IDisposable
     /// runs AFTER the walk, never inside a download unit, so a slow or failing report cannot delay,
     /// fail or reorder anything the pipeline is doing.
     /// </summary>
-    private readonly List<BadAppleEntity> _pendingReports = new();
+    // F-M891: die Meldeaufträge liegen in einer eigenen Datenbank, nicht mehr in einer Feldliste des
+    // Laufs. Ein Stop-Marker, ein Absturz oder ein erschöpftes Kontingent nimmt sie damit nicht mit.
+    private readonly Data.ReportStore _reports;
+
+    // Nur für die Buchführung des laufenden Prozesses: welcher Meldeauftrag gehört zu welcher
+    // Kandidatenzeile. Die Queue selbst liegt in der Datenbank (F-M891); dieser Verweis erlaubt es,
+    // die eigene Zeile nach einer Annahme als gemeldet zu markieren, mehr nicht.
+    private readonly Dictionary<string, BadAppleEntity> _queuedRows = new(StringComparer.Ordinal);
+
+    // F-M891 (Betreiber-Entscheidung 03.12.2026, wörtlich: „Für den lauf sperren ja, permanent nein."):
+    // Kandidaten, deren Inhalt in DIESEM Lauf schon einmal geholt und als bekannt verworfen wurde.
+    // Die Sperre ist ein Feld des Laufs — keine Datenbankzeile — und gilt beim nächsten Lauf nicht
+    // mehr. Gemessen: 91 von 100 Verworfenen waren Duplikate, Person Of Interest S02E01 vier Abrufe
+    // in einer Minute (04:39/04:40).
+    private readonly HashSet<string> _duplikateImLauf = new(StringComparer.Ordinal);
 
     /// <summary>
     /// F-M472: what the last processed item got out of a season pack, or null. Read by the run
@@ -496,6 +510,67 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// F-M890 (Operator-Anweisung 03.12.2026: „Evtl statt 3 strikes eine Zwangspause von jobspacing
+    /// minutes einführen dann darf die jeweilige engine wieder starten?"): die Zwangspause JE QUELLE.
+    /// Der dritte vorübergehende Fehlschlag nimmt eine Quelle nicht mehr für den Rest des Laufs aus dem
+    /// Verkehr, sondern pausiert sie für <c>JobSpacingMinutes</c>. Danach wird sie wieder gefragt:
+    /// klappt es, läuft sie weiter; klappt es nicht, zählt sie erneut Strike 1, 2, 3 und pausiert wieder.
+    /// Ein abgelehnter Schlüssel (AuthFailed) und das erschöpfte Tageskontingent bleiben davon
+    /// unberührt — dort heilt Warten nichts.
+    /// </summary>
+    private readonly Dictionary<string, DateTime> _pauseBis = new(StringComparer.Ordinal);
+
+    /// <summary>F-M890: die Dauer einer Zwangspause in Minuten — JobSpacing, wie im Rest des Plugins.</summary>
+    private int ZwangspauseMinuten => Math.Clamp(_config.JobSpacingMinutes, 5, 120);
+
+    /// <summary>
+    /// F-M890: stellt eine Quelle für ihre Zwangspause zur Seite und setzt ihre Striche auf null.
+    /// Sie bleibt im Lauf — nach der Pause wird sie erneut gefragt.
+    /// </summary>
+    /// <param name="key">The source key that failed three times.</param>
+    private void MerkeZwangspause(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return;
+        }
+
+        int minuten = ZwangspauseMinuten;
+        _pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);
+        _fehlschlaege[key] = 0;
+        _logger.LogWarning(
+            "[Sub Scribe-D] {Source} paused for {Minutes} min after {Strikes} failures (F-M890) — it is asked again once the pause is over.",
+            _sources.Capabilities(key)?.DisplayName ?? key,
+            minuten,
+            FehlschlaegeBisAusfall);
+    }
+
+    /// <summary>
+    /// F-M890: fragt, ob eine Quelle gerade in ihrer Zwangspause steht. Ist die Pause vorbei, wird sie
+    /// gelöscht und das einmal gemeldet — die Quelle steigt damit wieder in den laufenden Lauf ein.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>True while the pause is still running.</returns>
+    private bool IstInZwangspause(string key)
+    {
+        if (!_pauseBis.TryGetValue(key, out DateTime bis))
+        {
+            return false;
+        }
+
+        if (DateTime.UtcNow < bis)
+        {
+            return true;
+        }
+
+        _pauseBis.Remove(key);
+        _logger.LogInformation(
+            "[Sub Scribe-D] {Source} pause is over (F-M890) — asked again from here.",
+            _sources.Capabilities(key)?.DisplayName ?? key);
+        return false;
+    }
+
     // Per-item filename-title fallback (soft mode last rung)
 
     /// <summary>
@@ -620,7 +695,8 @@ public sealed class DownloadPipeline : IDisposable
         PluginConfiguration config,
         GlobalRateLimiter limiter,
         DownloadSearchTracker searchTracker,
-        Registry.QaFailTracker qaFails)
+        Registry.QaFailTracker qaFails,
+        Data.ReportStore reports)
     {
         _logger = logger;
         _libraryManager = libraryManager;
@@ -633,6 +709,7 @@ public sealed class DownloadPipeline : IDisposable
         _limiter = limiter;
         _searchTracker = searchTracker;
         _qaFails = qaFails;
+        _reports = reports;
 
         // F-M485/F-M504: die Download-Quellen dieses Laufs. Der Katalog ist die EINE Stelle, an der
         // steht, welche Endpunkte es gibt; die REIHENFOLGE kommt aus der Konfiguration (SourceOrder),
@@ -818,6 +895,27 @@ public sealed class DownloadPipeline : IDisposable
         // Scans, Bildverarbeitung) laeuft im selben Heap und wuerde die Zahl sonst verfaelschen.
         // Grenze der Messung: ueberlappt sich der Lauf mit einem Scan, traegt er dessen Anteil
         // mit — die Zahl ist dann zu hoch, nie zu niedrig.
+        // F-M891: die eigene Meldedatenbank anlegen (idempotent) und alles Abgelaufene entfernen —
+        // 65 Tage für jeden Zustand, erledigt oder nicht. Das läuft am Lauf-Anfang, damit die Datei
+        // nicht durch alte Aufträge wächst, wenn gerade nichts zu melden ist.
+        _reports.Ensure();
+        _reports.PurgeExpired(DateTime.UtcNow);
+
+        // F-M891: der Rückstand geht VOR dem Walk raus. Ohne diesen Vorlauf warteten Meldungen auf
+        // das Lauf-Ende — und genau das erreicht ein Lauf nicht, der am erschöpften Kontingent
+        // abbricht (gemessen 03.12.: 7 Befunde, Lauf um 06:14 gestoppt, 0 Meldungen).
+        try
+        {
+            await FlushReportsAsync(new DownloadRunSummary(), runCt).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("[Sub Scribe-D] report backlog not sent before the walk: {Msg}", ex.Message);
+        }
         long allocStart = GC.GetTotalAllocatedBytes(precise: true);
 
         Registry.BeginBatch(); // F-M602: ein Commit je Lauf (bzw. je 500 Zeilen) statt einem je Zeile
@@ -2139,6 +2237,16 @@ public sealed class DownloadPipeline : IDisposable
                 continue;
             }
 
+            // F-M890: eine Quelle in ihrer Zwangspause wird nicht gefragt. Anders als bei F-M592
+            // scheidet sie damit nicht aus dem Lauf aus — sobald die Pause vorbei ist, steht sie hier
+            // wieder zur Frage. Was in der Zwischenzeit ohne sie bearbeitet wurde, bleibt offen und
+            // kommt im nächsten Lauf wieder dran.
+            if (IstInZwangspause(key))
+            {
+                uebersprungeneQuellen++;   // F-M890: nicht gefragt ist nicht "nichts gefunden"
+                continue;
+            }
+
             if (caps.IsMainSearch)
             {
                 // F-M497: eine Quelle ohne das, was ihr Pfad braucht, tritt nicht an — sie steht
@@ -2800,6 +2908,19 @@ public sealed class DownloadPipeline : IDisposable
                         continue;
                     }
 
+                    // F-M891: derselbe Kandidat wurde in diesem Lauf schon einmal geholt und als
+                    // bekannt verworfen — kein zweiter Abruf, sondern ein Skip. Die Quelle bekommt
+                    // keine Anfrage, das Kontingent bleibt ganz, und der Zähler „verworfen" bleibt
+                    // ehrlich. Die Sperre endet mit dem Lauf.
+                    if (_duplikateImLauf.Contains(KandidatSchluessel(hi)))
+                    {
+                        summary.SkippedItems++;
+                        LogUtil.PerItem(_config.LogMode, _logger,
+                            "[Sub Scribe-D] {File} [{Lang}] — candidate {Release} skipped: its content was already fetched once in this run (F-M891)",
+                            Path.GetFileName(mediaPath), lang, hi.ReleaseName);
+                        continue;
+                    }
+
                             // F-M26: the HI variant is a SECOND real download for this item, so it
                             // carries the transfer pause (main subtitle → HI variant). The local cap that
                             // used to skip the fetch (F-M20) is gone — nothing here can refuse it any more,
@@ -3107,8 +3228,13 @@ public sealed class DownloadPipeline : IDisposable
                                     summary.RejectedCandidates++;
                                     // F-M255: fetched, but the content is already known — a distinct
                                     // outcome that previously looked exactly like "not saved".
+                                    // F-M891: der Inhalt ist bekannt — der Kandidat wird für den REST
+                                    // dieses Laufs gesperrt, damit er nicht wieder und wieder angefragt
+                                    // wird. Bewusst nur im Lauf: der nächste Lauf darf ihn erneut
+                                    // versuchen (Betreiber: „permanent nein").
+                                    _duplikateImLauf.Add(KandidatSchluessel(hi));
                                     LogUtil.PerItem(_config.LogMode, _logger,
-                                        "[Sub Scribe-D] HI reject {File} [{Lang}]: content already known ({Release})",
+                                        "[Sub Scribe-D] HI reject {File} [{Lang}]: content already known ({Release}) — candidate blocked for the rest of this run (F-M891)",
                                         Path.GetFileName(mediaPath), lang, hi.ReleaseName);
                                 }
                             }
@@ -3117,6 +3243,20 @@ public sealed class DownloadPipeline : IDisposable
                                 // F-M255: the HI fetch was thrown away by a gate, with the measured
                                 // value — four silent exits produced the "14 searches, 1 file" picture
                                 // that could not be explained from the log at all.
+                                // F-M891 (Betreiber-Anweisung 03.12.2026, nach der Messung „2 von 100
+                                // waren eigentlich Skips"): ein Kandidat, den die Quelle nicht
+                                // beantworten DURFTE — Kontingent erschöpft, Quelle im Lauf draußen —
+                                // ist KEIN Reject. Der Hauptpfad zählt das seit F-M844/F-M848 als
+                                // Skip; der HI-Zweig zählte es als Reject und blähte den Zähler auf.
+                                if (hiDl.Skipped || hiDl.NoRequest)
+                                {
+                                    summary.SkippedItems++;
+                                    LogUtil.PerItem(_config.LogMode, _logger,
+                                        "[Sub Scribe-D] {File} [{Lang}] — HI skip {Release}: {Reason} (F-M844/F-M891)",
+                                        Path.GetFileName(mediaPath), lang, hi.ReleaseName, hiDl.Route);
+                                    continue;
+                                }
+
                                 // F-M286: fetched and threw the bytes away in a gate — same spend,
                                 // same counter. One increment for every reason in this branch.
                                 summary.RejectedCandidates++;
@@ -3595,11 +3735,19 @@ public sealed class DownloadPipeline : IDisposable
 
                 string? gateFail = QaGateFailure(ref bytes);
 
+                // F-M891: was das Tor an DIESER Datei gemessen hat, überlebt den Behälter-Ausgang.
+                // Betreiber-Einwand 03.12.2026, wörtlich: „wenn die schwesterdatei gut ist, ist die
+                // betroffene datei es doch nicht. das heilt es für uns, aber doch nicht für die source."
+                // F-M462 sagt dasselbe; der Geschwisterweg weiter unten setzte es außer Kraft.
+                string? ersterBefund = gateFail;
+                string ersterName = packFile?.Name ?? string.Empty;
+
                 // F-M387: before the candidate is given up, ask the archive that is already here for
                 // its next file for this episode. SDH is matched with SDH only (operator order
                 // 02.11.2026) — a plain request never takes an SDH file and vice versa.
                 if (gateFail != null && packFile != null && cand.UnpackFiles.Count >= 2)
                 {
+                    var weitereBefunde = new List<(string Name, string Grund)>();
                     foreach (var sibling in cand.FindUnpackFiles(season, episode, effectiveHi))
                     {
                         if (string.Equals(sibling.Name, packFile.Name, StringComparison.OrdinalIgnoreCase))
@@ -3639,6 +3787,9 @@ public sealed class DownloadPipeline : IDisposable
                         string? siblingFail = QaGateFailure(ref siblingBytes);
                         if (siblingFail != null)
                         {
+                            // F-M891: auch dieses Mitglied ist eine kaputte DATEI — Befund sammeln,
+                            // nicht überschreiben. Vorher blieb nur der letzte Grund übrig.
+                            weitereBefunde.Add((sibling.Name, siblingFail));
                             gateFail = siblingFail;
                             continue;
                         }
@@ -3646,6 +3797,15 @@ public sealed class DownloadPipeline : IDisposable
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe-D] {File} [{Lang}] — next file of the same archive accepted: {Sibling} (first refused: {First})",
                             Path.GetFileName(mediaPath), lang, sibling.Name, gateFail);
+                        // F-M891: der Behälter ist für uns bedient — die kaputten Dateien sind es
+                        // nicht. Jeder gemessene Befund geht jetzt als eigene Meldung raus, mit
+                        // Mitgliedsnamen, damit der Empfänger weiß, welche Datei gemeint ist.
+                        QueueReportForMember(cand, lang, mediaPath, item, ersterName, ersterBefund);
+                        foreach ((string name, string grund) in weitereBefunde)
+                        {
+                            QueueReportForMember(cand, lang, mediaPath, item, name, grund);
+                        }
+
                         bytes = siblingBytes;
                         packFile = sibling;
                         effectiveHi = sibling.HearingImpaired;
@@ -5546,7 +5706,10 @@ public sealed class DownloadPipeline : IDisposable
 
             if (striche >= FehlschlaegeBisAusfall)
             {
-                MerkeQuelleTot(name);
+                // F-M890 (Operator-Anweisung 03.12.2026): der dritte Strich nimmt die Quelle nicht aus
+                // dem Lauf, sondern stellt sie für JobSpacingMinutes zur Seite. Danach wird sie wieder
+                // gefragt — klappt es nicht, beginnt die Leiter von vorn (Strike 1, 2, 3, Pause).
+                MerkeZwangspause(name);
             }
 
             return null;
@@ -6590,15 +6753,134 @@ public sealed class DownloadPipeline : IDisposable
     /// here can slow down or break a download unit.
     /// </summary>
     /// <param name="row">Confirmed defect.</param>
-    private void QueueReport(BadAppleEntity row)
+    /// <summary>
+    /// F-M891 (Betreiber-Einwand 03.12.2026: „wenn die schwesterdatei gut ist, ist die betroffene datei
+    /// es doch nicht. das heilt es für uns, aber doch nicht für die source."): reiht den Befund zu EINER
+    /// Datei im fremden Behälter ein — auch dann, wenn ein anderes Mitglied desselben Archivs
+    /// angenommen wurde und der Behälter für uns damit erledigt ist.
+    /// </summary>
+    /// <param name="cand">Der Kandidat (Behälter), aus dem die Datei kam.</param>
+    /// <param name="lang">Die Sprache, für die geholt wurde.</param>
+    /// <param name="mediaPath">Die Mediendatei, nur zur Nachvollziehbarkeit.</param>
+    /// <param name="item">Das Jellyfin-Item.</param>
+    /// <param name="member">Der Name der Datei im Behälter.</param>
+    /// <param name="gateFailure">Das Urteil des Tores zu genau dieser Datei.</param>
+    /// <summary>
+    /// F-M891: der Schlüssel, unter dem ein Kandidat innerhalb eines Laufs als „schon geholt"
+    /// geführt wird — Quelle, fremde Kennung, Sprache und Name. Nur im Speicher, nie auf der Platte.
+    /// </summary>
+    /// <param name="cand">Der Kandidat.</param>
+    /// <returns>Der Laufsperr-Schlüssel.</returns>
+    private string KandidatSchluessel(SubtitleCandidate cand)
+        => string.Join('|', Api.Endpoints.Provenance.Name(cand.Provider), RemoteIdOf(cand), cand.Language, cand.ReleaseName);
+
+    private void QueueReportForMember(
+        SubtitleCandidate cand,
+        string lang,
+        string mediaPath,
+        BaseItem item,
+        string member,
+        string? gateFailure)
     {
-        if (string.IsNullOrWhiteSpace(row.NId)
-            || _pendingReports.Any(r => string.Equals(r.Key, row.Key, StringComparison.Ordinal)))
+        string? finding = BrokenSubtitleReports.FindingFromGateFailure(gateFailure);
+        if (finding == null)
+        {
+            return; // kein Torurteil — kein Meldegrund (Verbindung, Kontingent, leere Antwort)
+        }
+
+        string source = Api.Endpoints.Provenance.Name(cand.Provider);
+        if (!Sources.SourceSwitches.ReportsBroken(cand.Provider, _config)
+            || _sources.ByKey(source)?.Capabilities.CanReport != true)
+        {
+            return; // subsource, mst und os haben keinen Meldeweg
+        }
+
+        string kennung = RemoteIdOf(cand);
+        if (string.IsNullOrEmpty(kennung))
         {
             return;
         }
 
-        _pendingReports.Add(row);
+        if (!string.IsNullOrWhiteSpace(member))
+        {
+            finding += " ('" + member + "')";
+        }
+
+        string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
+        ReportText? text = BrokenSubtitleReports.Build(
+            kennung, cand.ReleaseName, lang, finding, version, _api.AccountName);
+        if (text == null)
+        {
+            return;
+        }
+
+        var job = new Data.ReportJob
+        {
+            DedupeKey = string.Join('|', source, kennung, member, lang, text.Category),
+            Source = source,
+            RemoteId = kennung,
+            Member = member,
+            Language = lang,
+            ReleaseName = cand.ReleaseName,
+            MediaItem = item?.Id.ToString() ?? string.Empty,
+            Finding = finding,
+            Category = text.Category,
+            Comment = text.Comment,
+            State = Data.ReportJob.StatePending,
+        };
+
+        if (_reports.Add(job))
+        {
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] report queued for the refused file {Member} of {Release} ({Source}/{Category}) (F-M891)",
+                member, cand.ReleaseName, source, text.Category);
+        }
+    }
+
+    private void QueueReport(BadAppleEntity row)
+    {
+        if (string.IsNullOrWhiteSpace(row.NId))
+        {
+            return;
+        }
+
+        // F-M891 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank"): der Auftrag geht
+        // VOR dem Senden auf die Platte. Damit hängt er nicht mehr am Lauf — ein Stop, ein Absturz oder
+        // ein erschöpftes Kontingent nimmt ihn nicht mit, und ein Reset der Hauptdatenbank löscht ihn
+        // nicht (eigene Datei, eigene Vorhaltezeit von 65 Tagen).
+        string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
+        ReportText? text = BrokenSubtitleReports.Build(
+            row.NId, row.ReleaseName, row.Language, row.Finding, version, _api.AccountName);
+        if (text == null)
+        {
+            return;
+        }
+
+        // F-M891: EIN Finding je DATEI. Der Mitgliedsname gehört in den Schlüssel, damit zwei kaputte
+        // Dateien desselben Behälters nicht zu einer Zeile zusammenfallen (F-M679/F-M700).
+        string member = row.Member ?? string.Empty;
+        var job = new Data.ReportJob
+        {
+            DedupeKey = string.Join('|', row.Source, row.NId, member, row.Language, text.Category),
+            Source = row.Source,
+            RemoteId = row.NId,
+            Member = member,
+            Language = row.Language,
+            ReleaseName = row.ReleaseName,
+            MediaItem = row.SubjectId,
+            Finding = row.Finding,
+            Category = text.Category,
+            Comment = text.Comment,
+            State = Data.ReportJob.StatePending,
+        };
+
+        _queuedRows[job.DedupeKey] = row;
+        if (_reports.Add(job))
+        {
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] report queued for {Source} ({Category}) — subtitle {NId}, '{Member}', stored as job {Job} (F-M891)",
+                job.Source, job.Category, job.RemoteId, string.IsNullOrEmpty(member) ? "-" : member, job.Id);
+        }
     }
 
     /// <summary>
@@ -6610,25 +6892,62 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>Task.</returns>
     private async Task FlushReportsAsync(DownloadRunSummary summary, CancellationToken ct)
     {
-        if (_pendingReports.Count == 0)
+        // F-M891: gesendet wird weiterhin gebündelt am Lauf-Ende — die Quelle bekommt keinen
+        // Extra-Request mitten in den Walk (Isolation und Takt, F-M450). Der Unterschied zu vorher: die
+        // Aufträge kommen aus der eigenen Datenbank, nicht aus einer Feldliste. Ein abgebrochener Lauf
+        // verliert damit nichts; der nächste nimmt die Zeilen wieder auf.
+        DateTime jetzt = DateTime.UtcNow;
+        IReadOnlyList<Data.ReportJob> faellig = _reports.Due(jetzt);
+        if (faellig.Count == 0)
         {
             return;
         }
 
-        foreach (var row in _pendingReports.ToList())
+        foreach (Data.ReportJob job in faellig)
         {
             try
             {
-                await FileReportAsync(row, row.Language, summary, ct).ConfigureAwait(false);
+                Sources.SourceReportAnswer answer = await ReportToSourceAsync(
+                    job.Source, job.RemoteId, ReportKinds.Of(job.Category), job.Comment, ct).ConfigureAwait(false);
+
+                if (answer.Outcome == Sources.SourceOutcome.Accepted)
+                {
+                    _reports.MarkDone(job.Id, DateTime.UtcNow);
+                    if (_queuedRows.Remove(job.DedupeKey, out BadAppleEntity? zeile))
+                    {
+                        _qaFails.MarkReported(zeile);
+                    }
+
+                    summary.Reported++;
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe-D] {Release} [{Lang}] — reported to {Source} ({Category}) for subtitle {NId} (F-M891)",
+                        job.ReleaseName, job.Language, job.Source, job.Category, job.RemoteId);
+                    continue;
+                }
+
+                // F-M891: kein Annahme-Urteil — Zähler hoch, Grund und Wartezeit in der Zeile. Nach fünf
+                // Versuchen gilt sie als aufgegeben und liegt bis zum Ablauf still.
+                summary.ReportsDeferred++;
+                DateTime? wartezeit = answer.RetryAfterSeconds is int sekunden && sekunden > 0
+                    ? DateTime.UtcNow.AddSeconds(sekunden)
+                    : null;
+                _reports.MarkAttempt(job.Id, job.Attempts + 1, DateTime.UtcNow, wartezeit, answer.Reason);
+                if (answer.Outcome == Sources.SourceOutcome.Rejected)
+                {
+                    LogUtil.Detail(_config.LogMode, _logger,
+                        "[Sub Scribe-D] {Release}/{Member} [{Lang}] — {Source} refused the report: {Reason}",
+                        job.ReleaseName, job.Member, job.Language, job.Source, answer.Reason ?? "?");
+                }
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                // F-M592: die Meldung geht an SubDL — antwortet die API nicht, wird sie zurueckgestellt
-                // und im naechsten Lauf erneut versucht (F-M450), statt den Lauf zu beenden.
+                // F-M592: ein Timeout beim Melden ist kein Lauf-Abbruch — die Zeile bleibt offen und
+                // derselbe Auftrag geht im nächsten Lauf wieder raus.
                 summary.ReportsDeferred++;
+                _reports.MarkAttempt(job.Id, job.Attempts + 1, DateTime.UtcNow, null, "client timeout");
                 _logger.LogWarning(
-                    "[Sub Scribe-D] report for {Release} not filed: no answer from the API (client timeout) — deferred to the next run (F-M592).",
-                    row.ReleaseName);
+                    "report for {Release} not filed: no answer from the API (client timeout) — deferred to the next run (F-M592); the job stays open in the report database (F-M891).",
+                    job.ReleaseName);
             }
             catch (OperationCanceledException)
             {
@@ -6637,45 +6956,9 @@ public sealed class DownloadPipeline : IDisposable
             catch (Exception ex)
             {
                 summary.ReportsDeferred++;
-                _logger.LogWarning("[Sub Scribe-D] report for {Release} not filed: {Msg}", row.ReleaseName, ex.Message);
+                _reports.MarkAttempt(job.Id, job.Attempts + 1, DateTime.UtcNow, null, ex.Message);
+                _logger.LogWarning("[Sub Scribe-D] report for {Release} not filed: {Msg}", job.ReleaseName, ex.Message);
             }
-        }
-
-        _pendingReports.Clear();
-    }
-
-    private async Task FileReportAsync(BadAppleEntity row, string lang, DownloadRunSummary summary, CancellationToken ct)
-    {
-        string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
-        var text = BrokenSubtitleReports.Build(row.SourceId, row.ReleaseName, lang, row.Finding, version, _api.AccountName);
-        if (text == null || string.IsNullOrWhiteSpace(row.NId))
-        {
-            return;
-        }
-
-        // F-M687: der Bad-Apple-Meldeweg geht als Auftrag an die Engine — die Quelle steht als DATEN in
-        // der Zeile (`row.Source`), und der Schlüssel sucht die Engine dazu. Der Befund reist in der
-        // neutralen Sprache der Grenze; den Wortlaut der Seite macht ihre Engine daraus.
-        Sources.SourceReportAnswer answer = await ReportToSourceAsync(
-            row.Source, row.NId, text.Kind, text.Comment, ct).ConfigureAwait(false);
-        if (answer.Outcome == Sources.SourceOutcome.Accepted)
-        {
-            _qaFails.MarkReported(row);
-            summary.Reported++;
-            LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe-D] {Release} [{Lang}] — reported to {Source} ({Category}) for subtitle {NId}",
-                row.ReleaseName, lang, row.Source, text.Category, row.NId);
-            return;
-        }
-
-        // F-M687: „beschäftigt" und „fehlgeschlagen" schreiben KEIN ReportedAt — die Zeile bleibt
-        // `open` und der nächste Lauf meldet erneut (genau wie vorher, F-M450).
-        summary.ReportsDeferred++;
-        if (answer.Outcome == Sources.SourceOutcome.Rejected)
-        {
-            LogUtil.Detail(_config.LogMode, _logger,
-                "[Sub Scribe-D] {Release}/{Member} [{Lang}] — {Source} refused the report: {Reason}",
-                row.ReleaseName, row.Member, lang, row.Source, answer.Reason ?? "?");
         }
     }
 

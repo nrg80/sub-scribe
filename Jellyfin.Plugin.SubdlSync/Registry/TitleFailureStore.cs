@@ -37,13 +37,16 @@ public static class TitleFailureStore
     /// <summary>
     /// Number of failed attempts after which a title is closed. Two since the operator shortened the
     /// ladder on 29.11.2026 ("Ja mit der Pause würde ich die ladder bitte auf 2 statt 4 Versuche
-    /// kürzen") — the seven day pause from F-M771 does the waiting, so a second try inside the run is
+    /// kürzen") — the five day pause from F-M771 does the waiting, so a second try inside the run is
     /// enough; the third and fourth try only cost 12 seconds per title during an outage.
     /// </summary>
     public const int ClosingAttempt = 2;
 
-    /// <summary>F-M771: how long a closed title stays closed before it gets its one probe.</summary>
-    public static readonly TimeSpan ProbePause = TimeSpan.FromDays(7);
+    /// <summary>
+    /// F-M771: how long a closed title stays closed before it gets its one probe. Five days since the
+    /// operator shortened the pause on 03.12.2026 („Evtl hier die titelsperre auf 5 tages anpassen“).
+    /// </summary>
+    public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
     /// F-M771: the window the probe is spread over, so that closed titles do not all ask in the same
@@ -232,7 +235,7 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// Closes every pair of this title — seven days plus an offset, then one probe (F-M771).
+    /// Closes every pair of this title — five days plus an offset, then one probe (F-M771).
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
