@@ -1726,6 +1726,12 @@
       "checks": 8,
       "requirement": "F-M894",
       "title": "Eine gelesene Zeit ist ein Befund, keine Rechnung — sie darf den Lauf nicht toeten."
+    },
+    "T529": {
+      "suite": "packretry",
+      "checks": 7,
+      "requirement": "F-M895",
+      "title": "Der Zettel fuehrt und traegt die Fassung; der Aufraeumer entfaellt."
     }
   }
 }

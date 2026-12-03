@@ -1268,6 +1268,34 @@ public static class SourceStore
         return entfernt;
     }
 
+    /// <summary>
+    /// F-M895 (Betreiber-Entscheidung 03.12.2026: „Dann setzen wir den Zettel zurück"): nimmt EIN Urteil
+    /// zurück — nur das der genannten Quelle. Die Mitglieder-Zeile des Behälters bleibt stehen, denn sie
+    /// ist keine Aussage einer Quelle; Urteil (<c>upload</c>) und Beleg (<c>reference</c>) dieser Quelle
+    /// fallen. Der Anlass ist ein geänderter Inhalt der Staffel: der Zettel hat die Fassung nicht mehr,
+    /// die er beschreibt, also darf er den nächsten Lauf nicht mehr sperren.
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="subjectId">The subject whose verdict is withdrawn.</param>
+    /// <param name="source">The one source whose verdict falls.</param>
+    /// <returns>How many rows were removed.</returns>
+    public static int ForgetSubjectForSource(ScribeDbContext db, string? subjectId, string source)
+    {
+        if (db == null || string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(source))
+        {
+            return 0;
+        }
+
+        int entfernt = 0;
+        entfernt += db.Uploads.DeleteMany(
+            x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal)
+                 && string.Equals(x.Source, source, StringComparison.Ordinal));
+        entfernt += db.References.DeleteMany(
+            x => string.Equals(x.SubjectId, subjectId, StringComparison.Ordinal)
+                 && string.Equals(x.Source, source, StringComparison.Ordinal));
+        return entfernt;
+    }
+
     /// <summary>Der Quellenname aus dem Feld <c>Origin</c> einer Zeile, als Wert der Quellen-Tabellen.</summary>
     /// <param name="origin">The stored origin name.</param>
     /// <returns>One of <see cref="Sources"/>.</returns>

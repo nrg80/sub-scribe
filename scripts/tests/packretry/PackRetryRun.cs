@@ -322,10 +322,25 @@ internal static class Program
               < coord.IndexOf("await engine.SendAsync(vorbereitet.Request, ct)", StringComparison.Ordinal),
             "and it decides that BEFORE the pack is sent");
         var refresh = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
-        Check(refresh.Contains("registry.PruneOrphanedPacks()", StringComparison.Ordinal),
-            "the database refresh prunes orphaned pack rows");
-        Check(reg.Contains("public int PruneOrphanedPacks()", StringComparison.Ordinal),
-            "the registry owns that prune");
+        // F-M895 (Betreiber-Entscheidung 03.12.2026): der Aufraeumer ist weg — er schloss aus einer
+        // fehlenden Kennung auf Nichtexistenz und nahm echte Urteile mit.
+        Check(!refresh.Contains("PruneOrphanedPacks(", StringComparison.Ordinal)
+              && !reg.Contains("public int PruneOrphanedPacks()", StringComparison.Ordinal),
+            "no pruner deletes a pack row because a container id is missing (F-M895)");
+        Check(reg.Contains("public bool HasPack(", StringComparison.Ordinal)
+              && reg.Contains("string source, string? signature = null)", StringComparison.Ordinal),
+            "the pack door asks for the version of the season, not only whether a mark exists");
+        Check(reg.Contains("private bool FassungPasst(", StringComparison.Ordinal)
+              && reg.Contains("?.Signature;", StringComparison.Ordinal),
+            "and it compares the stored member signature with the one of this run");
+        Check(reg.Contains("public bool ResetPackMark(", StringComparison.Ordinal)
+              && reg.Contains("SourceStore.ForgetSubjectForSource(", StringComparison.Ordinal),
+            "a note that describes another version is RESET for that source, not deleted with the row");
+        Check(reg.Contains("Signature = seasonSignature ?? existing?.Signature", StringComparison.Ordinal)
+              && reg.Contains("EpisodeCount = folgen.Count", StringComparison.Ordinal),
+            "the note carries the version and counts its members once");
+        Check(coord.Contains("season pack version changed — the note for {Source} is reset", StringComparison.Ordinal),
+            "and the run says out loud when it sets a note back");
 
         // ── 13. F-M397: eine srt aus dem Download IRGENDEINER Quelle tötet den Pack ────
         // Seit 12.3.8.90 sagt der Name die Regel: die Methode hiess bis dahin `IsSubdlOrigin`, geprueft
@@ -699,7 +714,7 @@ internal static class Program
 
         string packSource = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "SeasonPackCoordinator.cs"));
         Check(packSource.Contains("string fingerprint = SeasonPack.PackHash(", StringComparison.Ordinal)
-              && packSource.Contains("plan.Fingerprint)", StringComparison.Ordinal),
+              && packSource.Contains("plan.Fingerprint,", StringComparison.Ordinal),
             "F-M466: the fingerprint is computed once and written into the memo row");
         Check(packSource.Contains("recorded.Fingerprint", StringComparison.Ordinal)
               && packSource.IndexOf("recorded.Fingerprint", StringComparison.Ordinal)
@@ -737,8 +752,10 @@ internal static class Program
             "F-M644: the source's duplicate verdict is written into the row with its reason and the content's fingerprint");
 
         Check(reg.Contains("GetPack(imdbId, season, language, hearingImpaired, source) is { } row", StringComparison.Ordinal)
-              && reg.Contains("&& string.IsNullOrWhiteSpace(row.RefusalReason);", StringComparison.Ordinal),
+              && reg.Contains("&& string.IsNullOrWhiteSpace(row.RefusalReason)", StringComparison.Ordinal),
             "F-M644: a refused row is not a pack — \"is this season packed?\" says no");
+        Check(reg.Contains("&& FassungPasst(imdbId, season, language, hearingImpaired, source, signature);", StringComparison.Ordinal),
+            "F-M895: and a note that belongs to another version of the season does not count either");
 
         // F-M668/F-M677: beide Pack-Karten lesen die Quelle-Tabelle (je Quelle gefiltert) und lassen eine
         // Absage aus — die Bedingung steht dort neben `ClosedAt`, weil ein gescheiterter Behälter kein

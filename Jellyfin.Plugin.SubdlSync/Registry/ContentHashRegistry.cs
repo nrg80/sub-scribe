@@ -2162,7 +2162,8 @@ public sealed class ContentHashRegistry : IDisposable
         IEnumerable<int> episodes,
         string source,
         IEnumerable<string>? absorbedIds = null,
-        string? fingerprint = null)
+        string? fingerprint = null,
+        string? seasonSignature = null)
     {
         if (string.IsNullOrWhiteSpace(imdbId) || season < 1 || string.IsNullOrWhiteSpace(language))
         {
@@ -2177,6 +2178,10 @@ public sealed class ContentHashRegistry : IDisposable
         // Einzel-Ids) — das ist kein Urteil einer Quelle. Das URTEIL (angenommen, Behälter-Kennung,
         // Fingerabdruck) steht ausschließlich in der Matrix; die Urteils-Spalten dieser Tabelle gibt es
         // nicht mehr.
+        // F-M895: die FOLGEN einmal zaehlen, nicht zweimal aufzaehlen — EpisodeCount und Episodes
+        // beschreiben dieselben Mitglieder.
+        var folgen = episodes?.ToList() ?? new List<int>();
+
         _db.Packs.Upsert(new PackEntity
         {
             SeasonKey = id,
@@ -2188,7 +2193,13 @@ public sealed class ContentHashRegistry : IDisposable
             // F-M681: eine Ablehnung oder ein neuer Pack-Beleg loescht eine bekannte TMDb-Kennung nicht.
             TmdbId = existing?.TmdbId,
             ReleaseName = releaseName,
-            Episodes = string.Join(",", episodes.OrderBy(e => e).Select(e => e.ToString(System.Globalization.CultureInfo.InvariantCulture))),
+            // F-M895: DIE FASSUNG DER STAFFEL steht an der Mitglieder-Zeile. Sie ist der Vergleichswert
+            // des Tores: gleiche Fassung = derselbe Behaelter, andere Fassung = der Zettel gilt nicht
+            // mehr (dann wird er zurueckgesetzt, nicht geloescht). Eine unbekannte Fassung ueberschreibt
+            // eine bekannte nicht.
+            Signature = seasonSignature ?? existing?.Signature,
+            EpisodeCount = folgen.Count,
+            Episodes = string.Join(",", folgen.OrderBy(e => e).Select(e => e.ToString(System.Globalization.CultureInfo.InvariantCulture))),
             AbsorbedIds = absorbedIds == null ? existing?.AbsorbedIds : string.Join(",", absorbedIds),
             Created = existing?.Created ?? DateTime.UtcNow,
             Updated = DateTime.UtcNow,
@@ -2483,71 +2494,20 @@ public sealed class ContentHashRegistry : IDisposable
                       && string.Equals(x.Status, SubtitleStatus.Downloaded, StringComparison.Ordinal));
     }
 
-    /// <summary>
-    /// F-M396: removes pack rows nothing carries any more.
-    /// <para>
-    /// A pack row whose <c>PackId</c> is no longer written on any subtitle row is a pack without
-    /// members: the media rows were re-hashed, the files were pruned, or the pack was replaced. Left
-    /// alone such a row claims a season is packed forever and quietly disables it — the fill-only plan
-    /// reads it as "already inside a pack" and never looks again. Pruning is therefore not tidying, it
-    /// is what keeps the row honest.
-    /// </para>
-    /// </summary>
-    /// <returns>Number of removed rows.</returns>
-    /// <summary>F-M404: der Database Refresh räumt auch die Pack-Seite auf — Zeilen ohne Träger fallen raus und zählen in der Summe mit.</summary>
-    public int PruneOrphanedPacks()
-    {
-        var packs = _db.Packs.FindAll().ToList();
-        if (packs.Count == 0)
-        {
-            return 0;
-        }
-
-        // F-M670: „getragen" heißt: irgendeine Spur-Marke dieser Quelle führt die Kennung als Eintrags-
-        // oder Einsende-Id. Vorher las das die Spalte `embeds.SubdlId`, die es nicht mehr gibt.
-        var carried = SourceStore.TrackIds(_db, PackEntity.SubdlSource);
-
-        int removed = 0;
-        foreach (var pack in packs)
-        {
-            // F-M642: die getragenen Kennungen sind SubDL-Kennungen von Untertitelzeilen — ein Pack
-            // einer anderen Quelle (tvst) hat dort nie eine Spur und wuerde hier faelschlich als Waise
-            // geloescht. Geraeumt wird nur die eigene Quelle.
-            if (!string.Equals(
-                    string.IsNullOrWhiteSpace(pack.Source) ? PackEntity.SubdlSource : pack.Source,
-                    PackEntity.SubdlSource,
-                    StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            // F-M668: die Behälter-Kennung steht in der Matrix (Kind = pack, SourceId).
-            string? kennung = SourceStore.PackMark(
-                _db, pack.ImdbId, pack.Season, pack.Language, pack.HearingImpaired ?? false,
-                PackEntity.SubdlSource).SourceId;
-
-            if (string.IsNullOrEmpty(kennung) || carried.Contains(kennung!))
-            {
-                continue;
-            }
-
-            _db.Packs.DeleteMany(p => string.Equals(p.PackId, pack.PackId, StringComparison.Ordinal));
-            removed++;
-
-            // Die Urteile und Belege des Behälters fallen mit: eine Behälter-Kennung ohne Mitglieder
-            // ist ein Beleg ohne Träger, und ein stehengebliebener Beleg deaktiviert die Staffel für
-            // immer (F-M396). Seit F-M672 hängen sie an der Kennung des Packs — drei Zeilen, ein
-            // Subjekt.
-            SourceStore.ForgetSubject(_db, pack.PackId);
-        }
-
-        if (removed > 0)
-        {
-            MarkAndFlush(() => { });
-        }
-
-        return removed;
-    }
+    // F-M895 (Betreiber-Entscheidung 03.12.2026): HIER STAND DER AUFRAEUMER.
+    //
+    // `PruneOrphanedPacks` (F-M396/F-M404/F-M670) loeschte jede Pack-Zeile, deren Behaelter-Kennung
+    // keine Untertitelzeile trug — mit ihr das Urteil und den Beleg der Quelle (`ForgetSubject`). Der
+    // Massstab war falsch: eine Kennung fehlt auch dann, wenn das Ruecklesen der veroeffentlichten
+    // Liste noch nicht gelaufen ist (F-M894) oder wenn die Quelle keine Kennung nennt (F-M421: dann
+    // steht dort der NAME). Gemessen an drei Tagen 01.-03.12.2026: der Lauf verwies auf Packs, die
+    // oben standen, weil `HasPack` nur "Marke da und keine Absage" fragt — und der Aufraeumer nahm
+    // sie danach weg, sodass die Staffel wieder offen war und erneut gepackt wurde.
+    //
+    // Die Ordnung ist jetzt: DER ZETTEL FUEHRT (Urteil `upload` je Subjekt und Quelle). Er traegt die
+    // Fassung der Staffel; das Tor vergleicht sie (`HasPack(..., signature)`), und bei einer anderen
+    // Fassung wird der Zettel dieser Quelle zurueckgesetzt statt geloescht. Nummer und Folgenliste
+    // bleiben Beiwerk. Keine Stelle schliesst mehr aus einer fehlenden Kennung auf Nichtexistenz.
 
     /// <summary>
     /// F-M390: the pack recorded for this season, language and variant, or null when there is none.
@@ -2616,13 +2576,68 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>True when a pack row exists.</returns>
     public bool HasPack(
         string? imdbId, int season, string? language, bool hearingImpaired,
-        string source)
-        // F-M644: eine Zeile mit Ablehnung ist KEIN Pack. Sie belegt, dass die Quelle diesen Behälter
-        // abgelehnt hat — nicht, dass er oben ist. Wer „ist die Staffel gepackt?" fragt, bekommt hier
+        string source, string? signature = null)
+        // F-M644: eine Zeile mit Ablehnung ist KEIN Pack. Sie belegt, dass die Quelle diesen Behaelter
+        // abgelehnt hat - nicht, dass er oben ist. Wer "ist die Staffel gepackt?" fragt, bekommt hier
         // deshalb ein Nein; wer den Grund braucht, nimmt `GetPack` und liest `RefusalReason`.
+        //
+        // F-M895 (Betreiber-Entscheidung 03.12.2026): DER ZETTEL FUEHRT, und er traegt die Fassung.
+        // Liegt fuer diese Quelle ein Urteil vor und die Staffel hat sich seither geaendert, gilt das
+        // Urteil fuer DIESEN Lauf nicht mehr - die Staffel ist wieder offen. Unbekannt (leer) heisst
+        // nicht "anders": eine Zeile aus der Zeit vor der Spalte sperrt weiterhin, sonst wuerde eine
+        // Umstellung jede Staffel der Bibliothek erneut hochladen.
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
-           && string.IsNullOrWhiteSpace(row.RefusalReason);
+           && string.IsNullOrWhiteSpace(row.RefusalReason)
+           && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
 
+    /// <summary>
+    /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?
+    /// </summary>
+    private bool FassungPasst(
+        string? imdbId, int season, string? language, bool hearingImpaired, string source, string? signature)
+    {
+        if (string.IsNullOrWhiteSpace(signature))
+        {
+            return true;
+        }
+
+        string? gespeichert = _db.Packs
+            .FindById(ScribeDbContext.PackKey(imdbId!, season, language!, hearingImpaired, source))
+            ?.Signature;
+
+        return string.IsNullOrWhiteSpace(gespeichert)
+               || string.Equals(gespeichert, signature, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// F-M895: setzt den Zettel EINER Quelle zurueck — Urteil und Beleg fallen, die Mitglieder-Zeile
+    /// bleibt. Der Anlass ist ein geaenderter Inhalt der Staffel; geloescht wird nichts, was den
+    /// Behaelter selbst beschreibt.
+    /// </summary>
+    /// <param name="imdbId">Serie.</param>
+    /// <param name="season">Staffel.</param>
+    /// <param name="language">Sprache des Behaelters.</param>
+    /// <param name="hearingImpaired">HI-Variante.</param>
+    /// <param name="source">Die Quelle, deren Zettel faellt.</param>
+    /// <returns>True, wenn ein Zettel zurueckgesetzt wurde.</returns>
+    public bool ResetPackMark(
+        string? imdbId, int season, string? language, bool hearingImpaired, string source)
+    {
+        if (string.IsNullOrWhiteSpace(imdbId) || season < 1 || string.IsNullOrWhiteSpace(language))
+        {
+            return false;
+        }
+
+        string id = ScribeDbContext.PackKey(imdbId!, season, language!, hearingImpaired, source);
+        int weg = SourceStore.ForgetSubjectForSource(_db, id, source);
+        if (weg == 0)
+        {
+            return false;
+        }
+
+        MarkAndFlush(() => { });
+        return true;
+    }
     /// <summary>
     /// F-M650: steht die Ablehnung dieser Quelle noch — auf DERSELBEN Staffel-Signatur?
     /// <para>

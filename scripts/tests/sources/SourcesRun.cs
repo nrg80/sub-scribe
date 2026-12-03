@@ -3119,7 +3119,7 @@ internal static class Program
             "F-M894: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
 
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M894)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M895)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

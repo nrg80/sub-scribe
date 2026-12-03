@@ -2086,7 +2086,9 @@ internal static class Program
         // --- F-M571: Pack-Paare einer Staffel in EINER Frage -------------------------------------
         Check("F-M571: der Pack-Planer fragt die Staffel einmal, nicht je Paar",
             reg557.Contains("public HashSet<(string Language, bool HearingImpaired)> PacksInSeason(", StringComparison.Ordinal)
-            && reg557.Contains("_db.Packs.FindAll()", StringComparison.Ordinal)
+            // F-M895: die Behälter kommen jetzt über `SourceStore.PackMarks` (die Marken-Matrix),
+            // nicht mehr über eine Vollernte der `packs`-Tabelle — der Anker folgt dem Weg.
+            && reg557.Contains("SourceStore.PackMarks(", StringComparison.Ordinal)
             && uploadSource.Contains("var gepackt = PacksOfAllSlotSources(entry.Key.Item1, entry.Key.Item2);", StringComparison.Ordinal)
             && uploadSource.Contains("private HashSet<(string Language, bool HearingImpaired)> PacksOf(string imdbId, int season)", StringComparison.Ordinal)
             && uploadSource.Contains("private HashSet<(string Language, bool HearingImpaired)> PacksOfAllSlotSources(string imdbId, int season)", StringComparison.Ordinal));
