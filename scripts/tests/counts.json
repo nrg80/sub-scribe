@@ -1732,6 +1732,12 @@
       "checks": 7,
       "requirement": "F-M895",
       "title": "Der Zettel fuehrt und traegt die Fassung; der Aufraeumer entfaellt."
+    },
+    "T530": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M896",
+      "title": "Die Plugin-Seite steht als eigener Punkt im Administrationsmenue."
     }
   }
 }
