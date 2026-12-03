@@ -3106,6 +3106,13 @@ internal static class Program
               && ablauf894.Contains("logger.LogWarning(ex, \"[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art})", StringComparison.Ordinal),
             "F-M894: Wasserstand und Warnzeile tragen Waechter, Ausnahmeart und Stapel — die naechste Stoerung nennt sich selbst");
 
+        // Der Vergleich selbst war die Wurfstelle: DateTimeOffset > DateTime rechnet die Ortszeit
+        // still dazu und laeuft bei DateTime.MinValue aus dem Bereich.
+        string vergleich894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(vergleich894.Contains("publishedEntry.CreatedAtUtc.UtcDateTime > newestSeen", StringComparison.Ordinal)
+              && !vergleich894.Contains("publishedEntry.CreatedAtUtc > newestSeen", StringComparison.Ordinal),
+            "F-M894: der Wasserstand wird als Zeitpunkt verglichen, nicht als Ortszeit umgerechnet");
+
         string status894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
         Check(!status894.Contains("SpecifyKind(r.ToUniversalTime()", StringComparison.Ordinal)
               && status894.Contains("UtcGuard.ToOffset(r)", StringComparison.Ordinal),

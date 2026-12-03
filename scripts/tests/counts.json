@@ -1723,7 +1723,7 @@
     },
     "T528": {
       "suite": "sources",
-      "checks": 7,
+      "checks": 8,
       "requirement": "F-M894",
       "title": "Eine gelesene Zeit ist ein Befund, keine Rechnung — sie darf den Lauf nicht toeten."
     }

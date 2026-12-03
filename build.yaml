@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.5"
+version: "12.4.2.6"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.6: the walk over the published list compares timestamps instead of converting them. `CreatedAtUtc > newestSeen` compares a DateTimeOffset with a DateTime, and the silent conversion of `newestSeen` (= DateTime.MinValue, Kind Unspecified) added the local offset and ran out of range — the very exception that made the published list unreadable on 01.-03.12.2026. Both sides are now compared as UTC instants (F-M894).
   v12.4.2.5: a read timestamp never kills the postprocessing walk. On 01.-03.12.2026 the walk over the
        account's published list died on every single day with "The UTC time represented when the offset is
        applied must be between year 0 and 10,000", so the published list could be read on no day at all:

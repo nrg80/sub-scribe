@@ -6930,7 +6930,13 @@ public sealed class UploadPipeline : IPackFiller
                     pagesWalked = Math.Max(pagesWalked, answer.PagesWalked);
                     foreach (var publishedEntry in answer.Submissions)
                     {
-                        if (publishedEntry.CreatedAtUtc > newestSeen)
+                        // F-M894: hier stand `CreatedAtUtc > newestSeen` — das ist ein Vergleich von
+                        // DateTimeOffset mit DateTime, und die stille Umrechnung von `newestSeen`
+                        // (= DateTime.MinValue, Art Unspecified) rechnet die Ortszeit dazu und laeuft
+                        // aus dem Bereich: „The UTC time represented when the offset is applied must be
+                        // between year 0 and 10,000". Deshalb wirft der Vergleich selbst; beide Seiten
+                        // werden jetzt als UTC-Zeitpunkt verglichen.
+                        if (publishedEntry.CreatedAtUtc.UtcDateTime > newestSeen)
                         {
                             newestSeen = publishedEntry.CreatedAtUtc.UtcDateTime;
                         }
