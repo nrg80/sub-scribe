@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.0",
-        "changelog": "v12.4.2.0: a measured verdict no longer dies with the run. Broken-subtitle reports live in their own\n       database (sub-scribe-reports.sqlite) with a 65 day retention for every state, are written before\n       anything is sent, and are pulled in at the start of the next run — a stop marker or a spent\n       quota no longer takes them along. One finding per FILE, with the member name: a good sibling\n       file heals the episode for us, not for the source. Only the four gate verdicts are reported and\n       only to sources that carry a report route. A \"no request made\" answer in the SDH path counts as\n       a skip now instead of a reject, and a duplicate blocks its candidate for the rest of the run,\n       not for good. Reset takes the report database along (new scope \"reports\", scope \"all\" includes\n       it) and the refresh task prunes it (F-M891).",
+        "version": "12.4.2.1",
+        "changelog": "v12.4.2.1: a run started by hand is not held back by the schedule's recovery fire. The two buttons\n       start their direction directly (elevation required, own reason \"manual-download\"/\"manual-upload\")\n       instead of going through Jellyfin's task API — that path fell under the same pre-check as the\n       schedule and ended in 0.2 ms without writing a line. Only a switched-off direction and a cycle\n       that is already running refuse a manual start (F-M886).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.0-dev/Jellyfin.Plugin.SubdlSync_12.4.2.0.zip",
-        "checksum": "24a470e5162d92390d403a3fc98f72f5",
-        "timestamp": "2026-12-03T06:46:09Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.1-dev/Jellyfin.Plugin.SubdlSync_12.4.2.1.zip",
+        "checksum": "ea417da426004301c3bec96ff7709e06",
+        "timestamp": "2026-12-03T07:00:39Z"
       }
     ]
   }
