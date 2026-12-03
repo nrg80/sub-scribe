@@ -1714,6 +1714,12 @@
     "T526": {
       "suite": "sources",
       "checks": 7
+    },
+    "T527": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M893",
+      "title": "Ein verbranntes Kandidat traegt seine eigene Quelle; nur Quellen mit Meldeweg bekommen einen Auftrag."
     }
   }
 }

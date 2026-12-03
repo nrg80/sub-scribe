@@ -142,11 +142,14 @@ internal static class ReportingRun
             "no defect waits for a second sighting any more");
         Check(pipeline.Contains("if (row != null && row.ReportedAt == null)", StringComparison.Ordinal),
             "a row is filed once — ReportedUtc, not a second failure, keeps it from repeating");
-        Check(pipeline.Contains("qaKnownRejected.Contains(row.SourceId, StringComparer.Ordinal)", StringComparison.Ordinal),
+        // F-M893: verglichen wird (Quelle, Kennung) — die reine Nummer genügt nicht mehr.
+        Check(pipeline.Contains("qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? verbrauchtIds)", StringComparison.Ordinal)
+              && pipeline.Contains("!verbrauchtIds.Contains(row.SourceId)", StringComparison.Ordinal),
             "the skip path still files a report — the safety net for rows remembered with the switch off");
         Check(pipeline.Contains("summary.ReportsDeferred++", StringComparison.Ordinal),
             "a report SubDL does not take stays open for the next run");
-        Check(pipeline.Contains("qaRejectedReleases.Contains(row.SourceId, StringComparer.Ordinal)", StringComparison.Ordinal),
+        Check(pipeline.Contains("qaRejectedSources.TryGetValue(row.SourceId, out string? quelle)", StringComparison.Ordinal)
+              && pipeline.Contains("string.Equals(quelle, row.Source, StringComparison.Ordinal)", StringComparison.Ordinal),
             "a measured gate verdict is reported in the same run — no second sighting is awaited");
         Check(pipeline.Contains("gateFinding += \" ('\" + packFile.Name + \"')\"", StringComparison.Ordinal),
             "the pipeline puts the resolved pack member into the finding");
@@ -237,9 +240,10 @@ internal static class ReportingRun
             // die Zeile längst (`EnsureFile`), hier wird sie ausdrücklich angelegt.
             store.EnsureFile("rep-item", "item", "/lib/item.mkv");
             var spent = new QaFailTracker(store);
+            // F-M893: die Quelle ist Pflicht — es gibt keinen stillen Standardwert „subdl" mehr.
             spent.RecordSkippedCandidates("item", "EN", new[] { "9100001-111111", "9100002-222222" },
-                kind: "empty");
-            spent.RecordSkippedCandidates("item", "EN", new[] { "9100003-333333" }, kind: "qa");
+                source: "subdl", kind: "empty");
+            spent.RecordSkippedCandidates("item", "EN", new[] { "9100003-333333" }, source: "subdl", kind: "qa");
             var rowToReport = store.BadApples.FindAll()
                 .First(x => string.Equals(x.SourceId, "9100001-111111", StringComparison.Ordinal));
             spent.MarkReported(rowToReport);

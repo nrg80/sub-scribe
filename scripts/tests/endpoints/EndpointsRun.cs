@@ -916,6 +916,55 @@ internal static class Program
             && rateLimitedBlock.Contains("MerkeQuelleTot(", StringComparison.Ordinal),
             $"{totAufrufe} MerkeQuelleTot-Aufrufe, RateLimit-Zweig {(rateLimitedBlock.Length > 0 ? "haelt die Quelle draussen" : "nicht gefunden")}");
 
+        // F-M893 (Befund 03.12.2026, 12:28:38): drei Meldeauftraege — der tvst-Staffelpack
+        // "seasonpack:512:9:en:22" und die beiden subsource-Nummern 1781368/3055878 — lagen alle unter
+        // der Quelle "subdl". RecordSkippedCandidates hatte `source = SourceStore.Subdl` als
+        // Standardwert, und keine der sechs Aufrufstellen gab eine Quelle mit; QueueReport(row) prueft
+        // zusaetzlich kein CanReport. Folge: Meldungen liefen in den SubDL-Weg, den es fuer tvst und
+        // subsource nicht gibt, tvst bekam nichts, und die Verbrannt-Liste verglich nur Kennungen.
+        var qaTrackerSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/QaFailTracker.cs"));
+        Check("F-M893: a burned candidate carries its own source, not a default of \"subdl\"",
+            !qaTrackerSource.Contains("source = SourceStore.Subdl", StringComparison.Ordinal)
+            && qaTrackerSource.Contains("string source,\n", StringComparison.Ordinal)
+            && qaTrackerSource.Contains("IReadOnlyDictionary<string, string>? sources = null", StringComparison.Ordinal),
+            "RecordSkippedCandidates ohne Standardquelle, mit Quellen-Karte");
+        int meldeAufrufe = CountOccurrences(pauseSource, "_qaFails.RecordSkippedCandidates(");
+        int mitQuelle = 0;
+        for (int i = pauseSource.IndexOf("_qaFails.RecordSkippedCandidates(", StringComparison.Ordinal);
+             i >= 0;
+             i = pauseSource.IndexOf("_qaFails.RecordSkippedCandidates(", i + 1, StringComparison.Ordinal))
+        {
+            int ende = pauseSource.IndexOf(");", i, StringComparison.Ordinal);
+            if (ende < 0)
+            {
+                continue;
+            }
+
+            string block = pauseSource.Substring(i, ende - i);
+            if (block.Contains("Provenance.Name(", StringComparison.Ordinal)
+                || block.Contains("qaRejectedSources", StringComparison.Ordinal))
+            {
+                mitQuelle++;
+            }
+        }
+
+        Check("F-M893: every call site hands its own source to the store",
+            meldeAufrufe == 6 && mitQuelle == 6,
+            $"{mitQuelle}/{meldeAufrufe} Aufrufstellen mit Quelle");
+        Check("F-M893: a report job only exists where the source has a report route",
+            pauseSource.Contains("private void QueueReport(BadAppleEntity row)", StringComparison.Ordinal)
+            && pauseSource.Contains("_sources.ByKey(row.Source)?.Capabilities.CanReport != true", StringComparison.Ordinal),
+            "QueueReport(row) prueft CanReport");
+        Check("F-M893: the skip memory compares source and identifier together",
+            pauseSource.Contains("_qaFails.GetSkippedBySource(item.Id.ToString(), lang)", StringComparison.Ordinal)
+            && !pauseSource.Contains("_qaFails.GetSkippedCandidates(item.Id.ToString(), lang)", StringComparison.Ordinal)
+            && qaTrackerSource.Contains("public Dictionary<string, HashSet<string>> GetSkippedBySource(", StringComparison.Ordinal),
+            "GetSkippedBySource im Walk");
+        Check("F-M893: a mixed walk remembers the source per identifier",
+            pauseSource.Contains("qaRejectedSources[RemoteIdOf(cand)] = Api.Endpoints.Provenance.Name(cand.Provider);", StringComparison.Ordinal)
+            && pauseSource.Contains("qaRejectedFacts, \"qa\", qaRejectedSources);", StringComparison.Ordinal),
+            "Quellen je Kennung im Sammelaufruf");
+
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)
