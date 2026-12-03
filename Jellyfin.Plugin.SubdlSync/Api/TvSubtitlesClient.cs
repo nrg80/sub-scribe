@@ -455,6 +455,128 @@ public sealed class TvSubtitlesClient
     /// </summary>
     /// <param name="html">Die Seite.</param>
     /// <returns>Id → Name; leer bei „No results found“ oder einer unparsbaren Seite.</returns>
+    /// <summary>F-M892: ein Treffer der Seitensuche MIT dem Zeitraum, den die Seite daneben schreibt.</summary>
+    /// <param name="Id">Die Seriennummer der Seite.</param>
+    /// <param name="Name">Der Name ohne den Zeitraum.</param>
+    /// <param name="FromYear">Erstes Jahr des Zeitraums, oder null.</param>
+    /// <param name="ToYear">Letztes Jahr des Zeitraums, oder null.</param>
+    public readonly record struct ShowEntry(int Id, string Name, int? FromYear, int? ToYear);
+
+    private static readonly Regex YearRangeInName = new(
+        @"\(\s*(\d{4})\s*(?:-\s*(\d{4}))?\s*\)\s*$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// F-M892: die Trefferliste MIT Zeitraum. Die Serienliste der Seite (das Auswahlfeld auf
+    /// <c>/add.html</c>) fuehrt NAEHMLICH KEIN Jahr — „Trinity“ (2009) und ein neues „Trinity“ (2026)
+    /// sehen dort gleich aus. Nur die Seitensuche schreibt „Trinity (2009-2009)“ daneben, und genau
+    /// daran laesst sich pruefen, ob der Treffer ueberhaupt unser Jahr fuehrt.
+    /// </summary>
+    /// <param name="html">Die Trefferseite.</param>
+    /// <returns>Die Treffer in der Reihenfolge der Seite; leer, wenn nichts dasteht.</returns>
+    public static IReadOnlyList<ShowEntry> ParseShowSearchDetailed(string html)
+    {
+        var result = new List<ShowEntry>();
+        if (string.IsNullOrEmpty(html))
+        {
+            return result;
+        }
+
+        foreach (Match m in SearchHit.Matches(html))
+        {
+            if (!int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
+            {
+                continue;
+            }
+
+            var roh = System.Net.WebUtility.HtmlDecode(TagStripper.Replace(m.Groups[2].Value, string.Empty)).Trim();
+            int? von = null;
+            int? bis = null;
+            var jahre = YearRangeInName.Match(roh);
+            if (jahre.Success)
+            {
+                von = int.Parse(jahre.Groups[1].Value, CultureInfo.InvariantCulture);
+                bis = jahre.Groups[2].Success
+                    ? int.Parse(jahre.Groups[2].Value, CultureInfo.InvariantCulture)
+                    : von;
+            }
+
+            var name = YearRangeSuffix.Replace(roh, string.Empty).Trim();
+            if (name.Length > 0)
+            {
+                result.Add(new ShowEntry(id, name, von, bis));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// F-M892: die Seitensuche mit Zeitraum — der Weg, an dem sich das Jahr pruefen laesst.
+    /// </summary>
+    /// <param name="query">Der Suchbegriff.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Die Treffer mit Zeitraum; leer, wenn die Seite nichts findet.</returns>
+    public async Task<IReadOnlyList<ShowEntry>> SearchShowsWithYearsAsync(
+        string query, CancellationToken cancellationToken = default)
+    {
+        var html = await GetStringAsync(
+            BaseUrl + "/search2.php?qs=" + Uri.EscapeDataString(query ?? string.Empty), null, cancellationToken)
+            .ConfigureAwait(false);
+        return ParseShowSearchDetailed(html);
+    }
+
+    /// <summary>
+    /// F-M892 (Operator-Entscheidung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das Jahr
+    /// ueberhaupt fuehrt“): die Nummer zu einem Namen — aber nur, wenn der Treffer unser Jahr fuehrt.
+    /// <para>
+    /// Gemessen am 03.12.2026: die Serienliste fuehrt „Trinity“ (Nr. 531, Zeitraum 2009-2009) und
+    /// „Trinity Blood“ (Nr. 4272, 2005-2026) ohne Jahr im Auswahlfeld. Unser Medium „Trinity“ von 2026
+    /// fand dort also den Namensvetter von 2009 — ein Objekt, das eine andere Serie ist.
+    /// </para>
+    /// </summary>
+    /// <param name="treffer">Die Treffer der Seitensuche mit Zeitraum.</param>
+    /// <param name="name">Der gesuchte Name.</param>
+    /// <param name="jahr">Unser Jahr, oder null wenn keines bekannt ist.</param>
+    /// <returns>
+    /// Die Nummer und kein Grund, oder null mit einem Grund, wenn ein Namensvetter das Jahr nicht
+    /// fuehrt, oder null ohne Grund, wenn die Suche den Namen gar nicht nennt (dann entscheidet die
+    /// Serienliste wie bisher).
+    /// </returns>
+    public static (int? Id, string? Reason) ResolveShowForYear(
+        IReadOnlyList<ShowEntry> treffer, string name, int? jahr)
+    {
+        ArgumentNullException.ThrowIfNull(treffer);
+        var wanted = NormalizeShowName(name);
+        if (wanted.Length == 0)
+        {
+            return (null, null);
+        }
+
+        var gleich = treffer.Where(e => e.Id > 0 && string.Equals(NormalizeShowName(e.Name), wanted, StringComparison.Ordinal))
+            .ToList();
+        if (gleich.Count == 0)
+        {
+            // Die Suche nennt den Namen nicht — sie ist weich, ihr Schweigen beweist nichts.
+            return (null, null);
+        }
+
+        if (jahr is not int unser)
+        {
+            return (gleich[0].Id, null);
+        }
+
+        var passt = gleich.FirstOrDefault(e =>
+            e.FromYear is int von && e.ToYear is int bis && unser >= von && unser <= bis);
+        if (passt.Id > 0)
+        {
+            return (passt.Id, null);
+        }
+
+        var erster = gleich[0];
+        var zeitraum = erster.FromYear is int a && erster.ToYear is int b ? $"{a}-{b}" : "no year";
+        return (null, $"the page names \"{erster.Name}\" for {zeitraum}, not for {unser}");
+    }
+
     public static IReadOnlyDictionary<int, string> ParseShowSearch(string html)
     {
         var result = new Dictionary<int, string>();

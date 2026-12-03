@@ -1710,6 +1710,10 @@
       "checks": 5,
       "requirement": "F-M886",
       "title": "Der Anker wartet auf das Feuer seiner Richtung."
+    },
+    "T526": {
+      "suite": "sources",
+      "checks": 7
     }
   }
 }

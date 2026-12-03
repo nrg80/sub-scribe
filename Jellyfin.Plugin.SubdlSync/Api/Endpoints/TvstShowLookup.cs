@@ -12,6 +12,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Sources;
@@ -77,6 +78,21 @@ public sealed class TvstShowLookup
         var exact = TvSubtitlesClient.ResolveShow(shows, name);
         if (exact is > 0)
         {
+            // F-M892: der Name allein reicht nicht — die Serienliste fuehrt kein Jahr. Erst der
+            // Zeitraum der Seitensuche sagt, ob der Namensvetter unsere Serie ist. Fuehrt er unser
+            // Jahr nicht, wird NICHTS hochgeladen (gemessen 03.12.2026: „Trinity“ 2026 landete in
+            // „Trinity Blood“ 2005-2026, weil dort nur der Name verglichen wurde).
+            if (firstAirYear is int namensvetterJahr)
+            {
+                var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+                var (nummer, grund) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, namensvetterJahr);
+                if (grund is not null)
+                {
+                    _logger?.LogWarning("tvst: refusing \"{Name}\": {Reason} (F-M892)", name, grund);
+                    return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: grund);
+                }
+            }
+
             return new SourceTitleAnswer(SourceTitleState.Ready, Id(exact));
         }
 
@@ -133,6 +149,25 @@ public sealed class TvstShowLookup
 
         if (gefunden is > 0)
         {
+            // F-M892: was die Seite angelegt hat, wird NACHGESEHEN statt geglaubt — ihr Formular
+            // haengt einen Titel auch an ein vorhandenes Objekt mit aehnlichem Namen. Fuehrt das
+            // Objekt unser Jahr nicht, ist es eine fremde Serie: kein Versand.
+            if (firstAirYear is int angelegtJahr)
+            {
+                var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+                var eintrag = mitJahr.FirstOrDefault(e => e.Id == gefunden.Value);
+                if (eintrag.Id > 0 && eintrag.FromYear is int von && eintrag.ToYear is int bis
+                    && (angelegtJahr < von || angelegtJahr > bis))
+                {
+                    _logger?.LogWarning(
+                        "tvst: \"{Name}\" landed on id {Id}, which runs {Von}-{Bis}, not {Jahr} (F-M892)",
+                        name, eintrag.Id, von, bis, angelegtJahr);
+                    return new SourceTitleAnswer(
+                        SourceTitleState.NotAskable,
+                        Reason: $"the page put \"{name}\" on id {eintrag.Id}, which runs {von}-{bis}, not {angelegtJahr}");
+                }
+            }
+
             // F-M516: bestätigt angelegt ODER schon dagewesen — die Nummer ist in beiden Fällen die
             // Antwort, nur der Zustand unterscheidet sich.
             return zustand == TvstShowStatus.Created
