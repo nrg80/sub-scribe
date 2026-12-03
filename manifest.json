@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.10",
-        "changelog": "v12.4.1.10: the third temporary failure no longer takes a source out for the rest of the run — it\n       pauses it for JobSpacingMinutes (15, 5..120) and asks again afterwards; a failure after the\n       pause starts the strikes over at one. A rejected key and a spent day quota still leave the run\n       (F-M890). The title lock is a five day pause instead of seven (F-M771).",
+        "version": "12.4.2.0",
+        "changelog": "v12.4.2.0: a measured verdict no longer dies with the run. Broken-subtitle reports live in their own\n       database (sub-scribe-reports.sqlite) with a 65 day retention for every state, are written before\n       anything is sent, and are pulled in at the start of the next run — a stop marker or a spent\n       quota no longer takes them along. One finding per FILE, with the member name: a good sibling\n       file heals the episode for us, not for the source. Only the four gate verdicts are reported and\n       only to sources that carry a report route. A \"no request made\" answer in the SDH path counts as\n       a skip now instead of a reject, and a duplicate blocks its candidate for the rest of the run,\n       not for good. Reset takes the report database along (new scope \"reports\", scope \"all\" includes\n       it) and the refresh task prunes it (F-M891).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.10-dev/Jellyfin.Plugin.SubdlSync_12.4.1.10.zip",
-        "checksum": "9444de2ced7577de5bda64311d50c25e",
-        "timestamp": "2026-12-03T05:23:27Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.0-dev/Jellyfin.Plugin.SubdlSync_12.4.2.0.zip",
+        "checksum": "24a470e5162d92390d403a3fc98f72f5",
+        "timestamp": "2026-12-03T06:46:09Z"
       }
     ]
   }
