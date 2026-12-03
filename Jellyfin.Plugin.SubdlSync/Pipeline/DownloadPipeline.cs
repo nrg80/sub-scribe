@@ -496,6 +496,67 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// F-M890 (Operator-Anweisung 03.12.2026: „Evtl statt 3 strikes eine Zwangspause von jobspacing
+    /// minutes einführen dann darf die jeweilige engine wieder starten?"): die Zwangspause JE QUELLE.
+    /// Der dritte vorübergehende Fehlschlag nimmt eine Quelle nicht mehr für den Rest des Laufs aus dem
+    /// Verkehr, sondern pausiert sie für <c>JobSpacingMinutes</c>. Danach wird sie wieder gefragt:
+    /// klappt es, läuft sie weiter; klappt es nicht, zählt sie erneut Strike 1, 2, 3 und pausiert wieder.
+    /// Ein abgelehnter Schlüssel (AuthFailed) und das erschöpfte Tageskontingent bleiben davon
+    /// unberührt — dort heilt Warten nichts.
+    /// </summary>
+    private readonly Dictionary<string, DateTime> _pauseBis = new(StringComparer.Ordinal);
+
+    /// <summary>F-M890: die Dauer einer Zwangspause in Minuten — JobSpacing, wie im Rest des Plugins.</summary>
+    private int ZwangspauseMinuten => Math.Clamp(_config.JobSpacingMinutes, 5, 120);
+
+    /// <summary>
+    /// F-M890: stellt eine Quelle für ihre Zwangspause zur Seite und setzt ihre Striche auf null.
+    /// Sie bleibt im Lauf — nach der Pause wird sie erneut gefragt.
+    /// </summary>
+    /// <param name="key">The source key that failed three times.</param>
+    private void MerkeZwangspause(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return;
+        }
+
+        int minuten = ZwangspauseMinuten;
+        _pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);
+        _fehlschlaege[key] = 0;
+        _logger.LogWarning(
+            "[Sub Scribe-D] {Source} paused for {Minutes} min after {Strikes} failures (F-M890) — it is asked again once the pause is over.",
+            _sources.Capabilities(key)?.DisplayName ?? key,
+            minuten,
+            FehlschlaegeBisAusfall);
+    }
+
+    /// <summary>
+    /// F-M890: fragt, ob eine Quelle gerade in ihrer Zwangspause steht. Ist die Pause vorbei, wird sie
+    /// gelöscht und das einmal gemeldet — die Quelle steigt damit wieder in den laufenden Lauf ein.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>True while the pause is still running.</returns>
+    private bool IstInZwangspause(string key)
+    {
+        if (!_pauseBis.TryGetValue(key, out DateTime bis))
+        {
+            return false;
+        }
+
+        if (DateTime.UtcNow < bis)
+        {
+            return true;
+        }
+
+        _pauseBis.Remove(key);
+        _logger.LogInformation(
+            "[Sub Scribe-D] {Source} pause is over (F-M890) — asked again from here.",
+            _sources.Capabilities(key)?.DisplayName ?? key);
+        return false;
+    }
+
     // Per-item filename-title fallback (soft mode last rung)
 
     /// <summary>
@@ -2136,6 +2197,16 @@ public sealed class DownloadPipeline : IDisposable
             if (_quellenTot.Contains(key))
             {
                 uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht "nichts gefunden"
+                continue;
+            }
+
+            // F-M890: eine Quelle in ihrer Zwangspause wird nicht gefragt. Anders als bei F-M592
+            // scheidet sie damit nicht aus dem Lauf aus — sobald die Pause vorbei ist, steht sie hier
+            // wieder zur Frage. Was in der Zwischenzeit ohne sie bearbeitet wurde, bleibt offen und
+            // kommt im nächsten Lauf wieder dran.
+            if (IstInZwangspause(key))
+            {
+                uebersprungeneQuellen++;   // F-M890: nicht gefragt ist nicht "nichts gefunden"
                 continue;
             }
 
@@ -5546,7 +5617,10 @@ public sealed class DownloadPipeline : IDisposable
 
             if (striche >= FehlschlaegeBisAusfall)
             {
-                MerkeQuelleTot(name);
+                // F-M890 (Operator-Anweisung 03.12.2026): der dritte Strich nimmt die Quelle nicht aus
+                // dem Lauf, sondern stellt sie für JobSpacingMinutes zur Seite. Danach wird sie wieder
+                // gefragt — klappt es nicht, beginnt die Leiter von vorn (Strike 1, 2, 3, Pause).
+                MerkeZwangspause(name);
             }
 
             return null;

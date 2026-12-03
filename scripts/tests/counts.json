@@ -1698,6 +1698,12 @@
       "checks": 4,
       "requirement": "F-M889",
       "title": "Eine Ankunft stellt kein Wiederanlauf-Feuer und wartet JobSpacing."
+    },
+    "T524": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M890",
+      "title": "Der dritte Strich stellt eine Quelle für JobSpacing zur Seite statt sie aus dem Lauf zu nehmen."
     }
   }
 }

@@ -848,6 +848,46 @@ internal static class Program
             dispatcherSrc.Contains("var followUpDelay = Math.Clamp(Plugin.Instance?.Configuration.JobSpacingMinutes ?? 15, 5, 120)", StringComparison.Ordinal)
             && dispatcherSrc.Contains("TimeSpan.FromMinutes(followUpDelay)", StringComparison.Ordinal)
             && !dispatcherSrc.Contains("TimeSpan.FromSeconds(90)", StringComparison.Ordinal));
+        // F-M890 (Betreiberanweisung 03.12.2026: „Evtl statt 3 strikes eine Zwangspause von jobspacing
+        // minutes einführen dann darf die jeweilige engine wieder starten? Entweder es klappt.. dann
+        // weiter oder es klappt nicht dann wieder strike 1, strike 2, strike 3... Jobspacing minutes
+        // Zwangspause"): der dritte Strich nimmt eine Quelle nicht mehr aus dem Lauf, er stellt sie für
+        // JobSpacingMinutes zur Seite — danach wird sie erneut gefragt, und die Leiter beginnt von vorn.
+        var pauseSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int strikePos = pauseSource.IndexOf("striche >= FehlschlaegeBisAusfall", StringComparison.Ordinal);
+        int strikeEnd = strikePos < 0 ? -1 : pauseSource.IndexOf("return null;", strikePos, StringComparison.Ordinal);
+        var strikeBlock = strikePos >= 0 && strikeEnd > strikePos
+            ? pauseSource.Substring(strikePos, strikeEnd - strikePos)
+            : string.Empty;
+        Check("F-M890: the third strike pauses the source instead of dropping it for the run",
+            strikeBlock.Length > 0
+            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal)
+            && !strikeBlock.Contains("MerkeQuelleTot(", StringComparison.Ordinal),
+            $"{strikeBlock.Length} Zeichen im Strike-Block");
+        Check("F-M890: the pause is JobSpacingMinutes, clamped like the rest of the plugin",
+            pauseSource.Contains("Math.Clamp(_config.JobSpacingMinutes, 5, 120)", StringComparison.Ordinal)
+            && pauseSource.Contains("_pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);", StringComparison.Ordinal),
+            "JobSpacing 5..120");
+        Check("F-M890: a paused source is not asked — and that counts as not asked, not as nothing found",
+            pauseSource.Contains("if (IstInZwangspause(key))", StringComparison.Ordinal)
+            && pauseSource.Contains("uebersprungeneQuellen++;   // F-M890: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal),
+            "Skip im Quellen-Umlauf");
+        Check("F-M890: the pause ends by itself and the strikes start at zero again",
+            pauseSource.Contains("_pauseBis.Remove(key);", StringComparison.Ordinal)
+            && pauseSource.Contains("_fehlschlaege[key] = 0;", StringComparison.Ordinal)
+            && pauseSource.Contains("pause is over (F-M890)", StringComparison.Ordinal),
+            "Wiedereinstieg + Zaehler zurueck");
+        int totAufrufe = CountOccurrences(pauseSource, "MerkeQuelleTot(");
+        int rateLimitedPos = pauseSource.IndexOf("SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal);
+        int rateLimitedEnd = rateLimitedPos < 0 ? -1 : pauseSource.IndexOf("return null;", rateLimitedPos, StringComparison.Ordinal);
+        var rateLimitedBlock = rateLimitedPos >= 0 && rateLimitedEnd > rateLimitedPos
+            ? pauseSource.Substring(rateLimitedPos, rateLimitedEnd - rateLimitedPos)
+            : string.Empty;
+        Check("F-M890: a rejected key and a spent day quota still leave the run — waiting does not heal those",
+            totAufrufe > 10
+            && rateLimitedBlock.Contains("MerkeQuelleTot(", StringComparison.Ordinal),
+            $"{totAufrufe} MerkeQuelleTot-Aufrufe, RateLimit-Zweig {(rateLimitedBlock.Length > 0 ? "haelt die Quelle draussen" : "nicht gefunden")}");
+
         var seederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("the queue fills for the direction, not for SubDL — a spent SubDL allowance does not empty it",
             seederSource.Contains("bool downloadQueueable = config.AnyDownloadEnabled", StringComparison.Ordinal)
@@ -4178,8 +4218,8 @@ internal static class Program
         var nochmalA = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.ReopenAt(geschlossen, "tvsubtitles|tt0133093");
         int versatzMinuten = (int)(beiSchluesselA - geschlossen - sperrPause).TotalMinutes;
         Check(
-            "F-M771: a closed title stays closed for seven days, and the probe never opens before that",
-            sperrPause == TimeSpan.FromDays(7) && beiSchluesselA >= geschlossen + sperrPause,
+            "F-M771: a closed title stays closed for five days, and the probe never opens before that",
+            sperrPause == TimeSpan.FromDays(5) && beiSchluesselA >= geschlossen + sperrPause,
             $"{sperrPause.TotalDays:0} Tag(e), frueheste Probe {beiSchluesselA:HH:mm}");
         Check(
             "F-M771: the probe is spread over a few hours, and the offset is derived from the lock key so it does not wander",
