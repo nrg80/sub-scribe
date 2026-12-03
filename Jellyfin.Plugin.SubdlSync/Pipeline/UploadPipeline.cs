@@ -6890,7 +6890,11 @@ public sealed class UploadPipeline : IPackFiller
             // handle is moved over here instead of waiting for the next resolution to guess.
             int remappedHandles = 0;
             int pagesWalked = 0;
-            DateTime watermark = cfg.PostprocessWatermarkUtc?.ToUniversalTime() ?? DateTime.MinValue;
+            // F-M894: auch der Wasserstand selbst wird ueber den Waechter gelesen — er kommt aus der
+            // Zustandsdatei und ist damit genauso unbekanntes Gelaende wie die Quelle.
+            DateTime watermark = cfg.PostprocessWatermarkUtc is { } wasserstandWert
+                ? Sources.UtcGuard.ToUtc(wasserstandWert)
+                : DateTime.MinValue;
             DateTime newestSeen = DateTime.MinValue;
             // F-M437 (operator decision 04.11.2026): walk down only until the entries are older than the
             // last pass reached. The list is newest first, so this is where the work of the last days
@@ -6946,7 +6950,9 @@ public sealed class UploadPipeline : IPackFiller
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning("[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles: {Msg}", ex.Message);
+                    // F-M894: die Art der Ausnahme gehoert in die Zeile — 01.-03.12.2026 stand dort nur
+                    // der Satz einer Umrechnung, ohne dass man sah, wer ihn geworfen hat.
+                    logger.LogWarning("[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art}): {Msg}", ex.GetType().Name, ex.Message);
                 }
             }
 
