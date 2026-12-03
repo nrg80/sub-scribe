@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.3",
-        "changelog": "v12.4.2.3: a namesake that does not carry our year is not played. The page's show list names no year at\n       all, so a medium called \"Trinity\" (2026) found the namesake from 2009, and the upload form hung the\n       title on \"Trinity Blood\" instead, widening that object to 2005-2026. The show search does name the\n       period, so the year is read there and a mismatch is refused with its reason; a title the page\n       created is looked up rather than believed (F-M892).",
+        "version": "12.4.2.7",
+        "changelog": "v12.4.2.7: the note leads and it carries the version. A pack note now records the member signature of the\n       season it was sent for; when that season changed (episodes swapped, a new one arrived) the note of\n       THAT source is reset and the season is open again. The pruner of pack rows is gone: it used to\n       decide \"this pack does not exist\" from a missing container id, and took real verdicts and proofs\n       with it — measured on 01.-03.12.2026 that reopened seasons that were already up and sent their\n       packs again (F-M895).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.3/Jellyfin.Plugin.SubdlSync_12.4.2.3.zip",
-        "checksum": "aedb411fa39d883d9aa82f51532df670",
-        "timestamp": "2026-12-03T09:34:32Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.7-dev/Jellyfin.Plugin.SubdlSync_12.4.2.7.zip",
+        "checksum": "42e2858fc632038b7c486941bf296476",
+        "timestamp": "2026-12-03T16:40:25Z"
       }
     ]
   }

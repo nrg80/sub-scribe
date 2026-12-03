@@ -463,9 +463,38 @@ public sealed class SeasonPackCoordinator
         // wird nicht entpackt; hat ihn nur eine, sammelt der Slot für die andere.
         // F-M650: die Liste der Quellen OHNE Behälter wird einmal gebaut — das HasPack-Tor und das
         // Ablehnungs-Tor darunter arbeiten auf derselben Liste.
+        //
+        // F-M895 (Betreiber-Entscheidung 03.12.2026): das Tor fragt ab jetzt nach der FASSUNG. Der
+        // Zettel fuehrt — liegt fuer eine Quelle ein Urteil vor, das fuer eine andere Fassung der
+        // Staffel geschrieben wurde (Folgen getauscht, neue Folge da), gilt es fuer diesen Lauf nicht,
+        // und der Zettel DIESER Quelle wird zurueckgesetzt. Geloescht wird nichts: das Urteil faellt,
+        // die Mitglieder-Zeile bleibt.
+        string? fassungJetzt = SeasonSignature?.Invoke(imdbId, season);
         var ohnePack = _registry != null
-            ? quellen.Where(s => !_registry.HasPack(imdbId, season, lang, hi, s)).ToList()
+            ? quellen.Where(s => !_registry.HasPack(imdbId, season, lang, hi, s, fassungJetzt)).ToList()
             : quellen.ToList();
+
+        if (_registry != null)
+        {
+            foreach (string quelle in ohnePack)
+            {
+                // Ein Urteil, das steht, aber eine andere Fassung beschreibt: zuruecksetzen. `GetPack`
+                // liefert die Zeile auch dann, wenn nur noch die Mitglieder stehen.
+                if (_registry.GetPack(imdbId, season, lang, hi, quelle) is not { } alteZeile
+                    || !string.IsNullOrWhiteSpace(alteZeile.RefusalReason))
+                {
+                    continue;
+                }
+
+                if (_registry.ResetPackMark(imdbId, season, lang, hi, quelle))
+                {
+                    LogUtil.Normal(
+                        _logger,
+                        "[Sub Scribe] season pack version changed — the note for {Source} is reset, the season is open again: {Imdb} S{Season} [{Lang}] (F-M895).",
+                        quelle, imdbId, season, SeasonPack.LangTag(lang, hi));
+                }
+            }
+        }
 
         // F-M741 (Befund 24.11.2026): eine Quelle, die diese Sprache NICHT fuehrt, ist keine FEHLENDE
         // Quelle. Bisher stand die Sprachauskunft nur im Sende-Schritt (F-M538): der Sammler entpackte
@@ -524,7 +553,7 @@ public sealed class SeasonPackCoordinator
         // F-M611/F-M650: die Signatur der Staffel — Luftzahl plus Groesse und Speicherdatum jeder
         // Folgedatei. Sie wird EINMAL geholt und traegt hier zwei Tore: die stehende Ablehnung einer
         // Quelle (F-M650) und das gespeicherte Inhaltsurteil (F-M611).
-        string? fillSignatur = SeasonSignature?.Invoke(imdbId, season);
+        string? fillSignatur = fassungJetzt ?? SeasonSignature?.Invoke(imdbId, season);
 
         // F-M650: eine ABGELEHNTE Quelle ist geschlossen, solange die Signatur dieselbe ist. Die
         // Ablehnung (F-M644) traegt ihren Grund, ihr Datum und — neu — die Signatur, auf der sie
@@ -910,7 +939,10 @@ public sealed class SeasonPackCoordinator
 
         // F-M647: „liegt bei DIESER Quelle schon" — der zweite Grund, aus dem ein Paar ohne Behälter
         // bleibt, und der einzige, der die Extraktion nicht schon in FillAsync verhindert hat.
-        if (_registry != null && _registry.HasPack(plan.ImdbId, plan.Season, plan.Lang, plan.Hi, source))
+        // F-M895: dasselbe Tor wie in FillAsync — die Fassung muss passen, sonst ist die Staffel offen.
+        if (_registry != null && _registry.HasPack(
+                plan.ImdbId, plan.Season, plan.Lang, plan.Hi, source,
+                SeasonSignature?.Invoke(plan.ImdbId, plan.Season)))
         {
             return new PackSend(source, PackSendOutcome.Skipped, "already up as a pack");
         }
@@ -1225,7 +1257,10 @@ public sealed class SeasonPackCoordinator
                 imZip,
                 absorbedIds: null,
                 fingerprint: null,
-                source: source));
+                source: source,
+                // F-M895: die Fassung der Staffel gehoert an den Zettel — sie ist der Vergleichswert
+                // des Tores beim naechsten Lauf.
+                seasonSignature: SeasonSignature?.Invoke(key.ImdbId, key.Season)));
 
             _registry?.MarkAndFlush(() => _registry.SetPackTmdbId(
                 key.ImdbId, key.Season, key.Lang, key.Hi, source, first.TmdbId));
@@ -1305,7 +1340,9 @@ public sealed class SeasonPackCoordinator
             // gespeichert, ohne dass irgendwo etwas rot wird.
             source,
             absorbedIds: null,
-            plan.Fingerprint));
+            plan.Fingerprint,
+            // F-M895: die Fassung der Staffel — „ist das noch derselbe Behaelter?".
+            seasonSignature: SeasonSignature?.Invoke(key.ImdbId, key.Season)));
 
         // F-M681: die TMDb-Kennung des Titels gehoert an die Pack-Zeile — sie fehlte an JEDEM Pack,
         // weil `RecordPack` sie nie entgegennahm. Der Nachzug ist ein eigener Schreibvorgang.

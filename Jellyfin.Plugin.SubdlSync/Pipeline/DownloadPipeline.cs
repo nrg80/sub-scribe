@@ -2760,14 +2760,27 @@ public sealed class DownloadPipeline : IDisposable
             // Skip candidates already QA-rejected in earlier runs —
             // the next run walks ONLY fresh candidates (user decision 11.09.2026:
             // "remember the 3 unsuitable ones and try 3 different ones next run").
-            var qaKnownRejected = _qaFails.GetSkippedCandidates(item.Id.ToString(), lang);
+            // F-M893: nach Quelle getrennt — eine Kennung ohne ihre Quelle ist keine Aussage.
+            var qaKnownRejected = _qaFails.GetSkippedBySource(item.Id.ToString(), lang);
             if (qaKnownRejected.Count > 0)
             {
                 // Match by stable per-upload id (exact upload, not release family);
                 // candidates without a parsable id stay eligible.
                 int beforeMemoryFilter = ranked.Count;
-                ranked = ranked.Where(x => string.IsNullOrEmpty(x.Cand.SubdlId)
-                                           || !qaKnownRejected.Contains(x.Cand.SubdlId, StringComparer.Ordinal)).ToList();
+                // F-M893: verglichen wird (Quelle, Kennung). Nur die Nummer zu prüfen ließ eine als
+                // „subdl" verbuchte tvst- oder subsource-Nummer einen echten SubDL-Kandidaten mit
+                // derselben Zahl blocken — die Nummernkreise der Quellen überschneiden sich.
+                ranked = ranked.Where(x =>
+                {
+                    if (string.IsNullOrEmpty(x.Cand.SubdlId))
+                    {
+                        return true;
+                    }
+
+                    return !qaKnownRejected.TryGetValue(
+                               Api.Endpoints.Provenance.Name(x.Cand.Provider), out HashSet<string>? verbraucht)
+                           || !verbraucht.Contains(x.Cand.SubdlId);
+                }).ToList();
 
                 // F-M255: the memory filter dropped candidates without a word. Name what it took
                 // out, so a shrinking candidate list is never read as a thin search result.
@@ -2776,7 +2789,8 @@ public sealed class DownloadPipeline : IDisposable
                     LogUtil.PerItem(_config.LogMode, _logger,
                         "[Sub Scribe-D] {File} [{Lang}] — {N} candidate(s) skipped before the walk: QA-rejected in an earlier run ({Ids})",
                         Path.GetFileName(mediaPath), lang, beforeMemoryFilter - ranked.Count,
-                        string.Join(",", qaKnownRejected));
+                        string.Join(",", qaKnownRejected.SelectMany(
+                            kv => kv.Value.Select(id => kv.Key + ":" + id))));
 
                     // F-M450: the safety net. These candidates were refused in an earlier run and are
                     // refused here without another fetch. Since 349 a defect is filed in the run that
@@ -2789,8 +2803,9 @@ public sealed class DownloadPipeline : IDisposable
                             if (!Sources.SourceSwitches.ReportsBroken(row.Source, _config)
                                 || row.ReportedAt != null
                                 || string.IsNullOrWhiteSpace(row.NId)
-                                || !string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                || !qaKnownRejected.Contains(row.SourceId, StringComparer.Ordinal))
+                                || string.Equals(row.Kind, "qa", StringComparison.Ordinal)
+                                || !qaKnownRejected.TryGetValue(row.Source ?? string.Empty, out HashSet<string>? verbrauchtIds)
+                                || !verbrauchtIds.Contains(row.SourceId))
                             {
                                 continue;
                             }
@@ -2810,6 +2825,9 @@ public sealed class DownloadPipeline : IDisposable
             var qaRejectedReleases = new List<string>();
             // F-M450: what a report would say about each of them — kept as the gate saw it.
             var qaRejectedFacts = new Dictionary<string, ReportFacts>();
+            // F-M893: zu jeder Kennung die Quelle, aus der sie kam. Der Lauf fragt mehrere Quellen;
+            // die Liste oben trägt nur Nummern, und die verraten die Quelle nicht.
+            var qaRejectedSources = new Dictionary<string, string>(StringComparer.Ordinal);
             int savedCount = 0;
             // F-M317 (operator order 08.10.2026): corrected and unprocessed files take their
             // numbers from OPPOSITE ENDS of the range, so they need counters of their own. One
@@ -3094,6 +3112,7 @@ public sealed class DownloadPipeline : IDisposable
                                             // evidence, so the release is remembered instead of refetched.
                                             _qaFails.RecordSkippedCandidates(
                                                 item.Id.ToString(), lang, new[] { RemoteIdOf(hi) },
+                                                source: Api.Endpoints.Provenance.Name(hi.Provider),
                                                 reason: "original kept — alignment refused", kind: "original");
                                         }
 
@@ -3301,6 +3320,7 @@ public sealed class DownloadPipeline : IDisposable
 
                                     _qaFails.RecordSkippedCandidates(
                                         item.Id.ToString(), lang, new[] { hi.SubdlId },
+                                        Api.Endpoints.Provenance.Name(hi.Provider),
                                         RejectReason.CandidateRejected,
                                         new Dictionary<string, ReportFacts>
                                         {
@@ -3819,6 +3839,10 @@ public sealed class DownloadPipeline : IDisposable
                     // Burned fetch (QA gate): the request was spent and nothing is kept.
                     summary.RejectedCandidates++; // F-M286 / F-M387
                     qaRejectedReleases.Add(cand.SubdlId); // burned fetch → memorized
+                    // F-M893: die Quelle gehört zur Kennung — sonst wird eine tvst- oder subsource-
+                    // Nummer später als SubDL verbucht und über den falschen Meldeweg geschickt.
+                    qaRejectedSources[RemoteIdOf(cand)] = Api.Endpoints.Provenance.Name(cand.Provider);
+                    qaRejectedSources[cand.SubdlId] = Api.Endpoints.Provenance.Name(cand.Provider);
 
                     // F-M450: keep the gate's own wording as the naked finding. The report is queued
                     // right here, at the end of the run that measured it — a verdict on delivered bytes
@@ -3848,6 +3872,7 @@ public sealed class DownloadPipeline : IDisposable
                         {
                             _qaFails.RecordSkippedCandidates(
                                 item.Id.ToString(), lang, new[] { kennung },
+                                Api.Endpoints.Provenance.Name(cand.Provider),
                                 RejectReason.CandidateRejected,
                                 new Dictionary<string, ReportFacts>
                                 {
@@ -4116,6 +4141,7 @@ public sealed class DownloadPipeline : IDisposable
                         // every run and pay a quota unit for a verdict it already has.
                         _qaFails.RecordSkippedCandidates(
                             item.Id.ToString(), lang, new[] { cand.SubdlId },
+                            source: Api.Endpoints.Provenance.Name(cand.Provider),
                             reason: "original kept — alignment refused", kind: "original");
                     }
 
@@ -4451,8 +4477,9 @@ public sealed class DownloadPipeline : IDisposable
                 if (qaRejectedReleases.Count > 0)
                 {
                     _qaFails.RecordSkippedCandidates(
-                        item.Id.ToString(), lang, qaRejectedReleases, RejectReason.CandidateRejected,
-                        qaRejectedFacts, "qa");
+                        item.Id.ToString(), lang, qaRejectedReleases, string.Empty,
+                        RejectReason.CandidateRejected,
+                        qaRejectedFacts, "qa", qaRejectedSources);
 
                     // F-M450: a gate verdict is a MEASUREMENT of the file, not a guess — the same
                     // bytes will read the same way next run. So the report goes out now, in this
@@ -4466,7 +4493,8 @@ public sealed class DownloadPipeline : IDisposable
                             if (Sources.SourceSwitches.ReportsBroken(row.Source, _config)
                                 && row.ReportedAt == null
                                 && string.Equals(row.Kind, "qa", StringComparison.Ordinal)
-                                && qaRejectedReleases.Contains(row.SourceId, StringComparer.Ordinal))
+                                && qaRejectedSources.TryGetValue(row.SourceId, out string? quelle)
+                                && string.Equals(quelle, row.Source, StringComparison.Ordinal))
                             {
                                 QueueReport(row);
                             }
@@ -6539,6 +6567,7 @@ public sealed class DownloadPipeline : IDisposable
             itemId,
             lang,
             new[] { kennung },
+            Api.Endpoints.Provenance.Name(cand.Provider),
             RejectReason.CandidateRejected,
             new Dictionary<string, ReportFacts>
             {
@@ -6840,6 +6869,17 @@ public sealed class DownloadPipeline : IDisposable
     private void QueueReport(BadAppleEntity row)
     {
         if (string.IsNullOrWhiteSpace(row.NId))
+        {
+            return;
+        }
+
+        // F-M893: dieselbe Bedingung wie im Kandidaten-Pfad (QueueReportForMember). Ohne Meldeweg
+        // entsteht kein Auftrag: subsource, os und moviesubtitles haben CanReport = false, und ein
+        // Auftrag für sie wäre ein Versand an eine Quelle, die die Kennung nicht kennt. Vorher fehlte
+        // die Prüfung — subsource-Nummern wurden still als „subdl" eingereiht.
+        if (string.IsNullOrWhiteSpace(row.Source)
+            || !Sources.SourceSwitches.ReportsBroken(row.Source, _config)
+            || _sources.ByKey(row.Source)?.Capabilities.CanReport != true)
         {
             return;
         }

@@ -3071,8 +3071,55 @@ internal static class Program
               && lookup892.Contains("which runs", StringComparison.Ordinal),
             "F-M892: auch ein angelegter Titel wird nachgesehen — landet er auf einem fremden Objekt, kein Versand");
 
+        // -----------------------------------------------------------------------------------------
+        // ── F-M894 (Befund 03.12.2026): die veroeffentlichte Liste des Kontos war an keinem Tag
+        // lesbar — „could not read myPublishedSubtitles: The UTC time represented when the offset is
+        // applied must be between year 0 and 10,000. (Parameter 'offset')" am 01., 02. und 03.12.
+        // Eine Umrechnung ist Datenlesen, kein Rechnen: sie darf den Lauf nicht toeten.
+        var naheAnfang = UtcGuard.ToUtc(DateTime.SpecifyKind(DateTime.MinValue.AddMinutes(30), DateTimeKind.Local));
+        Check(naheAnfang.Kind == DateTimeKind.Utc && naheAnfang.Year == 1,
+            "F-M894: eine Zeit nahe dem Anfang des Bereichs wird gelesen statt geworfen",
+            naheAnfang.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
+        var naheEnde = UtcGuard.ToUtc(DateTime.SpecifyKind(DateTime.MaxValue.AddMinutes(-30), DateTimeKind.Local));
+        Check(naheEnde.Kind == DateTimeKind.Utc && naheEnde.Year == 9999,
+            "F-M894: eine Zeit nahe dem Ende des Bereichs wird gelesen statt geworfen",
+            naheEnde.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
+        var gewoehnlich = UtcGuard.ToUtc(new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc));
+        Check(gewoehnlich == new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc) && gewoehnlich.Kind == DateTimeKind.Utc,
+            "F-M894: ein gewoehnlicher Wert bleibt unveraendert — der Waechter verschiebt nichts",
+            gewoehnlich.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
+        var alsVersatz = UtcGuard.ToOffset(new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc));
+        Check(alsVersatz.Offset == TimeSpan.Zero && alsVersatz.UtcDateTime == new DateTime(2026, 12, 3, 12, 0, 9, DateTimeKind.Utc),
+            "F-M894: der Versatz ist null — die Quelle liest eine Zeit als Zeitpunkt, nicht als Ortszeit",
+            alsVersatz.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+
+        string wartung894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlMaintenance.cs"));
+        Check(!wartung894.Contains("CreatedAt.ToUniversalTime()", StringComparison.Ordinal)
+              && wartung894.Contains("UtcGuard.ToUtc(e.CreatedAt)", StringComparison.Ordinal),
+            "F-M894: die Wartung liest die Zeit der Quelle ueber den Waechter — kein nacktes ToUniversalTime mehr");
+
+        string ablauf894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(ablauf894.Contains("Sources.UtcGuard.ToUtc(wasserstandWert)", StringComparison.Ordinal)
+              && ablauf894.Contains("logger.LogWarning(ex, \"[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art})", StringComparison.Ordinal),
+            "F-M894: Wasserstand und Warnzeile tragen Waechter, Ausnahmeart und Stapel — die naechste Stoerung nennt sich selbst");
+
+        // Der Vergleich selbst war die Wurfstelle: DateTimeOffset > DateTime rechnet die Ortszeit
+        // still dazu und laeuft bei DateTime.MinValue aus dem Bereich.
+        string vergleich894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
+        Check(vergleich894.Contains("publishedEntry.CreatedAtUtc.UtcDateTime > newestSeen", StringComparison.Ordinal)
+              && !vergleich894.Contains("publishedEntry.CreatedAtUtc > newestSeen", StringComparison.Ordinal),
+            "F-M894: der Wasserstand wird als Zeitpunkt verglichen, nicht als Ortszeit umgerechnet");
+
+        string status894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
+        Check(!status894.Contains("SpecifyKind(r.ToUniversalTime()", StringComparison.Ordinal)
+              && status894.Contains("UtcGuard.ToOffset(r)", StringComparison.Ordinal),
+            "F-M894: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
+
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M892)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M895)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

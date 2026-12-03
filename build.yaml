@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.3"
+version: "12.4.2.7"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,27 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.7: the note leads and it carries the version. A pack note now records the member signature of the
+       season it was sent for; when that season changed (episodes swapped, a new one arrived) the note of
+       THAT source is reset and the season is open again. The pruner of pack rows is gone: it used to
+       decide "this pack does not exist" from a missing container id, and took real verdicts and proofs
+       with it — measured on 01.-03.12.2026 that reopened seasons that were already up and sent their
+       packs again (F-M895).
+  v12.4.2.6: the walk over the published list compares timestamps instead of converting them. `CreatedAtUtc > newestSeen` compares a DateTimeOffset with a DateTime, and the silent conversion of `newestSeen` (= DateTime.MinValue, Kind Unspecified) added the local offset and ran out of range — the very exception that made the published list unreadable on 01.-03.12.2026. Both sides are now compared as UTC instants (F-M894).
+  v12.4.2.5: a read timestamp never kills the postprocessing walk. On 01.-03.12.2026 the walk over the
+       account's published list died on every single day with "The UTC time represented when the offset is
+       applied must be between year 0 and 10,000", so the published list could be read on no day at all:
+       the fallback for pack ids and the move from upload id to published entry id never happened ("0
+       stored handle(s) moved"). A guard now reads every parsed timestamp without ever throwing, all
+       three places that convert the watermark use it, the quota deadline of the source goes through it
+       as well, and the warning names the exception type and carries its stack (F-M894).
+  v12.4.2.4: a burned candidate now carries the source it really came from. RecordSkippedCandidates
+       defaulted to "subdl", and no call site passed one, so tvsubtitles packs and subsource ids were
+       stored as SubDL rows and later queued for the SubDL report route — which does not know them.
+       The report job also skipped the capability check, so sources without a report route
+       (subsource, opensubtitles, moviesubtitles) produced jobs at all. Fixed: source is mandatory,
+       a mixed walk carries the source per identifier, QueueReport checks CanReport like the candidate
+       path, and the burned-candidate filter compares source and identifier together.
   v12.4.2.3: a namesake that does not carry our year is not played. The page's show list names no year at
        all, so a medium called "Trinity" (2026) found the namesake from 2009, and the upload form hung the
        title on "Trinity Blood" instead, widening that object to 2005-2026. The show search does name the

@@ -95,13 +95,17 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             if (query.Published)
             {
                 // F-M437: bis zum Wasserstand ablaufen, dann aufhören — die Liste ist die jüngste zuerst.
-                var watermark = query.NewerThan?.ToUniversalTime() ?? DateTimeOffset.MinValue;
+                // F-M894: auch der Vergleichswert wird ueber den Waechter gelesen (DateTimeOffset.ToOffset wirft ausserhalb des Bereichs).
+                var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,
+                        // F-M894: die Umrechnung darf den Lauf nicht toeten — ein Eintrag nahe der
+                        // Grenze des Bereichs liess ToUniversalTime werfen und damit die ganze
+                        // veroeffentlichte Liste unlesbar bleiben (gemessen 01.-03.12.2026).
                         shouldStop: e => watermark > DateTimeOffset.MinValue
                                          && e.CreatedAt != default
-                                         && e.CreatedAt.ToUniversalTime() < watermark.UtcDateTime,
+                                         && UtcGuard.ToUtc(e.CreatedAt) < watermark.UtcDateTime,
                         pageRead: n => pages = n)
                     .ConfigureAwait(false);
             }
@@ -135,7 +139,7 @@ public sealed class SubdlMaintenance : ISourceMaintenance
                     Name: e.Name,
                     CreatedAtUtc: e.CreatedAt == default
                         ? DateTimeOffset.MinValue
-                        : new DateTimeOffset(DateTime.SpecifyKind(e.CreatedAt.ToUniversalTime(), DateTimeKind.Utc)),
+                        : UtcGuard.ToOffset(e.CreatedAt),
                     State: StateOf(e, query.Published),
                     Reason: string.IsNullOrEmpty(e.RejectReason) ? null : e.RejectReason,
                     ContentHash: e.ContentHash,

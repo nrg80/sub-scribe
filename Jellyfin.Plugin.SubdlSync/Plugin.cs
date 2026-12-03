@@ -360,8 +360,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture);
             // F-M437: the postprocessing watermark is plugin state like the anchors — written through the
             // same partial writer so an empty in-memory configuration can never erase user settings.
-            mine["PostprocessWatermarkUtc"] = cfg.PostprocessWatermarkUtc?.ToUniversalTime()
-                .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture);
+            mine["PostprocessWatermarkUtc"] = cfg.PostprocessWatermarkUtc is { } wasserstandWert
+                ? Sources.UtcGuard.ToUtc(wasserstandWert)
+                    .ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture)
+                : null;
 
             PatchPluginStateFile(path, mine, ConfigurationElementOrder);
         }

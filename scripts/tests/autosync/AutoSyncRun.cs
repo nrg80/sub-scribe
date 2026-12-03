@@ -1203,7 +1203,8 @@ public static class AutoSyncRun
         f += summaryClean ? 0 : 1;
 
         // 5. THE SURVIVORS — what the removal must NOT have taken.
-        bool memoryKept = src.Contains("_qaFails.GetSkippedCandidates(", StringComparison.Ordinal);
+        // F-M893: die Verbrannt-Liste wird je Quelle gelesen — der Anker folgt dem neuen Namen.
+        bool memoryKept = src.Contains("_qaFails.GetSkippedBySource(", StringComparison.Ordinal);
         Check("the walk still consults the burned-release memory", memoryKept,
             memoryKept ? "GetSkippedCandidates still filters the walk" : "the memory filter was removed too");
         f += memoryKept ? 0 : 1;

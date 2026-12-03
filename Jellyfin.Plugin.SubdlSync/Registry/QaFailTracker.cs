@@ -80,6 +80,47 @@ public sealed class QaFailTracker
     }
 
     /// <summary>
+    /// F-M893: dieselben verbrauchten Kandidaten, aber nach QUELLE getrennt. Eine Nummer allein sagt
+    /// nicht, wem sie gehört: subsource, SubDL und OpenSubtitles zählen alle numerisch, tvsubtitles
+    /// liefert Schlüssel wie <c>seasonpack:512:9:en:22</c>. Ein Vergleich nur über die Nummer ließ eine
+    /// tvst-Zeile einen SubDL-Kandidaten mit derselben Zahl blocken.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="language">Language code.</param>
+    /// <returns>Quelle → verbrauchte Kennungen.</returns>
+    public Dictionary<string, HashSet<string>> GetSkippedBySource(string itemId, string language)
+    {
+        var ergebnis = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
+        if (subjekt == null)
+        {
+            return ergebnis;
+        }
+
+        // Dieselbe Auswahl wie GetSkippedCandidates: eine Zeile ohne Meldung und ohne Messung
+        // (kind = empty) blockt nichts — sonst fiele ein Kandidat wegen eines einmaligen Aussetzers.
+        foreach (var zeile in SourceStore.BadApplesOf(_db, subjekt, language)
+                     .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null))
+        {
+            string quelle = zeile.Source ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(quelle) || string.IsNullOrWhiteSpace(zeile.SourceId))
+            {
+                continue;
+            }
+
+            if (!ergebnis.TryGetValue(quelle, out HashSet<string>? ids))
+            {
+                ids = new HashSet<string>(StringComparer.Ordinal);
+                ergebnis[quelle] = ids;
+            }
+
+            ids.Add(zeile.SourceId);
+        }
+
+        return ergebnis;
+    }
+
+    /// <summary>
     /// F-M450: the stored rows of this file and language — what a report needs (report id, finding,
     /// kind, report timestamp). Read once per walk instead of once per candidate.
     /// </summary>
@@ -105,12 +146,22 @@ public sealed class QaFailTracker
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="language">Language code.</param>
     /// <param name="subdlIds">Release ids to remember.</param>
+    /// <param name="source">Die Quelle des Kandidaten — der Sitz, nicht „subdl".</param>
     /// <param name="reason">Why they were discarded.</param>
+    /// <param name="details">Was eine Meldung braucht (Melde-Id, Befund, Releasename).</param>
+    /// <param name="kind">qa oder empty.</param>
+    /// <param name="sources">
+    /// F-M893: Quelle JE KENNUNG. Ein Lauf kann Kandidaten mehrerer Quellen verbrennen; die Liste
+    /// <paramref name="entryIds"/> nennt dann nur Nummern, und eine Nummer allein sagt nicht, wem sie
+    /// gehört. Fehlt der Eintrag und ist <paramref name="source"/> leer, wird die Zeile NICHT
+    /// geschrieben — lieber keine Zeile als eine, die eine fremde Quelle behauptet.
+    /// </param>
     public void RecordSkippedCandidates(string itemId, string language, IEnumerable<string> entryIds,
+                                        string source,
                                         string reason = RejectReason.CandidateRejected,
                                         IReadOnlyDictionary<string, ReportFacts>? details = null,
                                         string kind = "qa",
-                                        string source = SourceStore.Subdl)
+                                        IReadOnlyDictionary<string, string>? sources = null)
     {
         // F-M672: ohne Datei gibt es kein Subjekt. Der Pfad läuft immer über ein Item, dessen Datei der
         // Store kennt; fehlt sie, wird nichts behauptet (und nichts verbrannt) — das wird geloggt.
@@ -129,6 +180,23 @@ public sealed class QaFailTracker
         // hat; hier zählt nur, dass eine Kennung da ist.
         foreach (var id in entryIds.Where(IsEntryId).Distinct())
         {
+            // F-M893: die Quelle gehört zur Kennung, nicht zum Lauf. Vorher trug jede Zeile den
+            // Standardwert „subdl" — ein tvst-Pack oder eine subsource-Nummer wurde damit als SubDL
+            // verbucht und später über den SubDL-Meldeweg geschickt, den es für sie nicht gibt.
+            string quelle = source;
+            if (sources != null && sources.TryGetValue(id, out string? bekannt))
+            {
+                quelle = bekannt ?? string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(quelle))
+            {
+                // Keine Quelle, keine Behauptung. Eine geratene Zeile blockt später fremde Kandidaten
+                // mit derselben Nummer — genau der Fehler, den F-M893 abschafft.
+                LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidate {Id}|{Lang}: no source, nothing recorded", id, language);
+                continue;
+            }
+
             // F-M450: keep what a report needs — the subtitle's report id and the bare finding.
             // The verdict itself is unchanged; the row simply remembers more than the skip memo.
             string nId = string.Empty;
@@ -146,8 +214,11 @@ public sealed class QaFailTracker
             // and the same broken package would be reported again and again.
             // F-M672: gelesen und geschrieben wird die Zeile in `badapple`, adressiert über
             // (Datei, Quelle, Kandidaten-Id).
+            // F-M893: die Quelle gehört in den Vergleich — sonst erbt eine tvst-Zeile den Meldevermerk
+            // einer SubDL-Zeile mit derselben Nummer.
             var previous = SourceStore.BadApplesOf(_db, subjekt, language)
-                .FirstOrDefault(x => string.Equals(x.SourceId, id, StringComparison.Ordinal));
+                .FirstOrDefault(x => string.Equals(x.Source, quelle, StringComparison.Ordinal)
+                                     && string.Equals(x.SourceId, id, StringComparison.Ordinal));
             DateTime? reportedAt = previous?.ReportedAt;
             if (string.IsNullOrEmpty(nId))
             {
@@ -165,8 +236,9 @@ public sealed class QaFailTracker
             }
 
             // F-M200: the verdict is burned here, keyed by file + source + candidate id.
+            // F-M893: „source" ist die Quelle DIESER Kennung (siehe oben), nicht der Lauf-Standard.
             SourceStore.RecordBadApple(
-                _db, subjekt, source, id, language, reason, finding, nId, release, kind, reportedAt);
+                _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt);
             recorded++;
         }
 

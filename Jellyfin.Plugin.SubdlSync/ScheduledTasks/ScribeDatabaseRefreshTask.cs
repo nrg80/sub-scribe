@@ -187,7 +187,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
             progress.Report(20);
 
-            int removedSearch = 0, removedQa = 0, removedOshash = 0, removedPacks = 0;
+            int removedSearch = 0, removedQa = 0, removedOshash = 0;
             int forgottenSidecars = 0, openFiles = 0, forgottenEmbeds = 0, backfilledForced = 0;
             int removedPrunedSubtitles = 0, removedPrunedMedia = 0, removedUnbackedVerdicts = 0;
             int removedGonePathSubtitles = 0, removedGonePathMedia = 0;
@@ -253,10 +253,10 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 var oshash = new Registry.OshashCache(db);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
-                // F-M396: pack rows nobody carries any more. A pack whose id is gone from every subtitle
-                // row (re-hashed media, pruned files, replaced pack) would otherwise keep claiming "this
-                // season is packed" and silently disable that season forever.
-                removedPacks = registry.PruneOrphanedPacks();
+                // F-M895 (Betreiber-Entscheidung 03.12.2026): der Aufraeumer der Pack-Zeilen ist weg.
+                // Er schloss aus einer fehlenden Behaelter-Kennung auf Nichtexistenz und nahm dabei
+                // Urteil und Beleg echter Packs mit; das Tor vergleicht jetzt die Fassung der Staffel
+                // und setzt den Zettel der Quelle zurueck, statt ihn zu loeschen. Hier bleibt nichts.
 
                 // F-M583: Urteile ohne Beleg (duplicate-self-echo / duplicate-content, ohne Marke und
                 // ohne bekannte Herkunft) werden verworfen — die Paare sind damit wieder offen und der
@@ -394,7 +394,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             // Summe. Sie fehlten hier, also meldete die Worker-Zeile "removed 532 dead state",
             // waehrend die Logzeile darunter 968 Urteile nannte — zwei Zahlen fuer einen Lauf, und
             // die sichtbare war die falsche.
-            int removedTotal = removedSearch + removedQa + removedOshash + removedPacks
+            int removedTotal = removedSearch + removedQa + removedOshash
                                + removedPrunedSubtitles + removedPrunedMedia
                                + removedGonePathSubtitles + removedGonePathMedia
                                + removedUnbackedVerdicts;
