@@ -797,6 +797,30 @@ internal static class Program
             && uploadTaskSource.IndexOf("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
                < uploadTaskSource.IndexOf("TriggerCycle(\"scheduled-upload\")", StringComparison.Ordinal));
 
+        // F-M886 (Betreiber-Korrektur 03.12.2026: „Nur den scheduled upload/download unterbinden bei
+        // anliegendem recovery fire in die Richtung. Nicht manual. Das ist ein Unterschied und war
+        // deutlich kommuniziert"): der Ruecktritt gehoert dem ZEITPLAN. Der Handlauf aus der
+        // Oberflaeche startet die Richtung direkt und fragt das Feuer nicht.
+        var handlaufQuelle = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeRunController.cs"));
+        var guiQuelle886 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        var verteilerQuelle886 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        Check("F-M886: der Handlauf startet die Richtung mit eigenem Grund und fragt das Feuer NICHT",
+            handlaufQuelle.Contains("string grund = \"manual-\" + dir;", StringComparison.Ordinal)
+            && handlaufQuelle.Contains("dispatcher.TriggerCycle(grund)", StringComparison.Ordinal)
+            && !handlaufQuelle.Contains("GetPendingFireUtc", StringComparison.Ordinal));
+        Check("F-M886: die Knoepfe starten den Handlauf statt der geplanten Aufgabe",
+            guiQuelle886.Contains("subdlRunDirection('download')", StringComparison.Ordinal)
+            && guiQuelle886.Contains("subdlRunDirection('upload')", StringComparison.Ordinal)
+            && guiQuelle886.Contains("Plugins/SubdlSync/Run', { direction: direction }", StringComparison.Ordinal)
+            && !guiQuelle886.Contains("subdlStartTask('Sub Scribe — Subtitle Download')", StringComparison.Ordinal)
+            && !guiQuelle886.Contains("subdlStartTask('Sub Scribe — Subtitle Upload')", StringComparison.Ordinal));
+        Check("F-M886: von Hand abgelehnt werden nur eine abgeschaltete Richtung und ein laufender Zyklus",
+            handlaufQuelle.Contains("direction-disabled", StringComparison.Ordinal)
+            && handlaufQuelle.Contains("cycle-busy", StringComparison.Ordinal)
+            && handlaufQuelle.Contains("[Authorize(Policy = \"RequiresElevation\")]", StringComparison.Ordinal)
+            && verteilerQuelle886.Contains("\"manual-download\" => CycleDirection.DownloadOnly", StringComparison.Ordinal)
+            && verteilerQuelle886.Contains("\"manual-upload\" => CycleDirection.UploadOnly", StringComparison.Ordinal));
+
         // F-M888 (Betreiberanweisung 02.12.2026: „Arrival downloads und uploads bei freiem lock bitte immer
         // anstoßen. Egal ob quota irgendwo besetzt oder nicht."): eine Ankunft startet, sobald kein Zyklus
         // läuft. Der Ankunftspfad fragt vorher WEDER ein Kontingent NOCH ein anstehendes Feuer — die
