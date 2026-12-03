@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.1.9",
-        "changelog": "v12.4.1.9: an arrival run arms no recovery fire at all — it just runs when the lock is free, and a\n       deferred arrival now waits JobSpacingMinutes instead of 90 seconds. A fire that is already scheduled\n       stays untouched; at an exhausted daily quota the next scheduled run is what arms it (F-M889).",
+        "version": "12.4.1.10",
+        "changelog": "v12.4.1.10: the third temporary failure no longer takes a source out for the rest of the run — it\n       pauses it for JobSpacingMinutes (15, 5..120) and asks again afterwards; a failure after the\n       pause starts the strikes over at one. A rejected key and a spent day quota still leave the run\n       (F-M890). The title lock is a five day pause instead of seven (F-M771).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.9-dev/Jellyfin.Plugin.SubdlSync_12.4.1.9.zip",
-        "checksum": "44fbc5a3533fbfe980416ba6df557ae0",
-        "timestamp": "2026-12-02T12:57:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.1.10-dev/Jellyfin.Plugin.SubdlSync_12.4.1.10.zip",
+        "checksum": "9444de2ced7577de5bda64311d50c25e",
+        "timestamp": "2026-12-03T05:23:27Z"
       }
     ]
   }
