@@ -6952,7 +6952,7 @@ public sealed class UploadPipeline : IPackFiller
                 {
                     // F-M894: die Art der Ausnahme gehoert in die Zeile — 01.-03.12.2026 stand dort nur
                     // der Satz einer Umrechnung, ohne dass man sah, wer ihn geworfen hat.
-                    logger.LogWarning("[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art}): {Msg}", ex.GetType().Name, ex.Message);
+                    logger.LogWarning(ex, "[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art}): {Msg}", ex.GetType().Name, ex.Message);
                 }
             }
 

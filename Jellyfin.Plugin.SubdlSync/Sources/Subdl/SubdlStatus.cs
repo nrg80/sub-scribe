@@ -86,7 +86,8 @@ public sealed class SubdlStatus : ISourceStatus
             Limit: (forDownload ? zahlen?.DownloadsLimit : zahlen?.SearchLimit) ?? 0,
             Remaining: (forDownload ? zahlen?.DownloadsRemaining : zahlen?.SearchRemaining) ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                ? new DateTimeOffset(DateTime.SpecifyKind(r.ToUniversalTime(), DateTimeKind.Utc))
+                // F-M894: die Frist kommt aus der Antwort der Quelle — eine Umrechnung darf den Lauf nicht toeten.
+                ? UtcGuard.ToOffset(r)
                 : null)
         {
             KeepsQuota = true,
@@ -196,7 +197,8 @@ public sealed class SubdlStatus : ISourceStatus
             DownloadLimit: zahlen?.DownloadsLimit ?? 0,
             DownloadRemaining: zahlen?.DownloadsRemaining ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                ? new DateTimeOffset(DateTime.SpecifyKind(r.ToUniversalTime(), DateTimeKind.Utc))
+                // F-M894: die Frist kommt aus der Antwort der Quelle — eine Umrechnung darf den Lauf nicht toeten.
+                ? UtcGuard.ToOffset(r)
                 : null,
             LatencyMs: uhr.ElapsedMilliseconds);
     }

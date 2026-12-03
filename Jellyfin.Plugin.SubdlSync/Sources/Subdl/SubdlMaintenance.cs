@@ -95,7 +95,8 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             if (query.Published)
             {
                 // F-M437: bis zum Wasserstand ablaufen, dann aufhören — die Liste ist die jüngste zuerst.
-                var watermark = query.NewerThan?.ToUniversalTime() ?? DateTimeOffset.MinValue;
+                // F-M894: auch der Vergleichswert wird ueber den Waechter gelesen (DateTimeOffset.ToOffset wirft ausserhalb des Bereichs).
+                var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,

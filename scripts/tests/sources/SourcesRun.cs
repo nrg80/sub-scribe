@@ -3103,8 +3103,13 @@ internal static class Program
 
         string ablauf894 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "UploadPipeline.cs"));
         Check(ablauf894.Contains("Sources.UtcGuard.ToUtc(wasserstandWert)", StringComparison.Ordinal)
-              && ablauf894.Contains("could not read myPublishedSubtitles ({Art})", StringComparison.Ordinal),
-            "F-M894: Wasserstand und Warnzeile tragen Waechter und Ausnahmeart — die naechste Stoerung nennt sich selbst");
+              && ablauf894.Contains("logger.LogWarning(ex, \"[Sub Scribe] Upload postprocessing could not read myPublishedSubtitles ({Art})", StringComparison.Ordinal),
+            "F-M894: Wasserstand und Warnzeile tragen Waechter, Ausnahmeart und Stapel — die naechste Stoerung nennt sich selbst");
+
+        string status894 = File.ReadAllText(Path.Combine(plugin, "Sources", "Subdl", "SubdlStatus.cs"));
+        Check(!status894.Contains("SpecifyKind(r.ToUniversalTime()", StringComparison.Ordinal)
+              && status894.Contains("UtcGuard.ToOffset(r)", StringComparison.Ordinal),
+            "F-M894: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
 
         Console.WriteLine();
         Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M894)");
