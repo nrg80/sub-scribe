@@ -1707,7 +1707,7 @@
     },
     "T520": {
       "suite": "endpoints",
-      "checks": 2,
+      "checks": 5,
       "requirement": "F-M886",
       "title": "Der Anker wartet auf das Feuer seiner Richtung."
     }

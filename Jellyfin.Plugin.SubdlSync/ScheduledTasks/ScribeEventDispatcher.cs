@@ -515,6 +515,10 @@ public sealed class ScribeEventDispatcher : IDisposable
         "scheduled-download" => CycleDirection.DownloadOnly,
         "arrival-upload" => CycleDirection.UploadOnly, // Arrival watcher hands over
         "arrival-download" => CycleDirection.DownloadOnly,
+        // F-M886: der Handlauf aus der Oberfläche („Run download now") hat einen eigenen Grund. Er
+        // läuft durch keine Vorprüfung des Zeitplans — gemeint ist damit nur die Richtung.
+        "manual-upload" => CycleDirection.UploadOnly,
+        "manual-download" => CycleDirection.DownloadOnly,
         _ => CycleDirection.Both
     };
 
