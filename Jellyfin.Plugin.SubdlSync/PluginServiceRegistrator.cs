@@ -137,8 +137,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         var limiter = new GlobalRateLimiter(config.UploadsPerHour, config.MinCallPauseSec);
         var searchTracker = new DownloadSearchTracker(db, loggerFactory.CreateLogger<DownloadSearchTracker>());
         var qaFails = new QaFailTracker(db, loggerFactory.CreateLogger<QaFailTracker>());
+        // F-M891: eigene Melde-Datenbank (sub-scribe-reports.sqlite) — 65 Tage Vorhaltezeit, eigener
+        // Reset-Scope, eigener Aufräumlauf im Refresh-Task.
+        var reports = new Data.ReportStore(
+            Plugin.Instance?.DataFolderPath ?? string.Empty,
+            loggerFactory.CreateLogger("Sub Scribe-Report"));
         var logger = loggerFactory.CreateLogger<DownloadPipeline>();
-        var pipeline = new DownloadPipeline(logger, libraryManager, providerManager, fileSystem, mediaSourceManager, api, tmdb, config, limiter, searchTracker, qaFails);
+        var pipeline = new DownloadPipeline(logger, libraryManager, providerManager, fileSystem, mediaSourceManager, api, tmdb, config, limiter, searchTracker, qaFails, reports);
         return new DownloadPipelineBundle(pipeline, registry, http, searchTracker, qaFails);
     }
 

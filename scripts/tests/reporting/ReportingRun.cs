@@ -166,7 +166,10 @@ internal static class ReportingRun
             "nothing is filed inside the walk — confirmed rows are queued and filed after it");
         Check(Regex.IsMatch(pipeline, @"catch \(Exception ex\)\s*\{\s*summary\.ReportsDeferred\+\+;"),
             "a failing report is caught, counted as deferred, and never breaks the run");
-        Check(pipeline.Contains("_qaFails.MarkReported(row)", StringComparison.Ordinal),
+        // F-M891: die Zeile wird erst nach der Annahme der Quelle als gemeldet markiert — die
+        // Zuordnung Auftrag → Zeile hält `_queuedRows`, der Bestand selbst liegt in der Datenbank.
+        Check(pipeline.Contains("_reports.MarkDone(job.Id, DateTime.UtcNow)", StringComparison.Ordinal)
+              && pipeline.Contains("_qaFails.MarkReported(zeile)", StringComparison.Ordinal),
             "an accepted report is marked on the row");
 
         string tracker = Read(plugin, "Registry/QaFailTracker.cs");
@@ -340,7 +343,9 @@ internal static class ReportingRun
         // the language, because the only flush sat behind "nothing was saved". It is filed where it is
         // measured now — before the walk moves on.
         int gateFact = pipeline.IndexOf("qaRejectedFacts[kennung] = new ReportFacts", StringComparison.Ordinal);
-        int gateFile = pipeline.IndexOf("F-M462", StringComparison.Ordinal);
+        // F-M891: der Anker nennt den Kopf der F-M462-Stelle, nicht das blosse Kürzel — ein Verweis
+        // auf F-M462 in einem spaeteren Kommentar verschiebt sonst den Schnitt.
+        int gateFile = pipeline.IndexOf("F-M462 (operator order 10.11.2026)", StringComparison.Ordinal);
         int runEndFlush = pipeline.IndexOf("if (!savedAny && attempts > 0)", StringComparison.Ordinal);
         Check(gateFact > 0 && gateFile > gateFact && runEndFlush > gateFile
               && pipeline[gateFile..runEndFlush].Contains("QueueReport(row);", StringComparison.Ordinal),

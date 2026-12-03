@@ -132,10 +132,13 @@ public class ScribeReset : ControllerBase
                 // from before the reset while the database it describes is empty — the exact drift
                 // the move out of the configuration XML was meant to remove.
                 Plugin.Instance.ResetStatusStats();
+                // F-M891: der Meldebestand wohnt in einer eigenen Datei und gehört zum Voll-Reset
+                // dazu — sonst blieben Meldungen offen, deren Befund niemand mehr nachvollziehen kann.
+                int gemeldet = ClearReportStore();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged.",
-                    purgedArchives);
+                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared.",
+                    purgedArchives, gemeldet);
             }
             else if (scope.Equals("upload", StringComparison.OrdinalIgnoreCase))
             {
@@ -241,6 +244,12 @@ public class ScribeReset : ControllerBase
                 // the very next run. Nothing needs clearing to make it due again.
                 LogUtil.Normal(_logger, "[Sub Scribe] Reset download: downloaded sidecars, burned candidates and search stamps cleared. No completion mark exists (F-M283).");
             }
+            else if (scope.Equals("reports", StringComparison.OrdinalIgnoreCase))
+            {
+                // F-M891: eigener Scope für die Meldedatenbank — Meldungen weg, alles andere bleibt.
+                int gemeldet = ClearReportStore();
+                LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (F-M891).", gemeldet);
+            }
             else
             {
                 return Ok(new { ok = false, error = "bad-scope" });
@@ -255,6 +264,18 @@ public class ScribeReset : ControllerBase
             _logger.LogError(ex, "[Sub Scribe] Registry reset ({Scope}) failed.", scope);
             return Ok(new { ok = false, error = "reset-error" });
         }
+    }
+
+    /// <summary>
+    /// F-M891: leert die eigene Meldedatenbank. Kein Sicherungsabzug — der Betreiber hat für
+    /// angeordnete Löschungen keine Kopie verlangt, und der Bestand ist aus den Logzeilen ableitbar.
+    /// </summary>
+    /// <returns>Die Zahl der gelöschten Zeilen.</returns>
+    private int ClearReportStore()
+    {
+        var store = new Data.ReportStore(Plugin.Instance?.DataFolderPath ?? string.Empty, _logger);
+        store.Ensure();
+        return store.Clear();
     }
 
     /// <summary>Lists restorable database backups.</summary>
