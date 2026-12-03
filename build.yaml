@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.1"
+version: "12.4.2.2"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.2: the manual run endpoint answers under Plugins/SubdlSync/Run. The class route still carried
+       the action placeholder, so ASP.NET appended the action template and the route ended up one level
+       deeper (Run/Run) — the button called a path that answered 405. Measured on prod 03.12.2026
+       (F-M886).
   v12.4.2.1: a run started by hand is not held back by the schedule's recovery fire. The two buttons
        start their direction directly (elevation required, own reason "manual-download"/"manual-upload")
        instead of going through Jellyfin's task API — that path fell under the same pre-check as the

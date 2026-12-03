@@ -45,7 +45,11 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </remarks>
 [ApiController]
 [Authorize(Policy = "RequiresElevation")]
-[Route("Plugins/SubdlSync/[action]")]
+// F-M886: KEIN Platzhalter für den Aktionsnamen im Klassenweg. Traegt man dort `Plugins/SubdlSync/`
+// plus `[action]` ein und am Aktionsweg zusaetzlich `Run`, haengt ASP.NET den Aktionsweg AN — die
+// Route hiess dann `Plugins/SubdlSync/Run/Run`, und der Knopf im GUI lief auf einen 405. Gemessen
+// auf prod am 03.12.2026 (POST Run/Run -> 400 bad-direction, POST Run -> 405).
+[Route("Plugins/SubdlSync")]
 public class ScribeRun : ControllerBase
 {
     private readonly ILogger<ScribeRun> _logger;

@@ -818,6 +818,10 @@ internal static class Program
             handlaufQuelle.Contains("direction-disabled", StringComparison.Ordinal)
             && handlaufQuelle.Contains("cycle-busy", StringComparison.Ordinal)
             && handlaufQuelle.Contains("[Authorize(Policy = \"RequiresElevation\")]", StringComparison.Ordinal)
+            // Der Klassenweg darf KEIN [action] tragen: sonst haengt ASP.NET den Aktionsweg an und
+            // die Route heisst Run/Run (prod 03.12.2026: POST Run -> 405).
+            && handlaufQuelle.Contains("[Route(\"Plugins/SubdlSync\")]", StringComparison.Ordinal)
+            && !handlaufQuelle.Contains("[Route(\"Plugins/SubdlSync/[action]\")]", StringComparison.Ordinal)
             && verteilerQuelle886.Contains("\"manual-download\" => CycleDirection.DownloadOnly", StringComparison.Ordinal)
             && verteilerQuelle886.Contains("\"manual-upload\" => CycleDirection.UploadOnly", StringComparison.Ordinal));
 
