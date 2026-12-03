@@ -2401,21 +2401,27 @@ internal static class Program
                 var vorhanden = await seiteVorhanden
                     .FindOrCreateAsync(mitte.Name, mitte.FirstAirYear, mitte.Seasons, "aaaa000000000002", dryRun: false, CancellationToken.None)
                     .ConfigureAwait(false);
+                // F-M892: die Liste traegt kein Jahr, deshalb fragt die Titel-Frage den Zeitraum in der
+                // Seitensuche nach — das ist EIN zusaetzlicher GET, kein zweiter Versuch.
                 Check("der TMDb-Titel findet die Serie eng verglichen, ohne Anlage (F-M501)",
                     vorhanden.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Ready && vorhanden.TitleId == "512"
-                    && handlerVorhanden.Posts == 0 && handlerVorhanden.Gets == 1,
-                    "state=" + vorhanden.State + " posts=" + handlerVorhanden.Posts);
+                    && handlerVorhanden.Posts == 0 && handlerVorhanden.Gets == 2,
+                    "state=" + vorhanden.State + " posts=" + handlerVorhanden.Posts + " gets=" + handlerVorhanden.Gets);
 
                 // (c) Kein Treffer: genau EINE Anlage, danach wird erneut gesucht.
                 var neu = new TmdbSeriesInfo("Beispielserie Test", "Beispielserie Test", 2026, 3);
                 var handlerNeu = new TvstSiteHandler(512, "The Sample") { AddAfterPost = (9001, "Beispielserie Test") };
+                // F-M892: die angelegte Serie fuehrt das Jahr der Frage (2026) — sonst gilt sie als fremde Serie.
+                handlerNeu.SearchYearRange = "(2026-2026)";
                 var seiteNeu = new TvstShowLookup(new TvSubtitlesClient(new HttpClient(handlerNeu)));
                 var angelegt = await seiteNeu
                     .FindOrCreateAsync(neu.Name, neu.FirstAirYear, neu.Seasons, "aaaa000000000003", dryRun: false, CancellationToken.None)
                     .ConfigureAwait(false);
+                // F-M892: nach der Anlage wird der Zeitraum nachgesehen (ein GET mehr) — der Titel gilt
+                // erst als der unsere, wenn das Objekt unser Jahr fuehrt.
                 Check("ohne Treffer wird genau einmal angelegt und danach erneut gesucht (F-M501)",
                     angelegt.State == Jellyfin.Plugin.SubScribe.Sources.SourceTitleState.Created && angelegt.TitleId == "9001"
-                    && handlerNeu.Posts == 1 && handlerNeu.Gets == 2,
+                    && handlerNeu.Posts == 1 && handlerNeu.Gets == 3,
                     "state=" + angelegt.State + " posts=" + handlerNeu.Posts + " gets=" + handlerNeu.Gets);
 
                 Check("die Anlage traegt Name, Jahr und Staffelzahl aus TMDb (F-M501)",
@@ -5264,6 +5270,10 @@ internal static class Program
         /// <summary>Wird die Serie nach erfolgreicher Anlage in die Liste aufgenommen?</summary>
         public (int Id, string Name)? AddAfterPost { get; set; }
 
+        /// <summary>F-M892: der Zeitraum, den die Seitensuche neben den Namen schreibt — die Seitensuche
+        /// ist der einzige Ort, an dem die Seite ein Jahr nennt.</summary>
+        public string SearchYearRange { get; set; } = "(2009-2018)";
+
         /// <summary>Antwortet die Seite ohne Auswahlfeld (unparsbare/leere Liste)?</summary>
         public bool EmptyList { get; set; }
 
@@ -5332,7 +5342,7 @@ internal static class Program
                 foreach (var (id, name) in hits)
                 {
                     sbHits.Append("<li><div style=\"\"><a href=\"/tvshow-").Append(id).Append(".html\">")
-                        .Append(name).Append(" (2009-2018)</a></div></li>");
+                        .Append(name).Append(' ').Append(SearchYearRange).Append("</a></div></li>");
                 }
 
                 return Html(sbHits.Append("</ul></p></body></html>").ToString());

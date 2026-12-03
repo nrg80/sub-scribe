@@ -3027,8 +3027,52 @@ internal static class Program
               && pipeline881.Contains("SubsourceBackoff.DayHigh", StringComparison.Ordinal),
             "F-M880: beide Fenster sind im Abruf verdrahtet — 15..45 fuer die fuenfte Quelle, 30..300 fuer die anderen");
 
+        // -----------------------------------------------------------------------------------------
+        // ── F-M892 (Operatoranweisung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das
+        // Jahr ueberhaupt fuehrt“): die Serienliste der Seite fuehrt KEIN Jahr, die Seitensuche schon.
+        // Gemessen 03.12.2026: „Trinity“ (Nr. 531, 2009-2009) und „Trinity Blood“ (Nr. 4272,
+        // 2005-2026) — unser Medium ist „Trinity“ von 2026.
+        const string suchSeite892 = "<a href=\"/tvshow-531.html\">Trinity (2009-2009)</a>"
+            + "<a href=\"/tvshow-4272.html\">Trinity Blood (2005-2026)</a>";
+        var treffer892 = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ParseShowSearchDetailed(suchSeite892);
+
+        Check(treffer892.Count == 2 && treffer892[0].FromYear == 2009 && treffer892[0].ToYear == 2009,
+            "F-M892: der Zeitraum der Seitensuche wird gelesen — 531 fuehrt 2009-2009",
+            treffer892.Count > 0 ? treffer892[0].FromYear + "-" + treffer892[0].ToYear : "kein Treffer");
+
+        Check(treffer892.Count == 2 && treffer892[0].Name == "Trinity" && treffer892[1].Name == "Trinity Blood",
+            "F-M892: der Zeitraum steht NICHT mehr im Namen — sonst faende der enge Vergleich nichts",
+            treffer892.Count > 1 ? treffer892[0].Name + " / " + treffer892[1].Name : "?");
+
+        var namensvetter = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity", 2026);
+        Check(namensvetter.Id is null && namensvetter.Reason is not null
+              && namensvetter.Reason.Contains("2009", StringComparison.Ordinal),
+            "F-M892: ein Namensvetter, der unser Jahr NICHT fuehrt, wird abgelehnt — mit Grund",
+            namensvetter.Reason ?? "kein Grund");
+
+        var eigenesJahr = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Trinity Blood", 2026);
+        Check(eigenesJahr.Id == 4272 && eigenesJahr.Reason is null,
+            "F-M892: fuehrt der Treffer unser Jahr (2005-2026), bleibt er die Antwort",
+            (eigenesJahr.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null")
+            + " / " + (eigenesJahr.Reason ?? "kein Grund"));
+
+        var schweigen = Jellyfin.Plugin.SubScribe.Api.TvSubtitlesClient.ResolveShowForYear(treffer892, "Etwas anderes", 2026);
+        Check(schweigen.Id is null && schweigen.Reason is null,
+            "F-M892: nennt die Suche den Namen gar nicht, wird nichts behauptet — die Serienliste entscheidet");
+
+        string engine892 = File.ReadAllText(Path.Combine(plugin, "Sources", "Tvst", "TvstEngine.cs"));
+        string lookup892 = File.ReadAllText(Path.Combine(plugin, "Api", "Endpoints", "TvstShowLookup.cs"));
+        Check(engine892.Contains("ResolveShowForYear", StringComparison.Ordinal)
+              && engine892.Contains("refusing the show for", StringComparison.Ordinal)
+              && engine892.Contains("ResolveShowAsync(request.Target.Title, request.Target.Year, ct)", StringComparison.Ordinal),
+            "F-M892: der Versand fragt das Jahr mit und lehnt einen fremden Namensvetter ab");
+
+        Check(lookup892.Contains("ResolveShowForYear", StringComparison.Ordinal)
+              && lookup892.Contains("which runs", StringComparison.Ordinal),
+            "F-M892: auch ein angelegter Titel wird nachgesehen — landet er auf einem fremden Objekt, kein Versand");
+
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M831)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M892)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");

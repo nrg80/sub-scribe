@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.2",
-        "changelog": "v12.4.2.2: the manual run endpoint answers under Plugins/SubdlSync/Run. The class route still carried\n       the action placeholder, so ASP.NET appended the action template and the route ended up one level\n       deeper (Run/Run) — the button called a path that answered 405. Measured on prod 03.12.2026\n       (F-M886).",
+        "version": "12.4.2.3",
+        "changelog": "v12.4.2.3: a namesake that does not carry our year is not played. The page's show list names no year at\n       all, so a medium called \"Trinity\" (2026) found the namesake from 2009, and the upload form hung the\n       title on \"Trinity Blood\" instead, widening that object to 2005-2026. The show search does name the\n       period, so the year is read there and a mismatch is refused with its reason; a title the page\n       created is looked up rather than believed (F-M892).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.2-dev/Jellyfin.Plugin.SubdlSync_12.4.2.2.zip",
-        "checksum": "e47eae7441199b20ae912594bfffb40f",
-        "timestamp": "2026-12-03T07:05:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.3-dev/Jellyfin.Plugin.SubdlSync_12.4.2.3.zip",
+        "checksum": "0b1cd6a15691771f1e3805b3d4f7faee",
+        "timestamp": "2026-12-03T07:34:16Z"
       }
     ]
   }

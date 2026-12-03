@@ -433,7 +433,7 @@ public sealed class TvstEngine : ISourceEngine
             }
             else if (showId is null)
             {
-                showId = await ResolveShowAsync(request.Target.Title, ct).ConfigureAwait(false);
+                showId = await ResolveShowAsync(request.Target.Title, request.Target.Year, ct).ConfigureAwait(false);
                 if (showId is null)
                 {
                     return SourceSendAnswer
@@ -546,7 +546,7 @@ public sealed class TvstEngine : ISourceEngine
     /// <param name="name">Der Name, wie er geschrieben steht.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Die Seriennummer der Seite, oder null.</returns>
-    private async Task<int?> ResolveShowAsync(string? name, CancellationToken ct)
+    private async Task<int?> ResolveShowAsync(string? name, int? jahr, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -554,9 +554,32 @@ public sealed class TvstEngine : ISourceEngine
         }
 
         var liste = await _client.ShowsAsync(ct).ConfigureAwait(false);
-        if (TvSubtitlesClient.ResolveShow(liste, name) is { } treffer)
+        var genau = TvSubtitlesClient.ResolveShow(liste, name);
+
+        // F-M892: die Serienliste fuehrt KEIN Jahr — „Trinity“ von 2009 und „Trinity“ von 2026 sehen
+        // dort gleich aus. Erst die Seitensuche schreibt den Zeitraum dazu; nur sie kann sagen, ob der
+        // Namensvetter unser Jahr ueberhaupt fuehrt. Fuehrt er es nicht, wird NICHT hochgeladen: das
+        // waere eine fremde Serie (gemessen 03.12.2026: „Trinity Blood“ bekam so die Jahresangabe 2026).
+        if (jahr is int unser)
         {
-            return treffer;
+            var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
+            var (nummer, grund) = TvSubtitlesClient.ResolveShowForYear(mitJahr, name, unser);
+            if (grund is not null)
+            {
+                _context.Logger?.LogWarning(
+                    "tvst: refusing the show for \"{Name}\": {Reason} (F-M892)", name, grund);
+                return null;
+            }
+
+            if (nummer is not null)
+            {
+                return nummer;
+            }
+        }
+
+        if (genau is not null)
+        {
+            return genau;
         }
 
         // F-M480: die Seitensuche ist weich — ihr Ergebnis geht durch denselben engen Vergleich.
