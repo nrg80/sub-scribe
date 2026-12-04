@@ -12,9 +12,9 @@
         "version": "12.4.2.21",
         "changelog": "v12.4.2.21: a finished item is now judged on its tracks alone, once per switched-on source. Until\n       now a second, coarser check decided first: it looked at language pairs only and asked SubDL no\n       further, so a file could be dropped before any work while eleven of its tracks still had no\n       mark — measured on 04.12.2026 at Lupin S04E06 (F-M904). Two tracks of the same language are no\n       longer a reason to wait: the maintainer filters duplicates, the sources recognise their own.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.21-dev/Jellyfin.Plugin.SubdlSync_12.4.2.21.zip",
-        "checksum": "26991eee6b8f6de4f5694e11f0eb09d6",
-        "timestamp": "2026-12-04T21:25:47Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.21/Jellyfin.Plugin.SubdlSync_12.4.2.21.zip",
+        "checksum": "c252cd35d0832fe587ac15683d2a106f",
+        "timestamp": "2026-12-04T21:33:13Z"
       }
     ]
   }
