@@ -153,14 +153,15 @@ Check("the status line takes the reason from the pending fire, not from the work
     quotaSvc.Contains("fireReason ?? row!.Detail", StringComparison.Ordinal), "row detail still wins");
 Check("the reason token is persisted next to the moment",
     src.Contains("downloadWhy", StringComparison.Ordinal) && src.Contains("uploadWhy", StringComparison.Ordinal), "persist keys");
+// F-M902: eine Richtung traegt jetzt zwei Töpfe — der Text nennt die Richtung ueber den Platzhalter,
+// damit Tag- und Stundenfeuer dieselbe Zeile schreiben und der Grund nicht verloren geht.
 Check("the fire log names the actual reason instead of claiming a quota reset",
-    src.Contains("Recovery fire: download — {Reason}", StringComparison.Ordinal), "log text");
+    src.Contains("Recovery fire: {Direction} — {Reason}", StringComparison.Ordinal), "log text");
 // Bench 15.11.2026: the fire armed at 04:02:31 and fired at 04:07:35, and the log said "retry scheduled
 // (reason not recorded)" — the reason had been fetched through the STATUS accessor, which answers
 // "nothing pending" for an elapsed deadline (F-M368). A consumed fire must still be able to say why.
 Check("a fire that is being consumed reads its reason WITHOUT the elapsed-deadline guard",
-    src.Contains("ReasonText(\"download\", _recoveryFireDownloadWhy)", StringComparison.Ordinal)
-    && src.Contains("ReasonText(\"upload\", _recoveryFireUploadWhy)", StringComparison.Ordinal), "consumption reads the token");
+    src.Contains("ReasonText(upload ? \"upload\" : \"download\", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)", StringComparison.Ordinal), "consumption reads the token");
 Check("the status accessor still refuses an elapsed deadline (F-M368 stays intact)",
     src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 

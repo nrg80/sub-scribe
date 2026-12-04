@@ -2388,16 +2388,13 @@ public sealed class DownloadPipeline : IDisposable
                         // F-M898: das FENSTER der Auskunft entscheidet die Zugabe — „hour" bekommt
                         // 5..15 min (leere Stunde), „day" bei der fünften Quelle 15..45 min (F-M880),
                         // alles andere die allgemeinen 30..300 min (F-M874).
-                        var zugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(key, abrufKontingent.Window)
-                            is { } fenster
-                            ? (TimeSpan.FromMinutes(fenster.Low), TimeSpan.FromMinutes(fenster.High))
-                            : (TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes),
-                               TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes));
-                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+                        // F-M902: dasselbe Routing wie in der Suche — das Fenster der Auskunft
+                        // entscheidet den Topf (Stunde = eigenes Feuer, Tag = Abstimmung ohne Jitter,
+                        // danach ein Wurf 30..240 Minuten).
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                             upload: false,
                             ablaufFrist.UtcDateTime,
-                            (int)zugabe.Item1.TotalMinutes,
-                            (int)zugabe.Item2.TotalMinutes,
+                            abrufKontingent.Window,
                             key);
                     }
                     _logger.LogWarning(
@@ -5728,15 +5725,15 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        var zugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(key, antwort.Window)
-            ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
-                ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
-
-        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+        // F-M902 (Betreiberanweisung 04.12.2026: „Für stundenlimit subsource ein eigenes recovery fire
+        // einführen. Zeitpunkt übernächste ganze stunde plus 5 min plus 35 min"): das FENSTER der
+        // Auskunft entscheidet den Topf. „hour" bekommt sein eigenes Feuer (übernächste volle Stunde
+        // plus 5..35 min, pauschal), alles andere geht in die Tages-Abstimmung — dort wird das Maximum
+        // der gemeldeten Fristen ohne Jitter gevotet und erst darauf EIN Wurf von 30..240 Minuten gelegt.
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
             upload: false,
             frist.UtcDateTime,
-            zugabe.Item1,
-            zugabe.Item2,
+            antwort.Window,
             key);
 
         var feuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);

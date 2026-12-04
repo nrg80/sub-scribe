@@ -119,6 +119,32 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <inheritdoc />
     public async Task<SourceQuotaAnswer> QuotaAsync(bool forDownload, CancellationToken ct)
     {
+        var antwort = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
+
+        // F-M902 (Betreiberanweisung 04.12.2026: „Ja loggen" — auf die Frage, ob die Stunden-Zahlen bei
+        // jeder Kontingent-Lesung ins Log sollen): die Anzeige zeigte „4 von 1.800" in der Stunde,
+        // während der Lauf Minuten vorher genau dort in die Wand gelaufen war. Ohne Verlauf war nicht
+        // zu sagen, welches Fenster wann mit welchen Zahlen geantwortet hat. Jetzt steht jede Lesung
+        // im Log — Fenster, Urteil, Zahlen, Termin und der Grund (der die Stunde mitnennt).
+        _context.Logger?.LogInformation(
+            "[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}",
+            Key,
+            forDownload ? "downloads" : "search",
+            string.IsNullOrEmpty(antwort.Window) ? "?" : antwort.Window,
+            antwort.State,
+            antwort.Remaining,
+            antwort.Limit,
+            antwort.ResetAtUtc is { } frist
+                ? frist.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                : "none",
+            antwort.Reason ?? string.Empty);
+
+        return antwort;
+    }
+
+    /// <summary>F-M902: die eigentliche Lesung — unverändert, nur nicht mehr der öffentliche Einstieg.</summary>
+    private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)
+    {
         // F-M835 (Betreiberansage 30.11.2026): die Quelle nennt ihre Töpfe sehr wohl — in jeder Antwort
         // stehen x-ratelimit-remaining-hour und -day (gemessen: 1798/1800 und 6730/7200). Stunde oder Tag
         // auf 0 heißt: die Quelle pausiert für den Rest des Laufs, statt zu warten. Das Minutenfenster

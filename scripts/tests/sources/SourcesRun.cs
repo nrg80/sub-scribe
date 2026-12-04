@@ -2593,9 +2593,13 @@ internal static class Program
               && !stundenBlock.Contains("ScheduleRecoveryFire", StringComparison.Ordinal),
             "F-M898: der Pausen-Zweig nimmt die Quelle aus dem Lauf und stellt selbst kein Feuer");
 
-        Check(pipeline835.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal)
-              && pipeline835.Contains("QuotaJitterMinutes(key, abrufKontingent.Window)", StringComparison.Ordinal),
-            "F-M898: die Zugabe des Feuers haengt am FENSTER der Auskunft — Stunde 5..15 min, Tag 15..45 min, sonst 30..300 min");
+        // F-M902 (Betreiberanweisung 04.12.2026): die Zugabe wird nicht mehr an der Aufrufstelle gewuerfelt,
+        // sondern in der Sammelstelle aus dem FENSTER der Auskunft geroutet — „hour" ins eigene Stundenfeuer,
+        // alles andere in die Tages-Abstimmung. Beide Aufrufstellen (Suche und Abruf) gehen diesen Weg.
+        Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
+              && pipeline835.Contains("antwort.Window,", StringComparison.Ordinal)
+              && pipeline835.Contains("abrufKontingent.Window,", StringComparison.Ordinal),
+            "F-M898/F-M902: das Fenster der Auskunft entscheidet den Feuertopf — Stunde ins eigene Stundenfeuer, Tag in die Abstimmung");
 
         // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
         // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
@@ -2881,17 +2885,21 @@ internal static class Program
 
         string backoff880 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceBackoff.cs"));
 
-        Check(pipeline835.Contains("ScheduleRecoveryFire(", StringComparison.Ordinal)
-              && pipeline835.Contains("QuotaJitterMinutes(key, abrufKontingent.Window)", StringComparison.Ordinal),
-            "F-M880: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den Jitter-Weg — je Quelle und Fenster im eigenen Rahmen");
+        Check(pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
+              && pipeline835.Contains("abrufKontingent.Window,", StringComparison.Ordinal),
+            "F-M880/F-M902: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den gerouteten Weg — je Quelle und Fenster im eigenen Rahmen");
 
         Check(backoff880.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal)
               && backoff880.Contains("DayLow.TotalMinutes", StringComparison.Ordinal)
               && backoff880.Contains("HourLow.TotalMinutes", StringComparison.Ordinal),
             "F-M880: die fuenfte Quelle bekommt ihr eigenes Fenster (Tag 15..45, Stunde 5..15), die anderen das weitere");
 
-        Check(coordinator.Contains("fireAt.AddMinutes(lowMinutes + (int)(GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)))", StringComparison.Ordinal),
-            "F-M880: die Zugabe rechnet mit den uebergebenen Grenzen, frisch gewuerfelt je Feuer");
+        // F-M902: der Wurf gehoert nicht mehr zum EREIGNIS, sondern zum GEWAEHLTEN Zeitpunkt — sonst wuerde
+        // dieselbe Frist bei jeder Anfrage neu wuerfeln und „erst max, dann Jitter" waere nicht einhaltbar.
+        Check(coordinator.Contains("private static int StableOffset(bool upload, string slot, DateTime basisUtc, int low, int high)", StringComparison.Ordinal)
+              && coordinator.Contains("StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes)", StringComparison.Ordinal)
+              && coordinator.Contains("StableOffset(upload, \"hour\", basis, HourJitterLowMinutes, HourJitterHighMinutes)", StringComparison.Ordinal),
+            "F-M902: die Zugabe rechnet mit den uebergebenen Grenzen und haengt am gewaehlten Zeitpunkt, nicht am Ereignis");
 
         // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
         // Reihenfolge zaehlte eine UPLOAD-Richtung mit, die die fuenfte Quelle gar nicht hat — der
@@ -2905,9 +2913,9 @@ internal static class Program
         Check(pipeline835.Contains("if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))", StringComparison.Ordinal)
               && pipeline835.Contains("private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
               && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
-              && pipeline835.Contains("QuotaJitterMinutes(key, antwort.Window)", StringComparison.Ordinal)
+              && pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),
-            "F-M900: eine erschoepfte API-Request-Quelle stellt ein Recovery fire auf ihren gemeldeten Termin plus 30..300 min");
+            "F-M900/F-M902: eine erschoepfte API-Request-Quelle stellt ein Recovery fire — Tag auf den gemeldeten Termin plus 30..240 min, Stunde ins eigene Feuer");
 
         // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
         // mit funktion text beschreibung wie subdl?"): eine SICHTBARKEITS-Bedingung spricht die Sprache
@@ -3115,6 +3123,94 @@ internal static class Program
         // -----------------------------------------------------------------------------------------
         // Bericht.
         // -----------------------------------------------------------------------------------------
+        // ── F-M902 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden
+        // tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max,
+        // dann jitter 30 min bis 240 min." / „bitte mit den mettotageslimits ohne jitter. Den jitter
+        // dann on top" / „Für stundenlimit subsource ein eigenes recovery fire einführen… 13:22 ->
+        // Recovery zwischen 15:05 und 15:35"): zwei Töpfe je Richtung.
+        //
+        // (1) Abstimmung ohne Jitter: die gemeldete Frist geht nackt in den Vergleich, der Gewinner ist
+        // das Maximum — danach erst kommt der Wurf.
+        Check(coordinator.Contains("var tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;", StringComparison.Ordinal)
+              && coordinator.Contains("tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc", StringComparison.Ordinal)
+              && coordinator.Contains("fireAt = tagesBasis.AddMinutes(StableOffset(upload, \"day\", tagesBasis, lowMinutes, highMinutes));", StringComparison.Ordinal)
+              && !coordinator.Contains("GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)", StringComparison.Ordinal),
+            "F-M902 (1): die Tageslimits stimmen mit ihren NACKTEN Fristen ab (Maximum), erst der Gewinner bekommt den Wurf");
+
+        // (2) Der Wurf haengt am gewaehlten Zeitpunkt: dieselbe Frist ergibt denselben Termin, und er
+        // liegt in den uebergebenen Grenzen. Gewuerfelt wird nicht mehr je Ereignis.
+        var wurf902 = typeof(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator)
+            .GetMethod("StableOffset", BindingFlags.NonPublic | BindingFlags.Static);
+        bool wurfPasst = false;
+        string wurfDetail = "Methode fehlt";
+        if (wurf902 is not null)
+        {
+            var basis = new DateTime(2026, 12, 5, 1, 0, 0, DateTimeKind.Utc);
+            int a = (int)wurf902.Invoke(null, new object[] { false, "day", basis, 30, 240 })!;
+            int b2 = (int)wurf902.Invoke(null, new object[] { false, "day", basis, 30, 240 })!;
+            int c = (int)wurf902.Invoke(null, new object[] { false, "hour", basis, 5, 35 })!;
+            wurfPasst = a == b2 && a >= 30 && a <= 240 && c >= 5 && c <= 35;
+            wurfDetail = "Tag " + a + " (nochmal " + b2 + ") / Stunde " + c + " Minuten";
+        }
+
+        Check(wurfPasst,
+            "F-M902 (2): der Wurf haengt am gewaehlten Zeitpunkt — dieselbe Frist ergibt denselben Termin, Tag 30..240, Stunde 5..35",
+            wurfDetail);
+
+        // (3) Das Beispiel des Betreibers: erschoepft um 13:22 -> Anker 15:00 -> Feuer 15:05..15:35.
+        var anker902 = typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff)
+            .GetMethod("HourRecoveryAnchor", BindingFlags.Public | BindingFlags.Static);
+        bool ankerPasst902 = false;
+        string ankerDetail902 = "Methode fehlt";
+        if (anker902 is not null)
+        {
+            var uhr1322 = new FesteUhr902(new DateTimeOffset(2026, 12, 4, 13, 22, 0, TimeSpan.Zero));
+            var ankerWert = (DateTime)anker902.Invoke(null, new object[] { uhr1322 })!;
+            var erwartet = new DateTime(2026, 12, 4, 15, 0, 0, DateTimeKind.Utc);
+            ankerPasst902 = ankerWert == erwartet;
+            ankerDetail902 = ankerWert.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC";
+        }
+
+        Check(ankerPasst902
+              && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourJitterLowMinutes == 5
+              && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourJitterHighMinutes == 35
+              && coordinator.Contains("StableOffset(upload, \"hour\", basis, HourJitterLowMinutes, HourJitterHighMinutes)", StringComparison.Ordinal),
+            "F-M902 (3): erschoepft um 13:22 -> Anker 15:00 -> Feuer zwischen 15:05 und 15:35",
+            ankerDetail902);
+
+        // (4) Getrennte Töpfe: das Stundenfeuer schreibt NUR die Stundenfelder, und der Tick liest beide.
+        int stundenMethode = coordinator.IndexOf("public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)", StringComparison.Ordinal);
+        string stundenRumpf = stundenMethode >= 0 ? coordinator.Substring(stundenMethode, 2600) : string.Empty;
+        int stundenEnde = stundenRumpf.IndexOf("private static int StableOffset", StringComparison.Ordinal);
+        if (stundenEnde > 0)
+        {
+            stundenRumpf = stundenRumpf.Substring(0, stundenEnde);
+        }
+
+        Check(stundenRumpf.Length > 0
+              && stundenRumpf.Contains("_hourFireDownloadUtc = feuer;", StringComparison.Ordinal)
+              && stundenRumpf.Contains("_hourFireUploadUtc = feuer;", StringComparison.Ordinal)
+              && !stundenRumpf.Contains("_recoveryFireDownloadUtc", StringComparison.Ordinal)
+              && !stundenRumpf.Contains("_recoveryFireUploadUtc", StringComparison.Ordinal)
+              && coordinator.Contains("private bool TryFireDueDirection(bool upload, DateTime nowUtc)", StringComparison.Ordinal)
+              && coordinator.Contains("if (TryFireDueDirection(upload: false, nowUtc))", StringComparison.Ordinal),
+            "F-M902 (4): das Stundenfeuer ist ein EIGENER Topf — ein spaetes Tagesfeuer verschluckt die Stunde nicht mehr");
+
+        // (5) Neustart: beide Töpfe getrennt gespeichert und geladen — Moment, Grund, Umfang und die
+        // Abstimmungsgrundlage. Der Parser vergleicht die Schluessel exakt, sonst faellt „downloadHour"
+        // auf „download" zurueck und die Trennung ist nach dem ersten Neustart wieder weg.
+        Check(coordinator.Contains("downloadHourBase", StringComparison.Ordinal)
+              && coordinator.Contains("uploadHourSources", StringComparison.Ordinal)
+              && coordinator.Contains("var schluessel = kv[0].Trim().Trim('\"');", StringComparison.Ordinal)
+              && coordinator.Contains("bool stunde = schluessel.Contains(\"Hour\", StringComparison.OrdinalIgnoreCase);", StringComparison.Ordinal),
+            "F-M902 (5): beide Töpfe ueberleben einen Neustart getrennt — Moment, Grund, Umfang und Abstimmungsgrundlage");
+
+        // (6) „Ja loggen": jede Lesung der fünf Töpfe steht im Log, mit Fenster, Urteil, Zahlen und Termin.
+        string status902 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceStatus.cs"));
+        Check(status902.Contains("private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)", StringComparison.Ordinal)
+              && status902.Contains("\"[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}\"", StringComparison.Ordinal),
+            "F-M902 (6): bei jeder Kontingent-Lesung steht eine Zeile mit Fenster, Urteil, Zahlen, Termin und Grund im Log");
+
         // ── F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
         // Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): zwei Fenster, nicht eins.
         Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow == TimeSpan.FromMinutes(15)
@@ -3123,9 +3219,11 @@ internal static class Program
             "DayLow " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow.TotalMinutes
             + " / DayHigh " + Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayHigh.TotalMinutes);
 
+        // F-M902 (Betreiberanweisung 04.12.2026: „Erst max, dann jitter 30 min bis 240 min"): das obere Ende
+        // der TAGES-Feuer sinkt von 300 auf 240 Minuten; gewuerfelt wird nach der Abstimmung, einmal.
         Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes == 30
-              && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes == 300,
-            "F-M880: os und subdl bleiben bei 30 bis 300 Minuten");
+              && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes == 240,
+            "F-M902: die Tages-Feuer tragen 30 bis 240 Minuten Zugabe, nach der Abstimmung");
 
         string coordinator880 = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
         Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal),
@@ -5405,4 +5503,14 @@ internal static class Program
         SourceSettingsFile.Save(dataDir, key, schema, alle);
     }
 
+
+    /// <summary>F-M902: eine feste Uhr fuer das Betreiberbeispiel 13:22 -> 15:00.</summary>
+    private sealed class FesteUhr902 : TimeProvider
+    {
+        private readonly DateTimeOffset _jetzt;
+
+        public FesteUhr902(DateTimeOffset jetzt) => _jetzt = jetzt;
+
+        public override DateTimeOffset GetUtcNow() => _jetzt;
+    }
 }

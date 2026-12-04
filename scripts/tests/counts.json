@@ -1745,6 +1745,12 @@
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     },
+    "T536": {
+      "suite": "sources",
+      "checks": 6,
+      "requirement": "F-M902",
+      "title": "Tageslimits stimmen ohne Jitter ab, erst danach ein Wurf; die leere Stunde trägt ein eigenes Feuer."
+    },
     "T535": {
       "suite": "sources",
       "checks": 1,

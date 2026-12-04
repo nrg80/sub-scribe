@@ -4356,14 +4356,12 @@ public sealed class UploadPipeline : IPackFiller
             // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire,
             // wie für das tageslimit auch"): die leere STUNDE läuft wie das Tageslimit — ein Feuer auf
             // den Termin der Auskunft (nächste volle Stunde) mit der Zugabe des Fensters (5..15 min).
-            var stundenZugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, "hour")
-                ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
-                    ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
-            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            // F-M902: das Stundenfenster geht in das EIGENE Stundenfeuer — Anker übernächste volle
+            // Stunde plus 5..35 Minuten, unabhängig vom Tagesfeuer der Richtung.
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
                 upload: true,
                 stundenFrist.UtcDateTime,
-                stundenZugabe.Item1,
-                stundenZugabe.Item2,
+                kontingent.Window,
                 quelle);
             var stundenFeuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);
             _logger.LogWarning(

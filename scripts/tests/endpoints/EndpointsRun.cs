@@ -824,10 +824,13 @@ internal static class Program
             koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
             && koord897.Contains("_recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
             && koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897", StringComparison.Ordinal));
+        // F-M902: der Umfang wird jetzt im gemeinsamen Helfer beider Töpfe abgeholt — die Vereinigung
+        // geht einmalig in den Lauf, die Mengen werden danach geleert, damit der NAECHSTE Lauf wieder
+        // alle Engines fragt.
         Check("F-M897: der Umfang wird einmalig abgeholt (kein zweiter Lauf erbt ihn)",
             koord897.Contains("public string[]? TakeFiredScope(bool upload)", StringComparison.Ordinal)
-            && koord897.Contains("_firedScopeDownload = _recoveryFireDownloadSources.Count > 0", StringComparison.Ordinal)
-            && koord897.Contains("_recoveryFireDownloadSources.Clear();", StringComparison.Ordinal));
+            && koord897.Contains("_firedScopeDownload = umfangFest.Length > 0 ? umfangFest : null;", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897", StringComparison.Ordinal));
 
         // F-M886 (Betreiber-Korrektur 03.12.2026: „Nur den scheduled upload/download unterbinden bei
         // anliegendem recovery fire in die Richtung. Nicht manual. Das ist ein Unterschied und war
