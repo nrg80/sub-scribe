@@ -190,16 +190,16 @@ public sealed class SubsourceStatus : ISourceStatus
                 SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // F-M898 (Betreiberanweisung 04.12.2026: „Ss fällt raus und scheduled ein Recovery fire mit
-                // der Zeit plus 5 Minuten plus 15 Minuten, die gemeldet wird"): der Anker ist die Zeit, die
-                // die QUELLE meldet — dieselbe Kopfzeile wie beim Tag. Nur wenn eine Antwort gar keine Zeit
-                // nennt, greift die nächste volle Stunde als Notanker. Die Zugabe (5 fest + bis 15 Jitter)
-                // gibt der Planer aus `QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
-                ResetAtUtc: fristOffset ?? new DateTimeOffset(
-                    Sources.Subsource.SubsourceBackoff.NextFullHour(_context.Clock),
+                // F-M898 (Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -> recovery
+                // um 16:05 bis 16:35… Pauschal nach dieser Politik, ohne auswerten der gemeldeten zeit beim
+                // stunden quota"): der Anker ist die ÜBERNÄCHSTE volle Stunde — pauschal, ohne Blick auf
+                // die gemeldete Zeit. Die Zugabe (5 fest + bis 30 Jitter) gibt der Planer aus
+                // `QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
+                ResetAtUtc: new DateTimeOffset(
+                    Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor(_context.Clock),
                     TimeSpan.Zero),
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " left) — out for this run, one recovery fire at the next full hour")
+                        + " left) — out for this run, one recovery fire after the full hour that follows")
             {
                 KeepsQuota = true,
                 Plan = "Free",

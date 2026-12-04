@@ -56,15 +56,15 @@ public static class SubsourceBackoff
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// F-M898 (Betreiberanweisung 04.12.2026: „Ss fällt raus und scheduled ein Recovery fire mit der Zeit
-    /// plus 5 Minuten plus 15 Minuten, die gemeldet wird"): untere Zugabe im Stundenfenster — die festen
-    /// 5 Minuten. Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830); das Stundenfenster stellt
-    /// jetzt ein Feuer auf die Zeit, die die Quelle meldet, plus diese Zugabe.
+    /// F-M898 (Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -&gt; recovery um 16:05
+    /// bis 16:35… Pauschal nach dieser Politik, ohne auswerten der gemeldeten zeit beim stunden quota"):
+    /// untere Zugabe im Stundenfenster — die festen 5 Minuten, gerechnet ab der ÜBERNÄCHSTEN vollen Stunde.
+    /// Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830).
     /// </summary>
     public static readonly TimeSpan HourLow = TimeSpan.FromMinutes(5);
 
-    /// <summary>F-M898: obere Zugabe im Stundenfenster — 5 Minuten plus bis zu 15 Minuten Jitter = 20.</summary>
-    public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(20);
+    /// <summary>F-M898: obere Zugabe im Stundenfenster — 5 Minuten plus bis zu 30 Minuten Jitter = 35.</summary>
+    public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(35);
 
     /// <summary>
     /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
@@ -100,13 +100,13 @@ public static class SubsourceBackoff
     }
 
     // Bis zum 04.12.2026 galt (F-M835): „Subsource hourly quota exceeded: does not participate in run, no
-    // recovery fire." Seit F-M898 stellt die leere Stunde ein Feuer — auf die Zeit, die die Quelle
-    // meldet (`x-ratelimit-reset`), plus 5 Minuten plus bis zu 15 Minuten Jitter. Das Verbot der
-    // Teilnahme bleibt: die Quelle fehlt für den Rest des Laufs.
+    // recovery fire." Seit F-M898 stellt die leere Stunde ein Feuer — pauschal auf die ÜBERNÄCHSTE volle
+    // Stunde plus 5 Minuten plus bis zu 30 Minuten Jitter, ohne die gemeldete Zeit zu lesen. Das Verbot
+    // der Teilnahme bleibt: die Quelle fehlt für den Rest des Laufs.
 
     /// <summary>
-    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 20 min:
-    /// die festen 5 Minuten plus bis zu 15 Minuten Jitter).
+    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 35 min:
+    /// die festen 5 Minuten plus bis zu 30 Minuten Jitter), gerechnet ab der übernächsten vollen Stunde.
     /// </summary>
     /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
     /// <returns>Die Zugabe.</returns>
@@ -114,9 +114,19 @@ public static class SubsourceBackoff
         => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M898: die nächste volle Stunde in UTC — der NOTANKER, wenn eine Antwort für die Stunde gar
-    /// keine Zeit meldet. Der Regelfall ist die gemeldete Zeit selbst (Betreiberanweisung 04.12.2026:
-    /// „… mit der Zeit plus 5 Minuten plus 15 Minuten, die gemeldet wird").
+    /// F-M898: der Anker des Stundenfeuers — die ÜBERNÄCHSTE volle Stunde in UTC. Betreiberanweisung
+    /// 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -&gt; recovery um 16:05 bis 16:35… Pauschal nach
+    /// dieser Politik, ohne auswerten der gemeldeten zeit beim stunden quota" und vorher „Nächste volle
+    /// Stunde ist zu eng". Beispiel: 14:38 → nächste volle Stunde 15:00 wäre zu eng, also 16:00 als Anker,
+    /// plus 5 bis 35 Minuten = 16:05 bis 16:35. Die gemeldete Zeit wird hier bewusst NICHT ausgewertet.
+    /// </summary>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <returns>Der Zeitpunkt in UTC.</returns>
+    public static DateTime HourRecoveryAnchor(TimeProvider clock) => NextFullHour(clock).AddHours(1);
+
+    /// <summary>
+    /// F-M898: die nächste volle Stunde in UTC — Baustein des Stundenankers und Notanker für jede
+    /// Auskunft, die gar keine Zeit nennt.
     /// </summary>
     /// <param name="clock">Die Uhr des Plugins.</param>
     /// <returns>Der Zeitpunkt in UTC.</returns>
@@ -128,8 +138,8 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..20 min für die
-    /// STUNDE (5 fest + bis 15 Jitter), 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
+    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..35 min für die
+    /// STUNDE (5 fest + bis 30 Jitter), 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
     /// Planers gilt (30..300 min, F-M874) — für jede andere Quelle und jedes andere Fenster.
     /// </summary>
     /// <param name="key">Der Schlüssel der Quelle.</param>

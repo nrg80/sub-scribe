@@ -1925,10 +1925,11 @@ internal static class Program
         string stundenAuskunftBlock = stundenAuskunft >= 0 ? subsourceStatusText.Substring(stundenAuskunft, 2800) : string.Empty;
         Check(stundenAuskunftBlock.Length > 0
               && stundenAuskunftBlock.Contains("SourceQuotaState.Spent", StringComparison.Ordinal)
-              && stundenAuskunftBlock.Contains("ResetAtUtc: fristOffset ??", StringComparison.Ordinal)
-              && stundenAuskunftBlock.Contains("SubsourceBackoff.NextFullHour", StringComparison.Ordinal)
+              && stundenAuskunftBlock.Contains("ResetAtUtc: new DateTimeOffset(", StringComparison.Ordinal)
+              && stundenAuskunftBlock.Contains("SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal)
+              && !stundenAuskunftBlock.Contains("fristOffset ??", StringComparison.Ordinal)
               && !stundenAuskunftBlock.Contains("PauseFireAtUtc", StringComparison.Ordinal),
-            "F-M898: das erschoepfte Stunden-Budget meldet Spent wie das Tageslimit und traegt die GEMELDETE Zeit als Termin (volle Stunde nur als Notanker)");
+            "F-M898: das erschoepfte Stunden-Budget meldet Spent wie das Tageslimit und ankert pauschal auf der UEBERNAECHSTEN vollen Stunde, ohne die gemeldete Zeit zu lesen");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
@@ -2541,15 +2542,25 @@ internal static class Program
             && Enumerable.Range(0, 200).All(i =>
             {
                 var zug = (TimeSpan)stundenZugabe898.Invoke(null, new object[] { i / 200d })!;
-                // Betreiberanweisung 04.12.2026: „… mit der Zeit plus 5 Minuten plus 15 Minuten" —
-                // also 5 Minuten fest und bis zu 15 Minuten Jitter darauf.
-                return zug >= TimeSpan.FromMinutes(5) && zug <= TimeSpan.FromMinutes(20);
+                // Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -> recovery um 16:05
+                // bis 16:35" — also 5 Minuten fest und bis zu 30 Minuten Jitter darauf (5..35).
+                return zug >= TimeSpan.FromMinutes(5) && zug <= TimeSpan.FromMinutes(35);
             });
-        Check(StundenZugabePasst898
-              && b.GetMethod("NextFullHour", new[] { typeof(TimeProvider) }) is not null
+        var anker898 = b.GetMethod("HourRecoveryAnchor", new[] { typeof(TimeProvider) });
+        bool AnkerPasst898 = false;
+        if (anker898 is not null)
+        {
+            // Beispiel des Betreibers: Limit um 14:38 -> Anker 16:00, Feuer 16:05..16:35.
+            var probe = (DateTime)anker898.Invoke(null, new object[] { TimeProvider.System })!;
+            var naechsteVolle = TimeProvider.System.GetUtcNow().UtcDateTime.Date
+                .AddHours(TimeProvider.System.GetUtcNow().UtcDateTime.Hour + 1);
+            AnkerPasst898 = probe == naechsteVolle.AddHours(1);
+        }
+
+        Check(StundenZugabePasst898 && AnkerPasst898
               && b.GetMethod("QuotaJitterMinutes", new[] { typeof(string), typeof(string) }) is not null
               && b.GetMethod("HourFireAt", new[] { typeof(TimeProvider), typeof(double) }) is null,
-            "F-M898: die Stunde traegt 5 Minuten plus bis zu 15 Minuten Jitter (5..20), die volle Stunde bleibt Notanker");
+            "F-M898: die Stunde traegt 5 Minuten plus bis zu 30 Minuten Jitter (5..35) und ankert auf der UEBERNAECHSTEN vollen Stunde");
         var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
         TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
         // F-M880: die fuenfte Quelle hat ein eigenes Fenster (15..45 min), die anderen bleiben bei 30..300.
