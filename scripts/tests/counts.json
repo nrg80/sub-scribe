@@ -1741,7 +1741,7 @@
     },
     "T531": {
       "suite": "endpoints",
-      "checks": 5,
+      "checks": 8,
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     }

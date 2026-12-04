@@ -1659,11 +1659,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _recoveryFireUploadUtc = null;
                 _recoveryFireUploadWhy = null;
+                _recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer
             }
             else
             {
                 _recoveryFireDownloadUtc = null;
                 _recoveryFireDownloadWhy = null;
+                _recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer
             }
 
             PersistRecoveryFires();

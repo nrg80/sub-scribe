@@ -818,6 +818,10 @@ internal static class Program
             order897.Contains("IReadOnlyCollection<string>? only = null", StringComparison.Ordinal)
             && order897.Contains("only == null || only.Count == 0", StringComparison.Ordinal)
             && order897.Contains("gefiltert.Count > 0 ? gefiltert : alle", StringComparison.Ordinal));
+        Check("F-M897: kein Umfang ohne Feuer — wer das Feuer abbestellt oder aufgibt, leert die Quellen",
+            koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897", StringComparison.Ordinal));
         Check("F-M897: der Umfang wird einmalig abgeholt (kein zweiter Lauf erbt ihn)",
             koord897.Contains("public string[]? TakeFiredScope(bool upload)", StringComparison.Ordinal)
             && koord897.Contains("_firedScopeDownload = _recoveryFireDownloadSources.Count > 0", StringComparison.Ordinal)
