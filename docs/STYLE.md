@@ -45,7 +45,6 @@ whether it happens.`
 ## The checks that hold this
 
 `readability/check.py` measures a sentence against 45 words, a paragraph against 200 and a list block
-against 400. It is bound as **T537** to **NF-11** in `scripts/tests/counts.json`, so the metric round runs
-it with every other suite and a long sentence turns the round red. `doc-hygiene/check.py` looks for keys,
-addresses and operator paths. The `endpoints` suite holds the shape of the four papers and the links from
-the README, and [TERMS.md](TERMS.md) fixes the words themselves.
+against 400. `doc-hygiene/check.py` looks for keys, addresses and operator paths. The `endpoints` suite
+holds the shape of the four papers and the links from the README, and [TERMS.md](TERMS.md) fixes the
+words themselves.
