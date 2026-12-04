@@ -40,11 +40,13 @@ Because a stop alone retries nothing. A direction that has stopped waits for its
 
 ## How the moment is diced
 
-The anchor is the site's own reset when the answer or the refusal carries one. A reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC, which is where the plugin believes the day turns. On top of the anchor the coordinator rolls thirty to three hundred minutes, drawn freshly for every fire from the cryptographic generator and rolled separately for upload and download. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it. Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
+**The day limits vote first, and the dice come afterwards** (F-M902, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison — nothing is diced before the vote — and the **maximum** wins. Only on that winner does the coordinator roll **thirty to two hundred and forty minutes**, and the roll belongs to the chosen moment, not to the event: the same deadline always draws the same offset, a later one draws exactly once more. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it. Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
 
-## One fire per direction
+**The empty hour of the fifth source is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, F-M902).
 
-A direction holds at most one fire, and a second attempt to arm one is refused while the earlier moment stays, whatever its reason. The moment and its reason are written to a file beside the plugin database, so a restart does not lose the retry, and the coordinator reads them back when it starts. The tick that finds the moment passed queues the task of that direction only. When the task is not registered yet the fire stays pending for the next tick, and when the run lock is busy the fire is deferred by the job spacing instead of dropped. A stop cancels the fire of the direction it names.
+## Two pots per direction
+
+Since F-M902 a direction holds **two** fires, kept apart: the **day** pot, fed by SubDL downloads, SubDL API requests, subsource.net's daily budget and opensubtitles.com's daily budget, and the **hour** pot of subsource.net alone. Each carries its own moment, its own reason, its own scope (the sources that asked) and the bare deadline it was voted from. The tick fires when **either** is due, sends the union of their scopes, and consumes both; the workers line names the earlier of the two. Before F-M902 both shared one slot, so a later day fire made the hour fire disappear. The moment and its reason are written to a file beside the plugin database, so a restart does not lose the retry, and the coordinator reads them back when it starts. The tick that finds the moment passed queues the task of that direction only. When the task is not registered yet the fire stays pending for the next tick, and when the run lock is busy the fire is deferred by the job spacing instead of dropped. A stop cancels **both** pots of the direction it names.
 
 ## What the switch changes
 
@@ -129,5 +131,7 @@ fourth source sends no such header but names its own reset in its answer (`reset
 measured), so its fire landed on the fallback instead of on the time it had just told us.
 
 Order now: `kontingent.ResetAtUtc` (the source that sent the 429) → the subdl.com header → UTC midnight as the
-last anchor. The fire is armed with exactly that time; the 30–300 minute jitter stays with the coordinator
-(F-M152), so the anti-herd property is unchanged.
+last anchor. That time is the **vote**, not the fire: the day limits' bare deadlines are compared and the
+maximum wins, then the coordinator adds its single 30–240 minute throw (F-M902, taking over F-M152's window) —
+so the anti-herd property is unchanged while the moment is now shared by all four day limits instead of diced
+once per source.

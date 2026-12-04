@@ -200,9 +200,9 @@ The free key is created in the account's API tab.
 ## Where it fails and how we answer
 
 A `429` is answered with a wait, and this wait is the source's own: per operator order the plugin waits
-until the named window resets and then adds a freshly drawn offset — minute window +0.1–0.25 s, hour
-window +30–90 s, day window +30–300 min, and an answer that names no window is treated as the day
-(F-M830). The offsets are never stored, so two waits cannot draw the same one. These waits belong to this
+by sitting out the **minute** window and adding a freshly drawn offset of **three to five seconds**
+(F-M830). The two larger windows are not waited out: an exhausted **hour** or **day** bucket takes the
+source out of the run and arms a recovery fire instead (F-M898/F-M902). The offsets are never stored, so two waits cannot draw the same one. These waits belong to this
 source alone and must not leak into the pacing the other sources use; an exhausted **download** quota is a
 different case and drops the engine from the run instead of waiting.
 
@@ -236,7 +236,8 @@ what the run does with them, and they are the same two, with the same keys and t
 SubDL and tvsubtitles cards:
 
 - `Packs` (`packsEnabled`, badge, default on) — whether archives are offered at all.
-- `Prefer season pack` (`preferSeasonZip`, default on, visible only while `Packs` is on) — whether the
+- `Prefer season pack` (`preferSeasonZip`, default on, always visible since F-M901 — the old `VisibleWhen`
+  asked a switch for "set", which a switch never answers, so the row stayed hidden) — whether the
   archive is taken instead of single episodes.
 
 An archive is offered only when **both** are on. Switching them off works on the offer, not on the wire: the
@@ -284,11 +285,14 @@ Every answer names all three buckets — `x-ratelimit-remaining` for the minute,
 `-remaining-day` for the two big ones (measured 30.11.2026: 60 · 1798/1800 · 6730/7200). The source
 therefore keeps a **readable** allowance (`CanQuota = true`) and the run asks for it before calling.
 
-A spent **hour** bucket pauses the source for the rest of the run and puts **one recovery fire** at the
-answer's deadline plus **2 to 5 minutes** of dice. A spent **day** bucket pauses it as well, and its fire
-belongs to the day reset — with the rule that the latest deadline of all sources wins, jitter included
-(F-M822). Only the **minute** window is sat out, and its jitter is **2 to 5 seconds** (the 0,1–0,25 s from
-F-M830 is retired with that).
+A spent **hour** bucket takes the source out of the run and arms the **hour fire**, which is a pot of its
+own since F-M902: the anchor is the **next-next full hour** — spent at 13:22 → 15:00 — plus **five to
+thirty-five minutes** of dice, so 15:05…15:35. It is deliberately **not** merged with the day fire; a
+later day fire used to swallow it. A spent **day** bucket takes the source out as well, and its fire goes
+into the shared **day pot**, where all four day limits vote with their bare reported times and the
+maximum wins before a single 30–240 minute throw is added (F-M902; the older "latest deadline wins"
+rule of F-M822 no longer decides the day moment). Only the **minute** window is sat out, and its
+offset is **three to five seconds**.
 
 ## Where it sits
 
