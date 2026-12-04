@@ -3211,6 +3211,16 @@ internal static class Program
               && status902.Contains("\"[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}\"", StringComparison.Ordinal),
             "F-M902 (6): bei jeder Kontingent-Lesung steht eine Zeile mit Fenster, Urteil, Zahlen, Termin und Grund im Log");
 
+        // (7) Die Workers-Zeile (Betreiberfrage 04.12.2026: „Und gibt es eine statuszeile unter workers
+        // dafür und geht die ampel auf defer?"): ja — GetPendingFires nimmt je Richtung den FRÜHEREN der
+        // beiden Töpfe, daraus backt ScribeStatusController die Ampel (Deferred/DeferUntil), und der Grund
+        // gehört zum anstehenden Topf. Vorher las PendingFireReason nur das Tagesfeuer: stand allein die
+        // Stunde an, trug die Zeile einen Termin ohne Ursache.
+        Check(coordinator.Contains("var downStunde = _hourFireDownloadUtc;", StringComparison.Ordinal)
+              && coordinator.Contains("if (stunde.HasValue && DateTime.UtcNow < stunde.Value)", StringComparison.Ordinal)
+              && coordinator.Contains("\"hourquota\" => \"subsource hourly window spent", StringComparison.Ordinal),
+            "F-M902 (7): die Workers-Zeile traegt das Stundenfeuer mit — Ampel auf defer, Termin und eigener Grund");
+
         // ── F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45
         // Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): zwei Fenster, nicht eins.
         Check(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceBackoff.DayLow == TimeSpan.FromMinutes(15)

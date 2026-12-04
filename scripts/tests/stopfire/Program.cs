@@ -162,8 +162,13 @@ Check("the fire log names the actual reason instead of claiming a quota reset",
 // "nothing pending" for an elapsed deadline (F-M368). A consumed fire must still be able to say why.
 Check("a fire that is being consumed reads its reason WITHOUT the elapsed-deadline guard",
     src.Contains("ReasonText(upload ? \"upload\" : \"download\", upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy)", StringComparison.Ordinal), "consumption reads the token");
+// F-M902: eine Richtung traegt zwei Töpfe — der Zugriff nennt den anstehenden, und ein ABGELAUFENER
+// Termin ist weiterhin kein anstehendes Feuer (F-M368): der Vergleich lautet jetzt „vorhanden UND noch
+// nicht abgelaufen", je Topf.
 Check("the status accessor still refuses an elapsed deadline (F-M368 stays intact)",
-    src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
+    src.Contains("if (tag.HasValue && DateTime.UtcNow < tag.Value)", StringComparison.Ordinal)
+    && src.Contains("if (stunde.HasValue && DateTime.UtcNow < stunde.Value)", StringComparison.Ordinal)
+    && !src.Contains("if (!when.HasValue || DateTime.UtcNow >= when.Value)", StringComparison.Ordinal), "elapsed guard");
 
 // --- F-M475: the SAME rule for the maintenance slots -------------------------------------------
 // Operator order 15.11.2026: "das sollte längst so sein". Database refresh, OSHash refresh and the

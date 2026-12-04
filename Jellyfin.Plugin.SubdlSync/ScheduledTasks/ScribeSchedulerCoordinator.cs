@@ -487,13 +487,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             _hourBaseUploadUtc = basis;
             _hourFireUploadUtc = feuer;
-            _hourFireUploadWhy = "quota";
+            _hourFireUploadWhy = "hourquota";
         }
         else
         {
             _hourBaseDownloadUtc = basis;
             _hourFireDownloadUtc = feuer;
-            _hourFireDownloadWhy = "quota";
+            _hourFireDownloadWhy = "hourquota";
         }
 
         PersistRecoveryFires();
@@ -785,13 +785,22 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>The stored token, or null.</returns>
     public string? GetPendingFireWhy(bool upload)
     {
-        var when = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
-        if (!when.HasValue || DateTime.UtcNow >= when.Value)
+        // F-M902: eine Richtung kann ZWEI Feuer tragen. Der Grund gehört zum jeweils anstehenden
+        // Topf — steht nur das Stundenfeuer an, muss die Statuszeile dessen Grund nennen dürfen,
+        // sonst stünde dort ein Termin ohne Ursache.
+        var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+        if (tag.HasValue && DateTime.UtcNow < tag.Value)
         {
-            return null; // an elapsed deadline is not a pending fire (F-M368)
+            return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
         }
 
-        return upload ? _recoveryFireUploadWhy : _recoveryFireDownloadWhy;
+        var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+        if (stunde.HasValue && DateTime.UtcNow < stunde.Value)
+        {
+            return upload ? _hourFireUploadWhy : _hourFireDownloadWhy;
+        }
+
+        return null; // an elapsed deadline is not a pending fire (F-M368)
     }
 
     /// <summary>
@@ -807,9 +816,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         if (string.IsNullOrEmpty(why))
         {
             // A fire from an older state file carries no token — say that it is a retry, not why.
-            return (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue
-                ? "retry scheduled (reason not recorded)"
-                : null;
+            var irgendwas = upload
+                ? (_recoveryFireUploadUtc.HasValue || _hourFireUploadUtc.HasValue)
+                : (_recoveryFireDownloadUtc.HasValue || _hourFireDownloadUtc.HasValue);
+            return irgendwas ? "retry scheduled (reason not recorded)" : null;
         }
 
         return ReasonText(upload ? "upload" : "download", why);
@@ -869,6 +879,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return why switch
         {
             "quota" => direction + " quota/rate limit — rescheduled",
+            // F-M902: das EIGENE Feuer der leeren Stunde — es ist kein Tageslimit und soll auch nicht
+            // so heissen, sonst sucht der Leser den Fehler im falschen Topf.
+            "hourquota" => "subsource hourly window spent — rescheduled",
             "respaced" => "rate limit or lock busy — rescheduled",
             // The maintenance slots (database refresh, OSHash refresh, upload postprocessing) defer for
             // exactly one cause — a run lock that was busy (F-M475).
