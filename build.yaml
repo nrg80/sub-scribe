@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.11"
+version: "12.4.2.12"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.12: the empty hour of subsource.net takes the same road as the day limit — one recovery fire, next full hour plus 5 to 15 minutes.
   v12.4.2.11: the hourly allowance of subsource.net now arms a recovery fire too — next full hour plus 5 to 15 minutes.
   v12.4.2.10: a dropped recovery fire leaves no engine scope behind (F-M897).
   v12.4.2.9: a recovery fire asks only the sources that ran into their quota; the scheduled run no longer steps aside for a pending fire.

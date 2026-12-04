@@ -1376,36 +1376,19 @@ public sealed class DownloadPipeline : IDisposable
         };
         if (read == QuotaRead.Paused)
         {
-            // F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann
-            // jetzt auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter"): das
-            // Stundenfenster wird nicht mehr ausgesessen und nicht mehr stillschweigend dem nächsten Anker
-            // überlassen — die Quelle liefert den Termin (nächste volle Stunde + 5..15 min) und der wird
-            // zum Feuer. F-M835 bleibt für alles andere gültig: die Quelle nimmt für diesen Lauf nicht teil.
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire,
+            // wie für das tageslimit auch"): die fünfte Quelle meldet ihre leere STUNDE nicht mehr als
+            // „Paused", sondern wie das Tageslimit als „Spent" mit Termin — sie läuft damit durch
+            // denselben Weg. Dieser Zweig bleibt für eine Quelle, die von sich aus pausiert: sie nimmt
+            // für den Rest des Laufs nicht teil, ohne Feuer (F-M835).
             if (!string.IsNullOrEmpty(quelle))
             {
                 MerkeQuelleTot(quelle);
             }
 
-            if (kontingent.PauseFireAtUtc is { } pauseFire)
-            {
-                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
-                    upload: false, pauseFire.UtcDateTime, quelle);
-                _logger.LogWarning(
-                    "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run; recovery fire at {Fire:yyyy-MM-dd HH:mm} UTC (F-M898).",
-                    quelle ?? "source",
-                    pauseFire.UtcDateTime);
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
-                    quelle ?? "source");
-            }
-
-            // F-M898: eine leere STUNDE ist kein leerer Tag. Ohne dieses Ende liefe der Lauf in den
-            // Tages-Zweig und stellte ein Feuer auf die nächste UTC-Mitternacht — das spätere gewinnt
-            // (F-M822), und das Stundenfeuer wäre umsonst gestellt.
-            return false;
+            _logger.LogWarning(
+                "[Sub Scribe-D] {Source}: the source reports itself paused — out for this run (F-M835).",
+                quelle ?? "source");
         }
 
         if (read == QuotaRead.Available)
@@ -1503,8 +1486,17 @@ public sealed class DownloadPipeline : IDisposable
         // coordinator (30..300 min, crypto RNG, per fire, direction-independent).
         // F-M897: das Feuer traegt die Quelle mit, deren Kontingent erschoepft ist. Beim Feuern fragt der
         // Lauf dann nur sie — die uebrigen Engines haben in der Zwischenzeit nichts verpasst.
+        // F-M898: die Zugabe hängt am FENSTER der Auskunft — die leere Stunde der fünften Quelle bekommt
+        // 5..15 min, ihr Tag 15..45 min (F-M880), jede andere Quelle die allgemeinen 30..300 min (F-M874).
+        var zugabeFenster = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, kontingent.Window)
+            ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
+                ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
-            upload: false, effectiveReset.ToUniversalTime(), quelle);
+            upload: false,
+            effectiveReset.ToUniversalTime(),
+            zugabeFenster.Item1,
+            zugabeFenster.Item2,
+            quelle);
         return false;
     }
 
@@ -2371,13 +2363,6 @@ public sealed class DownloadPipeline : IDisposable
                     // sie zum Feuer. Das TAGES-Budget der fünften Quelle trägt sie (nächste UTC-Mitternacht
                     // plus 30..300 min), das STUNDEN-Budget nicht mehr („no recovery fire"). Die Sammelstelle
                     // behält das spätere der beiden Feuer — „or later if already one scheduled".
-                    // F-M898: eine PAUSE (Stundenbudget der fünften Quelle) bringt ihren eigenen Termin mit.
-                    if (abrufKontingent.PauseFireAtUtc is { } pauseFrist)
-                    {
-                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
-                            upload: false, pauseFrist.UtcDateTime, key);
-                    }
-
                     if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
                     {
                         // F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim
@@ -2392,15 +2377,20 @@ public sealed class DownloadPipeline : IDisposable
                         // Quelle wuerfelt ihr eigenes Fenster, die anderen bleiben bei 30..300. Beide Wege
                         // wuerfeln jetzt — F-M879 hat die Zugabe vom Balken genommen, also darf sie hier
                         // nicht mehr fehlen (vorher trug die Frist der fuenften Quelle sie schon).
-                        var zugabe = string.Equals(key, "subsource", StringComparison.Ordinal)
-                            ? (Sources.Subsource.SubsourceBackoff.DayLow, Sources.Subsource.SubsourceBackoff.DayHigh)
+                        // F-M898: das FENSTER der Auskunft entscheidet die Zugabe — „hour" bekommt
+                        // 5..15 min (leere Stunde), „day" bei der fünften Quelle 15..45 min (F-M880),
+                        // alles andere die allgemeinen 30..300 min (F-M874).
+                        var zugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(key, abrufKontingent.Window)
+                            is { } fenster
+                            ? (TimeSpan.FromMinutes(fenster.Low), TimeSpan.FromMinutes(fenster.High))
                             : (TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes),
                                TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes));
                         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
                             upload: false,
                             ablaufFrist.UtcDateTime,
                             (int)zugabe.Item1.TotalMinutes,
-                            (int)zugabe.Item2.TotalMinutes);
+                            (int)zugabe.Item2.TotalMinutes,
+                            key);
                     }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",

@@ -170,29 +170,37 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
         {
-            // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run,
-            // no recovery fire." Das Stunden-Budget leer heißt also: die Quelle fällt für diesen Lauf aus
-            // der Kette und es wird KEIN Feuer gestellt — der nächste Anker holt sie wieder. Deshalb
-            // trägt die Auskunft hier keine Frist (F-M840: die Quelle nennt für die Stunde keinen Termin).
+            // F-M835 galt bis zum 04.12.2026: „Subsource hourly quota exceeded: does not participate in
+            // run, no recovery fire." Das TEILNAHME-Verbot bleibt (die Quelle fällt für diesen Lauf aus
+            // der Kette), das FEUER-Verbot ist mit F-M898 gefallen. Die Quelle nennt für die Stunde
+            // weiterhin keinen Termin (F-M840) — der Termin „nächste volle Stunde" ist unsere Setzung.
             // F-M872: die ZAHLEN gehören trotzdem dem Topf der angefragten Richtung (F-M839) — die Zeile
-            // des Tages zeigt 3.608/7.200, die der Stunde 1.800/1.800. Das Urteil „Paused" gilt der
+            // des Tages zeigt 3.608/7.200, die der Stunde 1.800/1.800. Das Urteil „Spent" gilt der
             // Quelle, nicht dem einzelnen Topf; es entscheidet den Lauf, nicht die Zahl am Balken.
+            //
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann
+            // jetzt auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter", und nach
+            // dem Einbau: „Und pause ist verkehrt. Ich will ein Recovery fire, wie für das tageslimit
+            // auch"): kein Sonderzustand mehr. Die leere Stunde meldet „Spent" und trägt einen Termin wie
+            // das Tageslimit — die nächste volle Stunde; die Zugabe von 5..15 Minuten gibt der Planer
+            // aus `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
             return new SourceQuotaAnswer(
-                SourceQuotaState.Paused,
+                // F-M898: dieselbe Auskunft wie beim TAGES-Budget — „Spent" und ein Feuer. Betreiber:
+                // „Und pause ist verkehrt. Ich will ein Recovery fire, wie für das tageslimit auch."
+                SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                ResetAtUtc: null,
+                // Der Termin ist die nächste volle Stunde; die Zugabe (5..15 min) gibt der Planer aus
+                // `QuotaJitterMinutes("subsource", "hour")` hinzu — genau wie beim Tag (F-M880).
+                ResetAtUtc: new DateTimeOffset(
+                    Sources.Subsource.SubsourceBackoff.NextFullHour(_context.Clock),
+                    TimeSpan.Zero),
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " left) — out for this run, recovery fire at the next full hour plus 5..15 min")
+                        + " left) — out for this run, one recovery fire at the next full hour")
             {
                 KeepsQuota = true,
                 Plan = "Free",
                 Window = forDownload ? "day" : "hour",
-                // F-M898: die Stunde stellt jetzt ein Feuer — nächste volle Stunde plus 5..15 min.
-                PauseFireAtUtc = new DateTimeOffset(
-                    Sources.Subsource.SubsourceBackoff.HourFireAt(
-                        _context.Clock, Sources.Subsource.SubsourceBackoff.Dice()),
-                    TimeSpan.Zero),
             };
         }
 

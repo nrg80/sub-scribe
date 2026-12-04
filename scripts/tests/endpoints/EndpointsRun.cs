@@ -813,7 +813,9 @@ internal static class Program
         Check("F-M897: der Abruf fragt nur die Engines des Feuers",
             download897.Contains("public IReadOnlyCollection<string>? OnlySources", StringComparison.Ordinal)
             && download897.Contains("SourceOrder.Engines(_sources, _config, isSeries, OnlySources)", StringComparison.Ordinal)
-            && download897.Contains("upload: false, effectiveReset.ToUniversalTime(), quelle)", StringComparison.Ordinal));
+            && download897.Contains("effectiveReset.ToUniversalTime(),", StringComparison.Ordinal)
+            && download897.Contains("zugabeFenster.Item2,", StringComparison.Ordinal)
+            && download897.Contains("quelle);", StringComparison.Ordinal));
         Check("F-M897: der Filter laesst nie eine leere Liste stehen (veralteter Umfang schaltet nichts stumm)",
             order897.Contains("IReadOnlyCollection<string>? only = null", StringComparison.Ordinal)
             && order897.Contains("only == null || only.Count == 0", StringComparison.Ordinal)

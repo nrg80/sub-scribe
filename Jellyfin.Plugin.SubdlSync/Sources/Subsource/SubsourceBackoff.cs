@@ -113,6 +113,40 @@ public static class SubsourceBackoff
         => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
+    /// F-M898: die nächste volle Stunde in UTC — der Termin, den die Quelle für ihr Stundenfenster
+    /// NICHT nennt (<c>x-ratelimit-reset</c> gehört dem Minutentopf, gemessen 04.12.2026: die Kopfzeile
+    /// wanderte im Takt der Abfragen mit, 09:50:38 → 09:51:48 bei 70 s Pause).
+    /// </summary>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <returns>Der Zeitpunkt in UTC.</returns>
+    public static DateTime NextFullHour(TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
+        return jetzt.Date.AddHours(jetzt.Hour + 1);
+    }
+
+    /// <summary>
+    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..15 min für die
+    /// STUNDE, 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
+    /// Planers gilt (30..300 min, F-M874) — für jede andere Quelle und jedes andere Fenster.
+    /// </summary>
+    /// <param name="key">Der Schlüssel der Quelle.</param>
+    /// <param name="window">Das Fenster aus der Auskunft (<c>hour</c>/<c>day</c>).</param>
+    /// <returns>Die Grenzen in Minuten oder <c>null</c>.</returns>
+    public static (int Low, int High)? QuotaJitterMinutes(string? key, string? window)
+    {
+        if (!string.Equals(key, "subsource", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return string.Equals(window, "hour", StringComparison.Ordinal)
+            ? ((int)HourLow.TotalMinutes, (int)HourHigh.TotalMinutes)
+            : ((int)DayLow.TotalMinutes, (int)DayHigh.TotalMinutes);
+    }
+
+    /// <summary>
     /// F-M898: der Termin des Feuers nach einem erschöpften STUNDEN-Budget. Die Quelle nennt für die
     /// Stunde keinen Termin (F-M840: <c>x-ratelimit-reset</c> gehört dem Minutentopf), also gilt die
     /// nächste volle Stunde plus die gewürfelte Zugabe von 5 bis 15 Minuten.

@@ -4349,22 +4349,28 @@ public sealed class UploadPipeline : IPackFiller
             return false;
         }
 
-        if (read == QuotaRead.Paused)
+        if (read == QuotaRead.Spent
+            && string.Equals(kontingent.Window, "hour", StringComparison.Ordinal)
+            && kontingent.ResetAtUtc is { } stundenFrist)
         {
-            // F-M898: Stunden-Budget leer — der Termin der Quelle wird zum Feuer (nächste volle Stunde
-            // plus 5..15 min). Ohne Termin bleibt es beim alten Weg: Quelle raus, kein Feuer (F-M835).
-            if (kontingent.PauseFireAtUtc is { } pauseFire)
-            {
-                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
-                    upload: true, pauseFire.UtcDateTime, quelle);
-                _logger.LogWarning(
-                    "[Sub Scribe] {Source}: hour allowance spent — out for this run; recovery fire at {Fire:yyyy-MM-dd HH:mm} UTC (F-M898).",
-                    quelle ?? "source",
-                    pauseFire.UtcDateTime);
-            }
-
-            // F-M898: die leere Stunde ist kein leerer Tag — sonst liefe der Lauf in den Tages-Zweig
-            // und stellte ein Feuer auf die nächste UTC-Mitternacht (das spätere gewinnt, F-M822).
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire,
+            // wie für das tageslimit auch"): die leere STUNDE läuft wie das Tageslimit — ein Feuer auf
+            // den Termin der Auskunft (nächste volle Stunde) mit der Zugabe des Fensters (5..15 min).
+            var stundenZugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, "hour")
+                ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
+                    ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+                upload: true,
+                stundenFrist.UtcDateTime,
+                stundenZugabe.Item1,
+                stundenZugabe.Item2,
+                quelle);
+            var stundenFeuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);
+            _logger.LogWarning(
+                "[Sub Scribe] Hour allowance spent — run stopped; recovery fire ~{Next} local (F-M898).",
+                stundenFeuer.HasValue
+                    ? TimeZoneInfo.ConvertTimeFromUtc(stundenFeuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                    : "next scheduled run");
             return false;
         }
 
