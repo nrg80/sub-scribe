@@ -12,9 +12,9 @@
         "version": "12.4.2.19",
         "changelog": "v12.4.2.19: the hour fire carries its own defer line under the workers, with its own cause.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.19-dev/Jellyfin.Plugin.SubdlSync_12.4.2.19.zip",
-        "checksum": "38a4ef9a2e1cd9844acc3d1d3141f4bb",
-        "timestamp": "2026-12-04T13:54:19Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.19/Jellyfin.Plugin.SubdlSync_12.4.2.19.zip",
+        "checksum": "1d99e0d8beaadafc3c2cc4ccd7b5f6e5",
+        "timestamp": "2026-12-04T14:01:25Z"
       }
     ]
   }
