@@ -40,7 +40,11 @@ Because a stop alone retries nothing. A direction that has stopped waits for its
 
 ## How the moment is diced
 
-**The day limits vote first, and the dice come afterwards** (F-M902, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison — nothing is diced before the vote — and the **maximum** wins. Only on that winner does the coordinator roll **thirty to two hundred and forty minutes**, and the roll belongs to the chosen moment, not to the event: the same deadline always draws the same offset, a later one draws exactly once more. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it. Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
+**The day limits vote first, and the dice come afterwards** (F-M902, operator order 04.12.2026: *„Gevotet wird das maximum der anstehenden tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min bis 240 min"* and *„bitte mit den mettotageslimits ohne jitter. Den jitter dann on top"*). The anchor is the site's own reset when the answer or the refusal carries one; a reset in the past, or more than a day ahead, is not used, and a retry hint in seconds stands in for it. Without either, the anchor is the next midnight in UTC. The four day limits put their **bare** reported times into one comparison, and nothing is diced before the vote. The **maximum** wins.
+Only on that winner does the coordinator roll **thirty to two hundred and forty minutes**. The roll belongs to the chosen moment, not to the
+event: the same deadline always draws the same offset, and a later one draws exactly once more. The offset exists because every client of the site returns at the same moment, so the fire lands well after the reset instead of on it.
+
+Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
 
 **The empty hour of the fifth source is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, F-M902).
 
@@ -131,7 +135,6 @@ fourth source sends no such header but names its own reset in its answer (`reset
 measured), so its fire landed on the fallback instead of on the time it had just told us.
 
 Order now: `kontingent.ResetAtUtc` (the source that sent the 429) → the subdl.com header → UTC midnight as the
-last anchor. That time is the **vote**, not the fire: the day limits' bare deadlines are compared and the
-maximum wins, then the coordinator adds its single 30–240 minute throw (F-M902, taking over F-M152's window) —
-so the anti-herd property is unchanged while the moment is now shared by all four day limits instead of diced
-once per source.
+last anchor. That time is the **vote**, not the fire. The day limits' bare deadlines are compared, and the maximum wins.
+Then the coordinator adds its single 30–240 minute throw (F-M902, taking over F-M152's window). The anti-herd
+property is unchanged, and all four day limits now share one moment instead of dicing one each.
