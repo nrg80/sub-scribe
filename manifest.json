@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.13",
-        "changelog": "v12.4.2.13: the empty hour falls out of the run and arms a recovery fire on the reported time plus 5 minutes plus up to 15 minutes jitter.",
+        "version": "12.4.2.14",
+        "changelog": "v12.4.2.14: the empty hour fires flat on the full hour after next plus 5 to 35 minutes — the reported time is no longer read.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.13-dev/Jellyfin.Plugin.SubdlSync_12.4.2.13.zip",
-        "checksum": "e21b9df55919128eb52bb702f44cc4ca",
-        "timestamp": "2026-12-04T10:05:58Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.14-dev/Jellyfin.Plugin.SubdlSync_12.4.2.14.zip",
+        "checksum": "2207ea73f79e9a771ea13620e4667e22",
+        "timestamp": "2026-12-04T10:28:23Z"
       }
     ]
   }
