@@ -244,6 +244,9 @@ public sealed class ScribeEventDispatcher : IDisposable
         _libraryManager.ItemAdded += OnItemAdded;
         LoadQueues();
         Instance = this;
+        // F-M903: a fresh dispatcher means the host is up again — release the scan brake a previous
+        // shutdown may have set.
+        ScribeScanStop.Reset();
         LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] Active."); // No queue counts
     }
 
@@ -2696,6 +2699,10 @@ public sealed class ScribeEventDispatcher : IDisposable
     public void Dispose()
     {
         _libraryManager.ItemAdded -= OnItemAdded;
+        // F-M903: the host is taking the plugin down. A scan that is still running must not start
+        // another item — its media-source reads fail on the disposed provider and each such item
+        // would drop out of the queue without a word.
+        ScribeScanStop.Signal();
         _debounceTimer?.Dispose();
         _cts.Cancel();
         _cts.Dispose();

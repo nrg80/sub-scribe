@@ -93,6 +93,11 @@
       ],
       "invariant": true
     },
+    "shutdown": {
+      "args": [
+        "<root>"
+      ]
+    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
     },
@@ -1782,6 +1787,11 @@
       "suite": "readability",
       "checks": 33,
       "requirement": "NF-11"
+    },
+    "T538": {
+      "suite": "shutdown",
+      "checks": 16,
+      "requirement": "F-M903"
     }
   }
 }
