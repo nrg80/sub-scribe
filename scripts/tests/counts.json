@@ -100,6 +100,9 @@
       "args": [
         "<root>"
       ]
+    },
+    "readability": {
+      "python": "scripts/tests/readability/check.py"
     }
   },
   "tests": {
@@ -1774,6 +1777,11 @@
       "checks": 4,
       "requirement": "F-M898",
       "title": "Das Stundenbudget der fuenften Quelle stellt ein Feuer: naechste volle Stunde plus 5..15 min."
+    },
+    "T537": {
+      "suite": "readability",
+      "checks": 33,
+      "requirement": "NF-11"
     }
   }
 }
