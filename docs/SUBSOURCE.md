@@ -286,12 +286,12 @@ Every answer names all three buckets — `x-ratelimit-remaining` for the minute,
 therefore keeps a **readable** allowance (`CanQuota = true`) and the run asks for it before calling.
 
 A spent **hour** bucket takes the source out of the run and arms the **hour fire**, which is a pot of its
-own since F-M902: the anchor is the **next-next full hour** — spent at 13:22 → 15:00 — plus **five to
-thirty-five minutes** of dice, so 15:05…15:35. It is deliberately **not** merged with the day fire; a
-later day fire used to swallow it. A spent **day** bucket takes the source out as well, and its fire goes
-into the shared **day pot**, where all four day limits vote with their bare reported times and the
-maximum wins before a single 30–240 minute throw is added (F-M902; the older "latest deadline wins"
-rule of F-M822 no longer decides the day moment). Only the **minute** window is sat out, and its
+own since F-M902. Its anchor is the **next-next full hour**, so spent at 13:22 → 15:00, plus **five to
+thirty-five minutes** of dice, which lands at 15:05…15:35. It is deliberately **not** merged with the day
+fire, because a later day fire used to swallow it. A spent **day** bucket takes the source out as well, and its fire goes
+into the shared **day pot**. There all four day limits vote with their bare reported times, and the
+maximum wins (F-M902). Only then is a single 30–240 minute throw added, so the older "latest deadline
+wins" rule of F-M822 no longer decides the day moment. Only the **minute** window is sat out, and its
 offset is **three to five seconds**.
 
 ## Where it sits

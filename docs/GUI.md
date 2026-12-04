@@ -209,13 +209,14 @@ credentials the login line stays **green** and says `No key, 5 free downloads da
 
 ## The subsource.net card
 
-The card declares its fields in the order the engine lists them: the `Download` switch, one **secret key**
-field `API key` marked required (help `Free API key after registration at subsource.net.`, linking to
-`https://subsource.net`, F-M833), then the `Packs` badge and `Prefer season pack` — the same two pack switches,
-key for key and word for word, as on the SubDL and tvsubtitles cards (F-M831): `Packs` decides whether season
-archives are offered, the preference whether the archive is taken instead of single episodes, and both are
-always visible (no `VisibleWhen` — the old condition `packsEnabled = "set"` was in the secret-field vocabulary,
-never matched, and hid the row for good; F-M901). It declares **no `Upload` field**: the documented API has no submit route, so the source
+The card declares its fields in the order the engine lists them. First the `Download` switch, then one
+**secret key** field `API key`, marked required, with the help line `Free API key after registration at
+subsource.net.` and a link to `https://subsource.net` (F-M833). Then the `Packs` badge and `Prefer season
+pack` — the same two switches, key for key and word for word, as on the SubDL and tvsubtitles cards (F-M831).
+`Packs` decides whether season archives are offered, and the preference decides whether the archive is taken
+instead of single episodes. Both switches are always visible, because neither declares a `VisibleWhen`.
+The old condition asked a switch for `"set"`, which a switch never answers, so the row stayed hidden for good
+(F-M901). It declares **no `Upload` field**: the documented API has no submit route, so the source
 has no upload capability to switch. F-M478 asks for a visible, switched-off switch with its reason where a
 capability is missing; here the card carries none at all, and that gap is recorded in
 [SUBSOURCE.md](SUBSOURCE.md) rather than glossed over.
