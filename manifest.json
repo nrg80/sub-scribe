@@ -12,9 +12,9 @@
         "version": "12.4.2.8",
         "changelog": "v12.4.2.8: the plugin now has its own entry in the admin menu on the left, next to the other tools.\n       Its page no longer has to be found through Plugins -> All -> Sub Scribe (F-M896).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.8-dev/Jellyfin.Plugin.SubdlSync_12.4.2.8.zip",
-        "checksum": "9d9115c2110b48feda5ea184b8c2782b",
-        "timestamp": "2026-12-03T19:24:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.8/Jellyfin.Plugin.SubdlSync_12.4.2.8.zip",
+        "checksum": "47d7ff7b2c3462cea83a1f33b9d5e8be",
+        "timestamp": "2026-12-04T07:54:25Z"
       }
     ]
   }
