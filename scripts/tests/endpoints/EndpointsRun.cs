@@ -881,7 +881,7 @@ internal static class Program
         // bleibt unberuehrt. Das einzige was einen Recovery run triggert bei erschoepftem tagesquota ist damit
         // ein scheduled run."): der Ankunfts-Zyklus stellt nie ein Feuer, und der Nachlauf wartet JobSpacing.
         var coordinatorSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
-        int fireAtPos = coordinatorSrc.IndexOf("public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)", StringComparison.Ordinal);
+        int fireAtPos = coordinatorSrc.IndexOf("public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)", StringComparison.Ordinal);
         int firePos = coordinatorSrc.IndexOf("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal);
         int overloadPos = coordinatorSrc.IndexOf("public void ScheduleOverloadFire(bool upload, DateTime nowUtc)", StringComparison.Ordinal);
         Check("F-M889: an arrival marks itself, so the coordinator can tell it apart",

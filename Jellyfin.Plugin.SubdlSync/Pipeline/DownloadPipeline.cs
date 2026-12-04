@@ -1376,18 +1376,36 @@ public sealed class DownloadPipeline : IDisposable
         };
         if (read == QuotaRead.Paused)
         {
-            // F-M835 (Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in
-            // run, no recovery fire"): Stunden-Budget leer — die Quelle ist für diesen Lauf raus und es wird
-            // KEIN Feuer gestellt. Der nächste Anker holt sie wieder; ein Feuer auf „jetzt plus eine Stunde"
-            // wäre geraten, weil die Quelle für die Stunde keinen Termin herausgibt (F-M840).
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann
+            // jetzt auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter"): das
+            // Stundenfenster wird nicht mehr ausgesessen und nicht mehr stillschweigend dem nächsten Anker
+            // überlassen — die Quelle liefert den Termin (nächste volle Stunde + 5..15 min) und der wird
+            // zum Feuer. F-M835 bleibt für alles andere gültig: die Quelle nimmt für diesen Lauf nicht teil.
             if (!string.IsNullOrEmpty(quelle))
             {
                 MerkeQuelleTot(quelle);
             }
 
-            _logger.LogWarning(
-                "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
-                quelle ?? "source");
+            if (kontingent.PauseFireAtUtc is { } pauseFire)
+            {
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
+                    upload: false, pauseFire.UtcDateTime, quelle);
+                _logger.LogWarning(
+                    "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run; recovery fire at {Fire:yyyy-MM-dd HH:mm} UTC (F-M898).",
+                    quelle ?? "source",
+                    pauseFire.UtcDateTime);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
+                    quelle ?? "source");
+            }
+
+            // F-M898: eine leere STUNDE ist kein leerer Tag. Ohne dieses Ende liefe der Lauf in den
+            // Tages-Zweig und stellte ein Feuer auf die nächste UTC-Mitternacht — das spätere gewinnt
+            // (F-M822), und das Stundenfeuer wäre umsonst gestellt.
+            return false;
         }
 
         if (read == QuotaRead.Available)
@@ -2353,6 +2371,13 @@ public sealed class DownloadPipeline : IDisposable
                     // sie zum Feuer. Das TAGES-Budget der fünften Quelle trägt sie (nächste UTC-Mitternacht
                     // plus 30..300 min), das STUNDEN-Budget nicht mehr („no recovery fire"). Die Sammelstelle
                     // behält das spätere der beiden Feuer — „or later if already one scheduled".
+                    // F-M898: eine PAUSE (Stundenbudget der fünften Quelle) bringt ihren eigenen Termin mit.
+                    if (abrufKontingent.PauseFireAtUtc is { } pauseFrist)
+                    {
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
+                            upload: false, pauseFrist.UtcDateTime, key);
+                    }
+
                     if (abrufKontingent.ResetAtUtc is { } ablaufFrist)
                     {
                         // F-M874 (Betreiberanweisung 01.12.2026: „Ja trotzdem auf alle tageslimits beim

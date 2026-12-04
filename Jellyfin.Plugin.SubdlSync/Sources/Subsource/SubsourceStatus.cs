@@ -183,11 +183,16 @@ public sealed class SubsourceStatus : ISourceStatus
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
                 ResetAtUtc: null,
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
-                        + " left) — out for this run, no fire")
+                        + " left) — out for this run, recovery fire at the next full hour plus 5..15 min")
             {
                 KeepsQuota = true,
                 Plan = "Free",
                 Window = forDownload ? "day" : "hour",
+                // F-M898: die Stunde stellt jetzt ein Feuer — nächste volle Stunde plus 5..15 min.
+                PauseFireAtUtc = new DateTimeOffset(
+                    Sources.Subsource.SubsourceBackoff.HourFireAt(
+                        _context.Clock, Sources.Subsource.SubsourceBackoff.Dice()),
+                    TimeSpan.Zero),
             };
         }
 

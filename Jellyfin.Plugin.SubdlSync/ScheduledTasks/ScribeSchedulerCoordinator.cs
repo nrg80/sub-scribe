@@ -552,7 +552,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     /// <returns>True when the fire was (re)scheduled; false when the slot's
     /// reschedule limit (16) is exhausted (user decision 25.09.2026).</returns>
-    public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)
+    /// <param name="source">F-M897/F-M898: die Quelle, deren Kontingent das Feuer anfordert.</param>
+    public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)
     {
         // The respacing path (lock-busy / rate limit): every REQUEST is
         // counted, before the duplicate check, so repeated triggers for the same slot
@@ -569,7 +570,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return false;
         }
 
-        ScheduleRecoveryFireInternal(upload, fireAtUtc, overload: false, alreadyJittered: true, why: "respaced");
+        ScheduleRecoveryFireInternal(
+            upload, fireAtUtc, overload: false, alreadyJittered: true, why: "respaced", source: source);
         return true;
     }
 

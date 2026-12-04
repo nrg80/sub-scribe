@@ -1917,10 +1917,14 @@ internal static class Program
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
             "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
-        Check(!subsourceStatusText.Contains("AddHours(1)", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("ResetAtUtc: null", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("out for this run, no fire", StringComparison.Ordinal),
-            "F-M840: das erschoepfte Stunden-Budget traegt keine Frist und rechnet keine Stunde mehr — es stellt kein Feuer");
+        // F-M898 (Betreiberanweisung 04.12.2026: „kann jetzt auch ins recovery fire delegiert werden. Plus
+        // 5 plus 15 Minuten jitter"): die Stunde nennt weiter KEINE Frist (der Balken bleibt ehrlich,
+        // F-M840/F-M879) — das Feuer bekommt seinen Termin aus dem eigenen Feld `PauseFireAtUtc`.
+        Check(subsourceStatusText.Contains("ResetAtUtc: null", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("PauseFireAtUtc", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("SubsourceBackoff.HourFireAt", StringComparison.Ordinal)
+              && subsourceStatusText.Contains("next full hour plus 5..15 min", StringComparison.Ordinal),
+            "F-M898: das erschoepfte Stunden-Budget traegt keine Frist in der Anzeige, aber einen Feuer-Termin");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
@@ -2525,8 +2529,15 @@ internal static class Program
         // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
         // recovery fire." — für das Stunden-Budget gibt es keine Zugabe mehr, und ein Feuer stellt nur
         // das TAGES-Budget: Frist plus 30 bis 300 Minuten, spätestens das spätere bleibt stehen.
-        Check(b.GetMethod("HourRecoveryOffset", new[] { typeof(double) }) is null,
-            "F-M835: ein erschoepftes STUNDEN-Budget stellt kein Feuer mehr — die Zugabe ist ersatzlos weg");
+        var stundenZugabe898 = b.GetMethod("HourRecoveryOffset", new[] { typeof(double) });
+        bool StundenZugabePasst898 = stundenZugabe898 is not null
+            && Enumerable.Range(0, 200).All(i =>
+            {
+                var zug = (TimeSpan)stundenZugabe898.Invoke(null, new object[] { i / 200d })!;
+                return zug >= TimeSpan.FromMinutes(5) && zug <= TimeSpan.FromMinutes(15);
+            });
+        Check(StundenZugabePasst898 && b.GetMethod("HourFireAt", new[] { typeof(TimeProvider), typeof(double) }) is not null,
+            "F-M898: ein erschoepftes STUNDEN-Budget traegt eine Zugabe von 5 bis 15 Minuten und einen Termin");
         var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
         TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
         // F-M880: die fuenfte Quelle hat ein eigenes Fenster (15..45 min), die anderen bleiben bei 30..300.
@@ -2553,9 +2564,10 @@ internal static class Program
         int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
         Check(stundenBlock.Length > 0
-              && !stundenBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal)
-              && stundenBlock.Contains("no fire (F-M835)", StringComparison.Ordinal),
-            "F-M835: der Stunden-Zweig nimmt die Quelle aus dem Lauf und stellt KEIN Feuer");
+              && stundenBlock.Contains("PauseFireAtUtc", StringComparison.Ordinal)
+              && stundenBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal)
+              && stundenBlock.Contains("F-M898", StringComparison.Ordinal),
+            "F-M898: der Stunden-Zweig nimmt die Quelle aus dem Lauf UND stellt das Feuer der Quelle");
 
         // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
         // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
@@ -2613,8 +2625,8 @@ internal static class Program
         int pausiert = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string pausiertBlock = pausiert >= 0 ? pipeline835.Substring(pausiert, 900) : string.Empty;
         Check(pausiertBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
-              && !pausiertBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal),
-            "F-M872: eine gemeldete leere STUNDE nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
+              && pausiertBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal),
+            "F-M872: eine gemeldete leere STUNDE nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren — und stellt seit F-M898 das Feuer");
 
         int pausiertZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)", StringComparison.Ordinal);
         string pausiertQuelle = pausiertZweig >= 0 ? subsourceStatus.Substring(pausiertZweig, 1600) : string.Empty;

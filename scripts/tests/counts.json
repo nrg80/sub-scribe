@@ -1744,6 +1744,12 @@
       "checks": 8,
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
+    },
+    "T532": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M898",
+      "title": "Das Stundenbudget der fuenften Quelle stellt ein Feuer: naechste volle Stunde plus 5..15 min."
     }
   }
 }

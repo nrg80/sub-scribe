@@ -302,6 +302,18 @@ public sealed record SourceQuotaAnswer(
     /// „requests (hour)" und „requests (day)" statt „downloads"/„requests".
     /// </summary>
     public string? Window { get; init; }
+
+    /// <summary>
+    /// F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann jetzt
+    /// auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter"): der Termin, an dem eine
+    /// PAUSIERTE Quelle wieder gefragt werden darf — <c>null</c>, wenn die Pause keinen kennt.
+    /// <para>
+    /// Getrennt von <see cref="ResetAtUtc"/>: der Balken zeigt nur, was die Quelle SELBST meldet
+    /// (F-M879), und die Stunde nennt nichts (F-M840). Dieser Termin ist eine Entscheidung des Plugins
+    /// (nächste volle Stunde plus 5..15 min) und gehört deshalb in keine Anzeige, sondern nur ans Feuer.
+    /// </para>
+    /// </summary>
+    public DateTimeOffset? PauseFireAtUtc { get; init; }
 }
 
 /// <summary>

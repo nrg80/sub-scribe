@@ -55,11 +55,16 @@ public static class SubsourceBackoff
     /// <summary>Obere Zugabe im Minutenfenster (0,25 s).</summary>
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
-    /// <summary>Untere Zugabe im Stundenfenster (30 s).</summary>
-    public static readonly TimeSpan HourLow = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann jetzt
+    /// auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter"): untere Zugabe im
+    /// Stundenfenster. Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830), das Stundenfenster
+    /// stellt jetzt ein Feuer — mit 5 bis 15 Minuten Zugabe.
+    /// </summary>
+    public static readonly TimeSpan HourLow = TimeSpan.FromMinutes(5);
 
-    /// <summary>Obere Zugabe im Stundenfenster (90 s).</summary>
-    public static readonly TimeSpan HourHigh = TimeSpan.FromSeconds(90);
+    /// <summary>F-M898: obere Zugabe im Stundenfenster (15 min).</summary>
+    public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
@@ -98,6 +103,29 @@ public static class SubsourceBackoff
     // recovery fire." Ein erschöpftes STUNDEN-Budget stellt kein Feuer — es gibt dafür bewusst keine
     // Zahl in dieser Datei. Die Quelle fehlt für den Rest des Laufs und kommt mit dem nächsten Anker
     // wieder.
+
+    /// <summary>
+    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 15 min).
+    /// </summary>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Die Zugabe.</returns>
+    public static TimeSpan HourRecoveryOffset(double dice)
+        => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
+
+    /// <summary>
+    /// F-M898: der Termin des Feuers nach einem erschöpften STUNDEN-Budget. Die Quelle nennt für die
+    /// Stunde keinen Termin (F-M840: <c>x-ratelimit-reset</c> gehört dem Minutentopf), also gilt die
+    /// nächste volle Stunde plus die gewürfelte Zugabe von 5 bis 15 Minuten.
+    /// </summary>
+    /// <param name="clock">Die Uhr des Plugins.</param>
+    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
+    /// <returns>Der Zeitpunkt in UTC.</returns>
+    public static DateTime HourFireAt(TimeProvider clock, double dice)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
+        return jetzt.Date.AddHours(jetzt.Hour + 1) + HourRecoveryOffset(dice);
+    }
 
     /// <summary>
     /// F-M835/F-M880: die gewürfelte Zugabe für das Feuer nach einem erschöpften TAGES-Budget der

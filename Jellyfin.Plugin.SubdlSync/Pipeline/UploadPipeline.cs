@@ -4349,6 +4349,25 @@ public sealed class UploadPipeline : IPackFiller
             return false;
         }
 
+        if (read == QuotaRead.Paused)
+        {
+            // F-M898: Stunden-Budget leer — der Termin der Quelle wird zum Feuer (nächste volle Stunde
+            // plus 5..15 min). Ohne Termin bleibt es beim alten Weg: Quelle raus, kein Feuer (F-M835).
+            if (kontingent.PauseFireAtUtc is { } pauseFire)
+            {
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFireAt(
+                    upload: true, pauseFire.UtcDateTime, quelle);
+                _logger.LogWarning(
+                    "[Sub Scribe] {Source}: hour allowance spent — out for this run; recovery fire at {Fire:yyyy-MM-dd HH:mm} UTC (F-M898).",
+                    quelle ?? "source",
+                    pauseFire.UtcDateTime);
+            }
+
+            // F-M898: die leere Stunde ist kein leerer Tag — sonst liefe der Lauf in den Tages-Zweig
+            // und stellte ein Feuer auf die nächste UTC-Mitternacht (das spätere gewinnt, F-M822).
+            return false;
+        }
+
         var reset = _api.RateLimitResetUtc;
 
         // F-M49/F-M54 (user decision 08.09.2026 evening): the daily-limit 429 carries
