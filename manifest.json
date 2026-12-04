@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.17",
-        "changelog": "v12.4.2.17: the \"Prefer season pack\" switch of subsource.net shows up again — its visibility condition spoke the wrong vocabulary.",
+        "version": "12.4.2.18",
+        "changelog": "v12.4.2.18: the day limits vote with their bare times, the throw comes on top afterwards, and the empty hour of subsource gets its own fire.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.17/Jellyfin.Plugin.SubdlSync_12.4.2.17.zip",
-        "checksum": "621b1a52c31f741befa43c7d18122f91",
-        "timestamp": "2026-12-04T11:25:14Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.18-dev/Jellyfin.Plugin.SubdlSync_12.4.2.18.zip",
+        "checksum": "b7e16fd71b5c1932c0226862bf9937ce",
+        "timestamp": "2026-12-04T13:37:19Z"
       }
     ]
   }
