@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.8",
-        "changelog": "v12.4.2.8: the plugin now has its own entry in the admin menu on the left, next to the other tools.\n       Its page no longer has to be found through Plugins -> All -> Sub Scribe (F-M896).",
+        "version": "12.4.2.9",
+        "changelog": "v12.4.2.9: a recovery fire asks only the sources that ran into their quota; the scheduled run no longer steps aside for a pending fire.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.8-dev/Jellyfin.Plugin.SubdlSync_12.4.2.8.zip",
-        "checksum": "9d9115c2110b48feda5ea184b8c2782b",
-        "timestamp": "2026-12-03T19:24:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.9-dev/Jellyfin.Plugin.SubdlSync_12.4.2.9.zip",
+        "checksum": "f64b5b2d5c92c3aa7218007a9474e09e",
+        "timestamp": "2026-12-04T09:01:15Z"
       }
     ]
   }
