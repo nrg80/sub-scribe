@@ -3146,6 +3146,28 @@ def main():
           probe_ok, probe_detail)
 
 
+    # F-M896 (Betreiber-Wunsch 03.12.2026: „Im Menue. Im Menue auf der linken Seite"): die Seite des
+    # Plugins haengt als eigener Punkt im Administrationsmenue. Der Mechanismus sind vier Felder an
+    # `PluginPageInfo`; ohne sie registriert der Server nur eine Konfigurationsseite, und der Punkt
+    # fehlt — das ist im Browser genauso unsichtbar wie im Code, deshalb steht es hier.
+    plugin_src = read_source('Plugin.cs')
+    q = chr(34)
+    check('F-M896: die Plugin-Seite steht im Hauptmenue (EnableInMainMenu)',
+          'EnableInMainMenu = true' in plugin_src)
+    check('F-M896: der Menuepunkt heisst mit Klarnamen Sub Scribe',
+          f'DisplayName = {q}Sub Scribe{q}' in plugin_src)
+    check('F-M896: Menue-Abschnitt und Symbol sind gesetzt',
+          f'MenuSection = {q}Plugins{q}' in plugin_src
+          and f'MenuIcon = {q}subtitles{q}' in plugin_src)
+    seite = 'Jellyfin.Plugin.SubScribe.Configuration.configPage.html'
+    wurzel = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+    check('F-M896: die eingetragene Seite existiert auch (sonst zeigt der Menuepunkt ins Leere)',
+          seite in plugin_src
+          and os.path.exists(os.path.join(wurzel, 'Jellyfin.Plugin.SubdlSync', 'Configuration',
+                                         'configPage.html')),
+          seite)
+
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]

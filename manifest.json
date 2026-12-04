@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.7",
-        "changelog": "v12.4.2.7: the note leads and it carries the version. A pack note now records the member signature of the\n       season it was sent for; when that season changed (episodes swapped, a new one arrived) the note of\n       THAT source is reset and the season is open again. The pruner of pack rows is gone: it used to\n       decide \"this pack does not exist\" from a missing container id, and took real verdicts and proofs\n       with it — measured on 01.-03.12.2026 that reopened seasons that were already up and sent their\n       packs again (F-M895).",
+        "version": "12.4.2.8",
+        "changelog": "v12.4.2.8: the plugin now has its own entry in the admin menu on the left, next to the other tools.\n       Its page no longer has to be found through Plugins -> All -> Sub Scribe (F-M896).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.7/Jellyfin.Plugin.SubdlSync_12.4.2.7.zip",
-        "checksum": "efd4c39b1858d6483beb5ac5b5279c57",
-        "timestamp": "2026-12-03T17:38:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.8-dev/Jellyfin.Plugin.SubdlSync_12.4.2.8.zip",
+        "checksum": "9d9115c2110b48feda5ea184b8c2782b",
+        "timestamp": "2026-12-03T19:24:30Z"
       }
     ]
   }

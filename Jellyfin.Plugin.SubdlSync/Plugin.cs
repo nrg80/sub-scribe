@@ -738,6 +738,15 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             new PluginPageInfo
             {
                 Name = Name,
+                // F-M896 (Betreiber-Wunsch 03.12.2026: „Im Menü. Im Menü auf der linken Seite"):
+                // die Seite haengt ab jetzt als eigener Punkt im Administrationsmenue, statt dass man
+                // sie ueber Plugins -> Alle -> Sub Scribe suchen muss. Die vier Felder sind der ganze
+                // Mechanismus (Jellyfin.Model 12.1.0: PluginPageInfo.EnableInMainMenu/MenuSection/
+                // MenuIcon/DisplayName); ohne sie registriert der Server nur eine Konfigurationsseite.
+                DisplayName = "Sub Scribe",
+                EnableInMainMenu = true,
+                MenuSection = "Plugins",
+                MenuIcon = "subtitles",
                 EmbeddedResourcePath = "Jellyfin.Plugin.SubScribe.Configuration.configPage.html"
             }
         ];
