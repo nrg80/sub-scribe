@@ -859,7 +859,7 @@ The three old SubDL fields (`Username`, `Password`, `ApiKey`) have disappeared f
 
 **T259:** The own language set per site (F-M538), in `endpoints`: `AnyUploadSourceStillWants` filters series and movie address each via their **own** table. A language not carried ends as `Skipped("second-source-no-language")` with its own plain text, and the tables are really separate (Hindi on neither site, Arabic on both). **3 checks** in `endpoints` (188 → 191).
 
-**T260:** The early exit for done entries (F-M539), in `endpoints`: it stands **before** `FfmpegTools.ExtractAllAsync`, it asks **both** (no pair wants a source any more **and** all positions terminal), and a switch change opens the entry again. **3 checks** in `endpoints` (191 → 194).
+**T260:** The early exit for done entries (F-M539, neu gefasst durch F-M904), in `endpoints`: er steht **vor** der Extraktion, er fragt **nur die Spur-Ebene** (`OpenPositionsFor` je eingeschalteter Quelle), die Paar-Frage ist aus diesem Tor verschwunden, und ein Schalterwechsel öffnet den Eintrag weiterhin. **4 checks** in `endpoints`.
 
 **T261:** The queue asks the plugin database per pair and per source (F-M540), in `endpoints`: `IsUploadedTo(mediaHash, mapped, hi, quelle)` replaces the counting heuristic, the page is asked for its language, untagged tracks and loose `.srt` keep the entry open. **3 checks** in `endpoints` (194 → 197); the existing F-M499 check was pulled onto the new place.
 

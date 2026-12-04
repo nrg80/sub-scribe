@@ -2589,10 +2589,12 @@ internal static class Program
                 Check("F-M539: the settled-item exit stands BEFORE the one ffmpeg pass over all streams",
                     iSettle > 0 && iExtract > 0 && iSettle < iExtract,
                     "SettledItems@" + iSettle + " ExtractAll@" + iExtract);
-                Check("F-M539: it asks both questions — no pair still wanted AND every position terminal",
-                    uploadSource.Contains("bool settledPairs = !Registry.RecordedPairsByHash(mediaHash)", StringComparison.Ordinal)
-                    && uploadSource.Contains(".Any(pair => AnyUploadSourceStillWants(mediaHash, pair.Language, pair.HearingImpaired, isSeries));", StringComparison.Ordinal)
-                    && uploadSource.Contains("if (settledPairs && Registry.ArePositionsTerminal(mediaHash, textPositions))", StringComparison.Ordinal));
+                Check("F-M904: the settled exit asks the POSITION level, once per switched-on source",
+                    uploadSource.Contains("bool settledPositions = textPositions.Count > 0", StringComparison.Ordinal)
+                    && uploadSource.Contains("quellen.All(quelle => Registry.OpenPositionsFor(mediaHash, quelle, textPositions).Count == 0)", StringComparison.Ordinal));
+                Check("F-M904: the pair level is gone from this gate — no pair question, no source-blind terminal list",
+                    !uploadSource.Contains("bool settledPairs", StringComparison.Ordinal)
+                    && !uploadSource.Contains("if (settledPairs && Registry.ArePositionsTerminal(mediaHash, textPositions))", StringComparison.Ordinal));
                 Check("F-M539: a switch change re-opens the item (the pair question reads the per-source switches)",
                     uploadSource.Contains("item settled before extraction", StringComparison.Ordinal)
                     && uploadSource.Contains("public int SettledItems { get; set; }", StringComparison.Ordinal)

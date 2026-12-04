@@ -1723,19 +1723,24 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // ============================================================
-            // F-M539 (Operator-Anweisung 16.11.2026: „Das kann man doch sofort skippen, ohne weitere
-            // Pruefung"): ist der Eintrag erledigt, endet er HIER — vor dem einen ffmpeg-Durchgang.
-            // Bis dahin wurde fuer JEDE Datei zuerst ueber alle Textspuren extrahiert (F-M5), und erst
-            // danach fiel die Entscheidung je Spur: am 16.11. waren das 633 Selbst-Echo-Treffer und
-            // 288 "already-uploaded" — also Arbeit an Dateien, an denen nichts zu tun war.
-            // Der Medien-Hash deckt den DATEIINHALT, eine neu gerippte Datei hat einen anderen Hash;
-            // der fruehe Ausstieg kann deshalb keine zusaetzliche Spur uebersehen. Und ein
-            // Schalterwechsel oeffnet den Eintrag wieder, weil die Paar-Frage die Schalter je Quelle
-            // liest (F-M538) und nicht nur "irgendwo hochgeladen" (F-M499).
+            // F-M904 (Operator-Entscheidung 04.12.2026, woertlich: „Spur ebene reicht. Doubletten
+            // filtern wir selber, rest erkennt subdl tvst mst selber" und „Paar ebene brauchen wir
+            // nicht fuer einzelsubs"): EINE Frage, und zwar auf der Spur.
+            // Befund 04.12.2026, 08:33 an Lupin S04E06: der Kopf meldete „11 of 42 track(s) open for
+            // tvsubtitles", und direkt danach fiel dieselbe Datei hier als „settled" weg — die
+            // PAAR-Seite sagte „keine Quelle will mehr", und ArePositionsTerminal zaehlt quellenblind
+            // nur Status Uploaded/Rejected. Elf Spuren standen also ohne Marke da, waehrend die Datei
+            // vor jeder Arbeit verworfen wurde; dieselben Spuren gingen erst im Lauf um 21:29 hoch.
+            // Seit F-M904 fragt diese Bremse dasselbe wie der Versand: offen ist, was
+            // OpenPositionsFor fuer eine eingeschaltete Quelle als offen meldet (IsEmbedTerminalFor —
+            // hochgeladen, abgelehnt, Herkunft bekannt oder von der Quelle verweigert).
+            // Zwei Spuren derselben Sprache sind kein Grund zu warten: der Betreiber filtert
+            // Doppelte selbst, und die Quellen erkennen ihre eigenen Eintraege wieder.
             // ============================================================
-            bool settledPairs = !Registry.RecordedPairsByHash(mediaHash)
-                .Any(pair => AnyUploadSourceStillWants(mediaHash, pair.Language, pair.HearingImpaired, isSeries));
-            if (settledPairs && Registry.ArePositionsTerminal(mediaHash, textPositions))
+            bool settledPositions = textPositions.Count > 0
+                && (quellen.Count == 0
+                    || quellen.All(quelle => Registry.OpenPositionsFor(mediaHash, quelle, textPositions).Count == 0));
+            if (settledPositions)
             {
                 // F-M613 (Operator-Entscheidung 18.11.2026: „Ersteres" — die Pumpe laeuft dauerhaft
                 // eine Datei voraus): auch hier wird der Vorlauf angemeldet. Genau diese Zeile fehlte:
@@ -1746,7 +1751,7 @@ public sealed class UploadPipeline : IPackFiller
                 MeldeVorlauf(vorlauf, items, itemIndex, runCt);
                 summary.SettledItems++;
                 LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe] SKIP {File} — item settled before extraction (every text stream has its end state, no source still wants a pair, F-M539)",
+                    "[Sub Scribe] SKIP {File} — item settled before extraction (every text stream has its end state for every switched-on source, F-M539/F-M904)",
                     Path.GetFileName(mediaPath));
                 continue;
             }

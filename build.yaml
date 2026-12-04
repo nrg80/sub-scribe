@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.20"
+version: "12.4.2.21"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,11 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.21: a finished item is now judged on its tracks alone, once per switched-on source. Until
+       now a second, coarser check decided first: it looked at language pairs only and asked SubDL no
+       further, so a file could be dropped before any work while eleven of its tracks still had no
+       mark — measured on 04.12.2026 at Lupin S04E06 (F-M904). Two tracks of the same language are no
+       longer a reason to wait: the maintainer filters duplicates, the sources recognise their own.
   v12.4.2.20: a scan that is still running while a new plugin version is installed now stops after
        the item it is on. Until now it walked the rest of the library, every further item failed on
        the disposed service provider, and none of them reached the queue — measured on 04.12.2026:
