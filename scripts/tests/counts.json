@@ -93,6 +93,11 @@
       ],
       "invariant": true
     },
+    "shutdown": {
+      "args": [
+        "<root>"
+      ]
+    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
     },
@@ -444,7 +449,7 @@
     },
     "T260": {
       "suite": "endpoints",
-      "checks": 3
+      "checks": 4
     },
     "T261": {
       "suite": "endpoints",
@@ -1782,6 +1787,11 @@
       "suite": "readability",
       "checks": 33,
       "requirement": "NF-11"
+    },
+    "T538": {
+      "suite": "shutdown",
+      "checks": 16,
+      "requirement": "F-M903"
     }
   }
 }

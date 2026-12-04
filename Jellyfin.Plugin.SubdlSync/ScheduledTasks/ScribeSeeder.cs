@@ -297,6 +297,17 @@ public sealed class ScribeSeeder
 
             foreach (var item in _libraryManager.GetItemList(query))
             {
+                // F-M903 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
+                // plugin went on for the rest of the library, and from that moment on every item
+                // failed on the disposed service provider — 721 items in one minute, all of them
+                // silently missing from the queue. The brake lives in ScribeScanStop and is set by
+                // the dispatcher's Dispose; leaving here costs nothing, the next scan does the work.
+                if (ScribeScanStop.IsSignalled)
+                {
+                    LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan stopped — the plugin is going down (F-M903); the remaining items are work for the next scan.");
+                    break;
+                }
+
                 if (item is not (Movie or Episode))
                 {
                     continue;
@@ -1271,6 +1282,13 @@ public sealed class ScribeSeeder
             // Never a precondition: the item is queued by the rules that applied before this gate.
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] language allocation skipped for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
+            // F-M903: a disposed service provider means the host is taking the plugin down — the
+            // scan must not walk into the same wall for every remaining item.
+            if (ScribeScanStop.HostIsGoingAway(ex))
+            {
+                ScribeScanStop.Signal();
+            }
+
             return 0;
         }
     }
@@ -1405,6 +1423,13 @@ public sealed class ScribeSeeder
             // scanned and queued like any other.
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] embedded facts not recorded for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
+            // F-M903: same brake as in the language gate — a disposed service provider is the host
+            // leaving, not a property of this file.
+            if (ScribeScanStop.HostIsGoingAway(ex))
+            {
+                ScribeScanStop.Signal();
+            }
+
             return 0;
         }
     }
