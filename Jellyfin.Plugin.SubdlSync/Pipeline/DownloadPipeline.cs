@@ -580,6 +580,16 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     public bool IsArrivalRun { get; set; }
 
+    /// <summary>
+    /// F-M897 (Betreiber-Entscheid 30.11.2026: „nur diejenigen engines refiren die ins quota gelaufen
+    /// sind"): der Umfang eines Wiederanlauf-Feuers — nur diese Quellen werden gefragt.
+    /// <para>
+    /// Null oder leer heißt „alle" und ist der Normalfall: Anker, Ankunft, Handlauf und Aufschub setzen
+    /// die Eigenschaft nie. Sie kommt ausschließlich vom Feuer, das die erschöpften Quellen mitbringt.
+    /// </para>
+    /// </summary>
+    public IReadOnlyCollection<string>? OnlySources { get; set; }
+
     // ── F-M111: queue-driven operation (user decision 12.09.2026) ───────────
     // When set, the item loop processes ONLY these item ids (the seeder filled
     // the queue). Null = classic full-scan behaviour (legacy manual runs).
@@ -1473,7 +1483,10 @@ public sealed class DownloadPipeline : IDisposable
         // consumer, so a jitter-free fire walks straight into the collective-restart
         // herd the jitter exists to avoid. ScheduleRecoveryFire leaves the dicing to the
         // coordinator (30..300 min, crypto RNG, per fire, direction-independent).
-        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime());
+        // F-M897: das Feuer traegt die Quelle mit, deren Kontingent erschoepft ist. Beim Feuern fragt der
+        // Lauf dann nur sie — die uebrigen Engines haben in der Zwischenzeit nichts verpasst.
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            upload: false, effectiveReset.ToUniversalTime(), quelle);
         return false;
     }
 
@@ -5615,7 +5628,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="isSeries">Wahr fuer eine Serie, falsch fuer einen Film (aus TMDb).</param>
     /// <returns>Die Quellen dieses Laufs, zuerst gefragte zuerst.</returns>
     private List<Sources.ISourceEngine> DownloadQueryOrder(bool isSeries) =>
-        Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)
+        Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries, OnlySources)
             .Where(engine => engine.Capabilities.DownloadEnabled)
             .Where(engine => EndpointFor(engine.Capabilities.Key) is { Wired: true })
             .ToList();

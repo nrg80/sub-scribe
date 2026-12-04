@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.8"
+version: "12.4.2.9"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.9: a recovery fire asks only the sources that ran into their quota; the scheduled run no longer steps aside for a pending fire.
   v12.4.2.8: the plugin now has its own entry in the admin menu on the left, next to the other tools.
        Its page no longer has to be found through Plugins -> All -> Sub Scribe (F-M896).
   v12.4.2.7: the note leads and it carries the version. A pack note now records the member signature of the

@@ -2190,7 +2190,8 @@ internal static class Program
             "F-M817: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
         Check(!laufDatei.Contains("var effectiveReset = _api.Edge429NoHeaders", StringComparison.Ordinal),
             "F-M817: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
-        Check(laufDatei.Contains("ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime())", StringComparison.Ordinal),
+        // F-M897: das Feuer traegt seit dem Quellen-Umfang zusaetzlich die anfordernde Quelle mit.
+        Check(laufDatei.Contains("upload: false, effectiveReset.ToUniversalTime(), quelle)", StringComparison.Ordinal),
             "F-M817: das Feuer wird mit genau diesem Reset gestellt (Jitter weiter beim Koordinator)");
         Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
             "F-M817: das Protokoll nennt Quelle und ihren Reset");
@@ -3019,7 +3020,7 @@ internal static class Program
             "F-M880: os und subdl bleiben bei 30 bis 300 Minuten");
 
         string coordinator880 = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
-        Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal),
+        Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal),
             "F-M880: das Feuer nimmt seine Grenzen als Parameter, statt sie zu kennen");
 
         string pipeline881 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));

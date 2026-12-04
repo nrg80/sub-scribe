@@ -4391,7 +4391,10 @@ public sealed class UploadPipeline : IPackFiller
         // download twin: 21.09. reset 02:00 local → fire 02:00 local, +0 min).
         // ScheduleRecoveryFire lets the coordinator dice 30..300 min per fire (crypto
         // RNG, direction-independent), keeping this installation off the 00:00 UTC herd.
-        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(upload: true, effectiveReset.ToUniversalTime());
+        // F-M897: die Quelle mitgeben, die das Kontingent gemeldet hat (fuer die Statuszeile; die Abgabe
+        // waehlt ihre Quelle je Untertitel, hier wird keine Engine-Liste geschnitten).
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            upload: true, effectiveReset.ToUniversalTime(), quelle);
 
         string resetLocal = TimeZoneInfo.ConvertTimeFromUtc(effectiveReset, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         var fireInfo = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);

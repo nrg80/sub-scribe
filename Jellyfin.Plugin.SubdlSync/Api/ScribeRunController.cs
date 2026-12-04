@@ -95,14 +95,16 @@ public class ScribeRun : ControllerBase
             return StatusCode(503, new { ok = false, error = "dispatcher-unavailable" });
         }
 
-        // manual-download / manual-upload: eigener Grund, damit im Protokoll steht, wer gestartet hat —
-        // und damit die Vorprüfung des Zeitplans (F-M886) diesen Lauf nicht als „geplant" einstuft.
+        // manual-download / manual-upload: eigener Grund, damit im Protokoll steht, wer gestartet hat.
+        // Seit der Streichung von F-M886 (30.11.2026) gibt es keine Vorpruefung des Zeitplans mehr, die
+        // einen geplanten von einem Handlauf unterscheiden muesste — der Grund bleibt fuer das Protokoll.
+        // F-M897: der Handlauf holt bewusst KEINEN Feuer-Umfang ab; er fragt immer alle Engines.
         string grund = "manual-" + dir;
         bool gestartet = dispatcher.TriggerCycle(grund);
         if (gestartet)
         {
             LogUtil.Normal(_logger,
-                "[Sub Scribe-D] {Direction} run started by hand ({Reason}) — the schedule's recovery-fire hold does not apply here (F-M886).",
+                "[Sub Scribe-D] {Direction} run started by hand ({Reason}).",
                 dir == "download" ? "download" : "upload", grund);
         }
         else
@@ -110,7 +112,7 @@ public class ScribeRun : ControllerBase
             // Kein Fehler: der Verteiler nimmt keinen zweiten Zyklus an. Der Betreiber bekommt den
             // Grund im Klartext statt eines stummen Knopfes.
             LogUtil.Normal(_logger,
-                "[Sub Scribe-D] {Direction} run started by hand ({Reason}) — refused: a cycle is already running or this direction is queued (F-M886).",
+                "[Sub Scribe-D] {Direction} run started by hand ({Reason}) — refused: a cycle is already running or this direction is queued.",
                 dir == "download" ? "download" : "upload", grund);
         }
 

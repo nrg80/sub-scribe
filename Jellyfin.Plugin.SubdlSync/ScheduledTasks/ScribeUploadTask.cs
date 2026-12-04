@@ -95,16 +95,11 @@ public class ScribeUploadTask : IScheduledTask
             return;
         }
 
-        // F-M886 (Betreiberanweisung 02.12.2026: „wenn ein Download Recovery fire ansteht soll der
-        // scheduled download übersprungen werden" — und „wir warten mit dem scheduled run quasi bis
-        // wieder alles frei ist"): derselbe Ruecktritt fuer den Upload, richtungsgebunden. Das Feuer
-        // steht auf dem spaetesten Reset aller Quellen (F-M822); solange es ansteht, wartet der Anker.
-        if (ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true) is { } uploadFire
-            && uploadFire > DateTime.UtcNow)
-        {
-            LogUtil.Normal(_logger, "[Sub Scribe] recovery fire pending for {Fire:yyyy-MM-dd HH:mm} UTC — scheduled run skipped, no worker row (F-M886).", uploadFire);
-            return;
-        }
+        // F-M886 gestrichen (Betreiber-Entscheid 30.11.2026, siehe ScribeDownloadTask): der Anker tritt
+        // nicht mehr zurueck, solange ein Feuer ansteht. F-M897: der Umfang des Feuers wird abgeholt —
+        // beim Upload dient er der Statuszeile, geschnitten wird keine Engine-Liste (die Abgabe waehlt
+        // ihre Quelle je Untertitel).
+        var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: true);
 
         // F-M111 (user decision 12.09.2026): the task hands over to the event
         // dispatcher (seed → download → upload → reseed). Idempotent: a cycle
@@ -118,7 +113,7 @@ public class ScribeUploadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
-        var started = dispatcher.TriggerCycle("scheduled-upload");
+        var started = dispatcher.TriggerCycle("scheduled-upload", scope);
         if (!started)
         {
             // F-M366: a cycle is already running, but THIS task ran nothing — log only, no row.

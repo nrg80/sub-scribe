@@ -272,7 +272,7 @@ internal static class Program
             && pipeline664.Contains("public static List<SubtitleCandidate> HiPoolForLanguage(", StringComparison.Ordinal)
             && pipeline664.Contains("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal));
         Check("F-M698: die Reihenfolge der ENGINES kommt aus der gespeicherten Liste",
-            pipeline664.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
+            pipeline664.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries, OnlySources)", StringComparison.Ordinal)
             && pipeline664.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
             && pipeline664.IndexOf("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
                < pipeline664.IndexOf("var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);", StringComparison.Ordinal),
@@ -779,23 +779,49 @@ internal static class Program
             taskSource.Contains("if (!config.AnyDownloadEnabled)", StringComparison.Ordinal)
             && !taskSource.Contains("IsDownloadEnabled(SubtitleProvider.Subdl)", StringComparison.Ordinal));
 
-        // F-M886 (Betreiberanweisung 02.12.2026: „wenn ein Download Recovery fire ansteht soll der
-        // scheduled download übersprungen werden" / „wir warten mit dem scheduled run quasi bis wieder
-        // alles frei ist"): der Anker tritt zurueck, solange fuer SEINE Richtung ein Feuer ansteht —
-        // vor dem Trigger, richtungsgebunden, und nur solange der Termin in der Zukunft liegt.
+        // F-M897 (Betreiber-Entscheid 30.11.2026: „nur diejenigen engines refiren die ins quota gelaufen
+        // sind" — und auf die Rueckfrage, ob der Ruecktritt des Ankers bleibt: „Dann geht die Funktion mit
+        // weg"): F-M886 ist gestrichen. Die Aufgaben fragen kein anstehendes Feuer mehr; dafuer holt jede
+        // genau einmal den Umfang des Feuers ab und gibt ihn dem Lauf mit.
         var uploadTaskSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeUploadTask.cs"));
-        Check("the scheduled download steps aside while a download recovery fire is pending (F-M886)",
-            taskSource.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
-            && taskSource.Contains("downloadFire > DateTime.UtcNow", StringComparison.Ordinal)
-            && taskSource.IndexOf("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
-               < taskSource.IndexOf("TriggerCycle(\"scheduled-download\")", StringComparison.Ordinal));
-        Check("the scheduled upload steps aside for its own fire only — the directions stay separate (F-M886)",
-            uploadTaskSource.Contains("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
-            && uploadTaskSource.Contains("uploadFire > DateTime.UtcNow", StringComparison.Ordinal)
-            && !uploadTaskSource.Contains("GetPendingFireUtc(upload: false)", StringComparison.Ordinal)
-            && !taskSource.Contains("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
-            && uploadTaskSource.IndexOf("GetPendingFireUtc(upload: true)", StringComparison.Ordinal)
-               < uploadTaskSource.IndexOf("TriggerCycle(\"scheduled-upload\")", StringComparison.Ordinal));
+        Check("F-M897: the anchor no longer steps aside — no task asks a pending fire (F-M886 is gone)",
+            !taskSource.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !uploadTaskSource.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !taskSource.Contains("scheduled run skipped, no worker row", StringComparison.Ordinal)
+            && !uploadTaskSource.Contains("scheduled run skipped, no worker row", StringComparison.Ordinal));
+        Check("F-M897: each task takes the fired scope once and hands it to its cycle",
+            taskSource.Contains("TakeFiredScope(upload: false)", StringComparison.Ordinal)
+            && taskSource.Contains("TriggerCycle(\"scheduled-download\", scope)", StringComparison.Ordinal)
+            && uploadTaskSource.Contains("TakeFiredScope(upload: true)", StringComparison.Ordinal)
+            && uploadTaskSource.Contains("TriggerCycle(\"scheduled-upload\", scope)", StringComparison.Ordinal));
+
+        // F-M897 (Betreiber-Entscheid 30.11.2026): das Feuer traegt die Quellen mit, die ins Kontingent
+        // gelaufen sind, und der Abruf schneidet seine Engine-Liste darauf zu. Die uebrigen Laeufe
+        // (Anker, Ankunft, Handlauf, Aufschub) setzen den Umfang nie — sie fragen alle Engines.
+        var koord897 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        var download897 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var order897 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/SourceOrder.cs"));
+        Check("F-M897: das Feuer fuehrt die anfordernden Quellen je Richtung",
+            koord897.Contains("_recoveryFireDownloadSources", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireUploadSources", StringComparison.Ordinal)
+            && koord897.Contains("quellen.Add(quelle)", StringComparison.Ordinal)
+            && koord897.Contains("also waits for {Source}", StringComparison.Ordinal));
+        Check("F-M897: der Umfang ueberlebt einen Neustart (Feuer-Datei, '+'-getrennt)",
+            koord897.Contains("\\\"downloadSources\\\"", StringComparison.Ordinal)
+            && koord897.Contains("string.Join(\"+\", _recoveryFireDownloadSources)", StringComparison.Ordinal)
+            && koord897.Contains("raw.Split('+', StringSplitOptions.RemoveEmptyEntries)", StringComparison.Ordinal));
+        Check("F-M897: der Abruf fragt nur die Engines des Feuers",
+            download897.Contains("public IReadOnlyCollection<string>? OnlySources", StringComparison.Ordinal)
+            && download897.Contains("SourceOrder.Engines(_sources, _config, isSeries, OnlySources)", StringComparison.Ordinal)
+            && download897.Contains("upload: false, effectiveReset.ToUniversalTime(), quelle)", StringComparison.Ordinal));
+        Check("F-M897: der Filter laesst nie eine leere Liste stehen (veralteter Umfang schaltet nichts stumm)",
+            order897.Contains("IReadOnlyCollection<string>? only = null", StringComparison.Ordinal)
+            && order897.Contains("only == null || only.Count == 0", StringComparison.Ordinal)
+            && order897.Contains("gefiltert.Count > 0 ? gefiltert : alle", StringComparison.Ordinal));
+        Check("F-M897: der Umfang wird einmalig abgeholt (kein zweiter Lauf erbt ihn)",
+            koord897.Contains("public string[]? TakeFiredScope(bool upload)", StringComparison.Ordinal)
+            && koord897.Contains("_firedScopeDownload = _recoveryFireDownloadSources.Count > 0", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireDownloadSources.Clear();", StringComparison.Ordinal));
 
         // F-M886 (Betreiber-Korrektur 03.12.2026: „Nur den scheduled upload/download unterbinden bei
         // anliegendem recovery fire in die Richtung. Nicht manual. Das ist ein Unterschied und war
@@ -804,17 +830,18 @@ internal static class Program
         var handlaufQuelle = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeRunController.cs"));
         var guiQuelle886 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
         var verteilerQuelle886 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
-        Check("F-M886: der Handlauf startet die Richtung mit eigenem Grund und fragt das Feuer NICHT",
+        Check("F-M897: der Handlauf startet die Richtung mit eigenem Grund und holt KEINEN Feuer-Umfang ab",
             handlaufQuelle.Contains("string grund = \"manual-\" + dir;", StringComparison.Ordinal)
             && handlaufQuelle.Contains("dispatcher.TriggerCycle(grund)", StringComparison.Ordinal)
-            && !handlaufQuelle.Contains("GetPendingFireUtc", StringComparison.Ordinal));
-        Check("F-M886: die Knoepfe starten den Handlauf statt der geplanten Aufgabe",
+            && !handlaufQuelle.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !handlaufQuelle.Contains("TakeFiredScope", StringComparison.Ordinal));
+        Check("F-M897: die Knoepfe starten den Handlauf statt der geplanten Aufgabe",
             guiQuelle886.Contains("subdlRunDirection('download')", StringComparison.Ordinal)
             && guiQuelle886.Contains("subdlRunDirection('upload')", StringComparison.Ordinal)
             && guiQuelle886.Contains("Plugins/SubdlSync/Run', { direction: direction }", StringComparison.Ordinal)
             && !guiQuelle886.Contains("subdlStartTask('Sub Scribe — Subtitle Download')", StringComparison.Ordinal)
             && !guiQuelle886.Contains("subdlStartTask('Sub Scribe — Subtitle Upload')", StringComparison.Ordinal));
-        Check("F-M886: von Hand abgelehnt werden nur eine abgeschaltete Richtung und ein laufender Zyklus",
+        Check("F-M897: von Hand abgelehnt werden nur eine abgeschaltete Richtung und ein laufender Zyklus",
             handlaufQuelle.Contains("direction-disabled", StringComparison.Ordinal)
             && handlaufQuelle.Contains("cycle-busy", StringComparison.Ordinal)
             && handlaufQuelle.Contains("[Authorize(Policy = \"RequiresElevation\")]", StringComparison.Ordinal)
@@ -840,8 +867,10 @@ internal static class Program
             && arrivalPath.IndexOf("Quota", StringComparison.OrdinalIgnoreCase) < 0
             && !arrivalPath.Contains("GetPendingFireUtc"),
             $"Ankunftspfad {arrivalPath.Length} Zeichen");
-        Check("F-M888: the F-M886 wait never reaches the arrival path",
-            dispatcherSrc.Length > 0 && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal));
+        Check("F-M897: der Feuer-Umfang erreicht den Ankunftspfad nie — er wird nur in den Aufgaben abgeholt",
+            dispatcherSrc.Length > 0
+            && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !dispatcherSrc.Contains("TakeFiredScope", StringComparison.Ordinal));
 
         // F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
         // laufen bei freiem lock einfach, sonst verzoegert um job spacing. Ein bereits anstehendes recovery
@@ -849,7 +878,7 @@ internal static class Program
         // ein scheduled run."): der Ankunfts-Zyklus stellt nie ein Feuer, und der Nachlauf wartet JobSpacing.
         var coordinatorSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
         int fireAtPos = coordinatorSrc.IndexOf("public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)", StringComparison.Ordinal);
-        int firePos = coordinatorSrc.IndexOf("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal);
+        int firePos = coordinatorSrc.IndexOf("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal);
         int overloadPos = coordinatorSrc.IndexOf("public void ScheduleOverloadFire(bool upload, DateTime nowUtc)", StringComparison.Ordinal);
         Check("F-M889: an arrival marks itself, so the coordinator can tell it apart",
             dispatcherSrc.Contains("public static volatile bool ArrivalCycleActive", StringComparison.Ordinal)
@@ -2971,7 +3000,7 @@ internal static class Program
 
         // (d) ausgeschaltete Quelle: der Filter steht JE QUELLE in der Liste, die die Schleife abarbeitet.
         Check("a switched-off source is never asked — the loop runs over the switch-filtered order (F-M504)",
-            downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
+            downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries, OnlySources)", StringComparison.Ordinal)
             && downloadSource.Contains(".Where(engine => engine.Capabilities.DownloadEnabled)", StringComparison.Ordinal)
             && downloadSource.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
             && downloadSource.Contains("foreach (var engine in quellenReihenfolge)", StringComparison.Ordinal)
@@ -3116,7 +3145,7 @@ internal static class Program
             downloadSource.Contains("private List<Sources.ISourceEngine> DownloadQueryOrder(bool isSeries)", StringComparison.Ordinal)
             // F-M509/F-M769: die Medienart schneidet die Liste in SourceOrder (ueber die SITZE), und der
             // Ablauf prueft dieselbe Faehigkeit noch einmal an der Quelle selbst.
-            && downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)", StringComparison.Ordinal)
+            && downloadSource.Contains("Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries, OnlySources)", StringComparison.Ordinal)
             && downloadSource.Contains("var quellenReihenfolge = DownloadQueryOrder(isSeries);", StringComparison.Ordinal)
             && downloadSource.Contains("if (!caps.Serves(isSeries))", StringComparison.Ordinal)
             && downloadSource.Contains("if (!caps.ReadyForDownload)", StringComparison.Ordinal)

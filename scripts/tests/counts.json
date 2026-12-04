@@ -1738,6 +1738,12 @@
       "checks": 4,
       "requirement": "F-M896",
       "title": "Die Plugin-Seite steht als eigener Punkt im Administrationsmenue."
+    },
+    "T531": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M897",
+      "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     }
   }
 }
