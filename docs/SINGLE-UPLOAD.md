@@ -43,7 +43,7 @@ id rather than from a shared flag, and it holds for an embedded track and for a 
 
 A corrected copy inherits that lock from the original it was formed from (F-M806). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
-it; the reserved block proves the file was fetched, and the origin is carried over to the copy's own
+it; the reserved block proves the file was fetched. The origin is carried over to the copy's own
 hash — once written, every later run asks the content and nothing else.
 
 ## What the log says

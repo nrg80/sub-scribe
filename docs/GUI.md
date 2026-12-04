@@ -59,13 +59,15 @@ belongs where the choice between sources is made, and no card repeats it as a wo
 without access data, or with both directions closed, never looks like a running one; the hint under the name says what is missing, and grey
 marks the state, not red (F-M228).
 
-The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab carrying the
-source's short name as its label with the full name in its tooltip and the card head (F-M746); the fourth
-source's tab is written out as `opensubtitles` and the fifth keeps `subsource` while its card, light and status tile
-say `subsource.net` (F-M834). Exactly one card is visible, the first tab open when the page
-is drawn, and the strip carries the source name and a dot once the source is configured, so one glance says which sources run. Switching
-hides the other cards but keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their result line. The values live in one file per source beside the
-plugin data, not in the page and not in the plugin database, and the addresses come from the clients' constants, never from a second
+The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab
+carrying the source's short name as its label with the full name in its tooltip and the card head
+(F-M746). The fourth source's tab is written out as `opensubtitles` and the fifth keeps `subsource`
+while its card, light and status tile say `subsource.net` (F-M834). Exactly one card is visible, the
+first tab open when the page is drawn, and the strip carries the source name and a dot once the
+source is configured, so one glance says which sources run. Switching hides the other cards but
+keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their
+result line. The values live in one file per source beside the plugin data, not in the page and not
+in the plugin database, and the addresses come from the clients' constants, never from a second
 hand-typed copy (§22).
 
 The endpoint order stands under the strip, below the cards (F-M856). What a source is and can comes first, the order in
@@ -178,11 +180,11 @@ cases are bound to their entries in `docs/TESTS.md`, and `scripts/tests/counts.j
 
 Every route the page calls needs a signed-in user, and the routes that write (stopping and resuming,
 resetting state or one path, adopting uploads, writing a source) need the administrator role — the
-page runs in the administrator's session and carries the token on EVERY request — through
-`ApiClient.ajax` or the one `subdlAuthHeaders` helper, never a bare `fetch()`, which would answer 401 and
-show `failed` in all lights (F-M807) — so nothing changes for the operator
-(F-M805, checked by T449). The address never decides: a policy on the connection address is worthless
-behind a reverse proxy, because every request then arrives from a local address.
+page runs in the administrator's session and carries the token on EVERY request. Through
+`ApiClient.ajax` or the one `subdlAuthHeaders` helper, never a bare `fetch()`, which would answer
+401 and show `failed` in all lights (F-M807) — so nothing changes for the operator (F-M805, checked
+by T449). The address never decides: a policy on the connection address is worthless behind a
+reverse proxy, because every request then arrives from a local address.
 
 ## Where the rules live
 

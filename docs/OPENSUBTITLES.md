@@ -105,17 +105,19 @@ entries would fill the library with what the operator switched off elsewhere.
 
 ### The handle, not the address (F-M808)
 
-The two identifier spaces are not only an API matter — the *run* has to keep them apart too. A candidate
-carries a `handle` (the value its own source's search handed out) and an `address` (`Url`: where the entry
-lies at the source). Only the handle may be given to a fetch. This source used to put its record id into the
-address field, and the download path used the address as the fetch handle: the record id went out as a
-`file_id`, the API answered `200` with a valid file and the run measured `647` cues and the language verdict
-`HRV` for a German `Beauty and the Beast` request (*measured*: the delivered file was `Sanford and Son
-S04E22`, Croatian). The same candidate fetched by its handle delivers `1861` cues of German (*measured*).
-The candidate therefore carries `Handle` separately, every fetch site prefers it and falls back to the address
-only for the legacy clients, and an `Address` that could be mistaken for an id is now the entry's page
-(`https://www.opensubtitles.com/en/subtitles/<record id>`) so that a wrong value fails loudly with `406`
-instead of delivering another film. The check block `(q)` in `scripts/tests/sources` holds the shape.
+The two identifier spaces are not only an API matter — the *run* has to keep them apart too. A
+candidate carries a `handle` (the value its own source's search handed out) and an `address` (`Url`:
+where the entry lies at the source). Only the handle may be given to a fetch. This source used to
+put its record id into the address field, and the download path used the address as the fetch
+handle. The record id went out as a `file_id`, the API answered `200` with a valid file, and the
+run measured `647` cues and the language verdict `HRV` for a German `Beauty and the Beast`
+request (*measured*: the delivered file was `Sanford and Son S04E22`, Croatian). The same candidate fetched
+by its handle delivers `1861` cues of German (*measured*). The candidate therefore carries `Handle`
+separately, every fetch site prefers it and falls back to the address only for the legacy clients.
+An `Address` that could be mistaken for an id is now the entry's page
+(`https://www.opensubtitles.com/en/subtitles/<record id>`) so that a wrong value fails loudly with
+`406` instead of delivering another film. The check block `(q)` in `scripts/tests/sources` holds the
+shape.
 
 ## The path (upload)
 
@@ -170,12 +172,12 @@ Twenty downloads per day for a signed-up account, one thousand for a VIP account
 per IP in 24 hours — that is the number a freshly installed plugin works with before an operator enters an
 account, not an allowance to build a run on (*documented*).
 
-Searching is free of charge and unlimited; the throttling above is a rate limit, not an allowance. The two
-must not be confused, and the code keeps them apart in two different places (F-M812): the **rate limit** hangs
-on the API call itself (`ExternalApiPacer` — a pause after every external answer, `MinCallPauseSec`, default
-0,5 s, drawn by `PacingHandler` inside every HTTP chain), while the **allowance** hangs on the fetch and the
-send (the daily counter, `WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A run that is out of
-downloads stops fetching; it does not stop asking. Uploading costs nothing because it achieves nothing.
+Searching is free of charge and unlimited; the throttling above is a rate limit, not an allowance.
+The two must not be confused, and the code keeps them apart in two different places (F-M812). The **rate limit** hangs on the API call itself (`ExternalApiPacer` — a pause after
+every external answer, `MinCallPauseSec`, default 0,5 s, drawn by `PacingHandler` inside every HTTP
+chain). The **allowance** hangs on the fetch and the send (the daily counter,
+`WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A run that is out of downloads stops fetching; it does not stop
+asking. Uploading costs nothing because it achieves nothing.
 
 ## What is documented, what is measured, what is not proven
 
@@ -199,9 +201,10 @@ their presence.
 
 ## The checks
 
-`scripts/tests/sources` asks the registry for its keys and for the card this source declares; the live paths
-(identifier search, episode union, download, `406` on a broken id, allowance) were walked against the real
-API and are recorded with their numbers in `scripts/tests/sources` and in the run notes.
+`scripts/tests/sources` asks the registry for its keys and for the card this source declares. The
+live paths (identifier search, episode union, download, `406` on a broken id, allowance) were walked
+against the real API and are recorded with their numbers in `scripts/tests/sources` and in the run
+notes.
 
 ## References
 

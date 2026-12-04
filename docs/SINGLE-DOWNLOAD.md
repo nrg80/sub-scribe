@@ -10,12 +10,12 @@ are typed two-letter in the settings page and translated to the one internal for
 
 ## The order of a run
 
-The run collects the candidate files, asks each switched-on site, picks one candidate, writes the file
-and books the result. A file whose pairs are all settled is skipped with one line, and when nothing is
-open any more the entry ends. A candidate is fetched by the **handle its own site handed out** in the
-search, never by the address it lies under (F-M808): the two are different values, and a fetch addressed
-with the address of OpenSubtitles.com's record delivered another film (647 cues, Croatian, for a German
-request whose correct fetch has 1861 cues).
+The run collects the candidate files, asks each switched-on site, picks one candidate, writes the
+file and books the result. A file whose pairs are all settled is skipped with one line, and when
+nothing is open any more the entry ends. A candidate is fetched by the **handle its own site handed
+out** in the search, never by the address it lies under (F-M808): the two are different values. A
+fetch addressed with the address of OpenSubtitles.com's record delivered another film (647 cues,
+Croatian, for a German request whose correct fetch has 1861 cues).
 
 ## Checks before the fetch
 
