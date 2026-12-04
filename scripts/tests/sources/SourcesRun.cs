@@ -2893,6 +2893,16 @@ internal static class Program
         Check(coordinator.Contains("fireAt.AddMinutes(lowMinutes + (int)(GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)))", StringComparison.Ordinal),
             "F-M880: die Zugabe rechnet mit den uebergebenen Grenzen, frisch gewuerfelt je Feuer");
 
+        // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
+        // Reihenfolge zaehlte eine UPLOAD-Richtung mit, die die fuenfte Quelle gar nicht hat — der
+        // Rueckfall „Datei sagt nichts = an" machte aus dem fehlenden Feld ein Ja. Jetzt zaehlt eine
+        // Richtung nur, wenn die Quelle sie fuehrt.
+        string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
+        Check(settingsView899.Contains("bool kannUpload = engine.Capabilities.CanUpload;", StringComparison.Ordinal)
+              && settingsView899.Contains("bool uploadRichtung = kannUpload &&", StringComparison.Ordinal)
+              && settingsView899.Contains("bool richtung = uploadRichtung || downloadRichtung;", StringComparison.Ordinal),
+            "F-M899: die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat — ohne Upload-Richtung bleibt sie bei Download off auf off");
+
         Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
             "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
 

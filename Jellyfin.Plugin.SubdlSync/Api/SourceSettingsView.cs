@@ -350,10 +350,17 @@ public static class SourceSettingsView
 
         // F-M708: nimmt diese Quelle am Lauf teil? Die Datei sagt es (Schalter fragen die Datei zuerst
         // und fallen auf den Alt-Wert zurueck) — genau so entscheidet auch der Lauf.
-        // Die Datei antwortet je Quellenschluessel; sagt sie nichts, gilt der Alt-Wert — der ist fuer
-        // alle drei Quellen "an", also nimmt die Quelle teil.
-        bool richtung = (SourceSwitches.Flag(key, SourceSwitches.UploadField) ?? true)
-            || (SourceSwitches.Flag(key, SourceSwitches.DownloadField) ?? true);
+        //
+        // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?" — Download der fünften Quelle
+        // aus, die Ampel der Reihenfolge trotzdem grün): eine Richtung darf nur mitzählen, wenn die Quelle
+        // sie ÜBERHAUPT hat. Die fünfte Quelle kann nicht hochladen (`CanUpload = false`), schreibt also
+        // nie ein `uploadEnabled` in ihre Datei — der Rückfall „Datei sagt nichts = an" machte daraus ein
+        // Ja und hielt die Ampel grün, obwohl beide vorhandenen Richtungen aus waren. Die Karte sagte
+        // „Download off", die Reihenfolge „on": zwei Auskünfte über dieselbe Quelle.
+        bool kannUpload = engine.Capabilities.CanUpload;
+        bool uploadRichtung = kannUpload && (SourceSwitches.Flag(key, SourceSwitches.UploadField) ?? true);
+        bool downloadRichtung = SourceSwitches.Flag(key, SourceSwitches.DownloadField) ?? true;
+        bool richtung = uploadRichtung || downloadRichtung;
 
         return new SourceEntryView(
             key,

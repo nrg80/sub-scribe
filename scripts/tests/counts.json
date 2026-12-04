@@ -1745,6 +1745,12 @@
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     },
+    "T533": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M899",
+      "title": "Die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat."
+    },
     "T532": {
       "suite": "sources",
       "checks": 4,
