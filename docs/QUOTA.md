@@ -8,7 +8,15 @@ plugin learns what it spent. It then follows each direction through a spent allo
 
 ## Who keeps an allowance
 
-Two sources keep one, and the registry asks the quota task of whichever source promises it, not of a name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance — twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a VIP plan, reset at midnight UTC — and the number it reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read `4 of 20 downloads left`. tvsubtitles.net and moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no quota. A run that asks across all four therefore receives two sets of numbers and two refusals, and the refusals are not an er
+Two sources keep one, and the registry asks the quota task of whichever source promises it, not of a
+name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a
+day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance —
+twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a
+VIP plan, reset at midnight UTC. And the number it reports is the one the run trusts: *measured*, a
+test run spent sixteen downloads and the card read `4 of 20 downloads left`. tvsubtitles.net and
+moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
+quota. A run that asks across all four therefore receives two sets of numbers and two refusals, and
+the refusals are not an er
 
 ## Two numbers, one account
 
@@ -95,11 +103,12 @@ and: the sources that already worked this way are the yardstick („wie die ande
   (`WaitOutDailyLimitAsync`, `SourceQuotaState.Spent`); it never stops the asking. A source short of downloads
   can still be searched, and a run never spends the search rate as if it were the download allowance.
 
-The one place that was wrong: `ScribeApiClient.NewHttpClient` built a bare `HttpClient`, so the chains for
-tvsubtitles, moviesubtitles and opensubtitles.com ran **without** the pacer while the SubDL/TMDb chain had it —
-the comment on `PacingHandler` claimed "every HTTP chain of the plugin" and was true for exactly one. The
-operator's own rule of 16.11.2026 asked for exactly this and only TMDb/SubDL got it: "und nur wenn eine externe
-api tmdb,subdl gefragt wird oder tvst/mst das api rate limit (einstellbar 0.5 sec) einziehen".
+The one place that was wrong: `ScribeApiClient.NewHttpClient` built a bare `HttpClient`, so the
+chains for tvsubtitles, moviesubtitles and opensubtitles.com ran **without** the pacer while the
+SubDL/TMDb chain had it. The comment on `PacingHandler` claimed "every HTTP chain of the plugin" and
+was true for exactly one. The operator's own rule of 16.11.2026 asked for exactly this and only
+TMDb/SubDL got it: "und nur wenn eine externe api tmdb,subdl gefragt wird oder tvst/mst das api rate
+limit (einstellbar 0.5 sec) einziehen".
 
 The handler now sits in `NewHttpClient`, and every source built there inherits it. **Nothing else changed:** the
 inner handler stays the one a bare `HttpClient` used (`HttpClientHandler`), so cookies, redirects, compression

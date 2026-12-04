@@ -279,9 +279,9 @@ address:
 - Search and upload host: `https://api.subdl.com` — files are handed out from `dl.subdl.com`
 - The account route read for the allowance: `GET https://api.subdl.com/api/v2/me?api_key=…`
 
-Where the documented value list and our convenience disagree, the documented one wins and the disagreement
-is named at the point of use rather than smoothed over — the `framerate` code table and the `quality` list
-are the two places where this rule had to be written down.
+Where the documented value list and our convenience disagree, the documented one wins and the
+disagreement is named at the point of use rather than smoothed over. The `framerate` code table and
+the `quality` list are the two places where this rule had to be written down.
 
 The open counterpart is `OPENSUBTITLES.md`: that source publishes an OpenAPI file, this one publishes a
 documentation page, and both are cited by address so a later reader can check a claim instead of trusting it.

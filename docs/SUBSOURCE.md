@@ -63,12 +63,12 @@ Rows carry `subtitleId`, `language`, `releaseInfo` (an **array**), `hearingImpai
 
 ## The path (upload)
 
-The plugin does not use it. `CanUpload` is **false**, and the reason is the interface the plugin is bound
-to, not the platform: the documented API has **no** submit route, and that is proven rather than assumed
-— with a valid key, `POST` on `/api/v1/upload`, `/subtitles/upload`, `/subtitle/upload`,
+The plugin does not use it. `CanUpload` is **false**, and the reason is the interface the plugin is
+bound to, not the platform: the documented API has **no** submit route, and that is proven rather
+than assumed. With a valid key, `POST` on `/api/v1/upload`, `/subtitles/upload`, `/subtitle/upload`,
 `/subtitles/create`, `/subtitles/post`, `/subtitles/new`, `/subtitles/add` and `/upload` all answer
-`Cannot POST /api/v1/…`, the same bytes a nonsense control route answers, while a keyed existing route
-answers JSON (`{"success":true,…}` or `{"error":true,"message":"Bad Request"}`).
+`Cannot POST /api/v1/…`, the same bytes a nonsense control route answers, while a keyed existing
+route answers JSON (`{"success":true,…}` or `{"error":true,"message":"Bad Request"}`).
 
 The **site** does take uploads, and its own API was measured so that a later decision does not have to
 start over:
@@ -87,18 +87,19 @@ POST /v1/subtitle/upload/complete   JSON                                    → 
 stands in the next section.
 
 What stands in the way of an automatic send is the **login**: `/v1/auth/login` demands a Cloudflare
-Turnstile token (`{identifier, password, cf_turnstile_token}`), and the sign-in is CAPTCHA-guarded, so a
-session cannot be minted by the plugin. Once a session exists — `subsource.sid` from a browser sign-in —
-it works from a server without being bound to that browser, but it cannot be obtained or kept alive
-without a person, which is no basis for a plugin that runs for other people's installations as well.
+Turnstile token (`{identifier, password, cf_turnstile_token}`), and the sign-in is CAPTCHA-guarded,
+so a session cannot be minted by the plugin. Once a session exists — `subsource.sid` from a browser
+sign-in — it works from a server without being bound to that browser. It cannot be obtained or kept
+alive without a person, which is no basis for a plugin that runs for other people's installations as
+well.
 
-The decision is therefore **closed: no upload for this source.** It was measured four ways, and each one
-alone would be enough: the documented API carries nine routes and every one of them is a `GET`; thirteen
-`POST` candidates on it answer `404`, which is the answer for a route that does not exist; the API key
-opens no write route — not as a header (`X-API-Key`, `api-key`, `apikey`, `x-api-token`,
-`Authorization: Bearer|ApiKey|Key|raw`), not as a query parameter, not as a cookie, not in the body of
-either upload step; and the site's own form sends a single field, `files`, with the session as the only
-credential. The source stays download-only, and no upload line is offered for it.
+The decision is therefore **closed: no upload for this source.** It was measured four ways, and each
+one alone would be enough: the documented API carries nine routes and every one of them is a `GET`.
+Thirteen `POST` candidates on it answer `404`, which is the answer for a route that does not exist;
+the API key opens no write route. Not as a header (`X-API-Key`, `api-key`, `apikey`, `x-api-token`,
+`Authorization: Bearer|ApiKey|Key|raw`), not as a query parameter, not as a cookie, not in the body
+of either upload step; and the site's own form sends a single field, `files`, with the session as
+the only credential. The source stays download-only, and no upload line is offered for it.
 
 ## Routes the official documentation does not name
 
@@ -130,11 +131,11 @@ unlike the documented API's camelCase.
 **Session only** — each answers `401 {"message":"Not authenticated"}` without the cookie, and the key does
 not help: `GET /v1/auth/me`, `/v1/user/profile/me`, `/v1/user/mysubsource`, `/v1/user/api-keys`,
 `/v1/user/api-plans`, `/v1/user/notifications`, `/v1/users/search`, `/v1/user/username`,
-`GET /v1/subtitle/{id}`. What they carry was measured with a signed-in session: `mysubsource` holds the
-account's own uploads (`total_subtitles_uploaded`, the rows themselves), `api-keys` its key id, plan
-(`free`, `paid`, `expiresAt`) and live `rateLimit`, `api-plans` the plan list with its allowances,
-`notifications` the message types `subtitle_approved`, `subtitle_rejected` and `followed_user_subtitle`
-(answered `304` when unchanged).
+`GET /v1/subtitle/{id}`. What they carry was measured with a signed-in session. `mysubsource` holds
+the account's own uploads (`total_subtitles_uploaded`, the rows themselves), and `api-keys` its key
+id, plan (`free`, `paid`, `expiresAt`) and live `rateLimit`. `api-plans` names the plan list with its
+allowances, and `notifications` the message types `subtitle_approved`, `subtitle_rejected` and
+`followed_user_subtitle` (answered `304` when unchanged).
 
 **Found in the bundle, not answered from this side** — recorded so nobody has to dig again:
 `PUT /v1/subtitle/{id}`, `PUT /v1/subtitle/{id}/filenames`, `DELETE /v1/subtitle/{id}`,

@@ -5,11 +5,11 @@ plugin takes it once, unpacks what it needs and books the result.
 
 ## The switches
 
-`Download enabled` decides whether the site is asked. `Packs` (`packsEnabled`) says whether a source may
-offer archives at all, and `Prefer season pack` (`preferSeasonZip`) decides whether a site that offers
-archives is asked for one; on the tvsubtitles side the preference switches the season page on, the SubDL
-side is ordered by the run itself, and on the subsource.net side both switches together decide whether an
-archive becomes a candidate at all (F-M831).
+`Download enabled` decides whether the site is asked. `Packs` (`packsEnabled`) says whether a source
+may offer archives at all, and `Prefer season pack` (`preferSeasonZip`) decides whether a site that
+offers archives is asked for one. On the tvsubtitles side the preference switches the season page
+on, the SubDL side is ordered by the run itself, and on the subsource.net side both switches
+together decide whether an archive becomes a candidate at all (F-M831).
 
 ## The order of a run
 
