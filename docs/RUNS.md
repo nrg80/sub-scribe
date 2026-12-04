@@ -101,7 +101,9 @@ slot is caught up rather than stacked.
 
 The seeder is the producer in front of both pipelines. One pass over the selected libraries turns every movie and
 episode with a media file on disk into a queue candidate, and the dispatcher merges that snapshot into the persisted
-queues, where retry counters and tombstones survive. On the event path the seeder is handed the libraries of the
+queues, where retry counters and tombstones survive. A pass that is still running when the plugin is taken down ends
+after the item it is on: it asks the brake before every item, and nothing it did not reach is stamped as done
+(F-M903). On the event path the seeder is handed the libraries of the
 changed items and scans only those, growing back to all of them above the targeted-set limit. Ordering is last in,
 first out by item creation time.
 

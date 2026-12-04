@@ -107,5 +107,5 @@ remembered against that content, so the next run does not ask again while the te
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), §3.1 and §3.3: F-M13, F-M14, F-M15, F-M16, F-M17c, F-M17x,
-F-M185, F-M298, F-M375, F-M416, F-M433, F-M442, F-M487, F-M488, F-M500, F-M539, F-M577, F-M595,
+F-M185, F-M298, F-M375, F-M416, F-M433, F-M442, F-M487, F-M488, F-M500, F-M539, F-M577, F-M595, F-M904,
 F-M600, F-M611, F-M647, F-M650, F-M659, F-M687, F-M741, F-M747, F-M450 and F-M592.
