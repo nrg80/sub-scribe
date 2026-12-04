@@ -1745,6 +1745,12 @@
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     },
+    "T535": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M901",
+      "title": "Eine Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)."
+    },
     "T534": {
       "suite": "sources",
       "checks": 1,

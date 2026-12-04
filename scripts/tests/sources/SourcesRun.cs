@@ -2909,6 +2909,47 @@ internal static class Program
               && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),
             "F-M900: eine erschoepfte API-Request-Quelle stellt ein Recovery fire auf ihren gemeldeten Termin plus 30..300 min");
 
+        // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
+        // mit funktion text beschreibung wie subdl?"): eine SICHTBARKEITS-Bedingung spricht die Sprache
+        // des FELDES, das sie steuert — ein Schalter antwortet "true"/"false", nur ein Geheimfeld antwortet
+        // "set"/"not set". Die fuenfte Quelle hatte `VisibleWhen(packsEnabled, "set")`; die Bedingung war
+        // nie erfuellt und der Schalter blieb fuer immer unsichtbar.
+        var engineTypen901 = new[]
+        {
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine),
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine),
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Tvst.TvstEngine),
+        };
+        var sichtbarkeitsFehler = new List<string>();
+        foreach (var typ in engineTypen901)
+        {
+            var erklaert = (System.Collections.IEnumerable?)typ
+                .GetProperty("Declared", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?
+                .GetValue(null);
+            if (erklaert is null) { continue; }
+            var felder = erklaert.Cast<Jellyfin.Plugin.SubScribe.Sources.SourceField>().ToList();
+            var arten = felder.ToDictionary(f => f.Key, f => f.Kind, StringComparer.Ordinal);
+            foreach (var feld in felder)
+            {
+                if (feld.VisibleWhen is not { } bedingung || !arten.TryGetValue(bedingung.Field, out var art))
+                {
+                    continue;
+                }
+
+                bool passt = art == Jellyfin.Plugin.SubScribe.Sources.SourceFieldKind.Switch
+                    ? bedingung.Value is "true" or "false"
+                    : bedingung.Value is "set" or "not set";
+                if (!passt)
+                {
+                    sichtbarkeitsFehler.Add(typ.Name + "." + feld.Key + " → " + bedingung.Field + " = \"" + bedingung.Value + "\"");
+                }
+            }
+        }
+
+        Check(sichtbarkeitsFehler.Count == 0,
+            "F-M901: jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)",
+            string.Join("; ", sichtbarkeitsFehler));
+
         Check(settingsView899.Contains("bool kannUpload = engine.Capabilities.CanUpload;", StringComparison.Ordinal)
               && settingsView899.Contains("bool uploadRichtung = kannUpload &&", StringComparison.Ordinal)
               && settingsView899.Contains("bool richtung = uploadRichtung || downloadRichtung;", StringComparison.Ordinal),
@@ -2996,12 +3037,14 @@ internal static class Program
 
         var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);
         var preferFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPreferSeasonZip);
+        // F-M901: die frueher geforderte Bedingung `VisibleWhen(packsEnabled, "set")` war in der Sprache der
+        // Geheimfelder geschrieben und darum NIE erfuellt — der Schalter war unsichtbar. Er steht jetzt ohne
+        // Bedingung da, wie bei SubDL.com und tvsubtitles.net.
         Check(packsFeld.Kind == SourceFieldKind.Switch && packsFeld.Default == "true" && packsFeld.IsBadge
               && preferFeld.Kind == SourceFieldKind.Switch && preferFeld.Default == "true" && !preferFeld.IsBadge
-              && preferFeld.VisibleWhen is { } sichtbar
-              && sichtbar.Field == SubsourceEngine.FieldPacksEnabled && sichtbar.Value == "set",
+              && preferFeld.Help is { Length: > 0 } && preferFeld.VisibleWhen is null,
             "F-M831: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
-            + "(Zeile, Vorgabe an, nur sichtbar wenn Packs an) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
+            + "(Zeile, Vorgabe an, mit Hilfetext, ohne Sichtbarkeits-Bedingung) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
             "packs=" + packsFeld.Default + "/badge=" + packsFeld.IsBadge
             + " prefer=" + preferFeld.Default + "/badge=" + preferFeld.IsBadge);
 
