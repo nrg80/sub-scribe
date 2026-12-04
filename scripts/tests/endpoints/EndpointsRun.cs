@@ -1496,7 +1496,7 @@ internal static class Program
             && downloadSource.Contains("_searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());", StringComparison.Ordinal)
             && downloadSource.Contains("private List<string> QuellenFingerabdruck()", StringComparison.Ordinal));
         Check("F-M829: eine Quelle ohne Antwort faellt fuer den Rest des Laufs aus der Kette — Such- wie Abholweg",
-            downloadSource.Contains("MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));", StringComparison.Ordinal)
+            downloadSource.Contains("MerkeQuelleTot(bremsName);", StringComparison.Ordinal)
             && downloadSource.Contains("MerkeQuelleTot(quelle);", StringComparison.Ordinal)
             // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
             && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));

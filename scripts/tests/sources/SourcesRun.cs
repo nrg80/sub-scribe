@@ -2898,6 +2898,17 @@ internal static class Program
         // Rueckfall „Datei sagt nichts = an" machte aus dem fehlenden Feld ein Ja. Jetzt zaehlt eine
         // Richtung nur, wenn die Quelle sie fuehrt.
         string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
+        // F-M900 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind bitte
+        // ein Recovery fire triggern. Mit dem Zeitpunkt den subdl meldet plus 30 min plus 300 min"): eine
+        // 429 in der SUCHE fragt jetzt das SUCH-Kontingent und stellt daraus ein Feuer — vorher fiel die
+        // Quelle still aus dem Lauf.
+        Check(pipeline835.Contains("if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))", StringComparison.Ordinal)
+              && pipeline835.Contains("private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("QuotaJitterMinutes(key, antwort.Window)", StringComparison.Ordinal)
+              && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),
+            "F-M900: eine erschoepfte API-Request-Quelle stellt ein Recovery fire auf ihren gemeldeten Termin plus 30..300 min");
+
         Check(settingsView899.Contains("bool kannUpload = engine.Capabilities.CanUpload;", StringComparison.Ordinal)
               && settingsView899.Contains("bool uploadRichtung = kannUpload &&", StringComparison.Ordinal)
               && settingsView899.Contains("bool richtung = uploadRichtung || downloadRichtung;", StringComparison.Ordinal),

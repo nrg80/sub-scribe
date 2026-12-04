@@ -1745,6 +1745,12 @@
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     },
+    "T534": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M900",
+      "title": "Ein erschoepftes API-Request-Kontingent stellt ein Recovery-Feuer (Termin der Quelle + 30..300 min)."
+    },
     "T533": {
       "suite": "sources",
       "checks": 1,
