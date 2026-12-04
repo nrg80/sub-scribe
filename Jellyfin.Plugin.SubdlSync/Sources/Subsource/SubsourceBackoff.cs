@@ -56,15 +56,15 @@ public static class SubsourceBackoff
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann jetzt
-    /// auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter"): untere Zugabe im
-    /// Stundenfenster. Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830), das Stundenfenster
-    /// stellt jetzt ein Feuer — mit 5 bis 15 Minuten Zugabe.
+    /// F-M898 (Betreiberanweisung 04.12.2026: „Ss fällt raus und scheduled ein Recovery fire mit der Zeit
+    /// plus 5 Minuten plus 15 Minuten, die gemeldet wird"): untere Zugabe im Stundenfenster — die festen
+    /// 5 Minuten. Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830); das Stundenfenster stellt
+    /// jetzt ein Feuer auf die Zeit, die die Quelle meldet, plus diese Zugabe.
     /// </summary>
     public static readonly TimeSpan HourLow = TimeSpan.FromMinutes(5);
 
-    /// <summary>F-M898: obere Zugabe im Stundenfenster (15 min).</summary>
-    public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(15);
+    /// <summary>F-M898: obere Zugabe im Stundenfenster — 5 Minuten plus bis zu 15 Minuten Jitter = 20.</summary>
+    public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(20);
 
     /// <summary>
     /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
@@ -99,13 +99,14 @@ public static class SubsourceBackoff
         return TimeSpan.Zero;
     }
 
-    // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
-    // recovery fire." Ein erschöpftes STUNDEN-Budget stellt kein Feuer — es gibt dafür bewusst keine
-    // Zahl in dieser Datei. Die Quelle fehlt für den Rest des Laufs und kommt mit dem nächsten Anker
-    // wieder.
+    // Bis zum 04.12.2026 galt (F-M835): „Subsource hourly quota exceeded: does not participate in run, no
+    // recovery fire." Seit F-M898 stellt die leere Stunde ein Feuer — auf die Zeit, die die Quelle
+    // meldet (`x-ratelimit-reset`), plus 5 Minuten plus bis zu 15 Minuten Jitter. Das Verbot der
+    // Teilnahme bleibt: die Quelle fehlt für den Rest des Laufs.
 
     /// <summary>
-    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 15 min).
+    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 20 min:
+    /// die festen 5 Minuten plus bis zu 15 Minuten Jitter).
     /// </summary>
     /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
     /// <returns>Die Zugabe.</returns>
@@ -113,9 +114,9 @@ public static class SubsourceBackoff
         => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M898: die nächste volle Stunde in UTC — der Termin, den die Quelle für ihr Stundenfenster
-    /// NICHT nennt (<c>x-ratelimit-reset</c> gehört dem Minutentopf, gemessen 04.12.2026: die Kopfzeile
-    /// wanderte im Takt der Abfragen mit, 09:50:38 → 09:51:48 bei 70 s Pause).
+    /// F-M898: die nächste volle Stunde in UTC — der NOTANKER, wenn eine Antwort für die Stunde gar
+    /// keine Zeit meldet. Der Regelfall ist die gemeldete Zeit selbst (Betreiberanweisung 04.12.2026:
+    /// „… mit der Zeit plus 5 Minuten plus 15 Minuten, die gemeldet wird").
     /// </summary>
     /// <param name="clock">Die Uhr des Plugins.</param>
     /// <returns>Der Zeitpunkt in UTC.</returns>
@@ -127,8 +128,8 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..15 min für die
-    /// STUNDE, 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
+    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..20 min für die
+    /// STUNDE (5 fest + bis 15 Jitter), 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
     /// Planers gilt (30..300 min, F-M874) — für jede andere Quelle und jedes andere Fenster.
     /// </summary>
     /// <param name="key">Der Schlüssel der Quelle.</param>
@@ -144,21 +145,6 @@ public static class SubsourceBackoff
         return string.Equals(window, "hour", StringComparison.Ordinal)
             ? ((int)HourLow.TotalMinutes, (int)HourHigh.TotalMinutes)
             : ((int)DayLow.TotalMinutes, (int)DayHigh.TotalMinutes);
-    }
-
-    /// <summary>
-    /// F-M898: der Termin des Feuers nach einem erschöpften STUNDEN-Budget. Die Quelle nennt für die
-    /// Stunde keinen Termin (F-M840: <c>x-ratelimit-reset</c> gehört dem Minutentopf), also gilt die
-    /// nächste volle Stunde plus die gewürfelte Zugabe von 5 bis 15 Minuten.
-    /// </summary>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Der Zeitpunkt in UTC.</returns>
-    public static DateTime HourFireAt(TimeProvider clock, double dice)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        DateTime jetzt = clock.GetUtcNow().UtcDateTime;
-        return jetzt.Date.AddHours(jetzt.Hour + 1) + HourRecoveryOffset(dice);
     }
 
     /// <summary>

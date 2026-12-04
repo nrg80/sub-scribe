@@ -190,9 +190,12 @@ public sealed class SubsourceStatus : ISourceStatus
                 SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // Der Termin ist die nächste volle Stunde; die Zugabe (5..15 min) gibt der Planer aus
-                // `QuotaJitterMinutes("subsource", "hour")` hinzu — genau wie beim Tag (F-M880).
-                ResetAtUtc: new DateTimeOffset(
+                // F-M898 (Betreiberanweisung 04.12.2026: „Ss fällt raus und scheduled ein Recovery fire mit
+                // der Zeit plus 5 Minuten plus 15 Minuten, die gemeldet wird"): der Anker ist die Zeit, die
+                // die QUELLE meldet — dieselbe Kopfzeile wie beim Tag. Nur wenn eine Antwort gar keine Zeit
+                // nennt, greift die nächste volle Stunde als Notanker. Die Zugabe (5 fest + bis 15 Jitter)
+                // gibt der Planer aus `QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
+                ResetAtUtc: fristOffset ?? new DateTimeOffset(
                     Sources.Subsource.SubsourceBackoff.NextFullHour(_context.Clock),
                     TimeSpan.Zero),
                 Reason: "hour budget spent (0 of " + (topf.HourLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
