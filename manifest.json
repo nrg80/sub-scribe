@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.12",
-        "changelog": "v12.4.2.12: the empty hour of subsource.net takes the same road as the day limit — one recovery fire, next full hour plus 5 to 15 minutes.",
+        "version": "12.4.2.13",
+        "changelog": "v12.4.2.13: the empty hour falls out of the run and arms a recovery fire on the reported time plus 5 minutes plus up to 15 minutes jitter.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.12-dev/Jellyfin.Plugin.SubdlSync_12.4.2.12.zip",
-        "checksum": "7d255c03a45cbc9c60cf85146b186ef1",
-        "timestamp": "2026-12-04T09:59:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.13-dev/Jellyfin.Plugin.SubdlSync_12.4.2.13.zip",
+        "checksum": "e21b9df55919128eb52bb702f44cc4ca",
+        "timestamp": "2026-12-04T10:05:58Z"
       }
     ]
   }
