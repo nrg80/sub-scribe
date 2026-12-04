@@ -150,7 +150,8 @@ def main(argv: list[str]) -> int:
     summary = "--summary" in argv
     paths = [a for a in argv[1:] if not a.startswith("--")] or ["."]
     bad = 0
-    for path in documents(paths):
+    docs = documents(paths)
+    for path in docs:
         m = measure(path)
         n = len(m["long_sentences"]) + len(m["long_paragraphs"]) + len(m["long_lists"])
         bad += n
@@ -168,6 +169,10 @@ def main(argv: list[str]) -> int:
         for first, last, w in m["long_lists"]:
             print(f"{m['path']}:{first}-{last} [list {w}W]")
     if not summary:
+        # NF-11: die Zahl, die der Metrik-Pruefer liest (counts.json bindet T537 hierher). Ein Dokument
+        # ist eine Pruefung; die Zahl waechst mit jedem neuen Papier, die Bindung bleibt eine Untergrenze.
+        print(f"readability: {len(docs)} Prüfungen bestanden" if bad == 0
+              else f"readability: {len(docs)} Prüfungen, {bad} Verstöße")
         print(f">>> READABILITY: {'OK' if bad == 0 else str(bad) + ' finding(s)'}")
     return 0 if bad == 0 else 1
 
