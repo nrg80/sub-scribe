@@ -1917,10 +1917,19 @@ internal static class Program
         Check(!System.Text.RegularExpressions.Regex.IsMatch(subsourceStatusText,
                 @"SourceQuotaState\.Available,[\s\S]{0,400}?ResetAtUtc: fristOffset"),
             "F-M840: die Auskunft der fuenften Quelle behauptet keine Frist fuer Tag oder Stunde");
-        Check(!subsourceStatusText.Contains("AddHours(1)", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("ResetAtUtc: null", StringComparison.Ordinal)
-              && subsourceStatusText.Contains("out for this run, no fire", StringComparison.Ordinal),
-            "F-M840: das erschoepfte Stunden-Budget traegt keine Frist und rechnet keine Stunde mehr — es stellt kein Feuer");
+        // F-M898 (Betreiberanweisung 04.12.2026: „kann jetzt auch ins recovery fire delegiert werden. Plus
+        // 5 plus 15 Minuten jitter", nachgefasst: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
+        // fuer das tageslimit auch"): die leere Stunde meldet KEINEN Sonderzustand mehr, sondern wie der
+        // Tag „Spent" mit einem Termin — der naechsten vollen Stunde.
+        int stundenAuskunft = subsourceStatusText.IndexOf("topf.HourRemaining is 0 && topf.DayRemaining is not 0", StringComparison.Ordinal);
+        string stundenAuskunftBlock = stundenAuskunft >= 0 ? subsourceStatusText.Substring(stundenAuskunft, 2800) : string.Empty;
+        Check(stundenAuskunftBlock.Length > 0
+              && stundenAuskunftBlock.Contains("SourceQuotaState.Spent", StringComparison.Ordinal)
+              && stundenAuskunftBlock.Contains("ResetAtUtc: new DateTimeOffset(", StringComparison.Ordinal)
+              && stundenAuskunftBlock.Contains("SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal)
+              && !stundenAuskunftBlock.Contains("fristOffset ??", StringComparison.Ordinal)
+              && !stundenAuskunftBlock.Contains("PauseFireAtUtc", StringComparison.Ordinal),
+            "F-M898: das erschoepfte Stunden-Budget meldet Spent wie das Tageslimit und ankert pauschal auf der UEBERNAECHSTEN vollen Stunde, ohne die gemeldete Zeit zu lesen");
 
         Check(subsourceStatusText.Contains("Window = forDownload ? \"day\" : \"hour\"", StringComparison.Ordinal)
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
@@ -2190,8 +2199,12 @@ internal static class Program
             "F-M817: das Feuer haengt an diesem Reset, nicht mehr am Notanker");
         Check(!laufDatei.Contains("var effectiveReset = _api.Edge429NoHeaders", StringComparison.Ordinal),
             "F-M817: die alte Entscheidung (nur Kopfzeile/Notanker) ist weg");
-        Check(laufDatei.Contains("ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime())", StringComparison.Ordinal),
-            "F-M817: das Feuer wird mit genau diesem Reset gestellt (Jitter weiter beim Koordinator)");
+        // F-M897: das Feuer traegt seit dem Quellen-Umfang zusaetzlich die anfordernde Quelle mit.
+        // F-M898: die Zugabe kommt jetzt aus dem FENSTER der Auskunft, der Aufruf steht mehrzeilig da.
+        Check(laufDatei.Contains("effectiveReset.ToUniversalTime(),", StringComparison.Ordinal)
+              && laufDatei.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal)
+              && laufDatei.Contains("zugabeFenster.Item2,", StringComparison.Ordinal),
+            "F-M817: das Feuer wird mit genau diesem Reset gestellt (Zugabe nach Fenster, kein zweiter Jitter)");
         Check(laufDatei.Contains("it names its own reset {ResetUtc} UTC", StringComparison.Ordinal),
             "F-M817: das Protokoll nennt Quelle und ihren Reset");
 
@@ -2524,8 +2537,30 @@ internal static class Program
         // Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in run, no
         // recovery fire." — für das Stunden-Budget gibt es keine Zugabe mehr, und ein Feuer stellt nur
         // das TAGES-Budget: Frist plus 30 bis 300 Minuten, spätestens das spätere bleibt stehen.
-        Check(b.GetMethod("HourRecoveryOffset", new[] { typeof(double) }) is null,
-            "F-M835: ein erschoepftes STUNDEN-Budget stellt kein Feuer mehr — die Zugabe ist ersatzlos weg");
+        var stundenZugabe898 = b.GetMethod("HourRecoveryOffset", new[] { typeof(double) });
+        bool StundenZugabePasst898 = stundenZugabe898 is not null
+            && Enumerable.Range(0, 200).All(i =>
+            {
+                var zug = (TimeSpan)stundenZugabe898.Invoke(null, new object[] { i / 200d })!;
+                // Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -> recovery um 16:05
+                // bis 16:35" — also 5 Minuten fest und bis zu 30 Minuten Jitter darauf (5..35).
+                return zug >= TimeSpan.FromMinutes(5) && zug <= TimeSpan.FromMinutes(35);
+            });
+        var anker898 = b.GetMethod("HourRecoveryAnchor", new[] { typeof(TimeProvider) });
+        bool AnkerPasst898 = false;
+        if (anker898 is not null)
+        {
+            // Beispiel des Betreibers: Limit um 14:38 -> Anker 16:00, Feuer 16:05..16:35.
+            var probe = (DateTime)anker898.Invoke(null, new object[] { TimeProvider.System })!;
+            var naechsteVolle = TimeProvider.System.GetUtcNow().UtcDateTime.Date
+                .AddHours(TimeProvider.System.GetUtcNow().UtcDateTime.Hour + 1);
+            AnkerPasst898 = probe == naechsteVolle.AddHours(1);
+        }
+
+        Check(StundenZugabePasst898 && AnkerPasst898
+              && b.GetMethod("QuotaJitterMinutes", new[] { typeof(string), typeof(string) }) is not null
+              && b.GetMethod("HourFireAt", new[] { typeof(TimeProvider), typeof(double) }) is null,
+            "F-M898: die Stunde traegt 5 Minuten plus bis zu 30 Minuten Jitter (5..35) und ankert auf der UEBERNAECHSTEN vollen Stunde");
         var tagesZugabe = b.GetMethod("DayRecoveryOffset", new[] { typeof(double) })!;
         TimeSpan T(double w) => (TimeSpan)tagesZugabe.Invoke(null, new object[] { w })!;
         // F-M880: die fuenfte Quelle hat ein eigenes Fenster (15..45 min), die anderen bleiben bei 30..300.
@@ -2546,15 +2581,21 @@ internal static class Program
         Check(hatTopf,
             "F-M835: der Client liest die beiden grossen Toepfe (x-ratelimit-remaining-hour/-day) in einem eigenen Aufruf");
 
-        // Betreiberansage 01.12.2026: „no recovery fire" — auch der 429-Weg darf fuer das Stunden-Budget
-        // kein Feuer mehr stellen; er nimmt die Quelle nur aus dem Lauf.
+        // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire, wie
+        // fuer das tageslimit auch"): kein eigener Stunden-Sonderweg mehr. Die leere Stunde meldet
+        // „Spent" und laeuft durch dieselbe Stelle wie das Tageslimit; der Pausen-Zweig bleibt fuer eine
+        // Quelle, die von sich aus pausiert, und stellt kein Feuer.
         string pipeline835 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
         Check(stundenBlock.Length > 0
-              && !stundenBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal)
-              && stundenBlock.Contains("no fire (F-M835)", StringComparison.Ordinal),
-            "F-M835: der Stunden-Zweig nimmt die Quelle aus dem Lauf und stellt KEIN Feuer");
+              && stundenBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
+              && !stundenBlock.Contains("ScheduleRecoveryFire", StringComparison.Ordinal),
+            "F-M898: der Pausen-Zweig nimmt die Quelle aus dem Lauf und stellt selbst kein Feuer");
+
+        Check(pipeline835.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal)
+              && pipeline835.Contains("QuotaJitterMinutes(key, abrufKontingent.Window)", StringComparison.Ordinal),
+            "F-M898: die Zugabe des Feuers haengt am FENSTER der Auskunft — Stunde 5..15 min, Tag 15..45 min, sonst 30..300 min");
 
         // ---- F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error,
         // not available. Dementsprechend den Status anpassen"): drei Faelle, drei Reaktionen.
@@ -2612,15 +2653,15 @@ internal static class Program
         int pausiert = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string pausiertBlock = pausiert >= 0 ? pipeline835.Substring(pausiert, 900) : string.Empty;
         Check(pausiertBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
-              && !pausiertBlock.Contains("ScheduleRecoveryFireAt", StringComparison.Ordinal),
-            "F-M872: eine gemeldete leere STUNDE nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
+              && pausiertBlock.Contains("reports itself paused", StringComparison.Ordinal),
+            "F-M872: eine gemeldete Pause nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
 
         int pausiertZweig = subsourceStatus.IndexOf("if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)", StringComparison.Ordinal);
-        string pausiertQuelle = pausiertZweig >= 0 ? subsourceStatus.Substring(pausiertZweig, 1600) : string.Empty;
+        string pausiertQuelle = pausiertZweig >= 0 ? subsourceStatus.Substring(pausiertZweig, 2800) : string.Empty;
         Check(pausiertQuelle.Contains("Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0", StringComparison.Ordinal)
               && pausiertQuelle.Contains("Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0", StringComparison.Ordinal)
               && subsourceStatus.Contains("Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0)", StringComparison.Ordinal),
-            "F-M872: Zahl und Grenze kommen auch im Paused- und Spent-Zweig aus dem Topf der angefragten Richtung");
+            "F-M872: Zahl und Grenze kommen auch im Stunden- und im Spent-Zweig aus dem Topf der angefragten Richtung");
 
         // ---- F-M873 (Betreiberanweisung 01.12.2026: „Die ladder soll auch für hi durchlaufen werden"):
         // die Varianten fehlen wie eine regulaere Sprache, also geht die Leiter auch fuer sie durch —
@@ -2838,15 +2879,81 @@ internal static class Program
         // jedem Tageslimit, nicht nur am Tagesbudget der fünften Quelle.
         string coordinator = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
 
-        Check(pipeline835.Contains("ScheduleRecoveryFire(", StringComparison.Ordinal)
-              && pipeline835.Contains("SubsourceBackoff.DayLow", StringComparison.Ordinal),
-            "F-M880: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den Jitter-Weg — je Quelle im eigenen Fenster");
+        string backoff880 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceBackoff.cs"));
 
-        Check(pipeline835.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal),
-            "F-M880: die fuenfte Quelle bekommt ihr eigenes Fenster, die anderen das weitere");
+        Check(pipeline835.Contains("ScheduleRecoveryFire(", StringComparison.Ordinal)
+              && pipeline835.Contains("QuotaJitterMinutes(key, abrufKontingent.Window)", StringComparison.Ordinal),
+            "F-M880: ein erschoepftes Abruf-Kontingent setzt sein Feuer ueber den Jitter-Weg — je Quelle und Fenster im eigenen Rahmen");
+
+        Check(backoff880.Contains("string.Equals(key, \"subsource\", StringComparison.Ordinal)", StringComparison.Ordinal)
+              && backoff880.Contains("DayLow.TotalMinutes", StringComparison.Ordinal)
+              && backoff880.Contains("HourLow.TotalMinutes", StringComparison.Ordinal),
+            "F-M880: die fuenfte Quelle bekommt ihr eigenes Fenster (Tag 15..45, Stunde 5..15), die anderen das weitere");
 
         Check(coordinator.Contains("fireAt.AddMinutes(lowMinutes + (int)(GetCryptoUInt32() % (uint)(highMinutes - lowMinutes + 1)))", StringComparison.Ordinal),
             "F-M880: die Zugabe rechnet mit den uebergebenen Grenzen, frisch gewuerfelt je Feuer");
+
+        // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?"): die Teilnahme-Ampel der
+        // Reihenfolge zaehlte eine UPLOAD-Richtung mit, die die fuenfte Quelle gar nicht hat — der
+        // Rueckfall „Datei sagt nichts = an" machte aus dem fehlenden Feld ein Ja. Jetzt zaehlt eine
+        // Richtung nur, wenn die Quelle sie fuehrt.
+        string settingsView899 = File.ReadAllText(Path.Combine(plugin, "Api", "SourceSettingsView.cs"));
+        // F-M900 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind bitte
+        // ein Recovery fire triggern. Mit dem Zeitpunkt den subdl meldet plus 30 min plus 300 min"): eine
+        // 429 in der SUCHE fragt jetzt das SUCH-Kontingent und stellt daraus ein Feuer — vorher fiel die
+        // Quelle still aus dem Lauf.
+        Check(pipeline835.Contains("if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))", StringComparison.Ordinal)
+              && pipeline835.Contains("private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("QuotaJitterMinutes(key, antwort.Window)", StringComparison.Ordinal)
+              && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),
+            "F-M900: eine erschoepfte API-Request-Quelle stellt ein Recovery fire auf ihren gemeldeten Termin plus 30..300 min");
+
+        // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
+        // mit funktion text beschreibung wie subdl?"): eine SICHTBARKEITS-Bedingung spricht die Sprache
+        // des FELDES, das sie steuert — ein Schalter antwortet "true"/"false", nur ein Geheimfeld antwortet
+        // "set"/"not set". Die fuenfte Quelle hatte `VisibleWhen(packsEnabled, "set")`; die Bedingung war
+        // nie erfuellt und der Schalter blieb fuer immer unsichtbar.
+        var engineTypen901 = new[]
+        {
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Subsource.SubsourceEngine),
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine),
+            typeof(Jellyfin.Plugin.SubScribe.Sources.Tvst.TvstEngine),
+        };
+        var sichtbarkeitsFehler = new List<string>();
+        foreach (var typ in engineTypen901)
+        {
+            var erklaert = (System.Collections.IEnumerable?)typ
+                .GetProperty("Declared", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?
+                .GetValue(null);
+            if (erklaert is null) { continue; }
+            var felder = erklaert.Cast<Jellyfin.Plugin.SubScribe.Sources.SourceField>().ToList();
+            var arten = felder.ToDictionary(f => f.Key, f => f.Kind, StringComparer.Ordinal);
+            foreach (var feld in felder)
+            {
+                if (feld.VisibleWhen is not { } bedingung || !arten.TryGetValue(bedingung.Field, out var art))
+                {
+                    continue;
+                }
+
+                bool passt = art == Jellyfin.Plugin.SubScribe.Sources.SourceFieldKind.Switch
+                    ? bedingung.Value is "true" or "false"
+                    : bedingung.Value is "set" or "not set";
+                if (!passt)
+                {
+                    sichtbarkeitsFehler.Add(typ.Name + "." + feld.Key + " → " + bedingung.Field + " = \"" + bedingung.Value + "\"");
+                }
+            }
+        }
+
+        Check(sichtbarkeitsFehler.Count == 0,
+            "F-M901: jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (Schalter true/false, Geheimfeld set/not set)",
+            string.Join("; ", sichtbarkeitsFehler));
+
+        Check(settingsView899.Contains("bool kannUpload = engine.Capabilities.CanUpload;", StringComparison.Ordinal)
+              && settingsView899.Contains("bool uploadRichtung = kannUpload &&", StringComparison.Ordinal)
+              && settingsView899.Contains("bool richtung = uploadRichtung || downloadRichtung;", StringComparison.Ordinal),
+            "F-M899: die Teilnahme-Ampel zaehlt eine Richtung nur, wenn die Quelle sie hat — ohne Upload-Richtung bleibt sie bei Download off auf off");
 
         Check(pipeline835.Contains("hiKorb, variante, ct)", StringComparison.Ordinal),
             "F-M873: der Durchgang reicht die Varianten-Kennzeichnung bis zum Aufruf durch");
@@ -2930,12 +3037,14 @@ internal static class Program
 
         var packsFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPacksEnabled);
         var preferFeld = SubsourceEngine.Declared.Single(f => f.Key == SubsourceEngine.FieldPreferSeasonZip);
+        // F-M901: die frueher geforderte Bedingung `VisibleWhen(packsEnabled, "set")` war in der Sprache der
+        // Geheimfelder geschrieben und darum NIE erfuellt — der Schalter war unsichtbar. Er steht jetzt ohne
+        // Bedingung da, wie bei SubDL.com und tvsubtitles.net.
         Check(packsFeld.Kind == SourceFieldKind.Switch && packsFeld.Default == "true" && packsFeld.IsBadge
               && preferFeld.Kind == SourceFieldKind.Switch && preferFeld.Default == "true" && !preferFeld.IsBadge
-              && preferFeld.VisibleWhen is { } sichtbar
-              && sichtbar.Field == SubsourceEngine.FieldPacksEnabled && sichtbar.Value == "set",
+              && preferFeld.Help is { Length: > 0 } && preferFeld.VisibleWhen is null,
             "F-M831: die fuenfte Quelle erklaert 'Packs' (Badge, Vorgabe an) und 'Prefer season pack' "
-            + "(Zeile, Vorgabe an, nur sichtbar wenn Packs an) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
+            + "(Zeile, Vorgabe an, mit Hilfetext, ohne Sichtbarkeits-Bedingung) — dieselben Schluessel und dieselbe Beschriftung wie bei SubDL und tvsubtitles",
             "packs=" + packsFeld.Default + "/badge=" + packsFeld.IsBadge
             + " prefer=" + preferFeld.Default + "/badge=" + preferFeld.IsBadge);
 
@@ -3019,13 +3128,13 @@ internal static class Program
             "F-M880: os und subdl bleiben bei 30 bis 300 Minuten");
 
         string coordinator880 = File.ReadAllText(Path.Combine(plugin, "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
-        Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)", StringComparison.Ordinal),
+        Check(coordinator880.Contains("public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)", StringComparison.Ordinal),
             "F-M880: das Feuer nimmt seine Grenzen als Parameter, statt sie zu kennen");
 
         string pipeline881 = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(pipeline881.Contains("QuotaJitterHighMinutes", StringComparison.Ordinal)
-              && pipeline881.Contains("SubsourceBackoff.DayHigh", StringComparison.Ordinal),
-            "F-M880: beide Fenster sind im Abruf verdrahtet — 15..45 fuer die fuenfte Quelle, 30..300 fuer die anderen");
+              && pipeline881.Contains("QuotaJitterMinutes(quelle, kontingent.Window)", StringComparison.Ordinal),
+            "F-M880: beide Fenster sind im Abruf verdrahtet — das Fenster der Auskunft zuerst, sonst 30..300");
 
         // -----------------------------------------------------------------------------------------
         // ── F-M892 (Operatoranweisung 03.12.2026, „beim Anlegen pruefen, ob die gefundene Serie das

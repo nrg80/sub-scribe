@@ -123,6 +123,20 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private string? _recoveryFireDownloadWhy;
     private string? _recoveryFireUploadWhy;
 
+    // F-M897 (Betreiber-Entscheid 30.11.2026: „Dann geht die Funktion mit weg" + vorher „nur diejenigen
+    // engines refiren die ins quota gelaufen sind"): das Feuer merkt sich, WELCHE Quellen es angefordert
+    // haben. Die Menge wandert mit dem Termin, damit ein Lauf beim Feuern nur diese Engines fragt — die
+    // übrigen haben in der Zwischenzeit nichts verpasst. Leer heißt „keine Einschränkung" (alle Engines);
+    // das ist der Normalfall (Anker, Ankunft, Handlauf, Aufschub).
+    private readonly System.Collections.Generic.HashSet<string> _recoveryFireDownloadSources = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.HashSet<string> _recoveryFireUploadSources = new(StringComparer.Ordinal);
+
+    // F-M897: der Umfang des GERADE gefeuerten Laufs. Der Tick löscht den Termin, BEVOR er die Aufgabe
+    // einreiht; der Umfang muss also den Weg über den Task mitgehen. Einmal-Abnahme, damit ein zweiter
+    // Lauf (Handlauf, Ankunft) nicht in die Einschränkung des Feuers hineinläuft.
+    private string[]? _firedScopeDownload;
+    private string[]? _firedScopeUpload;
+
     // F-M156 (20.09.2026): one-time global catch-up. If any anchor window is
     // missed, queue exactly one catch-up run. It does NOT stack per missed slot.
     // Reset when a regular anchor fire runs again.
@@ -309,6 +323,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             had = was.HasValue;
             _recoveryFireUploadUtc = null;
             _recoveryFireUploadWhy = null;
+            _recoveryFireUploadSources.Clear(); // F-M897: ein abbestelltes Feuer traegt keinen Umfang weiter
         }
         else
         {
@@ -316,6 +331,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             had = was.HasValue;
             _recoveryFireDownloadUtc = null;
             _recoveryFireDownloadWhy = null;
+            _recoveryFireDownloadSources.Clear(); // F-M897
         }
 
         if (!had)
@@ -363,8 +379,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// F-M65: schedules a ONE-SHOT recovery fire for one direction at resetUtc + jitter.
     /// Called by a pipeline that stopped on the daily limit with ContinueAfterLimit OFF.
     /// </summary>
-    public void ScheduleRecoveryFire(bool upload, DateTime resetUtc)
-        => ScheduleRecoveryFire(upload, resetUtc, QuotaJitterLowMinutes, QuotaJitterHighMinutes);
+    /// <param name="upload">Die Richtung.</param>
+    /// <param name="resetUtc">Die Frist der Quelle.</param>
+    /// <param name="source">F-M897: die Quelle, deren Kontingent das Feuer anfordert (leer = richtungsweit).</param>
+    public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, string? source = null)
+        => ScheduleRecoveryFire(upload, resetUtc, QuotaJitterLowMinutes, QuotaJitterHighMinutes, source);
 
     /// <summary>
     /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
@@ -375,7 +394,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="resetUtc">Die Frist der Quelle.</param>
     /// <param name="lowMinutes">Untere Zugabe in Minuten.</param>
     /// <param name="highMinutes">Obere Zugabe in Minuten.</param>
-    public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes)
+    /// <param name="source">F-M897: die anfordernde Quelle, oder leer für ein richtungsweites Feuer.</param>
+    public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)
     {
         if (ArrivalArmsNoFire(upload))
         {
@@ -388,7 +408,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // tomorrow night. Same dedup (one pending fire per direction, first-wins);
         // a pending quota fire is NOT overwritten by an overload fire and vice versa.
         ScheduleRecoveryFireInternal(
-            upload, resetUtc, overload: false, alreadyJittered: false, why: "quota", lowMinutes, highMinutes);
+            upload, resetUtc, overload: false, alreadyJittered: false, why: "quota", lowMinutes, highMinutes, source);
     }
 
     /// <summary>
@@ -532,7 +552,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     /// <returns>True when the fire was (re)scheduled; false when the slot's
     /// reschedule limit (16) is exhausted (user decision 25.09.2026).</returns>
-    public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc)
+    /// <param name="source">F-M897/F-M898: die Quelle, deren Kontingent das Feuer anfordert.</param>
+    public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)
     {
         // The respacing path (lock-busy / rate limit): every REQUEST is
         // counted, before the duplicate check, so repeated triggers for the same slot
@@ -549,7 +570,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return false;
         }
 
-        ScheduleRecoveryFireInternal(upload, fireAtUtc, overload: false, alreadyJittered: true, why: "respaced");
+        ScheduleRecoveryFireInternal(
+            upload, fireAtUtc, overload: false, alreadyJittered: true, why: "respaced", source: source);
         return true;
     }
 
@@ -792,6 +814,40 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M897: der Umfang des Feuers, das gerade gefeuert hat — einmalige Abnahme.
+    /// <para>
+    /// Der Tick löscht den Termin, bevor er die Aufgabe einreiht, also kann der Lauf ihn nicht mehr
+    /// fragen. Deshalb legt der Tick die Quellen hier ab; die geplante Aufgabe holt sie ab und gibt sie
+    /// dem Lauf mit. Ein zweiter Abruf liefert null — ein Handlauf oder eine Ankunft, die danach läuft,
+    /// wird nie in die Einschränkung eines fremden Feuers hineingezogen.
+    /// </para>
+    /// </summary>
+    /// <param name="upload">Die Richtung.</param>
+    /// <returns>Die Quellen, oder null für „keine Einschränkung".</returns>
+    public string[]? TakeFiredScope(bool upload)
+    {
+        var scope = upload ? _firedScopeUpload : _firedScopeDownload;
+        if (upload)
+        {
+            _firedScopeUpload = null;
+        }
+        else
+        {
+            _firedScopeDownload = null;
+        }
+
+        return scope;
+    }
+
+    /// <summary>
+    /// F-M897: welche Quellen das anstehende Feuer angefordert haben — für die Statuszeile.
+    /// </summary>
+    /// <param name="upload">Die Richtung.</param>
+    /// <returns>Die Quellen; leer, wenn das Feuer richtungsweit ist oder keines ansteht.</returns>
+    public System.Collections.Generic.IReadOnlyList<string> GetPendingFireSources(bool upload)
+        => (upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources).OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+    /// <summary>
     /// F-M623 (Operator-Anweisung 19.11.2026: „Nur das cycle deferral"): der aufgeschobene
     /// Refetch-Feuerzeitpunkt als eigene Meldung.
     /// <para>
@@ -914,7 +970,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         bool alreadyJittered,
         string why,
         int lowMinutes = QuotaJitterLowMinutes,
-        int highMinutes = QuotaJitterHighMinutes)
+        int highMinutes = QuotaJitterHighMinutes,
+        string? source = null)
     {
         // F-M822 (Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr.
         // Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen
@@ -949,6 +1006,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         // F-M822: der spätere Termin gewinnt. Der Jitter verschiebt nur nach hinten, also liegt ein
         // späterer Termin nie vor der Frist einer früheren Anforderung — das Maximum ist die sichere Wahl.
+        // F-M897: die anfordernde Quelle wandert in die Menge dieser Richtung. Sie bleibt auch dann
+        // stehen, wenn eine SPAETERE Anforderung den Termin nach hinten zieht — die fruehere Quelle ist
+        // ja ebenfalls noch gesperrt und wird beim Feuern mitgefragt.
+        var quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+        var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
+
         DateTime gewaehlt = LaterFire(existing, fireAt);
         if (existing.HasValue && gewaehlt == existing.Value)
         {
@@ -958,6 +1021,18 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 upload ? "upload" : "download",
                 TimeZoneInfo.ConvertTimeFromUtc(existing.Value, TimeZoneInfo.Local),
                 TimeZoneInfo.ConvertTimeFromUtc(fireAt, TimeZoneInfo.Local));
+
+            if (quelle != null && quellen.Add(quelle))
+            {
+                PersistRecoveryFires();
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe] Recovery fire ({Direction}) also waits for {Source} — the run will ask {Sources} only (F-M897).",
+                    upload ? "upload" : "download",
+                    quelle,
+                    string.Join(", ", quellen));
+            }
+
             return;
         }
 
@@ -973,6 +1048,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         fireAt = gewaehlt;
 
+        if (quelle != null)
+        {
+            quellen.Add(quelle);
+        }
+
         if (upload)
         {
             _recoveryFireUploadUtc = fireAt;
@@ -985,6 +1065,17 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         }
 
         PersistRecoveryFires();
+
+        if (quelle != null)
+        {
+            // F-M897: eine Zeile, die den Umfang beim Namen nennt — sonst muesste man raten, welche
+            // Engine das Feuer ausgeloest hat.
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}) is scoped to {Sources} — the engines that ran into their quota (F-M897).",
+                upload ? "upload" : "download",
+                string.Join(", ", quellen));
+        }
 
         if (overload)
         {
@@ -1171,6 +1262,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
 
             var downReason = ReasonText("download", _recoveryFireDownloadWhy) ?? "quota window has reset";
+            // F-M897: der Umfang geht mit in den Lauf, der gleich eingereiht wird — und die Menge wird
+            // geleert, damit der NAECHSTE Lauf (Anker/Ankunft/Handlauf) wieder alle Engines fragt.
+            _firedScopeDownload = _recoveryFireDownloadSources.Count > 0 ? _recoveryFireDownloadSources.ToArray() : null;
+            _recoveryFireDownloadSources.Clear();
             _recoveryFireDownloadUtc = null;
             _recoveryFireDownloadWhy = null;
             ResetReschedule("download"); // really fired — clear the 16x counter
@@ -1197,6 +1292,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             }
 
             var upReason = ReasonText("upload", _recoveryFireUploadWhy) ?? "quota window has reset";
+            _firedScopeUpload = _recoveryFireUploadSources.Count > 0 ? _recoveryFireUploadSources.ToArray() : null;
+            _recoveryFireUploadSources.Clear();
             _recoveryFireUploadUtc = null;
             _recoveryFireUploadWhy = null;
             ResetReschedule("upload"); // really fired — clear the 16x counter
@@ -1564,11 +1661,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _recoveryFireUploadUtc = null;
                 _recoveryFireUploadWhy = null;
+                _recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer
             }
             else
             {
                 _recoveryFireDownloadUtc = null;
                 _recoveryFireDownloadWhy = null;
+                _recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer
             }
 
             PersistRecoveryFires();
@@ -1770,11 +1869,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // no ',' and no ':' — LoadRecoveryFires splits on exactly those.
             var payload = string.Format(
                 CultureInfo.InvariantCulture,
-                "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadWhy\":\"{2}\",\"uploadWhy\":\"{3}\"}}",
+                "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadWhy\":\"{2}\",\"uploadWhy\":\"{3}\",\"downloadSources\":\"{4}\",\"uploadSources\":\"{5}\"}}",
                 _recoveryFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _recoveryFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _recoveryFireDownloadUtc.HasValue ? (_recoveryFireDownloadWhy ?? string.Empty) : string.Empty,
-                _recoveryFireUploadUtc.HasValue ? (_recoveryFireUploadWhy ?? string.Empty) : string.Empty);
+                _recoveryFireUploadUtc.HasValue ? (_recoveryFireUploadWhy ?? string.Empty) : string.Empty,
+                // F-M897: der Umfang ueberlebt einen Neustart mit — sonst feuerte ein wiederhergestelltes
+                // Feuer nach dem Start wieder die ganze Bibliothek.
+                _recoveryFireDownloadUtc.HasValue ? string.Join("+", _recoveryFireDownloadSources) : string.Empty,
+                _recoveryFireUploadUtc.HasValue ? string.Join("+", _recoveryFireUploadSources) : string.Empty);
             File.WriteAllText(Path.Combine(_configDirectory, RecoveryFile), payload);
         }
         catch (Exception ex)
@@ -1822,6 +1925,25 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                     else if (kv[0].Contains("upload", StringComparison.OrdinalIgnoreCase))
                     {
                         _recoveryFireUploadWhy = string.IsNullOrWhiteSpace(raw) ? null : raw;
+                    }
+
+                    continue;
+                }
+
+                // F-M897: der Umfang einer Richtung, '+'-getrennt (der Parser teilt auf ',' und ':').
+                if (kv[0].Contains("Sources", StringComparison.OrdinalIgnoreCase))
+                {
+                    var ziel = kv[0].Contains("upload", StringComparison.OrdinalIgnoreCase)
+                        ? _recoveryFireUploadSources
+                        : _recoveryFireDownloadSources;
+                    ziel.Clear();
+                    foreach (var name in raw.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var sauber = name.Trim();
+                        if (sauber.Length > 0)
+                        {
+                            ziel.Add(sauber);
+                        }
                     }
 
                     continue;

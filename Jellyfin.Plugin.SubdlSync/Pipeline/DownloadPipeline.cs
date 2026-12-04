@@ -493,6 +493,13 @@ public sealed class DownloadPipeline : IDisposable
     private readonly HashSet<string> _abrufKontingentGelesen = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// F-M900: die Quellen, deren SUCH-Kontingent in diesem Lauf schon einmal gelesen wurde. Das ist ein
+    /// anderer Topf als <see cref="_abrufKontingentGelesen"/> (Abruf): SubDL.com führt zwei Zähler
+    /// (Suche/API-Aufrufe und Abrufe), und beide können getrennt leerlaufen.
+    /// </summary>
+    private readonly HashSet<string> _suchKontingentGelesen = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// F-M591: Artikel in Folge, bei denen KEINE Quelle geantwortet hat. Erst dann endet der Lauf —
     /// eine einzelne tote Seite ist ein Fehlschlag dieser Quelle, kein Abbruch.
     /// </summary>
@@ -579,6 +586,16 @@ public sealed class DownloadPipeline : IDisposable
     /// the wait and go straight to the TMDB ladder.
     /// </summary>
     public bool IsArrivalRun { get; set; }
+
+    /// <summary>
+    /// F-M897 (Betreiber-Entscheid 30.11.2026: „nur diejenigen engines refiren die ins quota gelaufen
+    /// sind"): der Umfang eines Wiederanlauf-Feuers — nur diese Quellen werden gefragt.
+    /// <para>
+    /// Null oder leer heißt „alle" und ist der Normalfall: Anker, Ankunft, Handlauf und Aufschub setzen
+    /// die Eigenschaft nie. Sie kommt ausschließlich vom Feuer, das die erschöpften Quellen mitbringt.
+    /// </para>
+    /// </summary>
+    public IReadOnlyCollection<string>? OnlySources { get; set; }
 
     // ── F-M111: queue-driven operation (user decision 12.09.2026) ───────────
     // When set, the item loop processes ONLY these item ids (the seeder filled
@@ -789,6 +806,7 @@ public sealed class DownloadPipeline : IDisposable
     {
         var summary = new DownloadRunSummary();
         _abrufKontingentGelesen.Clear();   // F-M847: das Kontingent wird je Lauf einmal gelesen
+        _suchKontingentGelesen.Clear();    // F-M900: dasselbe für das Such-Kontingent
         _gezaehlteArchive.Clear(); // F-M759: jede Archive-Kennung zaehlt einmal je Lauf
 
         // F-M598 (Operator-Anweisung 18.11.2026): auch der Download wird vermessen — Item-Liste,
@@ -1366,17 +1384,18 @@ public sealed class DownloadPipeline : IDisposable
         };
         if (read == QuotaRead.Paused)
         {
-            // F-M835 (Betreiberansage 01.12.2026: „Subsource hourly quota exceeded: does not participate in
-            // run, no recovery fire"): Stunden-Budget leer — die Quelle ist für diesen Lauf raus und es wird
-            // KEIN Feuer gestellt. Der nächste Anker holt sie wieder; ein Feuer auf „jetzt plus eine Stunde"
-            // wäre geraten, weil die Quelle für die Stunde keinen Termin herausgibt (F-M840).
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire,
+            // wie für das tageslimit auch"): die fünfte Quelle meldet ihre leere STUNDE nicht mehr als
+            // „Paused", sondern wie das Tageslimit als „Spent" mit Termin — sie läuft damit durch
+            // denselben Weg. Dieser Zweig bleibt für eine Quelle, die von sich aus pausiert: sie nimmt
+            // für den Rest des Laufs nicht teil, ohne Feuer (F-M835).
             if (!string.IsNullOrEmpty(quelle))
             {
                 MerkeQuelleTot(quelle);
             }
 
             _logger.LogWarning(
-                "[Sub Scribe-D] {Source}: hour allowance spent — source out for this run, no fire (F-M835).",
+                "[Sub Scribe-D] {Source}: the source reports itself paused — out for this run (F-M835).",
                 quelle ?? "source");
         }
 
@@ -1473,7 +1492,19 @@ public sealed class DownloadPipeline : IDisposable
         // consumer, so a jitter-free fire walks straight into the collective-restart
         // herd the jitter exists to avoid. ScheduleRecoveryFire leaves the dicing to the
         // coordinator (30..300 min, crypto RNG, per fire, direction-independent).
-        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(upload: false, effectiveReset.ToUniversalTime());
+        // F-M897: das Feuer traegt die Quelle mit, deren Kontingent erschoepft ist. Beim Feuern fragt der
+        // Lauf dann nur sie — die uebrigen Engines haben in der Zwischenzeit nichts verpasst.
+        // F-M898: die Zugabe hängt am FENSTER der Auskunft — die leere Stunde der fünften Quelle bekommt
+        // 5..15 min, ihr Tag 15..45 min (F-M880), jede andere Quelle die allgemeinen 30..300 min (F-M874).
+        var zugabeFenster = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, kontingent.Window)
+            ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
+                ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            upload: false,
+            effectiveReset.ToUniversalTime(),
+            zugabeFenster.Item1,
+            zugabeFenster.Item2,
+            quelle);
         return false;
     }
 
@@ -2354,15 +2385,20 @@ public sealed class DownloadPipeline : IDisposable
                         // Quelle wuerfelt ihr eigenes Fenster, die anderen bleiben bei 30..300. Beide Wege
                         // wuerfeln jetzt — F-M879 hat die Zugabe vom Balken genommen, also darf sie hier
                         // nicht mehr fehlen (vorher trug die Frist der fuenften Quelle sie schon).
-                        var zugabe = string.Equals(key, "subsource", StringComparison.Ordinal)
-                            ? (Sources.Subsource.SubsourceBackoff.DayLow, Sources.Subsource.SubsourceBackoff.DayHigh)
+                        // F-M898: das FENSTER der Auskunft entscheidet die Zugabe — „hour" bekommt
+                        // 5..15 min (leere Stunde), „day" bei der fünften Quelle 15..45 min (F-M880),
+                        // alles andere die allgemeinen 30..300 min (F-M874).
+                        var zugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(key, abrufKontingent.Window)
+                            is { } fenster
+                            ? (TimeSpan.FromMinutes(fenster.Low), TimeSpan.FromMinutes(fenster.High))
                             : (TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes),
                                TimeSpan.FromMinutes(ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes));
                         ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
                             upload: false,
                             ablaufFrist.UtcDateTime,
                             (int)zugabe.Item1.TotalMinutes,
-                            (int)zugabe.Item2.TotalMinutes);
+                            (int)zugabe.Item2.TotalMinutes,
+                            key);
                     }
                     _logger.LogWarning(
                         "[Sub Scribe-D] {File} — {Source}: download allowance spent ({Reason}) — source not asked this run (F-M847).",
@@ -5615,7 +5651,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="isSeries">Wahr fuer eine Serie, falsch fuer einen Film (aus TMDb).</param>
     /// <returns>Die Quellen dieses Laufs, zuerst gefragte zuerst.</returns>
     private List<Sources.ISourceEngine> DownloadQueryOrder(bool isSeries) =>
-        Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries)
+        Api.Endpoints.SourceOrder.Engines(_sources, _config, isSeries, OnlySources)
             .Where(engine => engine.Capabilities.DownloadEnabled)
             .Where(engine => EndpointFor(engine.Capabilities.Key) is { Wired: true })
             .ToList();
@@ -5664,6 +5700,56 @@ public sealed class DownloadPipeline : IDisposable
         rang.TryGetValue(key, out int index) ? index : int.MaxValue;
 
     /// <summary>
+    /// F-M900: nach einer 429 in der Suche einmal nachsehen, ob das SUCH-Kontingent der Quelle leer ist,
+    /// und daraus ein Feuer stellen. Derselbe Weg wie beim Tageslimit: der Termin kommt von der Quelle,
+    /// die Zugabe von 30..300 Minuten (F-M874) beziehungsweise aus dem Fenster der Quelle (F-M898).
+    /// </summary>
+    /// <param name="key">Der Schlüssel der Quelle.</param>
+    /// <param name="ct">Cancellation token.</param>
+    private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)
+    {
+        Sources.SourceQuotaAnswer antwort;
+        try
+        {
+            antwort = await _sources.QuotaAsync(key, forDownload: false, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("[Sub Scribe-D] {Source}: search allowance unreadable: {Msg}", key, ex.Message);
+            return;
+        }
+
+        if (antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist)
+        {
+            return;
+        }
+
+        var zugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(key, antwort.Window)
+            ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
+                ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
+
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            upload: false,
+            frist.UtcDateTime,
+            zugabe.Item1,
+            zugabe.Item2,
+            key);
+
+        var feuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: false);
+        _logger.LogWarning(
+            "[Sub Scribe-D] {Source}: its request allowance is spent ({Reason}) — one recovery fire stands, {Fire} local (F-M900).",
+            key,
+            antwort.Reason ?? "spent",
+            feuer.HasValue
+                ? TimeZoneInfo.ConvertTimeFromUtc(feuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                : "next scheduled run");
+    }
+
+    /// <summary>
     /// F-M686: fragt EINE Quelle — und sagt mit <c>null</c>, dass sie nicht durchkam (429, 403, 5xx,
     /// Timeout des Clients). Genau diese Unterscheidung braucht der Lauf: „keine Kandidaten" ist ein
     /// Ergebnis, „keine Antwort" ist ein Grund, den Vorgang zu beenden (F-M48).
@@ -5702,12 +5788,25 @@ public sealed class DownloadPipeline : IDisposable
         if (answer.Fault is { } grund
             && grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed)
         {
+            string bremsName = Api.Endpoints.Provenance.Name(quelle);
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[Sub Scribe-D] {Source} search did not come through ({Reason}) — {File}",
-                Api.Endpoints.Provenance.Name(quelle), grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
+                bremsName, grund.Reason ?? grund.Kind.ToString(), Path.GetFileName(request.Name));
+
+            // F-M900 (Betreiberanweisung 04.12.2026: „Auch wenn api requests von subdl aufgebraucht sind
+            // bitte ein Recovery fire triggern. Mit dem Zeitpunkt den subdl meldet plus 30 min plus 300
+            // min. Analog subdl tageslimit aufgebraucht"): eine 429 in der SUCHE blieb bis hierher ohne
+            // Feuer — die Quelle fiel still aus dem Lauf, und der nächste Anker holte sie irgendwann. Jetzt
+            // wird EINMAL je Lauf und Quelle die Such-Richtung gefragt; meldet sie „aufgebraucht" mit
+            // einem Termin, wird daraus ein Feuer — genau wie beim Tageslimit: Termin der Quelle plus
+            // 30..300 Minuten (F-M874), bei subsource.net je Fenster (F-M898).
+            if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))
+            {
+                await BewacheSuchKontingentAsync(bremsName, ct).ConfigureAwait(false);
+            }
 
             _letzteFrageOhneAntwort = true;
-            MerkeQuelleTot(Api.Endpoints.Provenance.Name(quelle));
+            MerkeQuelleTot(bremsName);
             return null;
         }
 

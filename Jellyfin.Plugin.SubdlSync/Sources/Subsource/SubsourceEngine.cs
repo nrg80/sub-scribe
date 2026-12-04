@@ -139,9 +139,13 @@ public sealed class SubsourceEngine : ISourceEngine
         // Schlüssel und dieselbe Beschriftung wie bei SubDL und tvsubtitles.
         new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
+        // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
+        // mit funktion text beschreibung wie subdl?"): der Schalter WAR erklärt — aber mit einer Bedingung
+        // in der Sprache der Geheimfelder (`VisibleWhen(packsEnabled, "set")`). Ein Schalter antwortet
+        // „true"/„false", nie „set"; die Bedingung war damit nie erfüllt und die Zeile blieb für immer
+        // unsichtbar. Jetzt ohne Bedingung — genau wie bei SubDL.com und tvsubtitles.net.
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
-            Help: "Takes the season pack instead of single episodes.",
-            VisibleWhen: new SourceFieldVisibility(FieldPacksEnabled, "set")),
+            Help: "Takes the season pack instead of single episodes."),
     };
 
     private readonly SourceEngineContext _context;

@@ -4349,6 +4349,31 @@ public sealed class UploadPipeline : IPackFiller
             return false;
         }
 
+        if (read == QuotaRead.Spent
+            && string.Equals(kontingent.Window, "hour", StringComparison.Ordinal)
+            && kontingent.ResetAtUtc is { } stundenFrist)
+        {
+            // F-M898 (Betreiberanweisung 04.12.2026: „Und pause ist verkehrt. Ich will ein Recovery fire,
+            // wie für das tageslimit auch"): die leere STUNDE läuft wie das Tageslimit — ein Feuer auf
+            // den Termin der Auskunft (nächste volle Stunde) mit der Zugabe des Fensters (5..15 min).
+            var stundenZugabe = Sources.Subsource.SubsourceBackoff.QuotaJitterMinutes(quelle, "hour")
+                ?? (ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterLowMinutes,
+                    ScheduledTasks.ScribeSchedulerCoordinator.QuotaJitterHighMinutes);
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+                upload: true,
+                stundenFrist.UtcDateTime,
+                stundenZugabe.Item1,
+                stundenZugabe.Item2,
+                quelle);
+            var stundenFeuer = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);
+            _logger.LogWarning(
+                "[Sub Scribe] Hour allowance spent — run stopped; recovery fire ~{Next} local (F-M898).",
+                stundenFeuer.HasValue
+                    ? TimeZoneInfo.ConvertTimeFromUtc(stundenFeuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                    : "next scheduled run");
+            return false;
+        }
+
         var reset = _api.RateLimitResetUtc;
 
         // F-M49/F-M54 (user decision 08.09.2026 evening): the daily-limit 429 carries
@@ -4391,7 +4416,10 @@ public sealed class UploadPipeline : IPackFiller
         // download twin: 21.09. reset 02:00 local → fire 02:00 local, +0 min).
         // ScheduleRecoveryFire lets the coordinator dice 30..300 min per fire (crypto
         // RNG, direction-independent), keeping this installation off the 00:00 UTC herd.
-        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(upload: true, effectiveReset.ToUniversalTime());
+        // F-M897: die Quelle mitgeben, die das Kontingent gemeldet hat (fuer die Statuszeile; die Abgabe
+        // waehlt ihre Quelle je Untertitel, hier wird keine Engine-Liste geschnitten).
+        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleRecoveryFire(
+            upload: true, effectiveReset.ToUniversalTime(), quelle);
 
         string resetLocal = TimeZoneInfo.ConvertTimeFromUtc(effectiveReset, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         var fireInfo = ScheduledTasks.ScribeSchedulerCoordinator.Instance?.GetPendingFireUtc(upload: true);

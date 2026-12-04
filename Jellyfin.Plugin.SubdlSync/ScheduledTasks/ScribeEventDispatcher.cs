@@ -127,6 +127,10 @@ public sealed class ScribeEventDispatcher : IDisposable
     private HashSet<string> _purgedIds = new(System.StringComparer.OrdinalIgnoreCase);
     private bool _purgedDirty;
     private volatile bool _runActive;
+
+    // F-M897: der Umfang des naechsten Abrufs — nur vom Wiederanlauf-Feuer gesetzt und nach dem Lauf
+    // verbraucht. Leer/null heisst „alle Engines" und ist der Normalfall.
+    private System.Collections.Generic.IReadOnlyCollection<string>? _sourceScope;
     /// <summary>
     /// F-M889: true, solange ein Ankunfts-Zyklus laeuft. Der Koordinator laesst ein bereits
     /// gestelltes Wiederanlauf-Feuer dann unveraendert (ein anstehendes Recovery bleibt vom
@@ -582,9 +586,18 @@ public sealed class ScribeEventDispatcher : IDisposable
         return done == tcs.Task;
     }
 
-    public bool TriggerCycle(string reason)
+    /// <param name="onlySources">
+    /// F-M897: der Umfang eines Wiederanlauf-Feuers — nur diese Quellen fragt der Abruf. Leer heißt
+    /// „keine Einschränkung" und ist der Normalfall.
+    /// </param>
+    public bool TriggerCycle(string reason, System.Collections.Generic.IReadOnlyCollection<string>? onlySources = null)
     {
         var dir = DirectionOf(reason);
+        if (onlySources is { Count: > 0 })
+        {
+            _sourceScope = onlySources;
+        }
+
         lock (_lock)
         {
             if (_cycleActive)
@@ -1497,6 +1510,18 @@ public sealed class ScribeEventDispatcher : IDisposable
             var bundle = PluginServiceRegistrator.BuildDownloadPipeline(_loggerFactory, _libraryManager, _providerManager, _fileSystem, _mediaSourceManager, config);
             bundle.Pipeline.QueueFilter = filter;
             bundle.Pipeline.IsArrivalRun = arrivalScoped; // F-M446: same rule for the download leg
+
+            // F-M897: der Umfang des Feuers gilt genau fuer diesen Lauf — danach ist er verbraucht, damit
+            // ein spaeterer Anker- oder Ankunftslauf wieder alle Engines fragt.
+            if (_sourceScope is { Count: > 0 } scopeDown)
+            {
+                bundle.Pipeline.OnlySources = scopeDown;
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe-Dispatch] run scope: {Sources} only — the engines that ran into their quota (F-M897).",
+                    string.Join(", ", scopeDown));
+                _sourceScope = null;
+            }
             bundle.Pipeline.ItemResult += (id, outcome) => OnItemResult(_downloadQueue, id, outcome);
             _downInFlightDryRun = config.DownloadDryRun; // F-M22: the outcome handler consults this per item
             try

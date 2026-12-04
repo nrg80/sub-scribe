@@ -27,3 +27,9 @@ __pycache__/
 # Local secrets never enter the repository
 .secrets.json
 .env
+
+# A test harness that runs the plugin against a scratch store can leave the data file behind.
+# It is state, not source: it must never be committed (measured 04.12.2026: one landed in a commit).
+Jellyfin.Plugin.SubdlSync/sub-scribe.sqlite
+*.sqlite-shm
+*.sqlite-wal

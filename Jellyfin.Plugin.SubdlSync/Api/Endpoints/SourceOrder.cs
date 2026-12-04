@@ -248,15 +248,31 @@ public static class SourceOrder
     /// <param name="config">Die Konfiguration dieses Laufs.</param>
     /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
     /// <returns>Die Engines dieser Medienart, zuerst gefragte zuerst.</returns>
+    /// <param name="only">
+    /// F-M897: die Quellen, die dieser Lauf fragen darf (Wiederanlauf-Feuer). Leer oder null heißt
+    /// „keine Einschränkung". Bleibt nach dem Filter nichts übrig, gilt die unveränderte Liste — eine
+    /// veraltete Einschränkung darf die Bibliothek nicht stumm schalten.
+    /// </param>
     public static IReadOnlyList<ISourceEngine> Engines(
-        SourceRegistry registry, PluginConfiguration? config, bool isSeries)
+        SourceRegistry registry, PluginConfiguration? config, bool isSeries, IReadOnlyCollection<string>? only = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        return Sits(registry.Engines.Select(e => e.Capabilities).ToList(), config, isSeries)
+        var alle = Sits(registry.Engines.Select(e => e.Capabilities).ToList(), config, isSeries)
             .Select(caps => registry.ByKey(caps.Key))
             .Where(engine => engine is not null)
             .Select(engine => engine!)
             .ToList();
+
+        if (only == null || only.Count == 0)
+        {
+            return alle;
+        }
+
+        var gefiltert = alle
+            .Where(engine => only.Contains(engine.Capabilities.Key, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        return gefiltert.Count > 0 ? gefiltert : alle;
     }
 
     /// <summary>
