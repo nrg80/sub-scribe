@@ -1792,6 +1792,12 @@
       "suite": "shutdown",
       "checks": 16,
       "requirement": "F-M903"
+    },
+    "T539": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M905",
+      "title": "Der Platzhalter UN geht ungefragt an der Paar-Frage vorbei; gefragt wird nach der Erkennung mit der gefundenen Sprache."
     }
   }
 }

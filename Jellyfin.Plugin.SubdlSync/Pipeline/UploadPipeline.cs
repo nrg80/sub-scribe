@@ -1905,7 +1905,14 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M4/F-M61: dedup — (media content hash, language) pair already uploaded?
                 // F-M71: HI variants have their own key space — a normal upload never blocks an SDH variant.
                 bool streamHi = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsHearingImpairedStream(stream);
-                if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
+                // F-M905 (gemessen 05.12.2026, 12.12.12.S01E05): der Platzhalter "UN" ist KEINE Sprache,
+                // und keine Quelle fuehrt ihn. Bis hierher lief er trotzdem in die Paar-Frage und kam
+                // dort nie wieder heraus — 43 Spuren, 43x "no source asks for this pair", null Sendungen.
+                // Vor F-M798 (12.3.8.87) hat der Sprachumrechner "UN" noch auf zwei Buchstaben gekuerzt,
+                // damit antwortete die Frage mit Ja und die Erkennung (F-M74) kam zum Zug; seitdem gibt
+                // sie null und die Frage immer Nein. Der Platzhalter geht darum UNGEFRAGT weiter, und die
+                // Frage wird nach der Erkennung mit der gefundenen Sprache gestellt (gleiche zwei Zweige).
+                if (lang != "UN" && !AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
                 {
                     if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
                     {
@@ -2093,6 +2100,28 @@ public sealed class UploadPipeline : IPackFiller
                     lang = detected;
                     LogUtil.PerItem(_config.LogMode, _logger,"[Sub Scribe] {File}: untagged stream s{Pos} — detected language {Lang} ({Bytes} bytes)",
                         Path.GetFileName(mediaPath), subPos, lang, srt.Length);
+
+                    // F-M905: die Paar-Frage steht jetzt an — mit der Sprache, die der Text hat, nicht
+                    // mit dem Platzhalter. Dieselbe Regel wie oben und dieselben zwei Zweige: mit Beleg
+                    // ein Selbst-Echo-Urteil, ohne Beleg eine Zeile und keine Spur geschlossen.
+                    if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
+                    {
+                        if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
+                        {
+                            summary.RejectedCandidates++;
+                            Registry.MarkAndFlush(() => Registry.MarkEmbed(
+                                mediaHash, subPos, lang, streamHi,
+                                SubtitleStatus.Rejected, reason: RejectReason.SelfEcho));
+                            LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — duplicate-self-echo (pair already uploaded, HI={Hi})", Path.GetFileName(mediaPath), subPos, lang, streamHi);
+                        }
+                        else
+                        {
+                            summary.SkippedStreams++;
+                            LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — no source asks for this pair right now, no verdict written (F-M581)", Path.GetFileName(mediaPath), subPos, lang);
+                        }
+
+                        continue;
+                    }
                 }
 
                 embeddedSeen++;

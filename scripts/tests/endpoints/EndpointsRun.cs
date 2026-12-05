@@ -2102,6 +2102,17 @@ internal static class Program
             && uploadSource.Contains("no source asks for this pair right now, no verdict written (F-M581)", StringComparison.Ordinal)
             && uploadSource.Contains("if (IrgendeineQuelleHat(mediaHash, cand.Lang, cand.HearingImpaired, isSeries,", StringComparison.Ordinal));
 
+        // --- F-M905: der Platzhalter "UN" geht ungefragt an der Paar-Frage vorbei ---------------
+        Check("F-M905: der Platzhalter geht an der Paar-Frage vorbei — gefragt wird erst mit einer Sprache",
+            uploadSource.Contains("if (lang != \"UN\" && !AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))", StringComparison.Ordinal));
+        var erkannt905 = uploadSource.IndexOf("detected language {Lang}", StringComparison.Ordinal);
+        var frage905 = uploadSource.IndexOf("// F-M905: die Paar-Frage steht jetzt an", StringComparison.Ordinal);
+        Check("F-M905: nach der Erkennung stellt der Code die Paar-Frage mit der gefundenen Sprache",
+            erkannt905 >= 0 && frage905 > erkannt905);
+        Check("F-M905: der zweite Aufruf fragt ungefiltert und schreibt dieselben zwei Zweige wie der erste",
+            uploadSource.Split("if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))").Length >= 2
+            && uploadSource.Contains("if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)

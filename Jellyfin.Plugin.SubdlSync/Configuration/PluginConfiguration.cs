@@ -694,7 +694,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// (user decision 02.11.2026): default back to 5 — the shorter windows split a
     /// slow NAS import into several cycles, and the operator prefers one pass.
     /// </summary>
-    public int ArrivalDebounceMinutes { get; set; } = 5;
+    // Operator order 05.12.2026: default lowered from 5 to 3 minutes — an import of one season is done
+    // in well under three minutes, and waiting longer only delays the first pass.
+    public int ArrivalDebounceMinutes { get; set; } = 3;
 
     /// <summary>
     /// (user decision 14.09.2026): when a due job (anchor fire, recovery
