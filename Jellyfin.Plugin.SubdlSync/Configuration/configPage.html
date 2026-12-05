@@ -1658,16 +1658,31 @@ workers.forEach(function (w) {
                 // einem anliegenden Recovery-Feuer zurück — ein Handlauf darf das nicht.
                 function subdlRunDirection(direction) {
                     Dashboard.showLoadingMsg();
-                    ApiClient.ajax({
+                    // F-M911: der Knopf meldet, was der Server geantwortet hat. Bis 12.4.2.26 las die
+                    // Seite nur `reason`; eine Antwort ohne dieses Feld (HTTP 400/404/503, leerer Body)
+                    // erschien als „Not started (unknown)" — dieselbe Meldung, die auch ein laufender
+                    // Zyklus erzeugt. Jetzt wird der Status und der Text der Antwort mitgegeben, damit
+                    // ein alter Seitenstand (404 auf der alten Route) nicht wie ein belegter Zyklus
+                    // aussieht.
+                    ApiClient.fetch({
                         type: 'POST',
                         url: ApiClient.getUrl('Plugins/SubdlSync/Run', { direction: direction })
                     }).then(function (antwort) {
+                        return antwort.text().then(function (text) {
+                            return { status: antwort.status, text: text || '' };
+                        });
+                    }).then(function (antwort) {
                         Dashboard.hideLoadingMsg();
-                        if (antwort && antwort.started) {
+                        var koerper = null;
+                        try { koerper = JSON.parse(antwort.text); } catch (e) { koerper = null; }
+                        var gelungen = antwort.status >= 200 && antwort.status < 300 && koerper && koerper.started;
+                        if (gelungen) {
                             Dashboard.alert('Started: ' + direction);
-                        } else {
-                            Dashboard.alert('Not started (' + ((antwort && antwort.reason) || 'unknown') + '): ' + direction);
+                            return;
                         }
+                        var grund = (koerper && (koerper.reason || koerper.error)) || ('HTTP ' + antwort.status);
+                        var zusatz = antwort.status >= 300 ? ' — HTTP ' + antwort.status : '';
+                        Dashboard.alert('Not started (' + grund + '): ' + direction + zusatz);
                     }, function () {
                         Dashboard.hideLoadingMsg();
                         Dashboard.alert('Could not start the ' + direction + ' run.');

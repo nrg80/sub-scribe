@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.26"
+version: "12.4.2.27"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,14 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.27: the two buttons "Run download now" and "Run upload now" report what the server actually
+       answered. Until now the page only read the reason field of the reply, so an answer without one —
+       an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while
+       the plugin was still starting — was shown as "Not started (unknown)", which reads exactly like a
+       refused run and left the operator with no way to tell the cases apart. The reply is now read with
+       its status, and the message names the reason, then the error, then the HTTP status itself
+       (F-M911). Measured on 05.12.2026: the working route answers 200 with reason "cycle-busy", the old
+       route answers 404 with an empty body — a stale page in the browser was the whole difference.
   v12.4.2.26: three findings from a documentation audit. A run that writes nothing but episodes out of
        season packs no longer reports "0 saved" — it names the pack counter and hands the library its
        refresh, which it silently skipped before (F-M910). A daily allowance that is used up on the

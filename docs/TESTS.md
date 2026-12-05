@@ -26,9 +26,9 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
-- [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 195 tests
+- [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 196 tests
 
-**545 tests** in 16 chapters. The number is the identity: a test keeps its
+**546 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1345,6 +1345,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T543:** Ein `daily_limit` bei leerem Suchtopf ist eine Quittung (F-M909), in `endpoints`. **1 Prüfung**: der 429-Zweig der Suche entscheidet am gelesenen Stand (`zahlen.SearchExhausted || zahlen.DownloadsExhausted`) und nicht mehr am Etikett der Abfrage (`gelesen == QuotaRead.Spent`), sodass der Zweig „search allowance spent" erreichbar ist.
 
 **T544:** Ein gespeicherter Behälter zählt als gespeichert (F-M910), in `endpoints`. **2 Prüfungen**: die Schlusszeile des Downloads nennt ihn (`({Packs} as season pack)`) und gibt `summary.SeasonPacksDownloaded` mit; der Bibliotheks-Refresh zählt `summary.Downloaded + summary.SeasonPacksDownloaded` und läuft damit auch für einen Lauf, der ausschließlich Folgen aus Staffelpacks geschrieben hat.
+
+**T545:** Der Handlauf meldet den Grund der Antwort (F-M911), in `gui-structure`. **4 Prüfungen**: `subdlRunDirection` holt die Antwort über `ApiClient.fetch` samt `status` und liest sie als Text; der Grund kommt aus `reason`, dann `error`, sonst aus `'HTTP ' + antwort.status`; liegt der Status über 299, steht er zusätzlich in der Meldung; und der Ersatzgrund `unknown` ist verschwunden.
 
 **T535:** Jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (F-M901), in `sources`. **1 Prüfung**: über alle drei field-erklärenden Engines (subsource, SubDL.com, tvsubtitles.net) wird für jedes Feld mit `VisibleWhen` die Art des steuernden Feldes gelesen — ein Schalter muss `true`/`false` erwarten, ein Geheimfeld `set`/`not set`; jede andere Paarung wird mit Engine, Feld und Bedingung gemeldet. Dazu prüft die F-M831-Prüfung, dass „Prefer season pack" der fünften Quelle einen Hilfetext trägt und **keine** Bedingung mehr.
 

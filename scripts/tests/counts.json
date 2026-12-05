@@ -1828,6 +1828,12 @@
       "checks": 2,
       "requirement": "F-M910",
       "title": "Ein gespeicherter Staffelpack zaehlt als gespeichert: die Schlusszeile nennt ihn, und der Bibliotheks-Refresh zaehlt ihn mit."
+    },
+    "T545": {
+      "suite": "gui-structure",
+      "checks": 4,
+      "requirement": "F-M911",
+      "title": "Der Handlauf meldet den Grund der Antwort: Status und Text der Antwort, reason/error/HTTP-Status, kein Ersatzgrund unknown."
     }
   }
 }

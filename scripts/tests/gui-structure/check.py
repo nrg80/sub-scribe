@@ -3168,6 +3168,25 @@ def main():
           seite)
 
 
+    # F-M911 (Betreiber-Auftrag 05.12.2026: „Der Zyklus lief nicht", nachdem der Knopf
+    # „Not started (unknown)" meldete): der Handlauf gibt wieder, was der Server geantwortet hat.
+    # Bis 12.4.2.26 las die Seite nur `reason`; ein HTTP 400/404/503 ohne dieses Feld erschien als
+    # „unknown" — ununterscheidbar von einem belegten Zyklus. Dieser Fall ist im Browser unsichtbar
+    # (er zeigt eine Meldung, die wie eine gueltige Ablehnung aussieht), deshalb steht er hier.
+    m911 = re.search(r"function subdlRunDirection\(direction\)\s*\{(.*?)\n\s{16}\}", html, re.S)
+    m911_block = m911.group(1) if m911 else ''
+    check('F-M911: der Handlauf holt die Antwort samt Status (ApiClient.fetch)',
+          'ApiClient.fetch({' in m911_block and '.text()' in m911_block,
+          'Abschnitt gefunden' if m911 else 'Funktion nicht gefunden')
+    check('F-M911: der Grund kommt aus reason, dann error, sonst aus dem HTTP-Status',
+          re.search(r"koerper\.reason\s*\|\|\s*koerper\.error", m911_block) is not None
+          and "'HTTP ' + antwort.status" in m911_block,
+          m911_block[:0] or '')
+    check('F-M911: der Status steht im Klartext, wenn er ueber 299 liegt',
+          'antwort.status >= 300' in m911_block and '— HTTP ' in m911_block)
+    check('F-M911: „unknown" als Ersatzgrund ist verschwunden',
+          "'unknown'" not in m911_block and '"unknown"' not in m911_block)
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]
