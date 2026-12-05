@@ -56,8 +56,8 @@ One folder in the plugin's data area, `archive-cache`, keeps both directions: th
 the track texts that were cut out for an upload. The key carries the direction and the source — `tvst.<series>.
 <season>.<language>` for a season ZIP, the page address for a SubDL archive, a track key for an extracted text —
 so two entries never answer for each other. One ceiling covers both, which is intended: entries that keep being used
-stay, the ones nobody touches make room. Measured on the host: 3.336 entries holding 79,8 MB against a ceiling of
-512 MB.
+stay, the ones nobody touches make room. Measured on the host on 05.12.2026: 3.851 entries holding 82,6 MB against a ceiling of
+256 MB.
 
 ### The way of an archive
 
@@ -109,7 +109,7 @@ wrong caller. An oversized body: anything above the per-entry ceiling stays wher
 ### Retention, ceiling, and where the limits are
 
 Retention counts days from the last use and a hit moves the entry to now, so a track that keeps being sent does not
-age out while dead entries sit still. The defaults are 7 days and 256 MB; both switches belong to the cache and not
+age out while dead entries sit still. The defaults are 15 days and 256 MB; both switches belong to the cache and not
 to a source. A run starts by trimming, first everything older than the retention and then the oldest entries until
 the ceiling is met, and a reset of the plugin database purges the cache with it, because a reset means forget
 everything. One stale case stays: a replaced file with the same size and the same modification time, which the

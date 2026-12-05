@@ -46,6 +46,16 @@ the kept original (slots 51–99) carries different bytes, so the content hash a
 it; the reserved block proves the file was fetched. The origin is carried over to the copy's own
 hash — once written, every later run asks the content and nothing else.
 
+## When an item counts as done
+
+A file is finished only when every text track has its verdict for every switched-on site. The gate stands
+before the extraction and asks the tracks, once per site (F-M904). It does not ask in languages: a language
+that is settled says nothing about a second track of the same language.
+
+The question is the one the send path asks — uploaded, rejected, origin known, or refused by that site. An
+item that answers yes for all of them is skipped and costs no ffmpeg pass. Anything else is read and worked
+through, even when one site already holds the language.
+
 ## What the log says
 
 `SKIP {File} — item settled before extraction`, `SKIP {File} — every text stream was rejected earlier`,
@@ -54,4 +64,4 @@ hash — once written, every later run asks the content and nothing else.
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M284, F-M375, F-M429, F-M539, F-M556, F-M576, F-M581,
-F-M585, F-M588, F-M605 and F-M799. Guarded by `endpoints`, `sources` and `packretry`.
+F-M585, F-M588, F-M605, F-M799 and F-M904. Guarded by `endpoints`, `sources` and `packretry`.

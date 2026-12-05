@@ -287,9 +287,9 @@ public sealed class ScribeEventDispatcher : IDisposable
         }
     }
 
-    /// <summary>Debounce window (minutes, config-driven, default 5).</summary>
+    /// <summary>Debounce window (minutes, config-driven, default 3).</summary>
     private static TimeSpan DebounceWindow => TimeSpan.FromMinutes(
-        Plugin.Instance?.Configuration.ArrivalDebounceMinutes is int m && m > 0 ? Math.Clamp(m, 1, 120) : 2);
+        Plugin.Instance?.Configuration.ArrivalDebounceMinutes is int m && m > 0 ? Math.Clamp(m, 1, 120) : 3);
 
     // ────────────────────────────────────────────────────────────────────────
     //  EVENT SOURCE 1: library changes

@@ -1736,6 +1736,11 @@ public sealed class UploadPipeline : IPackFiller
             // hochgeladen, abgelehnt, Herkunft bekannt oder von der Quelle verweigert).
             // Zwei Spuren derselben Sprache sind kein Grund zu warten: der Betreiber filtert
             // Doppelte selbst, und die Quellen erkennen ihre eigenen Eintraege wieder.
+            // Diese eine Bremse ersetzt den frueheren zweiten Ausstieg „alle Spuren wurden verworfen"
+            // (F-M541) samt seiner Paar-Nachfrage (F-M584, Operator-Anweisung 06.12.2026: „1774 samt
+            // F-M584-Zeile raus"): eine verworfene Spur ist fuer JEDE Quelle ein Endzustand
+            // (IsEmbedTerminalFor), also faengt diese Zeile die Lage „alles verworfen" bereits ab — der
+            // zweite Ausstieg war danach toter Code und die einzige verbliebene Paar-Frage im Kopf.
             // ============================================================
             bool settledPositions = textPositions.Count > 0
                 && (quellen.Count == 0
@@ -1752,32 +1757,6 @@ public sealed class UploadPipeline : IPackFiller
                 summary.SettledItems++;
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] SKIP {File} — item settled before extraction (every text stream has its end state for every switched-on source, F-M539/F-M904)",
-                    Path.GetFileName(mediaPath));
-                continue;
-            }
-
-            // ============================================================
-            // F-M541 (16.11.2026): sind ALLE Textspuren dieser Datei als verworfen vermerkt, endet der
-            // Eintrag hier. Die Quellenliste am Dateikopf fragt nur nach HOCHGELADEN (F-M499) — eine
-            // verworfene Spur kann aber niemand mehr hochladen. Folge: eine Datei, deren Spuren alle
-            // verworfen waren, blieb fuer immer „still open" fuer alle drei Quellen, wurde in jedem
-            // vollen Scan erneut entpackt und dann Spur fuer Spur uebersprungen — im Log sichtbar als
-            // „SKIP … uploaded earlier in this run (self-echo lock, F-M142)" mit anschliessendem
-            // „no stream survived local screening" und ohne Datei-Marke (gemessen 16.11. an
-            // The.Assassin S02E02, Zyklus 14:26). Die Entscheidung je Spur bleibt unveraendert (F-M68):
-            // dieser Ausstieg tut nur dasselbe eine Ebene hoeher und spart den ffmpeg-Durchgang.
-            // ============================================================
-            // F-M584: dieselbe Frage eine Ebene hoeher. Der Ausstieg gilt nur, wenn ausserdem KEIN Paar
-            // dieser Datei noch eine Quelle verlangt — sonst faellt die Datei wegen einer Ablehnung weg,
-            // die nur eine fremde Quelle betrifft.
-            bool nochEinPaarOffen = Registry.RecordedPairsByHash(mediaHash)
-                .Any(pair => AnyUploadSourceStillWants(mediaHash, pair.Language, pair.HearingImpaired, isSeries));
-            if (textPositions.Count > 0 && !nochEinPaarOffen
-                && textPositions.All(p => Registry.EmbedRejectedReason(mediaHash, p) != null))
-            {
-                summary.SettledItems++;
-                LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe] SKIP {File} — every text stream was rejected earlier, nothing can be uploaded (F-M541)",
                     Path.GetFileName(mediaPath));
                 continue;
             }
@@ -1905,6 +1884,8 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M4/F-M61: dedup — (media content hash, language) pair already uploaded?
                 // F-M71: HI variants have their own key space — a normal upload never blocks an SDH variant.
                 bool streamHi = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsHearingImpairedStream(stream);
+                // F-M905: fuer den Platzhalter antwortet die Frage unten von selbst mit „offen" — kein
+                // Sonderfall am Aufrufer. Die echte Frage steht nach der Erkennung.
                 if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
                 {
                     if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
@@ -2093,6 +2074,28 @@ public sealed class UploadPipeline : IPackFiller
                     lang = detected;
                     LogUtil.PerItem(_config.LogMode, _logger,"[Sub Scribe] {File}: untagged stream s{Pos} — detected language {Lang} ({Bytes} bytes)",
                         Path.GetFileName(mediaPath), subPos, lang, srt.Length);
+
+                    // F-M905: die Paar-Frage steht jetzt an — mit der Sprache, die der Text hat, nicht
+                    // mit dem Platzhalter. Dieselbe Regel wie oben und dieselben zwei Zweige: mit Beleg
+                    // ein Selbst-Echo-Urteil, ohne Beleg eine Zeile und keine Spur geschlossen.
+                    if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
+                    {
+                        if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
+                        {
+                            summary.RejectedCandidates++;
+                            Registry.MarkAndFlush(() => Registry.MarkEmbed(
+                                mediaHash, subPos, lang, streamHi,
+                                SubtitleStatus.Rejected, reason: RejectReason.SelfEcho));
+                            LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — duplicate-self-echo (pair already uploaded, HI={Hi})", Path.GetFileName(mediaPath), subPos, lang, streamHi);
+                        }
+                        else
+                        {
+                            summary.SkippedStreams++;
+                            LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — no source asks for this pair right now, no verdict written (F-M581)", Path.GetFileName(mediaPath), subPos, lang);
+                        }
+
+                        continue;
+                    }
                 }
 
                 embeddedSeen++;
@@ -8311,7 +8314,21 @@ public sealed class UploadPipeline : IPackFiller
     }
 
     private bool AnyUploadSourceStillWants(
-        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null) =>
+        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null)
+    {
+        // F-M905 (Operator-Anweisung 05.12.2026: „Bau"): ein Platzhalter ist KEINE Sprache. `und` ist der
+        // ISO-639-3-Code fuer „unbestimmt"; `UN` gibt es als Sprachcode nicht, das Plugin traegt ihn nur
+        // intern, damit der Platzhalter durch die Umrechnung passt. Keine Quelle kann „UN" fuehren, also
+        // darf diese Frage darauf nicht mit „keiner will es" antworten — sonst faellt die Spur heraus,
+        // bevor irgendwer ihre Sprache kennt (gemessen 05.12.2026 an 12.12.12.S01E05: 43 Spuren, 43x
+        // „no source asks for this pair", 0 Sendungen). Die Antwort lautet: offen lassen. Der Lauf
+        // erkennt die Sprache danach und fragt mit ihr erneut (UploadPipeline, nach der Extraktion).
+        if (IstSprachPlatzhalter(language))
+        {
+            return true;
+        }
+
+        return
         // F-M580 (Operator-Anweisung 17.11.2026: „Es ist ein verdict, paar schließen."): ein gespeichertes
         // Urteil ist ein Endzustand — auch fuer eine SIDECAR-Datei, deren Spruch am Inhalt haengt und
         // nicht an einer Position. Ohne diese Zeile blieb eine Datei, deren einziger Kandidat laengst als
@@ -8346,6 +8363,17 @@ public sealed class UploadPipeline : IPackFiller
                 alreadyThere: key => Api.Endpoints.Provenance.Provider(key) is { } quelle
                     && Marke(quelle, mediaHash, language, hearingImpaired, subPos)))
         .SkipReason is null;
+    }
+
+    /// <summary>
+    /// F-M905: traegt die Sprache nur einen Platzhalter? <c>und</c> (ISO 639-3, „unbestimmt"), die leere
+    /// Kennung und das interne <c>UN</c> sagen alle dasselbe: die Sprache ist noch nicht bekannt.
+    /// </summary>
+    private static bool IstSprachPlatzhalter(string? language) =>
+        string.IsNullOrWhiteSpace(language)
+        || language.Equals("UN", StringComparison.OrdinalIgnoreCase)
+        || language.Equals("und", StringComparison.OrdinalIgnoreCase)
+        || language.Equals("undefined", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// F-M584 (Operator-Anweisung 17.11.2026: „Dann wieder nur für die eigene source vergleichen"):
