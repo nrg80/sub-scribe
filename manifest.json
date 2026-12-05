@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.26",
-        "changelog": "v12.4.2.26: three findings from a documentation audit. A run that writes nothing but episodes out of\n       season packs no longer reports \"0 saved\" — it names the pack counter and hands the library its\n       refresh, which it silently skipped before (F-M910). A daily allowance that is used up on the\n       SEARCH side is now read as an exhausted quota and not as a network error: the branch existed\n       but could never be reached (F-M909). And the language bridge of a source is normalised like any\n       other code — moviesubtitles had not used its bridge at all, so its \"br\" (Brazilian) came out as\n       BRE, which is Breton (F-M908). The docs were corrected where they described an older plugin.",
+        "version": "12.4.2.27",
+        "changelog": "v12.4.2.27: the two buttons \"Run download now\" and \"Run upload now\" report what the server actually\n       answered. Until now the page only read the reason field of the reply, so an answer without one —\n       an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while\n       the plugin was still starting — was shown as \"Not started (unknown)\", which reads exactly like a\n       refused run and left the operator with no way to tell the cases apart. The reply is now read with\n       its status, and the message names the reason, then the error, then the HTTP status itself\n       (F-M911). Measured on 05.12.2026: the working route answers 200 with reason \"cycle-busy\", the old\n       route answers 404 with an empty body — a stale page in the browser was the whole difference.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.26/Jellyfin.Plugin.SubdlSync_12.4.2.26.zip",
-        "checksum": "b0761b1fd2c4930472d351bbf660cf69",
-        "timestamp": "2026-12-05T10:22:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.27/Jellyfin.Plugin.SubdlSync_12.4.2.27.zip",
+        "checksum": "77c3ae041dd98423ed1b97b5df2a2f3e",
+        "timestamp": "2026-12-05T11:44:27Z"
       }
     ]
   }
