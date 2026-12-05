@@ -728,7 +728,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     // F-M428 (operator order 03.11.2026): default lowered from 14 days to 7 — a week is enough for a
     // season pack that the free daily limit spreads over several runs, and the cache cannot grow unbounded.
-    public int DownloadArchiveCacheDays { get; set; } = 7;
+    // Operator order 05.12.2026: back up to 15 days, because a weekly show is asked for again after the
+    // free limit has moved on and a pack that is still on disk costs no request at all.
+    public int DownloadArchiveCacheDays { get; set; } = 15;
 
     /// <summary>
     /// Gets or sets the size ceiling of the archive cache in megabytes (F-M370). When the cache

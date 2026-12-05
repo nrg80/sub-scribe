@@ -409,7 +409,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Archive cache — days on disk</label>
                             <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="0" max="365" />
-                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. 0 = off. Default: 7.</div>
+                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. 0 = off. Default: 15.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Archive cache — ceiling (MB)</label>
@@ -1382,7 +1382,7 @@
                         document.querySelector('#DownloadScoreWeightDownload').value = config.DownloadScoreWeightDownload;
                                                 document.querySelector('#DownloadOnArrival').checked = config.DownloadOnArrival;
                         document.querySelector('#DownloadDryRun').checked = config.DownloadDryRun;
-                        document.querySelector('#DownloadArchiveCacheDays').value = config.DownloadArchiveCacheDays ?? 7;
+                        document.querySelector('#DownloadArchiveCacheDays').value = config.DownloadArchiveCacheDays ?? 15;
                         // F-M883: die Banner-Muster als Text, eine Zeile je Ausdruck.
                         document.querySelector('#DownloadBannerPatterns').value = config.DownloadBannerPatterns
                             ?? 'tvsubtitles.net\nmoviesubtitles.org\naddic7ed.com';

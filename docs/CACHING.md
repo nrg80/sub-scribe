@@ -109,7 +109,7 @@ wrong caller. An oversized body: anything above the per-entry ceiling stays wher
 ### Retention, ceiling, and where the limits are
 
 Retention counts days from the last use and a hit moves the entry to now, so a track that keeps being sent does not
-age out while dead entries sit still. The defaults are 7 days and 256 MB; both switches belong to the cache and not
+age out while dead entries sit still. The defaults are 15 days and 256 MB; both switches belong to the cache and not
 to a source. A run starts by trimming, first everything older than the retention and then the oldest entries until
 the ceiling is met, and a reset of the plugin database purges the cache with it, because a reset means forget
 everything. One stale case stays: a replaced file with the same size and the same modification time, which the
