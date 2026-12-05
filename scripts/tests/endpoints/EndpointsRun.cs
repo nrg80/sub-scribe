@@ -2048,10 +2048,10 @@ internal static class Program
             && uploadSource584.Contains("if (reason == RejectReason.SelfEcho", StringComparison.Ordinal)
             && uploadSource584.Contains("&& AnyUploadSourceStillWants(mediaHash, language, hearingImpaired, isSeries, position))", StringComparison.Ordinal)
             && uploadSource584.Contains("return true;", StringComparison.Ordinal));
-        Check("F-M584: der Pack-Fueller und der Kopf-Ausstieg fragen je Quelle",
+        Check("F-M584: der Pack-Fueller fragt je Quelle, der Kopf traegt keine Paar-Frage mehr",
             uploadSource584.Contains(".Where(position => SpurIstGesperrt(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true))", StringComparison.Ordinal)
-            && uploadSource584.Contains("bool nochEinPaarOffen = Registry.RecordedPairsByHash(mediaHash)", StringComparison.Ordinal)
-            && uploadSource584.Contains("if (textPositions.Count > 0 && !nochEinPaarOffen", StringComparison.Ordinal));
+            && !uploadSource584.Contains("bool nochEinPaarOffen", StringComparison.Ordinal)
+            && !uploadSource584.Contains("RecordedPairsByHash(mediaHash)", StringComparison.Ordinal));
 
         // --- F-M583: Urteile ohne Beleg werden verworfen ---------------------------------------
         var registrySource580 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
@@ -2752,14 +2752,17 @@ internal static class Program
                     uploadSource.Contains("_ => (bool?)null,", StringComparison.Ordinal)
                     && uploadSource.Split("UploadSources(isSeries: null)").Length - 1 == 1);
 
-                // ---- F-M541: eine Datei mit lauter verworfenen Spuren endet vor dem ffmpeg-Lauf -----
-                int i541 = uploadSource.IndexOf("every text stream was rejected earlier", StringComparison.Ordinal);
+                // ---- F-M541/F-M584: die Lage „alles verworfen" faengt das Erledigt-Tor ab -------------
+                // Operator-Anweisung 06.12.2026: der zweite Ausstieg fiel weg, weil eine verworfene Spur
+                // fuer jede Quelle ein Endzustand ist — das Tor davor fragt genau das.
+                int i541 = uploadSource.IndexOf("item settled before extraction", StringComparison.Ordinal);
                 Check("F-M541: a file whose text streams were all rejected ends before the ffmpeg pass",
                     i541 > 0 && iExtract > 0 && i541 < iExtract
-                    && uploadSource.Contains("textPositions.All(p => Registry.EmbedRejectedReason(mediaHash, p) != null)", StringComparison.Ordinal));
-                Check("F-M541: it says why in one line per file instead of per stream",
-                    uploadSource.Contains("SKIP {File} — every text stream was rejected earlier, nothing can be uploaded (F-M541)", StringComparison.Ordinal)
-                    && uploadSource.Contains("summary.SettledItems++;", StringComparison.Ordinal));
+                    && !uploadSource.Contains("every text stream was rejected earlier", StringComparison.Ordinal));
+                Check("F-M541: it says why in one line per file, and the second exit is gone",
+                    uploadSource.Contains("SKIP {File} — item settled before extraction", StringComparison.Ordinal)
+                    && uploadSource.Contains("summary.SettledItems++;", StringComparison.Ordinal)
+                    && !uploadSource.Contains("bool nochEinPaarOffen", StringComparison.Ordinal));
 
                 // ---- F-M540: die Queue fragt den Store je Paar, je Quelle ----------------------
                 // Operator-Anweisung 16.11.2026: „Prüfung bereits im seeder ob sprache / sub bereits als

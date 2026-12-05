@@ -1736,6 +1736,11 @@ public sealed class UploadPipeline : IPackFiller
             // hochgeladen, abgelehnt, Herkunft bekannt oder von der Quelle verweigert).
             // Zwei Spuren derselben Sprache sind kein Grund zu warten: der Betreiber filtert
             // Doppelte selbst, und die Quellen erkennen ihre eigenen Eintraege wieder.
+            // Diese eine Bremse ersetzt den frueheren zweiten Ausstieg „alle Spuren wurden verworfen"
+            // (F-M541) samt seiner Paar-Nachfrage (F-M584, Operator-Anweisung 06.12.2026: „1774 samt
+            // F-M584-Zeile raus"): eine verworfene Spur ist fuer JEDE Quelle ein Endzustand
+            // (IsEmbedTerminalFor), also faengt diese Zeile die Lage „alles verworfen" bereits ab — der
+            // zweite Ausstieg war danach toter Code und die einzige verbliebene Paar-Frage im Kopf.
             // ============================================================
             bool settledPositions = textPositions.Count > 0
                 && (quellen.Count == 0
@@ -1752,32 +1757,6 @@ public sealed class UploadPipeline : IPackFiller
                 summary.SettledItems++;
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] SKIP {File} — item settled before extraction (every text stream has its end state for every switched-on source, F-M539/F-M904)",
-                    Path.GetFileName(mediaPath));
-                continue;
-            }
-
-            // ============================================================
-            // F-M541 (16.11.2026): sind ALLE Textspuren dieser Datei als verworfen vermerkt, endet der
-            // Eintrag hier. Die Quellenliste am Dateikopf fragt nur nach HOCHGELADEN (F-M499) — eine
-            // verworfene Spur kann aber niemand mehr hochladen. Folge: eine Datei, deren Spuren alle
-            // verworfen waren, blieb fuer immer „still open" fuer alle drei Quellen, wurde in jedem
-            // vollen Scan erneut entpackt und dann Spur fuer Spur uebersprungen — im Log sichtbar als
-            // „SKIP … uploaded earlier in this run (self-echo lock, F-M142)" mit anschliessendem
-            // „no stream survived local screening" und ohne Datei-Marke (gemessen 16.11. an
-            // The.Assassin S02E02, Zyklus 14:26). Die Entscheidung je Spur bleibt unveraendert (F-M68):
-            // dieser Ausstieg tut nur dasselbe eine Ebene hoeher und spart den ffmpeg-Durchgang.
-            // ============================================================
-            // F-M584: dieselbe Frage eine Ebene hoeher. Der Ausstieg gilt nur, wenn ausserdem KEIN Paar
-            // dieser Datei noch eine Quelle verlangt — sonst faellt die Datei wegen einer Ablehnung weg,
-            // die nur eine fremde Quelle betrifft.
-            bool nochEinPaarOffen = Registry.RecordedPairsByHash(mediaHash)
-                .Any(pair => AnyUploadSourceStillWants(mediaHash, pair.Language, pair.HearingImpaired, isSeries));
-            if (textPositions.Count > 0 && !nochEinPaarOffen
-                && textPositions.All(p => Registry.EmbedRejectedReason(mediaHash, p) != null))
-            {
-                summary.SettledItems++;
-                LogUtil.PerItem(_config.LogMode, _logger,
-                    "[Sub Scribe] SKIP {File} — every text stream was rejected earlier, nothing can be uploaded (F-M541)",
                     Path.GetFileName(mediaPath));
                 continue;
             }
