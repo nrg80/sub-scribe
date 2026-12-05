@@ -2118,6 +2118,28 @@ internal static class Program
             uploadSource.Split("if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))").Length >= 2
             && uploadSource.Contains("if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))", StringComparison.Ordinal));
 
+        // --- F-M906: ein nacktes daily_limit ist eine Quota, kein Netzfehler --------------------
+        var api906 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        var engine906 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        Check("F-M906: der Client kennt den Rumpfnamen daily_limit und merkt ihn sich",
+            api906.Contains("string.Equals(errName, \"daily_limit\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && api906.Contains("public bool BodyDailyLimit { get; private set; }", StringComparison.Ordinal));
+        Check("F-M906: das Merkmal steht VOR dem Rand-429 und wird je Aufruf zurueckgesetzt",
+            api906.IndexOf("if (bodyDailyLimit)", StringComparison.Ordinal) > 0
+            && api906.IndexOf("if (bodyDailyLimit)", StringComparison.Ordinal)
+                < api906.IndexOf("Edge429NoHeaders = true;", StringComparison.Ordinal)
+            && api906.Contains("BodyDailyLimit = false;", StringComparison.Ordinal));
+        Check("F-M906: die Suche fragt bei daily_limit einmal das Konto und meldet RateLimited, nicht Transient",
+            engine906.Contains("if (_client.BodyDailyLimit)", StringComparison.Ordinal)
+            && engine906.Contains("await _client.ReadQuotaAsync(forDownload: true, ct)", StringComparison.Ordinal)
+            && engine906.Contains("SourceFaultInfo.RateLimited(sekunden, topf)", StringComparison.Ordinal)
+            && engine906.IndexOf("SourceFaultInfo.RateLimited(sekunden, topf)", StringComparison.Ordinal)
+                < engine906.IndexOf("SourceFaultInfo.Transient(\"the search answered nothing usable\")", StringComparison.Ordinal));
+        Check("F-M906: der Grund nennt den Topf, die Frist kommt aus dem Reset der Quelle",
+            engine906.Contains("download limit spent ({zahlen.DownloadsUsed}/{zahlen.DownloadsLimit})", StringComparison.Ordinal)
+            && engine906.Contains("search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})", StringComparison.Ordinal)
+            && engine906.Contains("SourceNeutral.SecondsUntil(zahlen.ResetAtUtc, _context.Clock)", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)

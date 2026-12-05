@@ -379,6 +379,30 @@ public sealed class SubdlEngine : ISourceEngine
 
         if (gefunden is null)
         {
+            // F-M906 (Betreiberbefund 05.12.2026, „SubDL lief gestern auch ins api Limit"): ein 429
+            // mit {"error":"daily_limit"} traegt keine Zahlen mit — kein x-ratelimit-*, kein
+            // retry-after. Bis hierher wurde daraus „the search answered nothing usable", also ein
+            // Netzfehler mit Strikes; die Quelle verschwand ohne Quittung, das Recovery-Feuer kannte
+            // „subdl" nicht, und der naechste Nachlauf fragte sie gar nicht erst.
+            //
+            // Der Name im Rumpf sagt: das Kontingent ist gemeint. Einmal /api/v2/me fragen (ein
+            // einziger zusaetzlicher Aufruf, nur in diesem Ausnahmefall) — steht dort ein Topf auf 0,
+            // ist die Quelle bis zu dessen Reset GANZ aus (Suchen ohne Holen waere sinnlos), und der
+            // Grund nennt den Topf. Ist alles frei, war es eine Rand-Ueberlast: Strikes wie bisher.
+            if (_client.BodyDailyLimit)
+            {
+                var gelesen = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
+                var zahlen = _client.Quota;
+                if (gelesen == Api.QuotaRead.Spent && zahlen != null)
+                {
+                    string topf = zahlen.DownloadsExhausted
+                        ? $"download limit spent ({zahlen.DownloadsUsed}/{zahlen.DownloadsLimit})"
+                        : $"search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})";
+                    int? sekunden = SourceNeutral.SecondsUntil(zahlen.ResetAtUtc, _context.Clock);
+                    return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, topf));
+                }
+            }
+
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient("the search answered nothing usable"));
         }
 

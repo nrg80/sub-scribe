@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.23"
+version: "12.4.2.24"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,13 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.24: when SubDL.com reports its daily allowance is used up, the run now knows it. The
+       response carries only {"error":"daily_limit"} — no rate header, no retry window — and that used
+       to be read as an empty answer: the source collected strikes, nothing was written down, and the
+       catch-up run that waits for exhausted sources did not ask SubDL at all. Measured on 04.12.2026,
+       three times. Now the account is asked once for its two budgets (searches 2000/day, downloads
+       50/day), the source stays out until that reset — searching without downloading would only burn
+       the search budget — and the recovery fire learns the source name (F-M906).
   v12.4.2.23: a subtitle track without a language tag is read again instead of being thrown away. The
        placeholder the pipeline uses for "language unknown" went into the question "does any source want
        this pair" — and since the language bridge stopped guessing, that question can only answer no, so
