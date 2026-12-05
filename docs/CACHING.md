@@ -56,8 +56,8 @@ One folder in the plugin's data area, `archive-cache`, keeps both directions: th
 the track texts that were cut out for an upload. The key carries the direction and the source — `tvst.<series>.
 <season>.<language>` for a season ZIP, the page address for a SubDL archive, a track key for an extracted text —
 so two entries never answer for each other. One ceiling covers both, which is intended: entries that keep being used
-stay, the ones nobody touches make room. Measured on the host: 3.336 entries holding 79,8 MB against a ceiling of
-512 MB.
+stay, the ones nobody touches make room. Measured on the host on 05.12.2026: 3.851 entries holding 82,6 MB against a ceiling of
+256 MB.
 
 ### The way of an archive
 
