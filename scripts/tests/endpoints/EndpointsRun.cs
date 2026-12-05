@@ -2102,9 +2102,14 @@ internal static class Program
             && uploadSource.Contains("no source asks for this pair right now, no verdict written (F-M581)", StringComparison.Ordinal)
             && uploadSource.Contains("if (IrgendeineQuelleHat(mediaHash, cand.Lang, cand.HearingImpaired, isSeries,", StringComparison.Ordinal));
 
-        // --- F-M905: der Platzhalter "UN" geht ungefragt an der Paar-Frage vorbei ---------------
-        Check("F-M905: der Platzhalter geht an der Paar-Frage vorbei — gefragt wird erst mit einer Sprache",
-            uploadSource.Contains("if (lang != \"UN\" && !AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))", StringComparison.Ordinal));
+        // --- F-M905: die Frage selbst laesst den Platzhalter offen -----------------------------
+        Check("F-M905: die Frage antwortet fuer einen Platzhalter mit offen, nicht mit keiner",
+            uploadSource.Contains("if (IstSprachPlatzhalter(language))", StringComparison.Ordinal)
+            && uploadSource.Contains("private static bool IstSprachPlatzhalter(string? language)", StringComparison.Ordinal));
+        Check("F-M905: Platzhalter sind und, UN, undefined und die leere Kennung",
+            uploadSource.Contains("language.Equals(\"UN\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && uploadSource.Contains("language.Equals(\"und\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && uploadSource.Contains("language.Equals(\"undefined\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal));
         var erkannt905 = uploadSource.IndexOf("detected language {Lang}", StringComparison.Ordinal);
         var frage905 = uploadSource.IndexOf("// F-M905: die Paar-Frage steht jetzt an", StringComparison.Ordinal);
         Check("F-M905: nach der Erkennung stellt der Code die Paar-Frage mit der gefundenen Sprache",

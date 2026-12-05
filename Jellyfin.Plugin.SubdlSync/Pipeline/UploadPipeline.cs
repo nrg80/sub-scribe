@@ -1905,14 +1905,9 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M4/F-M61: dedup — (media content hash, language) pair already uploaded?
                 // F-M71: HI variants have their own key space — a normal upload never blocks an SDH variant.
                 bool streamHi = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsHearingImpairedStream(stream);
-                // F-M905 (gemessen 05.12.2026, 12.12.12.S01E05): der Platzhalter "UN" ist KEINE Sprache,
-                // und keine Quelle fuehrt ihn. Bis hierher lief er trotzdem in die Paar-Frage und kam
-                // dort nie wieder heraus — 43 Spuren, 43x "no source asks for this pair", null Sendungen.
-                // Vor F-M798 (12.3.8.87) hat der Sprachumrechner "UN" noch auf zwei Buchstaben gekuerzt,
-                // damit antwortete die Frage mit Ja und die Erkennung (F-M74) kam zum Zug; seitdem gibt
-                // sie null und die Frage immer Nein. Der Platzhalter geht darum UNGEFRAGT weiter, und die
-                // Frage wird nach der Erkennung mit der gefundenen Sprache gestellt (gleiche zwei Zweige).
-                if (lang != "UN" && !AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
+                // F-M905: fuer den Platzhalter antwortet die Frage unten von selbst mit „offen" — kein
+                // Sonderfall am Aufrufer. Die echte Frage steht nach der Erkennung.
+                if (!AnyUploadSourceStillWants(mediaHash, lang, streamHi, isSeries, subPos))
                 {
                     if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
                     {
@@ -8340,7 +8335,21 @@ public sealed class UploadPipeline : IPackFiller
     }
 
     private bool AnyUploadSourceStillWants(
-        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null) =>
+        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null)
+    {
+        // F-M905 (Operator-Anweisung 05.12.2026: „Bau"): ein Platzhalter ist KEINE Sprache. `und` ist der
+        // ISO-639-3-Code fuer „unbestimmt"; `UN` gibt es als Sprachcode nicht, das Plugin traegt ihn nur
+        // intern, damit der Platzhalter durch die Umrechnung passt. Keine Quelle kann „UN" fuehren, also
+        // darf diese Frage darauf nicht mit „keiner will es" antworten — sonst faellt die Spur heraus,
+        // bevor irgendwer ihre Sprache kennt (gemessen 05.12.2026 an 12.12.12.S01E05: 43 Spuren, 43x
+        // „no source asks for this pair", 0 Sendungen). Die Antwort lautet: offen lassen. Der Lauf
+        // erkennt die Sprache danach und fragt mit ihr erneut (UploadPipeline, nach der Extraktion).
+        if (IstSprachPlatzhalter(language))
+        {
+            return true;
+        }
+
+        return
         // F-M580 (Operator-Anweisung 17.11.2026: „Es ist ein verdict, paar schließen."): ein gespeichertes
         // Urteil ist ein Endzustand — auch fuer eine SIDECAR-Datei, deren Spruch am Inhalt haengt und
         // nicht an einer Position. Ohne diese Zeile blieb eine Datei, deren einziger Kandidat laengst als
@@ -8375,6 +8384,17 @@ public sealed class UploadPipeline : IPackFiller
                 alreadyThere: key => Api.Endpoints.Provenance.Provider(key) is { } quelle
                     && Marke(quelle, mediaHash, language, hearingImpaired, subPos)))
         .SkipReason is null;
+    }
+
+    /// <summary>
+    /// F-M905: traegt die Sprache nur einen Platzhalter? <c>und</c> (ISO 639-3, „unbestimmt"), die leere
+    /// Kennung und das interne <c>UN</c> sagen alle dasselbe: die Sprache ist noch nicht bekannt.
+    /// </summary>
+    private static bool IstSprachPlatzhalter(string? language) =>
+        string.IsNullOrWhiteSpace(language)
+        || language.Equals("UN", StringComparison.OrdinalIgnoreCase)
+        || language.Equals("und", StringComparison.OrdinalIgnoreCase)
+        || language.Equals("undefined", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// F-M584 (Operator-Anweisung 17.11.2026: „Dann wieder nur für die eigene source vergleichen"):

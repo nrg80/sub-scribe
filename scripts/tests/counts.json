@@ -1795,7 +1795,7 @@
     },
     "T539": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M905",
       "title": "Der Platzhalter UN geht ungefragt an der Paar-Frage vorbei; gefragt wird nach der Erkennung mit der gefundenen Sprache."
     }
