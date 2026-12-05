@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.21",
-        "changelog": "v12.4.2.21: a finished item is now judged on its tracks alone, once per switched-on source. Until\n       now a second, coarser check decided first: it looked at language pairs only and asked SubDL no\n       further, so a file could be dropped before any work while eleven of its tracks still had no\n       mark — measured on 04.12.2026 at Lupin S04E06 (F-M904). Two tracks of the same language are no\n       longer a reason to wait: the maintainer filters duplicates, the sources recognise their own.",
+        "version": "12.4.2.23",
+        "changelog": "v12.4.2.23: a subtitle track without a language tag is read again instead of being thrown away. The\n       placeholder the pipeline uses for \"language unknown\" went into the question \"does any source want\n       this pair\" — and since the language bridge stopped guessing, that question can only answer no, so\n       the track was gone before the detection ever looked at it. Measured on 05.12.2026 at a file with\n       43 untagged tracks: 43 skips, no upload. The detection now runs, and the question is asked\n       afterwards with the language it found (F-M905). The arrival debounce window now defaults to 3\n       minutes instead of 5 — a season import is done in under three, and the longer window only delayed\n       the first pass.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.21-dev/Jellyfin.Plugin.SubdlSync_12.4.2.21.zip",
-        "checksum": "26991eee6b8f6de4f5694e11f0eb09d6",
-        "timestamp": "2026-12-04T21:25:47Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.23-dev/Jellyfin.Plugin.SubdlSync_12.4.2.23.zip",
+        "checksum": "b79b53a6365dab412987232d5f7a7e9e",
+        "timestamp": "2026-12-05T03:43:33Z"
       }
     ]
   }
