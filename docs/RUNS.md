@@ -87,9 +87,9 @@ the coordinator fires them, which is why a trigger list of `[]` is the rule and 
 
 | Job | What it does | Default trigger |
 | --- | --- | --- |
-| `SubDL/TMDB — Subtitle Upload` | collects the libraries and sends embedded text tracks | none, coordinator |
-| `SubDL/TMDB — Subtitle Download` | searches and fetches missing subtitles as loose files | none, coordinator |
-| `SubDL Postprocessing` | moves stored upload ids to the published entry ids, pages to the watermark | none, manual or chained |
+| `Sub Scribe — Subtitle Upload` | collects the libraries and sends embedded text tracks | none, coordinator |
+| `Sub Scribe — Subtitle Download` | searches and fetches missing subtitles as loose files | none, coordinator |
+| `Sub Scribe — Postprocessing` | moves stored upload ids to the published entry ids, pages to the watermark | none, manual or chained |
 | `Sub Scribe — Database Refresh` | checks stored state against the filesystem, weekly anchor | none, coordinator |
 | `Sub Scribe — OSHash Cache Refresh` | recomputes expired or fingerprint-changed hashes | none, coordinator |
 

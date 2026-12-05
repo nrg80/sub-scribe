@@ -147,6 +147,17 @@ public static class LanguageMapper
         }
 
         string trimmed = code.Trim();
+
+        // F-M908: "pob" ist kein ISO-639-2-Kennzeichen, sondern die Schreibweise mehrerer Seiten fuer
+        // Brasilianisches Portugiesisch (tvsubtitles und subsource fuehren sie so). Der Kanon kennt
+        // dafuer nur "por"; ein Bestand mit POB neben POR waere dieselbe Doppelspur, die F-M790
+        // beseitigt hat (F-M798: ein gueltiges Kennzeichen fuer den falschen Sprachraum ist schlimmer
+        // als das allgemeine).
+        if (string.Equals(trimmed, "pob", StringComparison.OrdinalIgnoreCase))
+        {
+            return "POR";
+        }
+
         if (Knowledge(trimmed) is { } zeile)
         {
             return zeile.Terminologic.ToUpperInvariant();

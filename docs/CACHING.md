@@ -36,10 +36,12 @@ file stays large; in its own file the ceiling is the file, and a trim can be fol
 then a delete, because a switch at `0` means keep nothing, which is a file to remove. Both kinds carry a ceiling of
 16 MB, measured on the host at 166 facts and 235 raw answers inside a 5 MB file.
 
-### Two lifetimes, and what a stored answer may not do
+### Its lifetimes, and what a stored answer may not do
 
-An answer that named an identifier lives 180 days, one that found nothing lives 7 days, because a title that does
-not exist yet may exist next month. The shelf also never closes a title. The ladder compares how often the shelf
+A fact lives by the kind of question. An identifier TMDb stated itself lives 365 days, one guessed from a
+title and a year 30 days, and anything else 180 days; an answer that found nothing lives one day, because
+a title that does not exist yet may exist next month. A raw answer lives one day after a search and three
+days otherwise. The shelf also never closes a title. The ladder compares how often the shelf
 answered before and after its attempts. A run in which only the shelf spoke counts the attempt but does not close the
 title, because an old answer is not a verdict about today.
 
@@ -118,19 +120,21 @@ order of its streams, so the name no longer matches and the entry is a miss — 
 
 ## What the cache says
 
-The archive store reports every operation when the plugin logs at Debug:
+The archive store reports every hit and every store at Normal, and the rest of its work when the plugin
+logs at Detail:
 
 | Operation | The line names |
 | --- | --- |
 | switching on | folder, retention, ceiling |
-| a hit | key, bytes, age, state of the store |
+| a hit | the key at Normal; key, bytes, age and the state of the store at Detail |
 | a miss | key and the reason — no file, expired and removed, unreadable |
-| a store | key, bytes, state of the store |
+| a store | key and bytes at Normal; the state of the store at Detail |
 | a refused store | key and the reason — cache off, no key, empty body, above the ceiling, not a ZIP |
 | the trim | how many expired, how many evicted, state against the ceiling |
 
-Every line of it starts with `[Sub Scribe-Cache]`, so one search finds all of them. The shelf logs in the same
-fashion, one line per hit, miss and store, with the kind of the fact and the lifetime in days.
+Every line of it starts with `[Sub Scribe-Cache]`, so one search finds all of them. The shelf logs in the
+same fashion — one line per hit, miss and store, with the kind of the fact and the lifetime in days — but
+only when the plugin logs at Debug.
 
 ## The checks
 

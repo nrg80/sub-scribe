@@ -11,34 +11,40 @@ the log wording in `LOGGING.md`, the data model in `DATABASE.md`.
 |---|---|
 | Essential (red) | what a run needs, in the order it is read: `Setup (required)` with the libraries, the target languages and the TMDb key as three sub-sections, one hint line under them (F-M860), then `Endpoint configuration (Recommended)` with the source tabs and cards and, below it, `Endpoint order`, then the refetch interval and `Media files`; the tab carries a red background so the first page is unmistakable (F-M850, F-M853, F-M856) |
 | Status | the run itself, never a setting, in three blocks with their own headings: `Quota` (the bars per source), `Connections` (the status lights, one line each — no separators, ellipsis instead of wrapping, short system words like `TLS error`), `Library directories`; then `Workers` with the deferral lines, `Statistics`, `Reset statistics`, the page-wide `Refresh status` button and, under it, the refresh stamp (F-M851, F-M850, F-M270, F-M865) |
-| Upload, Download | the switches of their own direction, and only those (F-M479); no provider tab of its own |
-| Expert | the lists edited by hand: the skip directories and the file-name patterns, one entry per line in a textarea, defaults pre-filled (F-M36) |
+| Upload, Download | the run's own controls for that direction: arrival and follow-up rounds, the quality gates and, on the download side, the runtime tolerance; no provider tab of its own (F-M479) |
+| Expert | the run's knobs: log verbosity, debounce, job spacing, rate limit, retries; the maintenance intervals with their manual buttons; the archive cache, banner patterns, score weights and dry runs; the hand-edited skip directories and file-name patterns, one entry per line, defaults pre-filled (F-M36); the plugin database actions |
 
-The three run buttons and the `Stop all` button are no tab's property: they stand as a header ABOVE the tab
-strip and hold on every tab (F-M858). They sit in a three-column grid with the tab strip's own gap and share its
+The three run buttons and the `Stop all` button are no tab's property: they stand as a header directly below the tab
+strip and above the tab content, and hold on every tab (F-M858). They sit in a three-column grid with the tab strip's own gap and share its
 outer edges to the pixel (F-M863). The header sets `margin: 0` on its buttons, because the `emby-button` margin of
 `.3em` that Jellyfin gives every button lands outside a grid column (F-M864).
 
-Every section begins with an intro block that says what the section does. Both controls at the end of the Status tab share one footprint:
+Most sections begin with an intro block that says what the section does; `Endpoint order`, `Quota`, `Statistics`,
+`Rate Limit`, `Retries` and `Skip filters` begin with the heading alone. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
 
 ## The required fields
 
-Four inputs are required, each marked once, in parentheses after the field name, together with where the value comes from (F-M222). The
-marker reads `Libraries (opt-in, Required)` and `TMDb (Required)` in the accent colour `#00a4dc`, without extra spacing (F-M228).
+One `required` marker stands on the page, in the heading of the setup block: `Setup (required)`, in the accent colour `#00a4dc`,
+without extra spacing (F-M228, F-M860). The three fields under it carry no required marker of their own: `Libraries (opt-in)`,
+`Target languages (download)` and `TMDb`. Every field still says where its value comes from (F-M222). The TMDb key is the
+only mandatory credential (F-M497); a missing source key costs that source, never the run.
 
 | Field | Where it stands | What its text says |
 |---|---|---|
-| Libraries (F-M213) | the page's own form, as the opt-in list of Jellyfin libraries | opt-in and required: nothing is processed until a library is picked — `Libraries to work in. Empty = no run.` (F-M230) |
-| SubDL API key (F-M497, F-M688) | the source card; the engine declares it a secret field and marks it required in its schema | a free key from the account panel, documented at `subdl.com/api-doc`; a field may carry one line of at most 80 characters (F-M745) |
-| TMDb API key (F-M203) | the source card, as any secret field of a card (F-M753) | `Free API key after registration at themoviedb.org.`, the address as the link word; the stored key is never written into it, it shows the same dot pattern, and an empty field means leave it as it is (F-M755) |
+| Libraries (F-M213) | the page's own form, as the opt-in list of Jellyfin libraries | opt-in: nothing is processed until a library is picked — `Empty = off: no libraries, no run; no languages, no download.` (F-M230) |
+| SubDL API key (F-M497, F-M688) | the source card; the engine declares it a secret field and marks it required in its schema | `Free API key after registration at subdl.com.`, with `subdl.com` as the link word; a field may carry one line of at most 80 characters (F-M745) |
+| TMDb API key (F-M203) | the page's own form, as any secret field of a card (F-M753) | `Free API key after registration at themoviedb.org.`, the address as the link word; the stored key is never written into it, it shows the same dot pattern, and an empty field means leave it as it is (F-M755) |
 | Target languages (F-M42) | the page's own form | — |
 
 ## The switches
 
-One switch per source and direction; four of them replace the two old global switches, and the old switch stays the fallback for a source
-without one of its own (F-M477). A switch whose source lacks a built-in capability is visible, switched off, and says why, because hiding it
-would suggest the capability exists (F-M478). The page shows the effective state, not the stored field: an unset field appears ticked when
+Nine direction switches stand on the five sources: each source carries `Upload` and `Download`, and subsource.net carries `Download`
+alone, because it has no upload route (F-M691, F-M693). The page carries no global direction switch any more. A switch nobody touched
+falls back to that source's old value, and then to the source's default (F-M477, F-M503). A switch for a capability the site does not
+offer is visible, switched off, and says why (F-M478) — except where the source has no such route at all and declares no field
+(subsource.net's upload, below).
+The page shows the effective state, not the stored field: an unset field appears ticked when
 its default is on (F-M503), a stored `false` stays off, the tvst download is on unset and the tvst upload stays off. The quality-gate switch
 names its own action, and the two directions do not share a wording (F-M385).
 
@@ -49,9 +55,9 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 
 | Source | Fields |
 |---|---|
-| `subdl` | `apiKey` (secret, required), `account` (text, visible while a key is stored — the login the key belongs to), `baseUrl` (URL), `preferSeasonZip` (switch *Prefer season pack*, on, with a help line as on every card — F-M754) |
-| `tvsubtitles` | `baseUrl` (URL); the site demands no access data |
-| `moviesubtitles` | `baseUrl` (URL); the access field fell out, it was empty from the start |
+| `subdl` | eleven fields: the badges `Upload` (off), `Download` (on), `Packs` (on) and `Report` (on); `API key` (secret, required); `Email` and `Password` (visible while a key is stored — the login the key belongs to); `Prefer season pack` (on, with a help line as on every card — F-M754); `Continue after limit (upload)` and `Continue after limit (download)` (both on); `Allow AI translated subs` (off) |
+| `tvsubtitles` | the badges `Upload` (off), `Download` (on), `Packs` (on) and `Report` (on), and `Prefer season pack` (on); the site demands no access data and declares no address field |
+| `moviesubtitles` | the badges `Upload` (off) and `Download` (on); neither an address nor an access field — the access field fell out, it was empty from the start |
 | `subsource` | `Download` switch, one **secret** `API key` marked required, the `Packs` badge and `Prefer season pack` (always visible — no `VisibleWhen`, F-M901) (help `Free API key after registration at subsource.net.`, linking to `https://subsource.net`); the source declares no `Upload` field, see the card section below |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
@@ -61,8 +67,8 @@ marks the state, not red (F-M228).
 
 The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab
 carrying the source's short name as its label with the full name in its tooltip and the card head
-(F-M746). The fourth source's tab is written out as `opensubtitles` and the fifth keeps `subsource`
-while its card, light and status tile say `subsource.net` (F-M834). Exactly one card is visible, the
+(F-M746). The fifth source's tab is written out as `opensubtitles` and the first keeps `subsource`
+while its card, light and status row say `subsource.net` (F-M834). Exactly one card is visible, the
 first tab open when the page is drawn, and the strip carries the source name and a dot once the
 source is configured, so one glance says which sources run. Switching hides the other cards but
 keeps them in the document, with their values, their `VisibleWhen`, their own `Save` and their
@@ -154,14 +160,15 @@ as its visible word and not as the URL. The access fields point at the provider:
 login credentials, the password field stays without one.
 
 One line per switch, with no reason: `Waits for the daily quota reset, then carries on.` stands on both continue switches,
-`Takes the season pack instead of single episodes.` on the pack switch, and the machine-translation switch names the account it concerns.
+`Takes the season pack instead of single episodes.` on the pack switch, and the machine-translation switch on the SubDL card names the account it concerns.
 
 ## The plugin database on the page
 
-The page exposes two actions on the plugin database, `Reset` and `Restore` (F-M90); nothing else touches the file from the GUI. `Reset`
-creates a timestamped copy and then starts from an empty database, `Restore` takes a copy back. Reset is the only path to an empty plugin
-database: structural changes are never migrated from the page, and the state is rebuilt from the media files. Only one backup survives a
-reset: the older copies are deleted and the copy that reset created remains (F-M181).
+The page exposes three actions on the plugin database, `Reset`, `Restore` and `Reset one file` (F-M90, F-M620); nothing else touches the
+file from the GUI. `Reset` creates a timestamped copy and then starts from an empty database, `Restore` takes a copy back, and
+`Reset one file` clears the stamps, the rejected verdicts, the pack verdicts, everything of one file, or a combination of those.
+Reset is the only path to an empty plugin database: structural changes are never migrated from the page, and the state is rebuilt from
+the media files. Only one backup survives a reset: the older copies are deleted and the copy that reset created remains (F-M181).
 
 ## What the page never shows
 
@@ -173,7 +180,7 @@ path of the operator appears on the settings page (F-M299). No setting exists in
 
 ## The checks
 
-The suite `scripts/tests/gui-structure` reads the built page and fails when a section, a field, a label or the required marker drifts. 35
+The suite `scripts/tests/gui-structure` reads the built page and fails when a section, a field, a label or the required marker drifts. 65
 cases are bound to their entries in `docs/TESTS.md`, and `scripts/tests/counts.json` holds the binding.
 
 ## Who may call the page's routes
@@ -195,12 +202,12 @@ F-M401, F-M436, F-M445, F-M475, F-M621 and F-M623.
 
 ## The opensubtitles.com card
 
-The card carries two switches (Upload off, Download on), a **secret key** field, and — visible only while
+The card carries three switches in its badge row: `Upload` (off), `Download` (on) and
+`Allow AI translated subs` (off by default, sent as `ai_translated=exclude`); a **secret key** field; and — visible only while
 a key is set — the account's **username** and **password**. The help lines are short and name only the field
 and where it comes from (F-M823): `Key from your opensubtitles.com account page.` and
 `Login of the opensubtitles.com account.` The key field links to `opensubtitles.com` and its consumers page.
-Below the switches stands the search switch for machine-translated subtitles (`Allow AI translated subs`,
-off by default, sent as `ai_translated=exclude`) and the refetch interval of the card.
+The refetch interval is the page-wide one on Essential, not a field of this card.
 
 The status section shows this source in **two lines**, exactly like subdl.com (F-M820):
 `OpenSubtitles.com API` — is the site reachable (asked through the small `format` answer, needs only the
@@ -223,7 +230,7 @@ has no upload capability to switch. F-M478 asks for a visible, switched-off swit
 capability is missing; here the card carries none at all, and that gap is recorded in
 [SUBSOURCE.md](SUBSOURCE.md) rather than glossed over.
 
-The status section shows this source in **one line**, `Subsource`, asked with the key alone: a keyed
+The status section shows this source in **one line**, `subsource.net API`, asked with the key alone: a keyed
 request answered `200` turns it green, `401` turns it red with `sign in failed (HTTP 401)`, and no key
 gives the contract's not-configured state with `No key`. The answer is never cached, so a revoked key is
 visible on the next check. The site names no account route, so there is no second line for a login.

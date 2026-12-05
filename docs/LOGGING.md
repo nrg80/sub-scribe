@@ -69,8 +69,9 @@ line is written at Trace.
 ### Normal
 
 Must the operator know it without being asked? One event per file and direction stands here, one line per
-success — uploaded, downloaded, saved, packed, aligned — and one run line per direction, with `RUN START`
-and `RUN END` carrying all counters including the zeros. Every abort or cancellation names its subject,
+success — uploaded, downloaded, saved, packed, aligned — and one run line per direction: `upload: started`
+or `download: started`, and the closing `…: finished — lock released.` line carrying all counters
+including the zeros. Every abort or cancellation names its subject,
 every refusal that ends a hunt stands here too, and so do the source summaries, the statistics block and
 `POSTPROCESS` armed or not armed. The dry-run line does the same work and reports it, but contributes
 nothing to the statistics (F-M247). An error that logs does not replace the success line it explains.
@@ -111,21 +112,22 @@ At most ten Normal lines per run and direction, from which the run can be retold
 is Verbose.
 
 ```
-[N] RUN START upload — 1417 item(s), sources: tvsubtitles, subdl, moviesubtitles
+[N] upload: started
 [N] SEED upload — 192 open (tvsubtitles 173, subdl 20, moviesubtitles 18)
 [N] PACK upload — 125 season(s) on disk, 12 examined, 3 uploaded, 9 skipped (2 incomplete, 7 one source)
 [N] DECIDE upload — 155 settled, 275 duplicate, 20 duplicate-HI, 97 stream(s) skipped
 [N] UPLOADED "<file>" [EN] → tvsubtitles            (one line per file really uploaded)
 [N] REJECTED "<file>" [AR] → subdl: duplicate (upload #385190)   (one line per source and file)
 [N] SOURCE moviesubtitles — 66 title(s) closed, 18 id(s) unusable, 5 language(s) missing
-[N] RUN END upload — 0 uploaded | 295 rejected | 0 refused | 0 without answer | 97 skipped | 14 min 27 s
+[N] upload: finished — lock released. 0 uploaded | 295 rejected, 0 refused, 0 without answer, 97 stream(s) skipped (F-M609)
 [N] POSTPROCESS — armed for 21:13 UTC ("upload run ended (9 uploaded)") / not armed (nothing uploaded)
 ```
 
-Every line begins with the same keyword as the scaffold, in a fixed order. `RUN END` is mandatory and
-carries all counters, the zeros included. `POSTPROCESS` is mandatory, because „nothing uploaded" and
-„nothing scheduled" are two different states that would otherwise look the same. A cancelled run writes
-the same scaffold, with `RUN END` cancelled and what it still managed.
+The block shows the shape of a report; the two run lines carry the wording the pipeline writes, and the
+lines between them are abbreviated examples. The `…: started` line opens a run, the `…: finished — lock released.`
+line is mandatory and carries all counters, the zeros included. `POSTPROCESS` is mandatory, because
+„nothing uploaded" and „nothing scheduled" are two different states that would otherwise look the same.
+A cancelled run closes with `…: cancelled — keeping the partial result.` and names what it still managed.
 
 ## 6. The check list
 

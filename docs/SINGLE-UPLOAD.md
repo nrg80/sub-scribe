@@ -10,35 +10,36 @@ count, because they carry no text, and a forced track never goes up at all.
 
 ## The switches
 
-`Upload enabled` on the source card lets a single go up. The pack switch is separate and does not
+`Upload` on the source card lets a single go up. The pack switch is separate and does not
 depend on it, and both may be on at once. A switch is only a permission, and the checks below decide.
 
 ## Checks before anything is unpacked
 
 None of these starts ffmpeg. Is the file already settled for every source? Was this track refused
-before? Does a loose subtitle beside it still need work? Is the text a duplicate of something the site
-already has? And is the language one that this site carries at all?
+before? Does a loose subtitle beside it still need work? And is the language one that this site carries
+at all?
 
 ## Checks after unpacking
 
-The text has to clear 2 KB and to speak the language of the slot, and it needs at least 30 cues. Its
-timings have to parse and run forward, with every cue between 0.1 seconds and 10 minutes. Its last cue
-must not end more than 5 minutes after the runtime. A tag that lies is corrected here, and the text goes
-up under the language that was detected.
+The extracted text has to clear a 2 KB floor that is always on, and to carry at least 30 cues while that gate
+is switched on. Its timings have to parse and run forward, with every cue between 0.1 seconds and 10 minutes.
+Its last cue must not end more than 5 minutes after the runtime. The duplicate question is asked here and not
+earlier, because it hangs on the content hash of the extracted text. A tag that lies is corrected here, and
+the text goes up under the language that was detected.
 
 ## What is sent, and what comes back
 
 The file name is built per site, because each site reads its own language code in the name. The request
-carries the text and the language the site expects; the answer either carries an id, which is stored,
-or it does not, and then none is invented. What is stored is the track, its language, the site and the
-id.
+carries the text and the language the site expects; the answer either carries an id, which is stored, or it
+does not, and then the plugin mints its own marker prefixed `own:` rather than pretend to know the site's id.
+What is stored is the track, its language, the site and the id.
 
 ## What a single upload never does
 
-It deletes nothing, it never invents an id, and it never sends a forced track. A subtitle that was
-downloaded from any site never goes up at all: not back to where it came from, and not to any other
-site either. The origin alone decides that, once per file, before any site is looked at. What a site
-already holds of our own texts is a second and separate question, read from that site's own submission
+It deletes nothing, it never passes a minted marker off as an id of the site, and it never sends a forced
+track. A subtitle that was downloaded from any site never goes up at all: not back to where it came from, and
+not to any other site either. The origin alone decides that, once per file, before any site is looked at. What
+a site already holds of our own texts is a second and separate question, read from that site's own submission
 id rather than from a shared flag, and it holds for an embedded track and for a loose sidecar alike.
 
 A corrected copy inherits that lock from the original it was formed from (F-M806). The copy beside
@@ -58,8 +59,9 @@ through, even when one site already holds the language.
 
 ## What the log says
 
-`SKIP {File} — item settled before extraction`, `SKIP {File} — every text stream was rejected earlier`,
-`LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOADED {File} [{Lang}] → {Source}`, `origin:subdl — downloaded there, never uploaded`.
+`SKIP {File} — item settled before extraction`, `SKIP {File} — every open text stream is parked after an
+extraction failure`, `LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOADED {File} [{Lang}] → {Source}`,
+`origin:subdl — downloaded there, never uploaded`.
 
 ## Where the rules live
 

@@ -1180,9 +1180,20 @@ public static class SourceNeutral
     /// <param name="map">Die Sprachbrücke der Quelle (Code der Quelle → ISO 639-2), wenn es eine gibt.</param>
     /// <returns>Das ISO-Kennzeichen in Großbuchstaben, oder der Code der Quelle in Großbuchstaben.</returns>
     public static string CandidateLanguage(string? code, Func<string, string?>? map = null)
-        => (map?.Invoke(code ?? string.Empty) is { Length: > 0 } iso
-            ? iso
-            : IsoLanguage(code)).ToUpperInvariant();
+    {
+        // F-M908: auch die Bruecke der Quelle liefert eine Schreibweise, die erst der Kanon macht —
+        // tvsubtitles nennt die bibliografische Form (GER, FRE, CHI), und ein Bestand mit GER neben
+        // DEU fuehrt zwei Wahrheiten. Was die Bruecke sagt, geht deshalb durch dieselbe Umrechnung
+        // wie ein roher Code; nur wenn der Kanon sie nicht kennt, bleibt sie stehen (F-M798: ein
+        // gueltiges Kennzeichen fuer die falsche Sprache ist schlimmer als keines — deshalb wird
+        // hier nichts geraten, sondern hoechstens unveraendert durchgereicht).
+        if (map?.Invoke(code ?? string.Empty) is { Length: > 0 } gemappt)
+        {
+            return (Language.LanguageMapper.Canonical(gemappt) ?? gemappt).ToUpperInvariant();
+        }
+
+        return IsoLanguage(code);
+    }
 
     /// <summary>
     /// F-M682: die Zahl, die eine Quelle in einer Antwort auf eine Bremse nennt, in Sekunden.

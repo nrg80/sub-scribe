@@ -25,8 +25,8 @@ know, and exactly one asset ends up attached to it.
 - version: `build.yaml` == command argument; the csproj matches with or without the `-dev` suffix
 - `category` is exactly `Subtitles`
 - a changelog entry exists for this version
-- the plugin description is identical in `build.yaml` and in the plugin card, is at most 260 characters,
-  and names both required keys
+- the plugin description is identical in `build.yaml` and in the plugin card, is at most 320 characters,
+  and names the required TMDb key — the check also wants the word `SubDL` in the text
 - tree clean, branch is `develop` or `main`, and that branch is pushed
 - the tag does not exist yet
 - the ZIP carries the plugin DLL, the one dependency it ships (`LanguageDetection`) and `build.yaml`, and

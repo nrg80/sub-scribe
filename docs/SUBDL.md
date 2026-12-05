@@ -29,16 +29,17 @@ once is not paid for twice, and the engine receives that cache from outside inst
 | report | this entry is broken | accepted, rejected, busy or failed (F-M685) |
 
 It answers all four, and it is the only one of the four that answers the report job at all (F-M682) —
-opensubtitles.com has no report route, the other two have no report job. Sending a
-single and sending a season are the same job with a different body: one subtitle, or one ZIP for one season in
-one language and one variant.
+opensubtitles.com has no report route, the other two have no report job. Sending a single and sending a
+season are the same job with a different body: one subtitle, or the episode files of one season in one
+language and one variant.
 
 ## The pack as the site receives it
 
-A pack is one ZIP for one season, one language and one variant, and the pipeline builds it before the engine
-sees it. The site takes it through the same send call as a single and answers in the same vocabulary, so a
-season is one request and not one request per episode. A pack that is refused comes back with a reason, and
-the single file of the same language may still be sent afterwards.
+A pack is one season, one language and one variant, and the site builds the archive itself. We send one
+`uploadSingleSubtitle` per episode and then one `uploadSubtitle` that carries the list of those file ids with
+`is_full_season=true`; its `name` becomes the zip name on download. A season therefore costs one subtitle
+request per episode plus one closing request, and the container never exists on our side. A pack that is
+refused comes back with a reason, and the single file of the same language may still be sent afterwards.
 
 ## The report job
 
@@ -60,9 +61,10 @@ not askable and not a no.
 
 The card carries four switches: `Download` (on by default), `Upload` (off by default), `Packs` and `Report`
 (both on by default). `Packs` is what puts the source into a season-pack slot and allows a season to go up as
-one ZIP. `Prefer season pack` sits on the same card under that switch, but it works in the other direction: it
-makes a download ask for an archive before a single. `Report` allows a broken entry to be reported back to the
-site. A switch is a permission only, and the checks decide whether the request happens.
+a pack. `Prefer season pack` sits on the same card under that switch, but it works in the other direction: it
+makes a download ask for an archive before a single, and it only counts while `Packs` is on. `Report` allows a
+broken entry to be reported back to the site. A switch is a permission only, and the checks decide whether the
+request happens.
 
 ## The account ledger
 
@@ -91,7 +93,7 @@ quota question (F-M730).
 | short name | `subdl` (F-M731) |
 | upload | yes |
 | report | yes, behind the `Report` switch |
-| season packs | yes, behind `Packs` and `Prefer season pack` |
+| season packs | yes, behind `Packs`; `Prefer season pack` only shapes the download question |
 | hearing-impaired marks | yes |
 | quota | yes — the only source that answers it (F-M733) |
 | title creation | no (F-M734) |
@@ -123,10 +125,11 @@ with an exception, and the reason travels back as the site wrote it (F-M685).
 
 ## What a send refuses before it starts
 
-Three things never leave the client. A season pack is refused because the pipeline builds that container
-elsewhere, a missing IMDb identifier is refused as `no-imdb`, and bytes that are not UTF-8 are refused because
-the site takes text: reading a cp1250 file as UTF-8 turns Hungarian into noise. Without a session the answer
-is a readable rejection rather than an exception.
+Three things never leave the client. The single-file endpoint refuses a season pack with a reason, because a
+container is not its business and the pack has a call of its own. A missing IMDb identifier is refused as
+`no-imdb`, and bytes that are not UTF-8 are refused because the site takes text: reading a cp1250 file as
+UTF-8 turns Hungarian into noise. Without a session the answer is a readable rejection rather than an
+exception.
 
 ## What a hit does not carry
 
@@ -147,11 +150,12 @@ paid per archive and not per subtitle, so an archive already on disk pays nothin
 
 ## Three refusal shapes
 
-At the limit the site answers `api_download_limit_exceeded` with the time it resets. Three shapes are told
-apart because they need three different reactions: the daily allowance is spent and the reset is known, the
-site is briefly overloaded, or a rate header arrives inside the answer (F-M238). A spent allowance earns a
-stop and one fire per direction, and the fire takes the site's own reset as its anchor when the answer carries
-one.
+At the limit the site answers `daily_limit` or `api_download_limit` in plain words, and that answer carries no
+rate header and no retry window. Three shapes are told apart because they need three different reactions. A
+rate header can arrive and name the exact reset. The site can be briefly overloaded or rate-limited for
+seconds. Or the body names the spent allowance, and the numbers have to be read from `/api/v2/me` afterwards
+(F-M238). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
+as its anchor when the answer or that read carries one.
 
 ## The hourly ceiling
 
@@ -169,8 +173,8 @@ four things — accepted, rejected, busy or failed — and a refused pack comes 
 exception (F-M685).
 
 An identical file the site already holds comes back as `Duplicate upload: identical file already published`.
-That is a rejection of one request and no verdict about the track, and the same file may still go to the other
-source of the slot.
+That is a rejection of this one request, and the plugin records it against the content, so the track is closed
+for both sources of the slot and the next run does not offer it again.
 
 ## What the answer leaves behind
 
@@ -182,12 +186,13 @@ that is already there.
 
 ## A find from here is not sent there
 
-An origin that is known allows the own source only, so a find from this source is never uploaded to the tvst
-family and a find from the family never to this one (F-M487). The rule sits in one place and the upload reads
-the origin before it chooses a target; a forbidden target is skipped with a line, not with an exception:
+An origin that is known allows no target at all, so a find from this source is never uploaded: not back here
+and not to the tvst family, and a find from the family is treated the same way (F-M487, F-M500). The rule sits
+in one place and the upload reads the origin before it chooses a target; a blocked track is skipped with a
+line, not with an exception:
 
 ```
-cross-source: subtitle came from tvsubtitles, not uploading it to subdl
+origin:subdl — downloaded there, never uploaded
 ```
 
 ## Where it stands in the order

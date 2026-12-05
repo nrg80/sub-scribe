@@ -1749,7 +1749,7 @@
     },
     "T531": {
       "suite": "endpoints",
-      "checks": 8,
+      "checks": 11,
       "requirement": "F-M897",
       "title": "Nur die erschoepften Quellen feuern wieder; der Anker tritt nicht mehr zurueck."
     },
@@ -1810,6 +1810,24 @@
       "checks": 4,
       "requirement": "F-M907",
       "title": "Ein SubDL-Kandidat traegt seine Sprache in ISO; der kurze API-Code wird an der Grenze uebersetzt, damit der Lauf ihn mit der gefragten Sprache zusammenbringt."
+    },
+    "T542": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M908",
+      "title": "Die Sprachbruecke einer Quelle wird kanonisiert; moviesubtitles reicht die seine mit, und Brasilianisch wird POR statt POB oder BRE."
+    },
+    "T543": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M909",
+      "title": "Ein daily_limit bei leerem Suchtopf ist eine Quittung: der 429-Zweig entscheidet am gelesenen Stand, nicht am Etikett der Abfrage."
+    },
+    "T544": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M910",
+      "title": "Ein gespeicherter Staffelpack zaehlt als gespeichert: die Schlusszeile nennt ihn, und der Bibliotheks-Refresh zaehlt ihn mit."
     }
   }
 }

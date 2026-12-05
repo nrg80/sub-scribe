@@ -2154,6 +2154,30 @@ internal static class Program
             ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"))
                 .Contains("candidates.Where(c => c.Language == lang)", StringComparison.Ordinal));
 
+        // --- F-M908: die Bruecke der Quelle wird kanonisiert, und mst ruft sie ueberhaupt ----------
+        var contract908 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs"));
+        var msub908 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Msub/MsubEngine.cs"));
+        var mapper908 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Language/LanguageMapper.cs"));
+        var api908 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        Check("F-M908: was die Sprachbruecke liefert, geht durch denselben Kanon wie ein roher Code",
+            contract908.Contains("Language.LanguageMapper.Canonical(gemappt) ?? gemappt", StringComparison.Ordinal));
+        Check("F-M908: moviesubtitles reicht seine eigene Bruecke an die Grenze weiter",
+            msub908.Contains("SourceNeutral.CandidateLanguage(h.Language, MsubLanguages.FromSite)", StringComparison.Ordinal));
+        Check("F-M908: das Kennzeichen der Seiten fuer Brasilianisch landet als POR, nicht als POB",
+            mapper908.Contains("string.Equals(trimmed, \"pob\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && mapper908.Contains("return \"POR\";", StringComparison.Ordinal));
+        Check("F-M909: ein daily_limit bei leerem SUCHtopf ist eine Quittung, kein Netzfehler",
+            api908.Contains("zahlen.SearchExhausted || zahlen.DownloadsExhausted", StringComparison.Ordinal)
+            && !api908.Contains("if (gelesen == Api.QuotaRead.Spent && zahlen != null)", StringComparison.Ordinal));
+
+        // --- F-M910: ein Behälter zaehlt als gespeichert und loest den Refresh aus -----------------
+        var pipe909 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M910: die Schlusszeile nennt die Behälter neben den Einzeldateien",
+            pipe909.Contains("\" ({Packs} as season pack) | {Fitted} fitted to audio", StringComparison.Ordinal)
+            && pipe909.Contains("summary.SeasonPacksDownloaded,", StringComparison.Ordinal));
+        Check("F-M910: der Bibliotheks-Refresh zaehlt gespeicherte Behälter mit",
+            pipe909.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)
@@ -5087,8 +5111,10 @@ internal static class Program
         string packDoc = await File.ReadAllTextAsync(Path.Combine(root, "docs", "SEASON-PACK-UPLOAD.md"));
         Check(
             "F-M800: the pack paper names the seven checks before any unpacking and both switches",
+            // F-M691: der Schalter heisst `Upload` (er hiess `Upload enabled`, bevor die Richtung
+            // je Quelle ihren eigenen Schalter bekam); der Dateischluessel bleibt `preferSeasonZip`.
             packDoc.Contains("Checks before anything is unpacked", StringComparison.Ordinal)
-            && packDoc.Contains("`Upload enabled`", StringComparison.Ordinal)
+            && packDoc.Contains("`Upload` on the source card", StringComparison.Ordinal)
             && packDoc.Contains("`preferSeasonZip`", StringComparison.Ordinal)
             && packDoc.Contains("A switch is only a permission", StringComparison.Ordinal),
             "Papier gelesen: " + packDoc.Length + " Zeichen");

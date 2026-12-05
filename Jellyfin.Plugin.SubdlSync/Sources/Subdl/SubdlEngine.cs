@@ -393,11 +393,20 @@ public sealed class SubdlEngine : ISourceEngine
             {
                 var gelesen = await _client.ReadQuotaAsync(forDownload: true, ct).ConfigureAwait(false);
                 var zahlen = _client.Quota;
-                if (gelesen == Api.QuotaRead.Spent && zahlen != null)
+
+                // F-M909: `ReadQuotaAsync(forDownload: true)` antwortet `Spent` nur, wenn der
+                // DOWNLOAD-Topf leer ist. Der Betreiber hat aber entschieden, dass einer von beiden
+                // reicht, um die Quelle ganz abzuschalten („Suche ohne Download macht keinen Sinn").
+                // Deshalb entscheidet hier der gelesene Stand, nicht das Etikett der Abfrage: ist
+                // irgendein Topf leer, ist es eine Quittung — sonst war es Rand-Ueberlast und bleibt
+                // ein Streich. Vorher war der Zweig „search allowance spent" unerreichbar, und ein
+                // `daily_limit` bei leerem Suchtopf lief wieder als Netzfehler in die Strikes.
+                if (gelesen != Api.QuotaRead.Unreadable && zahlen != null
+                    && (zahlen.SearchExhausted || zahlen.DownloadsExhausted))
                 {
-                    string topf = zahlen.DownloadsExhausted
-                        ? $"download limit spent ({zahlen.DownloadsUsed}/{zahlen.DownloadsLimit})"
-                        : $"search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})";
+                    string topf = zahlen.SearchExhausted
+                        ? $"search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})"
+                        : $"download limit spent ({zahlen.DownloadsUsed}/{zahlen.DownloadsLimit})";
                     int? sekunden = SourceNeutral.SecondsUntil(zahlen.ResetAtUtc, _context.Clock);
                     return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(sekunden, topf));
                 }

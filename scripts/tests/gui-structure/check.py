@@ -1475,7 +1475,7 @@ def main():
                   f"a flag written but never read is a mode that is not actually guarded "
                   f"(writes={_assigned}, reads={_read})")
 
-    # (2) F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
+    # (2) F-M340 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
     # wird auf run"): Die Zeile von Auto-Sync steht GENAU fuer die Dauer einer Messung auf „run" und geht
     # danach zurueck. Sie wird nicht mehr am Rand des Download-Laufs geoeffnet — vorher war sie blau,
     # solange der Download lief, auch wenn gar nichts auszurichten war.
@@ -1483,22 +1483,22 @@ def main():
         pipe_src_869 = read_source("Pipeline", "DownloadPipeline.cs")
         _sync_at = pipe_src_869.find("private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(")
         _sync_body = pipe_src_869[_sync_at:_sync_at + 2600] if _sync_at >= 0 else ''
-        check("F-M869: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
+        check("F-M340: die Zeile wird im Aufruf selbst geoeffnet, nicht am Rand des Laufs",
               "WorkerRunRegistry.AutoSyncWorkerKey" in _sync_body
               and "autoSyncZeile?.Start(" in _sync_body,
               "der Aufruf der Messung ist der einzige Ort, an dem Auto-Sync wirklich arbeitet")
-        check("F-M869: die Oeffnung steht VOR dem Aufruf der Messung",
+        check("F-M340: die Oeffnung steht VOR dem Aufruf der Messung",
               _sync_body.find("autoSyncZeile?.Start(") >= 0
               and _sync_body.find("autoSyncZeile?.Start(") < _sync_body.find("Qa.AutoSyncWorker.RunAsync("),
               "eine Oeffnung nach dem Aufruf waere wieder unsichtbar")
-        check("F-M869: die Zeile geht nach der Messung wieder zurueck",
+        check("F-M340: die Zeile geht nach der Messung wieder zurueck",
               _sync_body.count("autoSyncZeile?.Finish(") >= 2
               and _sync_body.find("Outcome.Failed", _sync_body.find("catch")) >= 0,
               "auch ein Abbruch darf die Zeile nicht blau stehen lassen")
-        check("F-M869: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
+        check("F-M340: der Lauf oeffnet die Zeile nicht mehr an seinem Rand",
               "MarkAutoSyncRunning" not in disp_src,
               "am Laufrand geoeffnet war sie fuer die ganze Dauer des Downloads blau")
-        check("F-M869: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
+        check("F-M340: das Urteil ueber die ganze Runde faellt weiter im Abschluss",
               "private void RecordAutoSyncRow(" in disp_src
               and "Outcome.Skipped" in disp_src[disp_src.find("private void RecordAutoSyncRow("):],
               "die Einzelzeile je Aufruf ist keine Bilanz — die schreibt der Abschluss")

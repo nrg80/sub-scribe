@@ -30,9 +30,11 @@ OpenSubtitles.com at a factor of exactly 25/23.976).
 ## Checks after the fetch
 
 An archive is unpacked, then the text is judged: at least 100 bytes, the SRT has to parse and to run
-forward, at least 30 cues, and the detected language has to be the wanted one. A wrong language is
-refused here and never corrected, because the file would otherwise lie on disk under the wrong name.
-The last cue must also fit the runtime.
+forward, at least 30 cues while `Minimum cue count (≥30)` stands on, and the detected language has to be
+the wanted one. That last gate hangs on `Reject wrong language (content vs. tag)`
+(`QaDownloadVerifyLanguage`, on by default) and lets a text through when the detector has no verdict. A
+wrong language is refused here and never corrected, because the file would otherwise lie on disk under the
+wrong name. The last cue must also fit the runtime.
 
 ## The name and the place
 
@@ -45,14 +47,20 @@ database then carries one row per site with the language, the slot and the origi
 
 ## What a single download never does
 
-It overwrites nothing, it never writes a language it did not verify, it never saves a duplicate, and it
-never uploads what it downloaded.
+It overwrites nothing, it writes no language it did not verify while `Reject wrong language` stands on, it
+never saves a duplicate, and it never uploads what it downloaded.
 
 ## What the log says
 
 `SKIP {File} — nothing open`, `{File} [{Lang}] — not available`,
-`{File} [{Lang}] — download reject {Release}: {Reason}`, `{File} [{Lang}] — QA reject {Release}: {Reason}`,
-and the two frame-rate lines `FPS reject` (dropped) and `FPS convert` (fetched, converted by the site).
+`{File} [{Lang}] — download reject {Release}: {Reason}`,
+`{File} [{Lang}] — QA reject {Release}: {Reason} (no usable file left in this archive)`,
+and the two frame-rate lines `FPS reject` (dropped before the fetch) and `FPS convert` (kept, still before
+the fetch — the two rates travel with it and the site stretches the subtitle).
+
+The run closes with `download: finished — lock released.`, which names the singles saved and, in
+parentheses, the archives counted. A run that wrote only episodes out of packs reports `0 saved` there
+and its archive count, and that count still earns the library refresh (F-M910).
 
 ## Where the rules live
 

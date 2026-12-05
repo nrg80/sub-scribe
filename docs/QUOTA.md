@@ -1,22 +1,25 @@
 # The daily allowance
 
-Two of the five sources count what a day may spend, and every run has to live inside that count —
-subdl.com with its tariff tiers and opensubtitles.com with twenty downloads a day on a signed-in account.
-subsource.net is not one of them: its API has no account route, so there is no allowance to read and none
-to report ([SUBSOURCE.md](SUBSOURCE.md)). This paper says which source keeps such an allowance and how the
-plugin learns what it spent. It then follows each direction through a spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the questions the plugin cannot answer at all.
+Three of the five sources count what a day may spend, and every run has to live inside that count.
+subdl.com counts by its tariff tiers, opensubtitles.com twenty downloads a day on a signed-in account,
+and subsource.net the hour and day window it reports about itself (F-M830). This paper says which source
+keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a
+spent allowance, the switch that governs the day-long stop, the fire that retries after it, and the
+questions the plugin cannot answer at all.
 
 ## Who keeps an allowance
 
-Two sources keep one, and the registry asks the quota task of whichever source promises it, not of a
+Three sources keep one, and the registry asks the quota task of whichever source promises it, not of a
 name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a
 day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance —
 twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a
-VIP plan, reset at midnight UTC. And the number it reports is the one the run trusts: *measured*, a
-test run spent sixteen downloads and the card read `4 of 20 downloads left`. tvsubtitles.net and
+VIP plan, reset at midnight UTC. subsource.net answers with its own two windows (1.800 an hour and
+7.200 a day on a free key) and reports them in the headers of every answer (F-M830). And the number a
+source reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read
+`4 of 20 downloads left`. tvsubtitles.net and
 moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
-quota. A run that asks across all four therefore receives two sets of numbers and two refusals, and
-the refusals are not an er
+quota. A run that asks across all five therefore receives three sets of numbers and two refusals, and
+the refusals are not an error: they are the answer of a source that keeps no allowance.
 
 ## Two numbers, one account
 
@@ -28,7 +31,13 @@ It does not count; it asks. The plugin keeps no budget of its own, and the per-r
 
 ## When it asks
 
-Only after a refusal. The allowance is read when a run has already met a 429, on the search, on the file fetch or on the send, and never before a run and never between two items. A read that fails, or that carries no limit for the direction being asked about, is not a yes: the allowance counts as unknown and takes the same road as spent.
+Before a source's first search, and after a refusal. Each source is asked once per run before the ladder
+reaches it, and a source whose download pot is spent or paused is not searched at all: it leaves the run
+and the summary counts it in `QuotaStopped` (F-M847). The fifth source needs no rule of its own here —
+its answer already reports `Spent` or `Paused` from its day and hour window (F-M830, F-M835).
+After a refusal the allowance is read for the source that answered, on the search, on the file fetch or on the send.
+A read that fails, or that carries no limit for the direction being asked about, is not a yes: the allowance
+counts as unknown and takes the same road as spent.
 
 ## The shapes of a refusal
 
@@ -62,11 +71,11 @@ Since F-M902 a direction holds **two** fires, kept apart: the **day** pot, fed b
 
 ## What the switch changes
 
-Each direction has its own switch, and both stand on until somebody turns them off. A switch governs one thing: whether a spent allowance earns a fire. Off, the stop is clean and nothing is armed — `Daily limit reached - continue-after-limit is OFF: clean stop, no recovery fire` — and the numbers are not read at all. On, the numbers are read, and the stop either earns a fire or, with room left, a respacing. What the switch no longer does is make the run wait: no path of either direction waits out the reset and retries the item, and the branches that would use such a wait are never reached. It also does not decide a short trip on the search path, where a rate limit with room left is respaced whichever way the switch stands. On the file fetch and on the send the switch is asked first, so off stops there before the kind of refusal is known.
+Each direction has its own switch, and both stand on until somebody turns them off. A switch governs one thing: whether a spent allowance earns a fire. Off, the stop is clean and nothing is armed — `Daily limit reached - continue-after-limit is OFF: clean stop, no recovery fire` — and no allowance is read for the refusal. On, the numbers are read, and the stop either earns a fire or, with room left, a respacing. What the switch no longer does is make the run wait: no path of either direction waits out the reset and retries the item, and the branches that would use such a wait are never reached. It also does not decide a short trip on the search path, where a rate limit with room left is respaced whichever way the switch stands. On the file fetch and on the send the switch is asked first, so off stops there before the kind of refusal is known.
 
 ## What it does not know
 
-It does not know the remaining amount before it spends, because it asks only after a refusal, and it cannot tell a spent allowance from one it failed to read. It does not know the plan's numbers at all: neither limit is a constant in the plugin, both arrive in the answer, and a limit that does not arrive is unknown rather than free. It does not know the hourly upload ceiling until the site says so. It does not know what a run will cost either, since one unit is paid per archive and not per subtitle, and an archive already on disk pays nothing. And the numbers are the account's, not the run's: anything else using the same account spends out of the same allowance, and the plugin cannot see who took what.
+It does not know the remaining amount before it spends, except on the download side, where each source is read once before its first search. The upload asks only after a refusal, and neither side can tell a spent allowance from one it failed to read. It does not know the plan's numbers at all: neither limit is a constant in the plugin, both arrive in the answer, and a limit that does not arrive is unknown rather than free. It does not know the hourly upload ceiling until the site says so. It does not know what a run will cost either, since one unit is paid per archive and not per subtitle, and an archive already on disk pays nothing. And the numbers are the account's, not the run's: anything else using the same account spends out of the same allowance, and the plugin cannot see who took what.
 
 [SPECIFICATION.md](SPECIFICATION.md), F-M20, F-M49, F-M58, F-M62, F-M65, F-M70, F-M72, F-M116, F-M152, F-M182, F-M206, F-M238, F-M351, F-M369, F-M370, F-M386, F-M625, F-M713, F-M714, F-M733. Guarded by `sources` (F-M733) and `stopfire` (F-M351).
 
@@ -77,10 +86,11 @@ reports about itself: subdl.com answers `plan.name` on `GET /api/v2/me` (`Free`,
 opensubtitles.com answers `level` on `GET /infos/user` (`Sub leecher`, `VIP` with its own 1,000-a-day
 allowance). A source that names no tariff gets no tariff line — nothing is filled in on its behalf.
 
-Which bars appear is decided by the source, not by the page: the endpoint builds the registry and asks
-every source for its allowance in both directions, so subdl.com contributes two bars (requests and
-downloads) and opensubtitles.com one (downloads only — its search is not counted). A source with no
-allowance is left out instead of being drawn as a zero.
+Which bars appear is decided by the source, not by the page. The endpoint builds the registry and asks
+every source for its allowance in both directions. subdl.com therefore contributes two bars (requests and
+downloads), opensubtitles.com one (downloads only, its search is not counted), and subsource.net two,
+because its window answers both directions. A source with no allowance is left out instead of being
+drawn as a zero.
 
 What the fourth source counts, *measured* on 30.11.2026 (`GET /infos/user`, signed in): `downloads_count`,
 `remaining_downloads`, `allowed_downloads` (`0 / 20 / 20`), plus `allowed_translations`, `level` and `vip`.

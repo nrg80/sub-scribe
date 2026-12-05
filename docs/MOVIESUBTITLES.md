@@ -216,9 +216,9 @@ so one language per upload. The number in the last column is the site's own self
 | `pl` | polish | `pl.gif` | 3.320 |
 | `tr` | turkish | `tr.gif` | 7.082 |
 
-**These 13 codes stand in the tvsubtitles list in identical spelling**, which has 23, so the mapping covers
-them completely, deviations included: `gr` instead of `el`, `ua` instead of `uk`, `br` for Brazilian
-Portuguese (F-M502).
+**These 13 codes stand in the tvsubtitles list in identical spelling**, which has **24** (F-M502). The
+mapping therefore covers them completely, deviations included: `gr` instead of `el`, `ua` instead of `uk`,
+`br` for Brazilian Portuguese.
 
 **A deliberately closed list** (F-M506, F-M735). What is missing here and exists there — `nl pt sv da fi ko cn
 jp bg cz ro` — is **not** offered, so a language outside these 13 has no language on this site. It is a

@@ -316,7 +316,10 @@ internal static class Program
         // those paths — and it never starts the full database scan.
         Check(pipeSource.Contains("TriggerLibraryRefreshForSavedSubtitles(summary);", StringComparison.Ordinal),
             "F-M473: the run end triggers the library update");
-        Check(pipeSource.Contains("if (summary.IsDryRun || summary.Downloaded <= 0 || _savedSubtitlePaths.Count == 0)", StringComparison.Ordinal),
+        // F-M910: ein Behälter zählt in `SeasonPacksDownloaded`, nicht in `Downloaded` — die Bedingung
+        // nennt beide Töpfe, sonst bekäme ein Lauf aus lauter Staffelpacks keinen Refresh.
+        Check(pipeSource.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal)
+              && !pipeSource.Contains("summary.IsDryRun || summary.Downloaded <= 0 ||", StringComparison.Ordinal),
             "F-M473: only a run that really saved asks for the scan — a dry run writes nothing");
         Check(pipeSource.Contains("_providerManager.QueueRefresh(libraryId, options, RefreshPriority.High);", StringComparison.Ordinal),
             "F-M473: the library is queued for exactly the dashboard's refresh — and the run does not wait");

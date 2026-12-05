@@ -483,7 +483,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the target languages, e.g. "EN, FR, ES" (F-M42). Empty = download disabled. (user decision 08.09.2026, Arabic added 30.09.2026): default AR, EN, ES, FR, HI, ZH (alphabetical) — DE/RU/PT were removed deliberately (DE is uploaded by hand, RU/PT have thin coverage).</summary>
     public string DownloadLanguages { get; set; } = "AR, EN, ES, FR, HI, ZH";
 
-    /// <summary>Gets or sets a value indicating whether missing subs are downloaded even if embedded streams exist (F-M41). Default false: only items without the language.</summary>
+    /// <summary>Gets or sets a value indicating whether missing subs are downloaded even if embedded streams exist (F-M41). Default true: a subtitle is fetched even when an embedded stream exists.</summary>
     public bool DownloadOnlyMissing { get; set; } = true;
 
     /// <summary>
@@ -513,12 +513,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the score weight per overlapping release token (F-M44 expert mode). Default 10.</summary>
     public int DownloadScoreWeightToken { get; set; } = 10;
 
-    /// <summary>Gets or sets the score weight per download count, capped tie-breaker (F-M44 expert mode). Default 1. criterion dropped (v2 has no per-sub download count); property kept for config compatibility, no longer used.</summary>
+    /// <summary>Gets or sets the score weight per download count, capped tie-breaker (F-M44 expert mode). Default 1. It still steers the ranking: the v2 answer carries a download count per subtitle, and the pipeline adds it as a tie-breaker.</summary>
     public int DownloadScoreWeightDownload { get; set; } = 1;
 
-    /// <summary>Gets or sets the v2 match_score threshold in percent (, user decision 15.09.2026). Main path downloads only candidates with API match_score >= this value. Default 80 (0.80).</summary>
-
-    /// <summary>Gets or sets the download refetch/rhythm interval — per-item refetch gap AND the download rhythm (F-M47/F-M57). DEFAULT: Weekly (user decision 09.09.2026). OBSOLETE since F-M111 — kept for XML compat, replaced by RefetchInterval.</summary>
     public UpdateInterval DownloadRefetchInterval { get; set; } = UpdateInterval.Weekly;
 
     /// <summary>
@@ -691,8 +688,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// how long the arrival watcher waits after the first event before running
     /// the cycle (download first, then upload), so that files arriving together
     /// (season import, NAS sync) are processed in ONE cycle.
-    /// (user decision 02.11.2026): default back to 5 — the shorter windows split a
-    /// slow NAS import into several cycles, and the operator prefers one pass.
+    /// (user decision 02.11.2026): default back to 5 — superseded by the order of 05.12.2026,
+    /// which lowered it to 3: an import of one season finishes well inside three minutes.
     /// </summary>
     // Operator order 05.12.2026: default lowered from 5 to 3 minutes — an import of one season is done
     // in well under three minutes, and waiting longer only delays the first pass.
@@ -737,7 +734,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Gets or sets the size ceiling of the archive cache in megabytes (F-M370). When the cache
     /// grows past it the oldest archives are dropped first. 0 turns the disk cache off as well —
-    /// either switch at 0 disables it (user decision 01.11.2026: 512 MB default).
+    /// either switch at 0 disables it (user decision 01.11.2026: 512 MB; lowered to 256 MB by F-M428).
     /// </summary>
     // F-M428: ceiling lowered from 512 MB to 256 MB. Measured on 02.11.2026: the whole library's packs
     // fit well below it, so the smaller ceiling costs no extra fetches.
@@ -755,7 +752,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// SubDL limit hit and then continues (F-M49). Downloads can hit TWO quotas:
     /// the account-wide API request quota (2,000/day free tier) AND the download
     /// quota (~50/day via direct dl.subdl.com links) — a 429 from either stops
-    /// the run when this is off. Default off: the run stops; remaining items keep
+    /// the run when this is off. Default on: the run waits once and retries. Off: it stops; remaining items keep
     /// their refetch clock and the next scheduled run picks them up. On: the run
     /// waits (once per run, at most 24 h) until the server-reported reset time and
     /// retries the current candidate; a second 429 in the same run stops.
@@ -772,7 +769,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets a value indicating whether the UPLOAD pipeline waits out the
     /// account-wide SubDL API request quota (2,000/day free tier, HTTP 429) once per
     /// run and continues after the server-reported reset. Uploads draw only from the
-    /// API quota (no download quota involved). Default off: the run stops; the next
+    /// API quota (no download quota involved). Default on: the run waits once and retries. Off: it stops; the next
     /// run picks up the remaining items.
     /// History: DownloadContinueAfterLimit → ContinueAfterDailyLimit (general, 08.09.2026
     /// evening) → split into UploadContinueAfterLimit + DownloadContinueAfterLimit
@@ -807,9 +804,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int UploadPostprocessDelayMinutes { get; set; } = 30; // 0 = inaktiv, Bereich 0..1440
 
-    /// <summary>
-    /// F-M176: max mySubtitles pages fetched per postprocessing run. Default 5.
-    /// </summary>
     /// <summary>
     /// F-M437 (operator decision 04.11.2026): the CEILING of the page walk, not its length. The walk
     /// stops at <see cref="PostprocessWatermarkUtc"/>; this value only bounds a catch-up run after a
@@ -848,7 +842,8 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Gets or sets a value indicating whether language verification runs before upload (F-M15):
-    /// detected content language vs. stream tag; mismatch → skip. Default on.
+    /// detected content language vs. stream tag. A mismatch does not skip the subtitle — the
+    /// detected language wins and the subtitle goes up under it (F-M375). Default on.
     /// </summary>
     public bool QaVerifyLanguage { get; set; } = true;
 

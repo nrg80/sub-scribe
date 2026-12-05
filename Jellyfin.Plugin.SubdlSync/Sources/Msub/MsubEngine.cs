@@ -259,7 +259,10 @@ public sealed class MsubEngine : ISourceEngine
             {
                 kandidaten.Add(new SourceCandidate(
                     h.Id,
-                    SourceNeutral.CandidateLanguage(h.Language),
+                    // F-M908: die Bruecke der Seite gehoert an diesen Aufruf — ohne sie wurde aus dem
+                    // Kuerzel "br" (Brasilianisch) ueber die amtliche Tafel "BRE", also Bretonisch.
+                    // Dieselbe Grenze wie tvst/os/subsource benutzen.
+                    SourceNeutral.CandidateLanguage(h.Language, MsubLanguages.FromSite),
                     false,
                     h.Release,
                     false)

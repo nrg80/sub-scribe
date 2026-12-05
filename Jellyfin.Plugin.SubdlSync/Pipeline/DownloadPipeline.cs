@@ -1215,8 +1215,9 @@ public sealed class DownloadPipeline : IDisposable
             wsMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({Packs} as season pack) | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
+            summary.SeasonPacksDownloaded,
             summary.FittedToAudio,
             (summary.FitMsTotal / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             summary.DownloadedWithoutSignificance,
@@ -6729,7 +6730,11 @@ public sealed class DownloadPipeline : IDisposable
             return; // F-M473: the operator turned the hand-over off in the download tab
         }
 
-        if (summary.IsDryRun || summary.Downloaded <= 0 || _savedSubtitlePaths.Count == 0)
+        // F-M910: ein Behälter zaehlt in seinen eigenen Topf (SeasonPacksDownloaded), nicht in
+        // Downloaded. Mit `summary.Downloaded <= 0` bekam ein Lauf, der ausschliesslich Folgen aus
+        // Staffelpacks geschrieben hat, keinen Refresh — die Dateien lagen auf der Platte und die
+        // Bibliothek erfuhr nichts davon.
+        if (summary.IsDryRun || summary.Downloaded + summary.SeasonPacksDownloaded <= 0 || _savedSubtitlePaths.Count == 0)
         {
             return;
         }

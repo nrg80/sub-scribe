@@ -13,10 +13,11 @@ together decide whether an archive becomes a candidate at all (F-M831).
 
 ## The order of a run
 
-The run collects candidates, asks the sites, and ranks what comes back: an archive that carries the
-wanted episode and already lies in the cache comes first, then a cached single, then an archive not yet
-cached, then a plain single. The chosen archive is fetched, one member is unpacked, the subtitle is
-written beside the video and the result is booked.
+The run collects candidates, asks the sites, and ranks what comes back. The source's place in the question
+order comes first, so a hit of the first source is not displaced by a better hit of the second. Inside one
+source the order is: an archive that carries the wanted episode and already lies in the cache, then a
+cached single, then an archive not yet cached, then a plain single. The chosen archive is fetched, one
+member is unpacked, the subtitle is written beside the video and the result is booked.
 
 ## Checks before the fetch
 
@@ -25,9 +26,9 @@ be present already, and a site that has spent its daily quota is not asked.
 
 ## Checks after the fetch
 
-The member is unpacked, named like any other subtitle, and judged: 100 bytes, parseable SRT, 30 cues,
-the language as verification and not as correction, and a last cue that fits the runtime. A failed gate
-saves nothing, and a later member of the same archive can still pass.
+The member is unpacked, named like any other subtitle, and judged: 100 bytes, parseable SRT, 30 cues while
+`Minimum cue count` stands on, the language as verification and not as correction, and a last cue that
+fits the runtime. A failed gate saves nothing, and a later member of the same archive can still pass.
 
 ## What is counted
 
@@ -40,13 +41,18 @@ One archive counts once, under *Season packs downloaded*; the further episodes t
 count nothing. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
 describes.
 
+The closing line names both pots as `N saved (M as season pack)`. A run that wrote only episodes out of
+packs reports `0 saved` there and names its archives, and the library refresh counts both numbers
+together (F-M910).
+
 ## Two things worth knowing
 
 The preference works differently on the two sides. tvsubtitles asks for the season archive itself, so the
 archive is fetched before the episode page in the automatic run too. On the SubDL side the preference only
 sorts packs to the front when the run asks for an archive, and the automatic run never does; there the
-order comes from the ranking above. And the run marks an archive as counted before it knows whether the
-save succeeded, so a first save that is refused spends the one count of that archive.
+order comes from the ranking above. And the counter rises only after a save succeeded: a refused save adds
+nothing to it. The archive is remembered on the first attempt either way, so it counts at most once per
+run (F-M759).
 
 ## What a pack download never does
 

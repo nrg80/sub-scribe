@@ -1,6 +1,6 @@
 # One language code inside the client
 
-Inside the plugin exactly one language code is spoken: ISO 639-2, three letters, upper case — `ENG`, `GER`, `ARA`. Every spelling that differs is translated at the edge where it appears, and nowhere else. F-M557 has said since November that the store carries ISO and never the code of a source; what was missing was the reach, because three places produced language pairs and two used the source spelling. The rule applies to the upload pipeline, the download pipeline, the store and every source adapter; the concept runs in 12.3.8.87.
+Inside the plugin exactly one language code is spoken: ISO 639-2/T, three letters, upper case — `ENG`, `DEU`, `ARA`. Every spelling that differs is translated at the edge where it appears, and nowhere else. F-M789 and F-M790 made that form binding in November: the store carries ISO and never the code of a source. F-M557 is a separate rule — the closedness stamp per source. The rule applies to the upload pipeline, the download pipeline, the store and every source adapter; the concept runs in 12.3.8.87.
 
 ## Who speaks which form
 
@@ -8,7 +8,7 @@ Inside the plugin exactly one language code is spoken: ISO 639-2, three letters,
 | --- | --- | --- |
 | library client | ISO 639-2/T, lower case | `deu`, `ces`, `nld`, `fra`, `ron`, `ell`, `msa`, `zho`, `ara` |
 | plugin store | ISO, upper case | `ENG` |
-| a source | its own code | SubDL `en`, `de`, `pt`; tvsubtitles and moviesubtitles take names |
+| a source | its own code | SubDL `en`, `de`, `pt`; tvsubtitles and moviesubtitles send the site's abbreviation, `gr`, `ua`, `br` |
 | the log | ISO with variant | `ENG HI`, `ENG non-HI` |
 | the sidecar name | ISO 639-2/T, lower case | `Movie.deu.01.srt` |
 | the Matroska tag | the old spelling | `ger`, `fre`, `chi` |
@@ -42,18 +42,18 @@ direction of the translation, not of the data.
 
 | Seam | Where | What it does |
 | --- | --- | --- |
-| `Canonical(code)` | `Language/LanguageMapper.cs` | any spelling → ISO 639-2/T; the only way into the house |
+| `Canonical(code)` | `Language/LanguageMapper.cs` | any spelling → ISO 639-2/T; an unknown code passes through upper-cased; the only way into the house |
 | `CanonicalList(list)` | same | a stored list → the same list in T, order kept, duplicates dropped |
 | `MapToSubdl(iso)` | same | T → the two-letter code a SubDL request carries |
 | `MapToSubdlName(name)` | same | T → the language name a SubDL form field expects |
 | `KnowsTwoLetter`, `KnowsThreeLetter`, `IsNoLanguage` | same | questions about the table; they translate nothing |
 | `ToSite` / `FromSite` | `Sources/Subdl/SubdlLanguages.cs` | T ↔ SubDL's own code |
-| `ToSite` / `FromSite` plus the `Site` table | `Sources/Tvst/TvstLanguages.cs` | T ↔ tvsubtitles' own code |
-| `ToSite` / `FromSite` plus the `Site` table | `Sources/Msub/MsubLanguages.cs` | T ↔ moviesubtitles' own code |
+| `ToSite` / `FromSite` plus the `Site` table | `Sources/Tvst/TvstLanguages.cs` | T → the site's abbreviation; back in any form the table holds (`GER`, `FRE`, `CHI`, `pob`) |
+| `ToSite` / `FromSite` plus the `Site` table | `Sources/Msub/MsubLanguages.cs` | T → the site's abbreviation; back as ISO 639-2 |
 | `Voice(key)` | `Sources/SourceLanguages.cs` | picks the bridge of a named source, so a caller never names one |
-| `IsoLanguage(code)` | `Sources/SourceContract.cs` | a value at the boundary → T, or empty; never null |
+| `IsoLanguage(code)` | `Sources/SourceContract.cs` | a value at the boundary → ISO 639-2/T; an unknown code comes back upper-cased; empty in, empty out; never null |
 | `MapLanguages(codes, map)` | `Sources/SourceContract.cs` | our codes → the codes of one source, deduplicated |
-| `CandidateLanguage(siteCode, map)` | `Sources/SourceContract.cs` | a source's code → T for the store |
+| `CandidateLanguage(siteCode, map)` | `Sources/SourceContract.cs` | a source's code → T for the store; what the bridge returns is canonicalised (F-M908) |
 | `DetectLanguage(content)` | `Qa/QaGates.cs` | the library's 639-1 → T (F-M802) |
 | `CorrectedLanguage`, `IsFamilyMatch`, `LangFamilyMap` | `Qa/QaGates.cs` | a comparison; both sides are translated first |
 | `Canonical(tag)` | `Qa/AudioTrackChoice.cs` | a Matroska audio tag → T |
@@ -71,6 +71,11 @@ differently than the standard does. `Voice(key)` is the façade over them: a cal
 a source by its short name and never has to know which class stands behind it. `MapLanguages` and
 `CandidateLanguage` are the two directions of the same crossing, one outward for a request, one inward for
 a candidate.
+
+A bridge may answer in any form the site uses: tvsubtitles returns the bibliographic `GER`, `FRE` and `CHI`,
+and sites write `pob` for Brazilian Portuguese. Since F-M908 the boundary canonicalises that answer before
+it reaches the store. `CandidateLanguage` sends the bridge's result through `Canonical`, so `pob` becomes
+`POR` and `GER` becomes `DEU`; the store keeps ISO 639-2/T and never a second spelling.
 
 The detector is the fifth boundary and the newest one. It speaks ISO 639-1 and cannot be asked for
 anything else, so its answer is translated where it arrives (`DetectLanguage`) and the comparison that

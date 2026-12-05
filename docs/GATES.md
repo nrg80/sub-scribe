@@ -13,14 +13,14 @@ stored rows, which costs nothing, and after it every answer is about what the te
 | before | open source | no refusal stands for this signature | the old row stands |
 | before | verdict signature | no "no pack" verdict for this signature | the old row stands |
 | before | text track of the language | store or files carry it in every aired episode | pack verdict |
-| before | one quality, one frame rate | exactly one of each across the aired episodes | one line per pair |
+| before | one quality, one frame rate | one of each across the aired episodes; an episode that names neither leaves this check out (fail-open) | one line per pair |
 | before | episode membership | one track of the language is not refused | pack verdict |
 | after | size floor | 2048 characters | track row, `rejected` |
 | after | cue count | 30 cues | track row, `rejected` |
 | after | SRT structure | every cue above 100 ms and below 600000 ms, starts never going backwards | track row, `rejected` |
 | after | sync | last cue ends at most 300000 ms after the runtime, span at least a tenth of it | track row, `rejected` |
 | after | language | the detected language is the tag | new language, or a refusal in a pack |
-| after | origin | the origin is unknown | track row, `rejected` |
+| after | origin | the origin is unknown | no row, one `SKIP` line |
 | after | duplicate | the content hash is unknown | track row, `rejected` |
 
 ## Seven questions before the extraction
