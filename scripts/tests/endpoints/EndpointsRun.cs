@@ -2205,6 +2205,22 @@ internal static class Program
             && cache912.Contains("delete from audio_fit where written_utc < $grenze", StringComparison.Ordinal)
             && !cache912.Contains("Path.Combine(data, \"sub-scribe.sqlite\")", StringComparison.Ordinal));
 
+        // --- F-M913: erst der eingebettete Untertitel als Referenz, dann der Ton ----------------
+        var ref913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/EmbeddedSubtitleReference.cs"));
+        var sync913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/SubtitleSync.cs"));
+        Check("F-M913: die erste eingebettete Untertitelspur wird als Referenz gelesen",
+            ref913.Contains("psi.ArgumentList.Add(\"0:s:0\")", StringComparison.Ordinal)
+            && ref913.Contains("public static async Task<string?> ReadFirstSubtitleAsync(", StringComparison.Ordinal));
+        Check("F-M913: Geraeuschzeilen zaehlen nicht als Sprechzeit",
+            ref913.Contains("if (weights[i] <= 0.0)", StringComparison.Ordinal)
+            && ref913.Contains("non-speech cue(s) ignored", StringComparison.Ordinal));
+        Check("F-M913: die Referenz laeuft durch DASSELBE Segmentmodell wie der Ton",
+            ref913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal)
+            || sync913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal));
+        Check("F-M913: erst wenn die Referenz nichts beweist, wird das Audio befragt",
+            sync913.Contains("asking the audio (F-M913)", StringComparison.Ordinal)
+            && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)

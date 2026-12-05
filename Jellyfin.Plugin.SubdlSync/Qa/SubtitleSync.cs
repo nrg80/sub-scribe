@@ -276,6 +276,53 @@ public static class SubtitleSync
         // per-cue shift it produces is applied directly. There is no separate "does it
         // drift?" question any more — a constant offset is the same fit with one segment,
         // so the two cases cannot disagree.
+        (double[] fst, double[] fen, double[] fwt) = DriftGate.ParseCuesWeighted(srtText);
+        if (fst.Length < 40)
+        {
+            return new Result(false, 0, srtText, null, $"not measured: only {fst.Length} cues");
+        }
+
+        // F-M913 (Betreiber-Anweisung 05.12.2026: „Dachte wir machen erst den first subtitle external
+        // subtitle fit ohne non speech cues mit signifikanz Bewertung wieder als Segmentmodell. Erst
+        // wenn das nix ist wird es ein audiofit"): die ERSTE Frage gilt dem eingebetteten Untertitel
+        // derselben Datei. Er ist derselbe Zeuge wie der Kandidat — Zeitmarken für Sprechzeilen — und
+        // braucht keinen Ton. Erst wenn diese Referenz nichts beweist, wird das Audio befragt.
+        string dateiName = System.IO.Path.GetFileName(mediaPath);
+        string? referenz = await EmbeddedSubtitleReference
+            .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct)
+            .ConfigureAwait(false);
+        if (referenz is not null)
+        {
+            double[] refLevels = EmbeddedSubtitleReference.BuildLevels(referenz, logger, dateiName);
+            if (refLevels.Length > 0)
+            {
+                try
+                {
+                    OffsetFit.FitResult refFit = OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt);
+                    if (refFit.Ran && !refFit.Reverted)
+                    {
+                        Pipeline.LogUtil.Detail(
+                            Configuration.LogLevelMode.Debug,
+                            logger,
+                            "[Sub Scribe-D] {File} — fit against the first embedded subtitle (F-M913)",
+                            dateiName);
+                        return Anwenden(refFit, srtText);
+                    }
+
+                    Pipeline.LogUtil.Detail(
+                        Configuration.LogLevelMode.Debug,
+                        logger,
+                        "[Sub Scribe-D] {File} — the embedded subtitle proves nothing ({Reason}); asking the audio (F-M913)",
+                        dateiName,
+                        refFit.SkipReason ?? "no proven gain");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(ex, "[Sub Scribe] auto-sync: reference fit threw for {File}", dateiName);
+                }
+            }
+        }
+
         OffsetFit.FitResult fit;
         double[] levels;
         try
@@ -298,12 +345,6 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, "not measured: no audio samples");
         }
 
-        (double[] fst, double[] fen, double[] fwt) = DriftGate.ParseCuesWeighted(srtText);
-        if (fst.Length < 40)
-        {
-            return new Result(false, 0, srtText, null, $"not measured: only {fst.Length} cues");
-        }
-
         try
         {
             fit = OffsetFit.Fit(fst, fen, levels, cueWeights: fwt);
@@ -314,63 +355,77 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, "fit error");
         }
 
+        return Anwenden(fit, srtText);
+    }
+
+
+    /// <summary>
+    /// F-M913: die Anwendung eines gelungenen Fits — Abweisungen, Grenze, Verschiebung je Zeile und
+    /// die Auskunft. Von beiden Referenzen benutzt (eingebetteter Untertitel und Ton), damit sie
+    /// nicht auseinanderlaufen können.
+    /// </summary>
+    /// <param name="fit">Der gelungene Fit.</param>
+    /// <param name="srtText">Der Untertiteltext des Kandidaten.</param>
+    /// <returns>Das Ergebnis für den Aufrufer.</returns>
+    private static Result Anwenden(OffsetFit.FitResult fit, string srtText)
+    {
         if (!fit.Ran)
-        {
-            return new Result(false, 0, srtText, null, "not measured: " + (fit.SkipReason ?? "not run"));
-        }
+    {
+        return new Result(false, 0, srtText, null, "not measured: " + (fit.SkipReason ?? "not run"));
+    }
 
-        if (fit.Reverted)
-        {
-            // Order 18.10.2026: the refusal names its cause and carries the numbers it decided on. The
-            // old text read "0 cue(s) moved, t = +0.00" — the state AFTER the revert — so a perfectly
-            // in-sync file and one measured 1.7 s off produced the identical line.
-            return new Result(false, 0, srtText, null, BuildRefusalReason(fit));
-        }
+    if (fit.Reverted)
+    {
+        // Order 18.10.2026: the refusal names its cause and carries the numbers it decided on. The
+        // old text read "0 cue(s) moved, t = +0.00" — the state AFTER the revert — so a perfectly
+        // in-sync file and one measured 1.7 s off produced the identical line.
+        return new Result(false, 0, srtText, null, BuildRefusalReason(fit));
+    }
 
-        double largestShift = 0;
-        foreach (double v in fit.AppliedShiftsSec)
-        {
-            largestShift = Math.Max(largestShift, Math.Abs(v));
-        }
+    double largestShift = 0;
+    foreach (double v in fit.AppliedShiftsSec)
+    {
+        largestShift = Math.Max(largestShift, Math.Abs(v));
+    }
 
-        if (largestShift > MaxShiftSec)
-        {
-            return new Result(
-                false,
-                0,
-                srtText,
-                null,
-                "shift " + largestShift.ToString("0.0", CultureInfo.InvariantCulture)
-                + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
-        }
-
-        (bool aok, string ashifted, string awhy) = ShiftByStaircasePerCue(srtText, fit.AppliedShiftsSec);
-        if (!aok)
-        {
-            return new Result(false, 0, srtText, null, "not applied: " + awhy);
-        }
-
-        // F-M341 (operator order 09.10.2026): every NUMBER in this message is formatted with
-        // InvariantCulture. The interpolated forms were not, so they followed the HOST culture
-        // and the same line came out as "t = +8,62" on one day and "t = +8.62" on another —
-        // measured in prod, log_20261008 (comma) against log_20261009 (dot), from unchanged
-        // code. The operator parses these lines and the mixed form cost him a parser error, so
-        // the decimals are an interface now, not decoration. Only the formatting changes; the
-        // procedure that produces the numbers is untouched.
-        string how = fit.Segments == 1
-            ? "constant " + fit.AppliedShiftsSec[0].ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
-            : fit.Segments.ToString(CultureInfo.InvariantCulture) + " segments ("
-              + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")";
+    if (largestShift > MaxShiftSec)
+    {
         return new Result(
-            true,
-            largestShift,
-            ashifted,
+            false,
+            0,
+            srtText,
             null,
-            "corrected " + how + ", " + fit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved, t = "
-            + fit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + ", "
-            + "score " + fit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture) + " -> "
-            + fit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture) + ", "
-            + fit.GuardedCues.ToString(CultureInfo.InvariantCulture) + " order-guarded");
+            "shift " + largestShift.ToString("0.0", CultureInfo.InvariantCulture)
+            + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
+    }
+
+    (bool aok, string ashifted, string awhy) = ShiftByStaircasePerCue(srtText, fit.AppliedShiftsSec);
+    if (!aok)
+    {
+        return new Result(false, 0, srtText, null, "not applied: " + awhy);
+    }
+
+    // F-M341 (operator order 09.10.2026): every NUMBER in this message is formatted with
+    // InvariantCulture. The interpolated forms were not, so they followed the HOST culture
+    // and the same line came out as "t = +8,62" on one day and "t = +8.62" on another —
+    // measured in prod, log_20261008 (comma) against log_20261009 (dot), from unchanged
+    // code. The operator parses these lines and the mixed form cost him a parser error, so
+    // the decimals are an interface now, not decoration. Only the formatting changes; the
+    // procedure that produces the numbers is untouched.
+    string how = fit.Segments == 1
+        ? "constant " + fit.AppliedShiftsSec[0].ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
+        : fit.Segments.ToString(CultureInfo.InvariantCulture) + " segments ("
+          + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")";
+    return new Result(
+        true,
+        largestShift,
+        ashifted,
+        null,
+        "corrected " + how + ", " + fit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved, t = "
+        + fit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + ", "
+        + "score " + fit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture) + " -> "
+        + fit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture) + ", "
+        + fit.GuardedCues.ToString(CultureInfo.InvariantCulture) + " order-guarded");
     }
 
     /// <summary>

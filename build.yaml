@@ -33,6 +33,11 @@ changelog: >
        never the right reference. Until now the same file was decoded again for every candidate:
        measured on 05.12.2026 a single fit took a median of 22 s (min 14 s, max 73 s), several times
        per episode. The cache is fail-open and never touches the state database (F-M912).
+       And the fit now asks the file's own FIRST EMBEDDED SUBTITLE before it asks the audio: subtitles
+       and subtitles are the same kind of witness (time marks for spoken lines), while a decode cost
+       a median of 22 s. Music and sound-description lines are not spoken time and do not vote; the
+       reference runs through the same segment model and the same significance test, and the audio is
+       only asked when it proves nothing (F-M913).
   v12.4.2.27: the two buttons "Run download now" and "Run upload now" report what the server actually
        answered. Until now the page only read the reason field of the reply, so an answer without one —
        an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while
