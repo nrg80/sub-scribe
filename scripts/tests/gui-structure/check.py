@@ -923,8 +923,11 @@ def main():
         check("the run START line names the fit switch at Normal",
               # LOGGING.md 1.11: `:l` druckt das Wort ohne Anführungszeichen
               "audio fit={Fit:l}" in src)
+        # F-M913: die Zeile nennt jetzt BEIDE Herkuenfte — die Zahl der Anpassungen gesamt und die
+        # Aufteilung zwischen eingebettetem Untertitel und Ton. Ein blosses "fitted to audio" waere
+        # eine falsche Auskunft, sobald die Referenz der Untertitel war.
         check("the run DONE line carries the fit counter at Normal",
-              "fitted to audio" in src)
+              "against the embedded subtitle" in src and "{FitAudio} to audio" in src)
         # The track line must be per-item (Verbose) AND gated on the switch: with the fit off
         # nothing reads the audio, so a line claiming it did would be false.
         m = re.search(r"if \(_config\.QaDownloadAutoSync\)\s*\{\s*LogUtil\.PerItem\([^)]*fit reads audio track", src, re.S)

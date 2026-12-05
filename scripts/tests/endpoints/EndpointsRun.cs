@@ -2173,7 +2173,7 @@ internal static class Program
         // --- F-M910: ein Behälter zaehlt als gespeichert und loest den Refresh aus -----------------
         var pipe909 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M910: die Schlusszeile nennt die Behälter neben den Einzeldateien",
-            pipe909.Contains("\" ({Packs} as season pack) | {Fitted} fitted to audio", StringComparison.Ordinal)
+            pipe909.Contains("\" ({Packs} as season pack) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio)", StringComparison.Ordinal)
             && pipe909.Contains("summary.SeasonPacksDownloaded,", StringComparison.Ordinal));
         Check("F-M910: der Bibliotheks-Refresh zaehlt gespeicherte Behälter mit",
             pipe909.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal));
@@ -2217,6 +2217,10 @@ internal static class Program
         Check("F-M913: die Referenz laeuft durch DASSELBE Segmentmodell wie der Ton",
             ref913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal)
             || sync913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal));
+        Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
+            sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
+            && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
+            && pipe909.Contains("{FitSub} against the embedded subtitle", StringComparison.Ordinal));
         Check("F-M913: erst wenn die Referenz nichts beweist, wird das Audio befragt",
             sync913.Contains("asking the audio (F-M913)", StringComparison.Ordinal)
             && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));

@@ -133,7 +133,8 @@ public static class SubtitleSync
         double ShiftSec,
         string Corrected,
         string? UnsyncPath,
-        string Reason);
+        string Reason,
+        bool ViaSubtitleReference = false);
 
     /// <summary>
     /// F-M318 (operator order 08.10.2026): whether a refusal says something about THE CANDIDATE or
@@ -306,7 +307,7 @@ public static class SubtitleSync
                             logger,
                             "[Sub Scribe-D] {File} — fit against the first embedded subtitle (F-M913)",
                             dateiName);
-                        return Anwenden(refFit, srtText);
+                        return Anwenden(refFit, srtText, viaSubtitleReference: true);
                     }
 
                     Pipeline.LogUtil.Detail(
@@ -367,7 +368,7 @@ public static class SubtitleSync
     /// <param name="fit">Der gelungene Fit.</param>
     /// <param name="srtText">Der Untertiteltext des Kandidaten.</param>
     /// <returns>Das Ergebnis für den Aufrufer.</returns>
-    private static Result Anwenden(OffsetFit.FitResult fit, string srtText)
+    private static Result Anwenden(OffsetFit.FitResult fit, string srtText, bool viaSubtitleReference = false)
     {
         if (!fit.Ran)
     {
@@ -425,7 +426,8 @@ public static class SubtitleSync
         + fit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + ", "
         + "score " + fit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture) + " -> "
         + fit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture) + ", "
-        + fit.GuardedCues.ToString(CultureInfo.InvariantCulture) + " order-guarded");
+        + fit.GuardedCues.ToString(CultureInfo.InvariantCulture) + " order-guarded")
+        with { ViaSubtitleReference = viaSubtitleReference };
     }
 
     /// <summary>

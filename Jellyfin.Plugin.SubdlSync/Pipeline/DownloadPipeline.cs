@@ -165,6 +165,13 @@ public class DownloadRunSummary
     public int FittedToAudio { get; set; }
 
     /// <summary>
+    /// F-M913: wie viele dieser Anpassungen gegen den eingebetteten Untertitel gemessen wurden — der
+    /// Ton war dann nicht im Spiel. Die Schlusszeile nennt beide Zahlen, damit „fitted" nicht mehr
+    /// behauptet, jede Anpassung habe den Ton gelesen.
+    /// </summary>
+    public int FittedToSubtitle { get; set; }
+
+    /// <summary>
     /// F-M321/F-M322: files the fit found NOTHING WRONG WITH ("no proven gain"). They ARE the good
     /// version of their language, so they are not successful alignments — nothing was moved — and
     /// they are reported separately. The auto-sync light turns green for them because the work was
@@ -1215,9 +1222,11 @@ public sealed class DownloadPipeline : IDisposable
             wsMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({Packs} as season pack) | {Fitted} fitted to audio ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({Packs} as season pack) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio) ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
             summary.SeasonPacksDownloaded,
+            summary.FittedToSubtitle + summary.FittedToAudio,
+            summary.FittedToSubtitle,
             summary.FittedToAudio,
             (summary.FitMsTotal / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             summary.DownloadedWithoutSignificance,
@@ -3076,7 +3085,16 @@ public sealed class DownloadPipeline : IDisposable
                                         // F-M309: the HI track is a subtitle the run fitted too, so it
                                         // counts. Without this the counter under-reported exactly the
                                         // pool where the drift lives (all 38 measured HI files drifted).
-                                        summary.FittedToAudio++;
+                                        // F-M913: die Herkunft der Messung wird getrennt gezählt.
+                                        if (hiSync.ViaSubtitleReference)
+                                        {
+                                            summary.FittedToSubtitle++;
+                                        }
+                                        else
+                                        {
+                                            summary.FittedToAudio++;
+                                        }
+
                                         LogUtil.PerItem(_config.LogMode, _logger,
                                             "[Sub Scribe-D] HI auto-sync {Reason} for {File} [{Lang}] ({Release})",
                                             hiSync.Reason, Path.GetFileName(mediaPath), lang, hi.ReleaseName);
@@ -4026,7 +4044,17 @@ public sealed class DownloadPipeline : IDisposable
                         unsyncPayload = content;
                         writeBytes = ContentHashRegistry.EncodeCanonical(syncResult.Corrected);
                         content = syncResult.Corrected;
-                        summary.FittedToAudio++; // F-M308
+                        // F-M308, F-M913: „fitted" nennt die Herkunft — der Untertitel derselben
+                        // Datei oder der Ton.
+                        if (syncResult.ViaSubtitleReference)
+                        {
+                            summary.FittedToSubtitle++;
+                        }
+                        else
+                        {
+                            summary.FittedToAudio++;
+                        }
+
                         LogUtil.PerItem(_config.LogMode, _logger,
                             "[Sub Scribe-D] {File} [{Lang}] — auto-sync {Reason}",
                             Path.GetFileName(mediaPath), lang, syncResult.Reason);

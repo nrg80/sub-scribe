@@ -104,7 +104,8 @@ public static class AutoSyncWorker
         string Reason,
         long ElapsedMs,
         bool AlreadyGood,
-        bool CandidateSpecific)
+        bool CandidateSpecific,
+        bool ViaSubtitleReference = false)
     {
         /// <summary>Gets a value indicating whether this file counts as the work DONE.</summary>
         public bool IsWorkDone => Applied || AlreadyGood;
@@ -160,7 +161,7 @@ public static class AutoSyncWorker
 
         if (result.Applied)
         {
-            return new Outcome(Statuses.Ok, true, result.Corrected, result.Reason, ms, false, false);
+            return new Outcome(Statuses.Ok, true, result.Corrected, result.Reason, ms, false, false, result.ViaSubtitleReference);
         }
 
         // A refusal is an OUTCOME, not an error, and it splits three ways. The worker states which
