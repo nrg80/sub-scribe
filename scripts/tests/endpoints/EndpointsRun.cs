@@ -2140,6 +2140,20 @@ internal static class Program
             && engine906.Contains("search allowance spent ({zahlen.SearchUsed}/{zahlen.SearchLimit})", StringComparison.Ordinal)
             && engine906.Contains("SourceNeutral.SecondsUntil(zahlen.ResetAtUtc, _context.Clock)", StringComparison.Ordinal));
 
+        // --- F-M907: die Sprache eines SubDL-Kandidaten kommt als ISO an ------------------------
+        var api907 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        var os907 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
+        Check("F-M907: SubDL gibt die Kandidaten-Sprache in ISO weiter, wie jede andere Quelle",
+            api907.Contains("SourceNeutral.CandidateLanguage(c.Language)", StringComparison.Ordinal)
+            && os907.Contains("SourceNeutral.CandidateLanguage(", StringComparison.Ordinal));
+        Check("F-M907: der kurze API-Code wird nicht mehr ungefiltert als Sprache gefuehrt",
+            !api907.Contains("(c.Language ?? string.Empty).Trim().ToUpperInvariant()", StringComparison.Ordinal));
+        Check("F-M907: die Suche fragt weiter in der Schreibweise der Quelle",
+            api907.Contains("SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl)", StringComparison.Ordinal));
+        Check("F-M907: der Lauf vergleicht Kandidaten gegen die gefragte ISO-Sprache",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"))
+                .Contains("candidates.Where(c => c.Language == lang)", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)

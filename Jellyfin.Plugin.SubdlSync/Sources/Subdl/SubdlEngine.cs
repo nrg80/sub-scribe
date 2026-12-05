@@ -420,11 +420,14 @@ public sealed class SubdlEngine : ISourceEngine
             kandidaten.Add(new SourceCandidate(
                 griff,
 
-                // F-M686: die Sprache in der Schreibweise, die der BESTAND für diese Quelle führt — das
-                // Kürzel der API, groß geschrieben. Sie hier auf ISO umzuschreiben hiesse, jede
-                // Sprachangabe im Bestand umzuschreiben: die Suche des Laufs fragt „EN", und genau
-                // dieser Wert steht heute an jeder Zeile.
-                (c.Language ?? string.Empty).Trim().ToUpperInvariant(),
+                // F-M907 (Messung 05.12.2026 auf jf-test): die Grenze gibt die Sprache in ISO 639-2
+                // weiter — wie jede andere Quelle (Subsource, OS, TVST, MST rufen alle
+                // SourceNeutral.CandidateLanguage). Hier stand der kurze Code der API („DE", „EN"),
+                // und der Lauf vergleicht Kandidaten mit der gefragten ISO-Sprache („DEU", „ENG"):
+                // 17 Treffer wurden zu 0 Kandidaten, jede Sprache galt als „not available", und die
+                // Suche wurde für 7 Tage zurückgestellt. Sichtbar wurde es erst, als SubDL als
+                // einzige Quelle lief; vorher verdeckte „0 hit(s)" den Fehler.
+                SourceNeutral.CandidateLanguage(c.Language),
                 c.HearingImpaired,
                 c.ReleaseName,
                 c.FullSeason || c.UnpackFiles.Count > 0)

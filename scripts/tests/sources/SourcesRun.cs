@@ -3493,7 +3493,10 @@ internal static class Program
         var altSubdlZeilen = (altSubdl ?? new List<SubtitleCandidate>())
             .Select(c => KandidatText(
                 string.IsNullOrEmpty(c.NId) ? "u:" + c.Url : "n:" + c.NId,
-                c.Language, c.HearingImpaired, c.ReleaseName, c.FullSeason || c.UnpackFiles.Count > 0,
+                // F-M907: die Engine gibt die Sprache in ISO heraus (F-M686 galt fuer Griff und Felder,
+                // nicht fuer die Schreibweise der Sprache) — der rohe API-Kandidat wird hier gleich behandelt.
+                Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.CandidateLanguage(c.Language),
+                c.HearingImpaired, c.ReleaseName, c.FullSeason || c.UnpackFiles.Count > 0,
                 c.Season, c.Episode, c.SubdlId, c.NId, c.Url, c.Fps, c.DownloadCount))
             .ToList();
         var neuSubdlZeilen = neuSubdl.Candidates

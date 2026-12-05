@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.24"
+version: "12.4.2.25"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,13 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.25: subtitles from SubDL.com can be downloaded again. The source names its languages with the
+       short code (DE, EN), and the run compares candidates with the three-letter code it works in
+       (DEU, ENG) — so every candidate was dropped before it was tried: 17 hits became 0 candidates,
+       the language counted as "not available", and the search rested for seven days. Measured on
+       05.12.2026 with SubDL as the only switched-on source; missing coverage looks exactly the same
+       from the outside, which is why it stayed hidden. The candidate now carries the language through
+       the same bridge as subsource, OpenSubtitles and the two site sources (F-M907).
   v12.4.2.24: when SubDL.com reports its daily allowance is used up, the run now knows it. The
        response carries only {"error":"daily_limit"} — no rate header, no retry window — and that used
        to be read as an empty answer: the source collected strikes, nothing was written down, and the

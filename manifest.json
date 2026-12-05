@@ -12,9 +12,9 @@
         "version": "12.4.2.24",
         "changelog": "v12.4.2.24: when SubDL.com reports its daily allowance is used up, the run now knows it. The\n       response carries only {\"error\":\"daily_limit\"} — no rate header, no retry window — and that used\n       to be read as an empty answer: the source collected strikes, nothing was written down, and the\n       catch-up run that waits for exhausted sources did not ask SubDL at all. Measured on 04.12.2026,\n       three times. Now the account is asked once for its two budgets (searches 2000/day, downloads\n       50/day), the source stays out until that reset — searching without downloading would only burn\n       the search budget — and the recovery fire learns the source name (F-M906).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.24/Jellyfin.Plugin.SubdlSync_12.4.2.24.zip",
-        "checksum": "b2e953a88e998a95bf2f8cba52992dca",
-        "timestamp": "2026-12-05T04:31:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.24-dev/Jellyfin.Plugin.SubdlSync_12.4.2.24.zip",
+        "checksum": "74813f7fac8cee2f979092edfae5d1a5",
+        "timestamp": "2026-12-05T04:34:17Z"
       }
     ]
   }
