@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.25",
-        "changelog": "v12.4.2.25: subtitles from SubDL.com can be downloaded again. The source names its languages with the\n       short code (DE, EN), and the run compares candidates with the three-letter code it works in\n       (DEU, ENG) — so every candidate was dropped before it was tried: 17 hits became 0 candidates,\n       the language counted as \"not available\", and the search rested for seven days. Measured on\n       05.12.2026 with SubDL as the only switched-on source; missing coverage looks exactly the same\n       from the outside, which is why it stayed hidden. The candidate now carries the language through\n       the same bridge as subsource, OpenSubtitles and the two site sources (F-M907).",
+        "version": "12.4.2.26",
+        "changelog": "v12.4.2.26: three findings from a documentation audit. A run that writes nothing but episodes out of\n       season packs no longer reports \"0 saved\" — it names the pack counter and hands the library its\n       refresh, which it silently skipped before (F-M910). A daily allowance that is used up on the\n       SEARCH side is now read as an exhausted quota and not as a network error: the branch existed\n       but could never be reached (F-M909). And the language bridge of a source is normalised like any\n       other code — moviesubtitles had not used its bridge at all, so its \"br\" (Brazilian) came out as\n       BRE, which is Breton (F-M908). The docs were corrected where they described an older plugin.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.25/Jellyfin.Plugin.SubdlSync_12.4.2.25.zip",
-        "checksum": "06a43929c26a1770537efb09a499ac99",
-        "timestamp": "2026-12-05T09:06:07Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.26/Jellyfin.Plugin.SubdlSync_12.4.2.26.zip",
+        "checksum": "b0761b1fd2c4930472d351bbf660cf69",
+        "timestamp": "2026-12-05T10:22:28Z"
       }
     ]
   }
