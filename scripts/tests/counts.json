@@ -1804,6 +1804,12 @@
       "checks": 4,
       "requirement": "F-M906",
       "title": "Ein 429 mit dem Rumpfnamen daily_limit wird als Quota gelesen: das Konto wird einmal gefragt, die Suche meldet RateLimited mit Topf und Frist statt eines Netzfehlers."
+    },
+    "T541": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M907",
+      "title": "Ein SubDL-Kandidat traegt seine Sprache in ISO; der kurze API-Code wird an der Grenze uebersetzt, damit der Lauf ihn mit der gefragten Sprache zusammenbringt."
     }
   }
 }
