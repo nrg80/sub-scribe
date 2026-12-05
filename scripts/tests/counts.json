@@ -1798,6 +1798,12 @@
       "checks": 4,
       "requirement": "F-M905",
       "title": "Der Platzhalter UN geht ungefragt an der Paar-Frage vorbei; gefragt wird nach der Erkennung mit der gefundenen Sprache."
+    },
+    "T540": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M906",
+      "title": "Ein 429 mit dem Rumpfnamen daily_limit wird als Quota gelesen: das Konto wird einmal gefragt, die Suche meldet RateLimited mit Topf und Frist statt eines Netzfehlers."
     }
   }
 }

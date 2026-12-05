@@ -240,7 +240,22 @@ public sealed class ScribeApiClient
         RateLimitResetUtc = null;
         TransientOverload = false;
         TransientRetrySeconds = 0;
+        BodyDailyLimit = false;
     }
+
+    /// <summary>
+    /// F-M906 (operator finding 05.12.2026, „SubDL lief gestern auch ins api Limit"): true when the last
+    /// 429 named the allowance itself in its body — <c>{"error":"daily_limit","message":"Daily Limit"}</c>
+    /// (measured live 04.12.2026 13:41, 13:56 and 22:04) — WITHOUT any <c>x-ratelimit-*</c> header and
+    /// without <c>retry-after</c>.
+    /// <para>
+    /// The name is the one honest piece of information such a response carries: it is not an empty
+    /// shelf and not an Edge overload. The numbers that go with it (which of the two budgets is spent
+    /// and when it resets) are not in the 429 — they have to be read once from <c>/api/v2/me</c>. That
+    /// read is the caller's job: it owns the async call and the run's clock.
+    /// </para>
+    /// </summary>
+    public bool BodyDailyLimit { get; private set; }
 
     /// <summary>
     /// F-M72: clears the hourly-upload-cap flag so the next run/continuation
@@ -269,6 +284,7 @@ public sealed class ScribeApiClient
         TransientOverload = false;
         TransientRetrySeconds = 0;
         Edge429NoHeaders = false;
+        BodyDailyLimit = false;
 
         // Log the raw 429 once per occurrence.
         string? rawReset = resp.Headers.TryGetValues("x-ratelimit-reset", out var rr) ? rr.FirstOrDefault() : null;
@@ -287,6 +303,7 @@ public sealed class ScribeApiClient
         int retrySec = 0;
         bool bodyServiceBusy = false;
         bool bodyRateLimit = false;
+        bool bodyDailyLimit = false;
         try
         {
             using var doc = JsonDocument.Parse(body);
@@ -309,6 +326,17 @@ public sealed class ScribeApiClient
                 {
                     bodyServiceBusy = true;
                     retrySec = 5; // verified default
+                }
+
+                // F-M906: SubDL names the spent allowance plainly — {"error":"daily_limit",
+                // "message":"Daily Limit"} — and attaches no header and no retry window
+                // (measured live 04.12.2026, three times). Without this branch the variant fell
+                // through to the Edge fallback: the source looked like an overload, the search
+                // reported "nothing usable", and the run counted strikes instead of a quota.
+                else if (string.Equals(errName, "daily_limit", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(errName, "api_download_limit", StringComparison.OrdinalIgnoreCase))
+                {
+                    bodyDailyLimit = true;
                 }
 
                 if (bodyRateLimit || bodyServiceBusy)
@@ -355,6 +383,16 @@ public sealed class ScribeApiClient
             // before it stops anything (ScribeApiClient.ReadQuotaAsync).
             TransientOverload = true;
             TransientRetrySeconds = retrySec > 0 ? retrySec : 30;
+            return;
+        }
+
+        // F-M906: the body named the allowance. The numbers (which budget, which reset) are NOT in
+        // this response — the engine reads them once from /api/v2/me and turns the answer into a
+        // RateLimited fault, so the run gets a quota receipt and the recovery fire learns "subdl".
+        // Until that read happens the source is treated as busy, never as an empty shelf.
+        if (bodyDailyLimit)
+        {
+            BodyDailyLimit = true;
             return;
         }
 
