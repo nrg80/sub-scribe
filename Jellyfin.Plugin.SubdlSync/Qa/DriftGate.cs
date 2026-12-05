@@ -109,7 +109,7 @@ public static class DriftGate
         double[] levels;
         try
         {
-            levels = await DecodeFrameLevelsAsync(ffmpegPath, mediaPath, ct, audioMap).ConfigureAwait(false);
+            levels = await DecodeFrameLevelsAsync(ffmpegPath, mediaPath, ct, audioMap, logger).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -291,8 +291,28 @@ public static class DriftGate
     /// <param name="audioMap">Audio stream to decode, e.g. <c>0:a:1</c>.</param>
     /// <returns>One dB level per frame; an empty array when the audio is unusable.</returns>
     public static async Task<double[]> DecodeFrameLevelsAsync(
-        string ffmpegPath, string mediaPath, CancellationToken ct, string audioMap = "0:a:0")
+        string ffmpegPath,
+        string mediaPath,
+        CancellationToken ct,
+        string audioMap = "0:a:0",
+        Microsoft.Extensions.Logging.ILogger? logger = null)
     {
+        // F-M912 (Betreiber-Auftrag 05.12.2026: „Audiosync Aufbereitung cachen für 3 tage 128mb
+        // ceiling"): die Hüllkurve hängt an Datei und Spur, nicht am Untertitel. Sie wird deshalb
+        // EINMAL je Folge abgelegt und für die folgenden Kandidaten derselben Folge gelesen — der
+        // Tonvergleich kostete am 05.12.2026 im Median 22 s, und eine Folge hat mehrere Kandidaten.
+        if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] zwischengespeichert))
+        {
+            Pipeline.LogUtil.Detail(
+                Configuration.LogLevelMode.Debug,
+                logger,
+                "[Sub Scribe-Cache] audio fit hit {File} ({Track}) — {N} frame(s), F-M912",
+                Path.GetFileName(mediaPath),
+                audioMap,
+                zwischengespeichert.Length);
+            return zwischengespeichert;
+        }
+
         int frame = (int)Math.Round(SampleRate * FrameSec);
         var levels = new List<double>(1024);
         double sum = 0;
@@ -356,7 +376,23 @@ public static class DriftGate
             await drain.ConfigureAwait(false);
 
             // A trailing partial frame is dropped, exactly as the old length/frame division did.
-            return levels.ToArray();
+            double[] fertig = levels.ToArray();
+            if (fertig.Length > 0)
+            {
+                // F-M912: nur eine vollständige Hüllkurve wird abgelegt — ein abgebrochener Dekodierlauf
+                // (Abbruch, ffmpeg-Fehler) hinterlässt keine halbe Datei unter dem richtigen Schlüssel.
+                bool abgelegt = AudioFitCache.Store(mediaPath, audioMap, fertig);
+                Pipeline.LogUtil.Detail(
+                    Configuration.LogLevelMode.Debug,
+                    logger,
+                    "[Sub Scribe-Cache] audio fit {Gespeichert} {File} ({Track}) — {N} frame(s), F-M912",
+                    abgelegt ? "stored" : "not stored",
+                    Path.GetFileName(mediaPath),
+                    audioMap,
+                    fertig.Length);
+            }
+
+            return fertig;
         }
         finally
         {

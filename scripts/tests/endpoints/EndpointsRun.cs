@@ -2178,6 +2178,33 @@ internal static class Program
         Check("F-M910: der Bibliotheks-Refresh zaehlt gespeicherte Behälter mit",
             pipe909.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal));
 
+        // --- F-M912: Fit an der ersten gesprochenen Spur, Tonhuellkurve drei Tage abgelegt ------
+        var choice912 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/AudioTrackChoice.cs"));
+        Check("F-M912: die erste gesprochene Spur wird gewaehlt, Tonbeschreibungen uebersprungen",
+            choice912.Contains("public static Choice ChooseSpoken(", StringComparison.Ordinal)
+            && choice912.Contains("IsSoundDescription(audio[i].Title)", StringComparison.Ordinal)
+            && choice912.Contains("SoundDescriptionMarks", StringComparison.Ordinal));
+        Check("F-M912: ein Quellenname mit Tonbeschreibung wird erkannt",
+            choice912.Contains("public static bool IsSoundDescriptionRelease(", StringComparison.Ordinal)
+            && choice912.Contains("wort.Equals(\"ad\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal));
+        Check("F-M912: der Abruf waehlt diese Spur und filtert beide Kandidatenlisten",
+            pipe909.Contains("_config.QaDownloadFitFirstTrack\n                    ? Qa.AudioTrackChoice.ChooseSpoken(", StringComparison.Ordinal)
+            && pipe909.Contains("Qa.AudioTrackChoice.IsSoundDescriptionRelease(c.ReleaseName)", StringComparison.Ordinal));
+        var gate912 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/DriftGate.cs"));
+        Check("F-M912: die Huellkurve wird vor dem Dekodieren gesucht und danach abgelegt",
+            gate912.Contains("AudioFitCache.TryRead(mediaPath, audioMap, out double[] zwischengespeichert)", StringComparison.Ordinal)
+            && gate912.Contains("AudioFitCache.Store(mediaPath, audioMap, fertig)", StringComparison.Ordinal));
+        var cache912 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/AudioFitCache.cs"));
+        Check("F-M912: drei Tage und 128 MB sind die Vorgabe, und der Schluessel nennt den Inhalt",
+            cache912.Contains("QaDownloadAudioFitCacheDays ?? 3", StringComparison.Ordinal)
+            && cache912.Contains("QaDownloadAudioFitCacheMb ?? 128", StringComparison.Ordinal)
+            && cache912.Contains("info.LastWriteTimeUtc.Ticks", StringComparison.Ordinal));
+        Check("F-M912: die Huellkurven liegen in einer EIGENEN Datenbank, nicht im Zustandsbestand",
+            cache912.Contains("Path.Combine(data, \"audio-fit.sqlite\")", StringComparison.Ordinal)
+            && cache912.Contains("create table if not exists audio_fit", StringComparison.Ordinal)
+            && cache912.Contains("delete from audio_fit where written_utc < $grenze", StringComparison.Ordinal)
+            && !cache912.Contains("Path.Combine(data, \"sub-scribe.sqlite\")", StringComparison.Ordinal));
+
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
         Check("F-M580: ein gespeichertes Inhalts-Urteil schliesst das Paar — eingebettet und als Sidecar",
             registrySource580.Contains("public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)", StringComparison.Ordinal)

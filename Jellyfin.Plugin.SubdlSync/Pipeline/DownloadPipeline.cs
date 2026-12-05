@@ -2690,7 +2690,13 @@ public sealed class DownloadPipeline : IDisposable
         foreach (string lang in missing)
         {
             ct.ThrowIfCancellationRequested();
-            var langCands = candidates.Where(c => c.Language == lang).ToList();
+            // F-M912: eine Fassung, deren Name sie als Tonbeschreibung ausweist („Sound Description",
+            // „Audio Description", „Hörfilmfassung", „AD"), beschreibt Geräusche über einer
+            // eingeblendeten Hörfassung — sie ist kein Dialog und wird weder geholt noch synchronisiert.
+            var langCands = candidates
+                .Where(c => c.Language == lang)
+                .Where(c => !Qa.AudioTrackChoice.IsSoundDescriptionRelease(c.ReleaseName))
+                .ToList();
 
             // F-M664 (Betreiber-Anweisung 21.11.2026: „Jede engine arbeitet fur sich"): die HI-Seite
             // DIESER Sprache, Engine fuer Engine in der Reihenfolge, in der gefragt wurde. Kein Korb
@@ -2913,6 +2919,7 @@ public sealed class DownloadPipeline : IDisposable
             {
                 var hiWalk = hiCandidates
                     .Where(c => c.Language == lang && !string.IsNullOrEmpty(c.Url))
+                    .Where(c => !Qa.AudioTrackChoice.IsSoundDescriptionRelease(c.ReleaseName))
                     .OrderByDescending(c => CandidateRank(c, season, episode))
                     .ThenByDescending(c => Score(c, videoBase))
                     .ThenByDescending(c => c.DownloadCount)
@@ -2929,9 +2936,14 @@ public sealed class DownloadPipeline : IDisposable
 
                 // Same two facts the main walk uses, computed here because the fallback runs after the
                 // candidate walk and must not inherit a decision made for a different candidate.
+                // F-M912: gelesen wird die erste GESPROCHENE Spur der Datei, nicht die Spur in der
+                // Sprache des Untertitels. Eine Audiodeskription spricht über die Handlung und liefert
+                // eine andere Sprechkurve; sie wird übersprungen.
                 string hiAudioMap = "0:a:0";
-                var hiAudioChoice = Qa.AudioTrackChoice.Choose(_mediaSourceManager.GetMediaStreams(item.Id), lang);
-                if (_config.QaDownloadAudioTrackByLanguage && hiAudioChoice.TrackCount > 0)
+                var hiAudioChoice = _config.QaDownloadFitFirstTrack
+                    ? Qa.AudioTrackChoice.ChooseSpoken(_mediaSourceManager.GetMediaStreams(item.Id))
+                    : Qa.AudioTrackChoice.Choose(_mediaSourceManager.GetMediaStreams(item.Id), lang);
+                if ((_config.QaDownloadFitFirstTrack || _config.QaDownloadAudioTrackByLanguage) && hiAudioChoice.TrackCount > 0)
                 {
                     hiAudioMap = "0:a:" + hiAudioChoice.Position.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
@@ -3949,10 +3961,14 @@ public sealed class DownloadPipeline : IDisposable
                 // BEFORE the hash is computed, because the registered hash must describe
                 // the file that lies on disk (user specification). A file whose offset
                 // MOVES is never shifted.
+                // F-M912: die erste gesprochene Spur der Datei ist der Bezug — nicht die Spur in der
+                // Sprache des Untertitels. Ein Untertitel in Englisch auf einer deutschen Tonspur ist
+                // der Normalfall, und der Fit lief bisher gegen die englische Spur (falls vorhanden).
                 string audioMap = "0:a:0";
-                var audioChoice = Qa.AudioTrackChoice.Choose(
-                    _mediaSourceManager.GetMediaStreams(item.Id), lang);
-                if (_config.QaDownloadAudioTrackByLanguage && audioChoice.TrackCount > 0)
+                var audioChoice = _config.QaDownloadFitFirstTrack
+                    ? Qa.AudioTrackChoice.ChooseSpoken(_mediaSourceManager.GetMediaStreams(item.Id))
+                    : Qa.AudioTrackChoice.Choose(_mediaSourceManager.GetMediaStreams(item.Id), lang);
+                if ((_config.QaDownloadFitFirstTrack || _config.QaDownloadAudioTrackByLanguage) && audioChoice.TrackCount > 0)
                 {
                     audioMap = "0:a:" + audioChoice.Position.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     // F-M309: WHICH audio track, WHICH subtitle — the two facts a Verbose reader

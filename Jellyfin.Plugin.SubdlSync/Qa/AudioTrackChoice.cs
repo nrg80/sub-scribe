@@ -150,6 +150,145 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
+    /// F-M912 (Betreiber-Auftrag 05.12.2026: „Fitten am embedded ersten track … und ignorieren von
+    /// Sound beschreibungen / nicht gesprochener sprache"): die erste Tonspur, die GESPROCHEN wird.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Bis 12.4.2.27 wählte der Fit die Spur über die SPRACHE des Untertitels
+    /// (<see cref="Choose"/>): Englisch, sonst englisch, sonst ohne Kennung. Das war die falsche
+    /// Frage. Der Ton, gegen den synchronisiert wird, ist der erste gesprochene Ton der Datei —
+    /// die Tonspur mit der Dialogsprache, nicht die mit dem Kürzel des Untertitels.
+    /// </para>
+    /// <para>
+    /// Übersprungen werden Spuren, deren Titel sie als Tonbeschreibung, Hörfilmfassung, Kommentar
+    /// oder reine Geräuschspur ausweist: eine Audiodeskription spricht über die Handlung und liefert
+    /// eine andere Sprechkurve als der Dialog. Welche Spur man HÖRT, bleibt dem Betreiber überlassen —
+    /// diese Wahl betrifft nur, welche Spur der Vergleich LIEST.
+    /// </para>
+    /// </remarks>
+    /// <param name="streams">Die Spuren des Gegenstands, in Behälterreihenfolge.</param>
+    /// <returns>Die Wahl; ohne Tonspuren Position 0, wie vorher.</returns>
+    public static Choice ChooseSpoken(IEnumerable<MediaStream>? streams)
+    {
+        var audio = (streams ?? [])
+            .Where(s => s.Type == MediaStreamType.Audio)
+            .ToList();
+
+        if (audio.Count == 0)
+        {
+            return new Choice(FallbackPosition, 3, "no audio stream listed — first position assumed", 0);
+        }
+
+        for (int i = 0; i < audio.Count; i++)
+        {
+            if (IsSoundDescription(audio[i].Title) || IsSoundDescription(audio[i].DisplayTitle))
+            {
+                continue;
+            }
+
+            string grund = i == 0
+                ? "first embedded track"
+                : $"first embedded track that is spoken ({i} sound-description track(s) before it)";
+            return new Choice(i, 1, grund, audio.Count);
+        }
+
+        // Nur Tonbeschreibungen in der Datei: dann bleibt die erste Spur — irgendein Ton ist
+        // besser als kein Vergleich, und die Signifikanzprüfung entscheidet ohnehin danach.
+        return new Choice(FallbackPosition, 3, "every track is marked as a sound description — first position", audio.Count);
+    }
+
+    /// <summary>
+    /// F-M912: Kennzeichnet ein VERÖFFENTLICHUNGSNAME eine Fassung für Tonbeschreibung oder eine
+    /// Spur ohne Dialog („Sound Description", „Audio Description", „Hörfilmfassung")?
+    /// </summary>
+    /// <remarks>
+    /// Der Name einer Quelle ist kein Spurtitel: er trägt Punkte, Unterstriche und Jahreszahlen.
+    /// Deshalb werden die Trennzeichen zu Leerzeichen, bevor dieselben Kennungen greifen; das Kürzel
+    /// <c>AD</c> zählt nur als eigenes Wort.
+    /// </remarks>
+    /// <param name="releaseName">Der Name, wie ihn die Quelle liefert (darf fehlen).</param>
+    /// <returns>Wahr, wenn der Kandidat nicht als Dialog gelesen werden darf.</returns>
+    public static bool IsSoundDescriptionRelease(string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return false;
+        }
+
+        string normalisiert = releaseName
+            .Replace('.', ' ')
+            .Replace('_', ' ')
+            .Replace('-', ' ');
+
+        if (IsSoundDescription(normalisiert))
+        {
+            return true;
+        }
+
+        // „AD" allein als Wort: in „Audio Description" steckt es nicht, in „AD" (dem üblichen
+        // Kürzel) schon.
+        foreach (string wort in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (wort.Equals("ad", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Kennzeichnet ein Spurtitel eine Tonbeschreibung, Hörfilmfassung oder einen Kommentar?
+    /// </summary>
+    /// <param name="title">Der Titel der Spur, wie ihn der Behälter trägt (darf fehlen).</param>
+    /// <returns>Wahr, wenn die Spur nicht als Dialog gelesen werden darf.</returns>
+    public static bool IsSoundDescription(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return false;
+        }
+
+        string t = title.Trim().ToLowerInvariant();
+        foreach (string marke in SoundDescriptionMarks)
+        {
+            if (t.Contains(marke, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Die Kennungen, an denen eine Spur als Beschreibung oder Kommentar erkannt wird. „ad" allein
+    /// steht nicht darin: es trifft sonst jedes „Adult" und jedes „Audio Description"-Kürzel in
+    /// einem fremden Wort. Erkannt wird es nur als eigenes Wort (<c>ad</c> zwischen Trennzeichen).
+    /// </summary>
+    private static readonly string[] SoundDescriptionMarks =
+    [
+        "audio description",
+        "audiodescription",
+        "audiodeskription",
+        "hörfilm",
+        "hoerfilm",
+        "hörfassung",
+        "hoerfassung",
+        "descriptive",
+        "description",
+        "kommentar",
+        "commentary",
+        "comment track",
+        "sound only",
+        "nur geräusche",
+        "visual impaired",
+        "visually impaired"
+    ];
+
+    /// <summary>
     /// Picks the audio stream to read. Never throws; an empty or absent stream list
     /// yields position 0, which is what the caller would have used before.
     /// </summary>

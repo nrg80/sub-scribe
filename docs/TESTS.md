@@ -26,9 +26,9 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
-- [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 196 tests
+- [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 197 tests
 
-**546 tests** in 16 chapters. The number is the identity: a test keeps its
+**547 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1347,6 +1347,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T544:** Ein gespeicherter Behälter zählt als gespeichert (F-M910), in `endpoints`. **2 Prüfungen**: die Schlusszeile des Downloads nennt ihn (`({Packs} as season pack)`) und gibt `summary.SeasonPacksDownloaded` mit; der Bibliotheks-Refresh zählt `summary.Downloaded + summary.SeasonPacksDownloaded` und läuft damit auch für einen Lauf, der ausschließlich Folgen aus Staffelpacks geschrieben hat.
 
 **T545:** Der Handlauf meldet den Grund der Antwort (F-M911), in `gui-structure`. **4 Prüfungen**: `subdlRunDirection` holt die Antwort über `ApiClient.fetch` samt `status` und liest sie als Text; der Grund kommt aus `reason`, dann `error`, sonst aus `'HTTP ' + antwort.status`; liegt der Status über 299, steht er zusätzlich in der Meldung; und der Ersatzgrund `unknown` ist verschwunden.
+
+**T546:** Der Tonvergleich liest die erste gesprochene Spur, und die Hüllkurve liegt in einer eigenen Datenbank (F-M912), in `endpoints`. **6 Prüfungen.** `AudioTrackChoice.ChooseSpoken` wählt die erste Spur und überspringt Tonbeschreibungen. Ein Quellenname mit Tonbeschreibung wird erkannt, auch das Kürzel `AD` als eigenes Wort. Der Abruf wählt diese Spur und filtert beide Kandidatenlisten. Der Fit sucht die Hüllkurve vor dem Dekodieren und legt sie danach ab. Drei Tage und 128 MB sind die Vorgabe, und der Schlüssel nennt Pfad, Größe und Änderungszeit. Die Hüllkurven liegen in `audio-fit.sqlite` mit eigener Tabelle und eigenem Aufräumen, nicht im Zustandsbestand.
 
 **T535:** Jede Sichtbarkeits-Bedingung spricht die Sprache ihres Feldes (F-M901), in `sources`. **1 Prüfung**: über alle drei field-erklärenden Engines (subsource, SubDL.com, tvsubtitles.net) wird für jedes Feld mit `VisibleWhen` die Art des steuernden Feldes gelesen — ein Schalter muss `true`/`false` erwarten, ein Geheimfeld `set`/`not set`; jede andere Paarung wird mit Engine, Feld und Bedingung gemeldet. Dazu prüft die F-M831-Prüfung, dass „Prefer season pack" der fünften Quelle einen Hilfetext trägt und **keine** Bedingung mehr.
 

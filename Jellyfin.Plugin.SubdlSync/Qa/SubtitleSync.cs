@@ -280,7 +280,7 @@ public static class SubtitleSync
         double[] levels;
         try
         {
-            levels = await DriftGate.DecodeFrameLevelsAsync(ffmpegPath, mediaPath, ct, audioMap)
+            levels = await DriftGate.DecodeFrameLevelsAsync(ffmpegPath, mediaPath, ct, audioMap, logger)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)

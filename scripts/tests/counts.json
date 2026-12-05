@@ -1834,6 +1834,12 @@
       "checks": 4,
       "requirement": "F-M911",
       "title": "Der Handlauf meldet den Grund der Antwort: Status und Text der Antwort, reason/error/HTTP-Status, kein Ersatzgrund unknown."
+    },
+    "T546": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M912",
+      "title": "Fit an der ersten gesprochenen Spur (Tonbeschreibungen uebersprungen), Kandidatenfilter, Huellkurve in eigener DB mit 3 Tagen und 128 MB."
     }
   }
 }

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.27"
+version: "12.4.2.28"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,14 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.28: the audio fit reads the FIRST SPOKEN track of the file instead of the track in the
+       subtitle's language, and the envelope it reads is kept for three days in its own database
+       (audio-fit.sqlite, 128 MB ceiling). A track or a release whose name marks it as an audio
+       description, a hearing-film version, a commentary or a sound-only track is ignored - such a
+       track speaks over the picture and yields a different speech curve than the dialogue, so it was
+       never the right reference. Until now the same file was decoded again for every candidate:
+       measured on 05.12.2026 a single fit took a median of 22 s (min 14 s, max 73 s), several times
+       per episode. The cache is fail-open and never touches the state database (F-M912).
   v12.4.2.27: the two buttons "Run download now" and "Run upload now" report what the server actually
        answered. Until now the page only read the reason field of the reply, so an answer without one —
        an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while

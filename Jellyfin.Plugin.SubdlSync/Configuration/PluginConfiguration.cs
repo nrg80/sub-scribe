@@ -651,6 +651,41 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QaDownloadAudioTrackByLanguage { get; set; } = true;
 
     /// <summary>
+    /// F-M912 (Betreiber-Auftrag 05.12.2026, wörtlich: „Fitten am embedded ersten track mit
+    /// signifikanzkeiterien und ignorieren von Sound beschreibungen / nicht gesprochener sprache"):
+    /// der Tonvergleich liest die ERSTE GESPROCHENE Spur der Datei, nicht die Spur in der Sprache des
+    /// Untertitels. Expert / General.
+    /// <para>
+    /// Die Sprache des Untertitels ist die falsche Frage: eine englische Untertiteldatei auf einer
+    /// deutschen Tonspur ist der Normalfall, und <see cref="QaDownloadAudioTrackByLanguage"/> schickte
+    /// den Vergleich dann auf die englische Spur — oder, wenn es keine gab, auf eine beliebige erste.
+    /// Gelesen wird jetzt die erste Tonspur in Behälterreihenfolge, die nicht als Tonbeschreibung,
+    /// Hörfilmfassung, Kommentar oder Geräuschspur gekennzeichnet ist (<c>AudioTrackChoice.ChooseSpoken</c>).
+    /// </para>
+    /// <para>
+    /// Was das NICHT ändert: welche Spur der Betreiber HÖRT, und dass ein Ergebnis nur bei belegtem
+    /// Gewinn angewendet wird (Signifikanzprüfung, F-M452). Ist der Schalter aus, gilt wieder die
+    /// Sprachwahl — dann aber ohne Signifikanzverlust, weil dieselbe Prüfung läuft.
+    /// </para>
+    /// Default: true.
+    /// </summary>
+    public bool QaDownloadFitFirstTrack { get; set; } = true;
+
+    /// <summary>
+    /// F-M912: Gültigkeit der abgelegten Tonhüllkurve in Tagen. Betreiber-Vorgabe 05.12.2026:
+    /// „für 3 tage". Nach Ablauf wird neu dekodiert; ein Eintrag, der älter ist, wird beim nächsten
+    /// Aufräumen gelöscht. Expert only.
+    /// </summary>
+    public int QaDownloadAudioFitCacheDays { get; set; } = 3;
+
+    /// <summary>
+    /// F-M912: Obergrenze der Tonhüllkurven-Ablage in Megabyte. Betreiber-Vorgabe 05.12.2026:
+    /// „128mb ceiling". Beim Schreiben wird aufgeräumt: erst alles Ältere als die Gültigkeit, dann
+    /// die ältesten Einträge, bis die Summe wieder darunter liegt. Expert only.
+    /// </summary>
+    public int QaDownloadAudioFitCacheMb { get; set; } = 128;
+
+    /// <summary>
     /// F-M261 (user decision 30.09.2026): allocate missing language codes to the media files
     /// themselves. Expert / General.
     /// <para>
