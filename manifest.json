@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.23",
-        "changelog": "v12.4.2.23: a subtitle track without a language tag is read again instead of being thrown away. The\n       placeholder the pipeline uses for \"language unknown\" went into the question \"does any source want\n       this pair\" — and since the language bridge stopped guessing, that question can only answer no, so\n       the track was gone before the detection ever looked at it. Measured on 05.12.2026 at a file with\n       43 untagged tracks: 43 skips, no upload. The detection now runs, and the question is asked\n       afterwards with the language it found (F-M905). The arrival debounce window now defaults to 3\n       minutes instead of 5 — a season import is done in under three, and the longer window only delayed\n       the first pass.",
+        "version": "12.4.2.24",
+        "changelog": "v12.4.2.24: when SubDL.com reports its daily allowance is used up, the run now knows it. The\n       response carries only {\"error\":\"daily_limit\"} — no rate header, no retry window — and that used\n       to be read as an empty answer: the source collected strikes, nothing was written down, and the\n       catch-up run that waits for exhausted sources did not ask SubDL at all. Measured on 04.12.2026,\n       three times. Now the account is asked once for its two budgets (searches 2000/day, downloads\n       50/day), the source stays out until that reset — searching without downloading would only burn\n       the search budget — and the recovery fire learns the source name (F-M906).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.23-dev/Jellyfin.Plugin.SubdlSync_12.4.2.23.zip",
-        "checksum": "b79b53a6365dab412987232d5f7a7e9e",
-        "timestamp": "2026-12-05T03:43:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.24/Jellyfin.Plugin.SubdlSync_12.4.2.24.zip",
+        "checksum": "b2e953a88e998a95bf2f8cba52992dca",
+        "timestamp": "2026-12-05T04:31:28Z"
       }
     ]
   }
