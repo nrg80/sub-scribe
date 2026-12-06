@@ -28,6 +28,9 @@ changelog: >
   v12.4.2.32: the run progress bar measures against the WHOLE queue and moves - Jellyfin's task bar
        reports it every three seconds and the status page shows it as its first block; the
        statistics count the running run along instead of jumping at its end (F-M919, F-M920).
+       A candidate whose content was already known stays blocked for 65 days in the report database
+       and is left out BEFORE the fetch - measured on 06.12.2026: 88 candidates fetched and thrown
+       away in one day against 35 saved files, and every new run fetched them again (F-M921).
   v12.4.2.31: the status line names BOTH fires of a direction when both stand - the earlier one stays
        the next attempt (F-M902), the second one is appended with its kind ("daily fire <when>"); until
        now the daily fire was invisible on the line although the worker row carried it (F-M918).
