@@ -991,6 +991,41 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M918 (Betreiber-Befund 06.12.2026, wörtlich: „eigentlich müsste jetzt hourly und daily recovery
+    /// fire anstehen, gemeldet ist aber nur hourly"): die beiden Töpfe einer Richtung einzeln, damit die
+    /// Statuszeile beide nennen kann. <see cref="GetPendingFires"/> bleibt bei EINEM Termin je Richtung
+    /// (F-M902: der frühere) — das ist der nächste Lauf; hier geht es um den zweiten, der sonst unsichtbar
+    /// bliebe. Abgelaufene Termine zählen nicht (F-M368).
+    /// </summary>
+    /// <param name="upload">True für die Abgabe, false für den Abruf.</param>
+    /// <param name="tag">Der Tages-Topf, falls er in der Zukunft liegt.</param>
+    /// <param name="stunde">Der Stunden-Topf, falls er in der Zukunft liegt.</param>
+    /// <returns>True, wenn mindestens einer der beiden ansteht.</returns>
+    public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)
+    {
+        var jetzt = DateTime.UtcNow;
+        tag = default;
+        stunde = default;
+
+        var tagRoh = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
+        var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
+
+        bool hatTag = tagRoh.HasValue && jetzt < tagRoh.Value;
+        bool hatStunde = stundeRoh.HasValue && jetzt < stundeRoh.Value;
+        if (hatTag)
+        {
+            tag = tagRoh!.Value;
+        }
+
+        if (hatStunde)
+        {
+            stunde = stundeRoh!.Value;
+        }
+
+        return hatTag || hatStunde;
+    }
+
+    /// <summary>
     /// F-M897: der Umfang des Feuers, das gerade gefeuert hat — einmalige Abnahme.
     /// <para>
     /// Der Tick löscht den Termin, bevor er die Aufgabe einreiht, also kann der Lauf ihn nicht mehr

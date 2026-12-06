@@ -521,6 +521,79 @@ internal static class ReportingRun
               && tvstClient.Contains("page without confirmation:", StringComparison.Ordinal),
             "F-M878: die zweite Quelle meldet ihre Gruende genauso");
 
+        // ---------------------------------------------------------------------------------------
+        // F-M921 / T554: die Sperre „Inhalt schon bekannt" lebt 65 Tage in der Meldedatenbank.
+        //
+        // WARUM IN DIESER SUITE: die Zeile wohnt in derselben Datei wie die Meldungen, also wird sie
+        // mit einem ECHTEN Store im Temp-Verzeichnis gemessen — nicht am Quelltext geraten.
+        // ---------------------------------------------------------------------------------------
+        string sperrDir = Path.Combine(Path.GetTempPath(), "scribe-dupsperre-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(sperrDir);
+        var sperrStore = new ReportStore(sperrDir, null);
+        sperrStore.Ensure();
+        DateTime sperrJetzt = new(2026, 12, 6, 12, 0, 0, DateTimeKind.Utc);
+        const string sperrKey = "SubDL|4711|DEU|Some.Release.2026";
+
+        Check(ReportStore.RetentionDays == 65,
+            "F-M921: die Sperre teilt die Vorhaltezeit der Meldedatenbank (65 Tage)");
+
+        bool geschrieben = sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt);
+        Check(geschrieben && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt),
+            "F-M921: ein als bekannt verworfener Kandidat wird gesperrt");
+
+        Check(sperrStore.LiveDuplicateKeys(sperrJetzt).Contains(sperrKey),
+            "F-M921: die Sperrliste des Laufs traegt den Schluessel");
+
+        Check(!sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
+            "F-M921: nach 65 Tagen ist der Kandidat wieder frei — nicht fuer immer");
+
+        sperrStore.RememberDuplicate(sperrKey, "SubDL", "DEU", "Some.Release.2026", "Folge.mkv", sperrJetzt.AddDays(30));
+        Check(sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(70)),
+            "F-M921: ein erneuter Befund verlaengert die Sperre um die volle Vorhaltezeit");
+
+        // Zwei Sperren mit verschiedenem Alter: die eine laeuft ab, die andere wurde verlaengert.
+        const string sperrAlt = "SubDL|4712|ENG|Old.Release.2026";
+        sperrStore.RememberDuplicate(sperrAlt, "SubDL", "ENG", "Old.Release.2026", "Folge.mkv", sperrJetzt);
+        Check(sperrStore.PurgeDuplicates(sperrJetzt.AddDays(66)) == 1
+              && !sperrStore.IsDuplicateBlocked(sperrAlt, sperrJetzt.AddDays(66))
+              && sperrStore.IsDuplicateBlocked(sperrKey, sperrJetzt.AddDays(66)),
+            "F-M921: der Refresh raeumt nur abgelaufene Sperren ab");
+
+        var ueberlebt = new ReportJob
+        {
+            DedupeKey = "subdl|9999|DEU|Andere.Sache",
+            Source = "subdl.com",
+            RemoteId = "9999",
+            Language = "DEU",
+            ReleaseName = "Andere.Sache",
+            Finding = "not a subtitle",
+            Category = "not_a_subtitle",
+            Comment = "gemessen",
+        };
+        bool meldungGeschrieben = sperrStore.Add(ueberlebt);
+        int geloescht = sperrStore.ClearDuplicates();
+        (int offen, _, _) = sperrStore.Counts();
+        Check(meldungGeschrieben && geloescht == 1 && offen == 1,
+            "F-M921: das Leeren der Sperren laesst die Meldungen stehen");
+
+        string pipelineQuelle = Read(plugin, "Pipeline/DownloadPipeline.cs");
+        Check(pipelineQuelle.Contains("GesperrteKandidaten().Contains(KandidatSchluessel(hi))", StringComparison.Ordinal)
+              && pipelineQuelle.Contains("MerkeBekanntenInhalt(hi, mediaPath)", StringComparison.Ordinal),
+            "F-M921: der Kandidat wird VOR dem Abruf geprueft und beim Verwerfen gesperrt");
+
+        Check(Read(plugin, "ScheduledTasks/ScribeDatabaseRefreshTask.cs").Contains("PurgeDuplicates(", StringComparison.Ordinal)
+              && Read(plugin, "Api/ScribeReset.cs").Contains("ClearDuplicates(", StringComparison.Ordinal),
+            "F-M921: der Refresh raeumt ab, der Reset nimmt die Sperren mit");
+
+        try
+        {
+            Directory.Delete(sperrDir, true);
+        }
+        catch (IOException)
+        {
+            // Der Temp-Ordner darf bleiben; er stoert keine Zusicherung.
+        }
+
         Console.WriteLine(Failures.Count == 0
             ? $"reporting: {_checks} checks, all green."
             : $"reporting: {Failures.Count} of {_checks} checks FAILED:");

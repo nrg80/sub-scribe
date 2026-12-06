@@ -2277,6 +2277,71 @@ internal static class Program
             && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
             && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)
             && sync913.Contains("is not backed by the fit (gain ", StringComparison.Ordinal));
+        string coord918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+        string quota918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeQuotaService.cs"));
+        string live919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "LiveRunProgress.cs"));
+        string ctl919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"));
+        string disp919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
+        string downTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDownloadTask.cs"));
+        string upTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeUploadTask.cs"));
+        Check("F-M919: der Nenner ist die Warteschlange dieses Laufs, nicht das ganze Richtungsverzeichnis",
+            disp919.Contains("LiveRunProgress.Begin(upload, filter.Count)", StringComparison.Ordinal)
+            && !disp919.Contains("LiveRunProgress.Begin(upload, queue.Count)", StringComparison.Ordinal)
+            && live919.Contains("public double Percent => Total <= 0 ? 0d", StringComparison.Ordinal));
+        Check("F-M919: beide Aufgaben melden den Live-Stand an Jellyfins Balken",
+            downTask919.Contains("LiveRunProgress.Get(upload: false)", StringComparison.Ordinal)
+            && upTask919.Contains("LiveRunProgress.Get(upload: true)", StringComparison.Ordinal)
+            && downTask919.Contains("progress?.Report(Math.Max(1d, stand.Percent));", StringComparison.Ordinal));
+        Check("F-M919: die Seite liest den Stand ueber einen eigenen Endpunkt",
+            ctl919.Contains("[HttpGet(\"RunProgress\")]", StringComparison.Ordinal)
+            && page914.Contains("subdlLoadRunProgress", StringComparison.Ordinal));
+        Check("F-M920: die Statistik bekommt den Stand des laufenden Laufs dazu",
+            ctl919.Contains("row.Downloaded + (laufendAbruf * laufAbruf.Downloaded)", StringComparison.Ordinal)
+            && ctl919.Contains("row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded)", StringComparison.Ordinal));
+        Check("F-M920: der Zuschlag gilt nur, solange der Lauf laeuft",
+            ctl919.Contains("long laufendAbruf = laufAbruf.Running ? 1 : 0;", StringComparison.Ordinal)
+            && ctl919.Contains("long laufendAbgabe = laufAbgabe.Running ? 1 : 0;", StringComparison.Ordinal));
+        // --- F-M922: der Vorlauf der Staffel-Packs meldet seinen eigenen Stand ------------------
+        // Betreiber-Befund 06.12.2026: „Der Upload zeigt komische prozente". Gemessen auf prod: der
+        // Lauf startete 13:04:26, `Begin` setzte 13:07:52 „0 of 244 (0.0 %)", und bis 13:11 standen
+        // 2.687 Vorlauf-Zeilen im Log, ohne dass der Zaehler sich ruehrte.
+        string upPipe922 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"));
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Begin(upload: true, total: 244);
+        Check("F-M922: die Warteschlangengroesse steht fest, auch wenn der Nenner spaeter wechselt",
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).QueueTotal == 244);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(upload: true, done: 12, total: 590);
+        var vorlauf922 = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+        Check("F-M922: der Vorlauf zaehlt gegen seine eigenen Paare",
+            vorlauf922.Total == 590 && vorlauf922.Done == 12 && Math.Abs(vorlauf922.Percent - 2.0) < 0.001);
+        Check("F-M922: die Warteschlange bleibt dabei gemerkt",
+            vorlauf922.QueueTotal == 244);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(upload: true, done: 20);
+        Check("F-M922: ohne neuen Nenner bleibt der Nenner der Phase stehen",
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).Total == 590 && Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).Done == 20);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(upload: true, done: 0, total: 244);
+        var zurueck922 = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+        Check("F-M922: vor der Einzelposten-Schleife gilt wieder die Warteschlange",
+            zurueck922.Total == 244 && zurueck922.Percent == 0d);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.End(upload: true);
+        Check("F-M922: der Upload meldet den Vorlauf mit eigenem Wort und eigenem Nenner",
+            upPipe922.Contains("LiveRunProgress.SetPhase(upload: true, \"packs\")", StringComparison.Ordinal)
+            && upPipe922.Contains("total: Math.Max(packPaare.Count, 1)", StringComparison.Ordinal)
+            && upPipe922.Contains("total: warteschlange", StringComparison.Ordinal)
+            && ctl919.Contains("queueTotal = stand.QueueTotal", StringComparison.Ordinal));
+        Check("F-M922: beide Nenner stehen im Endpunkt",
+            live919.Contains("public int QueueTotal { get; init; }", StringComparison.Ordinal)
+            && live919.Contains("slot.QueueTotal = Math.Max(total, 0);", StringComparison.Ordinal)
+            && live919.Contains("if (total.HasValue)", StringComparison.Ordinal));
+
+        Check("F-M918: beide Toepfe einer Richtung sind einzeln abfragbar",
+            coord918.Contains("public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)", StringComparison.Ordinal)
+            && coord918.Contains("var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;", StringComparison.Ordinal));
+        Check("F-M918: die Zeile traegt den zweiten Termin mit seiner Art",
+            quota918.Contains("due2Kind = zweites.Kind", StringComparison.Ordinal)
+            && quota918.Contains("tagIstSpaeter ? \"daily\" : \"hourly\"", StringComparison.Ordinal)
+            && page914.Contains("'; ' + (d.due2Kind || 'daily') + ' fire ' + when2", StringComparison.Ordinal));
+        Check("F-M918: der naechste Lauf bleibt der fruehere Topf",
+            coord918.Contains("F-M902: je Richtung zählt der FRÜHERE der beiden Töpfe", StringComparison.Ordinal));
         Check("F-M916: die Gewinn-Huerde gilt auch auf dem Tonweg",
             sync913.Contains("largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift", StringComparison.Ordinal)
             && sync913.Contains("double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;", StringComparison.Ordinal));

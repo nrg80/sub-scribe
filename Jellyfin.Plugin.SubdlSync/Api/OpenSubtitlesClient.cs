@@ -72,10 +72,19 @@ public sealed class OpenSubtitlesClient
     public const string BaseUrl = "https://api.opensubtitles.com/api/v1";
 
     /// <summary>
-    /// Der User-Agent, den dieser Build sendet, wenn die Quelle keinen eigenen nennt. Die API verlangt
-    /// die Form „App vX.Y"; „SubScribe v0.1" ist der Wert, mit dem gemessen wurde.
+    /// Der User-Agent, den dieser Build sendet, wenn die Quelle keinen eigenen nennt.
+    /// <para>
+    /// F-M921 (Betreiber-Auftrag 06.12.2026: „Ja gerne", nachdem er gemessen hatte, dass hier eine
+    /// veraltete Kennung steht): Die API verlangt die Form „App vX.Y" — der Wert war bis hierher der
+    /// feste Text „SubScribe v0.1", die Schreibweise aus der Zeit vor der Umbenennung, ohne die
+    /// LAUFENDE Version. Jede Release meldete sich damit als 0.1, genau wie es bei SubDL bis zum
+    /// 10.10.2026 war (siehe <see cref="ScribeApiClient.DefaultUserAgent"/>). Jetzt nennt die Kennung
+    /// Produkt und echte Assembly-Version; ein Versionssprung braucht keine zweite Zeile und kann
+    /// nicht auseinanderlaufen. Die Form „Name vX.Y" bleibt erhalten — opensubtitles.com prüft sie.
+    /// </para>
     /// </summary>
-    public const string DefaultUserAgent = "SubScribe v0.1";
+    public static string DefaultUserAgent { get; } =
+        "Sub Scribe v" + (typeof(OpenSubtitlesClient).Assembly.GetName().Version?.ToString() ?? "0.0.0.0");
 
     /// <summary>F-M625: die Tagesgrenze eines normalen Kontos, wie die Quelle sie nennt (20).</summary>
     public const int FreeDownloadsPerDay = 20;

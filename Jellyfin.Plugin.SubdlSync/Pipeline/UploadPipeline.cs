@@ -555,6 +555,27 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="progress">Progress reporter.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Run summary.</returns>
+    /// <summary>
+    /// F-M919/F-M920: meldet einen Punkt an Jellyfins Balken UND an den Live-Stand. Der Balken bleibt
+    /// auf die Menge dieses Laufs bezogen (<paramref name="wert"/>), der Live-Stand zählt gegen die ganze
+    /// Warteschlange und trägt den Zählerstand dieses Laufs mit — so springt die Statistik nicht erst am
+    /// Laufende.
+    /// </summary>
+    /// <param name="progress">Der Balken, oder null.</param>
+    /// <param name="idx">Der gerade verarbeitete Punkt, 1-basiert.</param>
+    /// <param name="summary">Der Zählerstand dieses Laufs.</param>
+    /// <param name="wert">Der Balkenwert in Prozent für diesen Lauf.</param>
+    private void MeldeFortschritt(IProgress<double>? progress, int idx, RunSummary summary, double wert)
+    {
+        progress?.Report(wert);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+            upload: true,
+            done: idx,
+            uploaded: summary.Uploaded,
+            rejectedUpload: summary.Refused,
+            seasonPacksUploaded: summary.SeasonPacksUploaded);
+    }
+
     public async Task<RunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var summary = new RunSummary();
@@ -699,6 +720,13 @@ public sealed class UploadPipeline : IPackFiller
         _packsInSeasonSource.Clear(); // F-M643: dieselbe Frische je Quelle
         _allePacksSource.Clear();
         _packAbsorbed.Clear(); // F-M429: the memory of this run's packs, not the previous run's
+
+        // F-M922 (Betreiber-Befund 06.12.2026: „Der Upload zeigt komische prozente"): der Vorlauf der
+        // Staffel-Packs meldete gar nichts, deshalb stand die Zeile 10 Minuten auf „0 of 244 (0.0 %)".
+        // Er meldet jetzt seine Paare (Phase „packs"), und die Einzelposten-Schleife stellt danach den
+        // Nenner der Warteschlange wieder her. Deren Größe wird hier EINMAL gemerkt, bevor der Vorlauf
+        // den Nenner umstellt.
+        int warteschlange = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).QueueTotal;
 
         var items = CollectItems(_config.SelectedLibraries);
         summary.FilesSeen = items.Count; // (not logged — stats-free log)
@@ -934,6 +962,10 @@ public sealed class UploadPipeline : IPackFiller
                     ? string.Empty
                     : $"; not in the slot: {tvstDraussen} (F-M645)");
 
+            // F-M922: die Phase bekommt ihr eigenes Wort — „seeding" stand hier, obwohl längst Packs
+            // gebaut wurden, und der Zähler stand still.
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "packs");
+
             foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
             {
                 // F-M640: dieselbe Zaehlung fuer beide Quellen — eine Staffel mit einem Paar hat ihre
@@ -941,6 +973,12 @@ public sealed class UploadPipeline : IPackFiller
                 geplantProStaffel[(packImdb, packSeason)] =
                     (geplantProStaffel.TryGetValue((packImdb, packSeason), out int schonGeplant) ? schonGeplant : 0) + 1;
                 fuellVersuche++;
+                // F-M922: der Vorlauf zählt gegen seine EIGENE Menge (die Paare), nicht gegen die
+                // Warteschlange — sonst bliebe der Balken bei 590 Paaren stundenlang auf 0 %.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                    upload: true,
+                    done: fuellVersuche,
+                    total: Math.Max(packPaare.Count, 1));
 
                 // F-M647/F-M648: SAMMELN und URTEILEN — EINMAL je Paar, fuer alle Quellen des Slots.
                 // Vollstaendigkeit, Sprache, Folge N, Qualitaet/Bildrate und die Herkunft des Textes
@@ -1154,8 +1192,24 @@ public sealed class UploadPipeline : IPackFiller
             runCt.ThrowIfCancellationRequested();
             watchdog.Heartbeat();
             idx++;
+            if (idx == 1)
+            {
+                // F-M919: siehe DownloadPipeline — die Phase steht als Wort im Statusblock.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "upload");
+                // F-M922: zurück auf den Nenner der Warteschlange — der Vorlauf hat ihn auf die Zahl der
+                // Paare gestellt, und ohne diese Zeile stünde die Abgabe danach gegen 590 statt gegen 244.
+                if (warteschlange > 0)
+                {
+                    Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                        upload: true,
+                        done: Math.Max(0, idx - 1),
+                        total: warteschlange);
+                }
+
+            }
+
             // Fine-grained progress: item start + item done (per-stream uploads report in between)
-            progress?.Report((idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
 
             string? mediaPath = item.Path;
             if (string.IsNullOrWhiteSpace(mediaPath))
@@ -2326,7 +2380,7 @@ public sealed class UploadPipeline : IPackFiller
                 // per-file verdict and the card showed 0 files skipped forever.
                 summary.FilesSkipped++;
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} — no stream survived local screening (F-M69)", Path.GetFileName(mediaPath));
-                progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+                MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2420,7 +2474,7 @@ public sealed class UploadPipeline : IPackFiller
 
             if (qaSurvivors.Count == 0)
             {
-                    progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+                    MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2527,7 +2581,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 
-            progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2922,7 +2976,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // item done — fine-grained progress
-            progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
         }
 
         _api.DebugTrace -= OnApiTrace;

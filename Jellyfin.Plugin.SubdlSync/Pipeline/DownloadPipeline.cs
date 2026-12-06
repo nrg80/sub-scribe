@@ -310,6 +310,10 @@ public sealed class DownloadPipeline : IDisposable
     // in einer Minute (04:39/04:40).
     private readonly HashSet<string> _duplikateImLauf = new(StringComparer.Ordinal);
 
+    // F-M921: die Sperre lebt jetzt über den Lauf hinaus — 65 Tage wie die Meldedatenbank. Einmal
+    // je Lauf gelesen, damit nicht jeder Kandidat eine Datenbankabfrage kostet.
+    private HashSet<string>? _duplikateGespeichert;
+
     /// <summary>
     /// F-M472: what the last processed item got out of a season pack, or null. Read by the run
     /// loop right after the item, which then puts the remaining episodes of that SAME release in
@@ -1090,11 +1094,33 @@ public sealed class DownloadPipeline : IDisposable
             // Kontingent verbraucht hat, fällt jetzt allein aus — der Lauf arbeitet weiter.
 
             idx++;
+            if (idx == 1)
+            {
+                // F-M919: die Phase ist das, was der Block auf der Statusseite als Wort zeigt.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: false, "download");
+            }
+
             // Fine-grained progress: item start + item done (streams inside report via 0.5 steps)
             progress?.Report((idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
+            // F-M919/F-M920: derselbe Punkt geht an den Live-Stand — dort zählt er gegen die GANZE
+            // Warteschlange (der Nenner steht im Verteiler) und trägt den Zählerstand dieses Laufs mit.
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                upload: false,
+                done: idx - 1,
+                downloaded: summary.Downloaded,
+                rejectedDownload: summary.RejectedCandidates,
+                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                fittedToAudio: summary.FittedToAudio);
             _packCover = null;
             await ProcessItemAsync(item, targets, summary, skipFilter, refetchGap, runCt).ConfigureAwait(false);
             progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                upload: false,
+                done: idx,
+                downloaded: summary.Downloaded,
+                rejectedDownload: summary.RejectedCandidates,
+                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                fittedToAudio: summary.FittedToAudio);
 
             // F-M472 (operator order 12.11.2026): when an episode was served from a season pack, the
             // remaining episodes of that SAME release are worked immediately after it — the archive
@@ -2995,6 +3021,19 @@ public sealed class DownloadPipeline : IDisposable
                         continue;
                     }
 
+                    // F-M921 (Betreiber-Anweisung 06.12.2026: „Wie in Meldedatenbank"): dieselbe Sperre
+                    // gilt jetzt 65 Tage statt nur im Lauf — der Kandidat wird VOR dem Abruf
+                    // ausgelassen. Gemessen am 06.12.2026: 88 Kandidaten an einem Tag geholt und als
+                    // bekannt verworfen, gegen 35 gespeicherte Dateien; jeder neue Lauf holte sie erneut.
+                    if (GesperrteKandidaten().Contains(KandidatSchluessel(hi)))
+                    {
+                        summary.SkippedItems++;
+                        LogUtil.PerItem(_config.LogMode, _logger,
+                            "[Sub Scribe-D] {File} [{Lang}] — candidate {Release} skipped: its content was already fetched and discarded inside the retention window (F-M921)",
+                            Path.GetFileName(mediaPath), lang, hi.ReleaseName);
+                        continue;
+                    }
+
                             // F-M26: the HI variant is a SECOND real download for this item, so it
                             // carries the transfer pause (main subtitle → HI variant). The local cap that
                             // used to skip the fetch (F-M20) is gone — nothing here can refuse it any more,
@@ -3315,11 +3354,12 @@ public sealed class DownloadPipeline : IDisposable
                                     // outcome that previously looked exactly like "not saved".
                                     // F-M891: der Inhalt ist bekannt — der Kandidat wird für den REST
                                     // dieses Laufs gesperrt, damit er nicht wieder und wieder angefragt
-                                    // wird. Bewusst nur im Lauf: der nächste Lauf darf ihn erneut
-                                    // versuchen (Betreiber: „permanent nein").
-                                    _duplikateImLauf.Add(KandidatSchluessel(hi));
+                                    // wird. F-M921: diese Sperre gilt seit 06.12.2026 zusätzlich 65
+                                    // Tage in der Meldedatenbank — der nächste Lauf lässt ihn VOR dem
+                                    // Abruf aus (Betreiber: „permanent nein", also begrenzt).
+                                    MerkeBekanntenInhalt(hi, mediaPath);
                                     LogUtil.PerItem(_config.LogMode, _logger,
-                                        "[Sub Scribe-D] HI reject {File} [{Lang}]: content already known ({Release}) — candidate blocked for the rest of this run (F-M891)",
+                                        "[Sub Scribe-D] HI reject {File} [{Lang}]: content already known ({Release}) — candidate blocked for this run and for the retention window (F-M891, F-M921)",
                                         Path.GetFileName(mediaPath), lang, hi.ReleaseName);
                                 }
                             }
@@ -6950,6 +6990,64 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>Der Laufsperr-Schlüssel.</returns>
     private string KandidatSchluessel(SubtitleCandidate cand)
         => string.Join('|', Api.Endpoints.Provenance.Name(cand.Provider), RemoteIdOf(cand), cand.Language, cand.ReleaseName);
+
+    /// <summary>
+    /// F-M921 (Betreiber-Anweisung 06.12.2026: „Wie in Meldedatenbank. Kann auch in die
+    /// Meldedatenbank"): die Sperre eines Kandidaten, dessen Inhalt schon bekannt war, gilt jetzt
+    /// <b>65 Tage</b> statt nur im laufenden Lauf. Der Betreiber hatte „permanent nein" gesagt —
+    /// begrenzt, nicht für immer. Gelesen wird die Liste einmal je Lauf.
+    /// </summary>
+    /// <returns>Die gesperrten Kandidatenschlüssel; leer, wenn die Datenbank nicht lesbar ist.</returns>
+    private HashSet<string> GesperrteKandidaten()
+    {
+        if (_duplikateGespeichert is not null)
+        {
+            return _duplikateGespeichert;
+        }
+
+        try
+        {
+            _duplikateGespeichert = _reports.LiveDuplicateKeys(DateTime.UtcNow);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                "[Sub Scribe-D] duplicate block list unreadable ({Msg}) — only this run's block applies (F-M921).",
+                ex.Message);
+            _duplikateGespeichert = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        return _duplikateGespeichert;
+    }
+
+    /// <summary>
+    /// F-M921: einen Kandidaten als „Inhalt schon bekannt" merken — im Lauf und für 65 Tage in der
+    /// Meldedatenbank. Ein Fehler beim Schreiben darf den Lauf nicht anhalten; dann gilt nur die
+    /// Sperre dieses Laufs.
+    /// </summary>
+    /// <param name="cand">Der Kandidat.</param>
+    /// <param name="mediaPath">Die Datei, an der der Abruf lief.</param>
+    private void MerkeBekanntenInhalt(SubtitleCandidate cand, string mediaPath)
+    {
+        string schluessel = KandidatSchluessel(cand);
+        _duplikateImLauf.Add(schluessel);
+        try
+        {
+            _reports.RememberDuplicate(
+                schluessel,
+                Api.Endpoints.Provenance.Name(cand.Provider),
+                cand.Language,
+                cand.ReleaseName,
+                Path.GetFileName(mediaPath));
+            GesperrteKandidaten().Add(schluessel);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                "[Sub Scribe-D] duplicate block not written ({Msg}) — only this run's block applies (F-M921).",
+                ex.Message);
+        }
+    }
 
     private void QueueReportForMember(
         SubtitleCandidate cand,

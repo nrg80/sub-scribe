@@ -302,6 +302,12 @@ public class ScribeQuota : ControllerBase
                     continue;
                 }
 
+                // F-M918: stehen für die Richtung BEIDE Töpfe an, nennt die Zeile den zweiten mit. Bisher
+                // zeigte sie nur den früheren (F-M902) — das Tagesfeuer war damit unsichtbar, obwohl es in
+                // der Datei stand und die Worker-Zeile es trug. Die Richtungszuordnung steht im Helfer,
+                // damit diese Schleife richtungsblind bleibt (F-M436, F-M470).
+                var zweites = SecondFireForWorker(coord, worker.Key);
+
                 entries.Add(new
                 {
                     name = worker.Name,
@@ -309,7 +315,9 @@ public class ScribeQuota : ControllerBase
                     reason,
                     due = hasFire
                         ? due.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
-                        : string.Empty
+                        : string.Empty,
+                    due2 = zweites.Iso,
+                    due2Kind = zweites.Kind
                 });
             }
         }
@@ -320,6 +328,46 @@ public class ScribeQuota : ControllerBase
         }
 
         return new { deferred = entries, notes = offEntries };
+    }
+
+    /// <summary>
+    /// F-M918: der ZWEITE anstehende Termin einer Richtung — der, den <see cref="Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.TryDirectionFires"/>
+    /// zusätzlich kennt. Leer, wenn nur ein Topf ansteht oder der Worker keine Richtung ist. Die
+    /// Richtungszuordnung gehört hierher und nicht in die Schleife, die über ALLE Worker läuft (F-M436).
+    /// </summary>
+    /// <param name="coord">Der Zeitplan, oder null während eines Neustarts.</param>
+    /// <param name="workerKey">Der Schlüssel des Workers.</param>
+    /// <returns>ISO-Zeit des zweiten Termins und seine Art, sonst zwei leere Zeichenketten.</returns>
+    private static (string Iso, string Kind) SecondFireForWorker(
+        Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator? coord,
+        string workerKey)
+    {
+        if (coord == null)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        bool? upload = null;
+        if (string.Equals(workerKey, Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.DownloadWorkerKey, StringComparison.Ordinal))
+        {
+            upload = false;
+        }
+        else if (string.Equals(workerKey, Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal))
+        {
+            upload = true;
+        }
+
+        if (!upload.HasValue
+            || !coord.TryDirectionFires(upload.Value, out DateTime topfTag, out DateTime topfStunde)
+            || topfTag == default
+            || topfStunde == default)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        bool tagIstSpaeter = topfTag > topfStunde;
+        DateTime spaeter = tagIstSpaeter ? topfTag : topfStunde;
+        return (spaeter.ToString("O", System.Globalization.CultureInfo.InvariantCulture), tagIstSpaeter ? "daily" : "hourly");
     }
 
     /// <summary>

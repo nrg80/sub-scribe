@@ -136,7 +136,17 @@ CREATE TABLE IF NOT EXISTS report_job (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_report_job_key   ON report_job(dedupe_key);
 CREATE INDEX        IF NOT EXISTS ix_report_job_due   ON report_job(state, expires_at);
-CREATE INDEX        IF NOT EXISTS ix_report_job_purge ON report_job(expires_at);";
+CREATE INDEX        IF NOT EXISTS ix_report_job_purge ON report_job(expires_at);
+CREATE TABLE IF NOT EXISTS duplicate_block (
+  candidate_key TEXT PRIMARY KEY,
+  source        TEXT NOT NULL DEFAULT '',
+  language      TEXT NOT NULL DEFAULT '',
+  release_name  TEXT NOT NULL DEFAULT '',
+  media_item    TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL,
+  expires_at    TEXT NOT NULL
+);
+CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(expires_at);";
 
     private readonly string _path;
     private readonly ILogger? _logger;
@@ -315,6 +325,141 @@ WHERE id = $id;";
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// F-M921 (Betreiber-Anweisung 06.12.2026: „Wie in Meldedatenbank. Kann auch in die
+    /// Meldedatenbank"): ein Kandidat, dessen Inhalt nach dem Abruf als bereits bekannt erkannt
+    /// wurde, wird für die Vorhaltezeit der Meldedatenbank gesperrt — <b>65 Tage</b>, ausdrücklich
+    /// nicht für immer (F-M891: „permanent nein"). Bis hierher galt die Sperre nur im laufenden
+    /// Lauf; jeder neue Lauf holte dieselben Bytes erneut und zählte sie erneut als „after fetch
+    /// rejected" (gemessen 06.12.2026: 88 solcher Zeilen am Tag gegen 35 gespeicherte Dateien).
+    /// <para>
+    /// Die Zeile lebt in derselben Datei wie die Meldungen und wird von <see cref="PurgeDuplicates"/>
+    /// mit demselben Alter abgeräumt.
+    /// </para>
+    /// </summary>
+    /// <param name="candidateKey">Der Kandidatenschlüssel (Quelle, Kennung, Sprache, Release).</param>
+    /// <param name="source">Der Anzeigename der Quelle.</param>
+    /// <param name="language">Die Sprache des Kandidaten.</param>
+    /// <param name="releaseName">Der Release-Name des Kandidaten.</param>
+    /// <param name="mediaItem">Die Datei, an der der Abruf lief.</param>
+    /// <param name="nowUtc">Jetzt (UTC); leer heißt Systemzeit.</param>
+    /// <returns><c>true</c>, wenn die Sperre steht.</returns>
+    public bool RememberDuplicate(
+        string candidateKey,
+        string source,
+        string language,
+        string releaseName,
+        string mediaItem,
+        DateTime? nowUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(candidateKey))
+        {
+            return false;
+        }
+
+        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        Ensure();
+        using SqliteConnection conn = Open();
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+INSERT INTO duplicate_block (candidate_key, source, language, release_name, media_item, created_at, expires_at)
+VALUES ($key, $source, $lang, $release, $item, $created, $expires)
+ON CONFLICT(candidate_key) DO UPDATE SET
+  source = excluded.source,
+  language = excluded.language,
+  release_name = excluded.release_name,
+  media_item = excluded.media_item,
+  created_at = excluded.created_at,
+  expires_at = excluded.expires_at;";
+        cmd.Parameters.AddWithValue("$key", candidateKey);
+        cmd.Parameters.AddWithValue("$source", source ?? string.Empty);
+        cmd.Parameters.AddWithValue("$lang", language ?? string.Empty);
+        cmd.Parameters.AddWithValue("$release", releaseName ?? string.Empty);
+        cmd.Parameters.AddWithValue("$item", mediaItem ?? string.Empty);
+        cmd.Parameters.AddWithValue("$created", Stempel(jetzt));
+        cmd.Parameters.AddWithValue("$expires", Stempel(jetzt.AddDays(RetentionDays)));
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
+    /// <summary>F-M921: steht für diesen Kandidaten noch eine Sperre?</summary>
+    /// <param name="candidateKey">Der Kandidatenschlüssel.</param>
+    /// <param name="nowUtc">Jetzt (UTC); leer heißt Systemzeit.</param>
+    /// <returns><c>true</c>, wenn der Kandidat gesperrt ist (kein Abruf).</returns>
+    public bool IsDuplicateBlocked(string candidateKey, DateTime? nowUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(candidateKey) || !File.Exists(_path))
+        {
+            return false;
+        }
+
+        DateTime jetzt = (nowUtc ?? DateTime.UtcNow).ToUniversalTime();
+        using SqliteConnection conn = Open();
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM duplicate_block WHERE candidate_key = $key AND expires_at > $now LIMIT 1;";
+        cmd.Parameters.AddWithValue("$key", candidateKey);
+        cmd.Parameters.AddWithValue("$now", Stempel(jetzt));
+        return cmd.ExecuteScalar() is not null;
+    }
+
+    /// <summary>F-M921: alle noch geltenden Sperren — einmal je Lauf gelesen, nicht je Kandidat.</summary>
+    /// <param name="nowUtc">Jetzt (UTC).</param>
+    /// <returns>Die Schlüssel der gesperrten Kandidaten.</returns>
+    public HashSet<string> LiveDuplicateKeys(DateTime nowUtc)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        if (!File.Exists(_path))
+        {
+            return keys;
+        }
+
+        using SqliteConnection conn = Open();
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT candidate_key FROM duplicate_block WHERE expires_at > $now;";
+        cmd.Parameters.AddWithValue("$now", Stempel(nowUtc.ToUniversalTime()));
+        using SqliteDataReader r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (!r.IsDBNull(0))
+            {
+                keys.Add(r.GetString(0));
+            }
+        }
+
+        return keys;
+    }
+
+    /// <summary>F-M921: abgelaufene Sperren abräumen (dieselbe Vorhaltezeit wie die Meldungen).</summary>
+    /// <param name="nowUtc">Jetzt (UTC).</param>
+    /// <returns>Die Zahl der entfernten Sperren.</returns>
+    public int PurgeDuplicates(DateTime nowUtc)
+    {
+        if (!File.Exists(_path))
+        {
+            return 0;
+        }
+
+        using SqliteConnection conn = Open();
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM duplicate_block WHERE expires_at <= $now;";
+        cmd.Parameters.AddWithValue("$now", Stempel(nowUtc));
+        return cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>F-M921: alle Sperren löschen (Reset-Scope <c>reports</c> nimmt sie mit).</summary>
+    /// <returns>Die Zahl der gelöschten Sperren.</returns>
+    public int ClearDuplicates()
+    {
+        if (!File.Exists(_path))
+        {
+            return 0;
+        }
+
+        using SqliteConnection conn = Open();
+        using SqliteCommand cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM duplicate_block;";
+        return cmd.ExecuteNonQuery();
     }
 
     /// <summary>F-M891: alle Zeilen löschen (Reset-Scope <c>reports</c>).</summary>

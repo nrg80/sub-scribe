@@ -327,7 +327,8 @@ Check("the failure note runs over EVERY worker — no upload-only special case",
     noteBody.Contains("WorkerRunRegistry.KnownWorkers")
     && !noteBody.Contains("UploadWorkerKey") && !noteBody.Contains("DownloadWorkerKey"));
 Check("the note still appends the due moment after the reason",
-    page.Contains("return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '');"));
+    page.Contains("' — next attempt ' + when")
+    && page.Contains("'; ' + (d.due2Kind || 'daily') + ' fire ' + when2"));
 Check("a pending fire turns the LAMP to defer for every outcome",
     page.Contains("if (w.Deferred && wo !== 'run')"));
 Check("a failed row is no longer exempt from the deferral lamp",

@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 198 tests
 
-**550 tests** in 16 chapters. The number is the identity: a test keeps its
+**556 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1373,3 +1373,15 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T549:** Die Gewinn-Hürde trägt beide Messarten (F-M916), in `endpoints`. **2 Prüfungen.** Die Hürde steht als eigener Schritt hinter der Grenzprüfung des Tonwegs und misst `ScoreAfter − ScoreBefore` gegen 0,30 ab 1,0 s. Beide Wege melden ihre Ablehnung mit demselben Satz, damit ein Ausreißer im Protokoll nicht nach zwei Ursachen aussieht.
 
 **T550:** Eine Statuszeile sagt jede Sache einmal (F-M917), in `endpoints`. **2 Prüfungen.** Der Grund des Feuers trägt nur die Ursache — kein `— rescheduled`, kein `retry in N min` — und die Seite hängt den Termin genau einmal an. Geprüft am Wortlaut der Quellen, nicht an einem laufenden Server: die Zeile entsteht im Browser aus beiden Teilen.
+
+**T551:** Stehen beide Töpfe an, nennt die Zeile beide (F-M918), in `endpoints`. **3 Prüfungen.** Der nächste Lauf bleibt der frühere der beiden Termine; der zweite wird mit seiner Art (`daily`/`hourly`) angehängt, und der Koordinator gibt die beiden Töpfe einzeln heraus, statt sie wie bisher zu einem zu verschmelzen.
+
+**T552:** Der Balken misst gegen die Warteschlange dieses Laufs und wandert (F-M919), in `endpoints`. **4 Prüfungen.** Der Verteiler setzt den Nenner aus `filter.Count` — die Warteschlange dieses Laufs (F-M925). Beide Pipelines melden jeden Punkt an den Live-Stand, beide wartenden Aufgaben melden ihn an Jellyfins Balken, und die Seite liest ihn über einen eigenen Endpunkt — nicht aus einem Ereignis, das ein später Leser verpasst.
+
+**T553:** Die Statistik zählt den laufenden Lauf mit (F-M920), in `endpoints`. **2 Prüfungen.** Der Zuschlag steht in der Antwort von `Stats`, getrennt je Richtung, und gilt nur bei `Running` — sonst zählte die Zeile ihre eigenen Zahlen ein zweites Mal.
+
+**T554:** Ein als bekannt verworfener Kandidat bleibt 65 Tage gesperrt (F-M921), in `reporting`. **10 Prüfungen.** Gemessen wird an einem echten Store im Temp-Verzeichnis. Die Sperre teilt die Vorhaltezeit der Meldedatenbank und sperrt den Kandidaten. Sie steht in der Sperrliste des Laufs und lässt ihn nach 65 Tagen wieder frei. Bei erneutem Befund verlängert sie sich um die volle Frist. Der Refresh räumt nur abgelaufene Sperren ab, und beim Leeren bleiben die Meldungen stehen. Zwei Prüfungen halten die Verdrahtung: die Pipeline prüft **vor** dem Abruf und sperrt beim Verwerfen, der Refresh räumt ab und der Reset nimmt die Sperren mit.
+
+**T555:** Der Vorlauf der Staffel-Packs hat seinen eigenen Nenner (F-M922), in `endpoints`. **7 Prüfungen.** Gemessen am echten Zähler: `Begin` merkt sich die Warteschlange, `Sync` mit `total` stellt den Nenner auf die Paare, und danach steht die Warteschlange wieder. Der Upload meldet den Vorlauf mit dem Wort „packs", und der Endpunkt trägt beide Nenner.
+
+**T556:** Der OpenSubtitles-Agent nennt Produkt und laufende Version (F-M924), in `sources`. **2 Prüfungen.** Der Wert wird aus dem Assembly gebaut (`Sub Scribe v<Version>`, Form „App vX.Y") und der feste alte Text steht nicht mehr im Baum.
