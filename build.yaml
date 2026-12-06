@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.32"
+version: "12.4.2.33"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,11 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.33: the season-pack prepass reports its own count, so the upload bar moves instead of
+       standing at 0.0 % for the whole prepass - measured on prod: run start 13:04:26, the row
+       sat at "0 of 244 (0.0 %)" while 2,687 prepass lines went by, and the item loop was the only
+       reporter. The phase is now called "packs", and the queue denominator comes back before the
+       item loop; the queue size stays visible as its own number (F-M922).
   v12.4.2.32: the run progress bar measures against the WHOLE queue and moves - Jellyfin's task bar
        reports it every three seconds and the status page shows it as its first block; the
        statistics count the running run along instead of jumping at its end (F-M919, F-M920).

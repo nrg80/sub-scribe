@@ -1895,6 +1895,12 @@
       "checks": 10,
       "requirement": "F-M921",
       "title": "Ein bekannter Kandidat bleibt 65 Tage gesperrt."
+    },
+    "T555": {
+      "suite": "endpoints",
+      "checks": 7,
+      "requirement": "F-M922",
+      "title": "Der Pack-Vorlauf meldet gegen seine eigenen Paare."
     }
   }
 }

@@ -36,6 +36,9 @@ public static class LiveRunProgress
         {
             slot.Running = total > 0;
             slot.Total = Math.Max(total, 0);
+            // F-M922: der Nenner der Warteschlange bleibt fest, auch wenn eine Vorlaufphase
+            // (Staffel-Packs) zeitweise gegen ihre eigene Menge zählt.
+            slot.QueueTotal = Math.Max(total, 0);
             slot.Done = 0;
             slot.Phase = "seeding";
             slot.StartedUtc = DateTime.UtcNow;
@@ -89,6 +92,11 @@ public static class LiveRunProgress
     /// <param name="seasonPacksDownloaded">Pakete im Abruf.</param>
     /// <param name="seasonPacksUploaded">Pakete in der Abgabe.</param>
     /// <param name="fittedToAudio">Ausrichtungen auf den Ton.</param>
+    /// <param name="total">
+    /// F-M922: der Nenner, gegen den <paramref name="done"/> in DIESER Phase zählt — der Vorlauf der
+    /// Staffel-Packs meldet seine Paare, die Einzelposten-Schleife die Warteschlange. Ohne Angabe
+    /// bleibt der zuletzt gesetzte Nenner stehen.
+    /// </param>
     public static void Sync(
         bool upload,
         int done,
@@ -98,11 +106,17 @@ public static class LiveRunProgress
         long rejectedUpload = 0,
         long seasonPacksDownloaded = 0,
         long seasonPacksUploaded = 0,
-        long fittedToAudio = 0)
+        long fittedToAudio = 0,
+        int? total = null)
     {
         var slot = Slot(upload);
         lock (Gate)
         {
+            if (total.HasValue)
+            {
+                slot.Total = Math.Max(0, total.Value);
+            }
+
             slot.Done = Math.Max(0, done);
             slot.Downloaded = Math.Max(0, downloaded);
             slot.Uploaded = Math.Max(0, uploaded);
@@ -140,6 +154,7 @@ public static class LiveRunProgress
             {
                 Running = slot.Running,
                 Total = slot.Total,
+                QueueTotal = slot.QueueTotal,
                 Done = slot.Done,
                 Phase = slot.Phase,
                 StartedUtc = slot.StartedUtc,
@@ -161,6 +176,7 @@ public static class LiveRunProgress
     {
         public bool Running;
         public int Total;
+        public int QueueTotal;
         public int Done;
         public string Phase = "idle";
         public DateTime StartedUtc = DateTime.MinValue;
@@ -183,6 +199,12 @@ public sealed class LiveRunSnapshot
 
     /// <summary>Die Zahl der Punkte in der Warteschlange dieses Laufs.</summary>
     public int Total { get; init; }
+
+    /// <summary>
+    /// F-M922: die Größe der Warteschlange dieses Laufs — fest, auch wenn <see cref="Total"/> in einer
+    /// Vorlaufphase (Staffel-Packs) gegen deren eigene Menge zählt.
+    /// </summary>
+    public int QueueTotal { get; init; }
 
     /// <summary>Die Zahl der bis hierher abgearbeiteten Punkte.</summary>
     public int Done { get; init; }

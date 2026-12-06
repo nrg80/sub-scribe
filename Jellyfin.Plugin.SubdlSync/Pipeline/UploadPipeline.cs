@@ -721,6 +721,13 @@ public sealed class UploadPipeline : IPackFiller
         _allePacksSource.Clear();
         _packAbsorbed.Clear(); // F-M429: the memory of this run's packs, not the previous run's
 
+        // F-M922 (Betreiber-Befund 06.12.2026: „Der Upload zeigt komische prozente"): der Vorlauf der
+        // Staffel-Packs meldete gar nichts, deshalb stand die Zeile 10 Minuten auf „0 of 244 (0.0 %)".
+        // Er meldet jetzt seine Paare (Phase „packs"), und die Einzelposten-Schleife stellt danach den
+        // Nenner der Warteschlange wieder her. Deren Größe wird hier EINMAL gemerkt, bevor der Vorlauf
+        // den Nenner umstellt.
+        int warteschlange = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).QueueTotal;
+
         var items = CollectItems(_config.SelectedLibraries);
         summary.FilesSeen = items.Count; // (not logged — stats-free log)
 
@@ -955,6 +962,10 @@ public sealed class UploadPipeline : IPackFiller
                     ? string.Empty
                     : $"; not in the slot: {tvstDraussen} (F-M645)");
 
+            // F-M922: die Phase bekommt ihr eigenes Wort — „seeding" stand hier, obwohl längst Packs
+            // gebaut wurden, und der Zähler stand still.
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "packs");
+
             foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
             {
                 // F-M640: dieselbe Zaehlung fuer beide Quellen — eine Staffel mit einem Paar hat ihre
@@ -962,6 +973,12 @@ public sealed class UploadPipeline : IPackFiller
                 geplantProStaffel[(packImdb, packSeason)] =
                     (geplantProStaffel.TryGetValue((packImdb, packSeason), out int schonGeplant) ? schonGeplant : 0) + 1;
                 fuellVersuche++;
+                // F-M922: der Vorlauf zählt gegen seine EIGENE Menge (die Paare), nicht gegen die
+                // Warteschlange — sonst bliebe der Balken bei 590 Paaren stundenlang auf 0 %.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                    upload: true,
+                    done: fuellVersuche,
+                    total: Math.Max(packPaare.Count, 1));
 
                 // F-M647/F-M648: SAMMELN und URTEILEN — EINMAL je Paar, fuer alle Quellen des Slots.
                 // Vollstaendigkeit, Sprache, Folge N, Qualitaet/Bildrate und die Herkunft des Textes
@@ -1179,6 +1196,16 @@ public sealed class UploadPipeline : IPackFiller
             {
                 // F-M919: siehe DownloadPipeline — die Phase steht als Wort im Statusblock.
                 Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "upload");
+                // F-M922: zurück auf den Nenner der Warteschlange — der Vorlauf hat ihn auf die Zahl der
+                // Paare gestellt, und ohne diese Zeile stünde die Abgabe danach gegen 590 statt gegen 244.
+                if (warteschlange > 0)
+                {
+                    Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                        upload: true,
+                        done: Math.Max(0, idx - 1),
+                        total: warteschlange);
+                }
+
             }
 
             // Fine-grained progress: item start + item done (per-stream uploads report in between)

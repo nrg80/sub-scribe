@@ -313,6 +313,9 @@ public class ScribeStatusController : ControllerBase
         {
             running = stand.Running,
             total = stand.Total,
+            // F-M922: die Größe der Warteschlange bleibt sichtbar, auch wenn der Vorlauf der
+            // Staffel-Packs gerade gegen seine eigene Menge zählt.
+            queueTotal = stand.QueueTotal,
             done = stand.Done,
             percent = stand.Percent,
             phase = stand.Phase,

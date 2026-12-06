@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.32.
+**Status:** Implementation — v12.4.2.33.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -18,7 +18,7 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](#1-objective-and-scope) — 2 requirements
 - [2. Seeder — what enters the queue](#2-seeder-what-enters-the-queue) — 14 requirements
-- [3. Upload Pipeline](#3-upload-pipeline) — 142 requirements
+- [3. Upload Pipeline](#3-upload-pipeline) — 143 requirements
  - [3.1 Quality Gates — Upload](#31-quality-gates-upload) — 11 requirements
  - [3.2 Dry Run — Upload](#32-dry-run-upload) — 3 requirements
  - [3.3 Season Packs — Upload](#33-season-packs-upload) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
@@ -486,6 +486,10 @@ That applies to **every** of the seven workers: the two directions (download, up
 **F-M921 [D]:** **Ein Kandidat, dessen Inhalt schon bekannt war, wird für 65 Tage gesperrt — und ab dann vor dem Abruf ausgelassen.** Betreiber-Anweisung 06.12.2026, wörtlich: „Wie in Meldedatenbank. Kann auch in die Meldedatenbank". Die Vorhaltezeit ist die der Meldedatenbank (`RetentionDays = 65`), ausdrücklich nicht „für immer" (F-M891). Bis hierher galt die Sperre nur im laufenden Lauf. Jeder neue Lauf holte dieselben Bytes wieder und zählte sie wieder als „after fetch rejected". Gemessen am 06.12.2026: **88** solche Zeilen an einem Tag gegen **35** gespeicherte Dateien, davon 75 in `ENG` und 13 in `DEU`.
 
 Die Zeile wohnt in derselben Datei wie die Meldungen (Tabelle `duplicate_block`), trägt Quelle, Sprache, Release und Datei und wird beim Verwerfen geschrieben. Im HI-Durchlauf steht die Prüfung **vor** dem Abruf: ist der Kandidat gesperrt, gibt es keine Anfrage an die Quelle, kein Kontingent wird verbraucht, und der Zähler bleibt ehrlich. Der Database-Refresh räumt abgelaufene Sperren ab und nennt ihre Zahl; der Reset-Scope `reports` nimmt sie mit. Ist die Datenbank nicht lesbar, gilt nur die Sperre des Laufs — der Lauf wird nicht angehalten. Gemessen in T554.
+
+**F-M922 [D]:** **Der Vorlauf der Staffel-Packs meldet seinen eigenen Stand, danach gilt wieder die Warteschlange.** Betreiber-Befund 06.12.2026, wörtlich: „Der Upload zeigt komische prozente". Gemessen auf prod: der Upload-Lauf startete 13:04:26, `Begin` setzte um 13:07:52 „0 of 244 (0.0 %)", und bis 13:11 standen **2.687** Vorlauf-Zeilen im Log („season pack — … no pack this run"), ohne dass der Zähler sich rührte. Prozent meldete nur die Einzelposten-Schleife.
+
+Der Vorlauf zählt jetzt je Paar gegen die Zahl der Paare und setzt die Phase „packs". Vor der Einzelposten-Schleife wird der Nenner der Warteschlange wiederhergestellt. Die Warteschlangengröße bleibt als `queueTotal` sichtbar, auch während der Vorlauf gegen seine eigene Menge läuft. Ein `Sync` ohne `total` lässt den zuletzt gesetzten Nenner stehen. Gemessen in T555.
 
 ### 3.4 Upload completion criteria
 
