@@ -826,9 +826,12 @@ def main():
 
     # F-M913/F-M914: the switch names the reference the fit really uses — the file's own embedded
     # subtitle. The audio is only the fallback, so "spoken track" no longer describes the switch.
-    check("the download switch names the embedded subtitle",
-          "Automatically synchronize subtitle to the embedded subtitle" in html,
+    check("the download switch names the sync without promising a reference",
+          "Automatically synchronize subtitle</span>" in html,
           "switch wording not updated")
+    check("the switch description names the embedded subtitle as the reference",
+          "with the file's first embedded subtitle" in html,
+          "the reference is not named")
     check("the switch no longer promises a fit on the spoken track",
           "synchronize subtitle to spoken track" not in html,
           "old wording left behind")

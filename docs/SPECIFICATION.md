@@ -987,7 +987,7 @@ Only the deploy rule's OWN refusal counts: a refusal that says the file is **wro
 
 The alignment's status is its own readout, in ONE place: a **row of its own** in the Workers list — `Auto-Sync`, kept as `WorkerRunRegistry.AutoSyncWorkerKey` — separate from Download, which cannot say whether anything was aligned. A second readout (a light under the download switch) is asserted ABSENT (T134). **The words and colours are the existing ones** (F-M268): `ok` green when it aligned something or was already in sync, `skipped` grey when switched off or nothing measured, `failed` red when the run failed and aligned nothing; a DRY RUN reports `skipped`.
 
-**The statistics count successful auto-syncs only.** The row is `Downloads: Auto-Sync`, reading the fitted-to-audio figure, advanced ONLY where a correction was really applied; an already-good file (F-M321) does NOT reach it and keeps the already-good mark. The setting's label reads *"Automatically synchronize subtitle to the embedded subtitle"*; the postprocessing row is `Upl. Postproc.`.
+**The statistics count successful auto-syncs only.** The row is `Downloads: Auto-Sync`, reading the fitted-to-audio figure, advanced ONLY where a correction was really applied; an already-good file (F-M321) does NOT reach it and keeps the already-good mark. The setting's label reads *"Automatically synchronize subtitle"*; its description names the file's own first embedded subtitle as the reference, the audio as the fallback, and the index rules 01/51. the postprocessing row is `Upl. Postproc.`.
 
 **F-M323 [D]:** **The auto-sync is a WORKER of its own — it is handed the subtitle and hands back a status and its output.**
 

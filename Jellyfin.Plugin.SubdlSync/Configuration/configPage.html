@@ -614,9 +614,9 @@
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="QaDownloadAutoSync" name="QaDownloadAutoSync" type="checkbox" is="emby-checkbox" />
-                                <span>Automatically synchronize subtitle to the embedded subtitle</span>
+                                <span>Automatically synchronize subtitle</span>
                             </label>
-                            <div class="fieldDescription">Aligns a fetched subtitle segment-wise on the file's own first embedded subtitle, line start against line start. The audio is read only when the file has no usable text track. A file the alignment finds nothing wrong with is kept as the best version: it takes index 01 upward, together with a copy of it from index 51 upward. A file that could not be aligned — or that is out of sync beyond repair — is kept from index 51 upward as well. Default: on.</div>
+                            <div class="fieldDescription">Aligns a fetched subtitle line-start against line-start with the file's first embedded subtitle. The audio track is read only when the file carries no usable subtitle of its own. A subtitle that already fits is kept as the best version and takes index 01 upward, with a copy from index 51 upward; one that could not be aligned, or is out of sync beyond repair, is kept from index 51 upward. Default: on. A file the alignment finds nothing wrong with is kept as the best version: it takes index 01 upward, together with a copy of it from index 51 upward. A file that could not be aligned — or that is out of sync beyond repair — is kept from index 51 upward as well. Default: on.</div>
                         </div>
 
                         
