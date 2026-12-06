@@ -5,8 +5,8 @@ Sub Scribe keeps your Jellyfin library subtitled. It works with five subtitle si
 [moviesubtitles.org](https://www.moviesubtitles.org),
 [opensubtitles.com](https://www.opensubtitles.com) and
 [subsource.net](https://subsource.net). It **downloads** the subtitles that are missing for
-the languages and libraries you pick, **synchronizes them to the audio track**, and **uploads** the
-subtitle tracks that already sit inside your own media files. Every source has a download switch of its own and,
+the languages and libraries you pick, **synchronizes them against the file's own embedded subtitle**, and **uploads** the
+subtitle tracks that already sit inside your own media files. The audio track is read only when a file carries no subtitle of its own. Every source has a download switch of its own and,
 where the site accepts an upload, an upload switch; you decide in which order the sources are asked.
 
 Written by an **AI agent** under the maintainer's direction.
