@@ -12,9 +12,9 @@
         "version": "12.4.2.30",
         "changelog": "v12.4.2.30: the gain hurdle of 0.30 now also guards the audio way - a shift of -20.00 s slipped through\n       on prod because only the text way asked for the gain; the status line names the cause of a deferral\n       once (no \"rescheduled\" beside \"next attempt\"); the sync switch spells the two slot ranges in short\n       words; the opensubtitles key says it must be cleared for upload (F-M916, F-M917).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.30-dev/Jellyfin.Plugin.SubdlSync_12.4.2.30.zip",
-        "checksum": "435872ef2dff1692c7e7b56bb42a549c",
-        "timestamp": "2026-12-06T08:52:57Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.30/Jellyfin.Plugin.SubdlSync_12.4.2.30.zip",
+        "checksum": "ce84939b64d191b06a45b0b90ea25a11",
+        "timestamp": "2026-12-06T11:10:29Z"
       }
     ]
   }
