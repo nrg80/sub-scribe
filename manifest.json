@@ -12,9 +12,9 @@
         "version": "12.4.2.35",
         "changelog": "v12.4.2.35: an on-arrival run measures against its own items (8), not the whole direction\n       directory (1,400) — the denominator is now filter.Count (F-M925).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.35-dev/Jellyfin.Plugin.SubdlSync_12.4.2.35.zip",
-        "checksum": "a3269e39f9c91681df1a5ebc28394258",
-        "timestamp": "2026-12-06T14:29:19Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.35/Jellyfin.Plugin.SubdlSync_12.4.2.35.zip",
+        "checksum": "9fda53479de68ef6694942e29d28b178",
+        "timestamp": "2026-12-06T15:23:37Z"
       }
     ]
   }
