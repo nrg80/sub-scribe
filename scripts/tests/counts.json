@@ -1908,6 +1908,12 @@
       "requirement": "F-M924",
       "title": "Der OpenSubtitles-Agent nennt Produkt und laufende Version.",
       "note": "DefaultUserAgent aus dem Assembly; der feste Wert SubScribe v0.1 ist weg."
+    },
+    "T557": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M926",
+      "title": "Die Such-Wache votet auch die Tagesfrist mit."
     }
   }
 }

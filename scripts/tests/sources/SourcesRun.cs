@@ -2840,6 +2840,27 @@ internal static class Program
               && pipeline835.Contains("its content was already fetched once in this run (F-M891)", StringComparison.Ordinal),
             "F-M891: die Laufsperre wird VOR dem Abruf geprueft — kein zweiter Request, ein Skip statt Reject");
 
+        // ---- F-M926 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber
+        // anscheinend nicht", danach „Mein Freund. Lies die Aufgabenstellung"): F-M902 lässt vier
+        // Tageslimits um das Maximum abstimmen. Gemessen auf prod um 17:27:08: subsource meldete in der
+        // SUCHE „Daily request limit reached", die Such-Richtung stand aber auf „hour, 731/1800,
+        // Available" — die Wache stieg aus, bevor gevotet wurde. Die Tagesfrist (0/7200, reset
+        // 07.12. 08:09 UTC) las nur der Anzeige-Baustein. Im Topf lag allein os (23:59:59 UTC), das
+        // Feuer stand auf 01:55 local, sieben Stunden vor dem, was subsource braucht.
+        int tagWacheIndex = pipeline835.IndexOf("antwort = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal);
+        int erschoepftIndex = pipeline835.IndexOf("antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist", StringComparison.Ordinal);
+        Check(tagWacheIndex > 0 && erschoepftIndex > tagWacheIndex,
+            "F-M926: ist die gefragte Richtung frei, liest die Such-Wache das TAGESfenster derselben Quelle nach — vor der Erschoepft-Pruefung");
+        Check(pipeline835.Contains("if (antwort.State is not Sources.SourceQuotaState.Spent)\n        {\n            try\n            {\n                antwort = await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal),
+            "F-M926: die Nachlese haengt an genau der Bedingung, die den Ausstieg bisher verursachte");
+        Check(pipeline835.Contains("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(\n            upload: false,\n            frist.UtcDateTime,\n            antwort.Window,", StringComparison.Ordinal),
+            "F-M926: gevotet wird mit dem FENSTER der Auskunft — die Tagesfrist landet damit im Tages-Topf");
+        var ssTagesfrist = new DateTime(2026, 12, 7, 8, 9, 54, DateTimeKind.Utc);
+        var osTagesfrist = new DateTime(2026, 12, 6, 23, 59, 59, DateTimeKind.Utc);
+        Check(Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(osTagesfrist, ssTagesfrist) == ssTagesfrist
+              && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(ssTagesfrist, osTagesfrist) == ssTagesfrist,
+            "F-M926: mit den gemessenen Fristen gewinnt subsource (07.12. 08:09 UTC) gegen os (06.12. 23:59 UTC) — beide Reihenfolgen");
+
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.
