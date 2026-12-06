@@ -1,9 +1,10 @@
 # Caching
 
-Three things are kept between runs so that nothing is paid for twice: the answers TMDb gave, the subtitle texts
-that were cut out of a media file, and the archives the sources handed out. Two stores carry them, and neither store
-carries a decision — anything in them may be deleted, and the plugin then simply asks again. The normative rules
-stand in §7 and §14 of `SPECIFICATION.md`; the words are those of `TERMS.md`.
+Four things are kept between runs so that nothing is paid for twice: the answers TMDb gave, the subtitle texts that
+were cut out of a media file, the archives the sources handed out, and the loudness envelope of a spoken track. Three
+stores carry them, and none of them carries a decision — anything in them may be deleted, and the plugin then simply
+asks, extracts or decodes again. The normative rules stand in §7, §14 and §4.3 of `SPECIFICATION.md`; the words are
+those of `TERMS.md`.
 
 ## What a store is, and what it is not
 
@@ -51,6 +52,34 @@ One rule is deliberately not built. Facts are still asked with a language in the
 blocks, so the shelf is smaller today than this paper wants it; the rule waits for the call sites. One address also
 slips past the handler, because the status page builds its own HTTP client and asks for the TMDb configuration every
 time.
+
+## The envelope store
+
+The audio fit needs the loudness of the file, one value per 20 ms frame. Decoding it is the expensive half of the
+work: measured on 05.12.2026 a single audio fit took a median of 22 s, at least 14 s and at most 73 s, and a file has
+several candidates. The envelope depends on the file and the track, never on the subtitle, so it is decoded once.
+
+### Its own file, beside the state
+
+The envelopes live in `audio-fit.sqlite` beside the state database, in a table of their own, and the state reset does
+not touch that file: an envelope is a consumable, and clearing verdicts, locks and counters must not cost a decode.
+The key is path, size, modification time and track, so a replaced file finds no entry of its own and simply misses.
+It holds roughly 144 KB per hour of material before packing.
+
+### Packed, and measured packed
+
+Each envelope is a small header and one little-endian float per frame, packed with GZip before it is written
+(F-M915). Rows of the old, unpacked form stay readable, and the ceiling measures the **packed** size, because that is
+the space on disk. Measured on the test bench: 70.104 values took 246.533 bytes packed instead of 280.428 bytes raw,
+88 per cent.
+
+### Three days, 128 MB
+
+The defaults are three days and 128 MB, and both are switches of the plugin. Pruning runs in two places: after every
+write, and in the Database Refresh, which runs whether or not anything is downloaded. The second place is what keeps
+an idle store from holding its old entries forever. First everything older than the retention goes, then the oldest
+rows until the sum is under the ceiling. The store is fail-open: any read or write error counts as a miss, and a
+damaged store may never hold up a fetch.
 
 ## The archive store
 
@@ -113,8 +142,8 @@ wrong caller. An oversized body: anything above the per-entry ceiling stays wher
 Retention counts days from the last use and a hit moves the entry to now, so a track that keeps being sent does not
 age out while dead entries sit still. The defaults are 15 days and 256 MB; both switches belong to the cache and not
 to a source. A run starts by trimming, first everything older than the retention and then the oldest entries until
-the ceiling is met, and a reset of the plugin database purges the cache with it, because a reset means forget
-everything. One stale case stays: a replaced file with the same size and the same modification time, which the
+the ceiling is met, and the Database Refresh trims again whether or not a run happens (F-M915). A reset of the plugin
+database purges the cache with it, because a reset means forget everything. One stale case stays: a replaced file with the same size and the same modification time, which the
 change time closes because it cannot be set back from outside. A remuxed container changes its size and often the
 order of its streams, so the name no longer matches and the entry is a miss — the correct answer, not a defect.
 
@@ -134,7 +163,9 @@ logs at Detail:
 
 Every line of it starts with `[Sub Scribe-Cache]`, so one search finds all of them. The shelf logs in the
 same fashion — one line per hit, miss and store, with the kind of the fact and the lifetime in days — but
-only when the plugin logs at Debug.
+only when the plugin logs at Debug. The envelope store logs nothing of its own: a miss is normal traffic and
+would drown the log. Its numbers appear once, in the refresh line
+`Ablagen aufgeräumt: Audio N entfernt, Archiv N, TMDB N`.
 
 ## The checks
 
@@ -142,7 +173,8 @@ The suite `archivecache` covers the store itself — a hit inside a run, a hit a
 retention, the ceiling, the purge and every log line. The suite `tvsubtitles` covers the season ZIP as the first
 step: one fetch for five episodes, a member read from disk with no request, and what happens when an archive is
 broken. The suite `endpoints` covers the switches on the source cards and the fact that no upload endpoint carries a
-pack switch of its own.
+pack switch of its own. T546 and T548 cover the envelope store: the track it is built from, the packed form, the
+readable old rows, and the refresh that prunes every store.
 
 [SPECIFICATION.md](SPECIFICATION.md), F-M370, F-M542, F-M555, F-M663, F-M665, F-M719, F-M763, F-M766, F-M767,
-F-M768, F-M772, F-M773, F-M775, F-M776, F-M777, F-M778. F-M774 is deliberately not built.
+F-M768, F-M772, F-M773, F-M775, F-M776, F-M777, F-M778, F-M912, F-M913, F-M915. F-M774 is deliberately not built.
