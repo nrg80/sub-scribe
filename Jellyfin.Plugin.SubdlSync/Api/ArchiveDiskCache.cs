@@ -345,12 +345,13 @@ public sealed class ArchiveDiskCache
     /// Drops expired archives and then the oldest ones until the ceiling is met. Called at run
     /// start, so a run never begins on a full volume.
     /// </summary>
-    public void Trim()
+    /// <returns>Anzahl der entfernten Archive (abgelaufen plus verdrängt).</returns>
+    public int Trim()
     {
         if (!Enabled || _directory == null)
         {
             Log("trim skipped — the cache is off (F-M767)");
-            return;
+            return 0;
         }
 
         lock (_sync)
@@ -383,7 +384,7 @@ public sealed class ArchiveDiskCache
                     Log(
                         "trim — {Expired} expired, nothing evicted; {Count} archive(s) / {Total} B held, ceiling {Max} B (F-M767)",
                         abgelaufen, files.Count, total, _maxBytes);
-                    return;
+                    return abgelaufen;
                 }
 
                 int verdrangt = 0;
@@ -402,12 +403,15 @@ public sealed class ArchiveDiskCache
                 Log(
                     "trim — {Expired} expired, {Evicted} evicted for the size ceiling; {Total} B held, ceiling {Max} B (F-M767)",
                     abgelaufen, verdrangt, total, _maxBytes);
+                return abgelaufen + verdrangt;
             }
             catch (Exception ex)
             {
                 LastError = ex.Message;
                 Log("trim failed — {Error} (F-M767)", ex.Message);
             }
+
+            return 0;
         }
     }
 

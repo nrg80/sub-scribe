@@ -2243,6 +2243,23 @@ internal static class Program
         Check("F-M914: ohne Feuer ist ein gespeichertes deferred grau, nicht gelb",
             page914.Contains("} else if (wo === 'deferred') {", StringComparison.Ordinal)
             && page914.Contains("oc = { color: '#767676', text: 'defer' };", StringComparison.Ordinal));
+        string audio915 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Qa", "AudioFitCache.cs"));
+        string refresh915 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
+        Check("F-M915: die Huellkurve wird gepackt abgelegt",
+            audio915.Contains("MagicGzip = \"SSAF0002\"", StringComparison.Ordinal)
+            && audio915.Contains("byte[] blob = Packen(roh);", StringComparison.Ordinal)
+            && audio915.Contains("GZipStream", StringComparison.Ordinal));
+        Check("F-M915: alte, ungepackte Eintraege bleiben lesbar",
+            audio915.Contains("blob = Entpacken(blob);", StringComparison.Ordinal)
+            && audio915.Contains("SequenceEqual(Encoding.ASCII.GetBytes(Magic))", StringComparison.Ordinal));
+        Check("F-M915: der Refresh raeumt alle drei Ablagen auf",
+            refresh915.Contains("AudioFitCache.PruneFile(dataDir)", StringComparison.Ordinal)
+            && refresh915.Contains("ArchiveDiskCache(_logger, LogLevelMode.Normal)", StringComparison.Ordinal)
+            && refresh915.Contains("TmdbCache.Trim()", StringComparison.Ordinal)
+            && refresh915.Contains("Ablagen aufgeräumt", StringComparison.Ordinal));
+        Check("F-M915: die Huellkurve laesst sich ohne Schreiben aufraeumen",
+            audio915.Contains("public static int PruneFile(string? dataFolder)", StringComparison.Ordinal)
+            && audio915.Contains("using var cn = Open(db);", StringComparison.Ordinal));
         Check("F-M913: die Referenzspur kommt aus dem Extraktions-Cache des Hauses",
             ref913.Contains("Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0", StringComparison.Ordinal)
             && ref913.Contains("Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, inhalt)", StringComparison.Ordinal)

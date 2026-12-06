@@ -56,6 +56,12 @@ public static class AudioFitCache
     /// <summary>Kennung im Kopf jeder Hüllkurve; eine Änderung an der Berechnung hebt sie an.</summary>
     private const string Magic = "SSAF0001";
 
+    /// <summary>
+    /// Kennung der gezippten Form (Betreiber-Auftrag 06.12.2026: „Hüllkurve zippen"). Der Inhalt ist
+    /// derselbe Kopf wie in <see cref="Magic"/>, nur gepackt abgelegt; alte Einträge bleiben lesbar.
+    /// </summary>
+    private const string MagicGzip = "SSAF0002";
+
     /// <summary>Länge des Kopfes: 8 Byte Kennung, 4 Byte Anzahl.</summary>
     private const int HeaderBytes = 12;
 
@@ -178,6 +184,10 @@ public static class AudioFitCache
             byte[] blob = (byte[])leser.GetValue(1);
             leser.Close();
 
+            // F-M915: die gezippte Form trägt ihre Kennung erst nach dem Auspacken — gepackt sind es
+            // die GZip-Kopfdaten. Alles andere gilt als Fehltreffer, alte Einträge der Form 0001
+            // werden unverändert gelesen.
+            blob = Entpacken(blob);
             if (blob.Length < HeaderBytes
                 || !blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
             {
@@ -229,13 +239,18 @@ public static class AudioFitCache
 
         try
         {
-            byte[] blob = new byte[HeaderBytes + (levels.Length * 4)];
-            Encoding.ASCII.GetBytes(Magic).CopyTo(blob, 0);
-            BinaryPrimitives.WriteInt32LittleEndian(blob.AsSpan(8, 4), levels.Length);
+            byte[] roh = new byte[HeaderBytes + (levels.Length * 4)];
+            Encoding.ASCII.GetBytes(Magic).CopyTo(roh, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(roh.AsSpan(8, 4), levels.Length);
             for (int i = 0; i < levels.Length; i++)
             {
-                BinaryPrimitives.WriteSingleLittleEndian(blob.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
+                BinaryPrimitives.WriteSingleLittleEndian(roh.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
             }
+
+            // F-M915 („Hüllkurve zippen"): abgelegt wird die gepackte Form, gemessen wird auch die
+            // gepackte Größe — die Obergrenze soll den Platz auf der Platte begrenzen, nicht die
+            // Größe vor dem Packen.
+            byte[] blob = Packen(roh);
 
             string schluessel = Key(mediaPath, audioMap);
             using var cn = Open(db);
@@ -318,6 +333,92 @@ public static class AudioFitCache
             }
 
             return entfernt;
+        }
+    }
+
+    /// <summary>
+    /// F-M915: packt eine Hüllkurve mit GZip. Bei einem Fehler geht die rohe Form raus — eine
+    /// ungepackte Zeile ist besser als keine.
+    /// </summary>
+    /// <param name="roh">Die Hüllkurve mit Kopf.</param>
+    /// <returns>Die abzulegende Form.</returns>
+    private static byte[] Packen(byte[] roh)
+    {
+        try
+        {
+            using var ziel = new MemoryStream();
+            using (var zip = new System.IO.Compression.GZipStream(ziel, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+            {
+                zip.Write(roh, 0, roh.Length);
+            }
+
+            return ziel.ToArray();
+        }
+        catch (Exception)
+        {
+            return roh;
+        }
+    }
+
+    /// <summary>
+    /// F-M915: packt eine gespeicherte Zeile aus, falls sie gepackt ist, und lässt alles andere, wie
+    /// es ist. Eine unlesbare Zeile gilt als Fehltreffer.
+    /// </summary>
+    /// <param name="blob">Die gespeicherte Form.</param>
+    /// <returns>Die Hüllkurve mit Kopf, oder eine leere Folge.</returns>
+    private static byte[] Entpacken(byte[] blob)
+    {
+        if (blob.Length >= 8 && blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
+        {
+            return blob;
+        }
+
+        try
+        {
+            using var quelle = new MemoryStream(blob);
+            using var zip = new System.IO.Compression.GZipStream(quelle, System.IO.Compression.CompressionMode.Decompress);
+            using var ziel = new MemoryStream();
+            zip.CopyTo(ziel);
+            return ziel.ToArray();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// F-M915 (Betreiber-Auftrag 06.12.2026: „Aufräumen für alle caches zusätzlich in den db refresh.
+    /// Audio cache in den db refresh"): räumt die Ablage auf, ohne dass etwas geschrieben werden muss.
+    /// <para>
+    /// Bis hierher lief das Aufräumen NUR beim Schreiben mit — eine Ablage, die lange nichts Neues
+    /// gesehen hat, hielt ihre alten Einträge also beliebig lange. Der Database Refresh ruft das jetzt
+    /// zusätzlich auf; er läuft auch dann, wenn kein Abruf stattfindet.
+    /// </para>
+    /// </summary>
+    /// <param name="dataFolder">Der Datenordner des Plugins.</param>
+    /// <returns>Anzahl der entfernten Einträge; 0, wenn es nichts zu tun gab.</returns>
+    public static int PruneFile(string? dataFolder)
+    {
+        if (string.IsNullOrWhiteSpace(dataFolder))
+        {
+            return 0;
+        }
+
+        string db = Path.Combine(dataFolder, "audio-fit.sqlite");
+        if (!File.Exists(db))
+        {
+            return 0;
+        }
+
+        try
+        {
+            using var cn = Open(db);
+            return Prune(cn);
+        }
+        catch (Exception)
+        {
+            return 0;
         }
     }
 

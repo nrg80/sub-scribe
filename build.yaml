@@ -70,6 +70,11 @@ changelog: >
        description names the reference and the fallback. The GUI guard checks both the new wording
        and the absence of the old one. The switch itself carries only "Automatically synchronize
        subtitle"; everything that describes the reference sits in the description below it.
+       v12.4.2.29: the envelope is stored packed (GZip, tag SSAF0002; unpacked rows of the old form
+       stay readable), and the ceiling measures the packed size, i.e. the space on disk. Every cache
+       is now pruned by the Database Refresh as well: audio envelopes, the archive with the extracted
+       tracks, and the TMDb shelf. Until now pruning ran only on write, so a cache without fresh
+       traffic kept its old entries for as long as it was idle.
   v12.4.2.27: the two buttons "Run download now" and "Run upload now" report what the server actually
        answered. Until now the page only read the reason field of the reply, so an answer without one —
        an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while

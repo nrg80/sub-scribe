@@ -154,6 +154,34 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         try
         {
+            // F-M915 (Betreiber-Auftrag 06.12.2026, wörtlich: „Aufräumen für alle caches zusätzlich in
+            // den db refresh. Audio cache in den db refresh"): jede Ablage räumte bisher nur BEIM
+            // SCHREIBEN auf. Eine Ablage, die lange nichts Neues sieht, hielt ihre alten Einträge also
+            // beliebig lange — der Refresh läuft auch dann, wenn nichts abgerufen wird, und räumt jetzt
+            // jede Ablage nach ihren eigenen Regeln: Hüllkurven (3 Tage / 128 MB), Archiv und
+            // Extraktionsspuren (15 Tage / 256 MB), TMDB-Fakten und Rohantworten (F-M772).
+            try
+            {
+                var cfg = plugin.Configuration;
+                int audioWeg = Qa.AudioFitCache.PruneFile(dataDir);
+
+                var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
+                archiv.Configure(dataDir, cfg.DownloadArchiveCacheDays, cfg.DownloadArchiveCacheMaxMb);
+                int archivWeg = archiv.Trim();
+
+                int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Trim();
+
+                _logger.LogInformation(
+                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, TMDB {Tmdb} (F-M915).",
+                    audioWeg,
+                    archivWeg,
+                    tmdbWeg);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("[Sub Scribe-Refresh] Ablagen nicht aufgeräumt: {Msg}", ex.Message);
+            }
+
             // ---- Phase 0: fail-safe probes (unknown ≠ deleted) ----------------------
             // Library probe: resolve the FULL id set. If the library fails or returns nothing at
             // all, it is not queryable right now (DB locked, starting up) → skip everything.

@@ -453,11 +453,12 @@ public static class TmdbCache
     /// <summary>
     /// Removes everything that is too old and then the oldest rows until both ceilings are met.
     /// </summary>
-    public static void Trim()
+    /// <returns>Anzahl der entfernten Zeilen (abgelaufen plus verdrängt).</returns>
+    public static int Trim()
     {
         lock (Gate)
         {
-            TrimLocked("trim");
+            return TrimLocked("trim");
         }
     }
 
@@ -666,11 +667,11 @@ public static class TmdbCache
         Log("memory mirror dropped to {Count} entr(ies) (F-M773)", Mirror.Count);
     }
 
-    private static void TrimLocked(string reason)
+    private static int TrimLocked(string reason)
     {
         if (_db == null)
         {
-            return;
+            return 0;
         }
 
         try
@@ -766,10 +767,12 @@ public static class TmdbCache
                 FactCeilingBytes / (1024L * 1024L),
                 koerperBytes / (1024.0 * 1024.0),
                 BodyCeilingBytes / (1024L * 1024L));
+            return abgelaufen + verdraengt;
         }
         catch (Exception ex)
         {
             _log?.LogWarning("{Prefix}trim failed: {Type}: {Msg} (F-M772)", LogPrefix, ex.GetType().Name, ex.Message);
+            return 0;
         }
     }
 
