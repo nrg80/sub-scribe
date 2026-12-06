@@ -277,7 +277,9 @@ public static class SubtitleSync
         string audioMap,
         string? ffmpegPath,
         ILogger logger,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? itemId = null,
+        Api.ArchiveDiskCache? trackCache = null)
     {
         if (string.IsNullOrWhiteSpace(ffmpegPath) || !System.IO.File.Exists(ffmpegPath))
         {
@@ -303,7 +305,7 @@ public static class SubtitleSync
         // befragt, wenn die Datei keine brauchbare Textspur hat (Betreiber-Entscheidung 06.12.2026).
         string dateiName = System.IO.Path.GetFileName(mediaPath);
         string? referenz = await EmbeddedSubtitleReference
-            .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct)
+            .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
         if (referenz is not null)
         {

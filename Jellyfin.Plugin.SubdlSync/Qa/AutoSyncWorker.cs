@@ -132,7 +132,9 @@ public static class AutoSyncWorker
         string? ffmpegPath,
         bool switchedOn,
         ILogger logger,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? itemId = null,
+        Api.ArchiveDiskCache? trackCache = null)
     {
         if (!switchedOn)
         {
@@ -146,7 +148,8 @@ public static class AutoSyncWorker
         SubtitleSync.Result result;
         try
         {
-            result = await SubtitleSync.SyncAsync(mediaPath, srtText, audioMap, ffmpegPath, logger, ct)
+            result = await SubtitleSync.SyncAsync(
+                    mediaPath, srtText, audioMap, ffmpegPath, logger, ct, itemId, trackCache)
                 .ConfigureAwait(false);
         }
         finally

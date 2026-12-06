@@ -2209,8 +2209,9 @@ internal static class Program
         var ref913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/EmbeddedSubtitleReference.cs"));
         var sync913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/SubtitleSync.cs"));
         Check("F-M913: die erste eingebettete Untertitelspur wird als Referenz gelesen",
-            ref913.Contains("psi.ArgumentList.Add(\"0:s:0\")", StringComparison.Ordinal)
-            && ref913.Contains("public static async Task<string?> ReadFirstSubtitleAsync(", StringComparison.Ordinal));
+            ref913.Contains("public static async Task<string?> ReadFirstSubtitleAsync(", StringComparison.Ordinal)
+            && ref913.Contains("return alle.Length > 0 ? alle[0] : null;", StringComparison.Ordinal)
+            && ref913.Contains("\"0:s:\" + i.ToString(", StringComparison.Ordinal));
         Check("F-M913: Geraeuschzeilen zaehlen nicht als Sprechzeit",
             ref913.Contains("if (weights[i] <= 0.0)", StringComparison.Ordinal)
             && ref913.Contains("non-speech cue(s) ignored", StringComparison.Ordinal));
@@ -2233,6 +2234,17 @@ internal static class Program
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
             && pipe909.Contains("{FitSub} against the embedded subtitle", StringComparison.Ordinal));
+        Check("F-M913: die Referenzspur kommt aus dem Extraktions-Cache des Hauses",
+            ref913.Contains("Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0", StringComparison.Ordinal)
+            && ref913.Contains("Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, inhalt)", StringComparison.Ordinal)
+            && sync913.Contains("trackCache", StringComparison.Ordinal));
+        Check("F-M913: alle Spuren werden in EINEM ffmpeg-Aufruf geholt und gecacht",
+            ref913.Contains("public static async Task<string?[]> ReadAllSubtitlesAsync(", StringComparison.Ordinal)
+            && ref913.Contains("CountSubtitleStreamsAsync", StringComparison.Ordinal)
+            && ref913.Contains("subtitle track(s) read and cached in one pass", StringComparison.Ordinal));
+        Check("F-M913: der Download-Lauf reicht Artikel und Cache bis zum Fit durch",
+            pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)
+            && pipe909.Contains("item.Id.ToString(\"N\", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);", StringComparison.Ordinal));
         Check("F-M913: bei vorhandener Textspur wird der Ton NICHT befragt",
             sync913.Contains("no audio fit while a text reference exists", StringComparison.Ordinal)
             && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));

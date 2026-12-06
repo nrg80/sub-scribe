@@ -67,77 +67,207 @@ public static class EmbeddedSubtitleReference
     /// <param name="logger">Logger für den Grund eines Fehlschlags.</param>
     /// <param name="ct">Abbruchzeichen.</param>
     /// <returns>Der Untertiteltext, oder <c>null</c>, wenn die Datei keine Textspur hat.</returns>
-    public static async Task<string?> ReadFirstSubtitleAsync(
+    /// <summary>
+    /// Holt ALLE Untertitelspuren des Behälters in EINEM ffmpeg-Aufruf und legt jede in den Cache.
+    /// </summary>
+    /// <remarks>
+    /// Betreiber-Anweisung 06.12.2026, wörtlich: „Ruhig alle tracks in einem Rutsch in den cache
+    /// legen." Ein Aufruf je Spur kostete 15–30 s (gemessen); mehrere Ausgaben in einem Aufruf
+    /// dekodieren den Behälter nur einmal und füllen den Cache für alle Spuren.
+    /// </remarks>
+    /// <param name="ffmpegPath">Pfad zu ffmpeg.</param>
+    /// <param name="mediaPath">Der Behälter.</param>
+    /// <param name="logger">Protokoll.</param>
+    /// <param name="ct">Abbruch.</param>
+    /// <param name="itemId">Artikelkennung für den Cache-Schlüssel.</param>
+    /// <param name="trackCache">Der gemeinsame Extraktions-Cache.</param>
+    /// <returns>Der Text je Spur; leere Einträge, wo eine Spur nichts hergab.</returns>
+    public static async Task<string?[]> ReadAllSubtitlesAsync(
         string? ffmpegPath,
         string mediaPath,
         Microsoft.Extensions.Logging.ILogger? logger,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? itemId = null,
+        Api.ArchiveDiskCache? trackCache = null)
     {
         if (string.IsNullOrWhiteSpace(ffmpegPath) || !File.Exists(ffmpegPath))
         {
-            return null;
+            return [];
         }
 
+        int spuren = await CountSubtitleStreamsAsync(ffmpegPath, mediaPath, ct).ConfigureAwait(false);
+        if (spuren <= 0)
+        {
+            return [];
+        }
+
+        var ziele = new string[spuren];
+        for (int i = 0; i < spuren; i++)
+        {
+            ziele[i] = Path.Combine(Path.GetTempPath(), "sub-scribe-ref-" + Guid.NewGuid().ToString("N") + ".srt");
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            };
+
+            psi.ArgumentList.Add("-v");
+            psi.ArgumentList.Add("error");
+            psi.ArgumentList.Add("-y");
+            psi.ArgumentList.Add("-i");
+            psi.ArgumentList.Add(mediaPath);
+            for (int i = 0; i < spuren; i++)
+            {
+                // Je Spur eine Ausgabe — ffmpeg dekodiert die Datei dabei nur einmal.
+                psi.ArgumentList.Add("-map");
+                psi.ArgumentList.Add("0:s:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add("-f");
+                psi.ArgumentList.Add("srt");
+                psi.ArgumentList.Add(ziele[i]);
+            }
+
+            using Process? proc = Process.Start(psi);
+            if (proc is not null)
+            {
+                await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
+                await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            }
+
+            var texte = new string?[spuren];
+            for (int i = 0; i < spuren; i++)
+            {
+                if (!File.Exists(ziele[i]))
+                {
+                    continue;
+                }
+
+                string inhalt = await File.ReadAllTextAsync(ziele[i], ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(inhalt))
+                {
+                    continue;
+                }
+
+                texte[i] = inhalt;
+                Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, inhalt);
+            }
+
+            Pipeline.LogUtil.Detail(
+                Configuration.LogLevelMode.Debug,
+                logger,
+                "[Sub Scribe-Cache] {Count} subtitle track(s) read and cached in one pass {File} (F-M913)",
+                spuren,
+                Path.GetFileName(mediaPath));
+
+            return texte;
+        }
+        finally
+        {
+            foreach (string ziel in ziele)
+            {
+                try
+                {
+                    File.Delete(ziel);
+                }
+                catch (Exception)
+                {
+                    // Ein liegengebliebener Rest ist kein Grund, den Fit scheitern zu lassen.
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Zählt die Untertitelspuren des Behälters, ohne etwas zu extrahieren.
+    /// </summary>
+    /// <param name="ffmpegPath">Pfad zu ffmpeg.</param>
+    /// <param name="mediaPath">Der Behälter.</param>
+    /// <param name="ct">Abbruch.</param>
+    /// <returns>Zahl der Untertitelspuren.</returns>
+    private static async Task<int> CountSubtitleStreamsAsync(string ffmpegPath, string mediaPath, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo
         {
             FileName = ffmpegPath,
-            RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardOutput = true,
             UseShellExecute = false
         };
 
-        psi.ArgumentList.Add("-v");
-        psi.ArgumentList.Add("error");
+        // Ohne Ausgabedatei bricht ffmpeg nach der Beschreibung ab — das ist hier gewollt.
+        psi.ArgumentList.Add("-hide_banner");
         psi.ArgumentList.Add("-i");
         psi.ArgumentList.Add(mediaPath);
-        psi.ArgumentList.Add("-map");
-        // 0:s:0 — die ERSTE Untertitelspur des Behälters. Kein '?': fehlt sie, soll ffmpeg scheitern
-        // und nicht still eine andere Spur liefern.
-        psi.ArgumentList.Add("0:s:0");
-        psi.ArgumentList.Add("-f");
-        psi.ArgumentList.Add("srt");
-        psi.ArgumentList.Add("-");
 
         try
         {
             using Process? proc = Process.Start(psi);
             if (proc is null)
             {
-                return null;
+                return 0;
             }
 
-            Task<string> fehler = proc.StandardError.ReadToEndAsync(ct);
-            string text = await proc.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
+            string bericht = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-            _ = await fehler.ConfigureAwait(false);
-
-            if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(text))
+            int zahl = 0;
+            foreach (string zeile in bericht.Split('\n'))
             {
-                Pipeline.LogUtil.Detail(
-                    Configuration.LogLevelMode.Debug,
-                    logger,
-                    "[Sub Scribe-Cache] subtitle reference: no first embedded subtitle in {File} (ffmpeg exit {Code})",
-                    Path.GetFileName(mediaPath),
-                    proc.ExitCode);
-                return null;
+                if (zeile.Contains(": Subtitle: ", StringComparison.Ordinal))
+                {
+                    zahl++;
+                }
             }
 
-            return text;
+            return zahl;
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    public static async Task<string?> ReadFirstSubtitleAsync(
+        string? ffmpegPath,
+        string mediaPath,
+        Microsoft.Extensions.Logging.ILogger? logger,
+        CancellationToken ct,
+        string? itemId = null,
+        Api.ArchiveDiskCache? trackCache = null)
+    {
+        if (string.IsNullOrWhiteSpace(ffmpegPath) || !File.Exists(ffmpegPath))
+        {
+            return null;
+        }
+
+        // F-M913: Der Extraktions-Cache des Hauses wird auch hier benutzt. Dieselbe Aufgabe — eine
+        // Untertitelspur aus einem Behälter holen — wird vom Upload-Weg schon gecacht
+        // (ExtractedTrackStore, F-M787). Gemessen am 06.12.2026 kostete eine Extraktion 14,9 / 30,2 /
+        // 28,2 s je Lauf; ohne Cache wurde sie für JEDEN Kandidaten derselben Folge wiederholt.
+        if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0, out string? ausCache)
+            && !string.IsNullOrWhiteSpace(ausCache))
         {
             Pipeline.LogUtil.Detail(
                 Configuration.LogLevelMode.Debug,
                 logger,
-                "[Sub Scribe-Cache] subtitle reference: reading {File} failed — {Reason}",
-                Path.GetFileName(mediaPath),
-                ex.Message);
-            return null;
+                "[Sub Scribe-Cache] reference track hit {File} (F-M913)",
+                Path.GetFileName(mediaPath));
+            return ausCache;
         }
+
+        // Kein Treffer: ALLE Spuren in einem Rutsch holen und dabei den Cache füllen. Die erste Spur
+        // ist die Referenz; die übrigen liegen danach bereit, ohne dass erneut dekodiert wird.
+        string?[] alle = await ReadAllSubtitlesAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
+            .ConfigureAwait(false);
+        return alle.Length > 0 ? alle[0] : null;
     }
 
     /// <summary>

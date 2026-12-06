@@ -653,7 +653,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>The worker's outcome: a status and its output.</returns>
     private async Task<Qa.AutoSyncWorker.Outcome> SyncMeasuredAsync(
         string mediaPath, string content, string audioMap, string? ffmpegForDrift,
-        DownloadRunSummary summary, CancellationToken ct)
+        DownloadRunSummary summary, CancellationToken ct, string? itemId = null)
     {
         // F-M869 (Betreiberanweisung 01.12.2026: „Autosync bitte nur für die dauer die autosync aufgerufen
         // wird auf run"): Die Zeile steht ab jetzt GENAU für diesen Aufruf auf „run" und geht danach wieder
@@ -667,7 +667,8 @@ public sealed class DownloadPipeline : IDisposable
         try
         {
             outcome = await Qa.AutoSyncWorker.RunAsync(
-                mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct).ConfigureAwait(false);
+                mediaPath, content, audioMap, ffmpegForDrift, switchedOn: true, _logger, ct,
+                itemId, _api.ArchiveDiskCache).ConfigureAwait(false);
         }
         catch
         {
@@ -3076,7 +3077,8 @@ public sealed class DownloadPipeline : IDisposable
                                     // cannot drift apart. The HI pool is where the drift lives,
                                     // and the fit's own deploy rule decides per file.
                                     Qa.AutoSyncWorker.Outcome hiSync = await SyncMeasuredAsync(
-                                        mediaPath, hiContent, hiAudioMap, hiFfmpeg, summary, ct).ConfigureAwait(false);
+                                        mediaPath, hiContent, hiAudioMap, hiFfmpeg, summary, ct,
+                                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
                                     if (hiSync.Applied)
                                     {
                                         hiUnsync = hiContent;
@@ -4034,7 +4036,8 @@ public sealed class DownloadPipeline : IDisposable
                     // it is handed the subtitle and hands back a status and its output. The run keeps
                     // the FILES (01/99) and the counters; the worker owns the outcome.
                     Qa.AutoSyncWorker.Outcome syncResult = await SyncMeasuredAsync(
-                        mediaPath, content, audioMap, ffmpegForDrift, summary, ct).ConfigureAwait(false);
+                        mediaPath, content, audioMap, ffmpegForDrift, summary, ct,
+                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
 
                     if (syncResult.Applied)
                     {
