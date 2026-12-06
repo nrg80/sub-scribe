@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.34",
-        "changelog": "v12.4.2.34: the OpenSubtitles agent names the product and the RUNNING version instead of the\n       fixed text \"SubScribe v0.1\" that reported every release as 0.1 (F-M924).",
+        "version": "12.4.2.35",
+        "changelog": "v12.4.2.35: an on-arrival run measures against its own items (8), not the whole direction\n       directory (1,400) — the denominator is now filter.Count (F-M925).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.34-dev/Jellyfin.Plugin.SubdlSync_12.4.2.34.zip",
-        "checksum": "dabf2f36eca8287beff6202db38dade5",
-        "timestamp": "2026-12-06T13:32:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.35-dev/Jellyfin.Plugin.SubdlSync_12.4.2.35.zip",
+        "checksum": "a3269e39f9c91681df1a5ebc28394258",
+        "timestamp": "2026-12-06T14:29:19Z"
       }
     ]
   }
