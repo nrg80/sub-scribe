@@ -1,7 +1,8 @@
 # Extracting the text out of a media file
 
 The plugin keeps no subtitle text: what it sends is read out of the media container first. The store of
-extracted tracks stands in [CACHING.md](CACHING.md).
+extracted tracks stands in [CACHING.md](CACHING.md). The download side reads the same way — not to send a
+subtitle, but to have a reference to align against.
 
 ## One pass, every text stream
 
@@ -28,6 +29,19 @@ tenth of a second or shorter (F-M185). ffmpeg writes CRLF for some streams and L
 subtitle arrives in two byte shapes. The hash is the MD5 of exactly the bytes that go up (F-M186); the body
 and the written file are the UTF-8 of that same string, so written and hashed bytes agree by construction, and
 the fetched style would hash bytes that exist nowhere.
+
+## The fit reads the same way
+
+The alignment needs the file's own subtitle as its reference (F-M913). It asks for the **first** embedded
+text track, `0:s:0`, and it asks the store first: a hit costs no ffmpeg at all, a miss reads **every** text
+track in the one pass described above and stores each of them. A single extraction used to cost 14.9 to
+30.2 s, and the fit was asked for one reference per candidate and per language. Measured over eleven titles,
+the fit fell from 268.9 s to 120.5 s and the whole run from 424.9 s to 286.4 s.
+
+The reference track is chosen by position, not by the flags: `0:s:0` is the first subtitle stream the
+container carries, and the fit does not weigh dispositions or titles. A file whose first track is a forced
+one would therefore be aligned against scene lines rather than dialogue; no such file has been seen in the
+runs so far, and the position rule stays because it is the one a player would read.
 
 ## What makes an extraction fail
 
@@ -58,4 +72,4 @@ next file's pass while the current one sends, never two ffmpeg at once (F-M596, 
 ## The requirements it needs
 
 F-M5, F-M7, F-M71, F-M185, F-M186, F-M246, F-M254, F-M367, F-M405, F-M441, F-M577, F-M596, F-M613, F-M658,
-F-M659 and F-M726. Guarded by `endpoints` and by the cases T287, T306 and T323.
+F-M659, F-M726 and F-M913. Guarded by `endpoints` and by the cases T287, T306, T323 and T547.

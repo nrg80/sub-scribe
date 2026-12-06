@@ -123,6 +123,24 @@ is Verbose.
 [N] POSTPROCESS — armed for 21:13 UTC ("upload run ended (9 uploaded)") / not armed (nothing uploaded)
 ```
 
+```
+[N] download: started
+[N] download: finished — lock released. 11 saved (6 as season pack) | 10 fitted (10 against the embedded subtitle, 0 to audio) (120.5s) | 6 saved without significance | 39 archive hit(s) | processed 8/8 queued
+```
+
+The per-file lines between these two are left out here; their own sections carry them. The closing line separates
+the two ways on purpose: `N fitted (X against the embedded subtitle, Y to audio)`. Two ways that produce the same
+result may never run into one counter, or the line would claim a provenance that is not true (F-M913). One defect
+stands open as of 06.12.2026: the left number counts files saved alone, while the season-pack parenthetical counts
+every file of a packed season, so a run can read `0 saved (5 as season pack)`.
+
+A refused alignment names its cause in the worker's own line and never replaces a fitted value:
+
+```
+not applied: the embedded subtitle proves nothing (t = 1.42 < 3.00) — no audio fit while a text reference exists
+not applied: the shift of 19.90s is not backed by the fit (gain 0.11 < 0.30)
+```
+
 The block shows the shape of a report; the two run lines carry the wording the pipeline writes, and the
 lines between them are abbreviated examples. The `…: started` line opens a run, the `…: finished — lock released.`
 line is mandatory and carries all counters, the zeros included. `POSTPROCESS` is mandatory, because
