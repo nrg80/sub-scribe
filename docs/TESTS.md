@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 198 tests
 
-**553 tests** in 16 chapters. The number is the identity: a test keeps its
+**556 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1383,3 +1383,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T554:** Ein als bekannt verworfener Kandidat bleibt 65 Tage gesperrt (F-M921), in `reporting`. **10 Prüfungen.** Gemessen wird an einem echten Store im Temp-Verzeichnis. Die Sperre teilt die Vorhaltezeit der Meldedatenbank und sperrt den Kandidaten. Sie steht in der Sperrliste des Laufs und lässt ihn nach 65 Tagen wieder frei. Bei erneutem Befund verlängert sie sich um die volle Frist. Der Refresh räumt nur abgelaufene Sperren ab, und beim Leeren bleiben die Meldungen stehen. Zwei Prüfungen halten die Verdrahtung: die Pipeline prüft **vor** dem Abruf und sperrt beim Verwerfen, der Refresh räumt ab und der Reset nimmt die Sperren mit.
 
 **T555:** Der Vorlauf der Staffel-Packs hat seinen eigenen Nenner (F-M922), in `endpoints`. **7 Prüfungen.** Gemessen am echten Zähler: `Begin` merkt sich die Warteschlange, `Sync` mit `total` stellt den Nenner auf die Paare, und danach steht die Warteschlange wieder. Der Upload meldet den Vorlauf mit dem Wort „packs", und der Endpunkt trägt beide Nenner.
+
+**T556:** Der OpenSubtitles-Agent nennt Produkt und laufende Version (F-M924), in `sources`. **2 Prüfungen.** Der Wert wird aus dem Assembly gebaut (`Sub Scribe v<Version>`, Form „App vX.Y") und der feste alte Text steht nicht mehr im Baum.

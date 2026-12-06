@@ -1701,6 +1701,15 @@ internal static class Program
             "F-M809: OpenSubtitles.deklariert die Faehigkeit");
 
         string client = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+
+        // F-M921: die Kennung nennt Produkt UND laufende Version — der feste Text "SubScribe v0.1"
+        // meldete jede Release als 0.1 und trug die alte Schreibweise.
+        Check(client.Contains("public static string DefaultUserAgent { get; } =", StringComparison.Ordinal)
+              && client.Contains("\"Sub Scribe v\" + (typeof(OpenSubtitlesClient).Assembly.GetName().Version?.ToString()", StringComparison.Ordinal),
+            "F-M924: der OpenSubtitles-Agent wird aus dem Assembly gebaut");
+        Check(!client.Contains("public const string DefaultUserAgent", StringComparison.Ordinal)
+              && !client.Contains("\"SubScribe v0.1\"", StringComparison.Ordinal),
+            "F-M924: der feste alte Wert steht nicht mehr im Baum");
         Check(client.Contains("felder[\"in_fps\"] = inFps;", StringComparison.Ordinal)
               && client.Contains("felder[\"out_fps\"] = outFps;", StringComparison.Ordinal),
             "F-M809: der Client schickt in_fps und out_fps");

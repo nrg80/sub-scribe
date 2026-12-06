@@ -1901,6 +1901,13 @@
       "checks": 7,
       "requirement": "F-M922",
       "title": "Der Pack-Vorlauf meldet gegen seine eigenen Paare."
+    },
+    "T556": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M924",
+      "title": "Der OpenSubtitles-Agent nennt Produkt und laufende Version.",
+      "note": "DefaultUserAgent aus dem Assembly; der feste Wert SubScribe v0.1 ist weg."
     }
   }
 }
