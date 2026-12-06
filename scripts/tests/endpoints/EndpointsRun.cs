@@ -1499,8 +1499,8 @@ internal static class Program
             && downloadSource.Contains("_searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());", StringComparison.Ordinal)
             && downloadSource.Contains("private List<string> QuellenFingerabdruck()", StringComparison.Ordinal));
         Check("F-M829: eine Quelle ohne Antwort faellt fuer den Rest des Laufs aus der Kette — Such- wie Abholweg",
-            downloadSource.Contains("MerkeQuelleTot(bremsName);", StringComparison.Ordinal)
-            && downloadSource.Contains("MerkeQuelleTot(quelle);", StringComparison.Ordinal)
+            downloadSource.Contains("MerkeQuelleTot(bremsName, sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt);", StringComparison.Ordinal)
+            && downloadSource.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal)
             // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
             && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));
         Check("F-M829: gestempelt wird nur, wenn JEDE geplante Quelle geantwortet hat — Takt und Leer-Merker",
@@ -1900,7 +1900,7 @@ internal static class Program
         Check("F-M592: eine ausgefallene Quelle bleibt fuer den Rest des Laufs draussen",
             // F-M769: der Merker fuehrt Schluessel, die Methode fragt einen Schluessel.
             downloadSource592.Contains("private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);", StringComparison.Ordinal)
-            && downloadSource592.Contains("private void MerkeQuelleTot(string key)", StringComparison.Ordinal)
+            && downloadSource592.Contains("private void MerkeQuelleTot(string key, bool sofort = false)", StringComparison.Ordinal)
             && downloadSource592.Split("MerkeQuelleTot(").Length - 1 >= 4
             && downloadSource592.Contains("candidate from {Source} skipped: that source stopped answering in this run (F-M592)", StringComparison.Ordinal));
         Check("F-M592: erst wenn keine Quelle mehr uebrig ist, endet der Lauf — offene Meldungen werden zurueckgestellt",

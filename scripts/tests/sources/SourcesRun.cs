@@ -2598,7 +2598,7 @@ internal static class Program
         int stundenZweig = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string stundenBlock = stundenZweig >= 0 ? pipeline835.Substring(stundenZweig, 900) : string.Empty;
         Check(stundenBlock.Length > 0
-              && stundenBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
+              && stundenBlock.Contains("MerkeQuelleTot(quelle, sofort: true)", StringComparison.Ordinal)
               && !stundenBlock.Contains("ScheduleRecoveryFire", StringComparison.Ordinal),
             "F-M898: der Pausen-Zweig nimmt die Quelle aus dem Lauf und stellt selbst kein Feuer");
 
@@ -2665,7 +2665,7 @@ internal static class Program
 
         int pausiert = pipeline835.IndexOf("if (read == QuotaRead.Paused)", StringComparison.Ordinal);
         string pausiertBlock = pausiert >= 0 ? pipeline835.Substring(pausiert, 900) : string.Empty;
-        Check(pausiertBlock.Contains("MerkeQuelleTot(quelle)", StringComparison.Ordinal)
+        Check(pausiertBlock.Contains("MerkeQuelleTot(quelle, sofort: true)", StringComparison.Ordinal)
               && pausiertBlock.Contains("reports itself paused", StringComparison.Ordinal),
             "F-M872: eine gemeldete Pause nimmt die Quelle aus dem Lauf statt 429 um 429 zu kassieren");
 
@@ -2861,6 +2861,28 @@ internal static class Program
               && Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.LaterFire(ssTagesfrist, osTagesfrist) == ssTagesfrist,
             "F-M926: mit den gemessenen Fristen gewinnt subsource (07.12. 08:09 UTC) gegen os (06.12. 23:59 UTC) — beide Reihenfolgen");
 
+        // ---- F-M927 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): Nicht-Antwort kostet einen von
+        // drei Streichen, sofort aus dem Lauf nimmt nur eine Quelle, die SELBST sagt, dass sie nicht mehr
+        // kann. Gemessen im Lauf 17:12–18:40 auf prod: tvsubtitles.net (2 Fehler bei 469 Aufrufen) und
+        // moviesubtitles.org (0 Fehler bei 33 Aufrufen) fielen nach je EINER Nicht-Antwort für den ganzen
+        // Lauf aus — beide ohne Tageskontingent; danach endete der Lauf bei 679 von 1478 Titeln mit
+        // „no download source is left".
+        Check(pipeline835.Contains("private void MerkeQuelleTot(string key, bool sofort = false)", StringComparison.Ordinal)
+              && pipeline835.Contains("strike {Strike} of {Limit}, the source keeps its place (F-M927)", StringComparison.Ordinal),
+            "F-M927: die Nicht-Antwort kostet einen von drei Streichen, die Quelle behaelt ihren Platz");
+        int ladder927 = pipeline835.IndexOf("if (striche < FehlschlaegeBisAusfall)", StringComparison.Ordinal);
+        int pause927 = pipeline835.IndexOf("MerkeZwangspause(key);", StringComparison.Ordinal);
+        int tot927 = pipeline835.IndexOf("_quellenTot.Add(key)", StringComparison.Ordinal);
+        Check(ladder927 > 0 && pause927 > ladder927 && tot927 > pause927,
+            "F-M927: erst die Leiter (Strich 1, 2), dann die Zwangspause am dritten Strich — und erst danach das Aus fuer den Lauf");
+        Check(pipeline835.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal),
+            "F-M927: ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause bleiben beim sofortigen Aus (F-M829/F-M835)");
+        Check(pipeline835.Contains("sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt", StringComparison.Ordinal),
+            "F-M927: in der Suche nimmt nur ein abgelehnter Schluessel oder ein BESTAETIGT aufgebrauchtes Kontingent die Quelle sofort heraus");
+        Check(pipeline835.Contains("private async Task<bool> BewacheSuchKontingentAsync", StringComparison.Ordinal)
+              && pipeline835.Contains("für den Lauf kein Ausfall, sondern ein Fehlversuch (Strich)", StringComparison.Ordinal),
+            "F-M927: die Wache sagt jetzt, ob das Kontingent bestaetigt aufgebraucht ist — sonst faellt die Quelle nicht mehr aus");
+
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht
         // der hourly Zähler auf null aber recovery at 4am?"): subsource nennt seinen Tages-Termin selbst,
         // und die Stundenzeile urteilt nicht mehr mit dem Tag.
@@ -2942,7 +2964,8 @@ internal static class Program
         // 429 in der SUCHE fragt jetzt das SUCH-Kontingent und stellt daraus ein Feuer — vorher fiel die
         // Quelle still aus dem Lauf.
         Check(pipeline835.Contains("if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))", StringComparison.Ordinal)
-              && pipeline835.Contains("private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("private async Task<bool> BewacheSuchKontingentAsync(string key, CancellationToken ct)", StringComparison.Ordinal)
+              && pipeline835.Contains("kontingentBestaetigt = await BewacheSuchKontingentAsync(bremsName, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("await _sources.QuotaAsync(key, forDownload: false, ct)", StringComparison.Ordinal)
               && pipeline835.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
               && pipeline835.Contains("one recovery fire stands, {Fire} local (F-M900)", StringComparison.Ordinal),

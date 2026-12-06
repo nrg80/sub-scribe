@@ -1914,6 +1914,12 @@
       "checks": 4,
       "requirement": "F-M926",
       "title": "Die Such-Wache votet auch die Tagesfrist mit."
+    },
+    "T558": {
+      "suite": "sources",
+      "checks": 5,
+      "requirement": "F-M927",
+      "title": "Nicht-Antwort kostet einen von drei Streichen."
     }
   }
 }

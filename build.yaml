@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.36"
+version: "12.4.2.37"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,12 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run
+       immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered
+       request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily
+       quota; the run then reported "no download source is left" at 679 of 1,478 titles and stood idle
+       until the next morning. Immediate removal is kept only for a confirmed spent allowance, a source
+       that reports itself paused, and a rejected key (F-M927).
   v12.4.2.36: the fifth source now votes in the daily-limit ballot even when only its search is
        refused - measured on prod: at 17:27:08 subsource answered "Daily request limit reached" in the
        search while its search window read "hour, 731/1800, Available", so the guard returned BEFORE the

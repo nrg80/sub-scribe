@@ -467,9 +467,49 @@ public sealed class DownloadPipeline : IDisposable
     /// </para>
     /// </summary>
     /// <param name="key">The source that did not answer.</param>
-    private void MerkeQuelleTot(string key)
+    /// <param name="sofort">
+    /// F-M927 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): true nur, wenn die Quelle SELBST gesagt
+    /// hat, dass sie nicht mehr kann — ihr Kontingent ist aufgebraucht, sie meldet sich pausiert, oder ihr
+    /// Schlüssel wurde abgelehnt. Dann gilt F-M592 unverändert: raus für den Rest des Laufs, denn weiter
+    /// fragen kostet nur Zeit und Kontingent. In allen anderen Fällen kostet die Nicht-Antwort einen von
+    /// drei Streichen.
+    /// <para>
+    /// Warum: gemessen am 06.12.2026 im Lauf 17:12–18:40 auf prod fielen tvsubtitles.net (2 Fehler bei
+    /// 469 Aufrufen) und moviesubtitles.org (0 Fehler bei 33 Aufrufen) nach JE EINER unbeantworteten
+    /// Anfrage für den ganzen Lauf aus — beide Quellen haben gar kein Tageskontingent. Der Lauf endete
+    /// danach mit „no download source is left — stopping the run early" bei 679 von 1478 Titeln, und die
+    /// Aufgabe stand bis zum Recovery-Feuer am nächsten Vormittag still.
+    /// </para>
+    /// </param>
+    private void MerkeQuelleTot(string key, bool sofort = false)
     {
-        if (string.IsNullOrEmpty(key) || !_quellenTot.Add(key))
+        if (string.IsNullOrEmpty(key) || _quellenTot.Contains(key))
+        {
+            return;
+        }
+
+        if (!sofort)
+        {
+            int striche = _fehlschlaege.TryGetValue(key, out int bisher) ? bisher + 1 : 1;
+            _fehlschlaege[key] = striche;
+
+            if (striche < FehlschlaegeBisAusfall)
+            {
+                _logger.LogWarning(
+                    "[Sub Scribe-D] {Source} did not answer — strike {Strike} of {Limit}, the source keeps its place (F-M927).",
+                    _sources.Capabilities(key)?.DisplayName ?? key,
+                    striche,
+                    FehlschlaegeBisAusfall);
+                return;
+            }
+
+            // Dritter Strich: nicht raus für den Lauf, sondern für JobSpacingMinutes zur Seite — danach
+            // wird sie wieder gefragt, und die Leiter beginnt von vorn (F-M890, gleiche Regel wie oben).
+            MerkeZwangspause(key);
+            return;
+        }
+
+        if (!_quellenTot.Add(key))
         {
             return;
         }
@@ -1428,7 +1468,7 @@ public sealed class DownloadPipeline : IDisposable
             // für den Rest des Laufs nicht teil, ohne Feuer (F-M835).
             if (!string.IsNullOrEmpty(quelle))
             {
-                MerkeQuelleTot(quelle);
+                MerkeQuelleTot(quelle, sofort: true);
             }
 
             _logger.LogWarning(
@@ -1455,7 +1495,9 @@ public sealed class DownloadPipeline : IDisposable
         // genommen; hier kommt der Fall, den nur die Quelle selbst kennt.
         if (!string.IsNullOrEmpty(quelle))
         {
-            MerkeQuelleTot(quelle);
+            // F-M829: das Kontingent IST aufgebraucht — hier bleibt es beim sofortigen Aus (F-M927 nimmt
+            // nur die Fälle, in denen die Quelle gar nicht erklärt hat, dass sie nicht mehr kann).
+            MerkeQuelleTot(quelle, sofort: true);
         }
 
         // F-M817 (Betreiber-Anweisung 29.11.2026: „Ferner müsste das recovery fire für ost.com auch
@@ -5791,7 +5833,7 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="key">Der Schlüssel der Quelle.</param>
     /// <param name="ct">Cancellation token.</param>
-    private async Task BewacheSuchKontingentAsync(string key, CancellationToken ct)
+    private async Task<bool> BewacheSuchKontingentAsync(string key, CancellationToken ct)
     {
         Sources.SourceQuotaAnswer antwort;
         try
@@ -5805,7 +5847,7 @@ public sealed class DownloadPipeline : IDisposable
         catch (Exception ex)
         {
             _logger.LogDebug("[Sub Scribe-D] {Source}: search allowance unreadable: {Msg}", key, ex.Message);
-            return;
+            return false;
         }
 
         // F-M926 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber anscheinend
@@ -5830,13 +5872,15 @@ public sealed class DownloadPipeline : IDisposable
             catch (Exception ex)
             {
                 _logger.LogDebug("[Sub Scribe-D] {Source}: day allowance unreadable: {Msg}", key, ex.Message);
-                return;
+                return false;
             }
         }
 
         if (antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist)
         {
-            return;
+            // F-M927: die Quelle hat NICHT erklärt, dass ihr Kontingent aufgebraucht ist — damit ist das
+            // für den Lauf kein Ausfall, sondern ein Fehlversuch (Strich), und es wird kein Feuer gesetzt.
+            return false;
         }
 
         // F-M902 (Betreiberanweisung 04.12.2026: „Für stundenlimit subsource ein eigenes recovery fire
@@ -5858,6 +5902,8 @@ public sealed class DownloadPipeline : IDisposable
             feuer.HasValue
                 ? TimeZoneInfo.ConvertTimeFromUtc(feuer.Value, TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
                 : "next scheduled run");
+
+        return true;
     }
 
     /// <summary>
@@ -5911,13 +5957,18 @@ public sealed class DownloadPipeline : IDisposable
             // wird EINMAL je Lauf und Quelle die Such-Richtung gefragt; meldet sie „aufgebraucht" mit
             // einem Termin, wird daraus ein Feuer — genau wie beim Tageslimit: Termin der Quelle plus
             // 30..300 Minuten (F-M874), bei subsource.net je Fenster (F-M898).
+            bool kontingentBestaetigt = false;
             if (grund.Kind is Sources.SourceFault.RateLimited && _suchKontingentGelesen.Add(bremsName))
             {
-                await BewacheSuchKontingentAsync(bremsName, ct).ConfigureAwait(false);
+                kontingentBestaetigt = await BewacheSuchKontingentAsync(bremsName, ct).ConfigureAwait(false);
             }
 
             _letzteFrageOhneAntwort = true;
-            MerkeQuelleTot(bremsName);
+            // F-M927 (Betreiber-Anweisung 06.12.2026: „Ok. 3 strikes"): sofort aus dem Lauf nimmt nur ein
+            // abgelehnter Schlüssel oder ein BESTÄTIGT aufgebrauchtes Kontingent. Ein 429, dessen Auskunft
+            // „noch frei" sagt (gemessen bei subsource: „hour 731 of 1800 left"), ist ein Fehlversuch wie
+            // jeder andere und kostet einen von drei Streichen.
+            MerkeQuelleTot(bremsName, sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt);
             return null;
         }
 

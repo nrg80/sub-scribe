@@ -1387,3 +1387,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T556:** Der OpenSubtitles-Agent nennt Produkt und laufende Version (F-M924), in `sources`. **2 Prüfungen.** Der Wert wird aus dem Assembly gebaut (`Sub Scribe v<Version>`, Form „App vX.Y") und der feste alte Text steht nicht mehr im Baum.
 
 **T557:** Die Such-Wache liest bei freier Such-Richtung das Tagesfenster nach (F-M926), in `sources`. **4 Prüfungen.** Geprüft wird die Reihenfolge im Code (Nachlese vor der Erschöpft-Prüfung), die Bedingung, an der die Wache bisher ausstieg, das Fenster als Abstimmungs-Eingang — und die Abstimmung selbst mit den gemessenen Fristen: subsource 07.12. 08:09 UTC schlägt opensubtitles 06.12. 23:59 UTC in beiden Reihenfolgen.
+
+**T558:** Bei einer Nicht-Antwort greift die Strich-Leiter (F-M927), in `sources`. **5 Prüfungen.** Geprüft wird die Reihenfolge im Code (Strich 1 und 2, dann Zwangspause, erst dann das Aus), dass ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause sofort herausnehmen, und dass die Such-Wache jetzt zurückmeldet, ob das Kontingent bestätigt aufgebraucht ist.
