@@ -871,22 +871,26 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return null;
         }
 
+        // F-M917 (Betreiber-Befund 06.12.2026, wörtlich: „Defer fire wird mir immer noch 2x in der
+        // worker statuszeile gemeldet"): der Grund nennt nur die URSACHE. Wann der nächste Versuch
+        // steigt, sagt die Zeile selbst an ihrem Ende („— next attempt …"); ein „— rescheduled" oder
+        // „retry in N min" im Grund war die zweite Ansage desselben Termins.
         if (why.StartsWith("scan", StringComparison.Ordinal))
         {
-            return "library scan running — retry in " + why["scan".Length..] + " min";
+            return "library scan running";
         }
 
         return why switch
         {
-            "quota" => direction + " quota/rate limit — rescheduled",
+            "quota" => direction + " quota/rate limit",
             // F-M902: das EIGENE Feuer der leeren Stunde — es ist kein Tageslimit und soll auch nicht
             // so heissen, sonst sucht der Leser den Fehler im falschen Topf.
-            "hourquota" => "subsource hourly window spent — rescheduled",
-            "respaced" => "rate limit or lock busy — rescheduled",
+            "hourquota" => "subsource hourly window spent",
+            "respaced" => "rate limit or lock busy",
             // The maintenance slots (database refresh, OSHash refresh, upload postprocessing) defer for
             // exactly one cause — a run lock that was busy (F-M475).
-            "lockbusy" => "run lock busy — rescheduled",
-            "overload" => "SubDL was overloaded (service_busy) — rescheduled",
+            "lockbusy" => "run lock busy",
+            "overload" => "SubDL was overloaded (service_busy)",
             _ => "retry scheduled (" + why + ")"
         };
     }

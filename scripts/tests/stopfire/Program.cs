@@ -117,14 +117,14 @@ Check("the scan defer arms although a fire was pending — the sooner attempt wi
 Check("the scan defer shows up where the status line reads its moments (GetPendingFires)",
     c2.GetPendingFires().ContainsKey("SubdlSyncDownloadTask"), string.Join(",", c2.GetPendingFires().Keys));
 Check("the reason travels WITH the moment — not the previous run's cause",
-    c2.PendingFireReason(upload: false) == "library scan running — retry in 15 min",
+    c2.PendingFireReason(upload: false) == "library scan running",
     c2.PendingFireReason(upload: false) ?? "null");
 Check("the reason is stored as a token (no comma, no colon — the fire file is split on those)",
     c2.GetPendingFireWhy(upload: false) == "scan15", c2.GetPendingFireWhy(upload: false) ?? "null");
 
 bool armedLater = c2.ScheduleScanDeferFire(upload: false, t0.AddMinutes(45), 45);
 Check("a scan defer never pushes an earlier attempt back", !armedLater
-    && c2.PendingFireReason(upload: false) == "library scan running — retry in 15 min",
+    && c2.PendingFireReason(upload: false) == "library scan running",
     $"armed={armedLater}, reason={c2.PendingFireReason(upload: false)}");
 Check("a download-only defer leaves the upload direction alone",
     !c2.GetPendingFires().ContainsKey("SubdlSyncUploadTask"), string.Join(",", c2.GetPendingFires().Keys));
@@ -132,12 +132,12 @@ Check("a download-only defer leaves the upload direction alone",
 var c3 = new ScribeSchedulerCoordinator(null, new TestPaths(dir2), NullLogger<ScribeSchedulerCoordinator>.Instance);
 Check("moment AND reason survive a restart (the timer did not)",
     c3.GetPendingFires().ContainsKey("SubdlSyncDownloadTask")
-    && c3.PendingFireReason(upload: false) == "library scan running — retry in 15 min",
+    && c3.PendingFireReason(upload: false) == "library scan running",
     c3.PendingFireReason(upload: false) ?? "null");
 
 c3.ScheduleRecoveryFireAt(upload: true, DateTime.UtcNow.AddMinutes(30));
 Check("a respaced fire names itself and does not borrow the quota wording",
-    c3.PendingFireReason(upload: true) == "rate limit or lock busy — rescheduled",
+    c3.PendingFireReason(upload: true) == "rate limit or lock busy",
     c3.PendingFireReason(upload: true) ?? "null");
 
 string disp = File.ReadAllText(Path.Combine(ScribeRepoPaths.Root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
@@ -186,11 +186,11 @@ c4.ScheduleRefreshFire(DateTime.UtcNow.AddMinutes(180));
 c4.ScheduleOshashFire(DateTime.UtcNow.AddMinutes(180));
 c4.SchedulePostprocessFire(DateTime.UtcNow.AddMinutes(180));
 Check("a deferred database refresh names its cause",
-    c4.PendingMaintenanceReason("refresh") == "run lock busy — rescheduled", c4.PendingMaintenanceReason("refresh") ?? "null");
+    c4.PendingMaintenanceReason("refresh") == "run lock busy", c4.PendingMaintenanceReason("refresh") ?? "null");
 Check("a deferred oshash refresh names its cause",
-    c4.PendingMaintenanceReason("oshash") == "run lock busy — rescheduled", c4.PendingMaintenanceReason("oshash") ?? "null");
+    c4.PendingMaintenanceReason("oshash") == "run lock busy", c4.PendingMaintenanceReason("oshash") ?? "null");
 Check("a deferred postprocessing order names its cause",
-    c4.PendingMaintenanceReason("postprocess") == "run lock busy — rescheduled", c4.PendingMaintenanceReason("postprocess") ?? "null");
+    c4.PendingMaintenanceReason("postprocess") == "run lock busy", c4.PendingMaintenanceReason("postprocess") ?? "null");
 
 c4.ArmUploadPostprocessingAt(DateTime.UtcNow.AddMinutes(200), "upload run finished");
 Check("a normal arming clears the old note — a fresh order carries no lock-busy text",
@@ -208,8 +208,8 @@ File.WriteAllText(
     + "\"refreshWhy\":\"lockbusy\",\"oshashWhy\":\"lockbusy\",\"postprocessWhy\":\"\"}");
 var c5 = new ScribeSchedulerCoordinator(null, new TestPaths(dir3), NullLogger<ScribeSchedulerCoordinator>.Instance);
 Check("the maintenance reasons survive a restart with their moments",
-    c5.PendingMaintenanceReason("refresh") == "run lock busy — rescheduled"
-    && c5.PendingMaintenanceReason("oshash") == "run lock busy — rescheduled",
+    c5.PendingMaintenanceReason("refresh") == "run lock busy"
+    && c5.PendingMaintenanceReason("oshash") == "run lock busy",
     $"{c5.PendingMaintenanceReason("refresh") ?? "null"} / {c5.PendingMaintenanceReason("oshash") ?? "null"}");
 Check("a token whose moment did not come back is not shown",
     c5.PendingMaintenanceReason("postprocess") == null, c5.PendingMaintenanceReason("postprocess") ?? "null");

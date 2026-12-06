@@ -830,8 +830,11 @@ def main():
           "Automatically synchronize subtitle</span>" in html,
           "switch wording not updated")
     check("the switch description names the embedded subtitle as the reference",
-          "with the file's first embedded subtitle" in html,
+          "with the file's own first embedded subtitle" in html,
           "the reference is not named")
+    check("the switch description spells the two slot ranges in short words",
+          "01 upwards: synchronized and found ok. 51 upwards: original or not found ok" in html,
+          "the slot ranges are not spelled that way")
     check("the switch no longer promises a fit on the spoken track",
           "synchronize subtitle to spoken track" not in html,
           "old wording left behind")

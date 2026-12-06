@@ -494,6 +494,24 @@ public static class SubtitleSync
             + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
     }
 
+    // F-M916 (Betreiber-Anweisung 06.12.2026, wörtlich: „Hürde auch auf tonweg"): die Gewinn-Hürde gilt
+    // für BEIDE Messarten. Auf dem Tonweg fehlte sie, und so ging am 06.12.2026 auf prod eine
+    // Verschiebung von −20,00 s durch (t = +12,90, Passung 0,4875 → 0,5701) — die Suchgrenze selbst,
+    // getragen von 1203 Zeilen. Der Textweg hätte sie abgelehnt. Gemessen wird wie dort: eine
+    // Verschiebung über GainGateFromSec braucht einen Gewinn von MinGainForLongShift.
+    double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
+    if (largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
+    {
+        return new Result(
+            false,
+            0,
+            srtText,
+            null,
+            "the shift of " + largestShift.ToString("0.00", CultureInfo.InvariantCulture)
+            + "s is not backed by the fit (gain " + gewinnTon.ToString("0.00", CultureInfo.InvariantCulture)
+            + " < " + AnchorFit.MinGainForLongShift.ToString("0.00", CultureInfo.InvariantCulture) + ")");
+    }
+
     (bool aok, string ashifted, string awhy) = ShiftByStaircasePerCue(srtText, fit.AppliedShiftsSec);
     if (!aok)
     {

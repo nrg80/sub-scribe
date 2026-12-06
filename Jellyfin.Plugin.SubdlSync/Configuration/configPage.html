@@ -616,7 +616,7 @@
                                 <input id="QaDownloadAutoSync" name="QaDownloadAutoSync" type="checkbox" is="emby-checkbox" />
                                 <span>Automatically synchronize subtitle</span>
                             </label>
-                            <div class="fieldDescription">Aligns a fetched subtitle line-start against line-start with the file's first embedded subtitle. The audio track is read only when the file carries no usable subtitle of its own. A subtitle that already fits is kept as the best version and takes index 01 upward, with a copy from index 51 upward; one that could not be aligned, or is out of sync beyond repair, is kept from index 51 upward. Default: on. A file the alignment finds nothing wrong with is kept as the best version: it takes index 01 upward, together with a copy of it from index 51 upward. A file that could not be aligned — or that is out of sync beyond repair — is kept from index 51 upward as well. Default: on.</div>
+                            <div class="fieldDescription">Aligns a fetched subtitle line-start against line-start with the file's own first embedded subtitle. The audio track is read only when the file carries no usable subtitle of its own. 01 upwards: synchronized and found ok. 51 upwards: original or not found ok. Default: on.</div>
                         </div>
 
                         

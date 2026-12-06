@@ -1854,6 +1854,20 @@
       "requirement": "F-M915",
       "title": "Hüllkurve gepackt abgelegt, alte Form lesbar, Database Refresh räumt alle Ablagen auf.",
       "note": "Packing, Rückwärtslesbarkeit, Aufräumen ohne Schreiben, Aufräumen aller drei Ablagen im Refresh."
+    },
+    "T549": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M916",
+      "title": "Die Gewinn-Huerde gilt auch auf dem Tonweg; beide Wege sagen ihre Ablehnung gleich.",
+      "note": "Huerde hinter der Grenzpruefung des Tonwegs, gemessen als ScoreAfter-ScoreBefore; derselbe Satz auf beiden Wegen."
+    },
+    "T550": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M917",
+      "title": "Der Grund der Statuszeile nennt die Ursache; den Termin nennt die Zeile einmal.",
+      "note": "Kein \"rescheduled\"/\"retry in\" im Grund; die Seite haengt \"next attempt\" genau einmal an."
     }
   }
 }

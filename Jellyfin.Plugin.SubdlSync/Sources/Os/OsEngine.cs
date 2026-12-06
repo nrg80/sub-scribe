@@ -86,7 +86,7 @@ public sealed class OsEngine : ISourceEngine
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
-            Help: "Key from your opensubtitles.com account page.",
+            Help: "Key from opensubtitles.com; it must be cleared for upload first.",
             HelpUrl: "https://www.opensubtitles.com/en/consumers", HelpLink: "opensubtitles.com"),
         new(FieldAccount, "Username", SourceFieldKind.Text,
             Help: "Login of the opensubtitles.com account.",

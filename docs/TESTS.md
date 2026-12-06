@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 198 tests
 
-**548 tests** in 16 chapters. The number is the identity: a test keeps its
+**550 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1369,3 +1369,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T527:** Ein verbranntes Kandidat trägt seine eigene Quelle, und nur Quellen mit Meldeweg bekommen einen Auftrag (F-M893), in `endpoints`. **5 Prüfungen**: `RecordSkippedCandidates` hat keinen Standardwert „subdl" mehr und nimmt eine Quellen-Karte je Kennung, alle sechs Aufrufstellen im Download-Lauf übergeben eine Quelle, `QueueReport(row)` prüft `CanReport` wie der Kandidaten-Pfad, die Verbrannt-Liste vergleicht Quelle **und** Kennung (`GetSkippedBySource` statt `GetSkippedCandidates`). Der Sammelaufruf am Lauf-Ende führt die Quelle je Kennung mit.
 
 **T548:** Der Cache liegt gepackt, und der Database Refresh räumt alle Ablagen auf (F-M915), in `endpoints`. **4 Prüfungen.** Die Hüllkurve trägt die Kennung `SSAF0002` und wird mit GZip gepackt abgelegt; alte ungepackte Einträge bleiben lesbar. Der Refresh ruft das Aufräumen der Hüllkurven ohne Schreiben auf, zieht Archiv und Extraktionsspuren über die eingestellte Gültigkeit und den Deckel und lässt die TMDb-Ablage aufräumen; er meldet die drei Zahlen in einer Zeile.
+
+**T549:** Die Gewinn-Hürde trägt beide Messarten (F-M916), in `endpoints`. **2 Prüfungen.** Die Hürde steht als eigener Schritt hinter der Grenzprüfung des Tonwegs und misst `ScoreAfter − ScoreBefore` gegen 0,30 ab 1,0 s. Beide Wege melden ihre Ablehnung mit demselben Satz, damit ein Ausreißer im Protokoll nicht nach zwei Ursachen aussieht.
+
+**T550:** Eine Statuszeile sagt jede Sache einmal (F-M917), in `endpoints`. **2 Prüfungen.** Der Grund des Feuers trägt nur die Ursache — kein `— rescheduled`, kein `retry in N min` — und die Seite hängt den Termin genau einmal an. Geprüft am Wortlaut der Quellen, nicht an einem laufenden Server: die Zeile entsteht im Browser aus beiden Teilen.

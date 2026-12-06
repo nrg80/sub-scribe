@@ -2277,6 +2277,25 @@ internal static class Program
             && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
             && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)
             && sync913.Contains("is not backed by the fit (gain ", StringComparison.Ordinal));
+        Check("F-M916: die Gewinn-Huerde gilt auch auf dem Tonweg",
+            sync913.Contains("largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift", StringComparison.Ordinal)
+            && sync913.Contains("double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;", StringComparison.Ordinal));
+        Check("F-M916: beide Wege sagen ihre Ablehnung mit demselben Satz",
+            sync913.Split("is not backed by the fit (gain ").Length - 1 >= 2);
+        string coord917 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+        int reasonStart = coord917.IndexOf("private static string? ReasonText(string direction, string? why)", StringComparison.Ordinal);
+        string reasonBlock = reasonStart < 0 ? string.Empty : coord917.Substring(reasonStart, 1600);
+        string reasonCode = string.Join("\n", reasonBlock.Split('\n').Where(z => !z.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        Check("F-M917: der Grund der Statuszeile nennt die Ursache, nicht den Wiederanlauf",
+            reasonCode.Contains("\"quota\" => direction + \" quota/rate limit\",", StringComparison.Ordinal)
+            && reasonCode.Contains("\"lockbusy\" => \"run lock busy\",", StringComparison.Ordinal)
+            && !reasonCode.Contains("— rescheduled", StringComparison.Ordinal)
+            && !reasonCode.Contains("retry in ", StringComparison.Ordinal));
+        string pageOhneKommentar = System.Text.RegularExpressions.Regex.Replace(page914, "<!--.*?-->", string.Empty, System.Text.RegularExpressions.RegexOptions.Singleline);
+        string pageCode = string.Join("\n", pageOhneKommentar.Split('\n').Where(z => !z.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        Check("F-M917: die Zeile haengt den Termin genau einmal an",
+            pageCode.Contains("' — next attempt ' + when", StringComparison.Ordinal)
+            && pageCode.Split("next attempt").Length - 1 == 1);
         Check("F-M913: bei vorhandener Textspur wird der Ton NICHT befragt",
             sync913.Contains("no audio fit while a text reference exists", StringComparison.Ordinal)
             && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));

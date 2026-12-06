@@ -2345,7 +2345,7 @@ internal static class Program
         Console.WriteLine("(ae) Hilfetexte der vierten Quelle (F-M823)");
 
         string osEngineDatei = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
-        Check(osEngineDatei.Contains("Help: \"Key from your opensubtitles.com account page.\"", StringComparison.Ordinal)
+        Check(osEngineDatei.Contains("Help: \"Key from opensubtitles.com; it must be cleared for upload first.\"", StringComparison.Ordinal)
               && !osEngineDatei.Contains("Free API key from your opensubtitles.com", StringComparison.Ordinal),
             "F-M823: der Schluessel-Hilfetext sagt nicht mehr 'Free'");
         Check(osEngineDatei.Contains("Help: \"Login of the opensubtitles.com account.\"", StringComparison.Ordinal)

@@ -215,10 +215,10 @@ internal static class RunOnce
              WorkerRunRegistry.Outcome.Skipped),
             // gelb: Quota (Prod 30.09.2026 18:51, 2 von 1144 Items)
             ("quota", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 1138 download queued",
-             WorkerRunRegistry.Outcome.Deferred, "download quota/rate limit — rescheduled",
+             WorkerRunRegistry.Outcome.Deferred, "download quota/rate limit",
              WorkerRunRegistry.Outcome.Deferred),
             // gelb: Seeder selbst verschoben (Lock busy), Richtung hat kein eigenes Schicksal
-            ("seeder deferred", true, WorkerRunRegistry.Outcome.Deferred, "run lock busy — rescheduled", null, null,
+            ("seeder deferred", true, WorkerRunRegistry.Outcome.Deferred, "run lock busy", null, null,
              WorkerRunRegistry.Outcome.Deferred),
             // gelb: User-Stop
             ("user stop", true, WorkerRunRegistry.Outcome.Ok, "0 upload, 5 download queued",
