@@ -12,9 +12,9 @@
         "version": "12.4.2.37",
         "changelog": "v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run\n       immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered\n       request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily\n       quota; the run then reported \"no download source is left\" at 679 of 1,478 titles and stood idle\n       until the next morning. Immediate removal is kept only for a confirmed spent allowance, a source\n       that reports itself paused, and a rejected key (F-M927).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.37-dev/Jellyfin.Plugin.SubdlSync_12.4.2.37.zip",
-        "checksum": "00d775b7c456e8cdff8db0dec5a260c8",
-        "timestamp": "2026-12-06T18:01:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.37/Jellyfin.Plugin.SubdlSync_12.4.2.37.zip",
+        "checksum": "52f38dfd8b0fe6350dcfe3ab3fccfccb",
+        "timestamp": "2026-12-06T18:11:33Z"
       }
     ]
   }
