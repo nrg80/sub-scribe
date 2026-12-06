@@ -5808,6 +5808,32 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
+        // F-M926 (Betreiber-Befund 06.12.2026: „Das recovery fire berücksichtigt das aber anscheinend
+        // nicht", nach Messung: subsource meldete um 17:27:08 „Daily request limit reached" in der SUCHE,
+        // die Such-Richtung stand aber auf „hour, 731/1800, Available" — die Wache stieg hier aus, BEVOR
+        // gevotet wurde, und die Tagesfrist (0/7200, reset 07.12. 08:09 UTC) hat nur der Anzeige-Baustein
+        // gelesen, der nicht abstimmt. Im Tages-Topf lag deshalb nur OpenSubtitles, das Feuer stand auf
+        // 01:55 local — sieben Stunden vor dem, was subsource wirklich braucht. F-M902 will die Maximum-
+        // Abstimmung aus vier Tageslimits; die fünfte Quelle fehlte darin, sobald nur die Suche anschlug.
+        // Deshalb: ist die gefragte Richtung NICHT erschöpft, nennt die Quelle das TAGESfenster — einmal
+        // nachlesen und mitstimmen lassen. Kein neuer Topf, keine zweite Regel.
+        if (antwort.State is not Sources.SourceQuotaState.Spent)
+        {
+            try
+            {
+                antwort = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug("[Sub Scribe-D] {Source}: day allowance unreadable: {Msg}", key, ex.Message);
+                return;
+            }
+        }
+
         if (antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist)
         {
             return;

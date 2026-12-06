@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.35.
+**Status:** Implementation — v12.4.2.36.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 24 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 25 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -1886,6 +1886,10 @@ Every 429 is classified: rate headers → the daily allowance, exact reset from 
 Counters come from the settings page's source — the quota inquiry (search/downloads) — read only after a 429. Each direction names its own. An unreadable quota is not free: a failed or limit-less read leaves the 429 a stop.
 
 A next-day fire anchors on the server's own `reset_at`, never a local midnight guess; `Continue after daily limit` gates that path per direction. The respacing offset is the job spacing (5–120 min, default 15; clamped 5–120). Every day-long stop ends in a fire at the reset plus a **30–240 min throw**. Since **F-M902** that throw comes *after* the day limits have voted with their **bare** reported times: SubDL downloads, SubDL API requests, subsource.net daily and opensubtitles.com daily, with the maximum winning. The four limits therefore share ONE moment instead of four diced ones. The empty **hour** of subsource.net is not part of that vote. It carries its **own** fire, anchored on the **next-next full hour plus 5–35 minutes** (13:22 spent → 15:00 anchor → 15:05…15:35), so a later day fire can no longer swallow it. Only the toggle off, or an arrival run holding the slot, stops without a fire.
+
+**F-M926 [D]:** **Die fünfte Quelle stimmt mit, auch wenn nur ihre Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.
+
+Seit F-M926 liest die Such-Wache das **Tagesfenster derselben Quelle** nach, wenn die gefragte Richtung nicht erschöpft ist. Die Frist geht mit ihrem Fenster in denselben Tages-Topf. Es gibt keinen zweiten Topf und keine zweite Regel. Das Maximum gewinnt wie in F-M902, der Gewinner bekommt danach EINEN Wurf von 30..240 Minuten, und die andere Quelle wartet mit (F-M822). Gemessen in T557.
 
 A dry run reports the hearing-impaired choice (`DRY-RUN HI … (n/m candidates are HI)`).
 
