@@ -2245,6 +2245,12 @@ internal static class Program
         Check("F-M913: der Download-Lauf reicht Artikel und Cache bis zum Fit durch",
             pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)
             && pipe909.Contains("item.Id.ToString(\"N\", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);", StringComparison.Ordinal));
+        Check("F-M913: eine grosse Verschiebung braucht mindestens 0,30 Passungsgewinn",
+            anchor913.Contains("public const double MinGainForLongShift = 0.30;", StringComparison.Ordinal)
+            && anchor913.Contains("public const double GainGateFromSec = 1.0;", StringComparison.Ordinal)
+            && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
+            && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)
+            && sync913.Contains("is not backed by the fit (gain ", StringComparison.Ordinal));
         Check("F-M913: bei vorhandener Textspur wird der Ton NICHT befragt",
             sync913.Contains("no audio fit while a text reference exists", StringComparison.Ordinal)
             && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));

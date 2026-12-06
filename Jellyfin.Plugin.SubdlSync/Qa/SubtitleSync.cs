@@ -317,6 +317,30 @@ public static class SubtitleSync
                 try
                 {
                     AnchorFit.FitResult refFit = AnchorFit.Fit(fst, fwt, anker);
+                    if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0
+                        && !AnchorFit.BackedByGain(refFit))
+                    {
+                        // Die Signifikanz allein reicht nicht: bei fremden Sprachen ist die Passung
+                        // locker, und der Fit „erklärt" dann auch eine Verschiebung um 20 s
+                        // (gemessen 06.12.2026: konstant +19,90 s bei 0,11 Gewinn).
+                        double groessteAblehnung = 0;
+                        foreach (double v in refFit.SegmentOffsetsSec)
+                        {
+                            groessteAblehnung = Math.Max(groessteAblehnung, Math.Abs(v));
+                        }
+
+                        return new Result(
+                            false,
+                            0,
+                            srtText,
+                            null,
+                            "the shift of "
+                            + groessteAblehnung.ToString("0.00", CultureInfo.InvariantCulture)
+                            + "s is not backed by the fit (gain "
+                            + (refFit.ScoreAfter - refFit.ScoreBefore).ToString("0.00", CultureInfo.InvariantCulture)
+                            + " < " + AnchorFit.MinGainForLongShift.ToString("0.00", CultureInfo.InvariantCulture) + ")");
+                    }
+
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0)
                     {
                         double[] jeZeile = AnchorFit.ShiftsPerCue(fst.Length, refFit);

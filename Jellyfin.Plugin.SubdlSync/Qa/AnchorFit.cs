@@ -58,6 +58,18 @@ public static class AnchorFit
     /// <summary>Mindestgewinn, den ein zusätzlicher Schnitt bringen muss.</summary>
     public const double SplitGain = 0.03;
 
+    /// <summary>Ab dieser Verschiebung muss die Passung den Eingriff belegen (Sekunden).</summary>
+    public const double GainGateFromSec = 1.0;
+
+    /// <summary>
+    /// Mindestgewinn der Passung für eine große Verschiebung. Betreiber-Entscheidung 06.12.2026
+    /// („Ok zur gewinn Huerde“). Gemessen im Testlauf: die vier brauchbaren Anpassungen lagen bei
+    /// 0,59–0,60 Gewinn, die drei Ausreißer bei 0,07–0,19 — darunter ein konstant verschobener
+    /// Untertitel mit +19,90 s. Kleine Korrekturen unter einer Sekunde sind unschädlich und
+    /// brauchen die Hürde nicht.
+    /// </summary>
+    public const double MinGainForLongShift = 0.30;
+
     /// <summary>Kleinste Zeilenzahl je Stück — darunter ist ein eigener Offset nicht belegt.</summary>
     public const int MinCuesPerSegment = 20;
 
@@ -206,6 +218,23 @@ public static class AnchorFit
 
         _ = gewinnEin;
         return new FitResult(true, offsets, starts, gewinne.Count, t, ohne, mit, null);
+    }
+
+    /// <summary>
+    /// True, wenn die Passung eine große Verschiebung belegt — oder die Verschiebung klein genug ist,
+    /// dass sie nichts kaputt machen kann.
+    /// </summary>
+    /// <param name="result">Ergebnis des Fits.</param>
+    /// <returns>True, wenn angewendet werden darf.</returns>
+    public static bool BackedByGain(FitResult result)
+    {
+        double groesste = 0;
+        foreach (double v in result.SegmentOffsetsSec)
+        {
+            groesste = Math.Max(groesste, Math.Abs(v));
+        }
+
+        return groesste <= GainGateFromSec || result.ScoreAfter - result.ScoreBefore >= MinGainForLongShift;
     }
 
     /// <summary>
