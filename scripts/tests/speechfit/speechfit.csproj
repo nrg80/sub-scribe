@@ -16,5 +16,13 @@
     <Reference Include="MediaBrowser.Controller"><HintPath>$(JellyfinDir)/MediaBrowser.Controller.dll</HintPath></Reference>
     <Reference Include="MediaBrowser.Model"><HintPath>$(JellyfinDir)/MediaBrowser.Model.dll</HintPath></Reference>
     <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(JellyfinDir)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+    <!-- F-M912: der Tonweg schreibt seine Hüllkurve in eine eigene SQLite-Datei. Im Betrieb liefert
+         Jellyfin die Bibliothek mit; dieser Messlauf braucht denselben Verweis, sonst scheitert der
+         Tonweg an einer fehlenden Datei und meldet "audio decode failed". -->
+    <Reference Include="Microsoft.Data.Sqlite"><HintPath>$(JellyfinDir)/Microsoft.Data.Sqlite.dll</HintPath></Reference>
+    <Reference Include="SQLitePCLRaw.core"><HintPath>$(JellyfinDir)/SQLitePCLRaw.core.dll</HintPath></Reference>
+    <Reference Include="SQLitePCLRaw.provider.e_sqlite3"><HintPath>$(JellyfinDir)/SQLitePCLRaw.provider.e_sqlite3.dll</HintPath></Reference>
+    <Reference Include="SQLitePCLRaw.batteries_v2"><HintPath>$(JellyfinDir)/SQLitePCLRaw.batteries_v2.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Data.Sqlite.Core"><HintPath>$(JellyfinDir)/Microsoft.Data.Sqlite.Core.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

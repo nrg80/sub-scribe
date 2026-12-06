@@ -141,6 +141,28 @@ public static class EmbeddedSubtitleReference
     }
 
     /// <summary>
+    /// Die Anfänge der SPRECHZEILEN der Referenz — die Anker für <see cref="AnchorFit"/>.
+    /// </summary>
+    /// <param name="referenceSrt">Der Untertiteltext der Referenz.</param>
+    /// <returns>Anfänge in Sekunden, aufsteigend; leer, wenn keine Sprechzeile übrig bleibt.</returns>
+    public static double[] BuildAnchors(string referenceSrt)
+    {
+        (double[] starts, _, double[] weights) = DriftGate.ParseCuesWeighted(referenceSrt);
+        var anker = new List<double>(starts.Length);
+        for (int i = 0; i < starts.Length; i++)
+        {
+            // Gewicht 0: Musik- oder Geräuschbeschreibung — kein Anker für Sprechzeit.
+            if (weights[i] > 0.0)
+            {
+                anker.Add(starts[i]);
+            }
+        }
+
+        anker.Sort();
+        return anker.ToArray();
+    }
+
+    /// <summary>
     /// Baut aus den SPRECHZEILEN eines Referenz-Untertitels eine Hüllkurve, gegen die der
     /// Segment-Fit läuft: laut innerhalb einer Sprechzeile, leise außerhalb.
     /// </summary>

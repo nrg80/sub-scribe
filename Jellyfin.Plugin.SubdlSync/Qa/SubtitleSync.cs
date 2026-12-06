@@ -122,6 +122,18 @@ public static class SubtitleSync
     /// </remarks>
     public const double MinShiftSec = 0.7;
 
+    /// <summary>
+    /// F-M913: die Hürde für einen Fit GEGEN TEXT ist strenger als die für den Ton.
+    /// </summary>
+    /// <remarks>
+    /// Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3". Warum: der Textfit
+    /// vergleicht zwei Untertitel und darfsich dabei in bis zu drei Stücke legen. Jedes Stück ist
+    /// ein frei wählbarer Parameter, und je mehr Parameter, desto leichter passt ein fremder Text
+    /// ein Rauschen. Am 05.12.2026 kam ein Untertitel einer ANDEREN Folge mit drei Stücken und
+    /// t = 2,11 durch die alte Hürde 2,0. Die Hürde 3,0 schließt genau diesen Fall.
+    /// </remarks>
+    public const double TextFitZ = 3.0;
+
     /// <summary>The outcome of one sync attempt.</summary>
     /// <param name="Applied">True when a corrected file was written.</param>
     /// <param name="ShiftSec">The shift that was applied (0 when nothing was written).</param>
@@ -287,35 +299,91 @@ public static class SubtitleSync
         // subtitle fit ohne non speech cues mit signifikanz Bewertung wieder als Segmentmodell. Erst
         // wenn das nix ist wird es ein audiofit"): die ERSTE Frage gilt dem eingebetteten Untertitel
         // derselben Datei. Er ist derselbe Zeuge wie der Kandidat — Zeitmarken für Sprechzeilen — und
-        // braucht keinen Ton. Erst wenn diese Referenz nichts beweist, wird das Audio befragt.
+        // braucht keinen Ton. Ist eine Textspur da, entscheidet SIE allein — der Ton wird nur
+        // befragt, wenn die Datei keine brauchbare Textspur hat (Betreiber-Entscheidung 06.12.2026).
         string dateiName = System.IO.Path.GetFileName(mediaPath);
         string? referenz = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct)
             .ConfigureAwait(false);
         if (referenz is not null)
         {
-            double[] refLevels = EmbeddedSubtitleReference.BuildLevels(referenz, logger, dateiName);
-            if (refLevels.Length > 0)
+            // F-M913: ZEILENANFÄNGE der Referenz sind die Anker. Eine laut/leise-Maske wäre der
+            // Weg, der schon einmal verworfen wurde (siehe AnchorFit und DriftVerdict).
+            double[] anker = EmbeddedSubtitleReference.BuildAnchors(referenz);
+            if (anker.Length > 0)
             {
                 try
                 {
-                    OffsetFit.FitResult refFit = OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt);
-                    if (refFit.Ran && !refFit.Reverted)
+                    AnchorFit.FitResult refFit = AnchorFit.Fit(fst, fwt, anker);
+                    if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0)
                     {
+                        double[] jeZeile = AnchorFit.ShiftsPerCue(fst.Length, refFit);
+                        var (ok, verschoben, warumNicht) = ShiftByStaircasePerCue(srtText, jeZeile);
+                        if (!ok)
+                        {
+                            return new Result(false, 0, srtText, null, "not applied: " + warumNicht);
+                        }
+
+                        double groesste = 0;
+                        foreach (double v in refFit.SegmentOffsetsSec)
+                        {
+                            groesste = Math.Max(groesste, Math.Abs(v));
+                        }
+
+                        if (groesste > MaxShiftSec)
+                        {
+                            return new Result(
+                                false,
+                                0,
+                                srtText,
+                                null,
+                                "shift " + groesste.ToString("0.0", CultureInfo.InvariantCulture)
+                                + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture)
+                                + "s limit — not applied");
+                        }
+
                         Pipeline.LogUtil.Detail(
                             Configuration.LogLevelMode.Debug,
                             logger,
                             "[Sub Scribe-D] {File} — fit against the first embedded subtitle (F-M913)",
                             dateiName);
-                        return Anwenden(refFit, srtText, viaSubtitleReference: true);
+
+                        string wie = refFit.SegmentOffsetsSec.Count == 1
+                            ? "constant "
+                              + refFit.SegmentOffsetsSec[0].ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
+                            : refFit.SegmentOffsetsSec.Count.ToString(CultureInfo.InvariantCulture) + " segments ("
+                              + string.Join(" / ", refFit.SegmentOffsetsSec.Select(v => v.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)))
+                              + ")";
+
+                        return new Result(
+                            true,
+                            groesste,
+                            verschoben,
+                            null,
+                            "corrected " + wie + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture)
+                            + " cue(s) moved, t = "
+                            + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
+                            + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture)
+                            + ", score " + refFit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture)
+                            + " -> " + refFit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture),
+                            ViaSubtitleReference: true);
                     }
 
-                    Pipeline.LogUtil.Detail(
-                        Configuration.LogLevelMode.Debug,
-                        logger,
-                        "[Sub Scribe-D] {File} — the embedded subtitle proves nothing ({Reason}); asking the audio (F-M913)",
-                        dateiName,
-                        refFit.SkipReason ?? "no proven gain");
+                    // F-M913: die Textreferenz ist DA und sie beweist NICHTS. Damit ist der Kandidat
+                    // für diese Datei nicht belegt, und der Ton darf das nicht überstimmen.
+                    // Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3. Audio
+                    // nur wenn keine Textspur zum Angleich da ist."
+                    string warum = refFit.Ran
+                        ? "t = " + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
+                          + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved"
+                        : (refFit.SkipReason ?? "not measured");
+                    return new Result(
+                        false,
+                        0,
+                        srtText,
+                        null,
+                        "not applied: the embedded subtitle proves nothing (" + warum
+                        + ") — no audio fit while a text reference exists");
                 }
                 catch (Exception ex)
                 {

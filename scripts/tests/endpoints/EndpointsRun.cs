@@ -2214,15 +2214,27 @@ internal static class Program
         Check("F-M913: Geraeuschzeilen zaehlen nicht als Sprechzeit",
             ref913.Contains("if (weights[i] <= 0.0)", StringComparison.Ordinal)
             && ref913.Contains("non-speech cue(s) ignored", StringComparison.Ordinal));
-        Check("F-M913: die Referenz laeuft durch DASSELBE Segmentmodell wie der Ton",
-            ref913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal)
-            || sync913.Contains("OffsetFit.Fit(fst, fen, refLevels, cueWeights: fwt)", StringComparison.Ordinal));
+        // Der Textfit geht ueber ANKER (Zeilenanfaenge), nicht ueber eine laut/leise-Maske:
+        // eine Maske war der Weg, der laut DriftVerdict schon einmal verworfen wurde.
+        var anchor913 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Qa/AnchorFit.cs"));
+        Check("F-M913: die Referenz wird ueber ihre ZEILENANFAENGE gefittet, nicht ueber eine Maske",
+            ref913.Contains("public static double[] BuildAnchors(", StringComparison.Ordinal)
+            && sync913.Contains("AnchorFit.Fit(fst, fwt, anker)", StringComparison.Ordinal)
+            && !sync913.Contains("OffsetFit.Fit(fst, fen, refLevels", StringComparison.Ordinal));
+        Check("F-M913: ein Anker HINTER der Zeile zaehlt nicht als Treffer",
+            anchor913.Contains("AheadToleranceSec", StringComparison.Ordinal)
+            && anchor913.Contains("Anker liegt deutlich hinter der Zeile", StringComparison.Ordinal));
+        Check("F-M913: die Zahl der Stuecke ist begrenzt, jeder Schnitt muss sich lohnen",
+            anchor913.Contains("MaxSegments", StringComparison.Ordinal)
+            && anchor913.Contains("SplitGain", StringComparison.Ordinal)
+            && anchor913.Contains("MinCuesPerSegment", StringComparison.Ordinal)
+            && anchor913.Contains("private static void Teilen(", StringComparison.Ordinal));
         Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
             && pipe909.Contains("{FitSub} against the embedded subtitle", StringComparison.Ordinal));
-        Check("F-M913: erst wenn die Referenz nichts beweist, wird das Audio befragt",
-            sync913.Contains("asking the audio (F-M913)", StringComparison.Ordinal)
+        Check("F-M913: bei vorhandener Textspur wird der Ton NICHT befragt",
+            sync913.Contains("no audio fit while a text reference exists", StringComparison.Ordinal)
             && sync913.Contains("fit against the first embedded subtitle (F-M913)", StringComparison.Ordinal));
 
         // --- F-M580: ein gespeichertes Urteil schliesst das Paar ------------------------------
