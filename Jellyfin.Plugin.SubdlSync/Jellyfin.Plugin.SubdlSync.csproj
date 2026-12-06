@@ -18,8 +18,8 @@
     <RootNamespace>Jellyfin.Plugin.SubScribe</RootNamespace>
     <AssemblyName>Jellyfin.Plugin.SubdlSync</AssemblyName>
     <Version>12.4.2.29</Version>
-    <AssemblyVersion>12.4.2.28</AssemblyVersion>
-    <FileVersion>12.4.2.28</FileVersion>
+    <AssemblyVersion>12.4.2.29</AssemblyVersion>
+    <FileVersion>12.4.2.29</FileVersion>
     <Authors>Hermes Agent</Authors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
