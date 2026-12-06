@@ -2824,8 +2824,9 @@ internal static class Program
         Check(meldeRegistrator.Contains("new Data.ReportStore(", StringComparison.Ordinal),
             "F-M891: der Lauf bekommt den Meldebestand als eigene Abhaengigkeit, nicht als Feldliste");
         Check(pipeline835.Contains("private readonly HashSet<string> _duplikateImLauf", StringComparison.Ordinal)
-              && pipeline835.Contains("_duplikateImLauf.Add(KandidatSchluessel(hi));", StringComparison.Ordinal),
-            "F-M891: ein als bekannt verworfenes Duplikat sperrt den Kandidaten fuer den Rest des Laufs");
+              && pipeline835.Contains("_duplikateImLauf.Add(schluessel);", StringComparison.Ordinal)
+              && pipeline835.Contains("MerkeBekanntenInhalt(hi, mediaPath);", StringComparison.Ordinal),
+            "F-M891: ein als bekannt verworfenes Duplikat sperrt den Kandidaten fuer den Rest des Laufs (seit F-M921 zusaetzlich 65 Tage)");
         Check(pipeline835.Contains("if (_duplikateImLauf.Contains(KandidatSchluessel(hi)))", StringComparison.Ordinal)
               && pipeline835.Contains("its content was already fetched once in this run (F-M891)", StringComparison.Ordinal),
             "F-M891: die Laufsperre wird VOR dem Abruf geprueft — kein zweiter Request, ein Skip statt Reject");

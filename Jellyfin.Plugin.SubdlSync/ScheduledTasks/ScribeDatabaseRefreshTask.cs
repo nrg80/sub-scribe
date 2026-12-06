@@ -115,10 +115,13 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
             meldungen.Ensure();
             int weg = meldungen.PurgeExpired(DateTime.UtcNow);
+            // F-M921: die Kandidatensperren („Inhalt schon bekannt") leben in derselben Datei und
+            // teilen die Vorhaltezeit — sie werden hier mit abgeräumt.
+            int sperren = meldungen.PurgeDuplicates(DateTime.UtcNow);
             (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
             LogUtil.Normal(_logger,
-                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (F-M891).",
-                weg, offen, erledigt, aufgegeben);
+                "[Sub Scribe-Refresh] Meldedatenbank: {Gone} abgelaufen entfernt, {Blocks} Kandidatensperre(n) abgeräumt, {Open} offen, {Done} erledigt, {Failed} aufgegeben (F-M891, F-M921).",
+                weg, sperren, offen, erledigt, aufgegeben);
         }
         catch (Exception ex)
         {

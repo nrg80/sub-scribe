@@ -275,6 +275,14 @@ public class ScribeReset : ControllerBase
     {
         var store = new Data.ReportStore(Plugin.Instance?.DataFolderPath ?? string.Empty, _logger);
         store.Ensure();
+        // F-M921: die Kandidatensperren leben in derselben Datei — der Reset nimmt sie mit, sonst
+        // steht nach einem Reset noch eine Sperre im Weg, deren Anlass gelöscht wurde.
+        int sperren = store.ClearDuplicates();
+        if (sperren > 0)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe] reset: {N} Kandidatensperre(n) aus der Meldedatenbank entfernt (F-M921).", sperren);
+        }
+
         return store.Clear();
     }
 

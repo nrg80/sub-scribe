@@ -18,7 +18,7 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](#1-objective-and-scope) — 2 requirements
 - [2. Seeder — what enters the queue](#2-seeder-what-enters-the-queue) — 14 requirements
-- [3. Upload Pipeline](#3-upload-pipeline) — 141 requirements
+- [3. Upload Pipeline](#3-upload-pipeline) — 142 requirements
  - [3.1 Quality Gates — Upload](#31-quality-gates-upload) — 11 requirements
  - [3.2 Dry Run — Upload](#32-dry-run-upload) — 3 requirements
  - [3.3 Season Packs — Upload](#33-season-packs-upload) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
@@ -483,6 +483,10 @@ That applies to **every** of the seven workers: the two directions (download, up
 **F-M380:** **The width is decided by the resolution token, not the height.** A cropped image stays 1080p even when the height lies below the threshold of the next step.
 
 **F-M381:** **A series name is not yet a release name.** The characters invalid in the file system are removed from the series name, so that none wanders into the archive name.
+**F-M921 [D]:** **Ein Kandidat, dessen Inhalt schon bekannt war, wird für 65 Tage gesperrt — und ab dann vor dem Abruf ausgelassen.** Betreiber-Anweisung 06.12.2026, wörtlich: „Wie in Meldedatenbank. Kann auch in die Meldedatenbank". Die Vorhaltezeit ist die der Meldedatenbank (`RetentionDays = 65`), ausdrücklich nicht „für immer" (F-M891). Bis hierher galt die Sperre nur im laufenden Lauf. Jeder neue Lauf holte dieselben Bytes wieder und zählte sie wieder als „after fetch rejected". Gemessen am 06.12.2026: **88** solche Zeilen an einem Tag gegen **35** gespeicherte Dateien, davon 75 in `ENG` und 13 in `DEU`.
+
+Die Zeile wohnt in derselben Datei wie die Meldungen (Tabelle `duplicate_block`), trägt Quelle, Sprache, Release und Datei und wird beim Verwerfen geschrieben. Im HI-Durchlauf steht die Prüfung **vor** dem Abruf: ist der Kandidat gesperrt, gibt es keine Anfrage an die Quelle, kein Kontingent wird verbraucht, und der Zähler bleibt ehrlich. Der Database-Refresh räumt abgelaufene Sperren ab und nennt ihre Zahl; der Reset-Scope `reports` nimmt sie mit. Ist die Datenbank nicht lesbar, gilt nur die Sperre des Laufs — der Lauf wird nicht angehalten. Gemessen in T554.
+
 ### 3.4 Upload completion criteria
 
 **Why a chapter of its own.** "Done" was nowhere described up to here, but only decided in the code — and differently in two places. The queuer asked the tracks, the head of the run asked additionally a stamp that only a finished run sets. Result: **285** discards per cycle at 0 uploads, afterwards **292** discards (439), and files whose tracks all ended "already up" or "discarded" returned in every cycle. This chapter defines when a file is closed for a source — one rule that both sides call.
