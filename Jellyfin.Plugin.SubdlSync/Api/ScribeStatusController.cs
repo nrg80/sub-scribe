@@ -58,10 +58,68 @@ public class ScribeStatusController : ControllerBase
         return client;
     }
 
-    public ScribeStatusController(ILogger<ScribeStatusController> logger, ILibraryManager libraryManager)
+    public ScribeStatusController(
+        ILogger<ScribeStatusController> logger,
+        ILibraryManager libraryManager,
+        MediaBrowser.Common.Configuration.IApplicationPaths applicationPaths)
     {
         _logger = logger;
         _libraryManager = libraryManager;
+        // F-M914: die Ampel liest das Feuer aus recovery-fires.json — der dauerhaften Kopie, die einen
+        // Neustart ueberlebt. Der Speicher des Koordinators blendet abgelaufene Termine aus (F-M368)
+        // und liess am 06.12.2026 einen gelben Punkt ohne sichtbaren Grund stehen.
+        _fireFile = Path.Combine(applicationPaths.ConfigurationDirectoryPath, "recovery-fires.json");
+    }
+
+    /// <summary>F-M914: der Pfad der dauerhaften Feuerkopie.</summary>
+    private readonly string _fireFile;
+
+    /// <summary>
+    /// F-M914: liest das anstehende Feuer einer Richtung aus recovery-fires.json.
+    /// </summary>
+    /// <param name="richtung">"download" oder "upload".</param>
+    /// <param name="bis">Der Termin, falls eines steht.</param>
+    /// <param name="grund">Der Grund-Token, falls vorhanden.</param>
+    /// <returns>True, wenn ein Feuer in der Datei steht.</returns>
+    private bool TryReadFire(string richtung, out DateTime bis, out string? grund)
+    {
+        bis = default;
+        grund = null;
+        try
+        {
+            if (!System.IO.File.Exists(_fireFile))
+            {
+                return false;
+            }
+
+            using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(_fireFile));
+            if (!doc.RootElement.TryGetProperty(richtung, out var zeit) || zeit.ValueKind != System.Text.Json.JsonValueKind.String)
+            {
+                return false;
+            }
+
+            string roh = zeit.GetString() ?? string.Empty;
+            if (roh.Length == 0
+                || !DateTime.TryParse(roh, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out DateTime gelesen))
+            {
+                return false;
+            }
+
+            bis = gelesen.ToUniversalTime();
+            if (doc.RootElement.TryGetProperty(richtung + "Why", out var warum) && warum.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                grund = warum.GetString();
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Eine unlesbare Datei ist kein Grund, die Ampel scheitern zu lassen.
+            _logger.LogDebug(ex, "[Sub Scribe] recovery-fires.json unreadable — lamps fall back to their rows (F-M914).");
+            return false;
+        }
     }
 
     /// <summary>
@@ -276,19 +334,20 @@ public class ScribeStatusController : ControllerBase
         //
         // Read from the coordinator rather than the stored row: the fire is live state, the row is a
         // record. Keys are the worker keys, so every worker can hold one.
+        // F-M914 (Betreiberanweisung 06.12.2026, wörtlich: „Nur die Ampel. Aus recovery-fires.json"):
+        // Das Feuer kommt aus der dauerhaften Kopie, nicht aus dem Speicher des Koordinators. Der
+        // Speicher blendet abgelaufene Termine aus (F-M368), die Datei nicht — sie sagt, ob etwas
+        // aussteht, auch wenn der Termin vorbei ist und niemand ihn geholt hat. Ohne Feuer gilt der
+        // Stand des Laufs.
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
-        try
+        if (TryReadFire("download", out DateTime feuerDownload, out _))
         {
-            var coord = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
-            if (coord != null)
-            {
-                pendingFires = coord.GetPendingFires();
-            }
+            pendingFires[Registry.WorkerRunRegistry.DownloadWorkerKey] = feuerDownload;
         }
-        catch
+
+        if (TryReadFire("upload", out DateTime feuerUpload, out _))
         {
-            // Plugin not fully started — the map stays empty and every row keeps its own colour.
-            // This endpoint must never fail over a lamp.
+            pendingFires[Registry.WorkerRunRegistry.UploadWorkerKey] = feuerUpload;
         }
 
         // F-M352 (operator order 19.10.2026): the off state is NOT painted onto the lamps, and this

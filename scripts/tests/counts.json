@@ -1843,7 +1843,7 @@
     },
     "T547": {
       "suite": "endpoints",
-      "checks": 11,
+      "checks": 13,
       "requirement": "F-M913",
       "title": "Erst der eingebettete Untertitel als Referenz (ohne Geraeuschzeilen), dann der Ton; beide Wege im Protokoll.",
       "note": "Erst der eingebettete Untertitel als Referenz: Fit ueber Zeilenanfaenge (Anker), kein Rueckgriff auf eine laut/leise-Maske, begrenzte Stueckzahl mit Mindestgewinn, Ablehnung statt Tonbefragung, Referenzspur aus dem Extraktions-Cache (ExtractedTrackStore)."

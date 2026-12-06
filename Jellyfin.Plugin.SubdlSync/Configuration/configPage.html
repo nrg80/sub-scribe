@@ -1555,8 +1555,15 @@ workers.forEach(function (w) {
                                 // the cause belongs. Only `run` stays untouched — a live run is the
                                 // stronger and newer statement.
                                 var wo = (w.Outcome || '').toLowerCase();
+                                // F-M914 (Betreiberanweisung 06.12.2026: "Defer feuer steht an -> gelb
+                                // defer. Ansonsten lauf status (ok, fail, whatever)"): Gelb gehoert dem
+                                // FEUER, nicht dem Wort der letzten Zeile. Der Endpunkt liest das Feuer
+                                // jetzt aus recovery-fires.json; ohne Feuer bleibt ein gespeichertes
+                                // "deferred" grau, weil nichts mehr aussteht.
                                 if (w.Deferred && wo !== 'run') {
                                     oc = subdlWorkerOutcome('deferred');
+                                } else if (wo === 'deferred') {
+                                    oc = { color: '#767676', text: 'defer' };
                                 }
                                 var when = w.Started ? subdlFmtDateTime(w.Started) : '\u2014';
                                 var row = document.createElement('div');

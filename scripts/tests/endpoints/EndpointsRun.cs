@@ -2234,6 +2234,15 @@ internal static class Program
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
             && pipe909.Contains("{FitSub} against the embedded subtitle", StringComparison.Ordinal));
+        string status914 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"));
+        string page914 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Configuration", "configPage.html"));
+        Check("F-M914: die Ampel liest das Feuer aus recovery-fires.json",
+            status914.Contains("recovery-fires.json", StringComparison.Ordinal)
+            && status914.Contains("private bool TryReadFire(string richtung", StringComparison.Ordinal)
+            && !status914.Contains("coord.GetPendingFires()", StringComparison.Ordinal));
+        Check("F-M914: ohne Feuer ist ein gespeichertes deferred grau, nicht gelb",
+            page914.Contains("} else if (wo === 'deferred') {", StringComparison.Ordinal)
+            && page914.Contains("oc = { color: '#767676', text: 'defer' };", StringComparison.Ordinal));
         Check("F-M913: die Referenzspur kommt aus dem Extraktions-Cache des Hauses",
             ref913.Contains("Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0", StringComparison.Ordinal)
             && ref913.Contains("Api.ExtractedTrackStore.Put(trackCache, itemId, mediaPath, i, inhalt)", StringComparison.Ordinal)
