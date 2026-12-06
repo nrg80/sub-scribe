@@ -17,7 +17,7 @@
     <!-- F-M223: the namespace says Sub Scribe (ScribeScribe); the ASSEMBLY name stays Jellyfin.Plugin.SubdlSync. -->
     <RootNamespace>Jellyfin.Plugin.SubScribe</RootNamespace>
     <AssemblyName>Jellyfin.Plugin.SubdlSync</AssemblyName>
-    <Version>12.4.2.34</Version>
+    <Version>12.4.2.35</Version>
     <AssemblyVersion>12.4.2.34</AssemblyVersion>
     <FileVersion>12.4.2.34</FileVersion>
     <Authors>Hermes Agent</Authors>

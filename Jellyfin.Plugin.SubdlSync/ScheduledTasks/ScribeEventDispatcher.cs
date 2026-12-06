@@ -1344,10 +1344,13 @@ public sealed class ScribeEventDispatcher : IDisposable
             // F-M869: die Zeile von Auto-Sync wird nicht mehr hier geoeffnet. Sie gehoert dem Aufruf
             // selbst (DownloadPipeline.SyncMeasuredAsync) — „run" gilt genau fuer die Dauer der Messung.
 
-            // F-M919: der Fortschritt wird gegen die GANZE Warteschlange dieser Richtung gemessen, nicht
-            // gegen die Menge, die nach den Filtern übrig bleibt. `queue.Count` ist die Zahl, die der
-            // Seeder eingereiht hat — der Nenner, den der Betreiber sehen will.
-            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Begin(upload, queue.Count);
+            // F-M919: der Fortschritt misst gegen die Warteschlange DIESES Laufs. `filter` ist genau die
+            // Menge, die der Lauf jetzt abarbeitet: nur Einträge im Zustand Queued UND — bei einem
+            // Ankunftslauf — nur die angelieferten Kennungen. F-M925 (Betreiber-Befund 06.12.2026:
+            // „Wieso zeigt er beim on arrival download 1400 total an und nicht nur die 8 tatsächlich?"):
+            // hier stand `queue.Count` — das ist das ganze Richtungsverzeichnis samt längst erledigter
+            // und fremder Einträge, deshalb zeigte ein Ankunftslauf über acht Folgen „1.400".
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Begin(upload, filter.Count);
 
             var progress = new Progress<double>();
             // F-M446: the scope IS the arrival statement — it hands the flags to the pipeline.

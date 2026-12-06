@@ -2284,8 +2284,9 @@ internal static class Program
         string disp919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
         string downTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDownloadTask.cs"));
         string upTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeUploadTask.cs"));
-        Check("F-M919: der Nenner ist die ganze Warteschlange, nicht die gefilterte Menge",
-            disp919.Contains("LiveRunProgress.Begin(upload, queue.Count)", StringComparison.Ordinal)
+        Check("F-M919: der Nenner ist die Warteschlange dieses Laufs, nicht das ganze Richtungsverzeichnis",
+            disp919.Contains("LiveRunProgress.Begin(upload, filter.Count)", StringComparison.Ordinal)
+            && !disp919.Contains("LiveRunProgress.Begin(upload, queue.Count)", StringComparison.Ordinal)
             && live919.Contains("public double Percent => Total <= 0 ? 0d", StringComparison.Ordinal));
         Check("F-M919: beide Aufgaben melden den Live-Stand an Jellyfins Balken",
             downTask919.Contains("LiveRunProgress.Get(upload: false)", StringComparison.Ordinal)

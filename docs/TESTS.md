@@ -1376,7 +1376,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T551:** Stehen beide Töpfe an, nennt die Zeile beide (F-M918), in `endpoints`. **3 Prüfungen.** Der nächste Lauf bleibt der frühere der beiden Termine; der zweite wird mit seiner Art (`daily`/`hourly`) angehängt, und der Koordinator gibt die beiden Töpfe einzeln heraus, statt sie wie bisher zu einem zu verschmelzen.
 
-**T552:** Der Balken misst gegen die ganze Warteschlange und wandert (F-M919), in `endpoints`. **3 Prüfungen.** Der Verteiler setzt den Nenner aus `queue.Count`, beide Pipelines melden jeden Punkt an den Live-Stand, beide wartenden Aufgaben melden ihn an Jellyfins Balken, und die Seite liest ihn über einen eigenen Endpunkt — nicht aus einem Ereignis, das ein später Leser verpasst.
+**T552:** Der Balken misst gegen die Warteschlange dieses Laufs und wandert (F-M919), in `endpoints`. **4 Prüfungen.** Der Verteiler setzt den Nenner aus `filter.Count` — die Warteschlange dieses Laufs (F-M925). Beide Pipelines melden jeden Punkt an den Live-Stand, beide wartenden Aufgaben melden ihn an Jellyfins Balken, und die Seite liest ihn über einen eigenen Endpunkt — nicht aus einem Ereignis, das ein später Leser verpasst.
 
 **T553:** Die Statistik zählt den laufenden Lauf mit (F-M920), in `endpoints`. **2 Prüfungen.** Der Zuschlag steht in der Antwort von `Stats`, getrennt je Richtung, und gilt nur bei `Running` — sonst zählte die Zeile ihre eigenen Zahlen ein zweites Mal.
 
