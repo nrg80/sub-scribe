@@ -2277,6 +2277,17 @@ internal static class Program
             && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
             && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)
             && sync913.Contains("is not backed by the fit (gain ", StringComparison.Ordinal));
+        string coord918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
+        string quota918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeQuotaService.cs"));
+        Check("F-M918: beide Toepfe einer Richtung sind einzeln abfragbar",
+            coord918.Contains("public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)", StringComparison.Ordinal)
+            && coord918.Contains("var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;", StringComparison.Ordinal));
+        Check("F-M918: die Zeile traegt den zweiten Termin mit seiner Art",
+            quota918.Contains("due2Kind = zweites.Kind", StringComparison.Ordinal)
+            && quota918.Contains("tagIstSpaeter ? \"daily\" : \"hourly\"", StringComparison.Ordinal)
+            && page914.Contains("'; ' + (d.due2Kind || 'daily') + ' fire ' + when2", StringComparison.Ordinal));
+        Check("F-M918: der naechste Lauf bleibt der fruehere Topf",
+            coord918.Contains("F-M902: je Richtung zählt der FRÜHERE der beiden Töpfe", StringComparison.Ordinal));
         Check("F-M916: die Gewinn-Huerde gilt auch auf dem Tonweg",
             sync913.Contains("largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift", StringComparison.Ordinal)
             && sync913.Contains("double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;", StringComparison.Ordinal));

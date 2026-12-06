@@ -1868,6 +1868,13 @@
       "requirement": "F-M917",
       "title": "Der Grund der Statuszeile nennt die Ursache; den Termin nennt die Zeile einmal.",
       "note": "Kein \"rescheduled\"/\"retry in\" im Grund; die Seite haengt \"next attempt\" genau einmal an."
+    },
+    "T551": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M918",
+      "title": "Beide Toepfe einer Richtung stehen einzeln in der Zeile, der naechste Lauf bleibt der fruehere.",
+      "note": "TryDirectionFires trennt Tag und Stunde; die Zeile haengt den zweiten Termin mit seiner Art an."
     }
   }
 }
