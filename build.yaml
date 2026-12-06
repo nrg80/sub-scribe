@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.28"
+version: "12.4.2.29"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -64,6 +64,11 @@ changelog: >
        deadlines that have already passed, so a yellow lamp could show with nothing visible behind
        it. Yellow now means a fire is written in that file; without one the lamp shows the run's own
        state, and a stored "deferred" stays grey.
+       v12.4.2.29: the download switch said "synchronize subtitle to spoken track", which stopped
+       being true with F-M913: the fit aligns on the file's OWN embedded subtitle and reads the audio
+       only when there is no usable text track. The label now says "the embedded subtitle" and the
+       description names the reference and the fallback. The GUI guard checks both the new wording
+       and the absence of the old one.
   v12.4.2.27: the two buttons "Run download now" and "Run upload now" report what the server actually
        answered. Until now the page only read the reason field of the reply, so an answer without one —
        an HTTP 400 for a request missing its direction, an HTTP 404 on the old route, an HTTP 503 while

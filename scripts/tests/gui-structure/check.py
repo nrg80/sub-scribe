@@ -824,9 +824,14 @@ def main():
     if not os.path.exists(pipeline_src):
         check("the download pipeline is reachable for the counter check", False, pipeline_src)
 
-    check("the download switch names the spoken track",
-          "Automatically synchronize subtitle to spoken track" in html,
+    # F-M913/F-M914: the switch names the reference the fit really uses — the file's own embedded
+    # subtitle. The audio is only the fallback, so "spoken track" no longer describes the switch.
+    check("the download switch names the embedded subtitle",
+          "Automatically synchronize subtitle to the embedded subtitle" in html,
           "switch wording not updated")
+    check("the switch no longer promises a fit on the spoken track",
+          "synchronize subtitle to spoken track" not in html,
+          "old wording left behind")
     check("no page still carries the old switch wording",
           "Correct subtitle timing" not in html,
           "old wording left behind")
