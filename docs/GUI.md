@@ -91,7 +91,7 @@ worker that never ran reads `never` with an empty start (F-M365, F-M366).
 | --- | --- | --- |
 | `Seeder` | the scan of the selected libraries and the queue it fills | the event dispatcher, before each direction runs |
 | `Download` | the download run's own work | the download run, from the moment its queue is prepared |
-| `Auto-Sync` | the alignment of the fetched files onto their audio | the download run that feeds it |
+| `Auto-Sync` | the alignment of the fetched files onto their own embedded subtitle, and onto the audio only when there is no text track | the download run that feeds it |
 | `Upload` | the upload run's own work | the upload run, from the moment its queue is prepared |
 | `Upl. Postproc.` | moving stored upload ids to the published entry ids | the postprocessing task |
 | `Database` | checking the stored state against the filesystem | the database refresh task |
@@ -161,6 +161,8 @@ login credentials, the password field stays without one.
 
 One line per switch, with no reason: `Waits for the daily quota reset, then carries on.` stands on both continue switches,
 `Takes the season pack instead of single episodes.` on the pack switch, and the machine-translation switch on the SubDL card names the account it concerns.
+The sync switch itself carries only its name, `Automatically synchronize subtitle`; what it measures against stands in the
+description below it — the file's own first embedded subtitle, with the audio as the fallback.
 
 ## The plugin database on the page
 
