@@ -1090,11 +1090,33 @@ public sealed class DownloadPipeline : IDisposable
             // Kontingent verbraucht hat, fällt jetzt allein aus — der Lauf arbeitet weiter.
 
             idx++;
+            if (idx == 1)
+            {
+                // F-M919: die Phase ist das, was der Block auf der Statusseite als Wort zeigt.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: false, "download");
+            }
+
             // Fine-grained progress: item start + item done (streams inside report via 0.5 steps)
             progress?.Report((idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
+            // F-M919/F-M920: derselbe Punkt geht an den Live-Stand — dort zählt er gegen die GANZE
+            // Warteschlange (der Nenner steht im Verteiler) und trägt den Zählerstand dieses Laufs mit.
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                upload: false,
+                done: idx - 1,
+                downloaded: summary.Downloaded,
+                rejectedDownload: summary.RejectedCandidates,
+                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                fittedToAudio: summary.FittedToAudio);
             _packCover = null;
             await ProcessItemAsync(item, targets, summary, skipFilter, refetchGap, runCt).ConfigureAwait(false);
             progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+                upload: false,
+                done: idx,
+                downloaded: summary.Downloaded,
+                rejectedDownload: summary.RejectedCandidates,
+                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                fittedToAudio: summary.FittedToAudio);
 
             // F-M472 (operator order 12.11.2026): when an episode was served from a season pack, the
             // remaining episodes of that SAME release are worked immediately after it — the archive

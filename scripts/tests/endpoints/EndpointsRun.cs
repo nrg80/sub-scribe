@@ -2279,6 +2279,27 @@ internal static class Program
             && sync913.Contains("is not backed by the fit (gain ", StringComparison.Ordinal));
         string coord918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs"));
         string quota918 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeQuotaService.cs"));
+        string live919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "LiveRunProgress.cs"));
+        string ctl919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"));
+        string disp919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
+        string downTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDownloadTask.cs"));
+        string upTask919 = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeUploadTask.cs"));
+        Check("F-M919: der Nenner ist die ganze Warteschlange, nicht die gefilterte Menge",
+            disp919.Contains("LiveRunProgress.Begin(upload, queue.Count)", StringComparison.Ordinal)
+            && live919.Contains("public double Percent => Total <= 0 ? 0d", StringComparison.Ordinal));
+        Check("F-M919: beide Aufgaben melden den Live-Stand an Jellyfins Balken",
+            downTask919.Contains("LiveRunProgress.Get(upload: false)", StringComparison.Ordinal)
+            && upTask919.Contains("LiveRunProgress.Get(upload: true)", StringComparison.Ordinal)
+            && downTask919.Contains("progress?.Report(Math.Max(1d, stand.Percent));", StringComparison.Ordinal));
+        Check("F-M919: die Seite liest den Stand ueber einen eigenen Endpunkt",
+            ctl919.Contains("[HttpGet(\"RunProgress\")]", StringComparison.Ordinal)
+            && page914.Contains("subdlLoadRunProgress", StringComparison.Ordinal));
+        Check("F-M920: die Statistik bekommt den Stand des laufenden Laufs dazu",
+            ctl919.Contains("row.Downloaded + (laufendAbruf * laufAbruf.Downloaded)", StringComparison.Ordinal)
+            && ctl919.Contains("row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded)", StringComparison.Ordinal));
+        Check("F-M920: der Zuschlag gilt nur, solange der Lauf laeuft",
+            ctl919.Contains("long laufendAbruf = laufAbruf.Running ? 1 : 0;", StringComparison.Ordinal)
+            && ctl919.Contains("long laufendAbgabe = laufAbgabe.Running ? 1 : 0;", StringComparison.Ordinal));
         Check("F-M918: beide Toepfe einer Richtung sind einzeln abfragbar",
             coord918.Contains("public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)", StringComparison.Ordinal)
             && coord918.Contains("var stundeRoh = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;", StringComparison.Ordinal));

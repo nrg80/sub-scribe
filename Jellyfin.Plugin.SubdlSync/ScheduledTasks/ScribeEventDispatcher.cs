@@ -1344,6 +1344,11 @@ public sealed class ScribeEventDispatcher : IDisposable
             // F-M869: die Zeile von Auto-Sync wird nicht mehr hier geoeffnet. Sie gehoert dem Aufruf
             // selbst (DownloadPipeline.SyncMeasuredAsync) — „run" gilt genau fuer die Dauer der Messung.
 
+            // F-M919: der Fortschritt wird gegen die GANZE Warteschlange dieser Richtung gemessen, nicht
+            // gegen die Menge, die nach den Filtern übrig bleibt. `queue.Count` ist die Zahl, die der
+            // Seeder eingereiht hat — der Nenner, den der Betreiber sehen will.
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Begin(upload, queue.Count);
+
             var progress = new Progress<double>();
             // F-M446: the scope IS the arrival statement — it hands the flags to the pipeline.
             var (upSummary, downSummary) = await ExecutePipelineAsync(
@@ -1413,6 +1418,9 @@ public sealed class ScribeEventDispatcher : IDisposable
             // In the finally so a failure or a stop still closes the row it opened; a direction that
             // never began leaves the row untouched (see FinishDirectionRow).
             FinishDirectionRow(upload);
+            // F-M919: der Fortschritt dieser Richtung endet mit ihrem Lauf. Der Zählerstand bleibt
+            // stehen, damit die Statistik ihn bis zum nächsten Lauf weiterzeigt (F-M920).
+            Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.End(upload);
             lock (_lock)
             {
                 _runActive = false;

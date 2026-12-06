@@ -555,6 +555,27 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="progress">Progress reporter.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Run summary.</returns>
+    /// <summary>
+    /// F-M919/F-M920: meldet einen Punkt an Jellyfins Balken UND an den Live-Stand. Der Balken bleibt
+    /// auf die Menge dieses Laufs bezogen (<paramref name="wert"/>), der Live-Stand zählt gegen die ganze
+    /// Warteschlange und trägt den Zählerstand dieses Laufs mit — so springt die Statistik nicht erst am
+    /// Laufende.
+    /// </summary>
+    /// <param name="progress">Der Balken, oder null.</param>
+    /// <param name="idx">Der gerade verarbeitete Punkt, 1-basiert.</param>
+    /// <param name="summary">Der Zählerstand dieses Laufs.</param>
+    /// <param name="wert">Der Balkenwert in Prozent für diesen Lauf.</param>
+    private void MeldeFortschritt(IProgress<double>? progress, int idx, RunSummary summary, double wert)
+    {
+        progress?.Report(wert);
+        Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
+            upload: true,
+            done: idx,
+            uploaded: summary.Uploaded,
+            rejectedUpload: summary.Refused,
+            seasonPacksUploaded: summary.SeasonPacksUploaded);
+    }
+
     public async Task<RunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
     {
         var summary = new RunSummary();
@@ -1154,8 +1175,14 @@ public sealed class UploadPipeline : IPackFiller
             runCt.ThrowIfCancellationRequested();
             watchdog.Heartbeat();
             idx++;
+            if (idx == 1)
+            {
+                // F-M919: siehe DownloadPipeline — die Phase steht als Wort im Statusblock.
+                Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "upload");
+            }
+
             // Fine-grained progress: item start + item done (per-stream uploads report in between)
-            progress?.Report((idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (idx - 1 + 0.05) / Math.Max(items.Count, 1) * 100);
 
             string? mediaPath = item.Path;
             if (string.IsNullOrWhiteSpace(mediaPath))
@@ -2326,7 +2353,7 @@ public sealed class UploadPipeline : IPackFiller
                 // per-file verdict and the card showed 0 files skipped forever.
                 summary.FilesSkipped++;
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} — no stream survived local screening (F-M69)", Path.GetFileName(mediaPath));
-                progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+                MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2420,7 +2447,7 @@ public sealed class UploadPipeline : IPackFiller
 
             if (qaSurvivors.Count == 0)
             {
-                    progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+                    MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2527,7 +2554,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
             }
 
-            progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
                 continue;
             }
 
@@ -2922,7 +2949,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // item done — fine-grained progress
-            progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
+            MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
         }
 
         _api.DebugTrace -= OnApiTrace;

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.31"
+version: "12.4.2.32"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.32: the run progress bar measures against the WHOLE queue and moves - Jellyfin's task bar
+       reports it every three seconds and the status page shows it as its first block; the
+       statistics count the running run along instead of jumping at its end (F-M919, F-M920).
   v12.4.2.31: the status line names BOTH fires of a direction when both stand - the earlier one stays
        the next attempt (F-M902), the second one is appended with its kind ("daily fire <when>"); until
        now the daily fire was invisible on the line although the worker row carried it (F-M918).

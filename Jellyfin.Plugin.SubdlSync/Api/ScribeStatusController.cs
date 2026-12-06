@@ -254,22 +254,78 @@ public class ScribeStatusController : ControllerBase
 
         var row = plugin.GetStatusStats();
 
+        // F-M920 (Betreiber-Auftrag 06.12.2026, wörtlich: „i want the statistics to become live, e.g.
+        // being updated every page intervall"): die gespeicherten Zähler bekommen den Stand des
+        // LAUFENDEN Laufs dazu. `AddStatusCounters` schreibt erst am Laufende — ohne diesen Zusatz
+        // sprang die Statistik in einem Rutsch, statt mitzuarbeiten. Gezählt wird nur, solange der Lauf
+        // läuft: nach dem Laufende stehen seine Zahlen schon in der Zeile, ein zweiter Zuschlag wäre
+        // doppelt.
+        var laufAbruf = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
+        var laufAbgabe = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+        long laufendAbruf = laufAbruf.Running ? 1 : 0;
+        long laufendAbgabe = laufAbgabe.Running ? 1 : 0;
+
         // F-M218: the quality counters ride along with the volume counters.
         return Ok(new
         {
-            Uploaded = row.Uploaded,
-            Downloaded = row.Downloaded,
-            RejectedDownload = row.RejectedDownload,
-            RejectedUpload = row.RejectedUpload,
-            FittedToAudio = row.FittedToAudio,
+            Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
+            Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
+            RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
+            RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
+            FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
             BrokenReported = row.BrokenReported, // F-M455
-            SeasonPacksUploaded = row.SeasonPacksUploaded, // F-M759
-            SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
+            SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // F-M759
+            SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // F-M759
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             LooseSubtitlesRenamed = row.LooseSubtitlesRenamed,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
+    }
+
+    /// <summary>
+    /// F-M919 (Betreiber-Auftrag 06.12.2026, wörtlich: „I want the upload and download run in jellyfin,
+    /// the bar, run the correct percentage. Ie current seeding in upload and download as a ratio of the
+    /// total queue"): der Live-Stand beider Richtungen — erledigte Punkte gegen die ganze Warteschlange.
+    /// <para>
+    /// Gelesen wird ein Zustand, kein Ereignis: die Seite darf jederzeit fragen, und ein Aufruf, der
+    /// mitten im Lauf kommt, bekommt den Stand dieses Augenblicks.
+    /// </para>
+    /// </summary>
+    /// <returns>Ein Eintrag je Richtung mit Anzahl, Prozent und Phase.</returns>
+    [Authorize]
+    [HttpGet("RunProgress")]
+    public IActionResult GetRunProgress()
+    {
+        return Ok(new
+        {
+            download = ShapeRun(Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false)),
+            upload = ShapeRun(Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true))
+        });
+    }
+
+    /// <summary>F-M919: eine Momentaufnahme für die Seite.</summary>
+    /// <param name="stand">Der Stand einer Richtung.</param>
+    /// <returns>Der Stand als flaches Objekt mit Prozentwert und Text.</returns>
+    private static object ShapeRun(Jellyfin.Plugin.SubScribe.Registry.LiveRunSnapshot stand)
+    {
+        return new
+        {
+            running = stand.Running,
+            total = stand.Total,
+            done = stand.Done,
+            percent = stand.Percent,
+            phase = stand.Phase,
+            text = stand.Text(),
+            // F-M920: derselbe Stand, den die Statistik zuschlaegt — sichtbar, damit ein Lauf, der
+            // nichts findet, nicht wie ein Lauf ohne Zahlen aussieht.
+            downloaded = stand.Downloaded,
+            uploaded = stand.Uploaded,
+            rejectedDownload = stand.RejectedDownload,
+            rejectedUpload = stand.RejectedUpload,
+            startedUtc = stand.StartedUtc == DateTime.MinValue ? string.Empty : stand.StartedUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            updatedUtc = stand.UpdatedUtc == DateTime.MinValue ? string.Empty : stand.UpdatedUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+        };
     }
 
     /// <summary>

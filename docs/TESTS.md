@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 198 tests
 
-**551 tests** in 16 chapters. The number is the identity: a test keeps its
+**553 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1375,3 +1375,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T550:** Eine Statuszeile sagt jede Sache einmal (F-M917), in `endpoints`. **2 Prüfungen.** Der Grund des Feuers trägt nur die Ursache — kein `— rescheduled`, kein `retry in N min` — und die Seite hängt den Termin genau einmal an. Geprüft am Wortlaut der Quellen, nicht an einem laufenden Server: die Zeile entsteht im Browser aus beiden Teilen.
 
 **T551:** Stehen beide Töpfe an, nennt die Zeile beide (F-M918), in `endpoints`. **3 Prüfungen.** Der nächste Lauf bleibt der frühere der beiden Termine; der zweite wird mit seiner Art (`daily`/`hourly`) angehängt, und der Koordinator gibt die beiden Töpfe einzeln heraus, statt sie wie bisher zu einem zu verschmelzen.
+
+**T552:** Der Balken misst gegen die ganze Warteschlange und wandert (F-M919), in `endpoints`. **3 Prüfungen.** Der Verteiler setzt den Nenner aus `queue.Count`, beide Pipelines melden jeden Punkt an den Live-Stand, beide wartenden Aufgaben melden ihn an Jellyfins Balken, und die Seite liest ihn über einen eigenen Endpunkt — nicht aus einem Ereignis, das ein später Leser verpasst.
+
+**T553:** Die Statistik zählt den laufenden Lauf mit (F-M920), in `endpoints`. **2 Prüfungen.** Der Zuschlag steht in der Antwort von `Stats`, getrennt je Richtung, und gilt nur bei `Running` — sonst zählte die Zeile ihre eigenen Zahlen ein zweites Mal.

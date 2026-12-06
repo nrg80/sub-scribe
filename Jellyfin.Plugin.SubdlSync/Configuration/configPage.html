@@ -158,6 +158,12 @@
                              Hauptüberschrift Connections, libary directories wird zu einer eigenen
                              Hauptüberschrift."): drei Hauptüberschriften statt einer — Quota, Connections,
                              Library directories. -->
+                        <!-- F-M919 (Betreiber-Auftrag 06.12.2026, wörtlich: "the percentage bar ... as a
+                             separate section first thing in status gui"): der Lauf-Fortschritt steht als
+                             ERSTER Block des Reiters, vor dem Kontingent — er beschreibt, was JETZT
+                             passiert, die Balken darunter beschreiben, was erlaubt ist. -->
+                        <h3>Run progress</h3>
+                        <div id="ScribeRunProgressBox" style="margin-bottom:1em;"></div>
                         <h3>Quota</h3>
                         <div id="ScribeQuotaBox" style="margin-bottom:1em;"></div>
                         <h3>Connections</h3>
@@ -1628,11 +1634,15 @@ workers.forEach(function (w) {
                         window.subdlStatsRefresh = setInterval(function () {
                             subdlLoadStats();
                             subdlLoadWorkers();
+                            // F-M919/F-M920: derselbe Takt traegt den Lauf-Fortschritt.
+                            subdlLoadRunProgress();
                         }, 10000);
                         Dashboard.hideLoadingMsg();
                         subdlPopulateLibraries(config);
                         subdlLoadQuota();
                         subdlLoadStatus();
+                        // F-M919: erster Stand sofort, damit der Block beim Oeffnen nicht leer ist.
+                        subdlLoadRunProgress();
                         console.log('[Sub Scribe] init complete');
                     }).catch(function (err) {
                         console.error('[Sub Scribe] init failed', err);
@@ -1742,6 +1752,61 @@ workers.forEach(function (w) {
                     } catch (e) { }
                     return h;
                 }
+                // F-M919: der Lauf-Fortschritt beider Richtungen, als Anteil an der GANZEN
+                // Warteschlange. Er kommt aus demselben 10-Sekunden-Takt wie die uebrigen Live-Werte
+                // (F-M272) — die Seite fragt einen Zustand ab, der Server rechnet nichts nach.
+                function subdlRenderRunProgress(res) {
+                    var box = document.querySelector('#ScribeRunProgressBox');
+                    if (!box) { return; }
+                    box.innerHTML = '';
+                    var seiten = [['Download', res && res.download], ['Upload', res && res.upload]];
+                    for (var i = 0; i < seiten.length; i++) {
+                        var name = seiten[i][0];
+                        var s = seiten[i][1] || {};
+                        var row = document.createElement('div');
+                        row.className = 'subdl-quota-row';
+                        var lab = document.createElement('div');
+                        lab.className = 'subdl-quota-label';
+                        var links = document.createElement('span');
+                        links.textContent = name;
+                        var rechts = document.createElement('span');
+                        var laeuft = !!s.running;
+                        function zahl(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+                        var total = zahl(s.total);
+                        var done = zahl(s.done);
+                        var prozent = zahl(s.percent);
+                        rechts.textContent = laeuft
+                            ? (done.toLocaleString() + ' of ' + total.toLocaleString() + ' (' + prozent.toFixed(1) + ' %)')
+                            : (total > 0 ? (done.toLocaleString() + ' of ' + total.toLocaleString() + ' — idle') : 'idle');
+                        lab.appendChild(links);
+                        lab.appendChild(rechts);
+                        row.appendChild(lab);
+                        var bar = document.createElement('div');
+                        bar.className = 'subdl-bar';
+                        var fill = document.createElement('div');
+                        fill.className = 'subdl-bar-fill';
+                        fill.style.width = (laeuft ? prozent : 0) + '%';
+                        bar.appendChild(fill);
+                        row.appendChild(bar);
+                        if (laeuft && s.phase) {
+                            var ph = document.createElement('div');
+                            ph.className = 'subdl-quota-reset';
+                            ph.textContent = String(s.phase);
+                            row.appendChild(ph);
+                        }
+                        box.appendChild(row);
+                    }
+                }
+
+                function subdlLoadRunProgress() {
+                    var url = ApiClient.getUrl('Plugins/SubdlSync/RunProgress');
+                    url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+                    return ApiClient.ajax({ type: 'GET', url: url, dataType: 'json' })
+                        .then(function (res) { subdlRenderRunProgress(res); return res; })
+                        .catch(function () { /* ein Lesefehler laesst den letzten Stand stehen */ });
+                }
+                window.subdlLoadRunProgress = subdlLoadRunProgress;
+
                 function subdlLoadQuota() {
                     var box = document.querySelector('#ScribeQuotaBox');
                     if (!box) { return; }

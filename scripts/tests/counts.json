@@ -1875,6 +1875,20 @@
       "requirement": "F-M918",
       "title": "Beide Toepfe einer Richtung stehen einzeln in der Zeile, der naechste Lauf bleibt der fruehere.",
       "note": "TryDirectionFires trennt Tag und Stunde; die Zeile haengt den zweiten Termin mit seiner Art an."
+    },
+    "T552": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M919",
+      "title": "Der Balken misst gegen die ganze Warteschlange und wandert.",
+      "note": "Nenner queue.Count, Meldung je Punkt, Aufgabe meldet an Jellyfin, Seite liest den Endpunkt."
+    },
+    "T553": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M920",
+      "title": "Die Statistik zaehlt den laufenden Lauf mit, nur solange er laeuft.",
+      "note": "Stats addiert Live-Zaehler je Richtung; laufendX = Running ? 1 : 0 verhindert Doppelzaehlung."
     }
   }
 }

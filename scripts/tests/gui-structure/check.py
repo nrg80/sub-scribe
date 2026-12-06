@@ -711,7 +711,9 @@ def main():
     api_src = os.path.abspath(api_src)
     if os.path.exists(api_src):
         api = open(api_src, encoding="utf-8").read()
-        api_fields = set(re.findall(r"^\s+(\w+) = row\.(\w+),", api, re.M))
+        # F-M920: das Feld darf jetzt einen Live-Zuschlag tragen (`row.Uploaded + lauf`), der
+        # Ursprung bleibt `row.` — deshalb ohne Zwang auf das Komma.
+        api_fields = set(re.findall(r"^\s+(\w+) = row\.(\w+)", api, re.M))
         api_names = {f for _, f in api_fields}
         used = set(re.findall(r"s\.(\w+) \|\| 0", html))
         missing = sorted(used - api_names)
@@ -778,7 +780,7 @@ def main():
         blocks = []
         for m in re.finditer(r"return Ok\(new\s*\{(.*?)\}\);", api, re.S):
             body = m.group(1)
-            fields = set(re.findall(r"^\s+(\w+) = row\.(\w+),", body, re.M))
+            fields = set(re.findall(r"^\s+(\w+) = row\.(\w+)", body, re.M))
             if {f for _, f in fields} & {"Uploaded", "Downloaded"}:
                 blocks.append(fields)
         check("the status controller exposes two counter DTOs", len(blocks) == 2,

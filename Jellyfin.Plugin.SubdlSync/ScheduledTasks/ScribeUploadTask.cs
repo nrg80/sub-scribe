@@ -125,7 +125,29 @@ public class ScribeUploadTask : IScheduledTask
             // The cycle's real end. A false return means the wait cap expired while the cycle was
             // still working — the seeder, not this task, is the honest status source then. This task
             // does no work of its own: it starts the cycle and waits.
-            bool cycleFinished = await dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken).ConfigureAwait(false);
+            // F-M919 (Betreiber-Auftrag 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
+            // total queue"): dieser Task tut keine eigene Arbeit - er wartet auf den Zyklus. Damit der
+            // Balken in Jellyfins Aufgabenliste trotzdem wandert, meldet der Wartende den Live-Stand der
+            // Richtung alle drei Sekunden. Vorher blieb der Balken ohne Wert, weil der Verteiler seinen
+            // Fortschritt an ein Progress-Objekt ohne Empfaenger gab.
+            var warte = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
+            progress?.Report(1);
+            while (!warte.IsCompleted)
+            {
+                var tick = await Task.WhenAny(warte, Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)).ConfigureAwait(false);
+                var stand = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
+                if (stand.Total > 0)
+                {
+                    progress?.Report(Math.Max(1d, stand.Percent));
+                }
+
+                if (ReferenceEquals(tick, warte))
+                {
+                    break;
+                }
+            }
+
+            bool cycleFinished = await warte.ConfigureAwait(false);
             // The seeder's and this direction's fate IN THIS CYCLE, both read from memory: the
             // stored seeder row is left untouched by a pre-check skip and can carry an older fate.
             // A quota stop or a failed cycle outranks a green "ok" (prod 30.09.2026: daily limit

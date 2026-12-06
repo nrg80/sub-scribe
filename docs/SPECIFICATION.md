@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.31.
+**Status:** Implementation — v12.4.2.32.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -18,7 +18,7 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](#1-objective-and-scope) — 2 requirements
 - [2. Seeder — what enters the queue](#2-seeder-what-enters-the-queue) — 14 requirements
-- [3. Upload Pipeline](#3-upload-pipeline) — 139 requirements
+- [3. Upload Pipeline](#3-upload-pipeline) — 141 requirements
  - [3.1 Quality Gates — Upload](#31-quality-gates-upload) — 11 requirements
  - [3.2 Dry Run — Upload](#32-dry-run-upload) — 3 requirements
  - [3.3 Season Packs — Upload](#33-season-packs-upload) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
@@ -470,6 +470,9 @@ Order per season: **first build and upload the pack, then delete the absorbed si
 **F-M917 [D]:** **Der Grund einer Statuszeile nennt die Ursache — den Wiederanlauf nennt die Zeile selbst, einmal.** Betreiber-Befund 06.12.2026, wörtlich: „Defer fire wird mir immer noch 2x in der worker statuszeile gemeldet". Die Wörter `— rescheduled` und `retry in N min` sind aus dem Grund verschwunden (`quota`, `hourquota`, `respaced`, `lockbusy`, `overload`, `scan`), weil die Seite den Termin bereits als `— next attempt <Tag, Zeit>` anhängt: eine Zeile, eine Aussage je Teil. Aus `Download: download quota/rate limit — rescheduled — next attempt 07.12., 04:27` wird `Download: download quota/rate limit — next attempt 07.12., 04:27`. Gemessen in T550.
 
 **F-M918 [D]:** **Stehen beide Töpfe einer Richtung an, nennt die Statuszeile beide — den früheren als den nächsten Lauf, den späteren mit seiner Art.** Betreiber-Befund 06.12.2026, wörtlich: „eigentlich müsste jetzt hourly und daily recovery fire anstehen, gemeldet ist aber nur hourly". F-M902 bleibt: der *nächste* Lauf ist der frühere der beiden Töpfe. Der zweite Termin steht als `; daily fire <Tag, Zeit>` bzw. `; hourly fire <Zeit>` neben ihm, weil er sonst nirgends auf der Seite auftauchte. Aus `Download: download quota/rate limit — next attempt 13:23` wird damit `Download: download quota/rate limit — next attempt 13:23; daily fire 07.12., 04:27`. Gemessen in T551.
+
+**F-M919 [D]:** **Der Fortschrittsbalken eines Laufs misst gegen die GANZE Warteschlange — und er wandert.** Betreiber-Auftrag 06.12.2026, wörtlich: „I want the upload and download run in jellyfin, the bar, run the correct percentage. Ie current seeding in upload and download as a ratio of the total queue … displayed in jf under tasks (it currently is without progress) and as a separate section first thing in status gui". Nenner ist `queue.Count` der Richtung (was der Seeder eingereiht hat), Zähler die abgearbeiteten Punkte; Prozent = Zähler/Nenner, gedeckelt auf 100. Der Stand liegt als Zustand in `LiveRunProgress`, nicht als Ereignis: die wartende Jellyfin-Aufgabe meldet ihn alle drei Sekunden an ihren Balken, die Statusseite liest ihn über `GET Plugins/SubdlSync/RunProgress` im 10-Sekunden-Takt und zeigt ihn als **ersten Block** des Reiters „Status", vor dem Kontingent. Bis hierher meldeten die Pipelines gegen `items.Count` (die nach Filtern verbliebene Menge) an ein `Progress<double>` ohne Empfänger — die Balken standen bei 0. Gemessen in T552.
+**F-M920 [E]:** **Die Statistik zählt den laufenden Lauf mit.** Betreiber-Auftrag 06.12.2026, wörtlich: „i want the statistics to become live, e.g. being updated every page intervall". `AddStatusCounters` schreibt die Zahlen erst am Laufende; `GET Plugins/SubdlSync/Stats` addiert deshalb den Stand des **laufenden** Laufs (Abruf und Abgabe getrennt) auf die gespeicherte Zeile — und nur, solange er läuft, damit die Zahlen nach dem Laufende nicht doppelt erscheinen. Die Seite fragt ohnehin alle 10 Sekunden (F-M272), der Fortschrittsblock hängt an demselben Takt. Gemessen in T553.
 
 That applies to **every** of the seven workers: the two directions (download, upload) keep their reason as a short code, the three maintenance appointments (database, OSHash, postprocessing) keep `lockbusy`, because they wait only from an occupied run lock. Auto-sync and seeder have no appointment of their own. An appointment without short code shows the text of the last run.
 
