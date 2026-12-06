@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.33",
-        "changelog": "v12.4.2.33: the season-pack prepass reports its own count, so the upload bar moves instead of\n       standing at 0.0 % for the whole prepass - measured on prod: run start 13:04:26, the row\n       sat at \"0 of 244 (0.0 %)\" while 2,687 prepass lines went by, and the item loop was the only\n       reporter. The phase is now called \"packs\", and the queue denominator comes back before the\n       item loop; the queue size stays visible as its own number (F-M922).",
+        "version": "12.4.2.34",
+        "changelog": "v12.4.2.34: the OpenSubtitles agent names the product and the RUNNING version instead of the\n       fixed text \"SubScribe v0.1\" that reported every release as 0.1 (F-M924).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.33-dev/Jellyfin.Plugin.SubdlSync_12.4.2.33.zip",
-        "checksum": "1128e42b61e0e663e923c54c4f7e707e",
-        "timestamp": "2026-12-06T12:23:21Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.34-dev/Jellyfin.Plugin.SubdlSync_12.4.2.34.zip",
+        "checksum": "dabf2f36eca8287beff6202db38dade5",
+        "timestamp": "2026-12-06T13:32:01Z"
       }
     ]
   }
