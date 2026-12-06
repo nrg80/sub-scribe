@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.30",
-        "changelog": "v12.4.2.30: the gain hurdle of 0.30 now also guards the audio way - a shift of -20.00 s slipped through\n       on prod because only the text way asked for the gain; the status line names the cause of a deferral\n       once (no \"rescheduled\" beside \"next attempt\"); the sync switch spells the two slot ranges in short\n       words; the opensubtitles key says it must be cleared for upload (F-M916, F-M917).",
+        "version": "12.4.2.32",
+        "changelog": "v12.4.2.32: the run progress bar measures against the WHOLE queue and moves - Jellyfin's task bar\n       reports it every three seconds and the status page shows it as its first block; the\n       statistics count the running run along instead of jumping at its end (F-M919, F-M920).\n       A candidate whose content was already known stays blocked for 65 days in the report database\n       and is left out BEFORE the fetch - measured on 06.12.2026: 88 candidates fetched and thrown\n       away in one day against 35 saved files, and every new run fetched them again (F-M921).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.30-dev/Jellyfin.Plugin.SubdlSync_12.4.2.30.zip",
-        "checksum": "435872ef2dff1692c7e7b56bb42a549c",
-        "timestamp": "2026-12-06T08:52:57Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.32-dev/Jellyfin.Plugin.SubdlSync_12.4.2.32.zip",
+        "checksum": "0593db1aae7519ceba7727bd10fc3e93",
+        "timestamp": "2026-12-06T11:51:20Z"
       }
     ]
   }
