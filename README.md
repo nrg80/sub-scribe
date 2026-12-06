@@ -19,21 +19,21 @@ The page has five tabs, and the three run buttons stand below the tab strip, abo
 one: the setup (libraries, target languages, TMDb key), the endpoints with the order in which the
 sources are asked, one card per source, the refetch interval and the media-file switch.
 
-![Essential settings](docs/images/config-essential.png?v=12.4.2.25)
+![Essential settings](docs/images/config-essential.png?v=12.4.2.35)
 
 **Status** is read-only: quota bars per source, the connection lights, the library directories, the
 last run of every worker and the statistics.
 
-![Status](docs/images/config-status.png?v=12.4.2.25)
+![Status](docs/images/config-status.png?v=12.4.2.35)
 
 The **download** tab says what gets fetched, when a run happens, and which quality gates a subtitle has
 to pass before it is saved.
 
-![Download settings](docs/images/config-download.png?v=12.4.2.25)
+![Download settings](docs/images/config-download.png?v=12.4.2.35)
 
 The **upload** tab has the same shape, with its own gates. It is off by default.
 
-![Upload settings](docs/images/config-upload.png?v=12.4.2.25)
+![Upload settings](docs/images/config-upload.png?v=12.4.2.35)
 
 ## Requirements
 
