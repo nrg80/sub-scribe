@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.36",
-        "changelog": "v12.4.2.36: the fifth source now votes in the daily-limit ballot even when only its search is\n       refused - measured on prod: at 17:27:08 subsource answered \"Daily request limit reached\" in the\n       search while its search window read \"hour, 731/1800, Available\", so the guard returned BEFORE the\n       vote and only opensubtitles (23:59:59 UTC) sat in the pot; the fire stood at 01:55 local, seven\n       hours before subsource reset (07.12. 08:09 UTC). The guard now reads the day window of the same\n       source and votes its deadline into the same pot - one ballot, one throw, no second pot (F-M926).",
+        "version": "12.4.2.37",
+        "changelog": "v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run\n       immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered\n       request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily\n       quota; the run then reported \"no download source is left\" at 679 of 1,478 titles and stood idle\n       until the next morning. Immediate removal is kept only for a confirmed spent allowance, a source\n       that reports itself paused, and a rejected key (F-M927).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.36-dev/Jellyfin.Plugin.SubdlSync_12.4.2.36.zip",
-        "checksum": "dace389ae46f441b19f28510b07011f3",
-        "timestamp": "2026-12-06T16:46:22Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.37-dev/Jellyfin.Plugin.SubdlSync_12.4.2.37.zip",
+        "checksum": "00d775b7c456e8cdff8db0dec5a260c8",
+        "timestamp": "2026-12-06T18:01:25Z"
       }
     ]
   }
