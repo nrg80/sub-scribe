@@ -1177,6 +1177,13 @@ public class BadAppleEntity
     /// <summary>F-M450: der Releasename, wie die Quelle ihn führt — die Meldung nennt das Paket mit beidem.</summary>
     public string ReleaseName { get; set; } = string.Empty;
 
+    /// <summary>
+    /// F-M929 (Betreiber-Befund 07.12.2026: „2 you can see the episode impacted. 1 not so much"):
+    /// die Mediendatei, gegen die der Befund gemessen wurde — voller Name, ungekürzt. Ohne sie nennt
+    /// eine Meldung zu einem Staffel-Pack nur den Pack-Namen, und der Empfänger sucht die Folge.
+    /// </summary>
+    public string MediaFile { get; set; } = string.Empty;
+
     /// <summary>F-M450: <c>qa</c> oder <c>empty</c> — die zwei Arten von Verbrauch (siehe Klassenbeschreibung).</summary>
     public string Kind { get; set; } = "qa";
 

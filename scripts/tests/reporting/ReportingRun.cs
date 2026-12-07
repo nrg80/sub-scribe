@@ -118,8 +118,31 @@ internal static class ReportingRun
         Check(BrokenSubtitleReports.FindingFromGateFailure("min-cues (7)") == BrokenSubtitleReports.FewCues(7),
             "the minimum-cue gate's count becomes the finding");
         Check(BrokenSubtitleReports.FindingFromGateFailure("runtime (span 2433s vs runtime 1290s (tolerance ±600s))")
-              == BrokenSubtitleReports.RuntimeMismatch(2433, 1290),
-            "the runtime gate's two numbers become the finding");
+              == BrokenSubtitleReports.RuntimeMismatch(2433, 1290, 600),
+            "the runtime gate's numbers become the finding, the tolerance included (F-M929)");
+        // --- 2c. F-M929 (Betreiber-Befehl 07.12.2026: „Bitte den vollen ungekürzten Dateinamen in die
+        // Meldung und auch die Toleranz") — die Meldung nennt die gemessene Folge ------------------
+        Check((Comment(BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240)) ?? string.Empty)
+                .Contains(": cue span 2394s vs. runtime 1290s (tolerance ±240s).", StringComparison.Ordinal),
+            "the tolerance of the runtime gate survives into the text");
+        string? mitDatei = BrokenSubtitleReports.Build(
+            "ZSYjzoshjd", "The.Middle.S04 HDTV.XviD-FUM", "EN",
+            BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240), "12.4.2.40", "konto",
+            "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv")?.Comment;
+        Check((mitDatei ?? string.Empty).StartsWith(
+                "Package ZSYjzoshjd ('The.Middle.S04 HDTV.XviD-FUM', EN) — for \"The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv\":",
+                StringComparison.Ordinal),
+            "a season-pack report names the episode it was measured against, uncut");
+        Check((mitDatei ?? string.Empty).Contains(
+                "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv", StringComparison.Ordinal),
+            "the file name is complete, not shortened with an ellipsis");
+        Check(!(Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(" — for ", StringComparison.Ordinal),
+            "without a measured file the text invents no episode");
+        Check(BrokenSubtitleReports.Build(
+                "1-2", "r", "DE", BrokenSubtitleReports.NoCues, "v", "a", string.Empty)?.Category
+              == BrokenSubtitleReports.CategoryIncomplete,
+            "an empty file name is the same as none");
+
         string memberFinding = BrokenSubtitleReports.RuntimeMismatch(2508, 1254) + " ('The.Sample.S03E01.srt')";
         var memberReport = BrokenSubtitleReports.Build("1901632-1458818", "The.Sample.S03 Complete", "EN", memberFinding, "12.1.12.344", "rosetestdev");
         Check(memberReport?.Comment.Contains(": cue span 2508s vs. runtime 1254s ('The.Sample.S03E01.srt').", StringComparison.Ordinal) == true,

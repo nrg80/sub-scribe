@@ -63,8 +63,9 @@ public static class BrokenSubtitleReports
     /// <param name="spanSeconds">Cue span in seconds.</param>
     /// <param name="runtimeSeconds">Item runtime in seconds.</param>
     /// <returns>Finding text.</returns>
-    public static string RuntimeMismatch(int spanSeconds, int runtimeSeconds)
-        => "cue span " + spanSeconds + "s vs. runtime " + runtimeSeconds + "s";
+    public static string RuntimeMismatch(int spanSeconds, int runtimeSeconds, int? toleranceSeconds = null)
+        => "cue span " + spanSeconds + "s vs. runtime " + runtimeSeconds + "s"
+           + (toleranceSeconds == null ? string.Empty : " (tolerance ±" + toleranceSeconds + "s)");
 
     /// <summary>The naked finding for a subtitle filed under the wrong language.</summary>
     /// <param name="detected">Language detected in the file.</param>
@@ -118,9 +119,13 @@ public static class BrokenSubtitleReports
         {
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
+            // F-M929 (Betreiber-Anweisung 07.12.2026: „auch die Toleranz"): die Klammer des Tores ist
+            // Teil der Messung. Ein Empfänger, der nur „2394s vs. 1290s" liest, kann nicht beurteilen,
+            // ob das im Rahmen liegt — die Toleranz sagt es ihm, ohne dass er die Einstellung kennt.
+            int? toleranz = NumberAfter(text, "tolerance ±");
             if (span != null && runtime != null)
             {
-                return RuntimeMismatch(span.Value, runtime.Value);
+                return RuntimeMismatch(span.Value, runtime.Value, toleranz);
             }
 
             return null;
@@ -188,7 +193,8 @@ public static class BrokenSubtitleReports
     /// <param name="account">SubDL account that files the report.</param>
     /// <returns>Category and comment, or null.</returns>
     public static ReportText? Build(
-        string? subdlId, string? releaseName, string? language, string? finding, string? version, string? account)
+        string? subdlId, string? releaseName, string? language, string? finding, string? version, string? account,
+        string? mediaFile = null)
     {
         if (string.IsNullOrWhiteSpace(finding) || string.IsNullOrWhiteSpace(subdlId))
         {
@@ -207,9 +213,18 @@ public static class BrokenSubtitleReports
             return null;
         }
 
+        string datei = (mediaFile ?? string.Empty).Trim();
         string subject = listedUnderLanguage
             ? "Package " + id + " ('" + release + "')"
             : "Package " + id + " ('" + release + "', " + lang + ")";
+
+        // F-M929: die gemessene Datei steht VOR dem Befund — ohne sie sagt eine Meldung zu einem
+        // Staffel-Pack nicht, welche Folge betroffen ist. Der Name geht vollständig rein, ungekürzt:
+        // eine abgeschnittene Datei ist für den Empfänger nicht wiederzufinden.
+        if (datei.Length > 0)
+        {
+            subject += " — for \"" + datei + "\"";
+        }
 
         string category;
         string sentence;

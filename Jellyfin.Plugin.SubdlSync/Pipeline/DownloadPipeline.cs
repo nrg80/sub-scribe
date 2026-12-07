@@ -7162,7 +7162,8 @@ public sealed class DownloadPipeline : IDisposable
 
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            kennung, cand.ReleaseName, lang, finding, version, _api.AccountName);
+            kennung, cand.ReleaseName, lang, finding, version, _api.AccountName,
+            Path.GetFileName(mediaPath));
         if (text == null)
         {
             return;
@@ -7215,7 +7216,7 @@ public sealed class DownloadPipeline : IDisposable
         // nicht (eigene Datei, eigene Vorhaltezeit von 65 Tagen).
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            row.NId, row.ReleaseName, row.Language, row.Finding, version, _api.AccountName);
+            row.NId, row.ReleaseName, row.Language, row.Finding, version, _api.AccountName, row.MediaFile);
         if (text == null)
         {
             return;
