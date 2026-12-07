@@ -11,7 +11,18 @@
         "<root>"
       ]
     },
+    "dupskip": {
+      "args": [
+        "<temp>/dupskip"
+      ],
+      "invariant": true
+    },
     "endpoints": {
+      "args": [
+        "<root>"
+      ]
+    },
+    "fit": {
       "args": [
         "<root>"
       ]
@@ -25,6 +36,11 @@
       "file": "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"
     },
     "hipool": {
+      "args": [
+        "<root>"
+      ]
+    },
+    "langcorrect": {
       "args": [
         "<root>"
       ]
@@ -50,6 +66,9 @@
         "<root>"
       ]
     },
+    "readability": {
+      "python": "scripts/tests/readability/check.py"
+    },
     "reporting": {
       "args": [
         "<root>"
@@ -60,10 +79,18 @@
         "<root>"
       ]
     },
+    "shutdown": {
+      "args": [
+        "<root>"
+      ]
+    },
     "sources": {
       "args": [
         "<root>"
       ]
+    },
+    "spec-doc": {
+      "python": "scripts/tests/spec-doc/check.py"
     },
     "stopfire": {
       "args": [
@@ -86,28 +113,6 @@
       "args": [
         "<root>"
       ]
-    },
-    "dupskip": {
-      "args": [
-        "<temp>/dupskip"
-      ],
-      "invariant": true
-    },
-    "shutdown": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "spec-doc": {
-      "python": "scripts/tests/spec-doc/check.py"
-    },
-    "langcorrect": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "readability": {
-      "python": "scripts/tests/readability/check.py"
     }
   },
   "tests": {
@@ -1932,6 +1937,12 @@
       "checks": 5,
       "requirement": "F-M929",
       "title": "Die Meldung nennt die betroffene Folge und die Toleranz."
+    },
+    "T561": {
+      "suite": "fit",
+      "checks": 8,
+      "requirement": "F-M930",
+      "title": "Der stehengebliebene Rest wird lokal gefunden, ohne falsche Fenster."
     }
   }
 }

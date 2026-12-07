@@ -525,8 +525,11 @@ public static class SubtitleSync
     // Verschiebung von −20,00 s durch (t = +12,90, Passung 0,4875 → 0,5701) — die Suchgrenze selbst,
     // getragen von 1203 Zeilen. Der Textweg hätte sie abgelehnt. Gemessen wird wie dort: eine
     // Verschiebung über GainGateFromSec braucht einen Gewinn von MinGainForLongShift.
+    // F-M930: der Restabgleich belegt seinen Versatz je Fenster (t >= 2 ueber die eigenen Zeilen)
+    // und kann per Konstruktion nur bis 2 s schieben — die Gewinn-Huerde des GANZEN Files wuerde
+    // ihn immer abweisen, weil ein Fehler ueber zwei Minuten den Score der Folge kaum bewegt.
     double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
-    if (largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
+    if (!fit.Residual && largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
     {
         return new Result(
             false,
@@ -551,10 +554,18 @@ public static class SubtitleSync
     // code. The operator parses these lines and the mixed form cost him a parser error, so
     // the decimals are an interface now, not decoration. Only the formatting changes; the
     // procedure that produces the numbers is untouched.
+    // F-M930: ein EINZELNES Segment nennt seinen eigenen Versatz. Vorher stand hier der Versatz der
+    // ERSTEN Zeile — beim Restabgleich ist das die 0 vor dem korrigierten Abschnitt, und die Meldung
+    // las sich „corrected constant +0.00s, 39 cue(s) moved" neben einer echten Sekunde.
     string how = fit.Segments == 1
-        ? "constant " + fit.AppliedShiftsSec[0].ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
+        ? "constant " + (-fit.SegmentOffsetsSec[0]).ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
         : fit.Segments.ToString(CultureInfo.InvariantCulture) + " segments ("
           + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")";
+    if (fit.Residual)
+    {
+        how += " (local residual, F-M930)";
+    }
+
     return new Result(
         true,
         largestShift,

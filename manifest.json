@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.40",
-        "changelog": "v12.4.2.40: a broken-subtitle report names the file it was measured against, complete and uncut,\n       and the runtime gate's tolerance travels with its two numbers. A season-pack release said nothing\n       about which episode was broken; the note now reads: Package <id> ('<release>', EN) - for \"<file>\":\n       cue span 2394s vs. runtime 1290s (tolerance +/-240s) (F-M929).",
+        "version": "12.4.2.41",
+        "changelog": "v12.4.2.41: a shift that stayed behind over a couple of minutes is found by a second, bounded pass:\n       windows of 120 s, shifts up to 2 s, a paired t of 2 per window, and only where two overlapping\n       windows agree. It runs only when the whole-file fit refuses the file, so the reference behaviour\n       on known-good material is untouched (F-M930).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.40/Jellyfin.Plugin.SubdlSync_12.4.2.40.zip",
-        "checksum": "81bd4f64fe59ed7c540ff82e59fe9c94",
-        "timestamp": "2026-12-07T19:29:19Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.41-dev/Jellyfin.Plugin.SubdlSync_12.4.2.41.zip",
+        "checksum": "de9dcdc6ada35d96649207d186b20100",
+        "timestamp": "2026-12-07T21:06:02Z"
       }
     ]
   }

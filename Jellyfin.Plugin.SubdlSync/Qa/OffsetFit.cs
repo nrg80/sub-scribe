@@ -141,6 +141,34 @@ public static class OffsetFit
     public const int MinSegFloor = 40;
 
     /// <summary>
+    /// F-M930 (Betreiber-Befund 07.12.2026: „Around minute 53 it is about a second or little more
+    /// out of sync"): Breite des Fensters, in dem nach einem STEHENGEBLIEBENEN Rest gesucht wird.
+    /// Der Hauptweg kann so etwas nicht sehen — sein kleinstes Segment ist ein Zwölftel der Zeilen
+    /// (auf BCS S05E10: 81 Zeilen = 6,9 Minuten), ein Fehler über zwei Minuten bleibt darunter.
+    /// </summary>
+    public const double LocalWindowSeconds = 120.0;
+
+    /// <summary>F-M930: Schrittweite der Fenster des Restabgleichs.</summary>
+    public const double LocalHopSeconds = 60.0;
+
+    /// <summary>F-M930: kleinste Zeilenzahl, über die ein Fenster urteilen darf.</summary>
+    public const int LocalMinCues = 12;
+
+    /// <summary>
+    /// F-M930: wie weit zwei überlappende Fenster auseinanderliegen dürfen, um als BESTÄTIGUNG
+    /// füreinander zu gelten. Ein einzelnes Fenster reicht nicht — es findet in Musik und dichten
+    /// Dialogen für jeden Versatz ein Argument.
+    /// </summary>
+    public const double LocalAgreeToleranceSec = 0.5;
+
+    /// <summary>
+    /// F-M930: die Obergrenze des Restabgleichs. Sie ist der Grund, warum er nichts kaputt machen
+    /// kann: der Hauptweg darf bis 20 s schieben, dieser Weg nur bis 2 s. Was darüber liegt, war
+    /// nie ein stehengebliebener Rest, sondern ein anderer Schnitt.
+    /// </summary>
+    public const double LocalMaxShiftSec = 2.0;
+
+    /// <summary>
     /// Fewest dialogue cues a fit may run on. Below this the file is fitted on every
     /// cue it has: a subtitle that barely labels any speech (karaoke, a bad export)
     /// would otherwise be measured on a handful of lines.
@@ -677,6 +705,16 @@ public static class OffsetFit
         double measuredLargest = largest;
         double measuredScoreAfter = scoreAfter;
 
+        // F-M930: der Hauptweg hat nichts zu tun — dann (und NUR dann) sucht der Restabgleich nach
+        // Stellen, die einzeln einen kleinen Versatz belegen. Bewusst hinter dem Urteil: was der
+        // Hauptweg durchlaesst, wird nicht angetastet, und die Paritaet zur Referenz auf den
+        // bekannt guten Dateien bleibt bestehen.
+        if (cause != RevertCause.None
+            && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } lokal)
+        {
+            return lokal;
+        }
+
         bool reverted = cause != RevertCause.None;
         if (reverted)
         {
@@ -709,6 +747,277 @@ public static class OffsetFit
             MinSegCues = minSeg,
             GuardedCues = guardCount,
             VetoedSegments = vetoed
+        };
+    }
+
+    /// <summary>
+    /// F-M930: der Restabgleich — sucht in Fenstern von <see cref="LocalWindowSeconds"/> nach einem
+    /// kleinen Versatz, den der Hauptweg als Ganzes nicht belegen konnte.
+    /// <para>
+    /// Gemessen an Better Call Saul S05E10 (675 Zeilen, Ton aus dem Jellyfin-Transcode): der
+    /// Hauptweg sagt „nichts zu tun", der Betreiber hoert bei Minute 53 etwa eine Sekunde. Der
+    /// Abgleich findet 41 Zeilen ab 42:22 mit 1,00 s, t = +2,63, Passung 0,5286 -> 0,5306.
+    /// </para>
+    /// </summary>
+    /// <param name="allStarts">Cue starts of ALL cues.</param>
+    /// <param name="allEnds">Cue ends of all cues.</param>
+    /// <param name="scoredStarts">Cue starts of the scored cues.</param>
+    /// <param name="scoredEnds">Cue ends of the scored cues.</param>
+    /// <param name="s">Cue table of the scored cues.</param>
+    /// <param name="w">Fit mask of the scored cues.</param>
+    /// <param name="sRaw">Cue table on the undilated curve, all cues.</param>
+    /// <param name="nCues">Number of all cues.</param>
+    /// <param name="cueWeights">Per-cue weights, or null.</param>
+    /// <param name="scoreBefore">The whole-file score before any correction.</param>
+    /// <returns>A result with the local correction, or null when no window proves one.</returns>
+    private static FitResult? LocalPass(
+        double[] allStarts,
+        double[] allEnds,
+        double[] scoredStarts,
+        double[] scoredEnds,
+        double[,] s,
+        bool[,] w,
+        double[,] sRaw,
+        int nCues,
+        double[]? cueWeights,
+        double scoreBefore)
+    {
+        var band = new List<int>();
+        for (int k = 0; k < States.Length; k++)
+        {
+            double v = Math.Abs(States[k]);
+            if (v >= SubtitleSync.MinShiftSec && v <= LocalMaxShiftSec + 1e-9)
+            {
+                band.Add(k);
+            }
+        }
+
+        if (band.Count == 0 || scoredStarts.Length < LocalMinCues || nCues < LocalMinCues)
+        {
+            return null;
+        }
+
+        int nFit = scoredStarts.Length;
+        var jeZeile = new double[nFit];
+        var belegt = new bool[nFit];
+        var segmente = new List<(int Lo, int Hi, int State)>();
+        var fenster = new List<(double Ab, double Bis, double Versatz)>();
+        double ende = scoredEnds[nFit - 1];
+
+        for (double t0 = 0; t0 + LocalWindowSeconds <= ende + 1; t0 += LocalHopSeconds)
+        {
+            var idx = new List<int>();
+            for (int c = 0; c < nFit; c++)
+            {
+                if (scoredStarts[c] >= t0 && scoredStarts[c] < t0 + LocalWindowSeconds && w[c, ZeroState])
+                {
+                    idx.Add(c);
+                }
+            }
+
+            if (idx.Count < LocalMinCues)
+            {
+                continue;
+            }
+
+            int best = -1;
+            double bestMean = double.NegativeInfinity;
+            foreach (int k in band)
+            {
+                double sum = 0;
+                foreach (int c in idx)
+                {
+                    sum += s[c, k] - s[c, ZeroState];
+                }
+
+                double mean = sum / idx.Count;
+                if (mean > bestMean)
+                {
+                    bestMean = mean;
+                    best = k;
+                }
+            }
+
+            if (best < 0 || bestMean <= 0)
+            {
+                continue;
+            }
+
+            int n = 0;
+            double m = 0, q = 0;
+            foreach (int c in idx)
+            {
+                double d = s[c, best] - s[c, ZeroState];
+                n++;
+                m += d;
+                q += d * d;
+            }
+
+            double mittel = m / n;
+            double var = Math.Max((q - (n * mittel * mittel)) / (n - 1), 0.0);
+            double se = Math.Sqrt(var / n);
+            double tFenster = se > 0 ? mittel / se : 0.0;
+            if (tFenster < DeployZ)
+            {
+                continue;
+            }
+
+            foreach (int c in idx)
+            {
+                jeZeile[c] = States[best];
+                belegt[c] = true;
+            }
+
+            segmente.Add((idx[0], idx[^1] + 1, best));
+            fenster.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
+        }
+
+        // F-M930: ein Fenster allein zaehlt nicht. Zwei UEBERLAPPENDE Fenster muessen denselben
+        // Versatz sehen (Toleranz LocalAgreeToleranceSec) — sonst ist es eine Szene, die jeden
+        // Versatz gleich gut „erklaert" (Musik, Stille, dichte Rede). Gemessen an BCS S05E10:
+        // 43,5-46,5 min und 45,0-48,0 min sagen beide -1,00 s (t 3,18 und 2,50), waehrend ein
+        // einzelnes Fenster bei 28,5 min +1,75 s mit t 2,15 behauptete und keinen Nachbarn hatte.
+        var stabil = new List<(double Ab, double Bis, double Versatz)>();
+        foreach ((double ab, double bis, double versatz) in fenster)
+        {
+            foreach ((double ab2, double bis2, double versatz2) in fenster)
+            {
+                bool ueberlappt = ab <= bis2 && ab2 <= bis && !(ab == ab2 && bis == bis2);
+                if (ueberlappt && Math.Abs(versatz - versatz2) <= LocalAgreeToleranceSec)
+                {
+                    stabil.Add((ab, bis, versatz));
+                    break;
+                }
+            }
+        }
+
+        if (stabil.Count == 0)
+        {
+            return null;
+        }
+
+        for (int c = 0; c < nFit; c++)
+        {
+            if (!belegt[c])
+            {
+                continue;
+            }
+
+            bool gedeckt = false;
+            foreach ((double ab, double bis, double versatz) in stabil)
+            {
+                if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
+                    && Math.Abs(jeZeile[c] - versatz) <= LocalAgreeToleranceSec)
+                {
+                    gedeckt = true;
+                    break;
+                }
+            }
+
+            if (!gedeckt)
+            {
+                belegt[c] = false;
+                jeZeile[c] = 0;
+            }
+        }
+
+        segmente.Clear();
+        for (int c = 0; c < nFit; c++)
+        {
+            if (belegt[c] && (c == 0 || !belegt[c - 1] || Math.Abs(jeZeile[c] - jeZeile[c - 1]) > 1e-9))
+            {
+                int bis = c;
+                while (bis + 1 < nFit && belegt[bis + 1] && Math.Abs(jeZeile[bis + 1] - jeZeile[c]) <= 1e-9)
+                {
+                    bis++;
+                }
+
+                segmente.Add((c, bis + 1, StateOf(jeZeile[c])));
+            }
+        }
+
+        if (segmente.Count == 0)
+        {
+            return null;
+        }
+
+        // Auf ALLE Zeilen abbilden: eine Zeile ohne eigenen Beleg erbt den Versatz der letzten
+        // belegten Zeile davor — dieselbe Regel, die der Hauptweg fuer Musikzeilen anwendet.
+        var eff = new double[nCues];
+        int letzte = -1;
+        for (int c = 0; c < nCues; c++)
+        {
+            while (letzte + 1 < nFit && scoredStarts[letzte + 1] <= allStarts[c] + 1e-6)
+            {
+                letzte++;
+            }
+
+            eff[c] = letzte >= 0 && belegt[letzte] ? jeZeile[letzte] : 0.0;
+        }
+
+        int guardCount = GuardOrder(allStarts, allEnds, eff);
+
+        int moved = 0, movedScored = 0;
+        double sumDiff = 0, sumSq = 0, rawSum = 0, newSum = 0;
+        for (int c = 0; c < nCues; c++)
+        {
+            double vorher = sRaw[c, ZeroState];
+            double nachher = sRaw[c, StateOf(eff[c])];
+            rawSum += vorher;
+            newSum += nachher;
+            if (Math.Abs(eff[c]) > 0.05)
+            {
+                moved++;
+                if (cueWeights is not { } cwt || cwt.Length != nCues || cwt[c] > 0)
+                {
+                    movedScored++;
+                    sumDiff += nachher - vorher;
+                    sumSq += (nachher - vorher) * (nachher - vorher);
+                }
+            }
+        }
+
+        if (moved == 0)
+        {
+            return null;
+        }
+
+        double nach = newSum / nCues;
+        double tMoved = 0;
+        if (movedScored > 1)
+        {
+            double mittel = sumDiff / movedScored;
+            double var = Math.Max((sumSq - (movedScored * mittel * mittel)) / (movedScored - 1), 0.0);
+            double se = Math.Sqrt(var / movedScored);
+            tMoved = se > 0 ? mittel / se : 0.0;
+        }
+
+        double largest = 0;
+        foreach (double v in eff)
+        {
+            largest = Math.Max(largest, Math.Abs(v));
+        }
+
+        if (ClassifyCause(moved, scoreBefore, nach, tMoved, largest) != RevertCause.None)
+        {
+            return null;
+        }
+
+        return new FitResult
+        {
+            Ran = true,
+            Residual = true,
+            Segments = segmente.Count,
+            SegmentStartTimesSec = segmente.ConvertAll(g => allStarts[g.Lo]),
+            SegmentOffsetsSec = segmente.ConvertAll(g => -States[g.State]),
+            AppliedShiftsSec = eff,
+            MovedCues = moved,
+            TMoved = tMoved,
+            ScoreBefore = scoreBefore,
+            ScoreAfter = nach,
+            CueCount = nCues,
+            MinSegCues = LocalMinCues,
+            GuardedCues = guardCount
         };
     }
 
@@ -1229,6 +1538,13 @@ public static class OffsetFit
 
         /// <summary>Gets how many segments the onset veto took back (F-M364).</summary>
         public int VetoedSegments { get; init; }
+
+        /// <summary>
+        /// Gets a value indicating whether the correction came from the LOCAL residual pass (F-M930)
+        /// rather than from the whole-file fit. Its evidence is a per-window t, so the gain hurdle of
+        /// the deploy rule does not apply to it — the shift cannot exceed 2 s by construction.
+        /// </summary>
+        public bool Residual { get; init; }
 
         /// <summary>Builds a "did not run" result.</summary>
         /// <param name="reason">Why it did not run.</param>
