@@ -580,6 +580,20 @@ internal static class FitRun
         Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"er bewegt {fit.MovedCues} Zeilen, nicht die halbe Folge");
         Check(fit.TMoved >= OffsetFit.DeployZ, $"sein t traegt das Urteil (t = {fit.TMoved:+0.00;-0.00})");
 
+        // F-M930: zwei bestaetigte Fenster duerfen sich um eine Stufe unterscheiden — die Zeilen
+        // des Abschnitts tragen trotzdem EINEN Versatz.
+        var werte = new List<double>();
+        for (int c = 0; c < st.Length; c++)
+        {
+            if (st[c] > 1790 && st[c] < 1990 && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
+            {
+                werte.Add(Math.Round(fit.AppliedShiftsSec[c], 3));
+            }
+        }
+
+        Check(werte.Distinct().Count() == 1,
+            "die Zeilen des Abschnitts tragen einen Versatz (" + string.Join(" / ", werte.Distinct()) + ")");
+
         // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
         var sauber = new List<double>();
         var sauberEnde = new List<double>();

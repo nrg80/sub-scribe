@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.41.
+**Status:** Implementation — v12.4.2.42.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -1144,7 +1144,12 @@ The stored VALUE stayed `Never` until, when the operator resolved the two spelli
 
 **(a)** Der Restabgleich läuft nur, wenn der Hauptweg die Datei verwirft — was er durchlässt, bleibt unangetastet, und die Parität zur Referenz auf den bekannt guten Dateien besteht weiter. **(b)** Er teilt die Datei in Fenster von 120 s mit 60 s Schritt und sucht je Fenster den besten Versatz im Band 0,7 s bis 2,0 s. **(c)** Ein Fenster zählt nur, wenn sein gepaarter t über die eigenen Zeilen mindestens 2,0 erreicht (DeployZ). **(d)** Ein Fenster allein reicht nicht: ein überlappendes Fenster muss denselben Versatz innerhalb 0,5 s sehen, sonst ist es eine Szene, die jeden Versatz gleich gut erklärt. **(e)** Die Gewinn-Hürde des ganzen Files gilt für ihn nicht. Ein Fehler über zwei Minuten bewegt den Score der Folge kaum; die Signifikanz je Fenster tritt an ihre Stelle, und die Obergrenze von 2 s verhindert den Ausreißer, den die Hürde sonst abfängt.
 
-Gemessen an BCS S05E10 (675 Zeilen, echte Tonspur): 28 Zeilen ab 42:19 um −1,00 s, t = +2,84, Passung 0,5286 → 0,5303. Die Fenster bei 43,5–46,5 und 45,0–48,0 min sagen beide −1,00 s (t 3,18 und 2,50); ein einzelnes bei 28,5 min behauptete +1,75 s und wurde von der Stetigkeitsregel verworfen. Der Textweg (F-M913) ist nicht betroffen. Gemessen in T561.
+**(f)** Eine Zeile übernimmt den mittleren Versatz der bestätigten Fenster, die sie decken — nicht den des zuletzt gelaufenen. **(g)** Das gepoolte t über alle bewegten Zeilen kann einen fenster-belegten Befund nicht mehr kippen; verlangt wird eine steigende Passung und ein Versatz über 0,7 s.
+
+Gemessen an BCS S05E10 (675 Zeilen, echte Tonspur): 28 Zeilen ab 42:19 um −1,00 s, t = +2,84, Passung 0,5286 → 0,5303. Die Fenster bei 43,5–46,5 und 45,0–48,0 min sagen beide −1,00 s (t 3,18 und 2,50); ein einzelnes bei 28,5 min behauptete +1,75 s und wurde von der Stetigkeitsregel verworfen.
+
+**(g)** ist an einer gepflanzten Störung belegt: BCS S01E04 mit −1,2 s über drei Minuten ab Minute 10 — die Fenster tragen t = 2,62 und 2,44, das gepoolte t steht bei 1,96, und die erste Fassung verwarf den richtigen Befund deswegen. Der Textweg (F-M913) ist nicht betroffen. Gemessen in T561.
+"Gemessen in T561.
 
 **F-M94h:** **ONE global run lock for all six state-mutating components** (seeder, downloader, uploader, postprocessing, database refresh, OSHash refresh) — they all touch the same state, so one mutual exclusion is what the design needs. **Overlap is never waited out:** a caller that cannot acquire is refused immediately (a 20-s in-process hand-off grace) and reschedules itself by the job spacing.
 
