@@ -19,6 +19,12 @@ strip and above the tab content, and hold on every tab (F-M858). They sit in a t
 outer edges to the pixel (F-M863). The header sets `margin: 0` on its buttons, because the `emby-button` margin of
 `.3em` that Jellyfin gives every button lands outside a grid column (F-M864).
 
+The `Statistics` block carries eleven rows, in one order: the four direction counters (`Subtitles downloaded`, `Season packs downloaded`,
+`Subtitles uploaded`, `Season packs uploaded`), the downloaded files rejected after the fetch, the auto-sync pair, the broken reports,
+the upload QA fails and the two language-code rows. The auto-sync stands TWICE — `Downloads: Auto-Sync (text)` and
+`Downloads: Auto-Sync (audio)` — because the fit measures against two references; a single row read only the audio side and said 0 while the
+run was aligning against the embedded text track (F-M913, F-M928). Each row reads a field the statistics endpoint declares (F-M216).
+
 Most sections begin with an intro block that says what the section does; `Endpoint order`, `Quota`, `Statistics`,
 `Rate Limit`, `Retries` and `Skip filters` begin with the heading alone. Both controls at the end of the Status tab share one footprint:
 full width, same grey (F-M758). No measurement appears on the page (F-M299).
