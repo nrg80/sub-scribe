@@ -12,9 +12,9 @@
         "version": "12.4.2.42",
         "changelog": "v12.4.2.42: the local residual pass keeps one value per cue when two confirmed windows differ by a step,\n       and a pooled t no longer overrules what the windows proved. Measured on a planted 1.2 s defect\n       (windows t = 2.62 and 2.44, pooled t = 1.96): it was refused before, it is corrected now (F-M930).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.42-dev/Jellyfin.Plugin.SubdlSync_12.4.2.42.zip",
-        "checksum": "961cf9b47772c1aa733f871d70e0f424",
-        "timestamp": "2026-12-07T22:04:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.42/Jellyfin.Plugin.SubdlSync_12.4.2.42.zip",
+        "checksum": "047f78cc9da638d41a93ec88e77d1958",
+        "timestamp": "2026-12-07T22:08:05Z"
       }
     ]
   }
