@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.37"
+version: "12.4.2.39"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,16 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.39: the new statistics column reaches an existing data file instead of only a fresh one -
+       FittedToSubtitle is added additively on start, as the two season-pack counters are. The first
+       attempt bumped the schema marker instead and left the column out, so GET /Plugins/SubdlSync/Stats
+       answered 500 (no such column) on a database that predated it (F-M928).
+  v12.4.2.38: the fit does not sort out wrong subtitles - the text hurdle returns to t = 2.0 and the
+       gain gate drops to 0.15 for the audio and the text way alike; a reference that moves no cue
+       at all now counts as the good version instead of a refusal. Measured in the 10:50-11:58 run:
+       80 files saved without significance, 53 of them at the text hurdle (t up to 2.71) and 27 at the
+       gain gate (shifts of 4.1 to 16.7 s, median gain 0.20). The statistics split the two measurements
+       into their own field and their own row: 24 text fits and 0 audio fits used to read as 0 (F-M928).
   v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run
        immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered
        request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily

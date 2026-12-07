@@ -2230,6 +2230,38 @@ internal static class Program
             && anchor913.Contains("SplitGain", StringComparison.Ordinal)
             && anchor913.Contains("MinCuesPerSegment", StringComparison.Ordinal)
             && anchor913.Contains("private static void Teilen(", StringComparison.Ordinal));
+        // --- F-M928 (Betreiber-Entscheidung 07.12.2026): der Fit sortiert keine falschen Untertitel
+        // aus, und die Statistik zaehlt BEIDE Messarten ------------------------------------------
+        var ent928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        var delta928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
+        var plugin928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        var live928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/LiveRunProgress.cs"));
+        Check("F-M928: die Textfit-Huerde steht wieder bei 2,0",
+            sync913.Contains("public const double TextFitZ = 2.0;", StringComparison.Ordinal)
+            && sync913.Contains("nicht die Aufgabe falsche untertitel auszusortieren", StringComparison.Ordinal));
+        Check("F-M928: eine Referenz, die keine Zeile bewegt, ist die gute Fassung statt 'beweist nichts'",
+            sync913.Contains("if (refFit.Ran && refFit.MovedCues == 0)", StringComparison.Ordinal)
+            && sync913.Contains("\"no proven gain — the embedded subtitle moves 0 cue(s) (t = \"", StringComparison.Ordinal)
+            && sync913.IndexOf("if (refFit.Ran && refFit.MovedCues == 0)", StringComparison.Ordinal)
+               < sync913.IndexOf("not applied: the embedded subtitle proves nothing", StringComparison.Ordinal));
+        Check("F-M928: die Status-Zeile fuehrt den Textfit als eigenes Feld",
+            ent928.Contains("public long FittedToSubtitle { get; set; }", StringComparison.Ordinal)
+            && ent928.Contains("// F-M928", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle", StringComparison.Ordinal));
+        Check("F-M928: der Zaehler laeuft durch den einen Schreiber (Delta, Plugin, Live-Stand)",
+            delta928.Contains("fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0", StringComparison.Ordinal)
+            && plugin928.Contains("row.FittedToSubtitle += fittedToSubtitle;", StringComparison.Ordinal)
+            && plugin928.Contains("row.FittedToSubtitle = 0;", StringComparison.Ordinal)
+            && live928.Contains("slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle);", StringComparison.Ordinal)
+            && pipe909.Contains("fittedToSubtitle: summary.FittedToSubtitle", StringComparison.Ordinal));
+        Check("F-M928: die Statistik-Zeile nennt Text und Ton getrennt",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Downloads: Auto-Sync (text)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
         Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
@@ -2271,8 +2303,8 @@ internal static class Program
         Check("F-M913: der Download-Lauf reicht Artikel und Cache bis zum Fit durch",
             pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)
             && pipe909.Contains("item.Id.ToString(\"N\", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);", StringComparison.Ordinal));
-        Check("F-M913: eine grosse Verschiebung braucht mindestens 0,30 Passungsgewinn",
-            anchor913.Contains("public const double MinGainForLongShift = 0.30;", StringComparison.Ordinal)
+        Check("F-M928: eine grosse Verschiebung braucht mindestens 0,15 Passungsgewinn",
+            anchor913.Contains("public const double MinGainForLongShift = 0.15;", StringComparison.Ordinal)
             && anchor913.Contains("public const double GainGateFromSec = 1.0;", StringComparison.Ordinal)
             && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
             && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)

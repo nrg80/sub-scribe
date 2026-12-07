@@ -107,7 +107,8 @@ public static class LiveRunProgress
         long seasonPacksDownloaded = 0,
         long seasonPacksUploaded = 0,
         long fittedToAudio = 0,
-        int? total = null)
+        int? total = null,
+        long fittedToSubtitle = 0)
     {
         var slot = Slot(upload);
         lock (Gate)
@@ -125,6 +126,7 @@ public static class LiveRunProgress
             slot.SeasonPacksDownloaded = Math.Max(0, seasonPacksDownloaded);
             slot.SeasonPacksUploaded = Math.Max(0, seasonPacksUploaded);
             slot.FittedToAudio = Math.Max(0, fittedToAudio);
+            slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle); // F-M928
             slot.UpdatedUtc = DateTime.UtcNow;
         }
     }
@@ -165,7 +167,8 @@ public static class LiveRunProgress
                 RejectedUpload = slot.RejectedUpload,
                 SeasonPacksDownloaded = slot.SeasonPacksDownloaded,
                 SeasonPacksUploaded = slot.SeasonPacksUploaded,
-                FittedToAudio = slot.FittedToAudio
+                FittedToAudio = slot.FittedToAudio,
+                FittedToSubtitle = slot.FittedToSubtitle // F-M928
             };
         }
     }
@@ -188,6 +191,7 @@ public static class LiveRunProgress
         public long SeasonPacksDownloaded;
         public long SeasonPacksUploaded;
         public long FittedToAudio;
+        public long FittedToSubtitle;
     }
 }
 
@@ -238,6 +242,9 @@ public sealed class LiveRunSnapshot
 
     /// <summary>F-M920: Ausrichtungen auf den Ton.</summary>
     public long FittedToAudio { get; init; }
+
+    /// <summary>F-M928: wie viele Untertitel dieses Laufs gegen die eingebettete Textspur ausgerichtet wurden.</summary>
+    public long FittedToSubtitle { get; init; }
 
     /// <summary>Der Anteil der erledigten Punkte an der Warteschlange, 0 bis 100.</summary>
     public double Percent => Total <= 0 ? 0d : Math.Min(100d, Math.Round(Done * 100d / Total, 1));

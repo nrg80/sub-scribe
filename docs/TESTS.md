@@ -99,7 +99,7 @@ number when it moves to another chapter, and a number is never reused.
 
 **T301:** Timeout per source also in the download (F-M591): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on, and only three items without an answer from any source end the run. **3 checks** in `endpoints` (278 → 281).
 
-**T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284).
+**T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
 
 ## 3. Tests of the download pipeline (§4)
 
@@ -1292,7 +1292,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T508:** Die Zeile von Auto-Sync gehört dem Aufruf, und ein Stopp ist kein „deferred" (F-M340, F-M870), in `gui-structure`. **7 Prüfungen**: die Zeile wird im Aufruf der Messung geöffnet und wieder geschlossen (auch bei Abbruch), der Laufrand öffnet sie nicht mehr, das Urteil der Runde steht weiter im Abschluss, der Stopp schlägt ein erschöpftes Kontingent. Erkannt wird er am Marker.
 
-**T509:** Drei Fälle, drei Reaktionen (F-M871), in `sources`. **6 Prüfungen**: ein Server-Fehler kostet einen von drei Streichen und erst der dritte nimmt die Quelle aus dem Lauf, stumme Quellen fallen weiterhin sofort, mst merkt seine letzte Antwort, und die Statuszeile trägt sie neben der Erreichbarkeit.
+**T509:** Drei Fälle, drei Reaktionen (F-M871), in `sources`. **6 Prüfungen**: ein Server-Fehler kostet einen von drei Streichen und erst der dritte nimmt die Quelle aus dem Lauf, eine stumme Quelle fällt sofort heraus, mst merkt seine letzte Antwort, und die Statuszeile trägt sie neben der Erreichbarkeit. Seit **F-M927** gilt die Leiter auch für stumme Quellen — die Messung dazu steht in T558.
 
 **T510:** Gezählt wird vor dem Status (F-M872), in `sources`. **6 Prüfungen**: kein Statusfilter vor dem Lesen der Töpfe. Nur eine Antwort ohne Topf gilt als unlesbar und behält ihre Zeile. Rest und Grenze beider großer Töpfe werden unabhängig vom Statuscode gelesen, eine leere Stunde nimmt die Quelle aus dem Lauf (ohne Feuer), der Balken folgt `KeepsQuota`. Zahl und Grenze kommen in jedem Urteil aus dem Topf der angefragten Richtung.
 
@@ -1389,3 +1389,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T557:** Die Such-Wache liest bei freier Such-Richtung das Tagesfenster nach (F-M926), in `sources`. **4 Prüfungen.** Geprüft wird die Reihenfolge im Code (Nachlese vor der Erschöpft-Prüfung), die Bedingung, an der die Wache bisher ausstieg, das Fenster als Abstimmungs-Eingang — und die Abstimmung selbst mit den gemessenen Fristen: subsource 07.12. 08:09 UTC schlägt opensubtitles 06.12. 23:59 UTC in beiden Reihenfolgen.
 
 **T558:** Bei einer Nicht-Antwort greift die Strich-Leiter (F-M927), in `sources`. **5 Prüfungen.** Geprüft wird die Reihenfolge im Code (Strich 1 und 2, dann Zwangspause, erst dann das Aus), dass ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause sofort herausnehmen, und dass die Such-Wache jetzt zurückmeldet, ob das Kontingent bestätigt aufgebraucht ist.
+
+**T559:** Der Fit sortiert keine falschen Untertitel aus, und die Statistik zählt beide Messarten (F-M928), in `endpoints` und `gui-structure`. **5 Prüfungen** (plus zwei auf der Seite). Die Textfit-Hürde steht wieder bei 2,0, mit der Betreiber-Begründung im Quelltext. Eine Referenz ohne bewegte Zeile gilt als gute Fassung und steht VOR der Ablehnung „proves nothing". Die Statuszeile führt `FittedToSubtitle`, und der Zähler läuft durch Delta, Plugin und Live-Stand. Die Seite zeigt die zwei Zeilen Text und Ton, die die API auch liefert.

@@ -1475,6 +1475,17 @@ public sealed class ScribeDbContext : IDisposable
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPacksDownloaded INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPacksDownloaded added to status_stats.");
             }
+
+            // F-M928: der Textfit-Zaehler erreicht eine bestehende Datei additiv, wie die beiden
+            // Pack-Zaehler — ein PRAGMA pro Start, KEIN Schema-Sprung. Gemessen am 07.12.2026: die
+            // erste Fassung hob den Marker auf 25 und vergass die Spalte; die frische Datei hatte sie
+            // aus dem Modell, die bestehende nicht, und `GET /Plugins/SubdlSync/Stats` antwortete mit
+            // 500 (no such column: FittedToSubtitle), weil jedes SELECT ueber das Modell scheiterte.
+            if (!existing.Contains("FittedToSubtitle"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
+            }
         }
         catch (Exception ex)
         {

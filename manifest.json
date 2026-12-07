@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.37",
-        "changelog": "v12.4.2.37: a source that does not answer now costs one of THREE strikes instead of ending its run\n       immediately - measured in the 17:12-18:40 run: tvsubtitles.net was dropped after one unanswered\n       request (469 calls, 2 errors) and moviesubtitles.org at 0 errors in 33 calls, both without a daily\n       quota; the run then reported \"no download source is left\" at 679 of 1,478 titles and stood idle\n       until the next morning. Immediate removal is kept only for a confirmed spent allowance, a source\n       that reports itself paused, and a rejected key (F-M927).",
+        "version": "12.4.2.39",
+        "changelog": "v12.4.2.39: the new statistics column reaches an existing data file instead of only a fresh one -\n       FittedToSubtitle is added additively on start, as the two season-pack counters are. The first\n       attempt bumped the schema marker instead and left the column out, so GET /Plugins/SubdlSync/Stats\n       answered 500 (no such column) on a database that predated it (F-M928).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.37/Jellyfin.Plugin.SubdlSync_12.4.2.37.zip",
-        "checksum": "52f38dfd8b0fe6350dcfe3ab3fccfccb",
-        "timestamp": "2026-12-06T18:11:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.39-dev/Jellyfin.Plugin.SubdlSync_12.4.2.39.zip",
+        "checksum": "41786a70625a00e492d4695d40686c86",
+        "timestamp": "2026-12-07T11:55:36Z"
       }
     ]
   }
