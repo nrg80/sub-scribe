@@ -144,13 +144,8 @@ public sealed class ScribeDbContext : IDisposable
     /// Datei danach Tabellen und Spalten NICHT mehr hat, die ein älterer Build liest bzw. schreibt.
     /// Beide Hälften laufen im selben Lauf (`IdModel`), hängen aber am BESTAND, nicht am Marker — ein
     /// Zwischenstand in einer Datei wird beim nächsten Start nachgeholt.
-    /// <para>
-    /// F-M928 (07.12.2026): raised to 25. Die Status-Zeile gained `FittedToSubtitle` — die Zahl der
-    /// Untertitel, die gegen die eingebettete Textspur ausgerichtet wurden. Ein älterer Build liest
-    /// das Feld nicht und meldet 0, deshalb wandert der Marker mit der Ergänzung.
-    /// </para>
     /// </summary>
-    public const int CurrentSchemaVersion = 25;
+    public const int CurrentSchemaVersion = 24;
 
     /// <summary>
     /// F-M671/F-M672: die DDL der vier Entity-Tabellen. Sie steht hier, wo die anderen Tabellen
@@ -1479,6 +1474,17 @@ public sealed class ScribeDbContext : IDisposable
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPacksDownloaded INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPacksDownloaded added to status_stats.");
+            }
+
+            // F-M928: der Textfit-Zaehler erreicht eine bestehende Datei additiv, wie die beiden
+            // Pack-Zaehler — ein PRAGMA pro Start, KEIN Schema-Sprung. Gemessen am 07.12.2026: die
+            // erste Fassung hob den Marker auf 25 und vergass die Spalte; die frische Datei hatte sie
+            // aus dem Modell, die bestehende nicht, und `GET /Plugins/SubdlSync/Stats` antwortete mit
+            // 500 (no such column: FittedToSubtitle), weil jedes SELECT ueber das Modell scheiterte.
+            if (!existing.Contains("FittedToSubtitle"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
         }
         catch (Exception ex)
