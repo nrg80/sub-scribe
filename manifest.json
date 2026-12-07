@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.39",
-        "changelog": "v12.4.2.39: the new statistics column reaches an existing data file instead of only a fresh one -\n       FittedToSubtitle is added additively on start, as the two season-pack counters are. The first\n       attempt bumped the schema marker instead and left the column out, so GET /Plugins/SubdlSync/Stats\n       answered 500 (no such column) on a database that predated it (F-M928).",
+        "version": "12.4.2.40",
+        "changelog": "v12.4.2.40: a broken-subtitle report names the file it was measured against, complete and uncut,\n       and the runtime gate's tolerance travels with its two numbers. A season-pack release said nothing\n       about which episode was broken; the note now reads: Package <id> ('<release>', EN) - for \"<file>\":\n       cue span 2394s vs. runtime 1290s (tolerance +/-240s) (F-M929).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.39-dev/Jellyfin.Plugin.SubdlSync_12.4.2.39.zip",
-        "checksum": "41786a70625a00e492d4695d40686c86",
-        "timestamp": "2026-12-07T11:55:36Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.40-dev/Jellyfin.Plugin.SubdlSync_12.4.2.40.zip",
+        "checksum": "29f2a3fe7543e76225f11d93901ecc6b",
+        "timestamp": "2026-12-07T19:25:31Z"
       }
     ]
   }
