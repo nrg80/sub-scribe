@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.40"
+version: "12.4.2.41"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.41: a shift that stayed behind over a couple of minutes is found by a second, bounded pass:
+       windows of 120 s, shifts up to 2 s, a paired t of 2 per window, and only where two overlapping
+       windows agree. It runs only when the whole-file fit refuses the file, so the reference behaviour
+       on known-good material is untouched (F-M930).
   v12.4.2.40: a broken-subtitle report names the file it was measured against, complete and uncut,
        and the runtime gate's tolerance travels with its two numbers. A season-pack release said nothing
        about which episode was broken; the note now reads: Package <id> ('<release>', EN) - for "<file>":

@@ -133,3 +133,7 @@ of the older rules: T111 the sign, T114 the staircase, T131 the QA retry limit, 
 row, T149 the numbers with a point, T199 the dry run against the queue. Tests of the order: T546 the
 audio track and its database, T547 the reference order and the text fit, T548 the packed cache and
 the refresh that prunes every cache.
+
+## The local residual pass (F-M930)
+
+A whole-file fit cannot see an error that lasts a couple of minutes: its smallest segment is a twelfth of the cues, which is six minutes in a 675-cue episode. So when the fit refuses the file, a second, bounded pass looks for one. It walks windows of 120 s with a 60 s step and tries shifts between 0.7 s and 2.0 s. A window counts only with a paired t of at least 2.0, and only where a second, overlapping window agrees within 0.5 s. It runs after the verdict, never before it — a file the main path corrects is left exactly as the reference has it — and its 2 s ceiling is what keeps it from producing the runaway shifts the gain hurdle exists for. Measured on Better Call Saul S05E10: 28 cues from 42:19 by −1.00 s, t = +2.84, score 0.5286 -> 0.5303.

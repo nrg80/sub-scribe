@@ -53,6 +53,10 @@ internal static class FitRun
         Console.WriteLine("=== T123: bracket groups alone are a label, anything outside them is dialogue ===");
         BracketGroupChecks();
 
+        Console.WriteLine();
+        Console.WriteLine("=== T561: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (F-M930) ===");
+        LocalResidualChecks();
+
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
         // The library copies were removed in the 19.10. subtitle cleanup; the untouched
         // original lives in drift-lab and is the better fixture anyway.
@@ -493,6 +497,118 @@ internal static class FitRun
         sb.Append(text, last, text.Length - last);
         return sb.ToString();
     }
+
+    /// <summary>
+    /// T561 (F-M930): der Betreiber hoerte bei Minute 53 „about a second or little more out of
+    /// sync". Der Hauptweg kann das nicht finden — sein kleinstes Segment ist ein Zwölftel der
+    /// Zeilen, hier also mehrere Minuten — und er verwirft die ganze Datei, wenn der Beweis fehlt.
+    /// Der Restabgleich sucht danach in Fenstern von drei Minuten, verlangt aber, dass ZWEI
+    /// überlappende Fenster denselben Versatz sehen.
+    /// </summary>
+    private static void LocalResidualChecks()
+    {
+        const double Frame = 0.02;
+        const int Frames = 180000;                // 60 min
+
+        // Unregelmaessige Sprech-Inseln, wie Dialog sie hat: eine feste Periode waere hier
+        // toedlich — bei gleichmaessigem Takt passt eine verschobene Zeile genauso gut wie eine
+        // richtige, und dann ist jeder Versatz gleich plausibel.
+        var sprech = new List<(double Ab, double Bis)>();
+        uint saat = 12345;
+        double uhr = 20.0;
+        while (uhr < 3560.0)
+        {
+            saat = (saat * 1664525u) + 1013904223u;
+            double dauer = 0.8 + ((saat >> 16) % 140) / 100.0;      // 0,8 .. 2,2 s
+            double pause = 0.5 + ((saat >> 8) % 220) / 100.0;       // 0,5 .. 2,7 s
+            sprech.Add((uhr, uhr + dauer));
+            uhr += dauer + pause;
+        }
+
+        var level = new double[Frames];
+        for (int i = 0; i < Frames; i++)
+        {
+            level[i] = 33.0;
+        }
+
+        foreach ((double inselAb, double inselBis) in sprech)
+        {
+            int von = (int)(inselAb / Frame);
+            int bisIdx = Math.Min(Frames - 1, (int)(inselBis / Frame));
+            for (int i = von; i <= bisIdx; i++)
+            {
+                level[i] = 63.0;
+            }
+        }
+
+        // Die Zeilen sitzen auf den Sprech-Anfaengen, ausser in [1800 s, 1980 s): dort sind sie
+        // eine Sekunde ZU SPAET — genau der Fehler, den der Betreiber hoert.
+        var starts = new List<double>();
+        var ends = new List<double>();
+        for (int k = 0; k < sprech.Count; k++)
+        {
+            double anfang = sprech[k].Ab;
+            double ende = sprech[k].Bis;
+            bool verspaetet = anfang >= 1800.0 && anfang < 1980.0;
+            starts.Add(verspaetet ? anfang + 1.0 : anfang);
+            ends.Add((verspaetet ? anfang + 1.0 : anfang) + (ende - anfang));
+        }
+
+        double[] st = starts.ToArray();
+        double[] en = ends.ToArray();
+        var fit = OffsetFit.Fit(st, en, level, null, null);
+
+        Check(fit.Residual, "der Restabgleich greift, wenn der Hauptweg nichts beweisen kann");
+        // Toleranz 0,25 s: der Rasterpunkt kommt aus der Tabelle (0,05 s) und die Weichzeichnung
+        // (SlackSec) verschiebt die Spitze um eine Stufe — gemessen im synthetischen Fall -1,25 s,
+        // auf dem echten Material (BCS S05E10) genau -1,00 s.
+        Check(Math.Abs(Math.Abs(fit.SegmentOffsetsSec.FirstOrDefault()) - 1.0) <= 0.25,
+            "er verschiebt um eine Sekunde (Segment " + string.Join(" / ", fit.SegmentOffsetsSec.ConvertAll(v => (-v).ToString("+0.00;-0.00", CultureInfo.InvariantCulture))) + ")");
+        double ab = fit.SegmentStartTimesSec.FirstOrDefault();
+        Check(ab > 1750 && ab < 2000, $"er trifft den verspaeteten Abschnitt (ab {ab:0} s)");
+        int daneben = 0;
+        for (int c = 0; c < st.Length; c++)
+        {
+            bool imAbschnitt = st[c] > 1790 && st[c] < 1990;
+            if (!imAbschnitt && Math.Abs(fit.AppliedShiftsSec[c]) > 1e-9)
+            {
+                daneben++;
+            }
+        }
+
+        Check(daneben == 0, $"er laesst alles andere stehen ({daneben} Zeilen ausserhalb bewegt)");
+        Check(fit.MovedCues > 20 && fit.MovedCues < 200, $"er bewegt {fit.MovedCues} Zeilen, nicht die halbe Folge");
+        Check(fit.TMoved >= OffsetFit.DeployZ, $"sein t traegt das Urteil (t = {fit.TMoved:+0.00;-0.00})");
+
+        // Gegenprobe 1: alles sitzt richtig -> kein lokaler Eingriff.
+        var sauber = new List<double>();
+        var sauberEnde = new List<double>();
+        foreach ((double inselAb, double inselBis) in sprech)
+        {
+            sauber.Add(inselAb);
+            sauberEnde.Add(inselBis);
+        }
+
+        var fitSauber = OffsetFit.Fit(sauber.ToArray(), sauberEnde.ToArray(), level, null, null);
+        Check(!fitSauber.Residual && fitSauber.MovedCues == 0,
+            "eine Datei, die sitzt, bekommt keinen lokalen Eingriff");
+
+        // Gegenprobe 2: nur EIN Fenster sieht etwas -> kein Eingriff (Stetigkeitsregel).
+        var einzeln = new List<double>();
+        var einzelnEnde = new List<double>();
+        foreach ((double inselAb, double inselBis) in sprech)
+        {
+            bool verspaetet = inselAb >= 1800.0 && inselAb < 1845.0;
+            einzeln.Add(verspaetet ? inselAb + 1.0 : inselAb);
+            einzelnEnde.Add((verspaetet ? inselAb + 1.0 : inselAb) + (inselBis - inselAb));
+        }
+
+        var fitEinzeln = OffsetFit.Fit(einzeln.ToArray(), einzelnEnde.ToArray(), level, null, null);
+        Check(!fitEinzeln.Residual, "ein einzelnes Fenster ohne Nachbarn reicht nicht");
+    }
+
+    private static void Check(bool ok, string text)
+        => Console.WriteLine($"   [{(ok ? "PASS" : "FAIL")}] {text}");
 
     private static string Fmt(double t)
     {
