@@ -1432,7 +1432,13 @@
                                 ['Subtitles uploaded', s.Uploaded || 0, true],
                                 ['Season packs uploaded', s.SeasonPacksUploaded || 0, true],
                                 ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
-                                ['Downloads: Auto-Sync', s.FittedToAudio || 0],
+                                // F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der
+                                // Statistik... Zählt das die textsyncs mit?"): ZWEI Zeilen, weil der
+                                // Auto-Sync seit F-M913 zwei Messarten hat. Die eine Zeile las nur den
+                                // Tonabgleich und meldete deshalb 0, obwohl der Lauf 24 Untertitel
+                                // gegen die eingebettete Textspur ausgerichtet hatte.
+                                ['Downloads: Auto-Sync (text)', s.FittedToSubtitle || 0],
+                                ['Downloads: Auto-Sync (audio)', s.FittedToAudio || 0],
                                 // F-M455 (operator order 10.11.2026): right behind the Auto-Sync row —
                                 // the fit is what measures the file, and when its verdict says the upload
                                 // is broken, this is where the answer to SubDL is counted.

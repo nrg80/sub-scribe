@@ -43,7 +43,8 @@ public readonly struct StatusCounterDelta
         long looseSubtitlesRenamed,
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
-        long seasonPacksDownloaded = 0)
+        long seasonPacksDownloaded = 0,
+        long fittedToSubtitle = 0)
     {
         Uploaded = uploaded;
         Downloaded = downloaded;
@@ -55,6 +56,7 @@ public readonly struct StatusCounterDelta
         BrokenReported = brokenReported;
         SeasonPacksUploaded = seasonPacksUploaded;
         SeasonPacksDownloaded = seasonPacksDownloaded;
+        FittedToSubtitle = fittedToSubtitle; // F-M928
     }
 
     /// <summary>Gets subtitles uploaded by this run.</summary>
@@ -71,6 +73,9 @@ public readonly struct StatusCounterDelta
 
     /// <summary>Gets the F-M308 downloaded subtitles fitted to their audio track.</summary>
     public long FittedToAudio { get; }
+
+    /// <summary>Gets the F-M928 downloaded subtitles fitted against the embedded subtitle track.</summary>
+    public long FittedToSubtitle { get; }
 
     /// <summary>Gets the F-M311 media files whose language codes were written into their container.</summary>
     public long LanguageCodesAllocated { get; }
@@ -96,7 +101,7 @@ public readonly struct StatusCounterDelta
     /// <summary>Gets a value indicating whether this delta leaves the statistics row untouched.</summary>
     public bool IsEmpty
         => Uploaded == 0 && Downloaded == 0
-           && RejectedDownload == 0 && RejectedUpload == 0 && FittedToAudio == 0
+           && RejectedDownload == 0 && RejectedUpload == 0 && FittedToAudio == 0 && FittedToSubtitle == 0
            && LanguageCodesAllocated == 0 && LooseSubtitlesRenamed == 0 && BrokenReported == 0
            && SeasonPacksUploaded == 0 && SeasonPacksDownloaded == 0;
 
@@ -126,6 +131,7 @@ public readonly struct StatusCounterDelta
             // F-M595: die Statistik zaehlt nur die QA-Urteile, nicht jede verworfene Spur.
             rejectedUpload: uploadDry ? 0 : upload?.RejectedQaFail ?? 0,
             fittedToAudio: downloadDry ? 0 : download?.FittedToAudio ?? 0,
+            fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0, // F-M928
             languageCodesAllocated: languageCodesAllocated,
             looseSubtitlesRenamed: looseSubtitlesRenamed,
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,

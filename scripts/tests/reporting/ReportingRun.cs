@@ -199,7 +199,7 @@ internal static class ReportingRun
         // in `reference`. Die alten Marken-Spalten an `sidecars` gibt es nicht mehr — und keine
         // Nachzieh-Anweisung dafür.
         // F-M679: 24 — `badapple` traegt den Member im Schluessel.
-        Check(db.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+        Check(db.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
               && db.Contains("CREATE TABLE IF NOT EXISTS file (", StringComparison.Ordinal)
               && db.Contains("+ \"FileId TEXT NOT NULL PRIMARY KEY, \"", StringComparison.Ordinal)
               && !db.Contains("ALTER TABLE sidecars ADD COLUMN TvSubtitlesUploadId", StringComparison.Ordinal),

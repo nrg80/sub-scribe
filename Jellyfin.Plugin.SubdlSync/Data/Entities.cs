@@ -732,6 +732,15 @@ public class StatusStatsEntity
     public long FittedToAudio { get; set; }
 
     /// <summary>
+    /// F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der Statistik... Zählt das die
+    /// textsyncs mit?"): downloaded subtitles that were FITTED against the file's own embedded
+    /// subtitle track. Die zweite Messart des Fits (F-M913) hatte bis hierher keinen Zähler: die
+    /// Statistik zeigte nur `FittedToAudio`, und ein Lauf mit 24 Textfits und 0 Tonfits meldete
+    /// deshalb 0. Eigener Topf, eigene Zeile — der Leser soll sehen, WELCHE Messung gegriffen hat.
+    /// </summary>
+    public long FittedToSubtitle { get; set; }
+
+    /// <summary>
     /// F-M455 (operator order 10.11.2026: "Neues Statistikfeld Download: Broken subtitle reported to
     /// SubDL nach Auto-Sync"): subtitles this run reported to SubDL as broken — a file that failed
     /// its content gates or answered empty TWICE, and whose report the portal confirmed. It sits

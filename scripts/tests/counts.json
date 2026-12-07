@@ -1920,6 +1920,12 @@
       "checks": 5,
       "requirement": "F-M927",
       "title": "Nicht-Antwort kostet einen von drei Streichen."
+    },
+    "T559": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M928",
+      "title": "Der Fit sortiert keine falschen Untertitel aus; die Statistik zaehlt Text und Ton."
     }
   }
 }

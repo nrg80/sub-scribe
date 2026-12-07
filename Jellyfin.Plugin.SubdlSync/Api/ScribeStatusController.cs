@@ -273,6 +273,7 @@ public class ScribeStatusController : ControllerBase
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
             RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
             FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
+            FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // F-M928
             BrokenReported = row.BrokenReported, // F-M455
             SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // F-M759
@@ -541,6 +542,7 @@ public class ScribeStatusController : ControllerBase
             RejectedDownload = row.RejectedDownload,
             RejectedUpload = row.RejectedUpload,
             FittedToAudio = row.FittedToAudio,
+            FittedToSubtitle = row.FittedToSubtitle, // F-M928
             BrokenReported = row.BrokenReported, // F-M455
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             LooseSubtitlesRenamed = row.LooseSubtitlesRenamed,

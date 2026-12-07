@@ -36,17 +36,22 @@ next to the truth, which is why there is none.
 | `SplitGain = 0.03` | a section is only cut where it gains at least this much |
 | `MaxSegments = 8` | at most eight sections, so a file with several ad breaks still fits |
 | `MinCuesPerSegment = 20` | a section must carry this many cues |
-| `TextFitZ = 3.0` | below this the text reference proves nothing and the file is refused |
-| `GainGateFromSec = 1.0`, `MinGainForLongShift = 0.30` | a shift above one second must raise the score by at least this |
+| `TextFitZ = 2.0` | below this the text reference proves nothing and the file is refused; back from 3.0 on 07.12.2026, because ad breaks produce offsets and sections too (F-M928) |
+| `GainGateFromSec = 1.0`, `MinGainForLongShift = 0.15` | a shift above one second must raise the score by at least this; lowered from 0.30 on 07.12.2026 (F-M928) |
 
 The shift is a staircase: the file is split recursively, and every section is measured again. A
 constant offset is the same fit with one section, so the two cases cannot disagree. Measured on the
 test bench with known truth: single shifts land on 0.00 s, a two-step ad break gives −1.00 and
 −3.00 s, and a file with four blocks matches 351 of 352 cues.
 
-A shift above one second carries a second question: does the fit really earn it? Good fits reach a
-score gain of 0.59–0.60, runaway ones 0.07–0.19. Under 0.30 the file is refused with `the shift of
-19.90s is not backed by the fit (gain 0.11 < 0.30)`.
+A shift above one second carries a second question: does the fit really earn it? Under 0.15 the file
+is refused with `the shift of 19.90s is not backed by the fit (gain 0.11 < 0.15)`.
+
+The hurdle stood at 0.30 until 07.12.2026 and turned out to be a wrong-subtitle filter in disguise
+(F-M928). Measured in the run 10:50–11:58 that day: 29 files were refused at it, their shifts lay
+between 4.1 and 16.7 s and their gains between 0.01 and 0.30, median 0.20. An ad break explains an
+offset of five to thirteen seconds and still leaves the score below 0.30, so the hurdle refused
+files the fit itself had no doubt about.
 
 ## 3. The audio fit
 
@@ -109,7 +114,8 @@ audio)`.
 ## 7. Where it refuses
 
 Each refusal names its cause, and no refusal replaces a fitted value. A text reference with
-`t < 3.00` refuses the file and never asks the audio. A shift beyond `MaxShiftSec` or too few cues
+`t < 2.00` refuses the file and never asks the audio. A reference that moves NOT a single cue is the
+other way round: nothing is to correct, so the file counts as the good version (`no proven gain`, F-M321). A shift beyond `MaxShiftSec` or too few cues
 gives `refused-file`. No ffmpeg, unreadable audio, no speech or an empty frame set gives
 `refused-audio`. On the audio way, a largest shift below `MinShiftSec` gives `already-good` with `no
 proven gain (below floor)` and the file stays as it is (F-M321). A cue below zero is not a refusal:

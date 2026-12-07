@@ -63,12 +63,20 @@ public static class AnchorFit
 
     /// <summary>
     /// Mindestgewinn der Passung für eine große Verschiebung. Betreiber-Entscheidung 06.12.2026
-    /// („Ok zur gewinn Huerde“). Gemessen im Testlauf: die vier brauchbaren Anpassungen lagen bei
-    /// 0,59–0,60 Gewinn, die drei Ausreißer bei 0,07–0,19 — darunter ein konstant verschobener
-    /// Untertitel mit +19,90 s. Kleine Korrekturen unter einer Sekunde sind unschädlich und
-    /// brauchen die Hürde nicht.
+    /// („Ok zur gewinn Huerde“), am 07.12.2026 auf 0,15 gesenkt („Auf 0.15 senken für audio und
+    /// textfit“). Gemessen im Testlauf: die vier brauchbaren Anpassungen lagen bei 0,59–0,60
+    /// Gewinn, die drei Ausreißer bei 0,07–0,19 — darunter ein konstant verschobener Untertitel mit
+    /// +19,90 s. Kleine Korrekturen unter einer Sekunde sind unschädlich und brauchen die Hürde
+    /// nicht.
+    /// <para>
+    /// Warum 0,15: der Lauf am 07.12.2026 (10:50–11:58) lehnte 29 Fälle an dieser Hürde ab. Ihre
+    /// Verschiebungen lagen bei 4,1 bis 16,7 s, ihre Gewinne bei 0,01 bis 0,30 — bei
+    /// <b>Median 0,20</b>. Ein Werbeeinschnitt erklärt einen Versatz von fünf bis dreizehn Sekunden
+    /// und läßt die Passung trotzdem unter 0,30; die Hürde hat diese Fälle also nicht als fremd
+    /// entlarvt, sondern als unbestätigt abgewiesen. Bei 0,15 gehen 24 der 29 durch.
+    /// </para>
     /// </summary>
-    public const double MinGainForLongShift = 0.30;
+    public const double MinGainForLongShift = 0.15;
 
     /// <summary>Kleinste Zeilenzahl je Stück — darunter ist ein eigener Offset nicht belegt.</summary>
     public const int MinCuesPerSegment = 20;

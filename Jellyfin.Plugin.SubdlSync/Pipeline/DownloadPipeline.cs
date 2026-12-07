@@ -1150,7 +1150,8 @@ public sealed class DownloadPipeline : IDisposable
                 downloaded: summary.Downloaded,
                 rejectedDownload: summary.RejectedCandidates,
                 seasonPacksDownloaded: summary.SeasonPacksDownloaded,
-                fittedToAudio: summary.FittedToAudio);
+                fittedToAudio: summary.FittedToAudio,
+                fittedToSubtitle: summary.FittedToSubtitle); // F-M928
             _packCover = null;
             await ProcessItemAsync(item, targets, summary, skipFilter, refetchGap, runCt).ConfigureAwait(false);
             progress?.Report((double)idx / Math.Max(items.Count, 1) * 100);
@@ -1160,7 +1161,8 @@ public sealed class DownloadPipeline : IDisposable
                 downloaded: summary.Downloaded,
                 rejectedDownload: summary.RejectedCandidates,
                 seasonPacksDownloaded: summary.SeasonPacksDownloaded,
-                fittedToAudio: summary.FittedToAudio);
+                fittedToAudio: summary.FittedToAudio,
+                fittedToSubtitle: summary.FittedToSubtitle); // F-M928
 
             // F-M472 (operator order 12.11.2026): when an episode was served from a season pack, the
             // remaining episodes of that SAME release are worked immediately after it — the archive

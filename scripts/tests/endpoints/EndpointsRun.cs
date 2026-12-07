@@ -549,7 +549,7 @@ internal static class Program
             // F-M670: 21 — die Alt-Tabelle `source_marks` und die Id-Spalte `SubdlId` sind entfallen.
             // F-M671: 22 — die eigenen Kennungen der vier Ebenen.
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
-                .Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal));
+                .Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal));
 
         // ---- 10. eigene Kennzeichen je Quelle und Richtung (F-M488) ---------------------------
         var entities = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
@@ -565,7 +565,7 @@ internal static class Program
             // F-M668: Statt neun Spalten je Tabelle trägt die Gridfilm die Quelle im WERT — Schema 19
             // zieht die zwei Felder der Gridfilm nach und legt die Altspalten nieder.
             // F-M671: der Marker steht auf 22.
-            dbc.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && dbc.Contains("+ \"UploadedId TEXT NULL, \"", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void EnsureBadAppleColumns(", StringComparison.Ordinal)
@@ -682,7 +682,7 @@ internal static class Program
             // Zeile, statt einer Spalte je Quelle an jeder Untertitel-Zeile.
             entities.Contains("public DateTime? UploadedAt { get; set; }", StringComparison.Ordinal)
             && !entities.Contains("public DateTime? SubdlUploadedAt { get; set; }", StringComparison.Ordinal)
-            && dbc.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            && dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && dbc.Contains("\"UploadedAt TEXT NULL, \"", StringComparison.Ordinal));
         Check("the timestamp is set for the source that took the upload, never for another",
             uploadSource.Contains("subdlUploadedAt: subdlMarke.At", StringComparison.Ordinal)
@@ -1218,7 +1218,7 @@ internal static class Program
         Check("F-M557: der Zugeh-Stempel steht JE QUELLE auf der Medienzeile (Schema 16)",
             // F-M668: der Stempel ist eine `file`-Zeile je (Medium, Quelle); die vier Medien-Spalten
             // gibt es nicht mehr, und die Signatur steht als `Fingerprint` daneben.
-            db557.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            db557.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && !db557.Contains("ADD COLUMN CompleteSubdl TEXT NULL", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void WriteFileMark(", StringComparison.Ordinal)
@@ -2230,6 +2230,36 @@ internal static class Program
             && anchor913.Contains("SplitGain", StringComparison.Ordinal)
             && anchor913.Contains("MinCuesPerSegment", StringComparison.Ordinal)
             && anchor913.Contains("private static void Teilen(", StringComparison.Ordinal));
+        // --- F-M928 (Betreiber-Entscheidung 07.12.2026): der Fit sortiert keine falschen Untertitel
+        // aus, und die Statistik zaehlt BEIDE Messarten ------------------------------------------
+        var ent928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        var delta928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
+        var plugin928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        var live928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/LiveRunProgress.cs"));
+        Check("F-M928: die Textfit-Huerde steht wieder bei 2,0",
+            sync913.Contains("public const double TextFitZ = 2.0;", StringComparison.Ordinal)
+            && sync913.Contains("nicht die Aufgabe falsche untertitel auszusortieren", StringComparison.Ordinal));
+        Check("F-M928: eine Referenz, die keine Zeile bewegt, ist die gute Fassung statt 'beweist nichts'",
+            sync913.Contains("if (refFit.Ran && refFit.MovedCues == 0)", StringComparison.Ordinal)
+            && sync913.Contains("\"no proven gain — the embedded subtitle moves 0 cue(s) (t = \"", StringComparison.Ordinal)
+            && sync913.IndexOf("if (refFit.Ran && refFit.MovedCues == 0)", StringComparison.Ordinal)
+               < sync913.IndexOf("not applied: the embedded subtitle proves nothing", StringComparison.Ordinal));
+        Check("F-M928: die Status-Zeile fuehrt den Textfit als eigenes Feld",
+            ent928.Contains("public long FittedToSubtitle { get; set; }", StringComparison.Ordinal)
+            && ent928.Contains("// F-M928", StringComparison.Ordinal));
+        Check("F-M928: der Zaehler laeuft durch den einen Schreiber (Delta, Plugin, Live-Stand)",
+            delta928.Contains("fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0", StringComparison.Ordinal)
+            && plugin928.Contains("row.FittedToSubtitle += fittedToSubtitle;", StringComparison.Ordinal)
+            && plugin928.Contains("row.FittedToSubtitle = 0;", StringComparison.Ordinal)
+            && live928.Contains("slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle);", StringComparison.Ordinal)
+            && pipe909.Contains("fittedToSubtitle: summary.FittedToSubtitle", StringComparison.Ordinal));
+        Check("F-M928: die Statistik-Zeile nennt Text und Ton getrennt",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Downloads: Auto-Sync (text)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"))
+                .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
         Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
@@ -2271,8 +2301,8 @@ internal static class Program
         Check("F-M913: der Download-Lauf reicht Artikel und Cache bis zum Fit durch",
             pipe909.Contains("itemId, _api.ArchiveDiskCache", StringComparison.Ordinal)
             && pipe909.Contains("item.Id.ToString(\"N\", System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);", StringComparison.Ordinal));
-        Check("F-M913: eine grosse Verschiebung braucht mindestens 0,30 Passungsgewinn",
-            anchor913.Contains("public const double MinGainForLongShift = 0.30;", StringComparison.Ordinal)
+        Check("F-M928: eine grosse Verschiebung braucht mindestens 0,15 Passungsgewinn",
+            anchor913.Contains("public const double MinGainForLongShift = 0.15;", StringComparison.Ordinal)
             && anchor913.Contains("public const double GainGateFromSec = 1.0;", StringComparison.Ordinal)
             && anchor913.Contains("public static bool BackedByGain(", StringComparison.Ordinal)
             && sync913.Contains("AnchorFit.BackedByGain(refFit)", StringComparison.Ordinal)
@@ -3138,7 +3168,7 @@ internal static class Program
                     && nachher?.TvstShowId == "512"
                     // F-M507: der Marker ist inzwischen 14 — die Datei wird auf den Stand DIESES Builds
                     // gehoben, und der Bestand muss das aushalten.
-                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 24,
+                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 25,
                     "bestand=" + (bestand?.ImdbId ?? "-") + "/" + (bestand?.TmdbId ?? "-")
                     + "/tvst=" + (vorherTvst ?? "<null>")
                     + " nachher=" + (nachher?.TvstShowId ?? "-")
@@ -3514,7 +3544,7 @@ internal static class Program
                     && filmAuf.Status == MsubMovieStatus.Found
                     && gespeichert == "102"
                     && zweiteRunde.Status == MsubMovieStatus.Stored
-                    && msubStore.Meta.FindById("db")?.SchemaVersion == 24,
+                    && msubStore.Meta.FindById("db")?.SchemaVersion == 25,
                     "id=" + (gespeichert ?? "<null>") + " status=" + filmAuf.Status + "/" + zweiteRunde.Status
                     + " marker=" + msubStore.Meta.FindById("db")?.SchemaVersion);
             }
@@ -3599,7 +3629,7 @@ internal static class Program
                 && alteTabellen == 0
                 // F-M670: der Marker steht auf 21 (Alt-Tabelle und Id-Spalte sind entfallen).
                 // F-M671: 22 — die eigenen Kennungen.
-                && marker == 24
+                && marker == 25
                 && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                     .Contains("\"RefusalSignature TEXT NULL, \"", StringComparison.Ordinal),
                 "file=" + string.Join(",", medienSpalten.Where(x => x.StartsWith("Msub", StringComparison.Ordinal)))
@@ -3620,7 +3650,7 @@ internal static class Program
                 // Nachzieh-Listen; die Gridfilm führt die Quelle als Wert, und der Quellenname ist derselbe
                 // wie in der API (eine Schreibweise, zwei Schichten).
                 // F-M671: der Marker steht auf 22; die Nummer am Medium steht in der DDL der Datei.
-                dbSource.Contains("public const int CurrentSchemaVersion = 24;", StringComparison.Ordinal)
+                dbSource.Contains("public const int CurrentSchemaVersion = 25;", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE sidecars ADD COLUMN MoviesubtitlesDownloadId", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE embeds ADD COLUMN MoviesubtitlesUploadedAt", StringComparison.Ordinal)
                 && dbSource.Contains("+ \"MsubMovieId TEXT NULL, \"", StringComparison.Ordinal)

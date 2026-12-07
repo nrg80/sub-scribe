@@ -1731,7 +1731,8 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.LooseSubtitlesRenamed,
                 delta.BrokenReported, // F-M455: broken subtitles filed with SubDL and accepted
                 delta.SeasonPacksUploaded,   // F-M759
-                delta.SeasonPacksDownloaded); // F-M759
+                delta.SeasonPacksDownloaded, // F-M759
+                delta.FittedToSubtitle);     // F-M928
         }
         catch (Exception ex)
         {

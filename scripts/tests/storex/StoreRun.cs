@@ -1099,7 +1099,7 @@ Check(spurBelege >= 6,
 
 using (var db = new ScribeDbContext(matrixDir, null))
 {
-    Check(db.Meta.FindById("db")?.SchemaVersion == 24,
+    Check(db.Meta.FindById("db")?.SchemaVersion == 25,
         "F-M671/F-M672/F-M679: der Marker steht nach der Übernahme auf 24",
         "marker=" + (db.Meta.FindById("db")?.SchemaVersion));
 }
@@ -1309,7 +1309,7 @@ int s20Marken;
 using (var db = new ScribeDbContext(s20Dir, null))
 {
     s20Marken = SourceStore.CountByKind(db).Values.Sum();
-    Check(db.Meta.FindById("db")?.SchemaVersion == 24,
+    Check(db.Meta.FindById("db")?.SchemaVersion == 25,
         "F-M670/F-M671/F-M672: eine Datei aus Schema 20 zieht auf 24 nach",
         "marker=" + db.Meta.FindById("db")?.SchemaVersion);
 }

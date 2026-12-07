@@ -123,16 +123,22 @@ public static class SubtitleSync
     public const double MinShiftSec = 0.7;
 
     /// <summary>
-    /// F-M913: die Hürde für einen Fit GEGEN TEXT ist strenger als die für den Ton.
+    /// F-M913: die Hürde für einen Fit GEGEN TEXT. Am 07.12.2026 zurück auf 2,0 genommen.
     /// </summary>
     /// <remarks>
-    /// Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3". Warum: der Textfit
-    /// vergleicht zwei Untertitel und darfsich dabei in bis zu drei Stücke legen. Jedes Stück ist
-    /// ein frei wählbarer Parameter, und je mehr Parameter, desto leichter passt ein fremder Text
-    /// ein Rauschen. Am 05.12.2026 kam ein Untertitel einer ANDEREN Folge mit drei Stücken und
-    /// t = 2,11 durch die alte Hürde 2,0. Die Hürde 3,0 schließt genau diesen Fall.
+    /// Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3". Warum damals: am
+    /// 05.12.2026 kam ein Untertitel einer ANDEREN Folge mit drei Stücken und t = 2,11 durch die
+    /// alte Hürde 2,0.
+    /// <para>
+    /// Betreiber-Entscheidung 07.12.2026, wörtlich: „Versatz und segmente kommt auch durch Werbung
+    /// rein. Der fit hat nicht die Aufgabe falsche untertitel auszusortieren." Damit ist die
+    /// Begründung der 3,0 entfallen: Stücke und Versatz entstehen auch bei Werbeeinschnitten in der
+    /// Aufnahme, und einen fremden Untertitel auszusortieren ist Sache der Kandidatenauswahl, nicht
+    /// des Fits. Gemessen am Lauf 07.12.2026 (10:50–11:58) lehnte die Hürde 3,0 dreißig Fälle ab;
+    /// ihre t-Werte lagen bei 0,00 bis 2,71, bei 2,0 wären neun davon durchgekommen.
+    /// </para>
     /// </remarks>
-    public const double TextFitZ = 3.0;
+    public const double TextFitZ = 2.0;
 
     /// <summary>The outcome of one sync attempt.</summary>
     /// <param name="Applied">True when a corrected file was written.</param>
@@ -392,6 +398,26 @@ public static class SubtitleSync
                             + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture)
                             + ", score " + refFit.ScoreBefore.ToString("0.0000", CultureInfo.InvariantCulture)
                             + " -> " + refFit.ScoreAfter.ToString("0.0000", CultureInfo.InvariantCulture),
+                            ViaSubtitleReference: true);
+                    }
+
+                    // F-M928 (Betreiber-Entscheidung 07.12.2026, wörtlich: „Der fit hat nicht die
+                    // Aufgabe falsche untertitel auszusortieren"): verschiebt die Referenz KEINE
+                    // Zeile, ist nichts zu korrigieren — der Untertitel liegt so, wie er liegen
+                    // soll. Vorher fiel dieser Fall in „proves nothing" und landete bei den
+                    // gespeicherten Dateien ohne Signifikanz (gemessen 07.12.2026: vier Fälle mit
+                    // t = 0.00 und 0 bewegten Zeilen). Der Grund beginnt mit „no proven gain", damit
+                    // die vorhandene Regel aus F-M321 greift: die Datei IST die gute Fassung.
+                    if (refFit.Ran && refFit.MovedCues == 0)
+                    {
+                        return new Result(
+                            false,
+                            0,
+                            srtText,
+                            null,
+                            "no proven gain — the embedded subtitle moves 0 cue(s) (t = "
+                            + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
+                            + ", anchors " + anker.Length.ToString(CultureInfo.InvariantCulture) + ")",
                             ViaSubtitleReference: true);
                     }
 

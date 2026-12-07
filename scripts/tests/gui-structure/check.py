@@ -601,12 +601,14 @@ def main():
     # F-M455/F-M458 (operator order 10.11.2026): the reported-to-SubDL row joined the table right
     # under the Auto-Sync row, and its first label pushed the figure out of the column — labels stay
     # within the width of the longest row that already fits. Eight rows now, each exactly once.
+    # F-M928: elf Zeilen — der Auto-Sync hat seit F-M913 zwei Messarten und steht deshalb zweimal
+    # in der Tabelle (Text und Ton).
     check("every quality row is present exactly once",
-          len(order) == 10 and len(set(order)) == 10,
+          len(order) == 11 and len(set(order)) == 11,
           "%d row(s): %s" % (len(order), order))
     check("the reported-to-SubDL row sits directly under Auto-Sync (F-M455)",
-          order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync") + 1,
-          "Auto-Sync at %d, broken-report at %d" % (order.index("Downloads: Auto-Sync"),
+          order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync (audio)") + 1,
+          "Auto-Sync at %d, broken-report at %d" % (order.index("Downloads: Auto-Sync (audio)"),
                                                     order.index("Downloads: Broken subtitles reported")))
     # F-M458 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
     # longer than "Downloads: rejected after being fetched", the longest row the table already fits.
@@ -723,6 +725,10 @@ def main():
         check("the fitted-to-audio row reads a field the API sends",
               "FittedToAudio" in api_names,
               "FittedToAudio missing from the Stats endpoint")
+        # F-M928: dasselbe fuer die zweite Messart.
+        check("the fitted-to-subtitle row reads a field the API sends",
+              "FittedToSubtitle" in api_names,
+              "FittedToSubtitle missing from the Stats endpoint")
         # F-M311: same for the language-code counter — a name invented in the page would render a
         # permanent 0 and look like a feature that never fires.
         check("the language-code row reads a field the API sends",
@@ -874,8 +880,10 @@ def main():
     # The statistics row says what it counts, and it counts the FILES THE RUN MOVED — the operator's
     # order is that only successful auto-syncs are measured, so a "no proven gain" file (F-M321) must
     # not reach this counter. Asserted as a positive/negative pair on the pipeline source.
-    check("the statistics row is named for the auto-sync",
-          "Downloads: Auto-Sync" in order,
+    # F-M928: ZWEI Zeilen — „(text)" und „(audio)". Die eine Zeile las nur den Tonabgleich und
+    # meldete 0, obwohl der Lauf 24 Untertitel gegen die eingebettete Textspur ausgerichtet hatte.
+    check("the statistics rows are named for the auto-sync, one per measurement",
+          "Downloads: Auto-Sync (text)" in order and "Downloads: Auto-Sync (audio)" in order,
           "row missing or renamed: %s" % order)
     if os.path.exists(pipeline_src):
         pipe = open(pipeline_src, encoding="utf-8").read()

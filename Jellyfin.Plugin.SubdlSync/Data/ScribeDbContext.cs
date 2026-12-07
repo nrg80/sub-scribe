@@ -144,8 +144,13 @@ public sealed class ScribeDbContext : IDisposable
     /// Datei danach Tabellen und Spalten NICHT mehr hat, die ein älterer Build liest bzw. schreibt.
     /// Beide Hälften laufen im selben Lauf (`IdModel`), hängen aber am BESTAND, nicht am Marker — ein
     /// Zwischenstand in einer Datei wird beim nächsten Start nachgeholt.
+    /// <para>
+    /// F-M928 (07.12.2026): raised to 25. Die Status-Zeile gained `FittedToSubtitle` — die Zahl der
+    /// Untertitel, die gegen die eingebettete Textspur ausgerichtet wurden. Ein älterer Build liest
+    /// das Feld nicht und meldet 0, deshalb wandert der Marker mit der Ergänzung.
+    /// </para>
     /// </summary>
-    public const int CurrentSchemaVersion = 24;
+    public const int CurrentSchemaVersion = 25;
 
     /// <summary>
     /// F-M671/F-M672: die DDL der vier Entity-Tabellen. Sie steht hier, wo die anderen Tabellen
