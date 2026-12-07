@@ -237,8 +237,12 @@ public sealed class QaFailTracker
 
             // F-M200: the verdict is burned here, keyed by file + source + candidate id.
             // F-M893: „source" ist die Quelle DIESER Kennung (siehe oben), nicht der Lauf-Standard.
+            // F-M929: die gemessene Datei geht mit — `FileName` ist der Name in Jellyfin, `Path` die
+            // Notreserve, falls eine aeltere Zeile ihn nicht fuehrt.
+            string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
-                _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt);
+                _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt,
+                mediaFile: datei);
             recorded++;
         }
 

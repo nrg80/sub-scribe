@@ -194,6 +194,9 @@ public static class SourceStore
                      ("Finding", "ALTER TABLE badapple ADD COLUMN Finding TEXT NOT NULL DEFAULT '';"),
                      ("NId", "ALTER TABLE badapple ADD COLUMN NId TEXT NOT NULL DEFAULT '';"),
                      ("ReleaseName", "ALTER TABLE badapple ADD COLUMN ReleaseName TEXT NOT NULL DEFAULT '';"),
+                     // F-M929: die gemessene Mediendatei. Sie kommt additiv wie die Meldefelder — kein
+                     // Marker-Sprung, ein PRAGMA pro Start.
+                     ("MediaFile", "ALTER TABLE badapple ADD COLUMN MediaFile TEXT NOT NULL DEFAULT '';"),
                      ("ReportState", "ALTER TABLE badapple ADD COLUMN ReportState TEXT NOT NULL DEFAULT 'open';"),
                  })
         {
@@ -465,6 +468,29 @@ public static class SourceStore
         => db == null || string.IsNullOrWhiteSpace(itemId)
             ? null
             : db.Files.FindOne(f => string.Equals(f.JellyfinItemId, itemId, StringComparison.Ordinal))?.FileId;
+
+    /// <summary>
+    /// F-M929: die Mediendatei zu einer Jellyfin-Item-Id — der Name, den eine Meldung nennen muss.
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <returns>The file name, or an empty string.</returns>
+    public static string MediaFileNameOfItem(ScribeDbContext db, string? itemId)
+    {
+        if (db == null || string.IsNullOrWhiteSpace(itemId))
+        {
+            return string.Empty;
+        }
+
+        var datei = db.Files.FindOne(f => string.Equals(f.JellyfinItemId, itemId, StringComparison.Ordinal));
+        if (datei == null)
+        {
+            return string.Empty;
+        }
+
+        string name = (datei.FileName ?? string.Empty).Trim();
+        return name.Length > 0 ? name : System.IO.Path.GetFileName(datei.Path ?? string.Empty);
+    }
 
     /// <summary>Normiert eine Sprachangabe so, wie der Store sie vergleicht (ISO 639-2, Großbuchstaben).</summary>
     /// <param name="language">Any language code.</param>
@@ -1068,7 +1094,8 @@ public static class SourceStore
         string? releaseName = null,
         string kind = "qa",
         DateTime? reportedAt = null,
-        string? member = null)
+        string? member = null,
+        string? mediaFile = null)
     {
         if (db == null || string.IsNullOrWhiteSpace(subjectId) || string.IsNullOrWhiteSpace(sourceId))
         {
@@ -1100,6 +1127,13 @@ public static class SourceStore
         if (!string.IsNullOrEmpty(releaseName))
         {
             row.ReleaseName = releaseName!;
+        }
+
+        // F-M929: der Dateiname wird wie die uebrigen Meldefelder nur ERGAENZT, nie geleert — eine
+        // spaetere Zeile ohne Namen darf den schon gemessenen nicht ueberschreiben.
+        if (!string.IsNullOrEmpty(mediaFile))
+        {
+            row.MediaFile = mediaFile!;
         }
 
         row.Kind = string.IsNullOrEmpty(kind) ? "qa" : kind;

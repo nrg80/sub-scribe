@@ -48,6 +48,19 @@ outcomes (F-M685). The plugin passes the site's own text through unchanged, so a
 wrote it. The report changes nothing in the plugin database: it is a statement about the site's entry, not a
 verdict about a track.
 
+The comment names three things and invents nothing (F-M450, F-M929): the entry, the release as the site lists
+it, and the file the finding was measured against. That last one stands there complete and uncut, because a
+season pack's release name says nothing about which episode is broken. A finding that names a pack member
+carries that name as well. The text is one sentence plus the attribution, which states the plugin version and the account:
+
+`Package ZSYjzoshjd ('The.Middle.S04 HDTV.XviD-FUM', EN) — for "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv": cue span 2394s vs. runtime 1290s (tolerance ±240s).`
+
+`Automated report by Sub Scribe (Jellyfin plugin) v12.4.2.40, account <account>.`
+
+The numbers come from the gate that refused, not from a second opinion, and the tolerance belongs to them: an
+uploader reading `span 2394s vs. runtime 1290s` alone cannot tell whether the pair is inside the configured
+window.
+
 ## The title question inside a send
 
 The send job carries the title question with it, and the answer says which of seven things happened: ready,

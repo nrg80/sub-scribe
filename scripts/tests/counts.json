@@ -1926,6 +1926,12 @@
       "checks": 5,
       "requirement": "F-M928",
       "title": "Der Fit sortiert keine falschen Untertitel aus; die Statistik zaehlt Text und Ton."
+    },
+    "T560": {
+      "suite": "reporting",
+      "checks": 5,
+      "requirement": "F-M929",
+      "title": "Die Meldung nennt die betroffene Folge und die Toleranz."
     }
   }
 }
