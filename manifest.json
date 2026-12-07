@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.41",
-        "changelog": "v12.4.2.41: a shift that stayed behind over a couple of minutes is found by a second, bounded pass:\n       windows of 120 s, shifts up to 2 s, a paired t of 2 per window, and only where two overlapping\n       windows agree. It runs only when the whole-file fit refuses the file, so the reference behaviour\n       on known-good material is untouched (F-M930).",
+        "version": "12.4.2.42",
+        "changelog": "v12.4.2.42: the local residual pass keeps one value per cue when two confirmed windows differ by a step,\n       and a pooled t no longer overrules what the windows proved. Measured on a planted 1.2 s defect\n       (windows t = 2.62 and 2.44, pooled t = 1.96): it was refused before, it is corrected now (F-M930).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.41/Jellyfin.Plugin.SubdlSync_12.4.2.41.zip",
-        "checksum": "3c684554ea5a19d65f641ecefb0b68a6",
-        "timestamp": "2026-12-07T21:12:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.42-dev/Jellyfin.Plugin.SubdlSync_12.4.2.42.zip",
+        "checksum": "961cf9b47772c1aa733f871d70e0f424",
+        "timestamp": "2026-12-07T22:04:10Z"
       }
     ]
   }

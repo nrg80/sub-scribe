@@ -1940,7 +1940,7 @@
     },
     "T561": {
       "suite": "fit",
-      "checks": 8,
+      "checks": 9,
       "requirement": "F-M930",
       "title": "Der stehengebliebene Rest wird lokal gefunden, ohne falsche Fenster."
     }

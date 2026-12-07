@@ -857,6 +857,7 @@ public static class OffsetFit
             double var = Math.Max((q - (n * mittel * mittel)) / (n - 1), 0.0);
             double se = Math.Sqrt(var / n);
             double tFenster = se > 0 ? mittel / se : 0.0;
+
             if (tFenster < DeployZ)
             {
                 continue;
@@ -903,21 +904,32 @@ public static class OffsetFit
                 continue;
             }
 
-            bool gedeckt = false;
+            // F-M930: eine Zeile erbt den MITTLEREN Versatz der stabilen Fenster, die sie decken —
+            // nicht den des zuletzt gelaufenen. Zwei bestaetigte Fenster duerfen sich um 0,5 s
+            // unterscheiden; uebernimmt die Zeile mal den einen, mal den anderen Wert, waechst die
+            // Streuung im gepoolten Test und reisst den Beleg knapp unter die Schwelle (gemessen an
+            // BCS S01E04 mit gepflanztem -1,2 s: Fenster +1,25 und +1,00, gepoolt t = +1,96).
+            var deckend = new List<double>();
             foreach ((double ab, double bis, double versatz) in stabil)
             {
                 if (scoredStarts[c] >= ab - 1e-6 && scoredStarts[c] <= bis + 1e-6
                     && Math.Abs(jeZeile[c] - versatz) <= LocalAgreeToleranceSec)
                 {
-                    gedeckt = true;
-                    break;
+                    deckend.Add(versatz);
                 }
             }
 
-            if (!gedeckt)
+            if (deckend.Count == 0)
             {
                 belegt[c] = false;
                 jeZeile[c] = 0;
+            }
+            else
+            {
+                jeZeile[c] = deckend.Count % 2 == 1
+                    ? deckend[deckend.Count / 2]
+                    : (deckend[(deckend.Count / 2) - 1] + deckend[deckend.Count / 2]) / 2.0;
+                jeZeile[c] = States[StateOf(jeZeile[c])];
             }
         }
 
@@ -998,7 +1010,18 @@ public static class OffsetFit
             largest = Math.Max(largest, Math.Abs(v));
         }
 
-        if (ClassifyCause(moved, scoreBefore, nach, tMoved, largest) != RevertCause.None)
+
+        // F-M930: der Beleg des Restabgleichs ist der t JE FENSTER (t >= 2 ueber dessen eigene
+        // Zeilen), und zwei ueberlappende Fenster muessen ihn stuetzen. Das gepoolte t ueber alle
+        // bewegten Zeilen wuerde genau das verwaschen, was der Hauptweg schon einmal verwaschen hat
+        // (BCS S01E04, gepflanzt -1,2 s: Fenster t 2,62 und 2,44, gepoolt t 1,96). Er verlangt
+        // deshalb nur noch, dass die Passung steigt und ein Versatz die Schwelle erreicht.
+        RevertCause ursache = ClassifyCause(moved, scoreBefore, nach, tMoved, largest);
+        bool belegtGenug = ursache == RevertCause.None
+            || (ursache == RevertCause.NotSignificant
+                && nach > scoreBefore
+                && largest >= SubtitleSync.MinShiftSec);
+        if (!belegtGenug)
         {
             return null;
         }
