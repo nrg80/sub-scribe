@@ -1657,7 +1657,7 @@
     },
     "T514": {
       "suite": "sources",
-      "checks": 11,
+      "checks": 13,
       "requirement": "F-M877",
       "title": "Werbezeilen der Sammelseiten sind kein Dialog und brechen die Zeitfolge nicht."
     },

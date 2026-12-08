@@ -2761,12 +2761,12 @@ internal static class Program
         string gui883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         Check(config883.Contains("public string DownloadBannerPatterns { get; set; }", StringComparison.Ordinal)
               && config883.Contains("string.Join(\"\\n\", Qa.QaGates.DefaultBannerHosts)", StringComparison.Ordinal),
-            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die drei Gastgeber");
+            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die vier Gastgeber");
         Check(gui883.Contains("id=\"DownloadBannerPatterns\"", StringComparison.Ordinal)
               && gui883.Contains("config.DownloadBannerPatterns", StringComparison.Ordinal)
               && Jellyfin.Plugin.SubScribe.Qa.QaGates.DefaultBannerHosts.SequenceEqual(
-                  new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com" }),
-            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die drei Gastgeber");
+                  new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" }),
+            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die vier Gastgeber");
 
         // F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
         // tvst bannern entfernen"): gemessen 02.12.2026 an 31 Dateien von opensubtitles.com — genau
@@ -2783,6 +2783,27 @@ internal static class Program
               && !ohneAddic7ed.Contains("addic7ed.com", StringComparison.Ordinal)
               && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
             "F-M882: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
+
+        // F-M934 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): am Korpus von
+        // subf2m.co gemessen — 4 von 329 Dateien trugen `<font color=#ff0000>[ wWw.F2M.Top ]</font>`.
+        // Die Zeile steht VOLLSTAENDIG in Markup: die Bereinigung nimmt das `[…]` mit weg, danach bleibt
+        // Leerraum. Ein Muster, das nur am bereinigten Text greift, waere ein toter Eintrag — die Probe
+        // unten ist deshalb die echte Zeile, nicht ihr Gastgebername allein.
+        const string F2MZeile = "<font color=#ff0000>[ wWw.F2M.Top ]</font></font></b>";
+        string srtMitF2m = string.Join("\n", new[]
+        {
+            "1", "00:00:04,100 --> 00:00:06,200", "We bury what we find", "",
+            "2", "00:21:30,000 --> 00:21:32,000", F2MZeile, "",
+        });
+        var (ohneF2m, entfernt934) = Jellyfin.Plugin.SubScribe.Qa.QaGates.StripBanners(srtMitF2m);
+        Check(Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue(F2MZeile)
+              && entfernt934 == 1
+              && !ohneF2m.Contains("F2M.Top", StringComparison.OrdinalIgnoreCase)
+              && ohneF2m.Contains("We bury what we find", StringComparison.Ordinal),
+            "F-M934: die f2m.top-Bannerzeile faellt weg, der Dialog bleibt",
+            "entfernt=" + entfernt934);
+        Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("We bury what we find"),
+            "F-M934: eine Dialogzeile ist kein Banner");
 
         // F-M884 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
         // arbeitet. ohne GB an RAM"): ein Lauf nennt seine Kosten selbst — Allokation, lebender
