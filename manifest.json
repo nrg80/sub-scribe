@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.46",
-        "changelog": "v12.4.2.46: the endpoint order put subf2m.co last (place 6) when no order had been saved, because the\n       page pre-filled the order field with the old three-name default and appended everything else.\n       Without a saved list the seats decide, exactly as the server does it (F-M933 j).",
+        "version": "12.4.2.47",
+        "changelog": "v12.4.2.47: subf2m.co writes its banner line as \"[ wWw.F2M.Top ]\" wrapped in font tags. f2m.top joins the\n       banner list, and the check now looks at the raw text too - the line is pure markup, so a pattern\n       that only saw the cleaned text never matched (F-M934).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.46-dev/Jellyfin.Plugin.SubdlSync_12.4.2.46.zip",
-        "checksum": "91d46a785c48a7ab2e2e804768196ccc",
-        "timestamp": "2026-12-08T20:34:29Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.47-dev/Jellyfin.Plugin.SubdlSync_12.4.2.47.zip",
+        "checksum": "46f0e433c1a2520703b4454aa4026492",
+        "timestamp": "2026-12-08T20:44:21Z"
       }
     ]
   }
