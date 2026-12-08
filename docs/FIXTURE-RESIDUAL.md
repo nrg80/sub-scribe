@@ -106,9 +106,11 @@ change has to clear.
 
 Prerequisites are a built plugin, ffmpeg, and one sample audio file with one sidecar per episode.
 
-    dotnet run -c Release -- <audio> <srt> [tag] [windowFraction]
+    dotnet run -c Release -- <audio> <srt> [tag] [produktion|stress]
 
-The envelope is decoded once per file and reused for every case. Output is one TSV line per case.
+The envelope is decoded once per file and reused for every case. The fourth argument names the block,
+`produktion` by default. Output is one TSV line per case. A `stille` line reads `n/a` when the episode
+carries no genuinely quiet three minute stretch, so it is not counted as a miss.
 
     fall  zeilen  gepflanzt  bewegt  segmente  zurueck  restabgleich  median_gepflanzt
     p95_gepflanzt  median_sonst  p95_sonst  ursache  t_roh  score_roh  versatz_roh
@@ -117,7 +119,22 @@ A series is a loop over the files that prefixes each line with the tag. `zurueck
 refused the file, which for a plant with speech is a miss and for the quiet stretch is the correct
 answer. `ursache` names the gate that refused.
 
-## Measured so far, stress block only
+## Measured on the production shapes
+
+Sixteen files — thirteen episodes plus three real third-party subtitles — with four cases each:
+
+- **rest** — 14 of 16 found, median error **0.00 s**. Both misses sit on one episode, cause
+  `NotSignificant`.
+- **treppe** — 15 of 16 found, median error 0.00 s and 0.25 s at the 95th percentile.
+- **halb** — applied in 16 of 16, correct in **15**. One episode lands 1.50 s off, which is a wrong
+  correction the gate let through.
+- **stille** — only **2 of 16** files carry a genuinely quiet three minute stretch. One is declined
+  as it should be, the other still holds enough speech and is corrected.
+
+The quiet case teaches its own lesson: a stretch with 15 % speech frames is already enough evidence.
+A negative case has to name the measured speech share, not an assumption about silence.
+
+## Measured on the stress block
 
 This table comes from the wide stress block at one fixed window, 40 % of the runtime. It measures the
 stress block, not the production shapes, and its window position limits it.
@@ -156,6 +173,12 @@ speech.
    median error and 0.62 s at the 95th percentile.
 5. **The binding gate is significance, not the floor.** Where a gate refused a measured shift, the
    cause was `NotSignificant` far more often than `BelowFloor`.
+6. **The production shapes are the friendly ones.** An error from a cut to the end of the file, a
+   second half, or a staircase is corrected to 0.00 s in the median. The three minute plant inside a
+   single window, which the first fixture used, is the hardest case and not the typical one.
+7. **A wrong correction is worse than a refusal.** One episode is corrected by 1.50 s in the `halb`
+   case where 0.00 s was right, and the gate let it through. Detection alone is not the measure; the
+   error of the result is.
 
 ## Limits
 
