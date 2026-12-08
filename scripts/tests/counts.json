@@ -1952,7 +1952,7 @@
     },
     "T563": {
       "suite": "fit",
-      "checks": 5,
+      "checks": 6,
       "requirement": "F-M932",
       "title": "Die Großbuchstaben-Regel gilt nur in Dateien mit Kleinbuchstaben."
     }

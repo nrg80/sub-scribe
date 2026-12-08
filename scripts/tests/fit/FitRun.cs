@@ -757,6 +757,17 @@ internal static class FitRun
         Check(mg.Length == 3 && mg[0] == 1.0 && mg[1] == 0.0 && mg[2] == 1.0,
             "gemischte Datei: GUNSHOT bleibt ohne Stimme");
 
+        // 4a. Auszeichnung zaehlt nicht: arabischer Dialog mit lateinischen <font>-Attributen bleibt
+        //     eine Datei ohne Kleinbuchstaben (gemessen: roh 27 Prozent, nach Abzug 0 Prozent).
+        var mitAuszeichnung = new List<string>
+        {
+            "<font color=\"#fcc800\">\u0645\u0631\u062d\u0628\u0627</font>",
+            "<i>\u0643\u064a\u0641 \u062d\u0627\u0644\u0643</i>",
+            "\u0628\u062e\u064a\u0631",
+        };
+        Check(!DriftGate.BenutztKleinbuchstaben(mitAuszeichnung),
+            "lateinische Auszeichnung kippt das Dateiprofil nicht");
+
         // 5. Die Schwelle liegt zwischen den Lagern: 20 Prozent Kleinbuchstaben gilt als
         //    Grossschreibung, 30 Prozent nicht mehr.
         var zwanzig = Enumerable.Range(0, 10).Select(i => i < 2 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();

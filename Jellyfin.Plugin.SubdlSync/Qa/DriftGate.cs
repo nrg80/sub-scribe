@@ -249,7 +249,12 @@ public static class DriftGate
         int mitKlein = 0;
         foreach (string text in texte)
         {
-            if (text.Any(char.IsLower))
+            // F-M932: Auszeichnung und Dankzeilen zaehlen nicht. Gemessen an einer arabischen Datei
+            // mit <font>-Attributen und lateinischen Uebersetzer-Namen: roh 27 Prozent der Zeilen
+            // mit Kleinbuchstaben, nach Abzug der Auszeichnung 0 Prozent. Ohne den Abzug kippte das
+            // Profil auf "gemischt geschrieben" und die Regel verwarf jede arabische Dialogzeile.
+            string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
+            if (ohneTags.Any(char.IsLower))
             {
                 mitKlein++;
             }

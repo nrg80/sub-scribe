@@ -1159,7 +1159,7 @@ Gemessen an einer russischen Datei mit 1.547 Zeilen in cp1251: als UTF-8 gelesen
 
 **F-M932 [A]:** **Die Geräuschregel „nur Großbuchstaben heißt Lautwort" gilt nur, wenn die Datei überhaupt Kleinbuchstaben benutzt.** Arabisch, Hebräisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine Kleinschreibung; dort verwarf die Regel jede Dialogzeile als Geräusch. Gemessen an einer arabischen Datei mit 1.407 Zeilen: 1 Anker.
 
-**(a)** Beim Einlesen wird der Anteil der Zeilen mit Kleinbuchstaben gezählt. Liegt er unter 0,25, entfällt die Großbuchstaben-Regel für diese Datei. **(b)** Die Regeln für `♪`/`♫` und reine Klammergruppen bleiben, sie brauchen keine Schreibung. **(c)** Die Schwelle liegt in der Lücke zwischen den Lagern: gemischt geschriebene Sprachen liegen bei 96 bis 100 Prozent, Sprachen ohne Kleinschreibung bei 0.
+**(a)** Beim Einlesen wird der Anteil der Zeilen mit Kleinbuchstaben gezählt. Liegt er unter 0,25, entfällt die Großbuchstaben-Regel für diese Datei. **(b)** Die Regeln für `♪`/`♫` und reine Klammergruppen bleiben, sie brauchen keine Schreibung. **(b1)** Auszeichnung zählt nicht mit: vor der Messung werden `<…>`-Gruppen entfernt, sonst kippen lateinische Schriftattribute das Profil. Gemessen an einer arabischen Datei: roh 27 Prozent der Zeilen mit Kleinbuchstaben, nach Abzug der Auszeichnung 0 Prozent. **(c)** Die Schwelle liegt in der Lücke zwischen den Lagern: gemischt geschriebene Sprachen liegen bei 96 bis 100 Prozent, Sprachen ohne Kleinschreibung bei 0.
 
 Gemessen an der arabischen Fassung von Rocky Balboa (1.407 Zeilen): vorher 1 Anker, nachher 1.407, und eine gepflanzte Treppe wird exakt zurückgenommen. Gemessen in T563.
 
