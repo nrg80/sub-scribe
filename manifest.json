@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.44",
-        "changelog": "v12.4.2.44: subf2m.co joins as the sixth source, sitting directly above tvsubtitles.net. It needs no key\n       and no account: the page is read as HTML, its IMDb identifier resolves exactly, and its 59 language\n       keys are carried with the site's own spellings. Four switches decide what it takes - download,\n       packs, prefer season pack and a filter on the site's good rating (F-M933).",
+        "version": "12.4.2.45",
+        "changelog": "v12.4.2.45: season packs from subf2m.co were never offered although the card showed \"Packs\" on - the\n       fallback for that switch read the upload slot, which is off for this source by design. The\n       fallback now follows the source's own default (F-M933 i).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.44-dev/Jellyfin.Plugin.SubdlSync_12.4.2.44.zip",
-        "checksum": "ef095bdd3803346f5e8460916963a799",
-        "timestamp": "2026-12-08T19:37:22Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.45-dev/Jellyfin.Plugin.SubdlSync_12.4.2.45.zip",
+        "checksum": "533cea358a19f1902434ef2d77672f68",
+        "timestamp": "2026-12-08T19:55:42Z"
       }
     ]
   }
