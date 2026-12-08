@@ -2284,7 +2284,11 @@ public sealed class UploadPipeline : IPackFiller
 
                 try
                 {
-                    var looseSrt = await File.ReadAllTextAsync(loosePath, runCt).ConfigureAwait(false);
+                    // F-M931: Seitenwagen aus der Bibliothek koennen in einer Altkodierung liegen
+                    // (cp1251, cp1250, cp1252). Ohne Ersatzweg wuerde jede solche Datei mit
+                    // Ersatzzeichen hochgeladen.
+                    var looseSrt = await Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                        .ReadAsync(loosePath, null, runCt).ConfigureAwait(false);
                     if (string.IsNullOrEmpty(looseSrt))
                     {
                         continue;
@@ -3751,7 +3755,8 @@ public sealed class UploadPipeline : IPackFiller
         {
             try
             {
-                srtContent = await File.ReadAllTextAsync(loosePath, ct).ConfigureAwait(false);
+                srtContent = await Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                    .ReadAsync(loosePath, null, ct).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
