@@ -228,6 +228,10 @@ public class ScribeStatusController : ControllerBase
             // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
             // über ihren Schlüssel führt und sonst nichts zu sagen hat.
             Subsource = Kachel("subsource", "subsource.net API"),
+
+            // Die sechste Quelle hat weder Konto noch Schlüssel: ihre Kachel ist die Erreichbarkeit
+            // der Seite.
+            Subf2m = Kachel("subf2m", "subf2m.co Seite"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -712,6 +716,12 @@ public class ScribeStatusController : ControllerBase
         /// Kontingent eine zweite Zeile füllen könnte, kennt ihre Schnittstelle nicht.
         /// </summary>
         public ApiStatusDto Subsource { get; set; } = new();
+
+        /// <summary>
+        /// Die sechste Quelle (subf2m.co). Sie führt EIN Licht — die Seite ist ohne Zugang lesbar,
+        /// also zeigt die Kachel, ob sie überhaupt antwortet.
+        /// </summary>
+        public ApiStatusDto Subf2m { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

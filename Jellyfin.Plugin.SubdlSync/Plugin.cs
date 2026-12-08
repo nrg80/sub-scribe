@@ -582,7 +582,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// Jellyfin with the plugin installed copies this text into its own meta.json at install time —
     /// so a card without the sentence would hide it exactly where the plugin is in use.
     public override string Description =>
-        "Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com and subsource.net: it downloads what is missing and uploads your own. Each source has its own switches. A TMDb API Key is required, sites optional. Created by AI under the directions of the maintainer.";
+        "Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com, subsource.net and subf2m.co: it downloads what is missing and uploads your own. Each source has its own switches. A TMDb API Key is required, sites optional. Created by AI under the directions of the maintainer.";
 
     /// <summary>
     /// Gets the current plugin instance.

@@ -37,6 +37,9 @@ public static class SourceLanguages
         Subsource.SubsourceEngine.SourceKey => new SourceLanguageVoice(
             Subsource.SubsourceLanguages.ToSite, Subsource.SubsourceLanguages.FromSite,
             Subsource.SubsourceLanguages.Supported),
+        Subf2m.Subf2mEngine.SourceKey => new SourceLanguageVoice(
+            Subf2m.Subf2mLanguages.ToSite, Subf2m.Subf2mLanguages.FromSite,
+            Subf2m.Subf2mLanguages.Supported),
         _ => null,
     };
 

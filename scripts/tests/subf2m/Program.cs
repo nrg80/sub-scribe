@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
+
+// T564 / F-M933: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
+// an abgelegten Seiten und an HTML, das die Form der Seite nachbildet. Kein Netz, keine Zugangsdaten.
+string ordner = AppContext.BaseDirectory;
+int fehler = 0;
+int geprueft = 0;
+
+void Check(bool ok, string titel, string? befund = null)
+{
+    geprueft++;
+    if (!ok)
+    {
+        fehler++;
+        Console.WriteLine("  FAIL  " + titel + (befund is null ? string.Empty : "  [" + befund + "]"));
+        return;
+    }
+
+    Console.WriteLine("  OK    " + titel);
+}
+
+string Lies(string name) => File.ReadAllText(Path.Combine(ordner, "fixtures", name));
+
+// ---------------------------------------------------------------------------------------------
+// 1. Die Suche: eine IMDb-Kennung loest exakt auf, und die Staffeln stehen als eigene Seiten da.
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(1) Suche und Staffelwahl — die Seite benennt Staffeln aus (F-M933)");
+
+string suche = Lies("suche_tt33043892.html");
+var treffer = Subf2mClient.ParseTreffer(suche);
+Check(treffer.Count > 0, "die Suchseite liefert Zielseiten (" + treffer.Count + ")");
+
+string? staffel1 = Subf2mClient.SeiteWaehlen(treffer, 1, "Dexter: Resurrection");
+string? staffel2 = Subf2mClient.SeiteWaehlen(treffer, 2, "Dexter: Resurrection");
+Check(staffel1 is not null && staffel1.Contains("-season-1", StringComparison.Ordinal),
+    "Staffel 1 wird ueber die Ziffer gefunden", staffel1 ?? "null");
+Check(staffel2 is not null && staffel2.Contains("-season-2", StringComparison.Ordinal),
+    "Staffel 2 wird ueber die Ziffer gefunden", staffel2 ?? "null");
+
+// Die Seite schreibt Staffeln auch aus ("-seventh-season") und gibt sie in beliebiger Reihenfolge
+// zurueck — die Ziffer fehlt dort. Gemessen an Game of Thrones: die Trefferliste beginnt mit der
+// siebten Staffel.
+string ausgeschrieben = """
+<h2>Popular</h2>
+<a href='/subtitles/game-of-thrones-seventh-season'>Game of Thrones</a>
+<a href='/subtitles/game-of-thrones-first-season'>Game of Thrones</a>
+<a href='/subtitles/game-of-thrones-third-season'>Game of Thrones</a>
+""";
+var got = Subf2mClient.ParseTreffer(ausgeschrieben);
+string? erste = Subf2mClient.SeiteWaehlen(got, 1, "Game of Thrones");
+string? siebte = Subf2mClient.SeiteWaehlen(got, 7, "Game of Thrones");
+Check(erste == "game-of-thrones-first-season",
+    "Staffel 1 wird trotz ausgeschriebener Namen gefunden", erste ?? "null");
+Check(siebte == "game-of-thrones-seventh-season",
+    "Staffel 7 wird ueber das Ordinalwort gefunden", siebte ?? "null");
+Check(Subf2mClient.SeiteWaehlen(got, 9, "Game of Thrones") is null,
+    "eine Staffel, die die Seite nicht fuehrt, ergibt keine Seite (kein Raten)");
+
+// ---------------------------------------------------------------------------------------------
+// 2. Die Eintraege einer Sprachseite: Bewertung, Folgenkennung, Behälter-Hinweis.
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(2) Eintraege einer Sprachseite — Bewertung und Behälter (F-M933)");
+
+string seite = Lies("langseite_en.html");
+var eintraege = Subf2mClient.ParseEintraege(seite, "dexter-resurrection-season-1-2025", "english");
+Check(eintraege.Count == 31, "die englische Sprachseite fuehrt 31 Eintraege (" + eintraege.Count + ")");
+int gute = eintraege.Count(e => string.Equals(e.Bewertung, "good", StringComparison.OrdinalIgnoreCase));
+Check(gute == 17, "davon sind 17 als good bewertet (" + gute + ")");
+Check(eintraege.All(e => e.SpracheText.Length > 0),
+    "jeder Eintrag nennt seine Sprache ausgeschrieben");
+Check(eintraege.All(e => e.Id.Length > 0 && e.Slug == "dexter-resurrection-season-1-2025"),
+    "jeder Eintrag traegt seine Kennung und den Slug der Zielseite");
+
+var mitFolge = eintraege.Where(e => e.Folgen.Count > 0).ToList();
+Check(mitFolge.Count > 0 && mitFolge.All(e => e.Folgen.All(f => f.StartsWith('S') && f.Contains('E'))),
+    "Folgenkennungen werden gelesen (" + mitFolge.Count + " Eintraege mit SxxExx)");
+
+// Ein Behälter ist NICHT am Namenszaehler zu erkennen — gemessen: "S01.COMPLETE" nennt EINEN Namen und
+// enthaelt ZEHN Dateien, "s01e06.1080p" nennt zwei Namen fuer DIESELBE Datei. Der Hinweis hier ist nur
+// eine Vorauswahl; die Wahrheit sagt das ZIP beim Abruf.
+string behaelter = """
+<li class='item'>
+  <a href='/subtitles/beispiel-serie/english/4242/download'>download</a>
+  <ul><li>Beispiel.Serie.S01.COMPLETE.1080p</li></ul>
+  <span class='rate good'>good</span>
+  <span class='language farsi-persian'>English</span>
+</li>
+""";
+var b = Subf2mClient.ParseEintraege(behaelter, "beispiel-serie", "english");
+Check(b.Count == 1 && b[0].PackHinweis && b[0].Releases.Count == 1,
+    "ein Staffelname gilt als Behälter-Hinweis, obwohl er nur EINEN Namen nennt",
+    b.Count == 1 ? b[0].Releases.Count + " Name(n), Hinweis=" + b[0].PackHinweis : "nicht gelesen");
+Check(Subf2mClient.FolgenAus("Serie.S02E07.1080p.WEB").SequenceEqual(new[] { "S02E07" })
+      && Subf2mClient.FolgenAus("Serie.3x12.HDTV").SequenceEqual(new[] { "S03E12" }),
+    "SxxExx und NxNN werden beide als SxxExx gelesen");
+
+// ---------------------------------------------------------------------------------------------
+// 3. Die Falle: eine unbekannte Sprachkennung liefert die GANZE Filmliste (gemessen an
+//    /subtitles/avatar/farsi-persian -> 806 Eintraege, jeder nennt "Serbian").
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(3) Sprachpruefung — die unbekannte Kennung ist kein Treffer (F-M933)");
+
+var fremd = Subf2mClient.ParseEintraege("""
+<li class='item'>
+  <a href='/subtitles/avatar/farsi-persian/1/download'>download</a>
+  <ul><li>Avatar.2009.Serbian</li></ul>
+  <span class='language farsi-persian'>Serbian</span>
+</li>
+""", "avatar", "farsi-persian");
+Check(fremd.Count == 1, "der Leser findet den fremden Pfad nicht (er prueft <slug>/<sprache>/<id>)",
+    fremd.Count + " Eintrag/Eintraege");
+Check(Subf2mClient.SprachePasst(
+        new[] { new Subf2mEintrag("1", "avatar", "korean", Array.Empty<string>(), "good", "Serbian") },
+        "korean") == false,
+    "ein Eintrag, der Serbian nennt, gilt nicht als Koreanisch");
+Check(Subf2mClient.SprachePasst(eintraege, "english"),
+    "die englische Seite gilt als Englisch");
+Check(Subf2mClient.SprachePasst(Array.Empty<Subf2mEintrag>(), "korean"),
+    "eine leere Sprachseite wird nicht als Widerspruch gelesen");
+
+// ---------------------------------------------------------------------------------------------
+// 4. Die Sprachtafel: 59 Kennungen, geerntet — mit den Fehlern der Seite.
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(4) Sprachtafel — 59 Kennungen aus der Ernte (F-M933)");
+
+Check(Subf2mLanguages.Supported.Count == 59,
+    "die Tafel fuehrt 59 Kennungen (" + Subf2mLanguages.Supported.Count + ")");
+Check(Subf2mLanguages.ToSite("fa") == "farsi_persian",
+    "Persisch traegt einen UNTERSTRICH — farsi_persian ist die Seite", Subf2mLanguages.ToSite("fa") ?? "null");
+Check(Subf2mLanguages.ToSite("zh-TW") == "big_5_code",
+    "traditionelles Chinesisch ist big_5_code", Subf2mLanguages.ToSite("zh-TW") ?? "null");
+Check(Subf2mLanguages.ToSite("zh") == "chinese-bg-code",
+    "vereinfachtes Chinesisch ist chinese-bg-code", Subf2mLanguages.ToSite("zh") ?? "null");
+Check(Subf2mLanguages.ToSite("DEU") == "german",
+    "das ISO-Kennzeichen DEU landet auf german", Subf2mLanguages.ToSite("DEU") ?? "null");
+Check(Subf2mLanguages.ToSite("Korean") == "korean",
+    "ein ausgeschriebener Name landet auf seiner Kennung", Subf2mLanguages.ToSite("Korean") ?? "null");
+Check(Subf2mLanguages.FromSite("ukranian") == "UKR",
+    "der Fehler der Seite (ukranian) wird zurueckgelesen", Subf2mLanguages.FromSite("ukranian") ?? "null");
+Check(Subf2mLanguages.FromSite("Farsi/Persian") == "FAS",
+    "der ausgeschriebene Farsi-Name wird zurueckgelesen", Subf2mLanguages.FromSite("Farsi/Persian") ?? "null");
+Check(Subf2mLanguages.ToSite("klingonisch") is null,
+    "eine Sprache, die die Seite nicht fuehrt, ergibt null (kein geratener Code)");
+
+// ---------------------------------------------------------------------------------------------
+// 5. Der Griff: alles, was der Abruf braucht, steht darin (der Ablauf reicht KEINE Folge weiter).
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(5) Der Griff traegt Slug, Sprache, Kennung und Folge (F-M933)");
+
+string griff = Subf2mEngine.Griff("dexter-resurrection-season-1-2025", "english", "3629288", 3);
+bool lesbar = Subf2mEngine.TryParseGriff(griff, out string gslug, out string gsprache,
+    out string gid, out int gfolge);
+Check(lesbar && gslug == "dexter-resurrection-season-1-2025" && gsprache == "english"
+      && gid == "3629288" && gfolge == 3,
+    "der Griff kommt vollstaendig zurueck", griff);
+Check(Subf2mEngine.TryParseGriff("subdl:123", out _, out _, out _, out _) == false,
+    "ein fremder Griff wird abgewiesen (die Engine raet nicht)", "subdl:123");
+
+// ---------------------------------------------------------------------------------------------
+// 6. Die Faehigkeiten: kein Upload, keine Meldung, Behälter ja — und der Sitz ueber tvst.
+// ---------------------------------------------------------------------------------------------
+Console.WriteLine("(6) Faehigkeiten und Sitz (F-M933)");
+
+Check(!Subf2mEngine.Seat.CanUpload && !Subf2mEngine.Seat.CanReport,
+    "kein Abgabe- und kein Meldeweg (die Seite ist reine Ausgabeseite)");
+Check(Subf2mEngine.Seat.CanOfferSeasonPacks && !Subf2mEngine.Seat.CanSeasonPacks,
+    "Staffelarchive ja, aber nicht im Upload-Slot (F-M654)");
+Check(!Subf2mEngine.Seat.OwnsArchiveFetch,
+    "die Quelle holt ihre Behälter selbst (F-M769)");
+Check(Subf2mEngine.Seat.Tab == "subf2m" && Subf2mEngine.Seat.DisplayName == "subf2m.co",
+    "Reiter kurz, Karte mit vollem Namen", Subf2mEngine.Seat.Tab + " / " + Subf2mEngine.Seat.DisplayName);
+
+var felder = Subf2mEngine.Declared.Select(x => x.Key).ToList();
+Check(felder.SequenceEqual(new[] { "downloadEnabled", "packsEnabled", "preferSeasonZip", "goodTagOnly" }),
+    "die vier Schalter stehen in dieser Folge", string.Join(", ", felder));
+Check(Subf2mEngine.Declared.Single(x => x.Key == "goodTagOnly").Default == "false",
+    "der good-Filter ist standardmaessig AUS (Ansage 09.12.2026)");
+Check(Subf2mEngine.Declared.Single(x => x.Key == "preferSeasonZip").Help
+      == "Takes the season pack instead of single episodes.",
+    "der Hilfetext ist derselbe wie auf der SubDL- und tvst-Karte");
+
+Console.WriteLine();
+if (fehler == 0)
+{
+    Console.WriteLine(">>> SUBF2M OK: " + geprueft + " Prüfungen bestanden");
+    return 0;
+}
+
+Console.WriteLine(">>> SUBF2M FEHLER: " + fehler + " von " + geprueft + " Prüfungen fehlgeschlagen");
+return 1;

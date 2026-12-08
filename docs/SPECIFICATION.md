@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.43.
+**Status:** Implementation — v12.4.2.44.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -52,7 +52,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 145 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 146 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3472,7 +3472,7 @@ yields a source that silently does not run.
 
 This chapter governs how a subtitle source is attached. The rules of the two directions stand in chapter 3 and 4, the stored plugin database in chapter 14.
 
-The five attached sources — subdl.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com and subsource.net — are described one paper each in `docs/SUBDL.md`, `docs/TVSUBTITLES.md`, `docs/MOVIESUBTITLES.md`, `docs/OPENSUBTITLES.md` and `docs/SUBSOURCE.md`. Those papers describe how a source is really built and answer the questions this chapter leaves open; none of them may contradict the rules here, and where a paper names a deviation it says so in plain words instead of glossing over it.
+The six attached sources — subdl.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com, subsource.net and subf2m.co — are described one paper each in `docs/SUBDL.md`, `docs/TVSUBTITLES.md`, `docs/MOVIESUBTITLES.md`, `docs/OPENSUBTITLES.md`, `docs/SUBSOURCE.md` and `docs/SUBF2M.md`. Those papers describe how a source is really built and answer the questions this chapter leaves open; none of them may contradict the rules here, and where a paper names a deviation it says so in plain words instead of glossing over it.
 
 **How the sources play together as a whole** — what is settled at one source and open at the other, how download and upload deal with several sources and which measurements prove it — stands drawn together in [`CONTRACTS.md`](CONTRACTS.md). This chapter remains the source of the requirements (F-M624…), that sheet is the reading view of the same rules.
 
@@ -3836,3 +3836,12 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **F-M866 [U]:** **Null Treffer sind eine Antwort, keine Störung.** Betreiberanweisung 01.12.2026: „Zero hits muss sauber erkannt werden und ist keine Systemstörung", auf Nachfrage ergänzt um „Für alle engines". Jede Engine mit eigener Suche führt eine Selbstauskunft (`ISourceDiagnostics`) über den HTTP-Status ihrer letzten Antwort — die Hauptsuche (`ScribeApiClient.LastStatus`), subsource.net (`SubsourceClient.LastStatus`) und opensubtitles.com (`OpenSubtitlesClient.LastStatus`) neben tvsubtitles.net und moviesubtitles.org, die ihn bereits führten. Die Verdichtungszeile des Laufs schreibt je gefragter Quelle `HTTP <Status>, <n> hit(s)`; `no answer` steht ausschließlich für Status 0, also für eine Frage ohne Antwort. Jede Suche beginnt ohne Status, damit eine Anfrage-freie Suche nicht den Status einer früheren Antwort erbt; die Hauptsuche steht mit eigenem Status in derselben Zeile statt als nackter Name. Gemessen in T506.
 
 **F-M867 [U]:** **Die Kontingent-Balken stehen in der Anzeigereihenfolge der Seite.** Betreiberanweisung 01.12.2026: „Die qouta balken auf gui status bitte auch in die Reihenfolge subsouce, subdl, os bringen". Der Status-Reiter zeichnet die Balken in der Reihenfolge, in der die Quellen auch als Karten, Reiter und Läufe stehen — die gespeicherte `Endpoint order`, ohne gespeicherte Liste die Sitze (`subsource, subdl, opensubtitles`, dazwischen die beiden ohne Balken). Maßgeblich ist nicht die Reihenfolge der Selbstauskunft (`SourceRegistry.BuildStatus`), die SubDL zuerst führt, weil dort das Konto sitzt. Gemessen in T507.
+
+**F-M933 [U]:** **subf2m.co ist die sechste Quelle — HTML, ohne Zugang, und sie steht direkt über tvsubtitles.net.** Betreiberansage 09.12.2026: „Dann die Engine einbinden. Schalter: download, packs, prefer packs, good tag, oder: right above tvst." Die Seite hat keine Schnittstelle: gesucht wird über ein Freitextfeld (`/subtitles/searchbytitle?query=…`), das eine IMDb-Kennung exakt auflöst, ein Film führt seine Sprachseiten als eigene Adressen, und der Download ist ein ZIP. Der Sitz ist Platz 3 der Reihe — `subsource.net`, `SubDL.com`, `subf2m.co`, `tvsubtitles.net`, `moviesubtitles.org`, `opensubtitles.com` —, und Karten, Register, Ampelblock und Lauf lesen dieselbe Reihe.
+
+**(a)** Die vier Schalter heißen `downloadEnabled` (Vorgabe an), `packsEnabled` (an), `preferSeasonZip` (an, Hilfetext wie auf der SubDL- und tvst-Karte) und `goodTagOnly` (**aus**). Der letzte filtert auf die Bewertung `good`, die die Seite je Eintrag vergibt; aus heißt: alle Einträge.
+
+**(b)** Staffelseiten benennt die Seite aus (`-season-2`, aber auch `-seventh-season`) und gibt sie in beliebiger Reihenfolge zurück; gesucht wird erst über die Ziffer, dann über das Ordinalwort, und eine Staffel, die die Seite nicht führt, ergibt keine Seite statt einer geratenen. **(c)** Die Sprache kommt aus der Kennung im Pfad; die Tafel führt **59** geerntete Kennungen mit den Fehlern der Seite (`ukranian`, `brazilllian-portuguese`, `chinese-bg-code`, `big_5_code`, `farsi_persian` mit Unterstrich). **(d)** Eine unbekannte Kennung antwortet nicht mit 404, sondern liefert die ganze Filmliste unter fremden Sprachpfaden — der Leser prüft deshalb den Pfad und zusätzlich den ausgeschriebenen Sprachnamen; die CSS-Klasse `language farsi-persian` steht auf jeder Seite und sagt nichts.
+
+**(e)** Ein Behälter ist, was das ZIP als mehr als eine Untertiteldatei hergibt; ein Staffelwort im Namen ist nur ein Hinweis (gemessen: `S01.COMPLETE` nennt einen Namen und enthält zehn Dateien, `s01e06` nennt zwei Namen für dieselbe Datei). **(f)** Die Quelle hat weder Abgabe- noch Meldeweg: `/upload`, `/subtitles/upload`, `/login` und `/register` antworten 404, und `CanSeasonPacks` bleibt falsch, damit F-M654 für die übrigen Quellen offen bleibt. **(g)** Der Griff trägt Slug, Sprachkennung, Eintrag und Folge (`2m:<slug>:<sprache>:<id>:<folge>`), weil der Ablauf bei Behältern keine Folge weiterreicht. **(h)** Der gemeinsame Archiv-Cache wird benutzt (F-M845), der Einzelabruf nicht. Gemessen in T564 und am Testkorpus von 345 Dateien.
+

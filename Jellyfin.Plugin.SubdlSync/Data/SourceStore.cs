@@ -113,6 +113,17 @@ public static class SourceStore
     /// </summary>
     public const string Subsource = "subsource";
 
+    /// <summary>
+    /// Die sechste Quelle (subf2m.co). Derselbe Wert wie <c>Sources.Subf2m.Subf2mEngine.SourceKey</c>.
+    /// <para>
+    /// Wie die fünfte hat sie keine Alt-Spalte der Matrix-Übernahme und steht deshalb NICHT in
+    /// <see cref="Sources"/> — nur in <see cref="MarkSources"/>, weil sie eine Abruf-Marke führt.
+    /// Ohne diesen Eintrag fiele <c>SourceNameOf</c> auf SubDL zurück und die Marke landete in dessen
+    /// Zeile (die F-M827-Falle).
+    /// </para>
+    /// </summary>
+    public const string Subf2m = "subf2m";
+
     /// <summary>Alle drei Quellen in der Reihenfolge, in der sie berichtet werden.</summary>
     public static readonly string[] Sources = { Subdl, TvSubtitles, MovieSubtitles };
 
@@ -122,7 +133,10 @@ public static class SourceStore
     /// vierte Quelle keine hat. Lese-Stellen, die „irgendeine Quelle" meinen (irgendeine geschlossene
     /// Marke, jüngster Abschluss), nehmen DIESE Liste.
     /// </summary>
-    public static readonly string[] MarkSources = { Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource };
+    public static readonly string[] MarkSources =
+    {
+        Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource, Subf2m,
+    };
 
     /// <summary>
     /// Der feste Positionswert eines SEITENWAGENS (−1). Ein Seitenwagen ist eine Datei neben dem Video,

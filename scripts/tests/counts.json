@@ -89,6 +89,9 @@
         "<root>"
       ]
     },
+    "subf2m": {
+      "args": []
+    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
     },
@@ -1955,6 +1958,12 @@
       "checks": 6,
       "requirement": "F-M932",
       "title": "Die Großbuchstaben-Regel gilt nur in Dateien mit Kleinbuchstaben."
+    },
+    "T564": {
+      "suite": "subf2m",
+      "checks": 35,
+      "requirement": "F-M933",
+      "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
     }
   }
 }

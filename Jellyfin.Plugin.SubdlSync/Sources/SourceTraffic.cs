@@ -365,7 +365,7 @@ public static class SourceTraffic
 
     /// <summary>Gets die fünf Quellen dieser Fassung — dieselben Schlüssel wie im Bestand.</summary>
     public static IReadOnlyList<string> KnownKeys { get; } =
-        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource" };
+        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m" };
 
     /// <summary>F-M684: der Zähler EINER Quelle; er entsteht beim ersten Zugriff mit Nullen.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>
@@ -528,6 +528,7 @@ public static class SourceTraffic
         "moviesubtitles" => "moviesubtitles.org",
         "os" => "opensubtitles.com",
         "subsource" => "subsource.net",
+        "subf2m" => "subf2m.co",
         _ => key,
     };
 
@@ -545,6 +546,11 @@ public static class SourceTraffic
         if (host.EndsWith("subdl.com", StringComparison.OrdinalIgnoreCase))
         {
             return "subdl";
+        }
+
+        if (host.EndsWith("subf2m.co", StringComparison.OrdinalIgnoreCase))
+        {
+            return "subf2m";
         }
 
         if (host.EndsWith("tvsubtitles.net", StringComparison.OrdinalIgnoreCase))

@@ -198,6 +198,19 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     Subsource,
+
+    /// <summary>
+    /// Die sechste Quelle: subf2m.co. Sie führt Filme UND Serien, wird über eine IMDb-Kennung oder
+    /// einen Namen gefunden, führt Staffelarchive — und hat weder einen Abgabe- noch einen Meldeweg:
+    /// reines Herunterladen, ohne Zugang, ohne Schnittstelle (HTML).
+    /// <para>
+    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3, Subsource 4) — dieselbe Regel wie bei
+    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>. Der Wert ist zugleich ihr
+    /// Quellenschlüssel, damit die Registry über denselben Namen gefragt wird.
+    /// </para>
+    /// </summary>
+    Subf2m,
 }
 
 /// <summary>
@@ -1088,6 +1101,9 @@ public class PluginConfiguration : BasePluginConfiguration
         SubtitleProvider.Subsource => "subsource.net — Filme und Serien über eine REST-Schnittstelle. "
             + "Download: Standard an (kostenloser Schlüssel, 60 Anfragen je Minute). "
             + "Upload: kein Weg vorhanden, nur Herunterladen.",
+        SubtitleProvider.Subf2m => "subf2m.co — Filme und Serien, HTML-Seite ohne Schnittstelle und ohne "
+            + "Zugang. Download: Standard an. Staffelarchive über zwei Schalter, dazu ein Filter auf die "
+            + "Bewertung good. Upload und Meldung: kein Weg vorhanden.",
         _ => null,
     };
     /// F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into

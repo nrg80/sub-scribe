@@ -1,6 +1,6 @@
 # The daily allowance
 
-Three of the five sources count what a day may spend, and every run has to live inside that count.
+Three of the six sources count what a day may spend, and every run has to live inside that count.
 subdl.com counts by its tariff tiers, opensubtitles.com twenty downloads a day on a signed-in account,
 and subsource.net the hour and day window it reports about itself (F-M830). This paper says which source
 keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a
@@ -18,7 +18,7 @@ VIP plan, reset at midnight UTC. subsource.net answers with its own two windows 
 source reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read
 `4 of 20 downloads left`. tvsubtitles.net and
 moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
-quota. A run that asks across all five therefore receives three sets of numbers and two refusals, and
+quota. subf2m.co names no quota at all — it sets no rate header, so its pace is the run's pace. A run that asks across all six therefore receives three sets of numbers, two refusals and one silence, and
 the refusals are not an error: they are the answer of a source that keeps no allowance.
 
 ## Two numbers, one account

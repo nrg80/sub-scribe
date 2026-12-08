@@ -45,8 +45,8 @@ only mandatory credential (F-M497); a missing source key costs that source, neve
 
 ## The switches
 
-Nine direction switches stand on the five sources: each source carries `Upload` and `Download`, and subsource.net carries `Download`
-alone, because it has no upload route (F-M691, F-M693). The page carries no global direction switch any more. A switch nobody touched
+Ten direction switches stand on the six sources: each source carries `Upload` and `Download`, and subsource.net and subf2m.co carry
+`Download` alone, because neither has an upload route (F-M691, F-M693). The page carries no global direction switch any more. A switch nobody touched
 falls back to that source's old value, and then to the source's default (F-M477, F-M503). A switch for a capability the site does not
 offer is visible, switched off, and says why (F-M478) — except where the source has no such route at all and declares no field
 (subsource.net's upload, below).
@@ -64,7 +64,8 @@ its state, never its value, and `VisibleWhen` shows a field only while another f
 | `subdl` | eleven fields: the badges `Upload` (off), `Download` (on), `Packs` (on) and `Report` (on); `API key` (secret, required); `Email` and `Password` (visible while a key is stored — the login the key belongs to); `Prefer season pack` (on, with a help line as on every card — F-M754); `Continue after limit (upload)` and `Continue after limit (download)` (both on); `Allow AI translated subs` (off) |
 | `tvsubtitles` | the badges `Upload` (off), `Download` (on), `Packs` (on) and `Report` (on), and `Prefer season pack` (on); the site demands no access data and declares no address field |
 | `moviesubtitles` | the badges `Upload` (off) and `Download` (on); neither an address nor an access field — the access field fell out, it was empty from the start |
-| `subsource` | `Download` switch, one **secret** `API key` marked required, the `Packs` badge and `Prefer season pack` (always visible — no `VisibleWhen`, F-M901) (help `Free API key after registration at subsource.net.`, linking to `https://subsource.net`); the source declares no `Upload` field, see the card section below |
+|| `subsource` | `Download` switch, one **secret** `API key` marked required, the `Packs` badge and `Prefer season pack` (always visible — no `VisibleWhen`, F-M901) (help `Free API key after registration at subsource.net.`, linking to `https://subsource.net`); the source declares no `Upload` field, see the card section below |
+| `subf2m` | `Download` and `Packs` badges, `Prefer season pack` (on, same help line as the sibling cards) and `Good tag only` (**off**, help `Takes only entries the site rates good. Default: off.`); no access field and no address field — the site wants neither (F-M933) |
 
 A source that cannot take part shows a dead lamp on its tab: filled green when it takes part, hollow grey when not (F-M744). The state
 belongs where the choice between sources is made, and no card repeats it as a word. The endpoint's own `participates` answers, so a source
