@@ -36,7 +36,10 @@ must move nothing.
 - **jitter 0.08 / 0.15 / 0.25** — the same window plus gaussian noise per cue. Models two sources that agree only approximately.
 - **frame** — shifts rounded to 1/23.976 s. Real subtitle files sit on frame boundaries.
 - **struktur** — the window carries two blocks, −1.00 s then −1.30 s. A cut inside the stretch.
-- **teilmenge** — every third cue dropped. The same error in a sparser subtitle.
+- **teilmenge8** — every twelfth cue dropped, so the subtitle has about 8 % fewer lines. This is the realistic gap between two adaptations; a third fewer lines describes a different subtitle, not a pair.
+- **paare** — every fifth and sixth line joined into one, with the start of the first and the end of the second.
+- **startsplus** — each line enters a little differently from the template, 0 to +0.20 s of lead-in, on top of the plant.
+- **startsbds** — the same with a random sign, ±0.20 s. This is what two translations of the same scene really look like.
 - **treppe** — the truth is a four-step staircase over the whole file.
 - **drift** — the truth is a linear ramp to −5 s. Quantifies what a missing slope model costs.
 
@@ -59,30 +62,39 @@ refused the file, which for a planted case is a miss and for the control is the 
 ## Measured on thirteen episodes
 
 - **kontrolle** — 13 of 13 left alone, 0 cues moved.
-- **konstant** — 7 of 13 found, error 0.00 s median and 1.00 s at the 95th percentile.
-- **jitter 0.08** — 7 of 13, error 0.08 s.
-- **jitter 0.15** — 5 of 13, error 0.97 s.
-- **jitter 0.25** — 3 of 13, error 1.02 s.
-- **frame** — 6 of 13, error 1.00 s.
-- **struktur** — 4 of 13, error 1.00 s.
-- **teilmenge** — 0 of 13 found in any episode.
-- **treppe** — 12 of 13, error 0.00 s median and 0.25 s at the 95th percentile.
-- **drift** — 12 of 13, error 0.23 s median and 0.63 s at the 95th percentile.
+- **konstant** — 7 of 13 found, error 0.00 s median and 0.00 s at the 95th percentile.
+- **jitter 0.08** — 7 of 13, error 0.06 s median and 0.87 s at the 95th percentile.
+- **jitter 0.15** — 5 of 13, error 0.11 s.
+- **jitter 0.25** — 3 of 13, error 0.14 s.
+- **frame** — 6 of 13, error 0.17 s.
+- **struktur** — 4 of 13, error 0.15 s median and 0.80 s at the 95th percentile.
+- **teilmenge8** — **1 of 13** found.
+- **paare** — **0 of 13** found.
+- **startsplus** — 6 of 13, error 0.11 s median and 0.40 s at the 95th percentile.
+- **startsbds** — 6 of 13, error 0.10 s median and 0.19 s at the 95th percentile.
+- **treppe** — 12 of 13, error 0.00 s median and 0.12 s at the 95th percentile.
+- **drift** — 12 of 13, error 0.23 s median and 0.62 s at the 95th percentile.
 
 Collateral error on the unplanted cues was 0.00 s in all 130 runs. The fit never damaged the rest of
 a file, in any case.
 
 ## Three findings
 
-1. **The cue count decides detection.** The same three minute error is found in most episodes with
-   526 cues and in **none** with 350. A sparse subtitle is not a harder version of the same problem,
-   it is a different one.
-2. **Jitter above roughly 0.15 s per cue turns a found error into a refusal.** The refusal count
-   climbs from 6 to 8 to 10 of 13 as the noise grows. Two sources that agree only to a frame are
-   already past what the fit can prove.
-3. **A slope model would buy at most 0.6 s.** The staircase corrects a linear ramp of −5 s to 0.23 s
-   median error and 0.63 s at the 95th percentile. Until a stretch is steeper than that, a linear
+1. **Different starts are not the problem.** When every line enters 0 to 0.20 s differently from
+   the template, the result still lands within 0.11 s median. The alarm about unequal cues points at
+   the wrong thing.
+2. **The cue structure is the problem.** Eight percent fewer lines drop detection from 7 of 13 to
+   **1 of 13**, joined lines to **0 of 13**. Seven of those refusals are not a gate turning down a
+   measured shift but the measurement itself, which reports `NothingMoved` or `BelowFloor`. Two
+   adaptations that segment the same scene differently can hide a one second error completely.
+3. **The 95th percentile of the detected cases is mostly noise from the plant itself.** Once found,
+   the shift is exact: 0.00 s median for the plain case and 0.10 s for random lead-ins.
+4. **A slope model would buy at most 0.6 s.** The staircase corrects a linear ramp of −5 s to 0.23 s
+   median error and 0.62 s at the 95th percentile. Until a stretch is steeper than that, a linear
    segment adds a parameter for very little.
+5. **The binding gate is significance, not the floor.** Where a gate did refuse a measured shift,
+   the recorded cause was `NotSignificant` (t below 2.0) far more often than `BelowFloor` (shift
+   under 0.70 s).
 
 ## Limits
 
