@@ -128,13 +128,18 @@ public sealed class Subf2mEngine : ISourceEngine
 
         // F-M719: der Schalter "Packs" gilt für beide Richtungen — steht er aus, wird auch beim Holen
         // kein Staffelarchiv verlangt; die Vorliebe ist zusätzlich ihr eigener Schalter.
-        PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks)
+        // F-M933 (i): der Rückfall ist die VORGABE der Datei (an), nicht der übergebene `seasonPacks`.
+        // Der bezeichnet den Upload-Slot (F-M654) und steht bei dieser Quelle immer aus — als Rückfall
+        // gelesen hätte er das Holen von Behältern dauerhaft abgeschaltet, obwohl der Schalter „an" zeigt.
+        PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks)
             && Settings.Switch(FieldPreferSeasonZip);
         OnlyGood = Settings.Switch(FieldGoodOnly);
 
         Capabilities = Seat with
         {
-            CanOfferSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
+            // F-M933 (i): hier antwortet der Schalter „Packs" dieser Quelle; ohne Eintrag gilt die
+            // Vorgabe der Quelle (an). Der Upload-Slot bleibt unberührt — CanSeasonPacks bleibt aus (F-M654).
+            CanOfferSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks,
             Diagnostics = new Subf2mDiagnostics(_client),
         };
     }

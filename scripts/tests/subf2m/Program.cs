@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
+using Microsoft.Extensions.Logging.Abstractions;
 
 // T564 / F-M933: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
 // an abgelegten Seiten und an HTML, das die Form der Seite nachbildet. Kein Netz, keine Zugangsdaten.
@@ -182,6 +185,19 @@ Check(Subf2mEngine.Declared.Single(x => x.Key == "goodTagOnly").Default == "fals
 Check(Subf2mEngine.Declared.Single(x => x.Key == "preferSeasonZip").Help
       == "Takes the season pack instead of single episodes.",
     "der Hilfetext ist derselbe wie auf der SubDL- und tvst-Karte");
+
+// F-M933 (i): der Rückfall der Behälter-Schalter ist die VORGABE der Quelle, nicht der Upload-Slot.
+// Gemessen auf prod an 12.4.2.44: die Karte zeigte `packsEnabled` an, die Capabilities sagten aber
+// `CanOfferSeasonPacks: false`, weil `seasonPacks` (Upload-Slot, bei dieser Quelle immer aus) als
+// Rückfall stand — jeder Behälter fiel damit aus dem Angebot. Hier steht die Quelle ohne Schalterdatei.
+var ctx = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
+var ohneSlot = new Subf2mEngine(null, ctx, seasonPacks: false);
+Check(ohneSlot.Capabilities.CanOfferSeasonPacks,
+    "F-M933 (i): der Rückfall folgt der Vorgabe (an), nicht dem Upload-Slot",
+    "CanOfferSeasonPacks=" + ohneSlot.Capabilities.CanOfferSeasonPacks);
+Check(ohneSlot.PreferSeasonZip,
+    "F-M933 (i): die Vorliebe für das Staffelarchiv steht mit Vorgabe ebenfalls an",
+    "PreferSeasonZip=" + ohneSlot.PreferSeasonZip);
 
 Console.WriteLine();
 if (fehler == 0)

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.44"
+version: "12.4.2.45"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.45: season packs from subf2m.co were never offered although the card showed "Packs" on - the
+       fallback for that switch read the upload slot, which is off for this source by design. The
+       fallback now follows the source's own default (F-M933 i).
   v12.4.2.44: subf2m.co joins as the sixth source, sitting directly above tvsubtitles.net. It needs no key
        and no account: the page is read as HTML, its IMDb identifier resolves exactly, and its 59 language
        keys are carried with the site's own spellings. Four switches decide what it takes - download,
