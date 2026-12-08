@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.42",
-        "changelog": "v12.4.2.42: the local residual pass keeps one value per cue when two confirmed windows differ by a step,\n       and a pooled t no longer overrules what the windows proved. Measured on a planted 1.2 s defect\n       (windows t = 2.62 and 2.44, pooled t = 1.96): it was refused before, it is corrected now (F-M930).",
+        "version": "12.4.2.43",
+        "changelog": "v12.4.2.43: subtitles that are not saved as UTF-8 are read with their own character set, so Cyrillic,\n       Greek, Arabic, Hebrew and the Asian scripts keep their text. Their alignment finds its anchors\n       again instead of treating every line as a sound effect (F-M931, F-M932).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.42-dev/Jellyfin.Plugin.SubdlSync_12.4.2.42.zip",
-        "checksum": "961cf9b47772c1aa733f871d70e0f424",
-        "timestamp": "2026-12-07T22:04:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.43-dev/Jellyfin.Plugin.SubdlSync_12.4.2.43.zip",
+        "checksum": "a3c1b4b7c5f26659289334181eb87e06",
+        "timestamp": "2026-12-08T15:42:32Z"
       }
     ]
   }
