@@ -1946,7 +1946,7 @@
     },
     "T562": {
       "suite": "fit",
-      "checks": 6,
+      "checks": 8,
       "requirement": "F-M931",
       "title": "Altkodierungen werden gelesen, nicht zu Ersatzzeichen."
     },

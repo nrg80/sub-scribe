@@ -118,7 +118,10 @@ public static class SubtitleTextDecoding
             "he" or "heb" or "hebrew" or "iw" => 1255,
             "ja" or "jpn" or "japanese" => 932,
             "ko" or "kor" or "korean" => 949,
-            "zh" or "chi" or "zho" or "chinese" => 936,
+            "zh" or "chi" or "zho" or "chinese" or "zh-cn" or "chs" => 936,
+            "zh-tw" or "cht" or "big5" => 950,
+            "th" or "tha" or "thai" => 874,
+            "vi" or "vie" or "vietnamese" => 1258,
             _ => 1252,
         };
     }

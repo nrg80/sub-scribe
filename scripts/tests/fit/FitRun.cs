@@ -663,9 +663,9 @@ internal static class FitRun
         Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(utf16) == Gruss,
             "UTF-16LE mit BOM wird gelesen");
 
-        // 5. Die Zuordnung Sprache -> Codepage.
-        int[] erwartet = [1251, 1250, 1253, 1256, 1252];
-        string[] sprachen = ["ru", "pl", "el", "ar", "de"];
+        // 5. Die Zuordnung Sprache -> Codepage, samt Mehrbyte-Kodierungen.
+        int[] erwartet = [1251, 1250, 1253, 1256, 1252, 932, 949, 936, 950, 874];
+        string[] sprachen = ["ru", "pl", "el", "ar", "de", "ja", "ko", "zh", "zh-tw", "th"];
         bool zuordnung = true;
         for (int i = 0; i < sprachen.Length; i++)
         {
@@ -675,7 +675,39 @@ internal static class FitRun
             }
         }
 
-        Check(zuordnung, "Sprache -> Codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252");
+        Check(zuordnung, "Sprache -> Codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252, ja 932, ko 949, zh 936, zh-tw 950, th 874");
+
+        // 5a. Mehrbyte-Kodierungen: Japanisch, Koreanisch, Chinesisch, Thai.
+        (string Sprache, int Seite, string Wort)[] fernost =
+        [
+            ("ja", 932, "\u3053\u3093\u306b\u3061\u306f"),
+            ("ko", 949, "\uc548\ub155\ud558\uc138\uc694"),
+            ("zh", 936, "\u4f60\u597d\u4e16\u754c"),
+            ("th", 874, "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35"),
+        ];
+        bool fernostOk = true;
+        foreach ((string sprache, int seite, string wort) in fernost)
+        {
+            byte[] roh = System.Text.Encoding.GetEncoding(seite).GetBytes(wort);
+            string zurueck = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(roh, sprache);
+            if (zurueck != wort)
+            {
+                fernostOk = false;
+                Console.WriteLine($"      {sprache} (cp{seite}): erwartet \"{wort}\", bekommen \"{zurueck}\"");
+            }
+        }
+
+        Check(fernostOk, "japanisch, koreanisch, chinesisch und thai kommen aus ihrer Kodierung zurueck");
+
+        // 5b. Eine Datei ohne Kleinbuchstaben liefert Anker — der Fall, der die Testbank auffiel.
+        string cjk = string.Empty;
+        for (int i = 0; i < 30; i++)
+        {
+            cjk += $"{i + 1}\n{Fmt(10 + (i * 4))} --> {Fmt(12 + (i * 4))}\n\u4f60\u597d\u4e16\u754c\n\n";
+        }
+
+        Check(Jellyfin.Plugin.SubScribe.Qa.EmbeddedSubtitleReference.BuildAnchors(cjk).Length == 30,
+            "30 chinesische Zeilen ergeben 30 Anker");
 
         // 6. Ohne Sprachangabe entscheidet der Dateiname.
         string pfad = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".ru.srt");

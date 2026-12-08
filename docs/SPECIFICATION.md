@@ -1152,7 +1152,8 @@ Gemessen an BCS S05E10 (675 Zeilen, echte Tonspur): 28 Zeilen ab 42:19 um −1,0
 
 **F-M931 [A]:** **Untertiteldateien werden mit Zeichensatz-Ersatzweg gelesen: BOM, dann striktes UTF-8, dann die Codepage der Sprache.** Anlass ist ein Befund aus der Testbank: Seitenwagen aus der Bibliothek liegen häufig in cp1251 oder cp1250. `File.ReadAllTextAsync` liest UTF-8 und ersetzt jede ungültige Folge durch `U+FFFD`. Die Geräuschregel prüft auf Buchstaben und verwirft dann jede Zeile.
 
-**(a)** Die Reihenfolge ist BOM (UTF-8, UTF-16LE, UTF-16BE), dann striktes UTF-8, dann die Codepage der Sprache, zuletzt eine Heuristik über cp1251, cp1250 und cp1252. **(b)** Die Sprache kommt aus dem Dateinamen (`.ru.srt`) oder vom Aufrufer. **(c)** Die Zuordnung lautet ru, uk, bg zu 1251 — pl, cs, sk, hu, ro, hr, sl zu 1250 — el zu 1253 — ar, fa, ur zu 1256 — he zu 1255 — ja zu 932 — ko zu 949 — zh zu 936 — sonst 1252. **(d)** Reines ASCII und gültiges UTF-8 laufen unverändert durch; der Ersatzweg greift nur bei ungültigen Folgen.
+**(a)** Die Reihenfolge ist BOM (UTF-8, UTF-16LE, UTF-16BE), dann striktes UTF-8, dann die Codepage der Sprache, zuletzt eine Heuristik über cp1251, cp1250 und cp1252. **(b)** Die Sprache kommt aus dem Dateinamen (`.ru.srt`) oder vom Aufrufer. **(c)** Die Zuordnung lautet ru, uk, bg zu 1251. Dazu pl, cs, sk, hu, ro, hr, sl zu 1250, el zu 1253, ar, fa, ur zu 1256, he zu 1255.
+**(c1)** Für Mehrbyte-Sprachen gilt ja zu 932, ko zu 949, zh zu 936, zh-TW zu 950, th zu 874 und vi zu 1258; alle übrigen Fälle nehmen 1252. **(d)** Reines ASCII und gültiges UTF-8 laufen unverändert durch; der Ersatzweg greift nur bei ungültigen Folgen.
 
 Gemessen an einer russischen Datei mit 1.547 Zeilen in cp1251: als UTF-8 gelesen bleiben 31 Sprechzeilen, und der Textweg braucht 40. Gemessen in T562.
 
