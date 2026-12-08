@@ -9,8 +9,10 @@ are those of `TERMS.md`, and §4.3 of `SPECIFICATION.md` states the rules normat
 ## 1. The reference order
 
 The reference is the first embedded subtitle track (`0:s:0`), read as text. Its music and sound
-lines carry weight 0 and do not vote on where an offset goes. A candidate is measured against that
-text, line start against line start.
+lines carry weight 0 and do not vote on where an offset goes. Which line counts as a sound line
+depends on the file's writing system (F-M932): `♪`/`♫` and pure bracket groups always do, while
+"only capitals is a sound word" applies only in files that use lowercase at all. A candidate is
+measured against that text, line start against line start.
 
 When the file has no usable text track, the envelope of the first **spoken** audio track is
 measured instead. A track named as an audio description, a hearing-film version, a commentary or a
@@ -21,6 +23,12 @@ A text reference that proves nothing is a refusal, not a reason to fall back to 
 message says so in one sentence: `no audio fit while a text reference exists`.
 
 ## 2. The text fit
+
+Both sides are read with the file's own character set — byte order mark first, then strict UTF-8,
+then the code page of the language (F-M931). A cp1251 or cp932 file therefore keeps its dialogue:
+read as UTF-8, every line would be a replacement character and the sound rule would throw all of it
+away. On a Russian file of 1,547 lines the count of usable speech lines fell from 1,539 to 31 that
+way.
 
 For every candidate cue the fit asks which reference line start lies **before** it. That is the
 anchor. An anchor that sits clearly behind the cue (`AheadToleranceSec = 0.45` s) is no hit at all;
@@ -124,15 +132,17 @@ the shift is applied and the cue clamped (F-M296).
 ## 8. Where the rules live
 
 §4.3 of `SPECIFICATION.md` carries the normative text. 4.3.1 is the text fit (F-M913), 4.3.2 the
-audio fit and its cache (F-M912, F-M915). Older rules stay in force: F-M185, F-M251, F-M296, F-M297,
-F-M300, F-M303, F-M304, F-M307, F-M315, F-M316, F-M317, F-M321, F-M322, F-M323, F-M328, F-M329,
-F-M339, F-M360, F-M361, F-M452, and the per-run vocabulary of F-M268.
+audio fit and its cache (F-M912, F-M915), and 4.3.5 how the text is read and which lines count as
+sound (F-M931, F-M932). Older rules stay in force: F-M185, F-M251, F-M296, F-M297, F-M300, F-M303,
+F-M304, F-M307, F-M315, F-M316, F-M317, F-M321, F-M322, F-M323, F-M328, F-M329, F-M339, F-M360,
+F-M361, F-M452, and the per-run vocabulary of F-M268.
 
 Guarded by `fit`, `speechfit`, `aifilter`, `staircase`, `framerate`, `autosync` and `culture`. Tests
 of the older rules: T111 the sign, T114 the staircase, T131 the QA retry limit, T148 the Auto-Sync
 row, T149 the numbers with a point, T199 the dry run against the queue. Tests of the order: T546 the
 audio track and its database, T547 the reference order and the text fit, T548 the packed cache and
-the refresh that prunes every cache.
+the refresh that prunes every cache. Tests of the reading: T562 the character set fallback and its
+code pages per language, T563 the writing profile of the sound rule.
 
 ## The local residual pass (F-M930)
 

@@ -929,7 +929,7 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T396:** The language inquiry of the source (F-M735), in `sources`. **5 checks**: each of the three sources yields an inquiry and names its code for `DEU`. The two sites carry a supported-languages statement, the third carries **none** (`null`, not empty). A language that a site does not carry is denied, while the open source and an unknown key never deny. The return path delivers the plugin database's ISO identifier (`gr` → `GRE`, `cz` → `CZE`, `jp` → `JPN`). The unknown yields `null`. And in `Pipeline/` as well as `ScheduledTasks/` no file asks a client for its language chart any more.
 
-## 16. Tests without a named requirement
+## 16. Tests of the rules from the test bench (F-M927–F-M932)
 
 **T1:** Episode with mixed-language text subs and one wrong stream tag
 
