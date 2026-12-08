@@ -1369,17 +1369,17 @@
                                '.crdownload', '.opdownload',
                                '.ob!', '.fb!', '.jc!', '.td', '.dtapart', '.tmp'].join('\n');
                         // F-M698: die Reihenfolge steht jetzt als Liste auf dem General-Reiter. Gespeichert
-                        // ist sie in SourceOrderList; leer heisst "noch nie gesetzt" — dann wird sie aus der
-                        // alten Zwei-Werte-Einstellung vorbelegt, damit der Bestand unveraendert weiterlaeuft.
+                        // ist sie in SourceOrderList; leer heisst "noch nie gesetzt".
+                        // F-M933 (j), F-M867: hier stand bis 12.4.2.45 eine Vorbelegung aus der alten
+                        // Zwei-Werte-Einstellung mit DREI Namen. Sie landete im versteckten Feld, und weil
+                        // subdlOrderSeed das Feld zuerst liest, galt sie statt der Sitzreihenfolge:
+                        // subsource.net und subf2m.co fehlten darin und wurden angehaengt — subf2m.co stand
+                        // damit auf Platz 6, obwohl Karten, Ampelblock und Lauf es auf Platz 3 fuehren
+                        // (Betreiberbefund 08.12.2026: "Weil wurde hier auf 6 einsortiert"). Ist keine Liste
+                        // gespeichert, bleibt das Feld leer und die Sitzreihenfolge gilt — wie beim Server.
                         var ordnung = document.getElementById('SourceOrderValue');
                         if (ordnung) {
-                            var liste = config.SourceOrderList || '';
-                            if (!liste) {
-                                liste = config.DownloadOrder === 'SubdlFirst'
-                                    ? 'subdl,tvsubtitles,moviesubtitles'
-                                    : 'tvsubtitles,moviesubtitles,subdl';
-                            }
-                            ordnung.value = liste;
+                            ordnung.value = config.SourceOrderList || '';
                         }
                         subdlPopulateLangList(config);
                         document.querySelector('#DownloadLanguagesDisplay').value = (config.DownloadLanguages || '');
@@ -2280,10 +2280,14 @@ workers.forEach(function (w) {
                         // abgeleitet, damit jeder Leser, den es noch gibt, dieselbe Reihenfolge sieht.
                         var ordnungFeld = document.getElementById('SourceOrderValue');
                         config.SourceOrderList = ordnungFeld ? ordnungFeld.value : (config.SourceOrderList || '');
+                        // F-M933 (j): eine LEERE Liste sagt nichts ueber den Vorlauf des Laufs — dann bleibt
+                        // der alte Wert stehen, statt ihn beim blossen Speichern der Seite umzuwerfen.
                         var erste = (config.SourceOrderList || '').split(',')[0].trim();
-                        config.DownloadOrder = (erste === 'subdl')
-                            ? 'SubdlFirst'
-                            : 'TvSubtitlesFirst';
+                        if (erste) {
+                            config.DownloadOrder = (erste === 'subdl')
+                                ? 'SubdlFirst'
+                                : 'TvSubtitlesFirst';
+                        }
                         config.DownloadLanguages = document.querySelector('#DownloadLanguagesDisplay').value;
                         config.DownloadOnlyMissing = document.querySelector('#DownloadOnlyMissing').checked;
                         config.DownloadHearingImpaired = document.querySelector('#DownloadHearingImpaired').checked;
@@ -3197,15 +3201,13 @@ workers.forEach(function (w) {
                 var liste = (feld && feld.value) || '';
                 if (!liste) { liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.SourceOrderList) || ''; }
 
-                // F-M701: ist noch keine Liste gespeichert, gilt die ALTE Zwei-Werte-Einstellung — und genau
-                // die muss auch angezeigt werden. Ohne diesen Rückfall zeigte die Liste die Reihenfolge der
-                // Engines (subdl zuerst), während der Lauf mit "tvst first" arbeitet: die Oberfläche log,
-                // bis der Betreiber einmal speicherte.
-                if (!liste) {
-                    liste = (SubdlSyncConfig.config && SubdlSyncConfig.config.DownloadOrder === 'SubdlFirst')
-                        ? 'subdl,tvsubtitles,moviesubtitles'
-                        : 'tvsubtitles,moviesubtitles,subdl';
-                }
+                // F-M933 (j), F-M867: ist keine Liste gespeichert, zeigt die Ordnung die SITZREIHENFOLGE —
+                // genau die, die der Server über DisplayKeys liefert. Hier stand bis 12.4.2.45 die alte
+                // Zwei-Werte-Vorbelegung mit drei Namen (subdl/tvst/mst): subsource.net und subf2m.co
+                // fehlten darin und wurden angehängt, also stand subf2m.co auf Platz 6, während Karten,
+                // Ampellblock und Lauf es auf Platz 3 führen (Betreiberbefund 08.12.2026: "Weil wurde hier
+                // auf 6 einsortiert"). Der Vorlauf der alten Einstellung gilt für den LAUF, nicht für die
+                // Anzeige. Liste leer heisst jetzt: `vorhanden` (Sitzreihenfolge) gilt unverändert.
 
                 var gespeichert = liste
                     .split(',')

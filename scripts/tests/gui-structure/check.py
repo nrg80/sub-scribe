@@ -2680,11 +2680,14 @@ def main():
     # F-M701: ohne gespeicherte Liste zeigt die Ordnung die ALTE Einstellung — sonst zeigt die Oberfläche
     # die Reihenfolge der Engines (subdl zuerst), während der Lauf "tvst first" fährt. Im Browser gemessen:
     # vor der Korrektur stand "1. SubDL" bei DownloadOrder=TvSubtitlesFirst.
-    check("F-M701: with no saved list the order shows the old two-value setting",
-          "'subdl,tvsubtitles,moviesubtitles'" in page_src
-          and "'tvsubtitles,moviesubtitles,subdl'" in page_src
-          and "if (!liste) {" in page_src,
-          "Vorbelegung aus DownloadOrder")
+    # F-M933 (j), F-M867: ohne gespeicherte Liste zeigt die Ordnung die SITZREIHENFOLGE (was der Server
+    # ueber DisplayKeys liefert) — nicht mehr die alte Drei-Namen-Vorbelegung, die subsource und subf2m
+    # ans Ende haengte (subf2m auf Platz 6, Betreiberbefund 08.12.2026).
+    check("F-M933 (j): with no saved list the order follows the seats, not a three-name default",
+          "'subdl,tvsubtitles,moviesubtitles'" not in page_src
+          and "'tvsubtitles,moviesubtitles,subdl'" not in page_src
+          and "F-M933 (j)" in page_src,
+          "alte Drei-Namen-Vorbelegung noch vorhanden")
 
     check("F-M698: the page saves the list and derives the old two-value field from it",
           "config.SourceOrderList = ordnungFeld" in page_src
