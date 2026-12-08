@@ -1943,6 +1943,18 @@
       "checks": 9,
       "requirement": "F-M930",
       "title": "Der stehengebliebene Rest wird lokal gefunden, ohne falsche Fenster."
+    },
+    "T562": {
+      "suite": "fit",
+      "checks": 8,
+      "requirement": "F-M931",
+      "title": "Altkodierungen werden gelesen, nicht zu Ersatzzeichen."
+    },
+    "T563": {
+      "suite": "fit",
+      "checks": 6,
+      "requirement": "F-M932",
+      "title": "Die Großbuchstaben-Regel gilt nur in Dateien mit Kleinbuchstaben."
     }
   }
 }

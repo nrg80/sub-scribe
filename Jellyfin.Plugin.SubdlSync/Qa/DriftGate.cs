@@ -72,6 +72,14 @@ public static class DriftGate
     /// <summary>Minimum gap in seconds between two islands.</summary>
     public const double MinGapSec = 0.25;
 
+    /// <summary>
+    /// F-M932: Anteil der Zeilen mit Kleinbuchstaben, ab dem eine Datei als gemischt geschrieben
+    /// gilt. Darunter entfaellt die Grossbuchstaben-Regel, weil sie in dieser Datei nichts
+    /// unterscheidet. Gemessen ueber die Testbank: Franzoesisch, Englisch, Polnisch, Spanisch,
+    /// Ungarisch, Tuerkisch, Italienisch und Deutsch 96 bis 100 Prozent, Russisch 100, Arabisch 0.
+    /// </summary>
+    public const double CapsRuleMinLowercaseShare = 0.25;
+
     private static readonly Regex CueRegex = new(
         @"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})",
         RegexOptions.Compiled);
@@ -173,7 +181,7 @@ public static class DriftGate
     {
         var starts = new List<double>();
         var ends = new List<double>();
-        var weights = new List<double>();
+        var texte = new List<string>();
         string normalised = srtText.Replace("\r\n", "\n", StringComparison.Ordinal);
         foreach (string block in Regex.Split(normalised, @"\n[ \t]*\n"))
         {
@@ -199,7 +207,7 @@ public static class DriftGate
                 : string.Empty;
             starts.Add(ToSeconds(m, 1));
             ends.Add(ToSeconds(m, 5));
-            weights.Add(IsSpeechCue(text) ? 1.0 : 0.0);
+            texte.Add(text);
         }
 
         if (starts.Count == 0)
@@ -207,11 +215,52 @@ public static class DriftGate
             return ([], [], []);
         }
 
+        // F-M932: die Grossbuchstaben-Regel gilt nur, wenn die DATEI ueberhaupt Kleinbuchstaben
+        // benutzt. Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
+        // Kleinschreibung; dort wuerde die Regel jede Dialogzeile als Geraeusch verwerfen.
+        bool grossRegel = BenutztKleinbuchstaben(texte);
+        var weights = new List<double>(texte.Count);
+        foreach (string text in texte)
+        {
+            weights.Add(IsSpeechCue(text, grossRegel) ? 1.0 : 0.0);
+        }
+
         var order = Enumerable.Range(0, starts.Count).OrderBy(i => starts[i]).ToArray();
         return (
             order.Select(i => starts[i]).ToArray(),
             order.Select(i => ends[i]).ToArray(),
             order.Select(i => weights[i]).ToArray());
+    }
+
+    /// <summary>
+    /// F-M932: benutzt die Datei ueberhaupt Kleinbuchstaben? Entscheidet, ob die
+    /// Grossbuchstaben-Regel fuer diese Datei etwas unterscheiden kann.
+    /// </summary>
+    /// <param name="texte">Cue-Texte der Datei.</param>
+    /// <returns>True, wenn mindestens <see cref="CapsRuleMinLowercaseShare"/> der Zeilen einen
+    /// Kleinbuchstaben tragen.</returns>
+    public static bool BenutztKleinbuchstaben(IReadOnlyList<string> texte)
+    {
+        if (texte.Count == 0)
+        {
+            return true;
+        }
+
+        int mitKlein = 0;
+        foreach (string text in texte)
+        {
+            // F-M932: Auszeichnung und Dankzeilen zaehlen nicht. Gemessen an einer arabischen Datei
+            // mit <font>-Attributen und lateinischen Uebersetzer-Namen: roh 27 Prozent der Zeilen
+            // mit Kleinbuchstaben, nach Abzug der Auszeichnung 0 Prozent. Ohne den Abzug kippte das
+            // Profil auf "gemischt geschrieben" und die Regel verwarf jede arabische Dialogzeile.
+            string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
+            if (ohneTags.Any(char.IsLower))
+            {
+                mitKlein++;
+            }
+        }
+
+        return (double)mitKlein / texte.Count >= CapsRuleMinLowercaseShare;
     }
 
     /// <summary>
@@ -225,7 +274,18 @@ public static class DriftGate
     /// </summary>
     /// <param name="text">Cue text, markup allowed.</param>
     /// <returns><c>true</c> when the line is dialogue.</returns>
-    public static bool IsSpeechCue(string text)
+    public static bool IsSpeechCue(string text) => IsSpeechCue(text, true);
+
+    /// <summary>
+    /// Wie <see cref="IsSpeechCue(string)"/>, aber mit abschaltbarer Grossbuchstaben-Regel.
+    /// </summary>
+    /// <param name="text">Cue text.</param>
+    /// <param name="grossRegel">
+    /// False, wenn die Datei keine Kleinbuchstaben benutzt; dann ist „nur Grossbuchstaben" kein
+    /// Merkmal fuer ein Lautwort, sondern die Schreibweise der ganzen Datei (F-M932).
+    /// </param>
+    /// <returns><c>true</c> when the line is dialogue.</returns>
+    public static bool IsSpeechCue(string text, bool grossRegel)
     {
         string t = Regex.Replace(text, "<[^>]*>", " ").Trim();
         if (t.Length == 0)
@@ -256,8 +316,9 @@ public static class DriftGate
             return false;
         }
 
-        // A bare sound word: all capitals, no lower case letter at all.
-        if (bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
+        // A bare sound word: all capitals, no lower case letter at all. F-M932: nur wenn die Datei
+        // ueberhaupt Kleinbuchstaben benutzt — sonst ist das die Schreibweise, kein Lautwort.
+        if (grossRegel && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
         {
             return false;
         }

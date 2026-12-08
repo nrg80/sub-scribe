@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.42"
+version: "12.4.2.43"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,9 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
-  v12.4.2.42: the local residual pass keeps one value per cue when two confirmed windows differ by a step,
-       and a pooled t no longer overrules what the windows proved. Measured on a planted 1.2 s defect
-       (windows t = 2.62 and 2.44, pooled t = 1.96): it was refused before, it is corrected now (F-M930).
+  v12.4.2.43: subtitles that are not saved as UTF-8 are read with their own character set, so Cyrillic,
+       Greek, Arabic, Hebrew and the Asian scripts keep their text. Their alignment finds its anchors
+       again instead of treating every line as a sound effect (F-M931, F-M932).
   v12.4.2.41: a shift that stayed behind over a couple of minutes is found by a second, bounded pass:
        windows of 120 s, shifts up to 2 s, a paired t of 2 per window, and only where two overlapping
        windows agree. It runs only when the whole-file fit refuses the file, so the reference behaviour

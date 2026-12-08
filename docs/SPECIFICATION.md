@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.42.
+**Status:** Implementation — v12.4.2.43.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -31,7 +31,7 @@ states the rule, its constants, its ground and its test.**
 
  - [4.4 Season Packs — Download](#44-season-packs-download) — Querschnitt, zitiert F-M334, F-M384, F-M397, F-M454
  - [4.5 Download completion criteria](#45-download-completion-criteria) — 6 requirements (F-M565–F-M570)
-- [5. Upload Postprocessing](#5-upload-postprocessing) — 17 requirements
+- [5. Upload Postprocessing](#5-upload-postprocessing) — 19 requirements
 - [6. Database Refresh](#6-database-refresh) — 10 requirements
 - [7. OSHash Refresh](#7-oshash-refresh) — 3 requirements
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
@@ -1149,7 +1149,20 @@ The stored VALUE stayed `Never` until, when the operator resolved the two spelli
 Gemessen an BCS S05E10 (675 Zeilen, echte Tonspur): 28 Zeilen ab 42:19 um −1,00 s, t = +2,84, Passung 0,5286 → 0,5303. Die Fenster bei 43,5–46,5 und 45,0–48,0 min sagen beide −1,00 s (t 3,18 und 2,50); ein einzelnes bei 28,5 min behauptete +1,75 s und wurde von der Stetigkeitsregel verworfen.
 
 **(g)** ist an einer gepflanzten Störung belegt: BCS S01E04 mit −1,2 s über drei Minuten ab Minute 10 — die Fenster tragen t = 2,62 und 2,44, das gepoolte t steht bei 1,96, und die erste Fassung verwarf den richtigen Befund deswegen. Der Textweg (F-M913) ist nicht betroffen. Gemessen in T561.
-"Gemessen in T561.
+
+**F-M931 [A]:** **Untertiteldateien werden mit Zeichensatz-Ersatzweg gelesen: BOM, dann striktes UTF-8, dann die Codepage der Sprache.** Anlass ist ein Befund aus der Testbank: Seitenwagen aus der Bibliothek liegen häufig in cp1251 oder cp1250. `File.ReadAllTextAsync` liest UTF-8 und ersetzt jede ungültige Folge durch `U+FFFD`. Die Geräuschregel prüft auf Buchstaben und verwirft dann jede Zeile.
+
+**(a)** Die Reihenfolge ist BOM (UTF-8, UTF-16LE, UTF-16BE), dann striktes UTF-8, dann die Codepage der Sprache, zuletzt eine Heuristik über cp1251, cp1250 und cp1252. **(b)** Die Sprache kommt aus dem Dateinamen (`.ru.srt`) oder vom Aufrufer. **(c)** Die Zuordnung lautet ru, uk, bg zu 1251. Dazu pl, cs, sk, hu, ro, hr, sl zu 1250, el zu 1253, ar, fa, ur zu 1256, he zu 1255.
+**(c1)** Für Mehrbyte-Sprachen gilt ja zu 932, ko zu 949, zh zu 936, zh-TW zu 950, th zu 874 und vi zu 1258; alle übrigen Fälle nehmen 1252. **(d)** Reines ASCII und gültiges UTF-8 laufen unverändert durch; der Ersatzweg greift nur bei ungültigen Folgen.
+
+Gemessen an einer russischen Datei mit 1.547 Zeilen in cp1251: als UTF-8 gelesen bleiben 31 Sprechzeilen, und der Textweg braucht 40. Gemessen in T562.
+
+**F-M932 [A]:** **Die Geräuschregel „nur Großbuchstaben heißt Lautwort" gilt nur, wenn die Datei überhaupt Kleinbuchstaben benutzt.** Arabisch, Hebräisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine Kleinschreibung; dort verwarf die Regel jede Dialogzeile als Geräusch. Gemessen an einer arabischen Datei mit 1.407 Zeilen: 1 Anker.
+
+**(a)** Beim Einlesen wird der Anteil der Zeilen mit Kleinbuchstaben gezählt. Liegt er unter 0,25, entfällt die Großbuchstaben-Regel für diese Datei. **(b)** Die Regeln für `♪`/`♫` und reine Klammergruppen bleiben, sie brauchen keine Schreibung. **(b1)** Auszeichnung zählt nicht mit: vor der Messung werden `<…>`-Gruppen entfernt, sonst kippen lateinische Schriftattribute das Profil. Gemessen an einer arabischen Datei: roh 27 Prozent der Zeilen mit Kleinbuchstaben, nach Abzug der Auszeichnung 0 Prozent. **(c)** Die Schwelle liegt in der Lücke zwischen den Lagern: gemischt geschriebene Sprachen liegen bei 96 bis 100 Prozent, Sprachen ohne Kleinschreibung bei 0.
+
+Gemessen an der arabischen Fassung von Rocky Balboa (1.407 Zeilen): vorher 1 Anker, nachher 1.407, und eine gepflanzte Treppe wird exakt zurückgenommen. Gemessen in T563.
+
 
 **F-M94h:** **ONE global run lock for all six state-mutating components** (seeder, downloader, uploader, postprocessing, database refresh, OSHash refresh) — they all touch the same state, so one mutual exclusion is what the design needs. **Overlap is never waited out:** a caller that cannot acquire is refused immediately (a 20-s in-process hand-off grace) and reschedules itself by the job spacing.
 

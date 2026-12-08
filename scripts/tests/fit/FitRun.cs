@@ -57,6 +57,14 @@ internal static class FitRun
         Console.WriteLine("=== T561: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (F-M930) ===");
         LocalResidualChecks();
 
+        Console.WriteLine();
+        Console.WriteLine("=== T562: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (F-M931) ===");
+        EncodingFallbackChecks();
+
+        Console.WriteLine();
+        Console.WriteLine("=== T563: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (F-M932) ===");
+        CasingRuleChecks();
+
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
         // The library copies were removed in the 19.10. subtitle cleanup; the untouched
         // original lives in drift-lab and is the better fixture anyway.
@@ -619,6 +627,166 @@ internal static class FitRun
 
         var fitEinzeln = OffsetFit.Fit(einzeln.ToArray(), einzelnEnde.ToArray(), level, null, null);
         Check(!fitEinzeln.Residual, "ein einzelnes Fenster ohne Nachbarn reicht nicht");
+    }
+
+    /// <summary>
+    /// T562 (F-M931): Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
+    /// Leser muss sie zurueckgewinnen, sonst verliert die Geraeuschregel die Buchstaben und der
+    /// Textweg findet keine Anker — gemessen an einer russischen Datei: 1.547 Zeilen, 31 Anker.
+    /// </summary>
+    private static void EncodingFallbackChecks()
+    {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        const string Gruss = "\u041f\u0440\u0438\u0432\u0435\u0442, \u043a\u0430\u043a \u0434\u0435\u043b\u0430?";
+
+        // 1. cp1251 wird als Kyrillisch zurueckgewonnen, nicht als Ersatzzeichen.
+        byte[] cp1251 = System.Text.Encoding.GetEncoding(1251).GetBytes(Gruss);
+        string ausCp1251 = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(cp1251, "ru");
+        Check(ausCp1251 == Gruss && !ausCp1251.Contains('\uFFFD', StringComparison.Ordinal),
+            "cp1251 wird zu echtem Kyrillisch (kein Ersatzzeichen)");
+
+        // 2. UTF-8 geht unveraendert durch.
+        byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(Gruss);
+        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(utf8, "ru") == Gruss,
+            "UTF-8 bleibt unveraendert");
+
+        // 3. UTF-8 mit BOM: das BOM darf nicht im Text landen.
+        byte[] mitBom = new byte[utf8.Length + 3];
+        mitBom[0] = 0xEF; mitBom[1] = 0xBB; mitBom[2] = 0xBF;
+        utf8.CopyTo(mitBom, 3);
+        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(mitBom) == Gruss,
+            "UTF-8 mit BOM wird ohne BOM gelesen");
+
+        // 4. UTF-16LE mit BOM.
+        byte[] utf16 = System.Text.Encoding.Unicode.GetPreamble()
+            .Concat(System.Text.Encoding.Unicode.GetBytes(Gruss)).ToArray();
+        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(utf16) == Gruss,
+            "UTF-16LE mit BOM wird gelesen");
+
+        // 5. Die Zuordnung Sprache -> Codepage, samt Mehrbyte-Kodierungen.
+        int[] erwartet = [1251, 1250, 1253, 1256, 1252, 932, 949, 936, 950, 874];
+        string[] sprachen = ["ru", "pl", "el", "ar", "de", "ja", "ko", "zh", "zh-tw", "th"];
+        bool zuordnung = true;
+        for (int i = 0; i < sprachen.Length; i++)
+        {
+            if (Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor(sprachen[i]) != erwartet[i])
+            {
+                zuordnung = false;
+            }
+        }
+
+        Check(zuordnung, "Sprache -> Codepage: ru 1251, pl 1250, el 1253, ar 1256, de 1252, ja 932, ko 949, zh 936, zh-tw 950, th 874");
+
+        // 5a. Mehrbyte-Kodierungen: Japanisch, Koreanisch, Chinesisch, Thai.
+        (string Sprache, int Seite, string Wort)[] fernost =
+        [
+            ("ja", 932, "\u3053\u3093\u306b\u3061\u306f"),
+            ("ko", 949, "\uc548\ub155\ud558\uc138\uc694"),
+            ("zh", 936, "\u4f60\u597d\u4e16\u754c"),
+            ("th", 874, "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35"),
+        ];
+        bool fernostOk = true;
+        foreach ((string sprache, int seite, string wort) in fernost)
+        {
+            byte[] roh = System.Text.Encoding.GetEncoding(seite).GetBytes(wort);
+            string zurueck = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(roh, sprache);
+            if (zurueck != wort)
+            {
+                fernostOk = false;
+                Console.WriteLine($"      {sprache} (cp{seite}): erwartet \"{wort}\", bekommen \"{zurueck}\"");
+            }
+        }
+
+        Check(fernostOk, "japanisch, koreanisch, chinesisch und thai kommen aus ihrer Kodierung zurueck");
+
+        // 5b. Eine Datei ohne Kleinbuchstaben liefert Anker — der Fall, der die Testbank auffiel.
+        string cjk = string.Empty;
+        for (int i = 0; i < 30; i++)
+        {
+            cjk += $"{i + 1}\n{Fmt(10 + (i * 4))} --> {Fmt(12 + (i * 4))}\n\u4f60\u597d\u4e16\u754c\n\n";
+        }
+
+        Check(Jellyfin.Plugin.SubScribe.Qa.EmbeddedSubtitleReference.BuildAnchors(cjk).Length == 30,
+            "30 chinesische Zeilen ergeben 30 Anker");
+
+        // 6. Ohne Sprachangabe entscheidet der Dateiname.
+        string pfad = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".ru.srt");
+        try
+        {
+            File.WriteAllBytes(pfad, cp1251);
+            string gelesen = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                .ReadAsync(pfad, null, CancellationToken.None).GetAwaiter().GetResult();
+            Check(gelesen == Gruss, "Dateiname nennt die Sprache: .ru.srt wird als cp1251 gelesen");
+        }
+        finally
+        {
+            if (File.Exists(pfad))
+            {
+                File.Delete(pfad);
+            }
+        }
+    }
+
+    /// <summary>
+    /// T563 (F-M932): Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
+    /// Kleinschreibung. Die Regel „kein Kleinbuchstabe = Lautwort" verwirft dort jede Dialogzeile.
+    /// Gemessen an einer arabischen Datei: 1.407 Zeilen, 1 Anker — nach der Aenderung 1.407 Anker.
+    /// </summary>
+    private static void CasingRuleChecks()
+    {
+        // 1. Dateiprofil: Kleinbuchstaben vorhanden oder nicht.
+        var mitKlein = new List<string> { "Hello there.", "How are you?", "Fine." };
+        var ohneKlein = new List<string> { "\u0645\u0631\u062d\u0628\u0627", "\u0643\u064a\u0641 \u062d\u0627\u0644\u0643", "\u0628\u062e\u064a\u0631" };
+        Check(DriftGate.BenutztKleinbuchstaben(mitKlein) && !DriftGate.BenutztKleinbuchstaben(ohneKlein),
+            "Dateiprofil erkennt Kleinbuchstaben richtig");
+
+        // 2. Eine Datei ohne Kleinbuchstaben: Lautwort-Regel ausser Kraft, alle Zeilen sind Dialog.
+        string arabisch = BaueSrt(ohneKlein);
+        (_, _, double[] ag) = DriftGate.ParseCuesWeighted(arabisch);
+        Check(ag.Length == 3 && ag.All(w => w == 1.0),
+            "arabische Datei: alle Zeilen gelten als Dialog");
+
+        // 3. Dieselbe Datei, Regel eingeschaltet: nur die Zeile mit Klammer bleibt Geraeusch.
+        Check(DriftGate.IsSpeechCue("\u0645\u0631\u062d\u0628\u0627", false)
+              && !DriftGate.IsSpeechCue("[door slams]", false),
+            "Regel aus: Klammer-Laut bleibt Geraeusch, arabischer Dialog zaehlt");
+
+        // 4. Eine gemischt geschriebene Datei behaelt die Regel: GUNSHOT fliegt raus.
+        string gemischt = BaueSrt(new List<string> { "Hello there.", "GUNSHOT", "How are you?" });
+        (_, _, double[] mg) = DriftGate.ParseCuesWeighted(gemischt);
+        Check(mg.Length == 3 && mg[0] == 1.0 && mg[1] == 0.0 && mg[2] == 1.0,
+            "gemischte Datei: GUNSHOT bleibt ohne Stimme");
+
+        // 4a. Auszeichnung zaehlt nicht: arabischer Dialog mit lateinischen <font>-Attributen bleibt
+        //     eine Datei ohne Kleinbuchstaben (gemessen: roh 27 Prozent, nach Abzug 0 Prozent).
+        var mitAuszeichnung = new List<string>
+        {
+            "<font color=\"#fcc800\">\u0645\u0631\u062d\u0628\u0627</font>",
+            "<i>\u0643\u064a\u0641 \u062d\u0627\u0644\u0643</i>",
+            "\u0628\u062e\u064a\u0631",
+        };
+        Check(!DriftGate.BenutztKleinbuchstaben(mitAuszeichnung),
+            "lateinische Auszeichnung kippt das Dateiprofil nicht");
+
+        // 5. Die Schwelle liegt zwischen den Lagern: 20 Prozent Kleinbuchstaben gilt als
+        //    Grossschreibung, 30 Prozent nicht mehr.
+        var zwanzig = Enumerable.Range(0, 10).Select(i => i < 2 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
+        var dreissig = Enumerable.Range(0, 10).Select(i => i < 3 ? "hello" : "\u0628\u062e\u064a\u0631").ToList();
+        Check(!DriftGate.BenutztKleinbuchstaben(zwanzig) && DriftGate.BenutztKleinbuchstaben(dreissig),
+            "Schwelle 25 Prozent trennt 20 von 30 Prozent");
+    }
+
+    private static string BaueSrt(IReadOnlyList<string> texte)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < texte.Count; i++)
+        {
+            sb.Append(i + 1).Append('\n')
+              .Append(Fmt(10 + (i * 3))).Append(" --> ").Append(Fmt(12 + (i * 3))).Append('\n')
+              .Append(texte[i]).Append("\n\n");
+        }
+
+        return sb.ToString();
     }
 
     private static void Check(bool ok, string text)

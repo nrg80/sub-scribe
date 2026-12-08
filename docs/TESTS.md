@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests without a named requirement](#16-tests-without-a-named-requirement) — 198 tests
 
-**556 tests** in 16 chapters. The number is the identity: a test keeps its
+**558 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1395,3 +1395,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T560:** Die Meldung nennt die betroffene Folge und die Toleranz (F-M929), in `reporting`. **5 Prüfungen**. Die Toleranz des Laufzeittors überlebt bis in den Text. Ein Staffel-Pack-Release nennt die gemessene Datei nach dem Muster `— for "<datei>":`, und der Name steht vollständig darin, ohne Auslassung. Ohne gemessene Datei erfindet der Text keine Folge; ein leerer Name zählt wie keiner.
 
 **T561:** Ein stehengebliebener Rest über Minuten wird lokal gefunden, ohne falsche Fenster zu übernehmen (F-M930), in `fit`. **9 Prüfungen**. Der Restabgleich greift, wenn der Hauptweg nichts beweisen kann, verschiebt um eine Sekunde, trifft den verspäteten Abschnitt und lässt alles andere stehen. Er bewegt dabei einen Anteil der Zeilen, nicht die halbe Folge, und sein t trägt das Urteil. Die Zeilen des korrigierten Abschnitts tragen dabei einen einzigen Versatz, auch wenn zwei bestätigte Fenster sich um eine Stufe unterscheiden. Eine Datei, die sitzt, bekommt keinen Eingriff; ein einzelnes Fenster ohne Nachbarn ebenfalls nicht.
+
+**T562:** Altkodierungen werden gelesen, nicht zu Ersatzzeichen (F-M931), in `fit`. **8 Prüfungen**. Eine Datei in cp1251 wird als echtes Kyrillisch zurückgewonnen, und gültiges UTF-8 läuft unverändert durch. Ein UTF-8-BOM landet nicht im Text, UTF-16LE mit BOM wird gelesen. Die Zuordnung Sprache zu Codepage nennt zehn Sprachen richtig. Japanische, koreanische, chinesische und thailändische Bytes kommen aus ihrer Kodierung zurück, dreißig chinesische Zeilen ergeben dreißig Anker. Ohne Sprachangabe entscheidet der Dateiname.
+
+**T563:** Die Großbuchstaben-Regel gilt nur in Dateien, die Kleinbuchstaben kennen (F-M932), in `fit`. **6 Prüfungen**. Das Dateiprofil erkennt Kleinbuchstaben, eine arabische Datei gilt vollständig als Dialog. Die abgeschaltete Regel lässt Klammer-Laute weiter als Geräusch stehen, eine gemischt geschriebene Datei behält die Regel für `GUNSHOT`, lateinische Auszeichnung kippt das Profil nicht, und die Schwelle trennt 20 von 30 Prozent.
