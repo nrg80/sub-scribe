@@ -4851,6 +4851,12 @@ public sealed class DownloadPipeline : IDisposable
         string langs = string.Join(",", missing);
         var noHi = new List<SubtitleCandidate>();
 
+        // F-M937: das Jahr gehört in den Suchbegriff. Ohne es fragt der Lauf nur den Namen, und ein
+        // Name wie "Matrix" liefert der Seite zehn fremde Titel (gemessen 09.12.2026: die Suche
+        // antwortete mit "matrix-runs-on-windows-xp", "matrix-dezionized", "the-matrix-1999" — die
+        // richtige Seite fehlte in den ersten drei). Mit Jahr nennt sie "the-matrix" an zweiter Stelle.
+        int? suchJahr = (item as Movie)?.ProductionYear;
+
         // F-M497 (Operator-Anweisung 15.11.2026: „Wenn subdl nich konfiguriert -> skip subdl
         // download"): ohne API-Schluessel gibt es keine Suche der Hauptsuche. Sie faellt aus der Kette,
         // statt den Lauf mit einem 403 auf ihrem ersten Aufruf zu beenden (das war der alte Reflex: der
@@ -4910,7 +4916,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        missing, hearingImpaired: false, wantsPack: false, earlyStop),
+                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: suchJahr),
                     ct).ConfigureAwait(false);
             if (mainAnswer is null)
             {
@@ -4979,7 +4985,7 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop),
+                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: suchJahr),
                     ct).ConfigureAwait(false);
                 var hi = hiAnswer?.Candidates
                     .Select(c => CandidateOf(c, MainSearchSource))

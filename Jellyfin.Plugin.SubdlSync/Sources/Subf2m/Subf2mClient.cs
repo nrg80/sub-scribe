@@ -185,13 +185,16 @@ public sealed class Subf2mClient
                 }
             }
 
-            // 2. Jeder weitere Slug, der zum Namen passt, in der Reihenfolge der Seite.
-            foreach (Subf2mTreffer t in treffer)
+            // 2. Jeder weitere Slug, der zum Namen passt — der KÜRZESTE zuerst. Gemessen am
+            // 09.12.2026: zu "Matrix" nennt die Seite "matrix-runs-on-windows-xp", "matrix-dezionized"
+            // und "the-matrix-1999"; die volle Seite heißt "the-matrix" und ist der kürzeste Slug mit
+            // dem Wort im Namen. Die Seitenreihenfolge führt hier in die Irre, die Länge nicht.
+            foreach (Subf2mTreffer t in treffer
+                .Where(t => Aehnlich(t.Slug, name) && !liste.Contains(t.Slug))
+                .OrderBy(t => t.Slug.Length)
+                .ThenBy(t => treffer.ToList().IndexOf(t)))
             {
-                if (Aehnlich(t.Slug, name) && !liste.Contains(t.Slug))
-                {
-                    liste.Add(t.Slug);
-                }
+                liste.Add(t.Slug);
             }
 
             // 3. Zuletzt der erste Treffer, damit ein unbekannter Name nicht ohne Frage bleibt.
@@ -200,7 +203,7 @@ public sealed class Subf2mClient
                 liste.Add(treffer[0].Slug);
             }
 
-            return liste.Take(3).ToList();
+            return liste.Take(4).ToList();
         }
 
         foreach (Subf2mTreffer t in treffer)

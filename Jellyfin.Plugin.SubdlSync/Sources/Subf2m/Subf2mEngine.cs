@@ -251,6 +251,10 @@ public sealed class Subf2mEngine : ISourceEngine
             }
         }
 
+        // F-M937: der Begriff und die Zahl der Treffer gehören ins Protokoll — ohne sie ist "0
+        // Kandidaten" nicht zu deuten (gemessen: derselbe Titel liefert je Begriff 10 Treffer oder 2).
+        _context.Logger.LogInformation("[Sub Scribe-D] subf2m Suche \"{Begriff}\" — {N} Treffer", begriff, treffer.Count);
+
         IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
         if (seiten.Count == 0)
         {
@@ -269,6 +273,8 @@ public sealed class Subf2mEngine : ISourceEngine
 
         var kandidaten = new List<SourceCandidate>();
         IReadOnlyList<string> sprachen = request.Languages;
+        _context.Logger.LogInformation(
+            "[Sub Scribe-D] subf2m Seiten für \"{Name}\": {Seiten}", request.Name, string.Join(" | ", seiten));
 
         foreach (string sprache in sprachen)
         {
@@ -298,7 +304,7 @@ public sealed class Subf2mEngine : ISourceEngine
                             await _client.EntriesAsync(weitere, siteCode, ct).ConfigureAwait(false);
                         if (zweite.Count > 0)
                         {
-                            _context.Logger.LogDebug(
+                            _context.Logger.LogInformation(
                                 "[Sub Scribe-D] {Name} [{Lang}] — Seite {Zweit}: {N} Eintrag/Einträge (F-M937)",
                                 request.Name, sprache, weitere, zweite.Count);
                             slug = weitere;
