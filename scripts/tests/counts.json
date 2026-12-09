@@ -2041,6 +2041,12 @@
       "checks": 3,
       "requirement": "F-M949",
       "title": "Toleranz und Quellen-Merker: die Frist gilt drei Stunden frueher, jede Quelle fuehrt ihren eigenen Zeitpunkt"
+    },
+    "T577": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M953",
+      "title": "Das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf"
     }
   }
 }

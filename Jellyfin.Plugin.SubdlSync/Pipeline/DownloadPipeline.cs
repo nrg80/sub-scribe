@@ -1788,6 +1788,57 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private TimeSpan _seasonMissTtl;
 
+    /// <summary>
+    /// F-M953: das Rate-Limit des Eintrags — EINMAL bezahlt, gemessen über die ganze Engine-Schleife.
+    /// <para>
+    /// Betreiber-Anweisung 10.12.2026, wörtlich: „das api rate limit global über alle suchen der
+    /// engines für den jeweiligen item gilt. Sprich: engine 6 ended minus engine 1 startet. Wenn dann
+    /// noch nicht rate limit verbraucht ist die Differenz warten." Die Pause nach dem einzelnen Aufruf
+    /// ist für die Dauer der Schleife ausgesetzt (<see cref="Api.ExternalApiPacer.SuspendForSweep"/>);
+    /// hier wird nur noch gewartet, was bis zur eingestellten Pause fehlt. Ein Eintrag, dessen Suche
+    /// ohnehin länger gedauert hat, wartet gar nicht.
+    /// </para>
+    /// </summary>
+    /// <param name="item">Der Eintrag — nur für das Protokoll.</param>
+    /// <param name="startTicks">Die Startmarke der Engine-Schleife.</param>
+    /// <param name="ct">Cancellation token des Laufs.</param>
+    /// <returns>Ein Task, der nach dem Rest der Pause fertig ist.</returns>
+    private async Task RateLimitFuerEintragAsync(BaseItem item, long startTicks, CancellationToken ct)
+    {
+        int sollMs = Api.ExternalApiPacer.PauseMs;
+        if (sollMs <= 0)
+        {
+            return;
+        }
+
+        int istMs = (int)System.Diagnostics.Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
+        int restMs = sollMs - istMs;
+        string datei = Path.GetFileName(item.Path ?? item.Name);
+
+        if (restMs <= 0)
+        {
+            LogUtil.PerItem(
+                _config.LogMode,
+                _logger,
+                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, the {Soll} ms rate limit is already covered (F-M953)",
+                datei,
+                istMs,
+                sollMs);
+            return;
+        }
+
+        LogUtil.PerItem(
+            _config.LogMode,
+            _logger,
+            "[Sub Scribe-D] {File} — engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item (F-M953)",
+            datei,
+            istMs,
+            restMs,
+            sollMs);
+
+        await Task.Delay(restMs, ct).ConfigureAwait(false);
+    }
+
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)
     {
         string? mediaPath = item.Path;
@@ -2570,6 +2621,12 @@ public sealed class DownloadPipeline : IDisposable
         int uebersprungeneQuellen = 0;
         var kuerzlichGefragt = new List<string>();   // F-M949: diese Quelle hat den Eintrag schon gesehen
 
+        // F-M953 (Betreiber-Anweisung 10.12.2026): das Rate-Limit gilt für den EINTRAG, nicht für
+        // jeden Aufruf. Die Uhr läuft ab der ersten Engine, die Pause nach dem einzelnen Aufruf ist
+        // für die Dauer der Schleife ausgesetzt — bezahlt wird unten einmal, und nur die Differenz.
+        long taktStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+        using IDisposable taktAussetzung = Api.ExternalApiPacer.SuspendForSweep();
+
         foreach (var engine in quellenReihenfolge)
         {
             ct.ThrowIfCancellationRequested();
@@ -2808,6 +2865,12 @@ public sealed class DownloadPipeline : IDisposable
             gefragteQuellen.Add(key);
             _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949
         }
+
+        // F-M953: die Schleife ist zu Ende — was an Rate-Limit noch offen ist, wird hier EINMAL
+        // gewartet. War der Eintrag ohnehin langsamer als die Pause (Seitenabruf, Netz), ist nichts
+        // zu tun: „engine 6 endet minus engine 1 startet" deckt das Limit schon.
+        await RateLimitFuerEintragAsync(item, taktStartTicks, ct).ConfigureAwait(false);
+        taktAussetzung.Dispose();
 
         // F-M663/F-M664: die HI-Treffer bleiben in ihren Koerben. Sie haengen an derselben Bedingung wie
         // der SubDL-HI-Pool: ohne `DownloadHearingImpaired` gibt es keine HI-Seite zu fuellen, also wird

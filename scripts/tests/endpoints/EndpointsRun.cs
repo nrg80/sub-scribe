@@ -1531,6 +1531,22 @@ internal static class Program
             && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
+        var f953Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f953Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M953: die Pause nach dem Aufruf ist waehrend der Engine-Schleife ausgesetzt",
+            // Anweisung 10.12.2026: das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf.
+            f953Pacer.Contains("public static IDisposable SuspendForSweep()", StringComparison.Ordinal)
+            && f953Pacer.Contains("if (_suspended.Value)", StringComparison.Ordinal)
+            && f953Pacer.Contains("AsyncLocal<bool> _suspended", StringComparison.Ordinal));
+        Check("F-M953: die Schleife oeffnet die Aussetzung und bezahlt danach einmal",
+            f953Pipe.Contains("Api.ExternalApiPacer.SuspendForSweep()", StringComparison.Ordinal)
+            && f953Pipe.Contains("await RateLimitFuerEintragAsync(item, taktStartTicks, ct)", StringComparison.Ordinal));
+        Check("F-M953: gewartet wird nur die fehlende Differenz zur eingestellten Pause",
+            f953Pipe.Contains("int sollMs = Api.ExternalApiPacer.PauseMs;", StringComparison.Ordinal)
+            && f953Pipe.Contains("int restMs = sollMs - istMs;", StringComparison.Ordinal)
+            && f953Pipe.Contains("await Task.Delay(restMs, ct).ConfigureAwait(false);", StringComparison.Ordinal)
+            && f953Pipe.Contains("the {Soll} ms rate limit is already covered (F-M953)", StringComparison.Ordinal));
+
         var f952Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         var f952Diag = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M952: das Sammelschreiben nimmt dasselbe Schloss wie jeder andere Zugriff",

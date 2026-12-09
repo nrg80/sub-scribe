@@ -9,6 +9,7 @@
 // Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -36,6 +37,12 @@ public static class ExternalApiPacer
 
     private static int _pauseMs = DefaultPauseMs;
 
+    /// <summary>
+    /// F-M953: die Aussetzung während einer Engine-Schleife. Sie gilt nur für den Kontext, der sie
+    /// geöffnet hat (AsyncLocal), damit ein zweiter Lauf im selben Prozess seine Pause behält.
+    /// </summary>
+    private static readonly System.Threading.AsyncLocal<bool> _suspended = new();
+
     /// <summary>Gets the pause that is currently drawn after each external call.</summary>
     public static int PauseMs => Volatile.Read(ref _pauseMs);
 
@@ -60,10 +67,45 @@ public static class ExternalApiPacer
     /// <returns>A task that completes after the pause.</returns>
     public static async Task AfterCallAsync(CancellationToken ct)
     {
+        // F-M953 (Betreiber-Anweisung 10.12.2026, wörtlich: „das api rate limit global über alle
+        // suchen der engines für den jeweiligen item gilt … wenn dann noch nicht rate limit
+        // verbraucht ist die Differenz warten"): während der Engine-Schleife eines Eintrags fällt
+        // die Pause nach jedem Aufruf weg. Der Eintrag bezahlt sie EINMAL — der Ablauf misst die
+        // Schleife und wartet nur die fehlende Differenz.
+        if (_suspended.Value)
+        {
+            return;
+        }
+
         int ms = PauseMs;
         if (ms > 0 && !ct.IsCancellationRequested)
         {
             await Task.Delay(ms, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// F-M953: setzt die Pause nach dem Aufruf für die Dauer einer Engine-Schleife aus. Der
+    /// Aufrufer bezahlt das Rate-Limit danach einmal für den ganzen Eintrag.
+    /// </summary>
+    /// <returns>Ein Bereich, der die Aussetzung beim Verlassen wieder aufhebt.</returns>
+    public static IDisposable SuspendForSweep()
+    {
+        bool vorher = _suspended.Value;
+        _suspended.Value = true;
+        return new SweepScope(vorher);
+    }
+
+    /// <summary>F-M953: stellt den vorherigen Zustand wieder her.</summary>
+    private sealed class SweepScope : IDisposable
+    {
+        private readonly bool _vorher;
+
+        /// <summary>Initialisiert den Bereich.</summary>
+        /// <param name="vorher">Der Zustand vor dem Öffnen.</param>
+        public SweepScope(bool vorher) => _vorher = vorher;
+
+        /// <summary>Hebt die Aussetzung auf.</summary>
+        public void Dispose() => _suspended.Value = _vorher;
     }
 }

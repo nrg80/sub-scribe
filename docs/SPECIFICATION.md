@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.72.
+**Status:** Implementation — v12.4.2.73.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 38 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 39 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2084,6 +2084,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Beides läuft jetzt unter demselben Schloss. Es ist wiedereintrittsfähig, verschachtelte Aufrufe aus bereits gesperrten Blöcken bleiben also erlaubt.
 
 **(d)** Die Diagnose zählt die geführten Zeilen des geteilten Kontexts (F-M769) ebenfalls unter diesem Schloss — dieselbe Zahl, nur nicht mehr mitten im Schreiben.
+
+**F-M953 [U]:** **Das Rate-Limit gilt für den Eintrag, nicht für jeden Aufruf.** Betreiber-Anweisung 10.12.2026, wörtlich: „das api rate limit global über alle suchen der engines für den jeweiligen item gilt. Sprich: engine 6 ended minus engine 1 startet. Wenn dann noch nicht rate limit verbraucht ist die Differenz warten."
+
+**(a)** Die Uhr läuft ab der ersten Engine der Schleife bis zur letzten: „letzte Engine endet minus erste Engine startet". Was der Eintrag an Suche gebraucht hat, zählt auf das Limit ein.
+
+**(b)** Die Pause nach dem einzelnen Aufruf (`MinCallPauseSec`, Vorgabe 0,5 s) ist für die Dauer der Engine-Schleife ausgesetzt. Sie gilt weiter überall sonst — bei Metadaten, beim Abruf, beim Senden.
+
+**(c)** Nach der Schleife wird EINMAL gewartet, und nur die fehlende Differenz zur eingestellten Pause. Ein Eintrag, der ohnehin länger gebraucht hat, wartet gar nicht.
+
+**(d)** Beides steht im Protokoll: `engine sweep {Ist} ms, the {Soll} ms rate limit is already covered` oder `engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item`.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 
