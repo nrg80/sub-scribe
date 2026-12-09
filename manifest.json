@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.65",
-        "changelog": "v12.4.2.65: \"ready for download\" asks what the source needs, not whether it has an account — tvst,\n       subf2m and moviesubtitles need none. The run ends only at 6 of 6 out, switched-off sources\n       count as out, and every dropout names the count (F-M945, F-M946).",
+        "version": "12.4.2.66",
+        "changelog": "v12.4.2.66: the main search is checked for its download allowance once per run before it\n       searches — a spent download bucket with a free search bucket no longer keeps it asking\n       (F-M947).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.65-dev/Jellyfin.Plugin.SubdlSync_12.4.2.65.zip",
-        "checksum": "d67a9deecd01ab64cf6fb1e5976d353d",
-        "timestamp": "2026-12-09T18:50:59Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.66-dev/Jellyfin.Plugin.SubdlSync_12.4.2.66.zip",
+        "checksum": "80d611a703be0a50a34902e8e072c9e4",
+        "timestamp": "2026-12-09T19:28:45Z"
       }
     ]
   }
