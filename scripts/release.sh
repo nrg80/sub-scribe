@@ -230,6 +230,15 @@ if [[ $FAST -eq 1 ]]; then
     done
 fi
 
+# --- 1. build ----------------------------------------------------------------
+# VOR den Pruefungen (Befund 09.12.2026): `counts` faehrt jede gebundene Suite, und eine Suite bindet die
+# GEBAUTE DLL, nicht die Quelle (siehe den Hinweis in `docs/TESTS.md`). Stand der Build hinter `counts`,
+# urteilte die halbe Runde ueber die vorige Assembly — gruen fuer Code, der so nie ausgeliefert wird.
+say "Build"
+./build.sh "$VER" | tail -3
+ZIP="$ROOT/out/Jellyfin.Plugin.SubdlSync_${VER}.zip"
+[[ -f "$ZIP" ]] || die "build produced no ZIP at $ZIP"
+
 # --- 1b. the Lastenheft ------------------------------------------------------
 # NF-9 makes the specification the eighth suite: every Contents counter must match the definitions
 # in its section, every id must be defined once, the test numbering must stay gapless from T1, every
@@ -260,22 +269,30 @@ else
         || die "counts check failed — a stated check count is not carried by its suite"
 fi
 
-# --- 2. build ----------------------------------------------------------------
-say "Build"
-./build.sh "$VER" | tail -3
-ZIP="$ROOT/out/Jellyfin.Plugin.SubdlSync_${VER}.zip"
-[[ -f "$ZIP" ]] || die "build produced no ZIP at $ZIP"
-
 # --- 2b. the suites named by the Lastenheft ----------------------------------
 # T158/T159/T160/T161 name three projects and their check counts. They run against the DLL that
 # was just built: a stale bin/Release would let a suite pass while the shipped assembly is a
 # different one. Skipped (not silently passed) when this host has no Jellyfin to reference.
+#
+# DOPPELTES LAUFEN (Befund 09.12.2026, Betreiber-Anweisung: "Optimieren unbedingt"): vier Suiten dieses
+# Laufs standen auch in `scripts/tests/counts.json` und wurden von `counts` oben bereits gefahren —
+# dieselbe Arbeit ein zweites Mal, je Release mehrere Minuten. Sie stehen hier nicht mehr; der Wächter
+# unten hält fest, dass sie weiterhin irgendwo laufen.
 say "Test suites"
 JFDIR="${JF_TEST_DIR:-/opt/data/jf-test/jellyfin}"
 if [[ $FAST -eq 1 ]]; then
     ok "(fast lane: the code suites are skipped — nothing in the code moved)"
 elif [[ -d "$JFDIR" ]]; then
-    for suite in anchorgate forcedtitle langcorrect archivecache seasonpack aifilter reporting; do
+    for suite in langcorrect archivecache seasonpack reporting; do
+        python3 - "$suite" <<'PY' \
+            || die "suite $suite is not bound in counts.json — she would run nowhere; bind her or put her back into this loop"
+import json, sys
+d = json.load(open("scripts/tests/counts.json"))
+sys.exit(0 if any(v.get("suite") == sys.argv[1] for v in d["tests"].values()) else 1)
+PY
+    done
+
+    for suite in anchorgate forcedtitle aifilter; do
         OUT="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /opt/data/.dotnet/dotnet run \
             --project "scripts/tests/$suite/$suite.csproj" -- "$ROOT" 2>&1 | tail -2)"
         echo "$OUT"
