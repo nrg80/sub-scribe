@@ -2262,6 +2262,27 @@ internal static class Program
                 .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
+        var pipe939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var ent939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        var db939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var api939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M939: keine Zaehlstelle im Abruf zaehlt an der Aufschluesselung vorbei",
+            !pipe939.Contains("summary.RejectedCandidates++", StringComparison.Ordinal)
+            && !pipe939.Contains("summary.RejectedCandidates +=", StringComparison.Ordinal)
+            && pipe939.Contains("summary.Reject(\"qa\")", StringComparison.Ordinal)
+            && pipe939.Contains("summary.Reject(\"content-known\")", StringComparison.Ordinal)
+            && pipe939.Contains("public void Reject(string reason, int count = 1)", StringComparison.Ordinal));
+        Check("F-M939: die Aufschluesselung laeuft durch Zeile, Migration, Schreiber und Endpunkt",
+            ent939.Contains("public string RejectedReasons { get; set; }", StringComparison.Ordinal)
+            && db939.Contains("ALTER TABLE status_stats ADD COLUMN RejectedReasons", StringComparison.Ordinal)
+            && plugin928.Contains("row.RejectedReasons = \"{}\"", StringComparison.Ordinal)
+            && delta928.Contains("rejectedReasons: downloadDry ? null : download?.RejectedByReason", StringComparison.Ordinal)
+            && api939.Contains("RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons)", StringComparison.Ordinal));
+        Check("F-M940: der f2m-Engine schreibt in den einen Kanal, nicht am Modus vorbei",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"))
+                .Contains("_context.Trace?.Invoke(", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"))
+                .Contains("_context.Logger.LogInformation(", StringComparison.Ordinal));
         Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)

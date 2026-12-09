@@ -188,7 +188,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
-        long fittedToSubtitle = 0)
+        long fittedToSubtitle = 0,
+        IReadOnlyDictionary<string, int>? rejectedReasons = null)
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
@@ -212,8 +213,55 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.BrokenReported += brokenReported; // F-M455
         row.SeasonPacksUploaded += seasonPacksUploaded; // F-M759
         row.SeasonPacksDownloaded += seasonPacksDownloaded; // F-M759
+        if (rejectedReasons is { Count: > 0 })
+        {
+            // F-M939: die Gründe zählen mit — als JSON neben der Summe, damit die Statistik die
+            // Frage „was waren die zwei?" selbst beantwortet.
+            var stand = MergeRejectedReasons(row.RejectedReasons, rejectedReasons);
+            row.RejectedReasons = System.Text.Json.JsonSerializer.Serialize(stand);
+        }
+
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
+    }
+
+    /// <summary>
+    /// F-M939: merges a run's reject reasons into the stored breakdown — per key added, never
+    /// replaced, so the sum in <see cref="Data.StatusStatsEntity.RejectedDownload"/> and the parts
+    /// keep the same total.
+    /// </summary>
+    /// <param name="gespeichert">The stored JSON, or an empty/invalid string.</param>
+    /// <param name="dazu">The reasons this run contributed.</param>
+    /// <returns>The merged breakdown.</returns>
+    private static Dictionary<string, int> MergeRejectedReasons(
+        string? gespeichert, IReadOnlyDictionary<string, int> dazu)
+    {
+        var stand = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(gespeichert))
+        {
+            try
+            {
+                var alt = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert);
+                if (alt is not null)
+                {
+                    foreach (var paar in alt)
+                    {
+                        stand[paar.Key] = paar.Value;
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Eine kaputte Zeile ist kein Grund, den Lauf zu verlieren — sie wird überschrieben.
+            }
+        }
+
+        foreach (var paar in dazu)
+        {
+            stand[paar.Key] = (stand.TryGetValue(paar.Key, out int bisher) ? bisher : 0) + paar.Value;
+        }
+
+        return stand;
     }
 
     /// <summary>
@@ -228,6 +276,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.Downloaded = 0;
         row.RejectedDownload = 0;
         row.RejectedUpload = 0;
+        row.RejectedReasons = "{}"; // F-M939
         row.FittedToAudio = 0; // F-M308
         row.FittedToSubtitle = 0; // F-M928
         row.LanguageCodesAllocated = 0; // F-M311

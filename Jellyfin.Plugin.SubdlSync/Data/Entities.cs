@@ -741,6 +741,17 @@ public class StatusStatsEntity
     public long FittedToSubtitle { get; set; }
 
     /// <summary>
+    /// F-M939 (Betreiber-Anweisung 09.12.2026: „Bescheid"): the reasons behind
+    /// <see cref="RejectedDownload"/>, as a JSON object (<c>{"qa":2,"content-known":1}</c>).
+    /// <para>
+    /// The sum alone could not answer "what were the two?", and three of the five counting sites in
+    /// the download run wrote no log line of their own. The column carries the breakdown beside the
+    /// sum so the statistics answer the question themselves.
+    /// </para>
+    /// </summary>
+    public string RejectedReasons { get; set; } = "{}";
+
+    /// <summary>
     /// F-M455 (operator order 10.11.2026: "Neues Statistikfeld Download: Broken subtitle reported to
     /// SubDL nach Auto-Sync"): subtitles this run reported to SubDL as broken — a file that failed
     /// its content gates or answered empty TWICE, and whose report the portal confirmed. It sits

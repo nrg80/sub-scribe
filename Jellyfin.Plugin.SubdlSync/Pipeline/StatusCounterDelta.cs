@@ -9,6 +9,8 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 
+using System.Collections.Generic;
+
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
@@ -44,7 +46,8 @@ public readonly struct StatusCounterDelta
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
-        long fittedToSubtitle = 0)
+        long fittedToSubtitle = 0,
+        IReadOnlyDictionary<string, int>? rejectedReasons = null)
     {
         Uploaded = uploaded;
         Downloaded = downloaded;
@@ -57,6 +60,7 @@ public readonly struct StatusCounterDelta
         SeasonPacksUploaded = seasonPacksUploaded;
         SeasonPacksDownloaded = seasonPacksDownloaded;
         FittedToSubtitle = fittedToSubtitle; // F-M928
+        RejectedReasons = rejectedReasons ?? new Dictionary<string, int>(); // F-M939
     }
 
     /// <summary>Gets subtitles uploaded by this run.</summary>
@@ -76,6 +80,12 @@ public readonly struct StatusCounterDelta
 
     /// <summary>Gets the F-M928 downloaded subtitles fitted against the embedded subtitle track.</summary>
     public long FittedToSubtitle { get; }
+
+    /// <summary>
+    /// F-M939: die Gründe der verworfenen Kandidaten dieses Laufs (Grund → Zahl). Leer, wenn nichts
+    /// verworfen wurde oder der Lauf trocken war.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> RejectedReasons { get; }
 
     /// <summary>Gets the F-M311 media files whose language codes were written into their container.</summary>
     public long LanguageCodesAllocated { get; }
@@ -137,6 +147,8 @@ public readonly struct StatusCounterDelta
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,
             // F-M759: ein trockener Lauf liefert nichts, also zaehlt er auch keine Packs.
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,
-            seasonPacksDownloaded: downloadDry ? 0 : download?.SeasonPacksDownloaded ?? 0);
+            seasonPacksDownloaded: downloadDry ? 0 : download?.SeasonPacksDownloaded ?? 0,
+            // F-M939: die Aufschlüsselung gehört zum Abruf; ein trockener Lauf trägt keine bei.
+            rejectedReasons: downloadDry ? null : download?.RejectedByReason);
     }
 }

@@ -216,7 +216,11 @@ public sealed class Subf2mEngine : ISourceEngine
 
         // F-M937: der Begriff und die Zahl der Treffer gehören ins Protokoll — ohne sie ist "0
         // Kandidaten" nicht zu deuten (gemessen: derselbe Titel liefert je Begriff 10 Treffer oder 2).
-        _context.Logger.LogInformation("[Sub Scribe-D] subf2m Suche \"{Begriff}\" — {N} Treffer", begriff, treffer.Count);
+        // F-M940: über den Trace-Kanal der Quellen, nicht über LogInformation. Die anderen Quellen
+        // schreiben in denselben Kanal (F-M814), und der hängt am Protokoll-Modus „Debug" des Plugins.
+        // Ein direkter Information-Aufruf umging diesen Modus und schrieb auch bei „Normal" — gemessen
+        // am 09.12.2026: 59 Zeilen in vier Laufminuten, alle unterhalb des Detailpegels.
+        _context.Trace?.Invoke($"subf2m Suche \"{begriff}\" — {treffer.Count} Treffer");
 
         IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
         if (seiten.Count == 0)
@@ -236,8 +240,7 @@ public sealed class Subf2mEngine : ISourceEngine
 
         var kandidaten = new List<SourceCandidate>();
         IReadOnlyList<string> sprachen = request.Languages;
-        _context.Logger.LogInformation(
-            "[Sub Scribe-D] subf2m Seiten für \"{Name}\": {Seiten}", request.Name, string.Join(" | ", seiten));
+        _context.Trace?.Invoke($"subf2m Seiten für \"{request.Name}\": {string.Join(" | ", seiten)}");
 
         foreach (string sprache in sprachen)
         {
@@ -267,9 +270,8 @@ public sealed class Subf2mEngine : ISourceEngine
                             await _client.EntriesAsync(weitere, siteCode, ct).ConfigureAwait(false);
                         if (zweite.Count > 0)
                         {
-                            _context.Logger.LogInformation(
-                                "[Sub Scribe-D] {Name} [{Lang}] — Seite {Zweit}: {N} Eintrag/Einträge (F-M937)",
-                                request.Name, sprache, weitere, zweite.Count);
+                            _context.Trace?.Invoke(
+                                $"{request.Name} [{sprache}] — Seite {weitere}: {zweite.Count} Eintrag/Einträge (F-M937)");
                             slug = weitere;
                             eintraege = zweite;
                             break;
@@ -356,8 +358,8 @@ public sealed class Subf2mEngine : ISourceEngine
             {
                 if (imZipGecacht > 1)
                 {
-                    _context.Logger.LogInformation(
-                        "[Sub Scribe-Cache] hit \"{Key}\" — {Count} B, Archiv aus der Ablage", cacheSchluessel, ausCache.Length);
+                    _context.Trace?.Invoke(
+                        $"[Sub Scribe-Cache] hit \"{cacheSchluessel}\" — {ausCache.Length} B, Archiv aus der Ablage");
                 }
 
                 return new SourceFetchAnswer(

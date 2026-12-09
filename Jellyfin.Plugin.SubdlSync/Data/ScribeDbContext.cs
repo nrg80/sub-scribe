@@ -1464,6 +1464,14 @@ public sealed class ScribeDbContext : IDisposable
 
             // F-M759: the two season-pack counters reach an existing data file the same way — additively,
             // one PRAGMA per start, no schema bump. A fresh file has them from the model.
+            // F-M939: die Aufschlüsselung der verworfenen Kandidaten erreicht eine bestehende Datei
+            // genauso — additiv, ein PRAGMA je Start, kein Marker-Sprung.
+            if (!existing.Contains("RejectedReasons"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN RejectedReasons TEXT NOT NULL DEFAULT '{}';");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column RejectedReasons added to status_stats.");
+            }
+
             if (!existing.Contains("SeasonPacksUploaded"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPacksUploaded INTEGER NOT NULL DEFAULT 0;");

@@ -275,6 +275,9 @@ public class ScribeStatusController : ControllerBase
             Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
             Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
+            // F-M939: die Summe allein ließ die Frage „was waren die zwei?" offen — hier stehen die
+            // Gründe daneben. Gelesen aus der Zeile; ein laufender Lauf trägt seine Gründe erst am Ende ein.
+            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
             RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
             FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
             FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // F-M928
@@ -544,6 +547,7 @@ public class ScribeStatusController : ControllerBase
             SeasonPacksUploaded = row.SeasonPacksUploaded, // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
             RejectedDownload = row.RejectedDownload,
+            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // F-M939
             RejectedUpload = row.RejectedUpload,
             FittedToAudio = row.FittedToAudio,
             FittedToSubtitle = row.FittedToSubtitle, // F-M928
@@ -553,6 +557,30 @@ public class ScribeStatusController : ControllerBase
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
+    }
+
+    /// <summary>
+    /// F-M939: reads the stored reject breakdown. A broken or missing value reads as an empty map —
+    /// the statistics must not fail because one column cannot be parsed.
+    /// </summary>
+    /// <param name="gespeichert">The stored JSON.</param>
+    /// <returns>Reason → count, empty when nothing was recorded.</returns>
+    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? gespeichert)
+    {
+        if (string.IsNullOrWhiteSpace(gespeichert))
+        {
+            return new Dictionary<string, int>();
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert)
+                ?? new Dictionary<string, int>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new Dictionary<string, int>();
+        }
     }
 
     private async Task<ApiStatusDto> CheckTmdbAsync(PluginConfiguration cfg, CancellationToken ct)
