@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.57.
+**Status:** Implementation — v12.4.2.58.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 26 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 27 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -1992,6 +1992,8 @@ Pulled along with F-M594 („The adjustable limit must then go back to 50 to 500
 New: `GlobalRateLimiter` holds a **process-wide time anchor** (`_lastTransferDoneUtc`) with `WaitForTransferSlotAsync` and `MarkTransferDone`. Before the transfer of a track, `ziel = anker + Intervall (3600/Rate, ±30 %)` is computed and only the **difference** is waited; if the target lies in the past, nothing is waited. Afterwards the track sets the anchor — **only** if it really moved bytes (upload: at least one source accepted; download: `rawAttempt.Bytes.Length >= 100`), so a skip or failure track does not penalise the rhythm (F-M547/F-M589). One slot per **track**, not per source, otherwise the rate would halve with two sources (F-M587).
 
 The anchor is static because upload and download share **one** field — otherwise each direction would pay its own pacing. The old post-pauses are removed (upload `Task.Delay(_limiter.TransferPauseMs())`, download both `TransferPauseMsLessFit()`); `TransferPauseMsLessFit` stays as a method but is no longer called by the run — the credit for the audio alignment (F-M310) is contained in the slot, because the audio alignment lies between two transfers. Verified by T304.
+
+**F-M941 [U]:** **Vor dem Stricheverteilen wird das Abruf-Kontingent der stummen Quelle gelesen.** Betreiber-Anweisung 09.12.2026, wörtlich: „Das sollte längst so sein", auf den Befund, dass opensubtitles.com bei 20 von 20 Abrufen trotzdem gefragt wurde. Die Stille einer Quelle sagt nichts über ihren Grund; bis hierher entschied allein die Antwort. Die Vorprüfung aus F-M847 liest das Kontingent je Quelle **einmal** je Lauf, der Abholweg aus F-M844 greift erst, wenn ein Kandidat geholt werden soll — antwortet die Quelle stattdessen gar nicht, lief beides ins Leere und es blieb bei der Leiter aus F-M927. Gemessen am 09.12.2026 auf prod: opensubtitles.com stand auf `state: Spent` (20/20, Reset 00:59 Ortszeit) und kostete je Frage den vollen Client-Timeout von rund **150 s** plus einen von drei Streichen — zweimal in einem Lauf, in dem ohnehin nichts zu finden war. Es gilt: **(a)** Antwortet eine Quelle nicht, wird ihr Abruf-Kontingent gelesen, bevor ein Strich fällt. **(b)** Steht dort `Spent` oder `Paused`, ist sie für den Rest des Laufs draußen, ohne Strich (F-M592, F-M829), und ein genannter Termin wird zum Wiederanlauf-Feuer (F-M821, F-M835, F-M902). **(c)** Sagt die Auskunft „verfügbar" oder antwortet sie selbst nicht, bleibt es bei der Leiter. **(d)** Die Auskunft ist eine Zugabe: jeder Fehler dabei führt zur Leiter zurück und nie zum Abbruch des Laufs. Gemessen in T567.
 
 ## 11. Content Registry and Identity
 

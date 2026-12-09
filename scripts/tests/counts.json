@@ -1981,6 +1981,12 @@
       "checks": 3,
       "requirement": "F-M939",
       "title": "Die Statistik nennt die Gruende der verworfenen Kandidaten; eine Quelle schreibt in den einen Kanal."
+    },
+    "T567": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M941",
+      "title": "Vor dem Stricheverteilen wird das Kontingent der stummen Quelle gelesen."
     }
   }
 }

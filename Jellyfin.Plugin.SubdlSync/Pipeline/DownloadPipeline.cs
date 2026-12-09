@@ -568,6 +568,88 @@ public sealed class DownloadPipeline : IDisposable
         }
     }
 
+    /// <summary>
+    /// F-M941 (Betreiber-Anweisung 09.12.2026: „Das sollte längst so sein"): <b>Vor dem Stricheverteilen
+    /// wird das Abruf-Kontingent der stimmen Quelle gelesen.</b> Eine Quelle, die nicht antwortet, ist
+    /// keine Aussage über den Grund — die Stille kann ein Netzfehler sein oder ein leeres Kontingent.
+    /// Bis hierher entschied allein die Antwort: die Vorprüfung aus F-M847 liest je Quelle <em>einmal</em>
+    /// je Lauf, und der Abholweg (F-M844) greift erst, wenn ein Kandidat geholt werden soll. Antwortet die
+    /// Quelle stattdessen gar nicht, lief beides ins Leere und es blieb bei der Strichleiter.
+    /// <para>
+    /// Gemessen am 09.12.2026 auf prod: opensubtitles.com stand bei <b>20 von 20</b> Abrufen
+    /// (<c>state: Spent</c>, Reset 00:59 Ortszeit) und wurde trotzdem gefragt. Jede dieser Fragen kostete
+    /// den vollen Client-Timeout von rund <b>150 s</b> und einen von drei Streichen — zweimal 150 s in
+    /// einem Lauf, in dem ohnehin nichts zu finden war.
+    /// </para>
+    /// <para>
+    /// Es gilt: sagt das Kontingent <see cref="Sources.SourceQuotaState.Spent"/> oder
+    /// <see cref="Sources.SourceQuotaState.Paused"/>, ist die Quelle für den Rest des Laufs draußen, ohne
+    /// Strich (F-M592/F-M829), und ein genannter Termin wird zum Wiederanlauf-Feuer (F-M821/F-M835).
+    /// Antwortet die Auskunft selbst nicht oder sagt sie „verfügbar", bleibt es bei der Leiter aus F-M927.
+    /// Die Auskunft ist eine Zugabe, kein Muss: jeder Fehler dabei führt zur Leiter zurück, nie zum Abbruch.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Der Quellenschlüssel der Quelle, die nicht geantwortet hat.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <param name="summary">Der Lauf, wenn die Stelle ihn führt — dann zählt der Fall als Quota-Stopp.</param>
+    private async Task MerkeNichtantwortAsync(string key, CancellationToken ct, DownloadRunSummary? summary = null)
+    {
+        string anzeige = _sources.Capabilities(key)?.DisplayName ?? key;
+
+        if (_quellenTot.Contains(key) || _pauseBis.ContainsKey(key))
+        {
+            return; // schon draußen — kein zweiter Lesevorgang, keine zweite Zeile
+        }
+
+        Sources.SourceQuotaAnswer? kontingent = null;
+        try
+        {
+            kontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // F-M941: die Auskunft ist eine Zugabe. Antwortet sie nicht, gilt die Strichleiter.
+            LogUtil.Detail(
+                _config.LogMode,
+                _logger,
+                "[Sub Scribe-D] {Source}: the allowance could not be read after a non-answer ({Reason}) — the strike ladder decides (F-M941).",
+                anzeige,
+                ex.Message);
+        }
+
+        if (kontingent is { } gelesen
+            && gelesen.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+        {
+            MerkeQuelleTot(key, sofort: true);
+            if (summary is not null)
+            {
+                summary.QuotaStopped++;
+            }
+
+            if (gelesen.ResetAtUtc is { } frist)
+            {
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                    upload: false,
+                    frist.UtcDateTime,
+                    gelesen.Window,
+                    key);
+            }
+
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-D] {Source}: allowance spent ({Reason}) — out for the rest of this run, no strike (F-M941).",
+                anzeige,
+                gelesen.Reason ?? gelesen.State.ToString());
+            return;
+        }
+
+        MerkeQuelleTot(key);
+    }
+
     /// <summary>F-M592: Quellen, die in diesem Lauf ausgefallen sind.</summary>
 
     /// <summary>F-M591: wie viele Quellen dieses Vorgangs ohne Antwort blieben.</summary>
@@ -2424,7 +2506,7 @@ public sealed class DownloadPipeline : IDisposable
                         Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath));
                     _letzteFrageOhneAntwort = true;
                     _quellenOhneAntwortInDiesemItem++;
-                    MerkeQuelleTot(key);
+                    await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false); // F-M941
                     continue;
                 }
                 catch (OperationCanceledException)
@@ -3704,7 +3786,8 @@ public sealed class DownloadPipeline : IDisposable
                         "[Sub Scribe-D] {File} [{Lang}] — {Source} did not answer while delivering the file (client timeout); trying the next candidate (F-M592).",
                         Path.GetFileName(mediaPath), lang, Api.Endpoints.Provenance.Name(cand.Provider));
                     _letzteFrageOhneAntwort = true;
-                    MerkeQuelleTot(Api.Endpoints.Provenance.Name(cand.Provider));
+                    await MerkeNichtantwortAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct, summary)
+                        .ConfigureAwait(false); // F-M941
                     continue;
                 }
                 catch (OperationCanceledException)
@@ -5402,7 +5485,7 @@ public sealed class DownloadPipeline : IDisposable
                     "[moviesubtitles] {File} [{Lang}] — the film record did not answer (client timeout) — the run keeps going with the other sources (F-M591).",
                     Path.GetFileName(mediaPath ?? title), lang);
                 _letzteFrageOhneAntwort = true;
-                MerkeQuelleTot(caps.Key);
+                await MerkeNichtantwortAsync(caps.Key, ct).ConfigureAwait(false); // F-M941
                 return leer;
             }
             catch (OperationCanceledException)
@@ -5512,7 +5595,7 @@ public sealed class DownloadPipeline : IDisposable
                 "[{Source}-D] search for {Title} [{Lang}] — no answer (client timeout) — the run keeps going with the other sources (F-M591).",
                 Api.Endpoints.Provenance.Name(quelle), title, lang);
             _letzteFrageOhneAntwort = true;
-            MerkeQuelleTot(caps.Key);
+            await MerkeNichtantwortAsync(caps.Key, ct).ConfigureAwait(false); // F-M941
             return leer;
         }
         catch (OperationCanceledException)

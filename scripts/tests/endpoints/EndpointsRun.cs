@@ -2266,6 +2266,21 @@ internal static class Program
         var ent939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
         var db939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         var api939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        var pipe941 = pipe939;
+        Check("F-M941: eine stumme Quelle wird vor dem Strich nach ihrem Kontingent gefragt",
+            pipe941.Contains("private async Task MerkeNichtantwortAsync(string key, CancellationToken ct, DownloadRunSummary? summary = null)", StringComparison.Ordinal)
+            && pipe941.Contains("await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal)
+            && pipe941.Contains("gelesen.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused", StringComparison.Ordinal)
+            && pipe941.Contains("MerkeQuelleTot(key, sofort: true);", StringComparison.Ordinal));
+        Check("F-M941: alle Zeitueberschreitungen im Abruf laufen durch diesen Helfer",
+            pipe941.Contains("await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false)", StringComparison.Ordinal)
+            && pipe941.Contains("await MerkeNichtantwortAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct, summary)", StringComparison.Ordinal)
+            && pipe941.Contains("await MerkeNichtantwortAsync(caps.Key, ct)", StringComparison.Ordinal)
+            && !pipe941.Contains("_letzteFrageOhneAntwort = true;\n            MerkeQuelleTot(caps.Key);", StringComparison.Ordinal));
+        Check("F-M941: ein Fehler beim Lesen fuehrt zur Leiter zurueck, nie zum Abbruch",
+            pipe941.Contains("the allowance could not be read after a non-answer", StringComparison.Ordinal)
+            && pipe941.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && pipe941.Contains("the strike ladder decides (F-M941)", StringComparison.Ordinal));
         Check("F-M939: keine Zaehlstelle im Abruf zaehlt an der Aufschluesselung vorbei",
             !pipe939.Contains("summary.RejectedCandidates++", StringComparison.Ordinal)
             && !pipe939.Contains("summary.RejectedCandidates +=", StringComparison.Ordinal)
