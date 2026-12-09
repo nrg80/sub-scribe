@@ -56,6 +56,16 @@ Check(filmSeiten.Count > 0 && filmSeiten[0] == "the-matrix",
 Check(Subf2mClient.SeiteWaehlen(filmTreffer, null, "The Matrix") == "the-matrix",
     "die erste Frage geht an die volle Seite, nicht an die Huelle");
 
+// 1d. Der Suchbegriff: erst der Name mit Jahr, dann die Kennung (F-M937). Gemessen 09.12.2026 löst
+// die Seite eine Kennung NICHT auf: tt0133093 lieferte ein Musikvideo, ein Lied und zwei Serien.
+IReadOnlyList<string> begriffe = Subf2mEngine.Suchbegriffe("The Matrix", 1999, "tt0133093");
+Check(begriffe.Count == 2 && begriffe[0] == "The Matrix 1999" && begriffe[1] == "tt0133093",
+    "der Name mit Jahr steht vor der IMDb-Kennung", string.Join(" | ", begriffe));
+Check(Subf2mEngine.Suchbegriffe(null, null, "tt0133093").SequenceEqual(new[] { "tt0133093" })
+    && Subf2mEngine.Suchbegriffe("The Matrix", null, null).SequenceEqual(new[] { "The Matrix" })
+    && Subf2mEngine.Suchbegriffe(null, 1999, null).Count == 0,
+    "ohne Namen bleibt die Kennung, ohne beides bleibt nichts zu fragen");
+
 // Die Seite schreibt Staffeln auch aus ("-seventh-season") und gibt sie in beliebiger Reihenfolge
 // zurueck — die Ziffer fehlt dort. Gemessen an Game of Thrones: die Trefferliste beginnt mit der
 // siebten Staffel.

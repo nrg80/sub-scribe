@@ -1966,7 +1966,7 @@
     },
     "T564": {
       "suite": "subf2m",
-      "checks": 45,
+      "checks": 47,
       "requirement": "F-M933",
       "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
     },

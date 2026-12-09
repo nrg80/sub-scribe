@@ -167,28 +167,58 @@ public sealed class Subf2mEngine : ISourceEngine
     public bool OnlyGood { get; }
 
     /// <inheritdoc />
+    /// <summary>
+    /// Die Suchbegriffe in Frage-Reihenfolge (F-M937): erst der Name mit Jahr, dann die IMDb-Kennung.
+    /// Gemessen am 09.12.2026: die Suche nach <c>tt0133093</c> (The Matrix) gibt fremde Titel zurück —
+    /// ein Musikvideo, ein Lied, zwei Serien —, die Suche nach <c>The Matrix 1999</c> die richtige
+    /// Seite. Umgekehrt herum wurde ein Musikvideo-Untertitel zum Kandidaten für einen Spielfilm.
+    /// </summary>
+    /// <param name="name">Der Titelname, oder null.</param>
+    /// <param name="year">Das Jahr, wenn bekannt.</param>
+    /// <param name="imdbId">Die IMDb-Kennung, wenn bekannt.</param>
+    /// <returns>Die Begriffe; leer, wenn nichts zu fragen ist.</returns>
+    public static IReadOnlyList<string> Suchbegriffe(string? name, int? year, string? imdbId)
+    {
+        var liste = new List<string>();
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            liste.Add(year is { } jahr and > 1900
+                ? name.Trim() + " " + jahr.ToString(CultureInfo.InvariantCulture)
+                : name.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(imdbId))
+        {
+            string kennung = imdbId.Trim();
+            if (!liste.Contains(kennung, StringComparer.OrdinalIgnoreCase))
+            {
+                liste.Add(kennung);
+            }
+        }
+
+        return liste;
+    }
+
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         _client.ResetStatus();
 
-        // Einstieg ist die IMDb-Kennung, weil die Seite sie exakt auflöst; der Name ist der Rückfall
-        // und unscharf (gemessen: eine nackte Zahl liefert fremde Titel).
-        string? begriff = !string.IsNullOrWhiteSpace(request.ImdbId) ? request.ImdbId!.Trim() : null;
-        if (begriff is null)
+        // F-M937: der NAME führt die Suche, die IMDb-Kennung ist der Rückfall. Gemessen am 09.12.2026
+        // löst die Seite eine Kennung NICHT auf: `query=tt0133093` (The Matrix) lieferte fremde Titel
+        // — ein Musikvideo (`dj-felli-fel-…-boomerang`), ein Lied, zwei Serien —, während
+        // "The Matrix 1999" die richtige Seite nannte. Die falsche Kennung ist damit auch der Grund,
+        // warum ein Musikvideo-Untertitel als Kandidat für einen Spielfilm auftauchte.
+        string name = !string.IsNullOrWhiteSpace(request.Name) ? request.Name : request.OriginalName;
+        IReadOnlyList<string> begriffe = Suchbegriffe(name, request.Year, request.ImdbId);
+        if (begriffe.Count == 0)
         {
-            string name = !string.IsNullOrWhiteSpace(request.Name) ? request.Name : request.OriginalName;
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                    "subf2m.co is searched by name or IMDb id — the request carries neither"));
-            }
-
-            begriff = request.Year is { } jahr and > 1900
-                ? name.Trim() + " " + jahr.ToString(CultureInfo.InvariantCulture)
-                : name.Trim();
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "subf2m.co is searched by name or IMDb id — the request carries neither"));
         }
+
+        string begriff = begriffe[0];
 
         IReadOnlyList<Subf2mTreffer> treffer;
         try
@@ -202,6 +232,23 @@ public sealed class Subf2mEngine : ISourceEngine
         catch (Exception ex)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+        }
+
+        // F-M937: findet der Name nichts, wird die Kennung gefragt — nie umgekehrt.
+        if (treffer.Count == 0 && begriffe.Count > 1)
+        {
+            try
+            {
+                treffer = await _client.SearchAsync(begriffe[1], ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+            }
         }
 
         IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
