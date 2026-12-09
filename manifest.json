@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.61",
-        "changelog": "v12.4.2.61: the season overview names the languages a season carries. A language it never names is\n       remembered at once and neither the pack nor the episode pages are asked for it (F-M943).",
+        "version": "12.4.2.62",
+        "changelog": "v12.4.2.62: the overview is read BEFORE the pack: a language it never names costs no request at all,\n       not even one press on a button the page does not carry (F-M943).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.61-dev/Jellyfin.Plugin.SubdlSync_12.4.2.61.zip",
-        "checksum": "2d74d779f10f61896295945be6f7e424",
-        "timestamp": "2026-12-09T14:12:03Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.62-dev/Jellyfin.Plugin.SubdlSync_12.4.2.62.zip",
+        "checksum": "1d00b9ee252484ce85e58813974932c9",
+        "timestamp": "2026-12-09T14:34:39Z"
       }
     ]
   }
