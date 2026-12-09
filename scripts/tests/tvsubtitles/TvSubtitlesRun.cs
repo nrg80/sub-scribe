@@ -1250,7 +1250,7 @@ internal static class Program
             trackerQuelle.Contains("public static TimeSpan NextAskGap(TimeSpan gap, bool lastSearchEmpty)", StringComparison.Ordinal)
             // F-M949: seit 12.4.2.69 steht die Toleranz hinter demselben Ausdruck — die eine Funktion
             // bleibt die eine Funktion.
-            && trackerQuelle.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
+            && trackerQuelle.Contains("TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
             && !trackerQuelle.Contains("media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap", StringComparison.Ordinal),
             "NextAskGap in DownloadSearchTracker, IsDue darauf umgestellt");
         Check("F-M942: die Merkfrist ist der Takt minus drei Stunden und geht in jede Anfrage des Laufs",
