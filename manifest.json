@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.69",
-        "changelog": "v12.4.2.69: the refetch window ends three hours early, and a source that already searched the\n       entry within the window is skipped — it counts as done, so the stamp can land (F-M949).",
+        "version": "12.4.2.70",
+        "changelog": "v12.4.2.70: due is decided per source — the overall stamp records but no longer decides. One clock\n       per engine, one skip per engine; a source without allowance blocks nothing (F-M950).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.69-dev/Jellyfin.Plugin.SubdlSync_12.4.2.69.zip",
-        "checksum": "71f8f6b0d07f7ae62b81815f0340fe16",
-        "timestamp": "2026-12-09T20:37:49Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.70-dev/Jellyfin.Plugin.SubdlSync_12.4.2.70.zip",
+        "checksum": "5da9de281dac8d0143aab6a0ef6a7a2c",
+        "timestamp": "2026-12-09T21:19:27Z"
       }
     ]
   }
