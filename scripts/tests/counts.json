@@ -2027,8 +2027,8 @@
     "T574": {
       "suite": "endpoints",
       "checks": 1,
-      "requirement": "F-M948",
-      "title": "Der Takt verlangt die Suche aller eingeschalteten Quellen"
+      "requirement": "F-M950",
+      "title": "Faellig ist, was eine Quelle noch nicht gesehen hat — der Gesamtstempel entscheidet nicht"
     },
     "T575": {
       "suite": "endpoints",

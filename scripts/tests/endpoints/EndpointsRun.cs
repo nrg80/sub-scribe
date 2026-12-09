@@ -1522,28 +1522,26 @@ internal static class Program
             // Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
             // refetch frist erfolgreich waren ja überspringen".
             tracker661.Contains("public void MarkSourceAsked(string itemId, string sourceKey)", StringComparison.Ordinal)
-            && tracker661.Contains("public bool SourceSearchedWithin(string itemId, string sourceKey, TimeSpan window)", StringComparison.Ordinal)
+            && tracker661.Contains("public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey)", StringComparison.Ordinal)
             && f949Modell.Contains("public string? LastSearchPerSource { get; set; }", StringComparison.Ordinal)
             && f949Daten.Contains("+ \"LastSearchPerSource TEXT NULL, \"", StringComparison.Ordinal)
             && f949Daten.Contains("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;", StringComparison.Ordinal));
         Check("F-M949: eine Quelle innerhalb des Fensters wird uebersprungen und gilt als erledigt",
-            downloadSource.Contains("if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))", StringComparison.Ordinal)
+            downloadSource.Contains("if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key))", StringComparison.Ordinal)
             && downloadSource.Contains("kuerzlichGefragt.Add(key);", StringComparison.Ordinal)
-            && downloadSource.Contains("stamped: {Count} source(s) were already searched within the window (F-M949)", StringComparison.Ordinal)
+            && downloadSource.Contains("{Recent} already searched within the window (F-M950)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949", StringComparison.Ordinal));
 
-        Check("F-M948: der Takt verlangt die Suche ALLER eingeschalteten Quellen",
-            // Betreiber-Korrektur 09.12.2026: „Die vorherige Regelung war besser alle eingeschalteten
-            // quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
-            // Die Lockerung vom selben Abend ist zurückgenommen.
-            downloadSource.Contains(
-                "if (!_config.DownloadDryRun\n"
-                + "            && gefragteQuellen.Contains(MainSearchKey)\n"
-                + "            && ohneAntwort.Count == 0\n"
-                + "            && uebersprungeneQuellen == 0)",
-                StringComparison.Ordinal)
-            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal)
-            && !downloadSource.Contains("stamped anyway: {Missing}", StringComparison.Ordinal));
+        var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M950: faellig ist, was eine Quelle noch nicht gesehen hat — der Gesamtstempel entscheidet nicht",
+            // Betreiber-Anweisung 09.12.2026: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr.
+            // Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
+            tracker661.Contains("public bool IsDue(\n        string itemId,\n        TimeSpan gap,\n        IReadOnlyList<string> currentLanguages,\n        IReadOnlyList<string>? currentSources,\n        IReadOnlyList<string>? sourceKeys)", StringComparison.Ordinal)
+            && tracker661.Contains("if (alleFrisch)", StringComparison.Ordinal)
+            && downloadSource.Contains("EingeschalteteQuellen())", StringComparison.Ordinal)
+            && f950Seeder.Contains("null, eingeschaltet)", StringComparison.Ordinal)
+            && downloadSource.Contains("if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)", StringComparison.Ordinal)
+            && !downloadSource.Contains("&& uebersprungeneQuellen == 0)", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));

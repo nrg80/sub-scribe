@@ -121,9 +121,56 @@ public sealed class DownloadSearchTracker
         TimeSpan gap,
         IReadOnlyList<string> currentLanguages,
         IReadOnlyList<string>? currentSources)
+        => IsDue(itemId, gap, currentLanguages, currentSources, null);
+
+    /// <summary>
+    /// F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann
+    /// eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch
+    /// nicht due"): das Urteil kommt aus den QUELLEN-Stempeln. Hat jede eingeschaltete Quelle ihren
+    /// eigenen Zeitpunkt innerhalb des Fensters, ist der Eintrag nicht fällig — der Gesamtstempel
+    /// entscheidet nicht mehr. Fehlt für eine Quelle der Zeitpunkt, ist der Eintrag fällig, und der
+    /// Lauf fragt nur diese Quelle.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Refetch gap.</param>
+    /// <param name="currentLanguages">Languages currently configured.</param>
+    /// <param name="currentSources">Die Quellenlage von jetzt, oder null.</param>
+    /// <param name="sourceKeys">Die eingeschalteten Quellen, oder null.</param>
+    /// <returns>True when a search should run.</returns>
+    public bool IsDue(
+        string itemId,
+        TimeSpan gap,
+        IReadOnlyList<string> currentLanguages,
+        IReadOnlyList<string>? currentSources,
+        IReadOnlyList<string>? sourceKeys)
     {
         var media = FindByItemId(itemId);
-        if (media?.LastSearchUtc == null)
+        if (media == null)
+        {
+            return true;
+        }
+
+        if (sourceKeys is { Count: > 0 } && media.LastSearchPerSource is { Length: > 0 })
+        {
+            var stand = ParsePerSource(media.LastSearchPerSource);
+            TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);
+            bool alleFrisch = true;
+            foreach (string key in sourceKeys)
+            {
+                if (!stand.TryGetValue(key, out DateTime wann) || DateTime.UtcNow - wann >= frist)
+                {
+                    alleFrisch = false;
+                    break;
+                }
+            }
+
+            if (alleFrisch)
+            {
+                return false;   // jede eingeschaltete Quelle hat ihren eigenen Stempel im Fenster
+            }
+        }
+
+        if (media.LastSearchUtc == null)
         {
             return true;
         }
@@ -189,28 +236,24 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>
-    /// F-M949: hat DIESE Quelle den Eintrag innerhalb des Fensters schon gefragt? Gefragt ist der
-    /// Abstand seit ihrer letzten Frage, nicht der Gesamtstempel — deshalb ein eigener Merker.
+    /// F-M950: ist DIESE Quelle für diesen Eintrag fällig? Kein eigener Zeitpunkt heißt ja; ein
+    /// Zeitpunkt innerhalb des Fensters (Takt minus Toleranz) heißt nein.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Der Takt des Eintrags.</param>
     /// <param name="sourceKey">Der Quellenschlüssel.</param>
-    /// <param name="window">Das Fenster (Takt minus Toleranz).</param>
-    /// <returns>True when the source may be skipped for this item.</returns>
-    public bool SourceSearchedWithin(string itemId, string sourceKey, TimeSpan window)
+    /// <returns>True when the source should be asked.</returns>
+    public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey)
     {
-        if (window <= TimeSpan.Zero || string.IsNullOrWhiteSpace(sourceKey))
-        {
-            return false;
-        }
-
         var media = FindByItemId(itemId);
-        if (media?.LastSearchPerSource is not { Length: > 0 })
+        if (media == null)
         {
-            return false;
+            return true;
         }
 
+        TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);
         var stand = ParsePerSource(media.LastSearchPerSource);
-        return stand.TryGetValue(sourceKey, out var wann) && DateTime.UtcNow - wann < window;
+        return !stand.TryGetValue(sourceKey, out DateTime wann) || DateTime.UtcNow - wann >= frist;
     }
 
     /// <summary>Liest die Quellen-Zeitpunkte aus der gespeicherten Form.</summary>

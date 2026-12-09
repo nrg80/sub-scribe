@@ -534,6 +534,22 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="ausser">Eine Quelle, die nicht mitzählen soll.</param>
     /// <returns>True when at least one switched-on source is still in the run.</returns>
+    /// <summary>
+    /// F-M950: die eingeschalteten Abruf-Quellen als Schlüssel — die Bezugsgröße für „fällig": hat jede
+    /// von ihnen ihren eigenen Stempel im Fenster, braucht der Eintrag keinen Lauf.
+    /// </summary>
+    /// <returns>Die Schlüssel der eingeschalteten Quellen.</returns>
+    private List<string> EingeschalteteQuellen()
+        => _sources.Engines
+            .Where(e => e.Capabilities.DownloadEnabled)
+            .Select(e => e.Capabilities.Key)
+            .ToList();
+
+    /// <summary>
+    /// F-M945: lebt noch eine Quelle? Abgeschaltete Quellen zählen nicht mit.
+    /// </summary>
+    /// <param name="ausser">Der Schlüssel, der außer Betracht bleibt.</param>
+    /// <returns>True when at least one download source is still in the run.</returns>
     private bool LebtNochEineQuelle(string? ausser = null)
         => _sources.Engines.Any(e =>
             e.Capabilities.DownloadEnabled
@@ -1918,7 +1934,9 @@ public sealed class DownloadPipeline : IDisposable
         // F-M829: der Stempel führt die Quellenlage mit — eine geänderte Lage (Quelle dazu, weg oder
         // neu eingeschaltet) hebt den Takt von selbst auf, statt ein Urteil über drei Quellen als
         // Antwort auf eine Frage an vier stehen zu lassen.
-        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, QuellenFingerabdruck()))
+        // F-M950: das Tor fragt jetzt zusätzlich die eingeschalteten Quellen — hat jede ihren eigenen
+        // Zeitpunkt im Fenster, ist der Eintrag nicht fällig, auch ohne Gesamtstempel.
+        if (!_searchTracker.IsDue(item.Id.ToString(), refetchGap, targets, QuellenFingerabdruck(), EingeschalteteQuellen()))
         {
             summary.SkippedItems++;
             summary.SkippedNotDue++;
@@ -2586,9 +2604,10 @@ public sealed class DownloadPipeline : IDisposable
             // ERLEDIGT, nicht als ausgefallen — nur so kann der Stempel landen, wenn in diesem Lauf
             // eine andere Quelle fehlt. Ohne diesen Merker fragt jeder Nachlauf dieselben Quellen
             // erneut, und der Wochen-Takt kommt nie zustande.
-            TimeSpan fristFenster = DownloadSearchTracker.NextAskGap(refetchGap, _searchTracker.WasEmpty(item.Id.ToString()))
-                - DownloadSearchTracker.Tolerance(refetchGap);
-            if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))
+            // F-M950: EINE Regel für beide Seiten — `IsSourceDue` rechnet mit `NextAskGap` und der
+            // Toleranz aus F-M949, genau wie das Tor oben. Zwei Rechnungen für dieselbe Frage laufen
+            // sonst auseinander (Befund 09.12.2026).
+            if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key))
             {
                 kuerzlichGefragt.Add(key);
                 LogUtil.PerItem(
@@ -2842,34 +2861,27 @@ public sealed class DownloadPipeline : IDisposable
         // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
         // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
         // geänderte Quellenlage den Takt später von selbst aufhebt.
-        // F-M948 (Betreiber-Korrektur 09.12.2026, wörtlich: „Die vorherige Regelung war besser alle
-        // eingeschalteten quellen müssen den eintrag gesucht haben damit er als zum letzten datum als
-        // gesucht gilt"): der Stempel verlangt die Antwort JEDER EINGESCHALTETEN Quelle. Die Lockerung
-        // vom selben Abend („der Stempel zählt, was gefragt wurde") stand hier für gut eine Stunde und
-        // ist damit zurückgenommen: ein Eintrag, den drei von sechs Quellen nie gesehen haben, gilt
-        // nicht als gesucht. Der Fingerabdruck (F-M829) hebt den Takt zusätzlich auf, sobald sich die
-        // Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
-        if (!_config.DownloadDryRun
-            && gefragteQuellen.Contains(MainSearchKey)
-            && ohneAntwort.Count == 0
-            && uebersprungeneQuellen == 0)
+        // F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann
+        // eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item
+        // noch nicht due"): die Fälligkeit hängt an den QUELLEN-Stempeln (F-M949). Der Gesamtstempel
+        // wird weiterhin geschrieben — er trägt die Sprachliste, die Quellenlage und den Leer-Merker —,
+        // entscheidet aber nichts mehr. Eine Quelle, die in diesem Lauf fehlte, blockiert ihn nicht: sie
+        // führt ihren eigenen Zeitpunkt und wird nachgeholt, sobald ihr Fenster abgelaufen ist.
+        if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)
         {
             _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
-            if (kuerzlichGefragt.Count > 0)
+            if (ohneAntwort.Count > 0 || uebersprungeneQuellen > 0 || kuerzlichGefragt.Count > 0)
             {
                 LogUtil.PerItem(
                     _config.LogMode,
                     _logger,
-                    "[Sub Scribe-D] {File} — stamped: {Count} source(s) were already searched within the window (F-M949)",
+                    "[Sub Scribe-D] {File} — stamped for {Asked} source(s); {Missing} not part of this run, "
+                    + "{Recent} already searched within the window (F-M950)",
                     Path.GetFileName(mediaPath),
+                    gefragteQuellen.Count,
+                    ohneAntwort.Count + uebersprungeneQuellen,
                     kuerzlichGefragt.Count);
             }
-        }
-        else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
-        {
-            LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe-D] {File} — no search stamp: {Missing} source(s) of this item did not answer (F-M829); it stays due for the next run",
-                Path.GetFileName(mediaPath), ohneAntwort.Count + uebersprungeneQuellen);
         }
 
         // ID sanity check + fallback — compare the searched id with the

@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.69.
+**Status:** Implementation — v12.4.2.70.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 35 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 36 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2051,15 +2051,7 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(c)** Der Grund nennt den Topf, das Feuer hängt an der Frist der Auskunft, und der Lauf arbeitet mit den übrigen Quellen weiter (F-M945, F-M946).
 
-**F-M948 [U]:** **Der Takt verlangt die Suche aller eingeschalteten Quellen.** Betreiber-Korrektur 09.12.2026, wörtlich: „Die vorherige Regelung war besser alle eingeschalteten quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
-
-**(a)** Ein Eintrag gilt als gesucht, wenn die Hauptsuche geantwortet hat **und** keine eingeschaltete Quelle in diesem Lauf ausgefallen oder übergangen wurde. Die Lockerung vom selben Abend („der Stempel zählt, was gefragt wurde") ist damit zurückgenommen.
-
-**(b)** Der Grund für die Strenge: ein Eintrag, den drei von sechs Quellen nie gesehen haben, ist nicht als gesucht belegt. Der Wochen-Takt beginnt erst, wenn alle gefragt wurden.
-
-**(c)** Der Leer-Merker („niemand hat es") verlangt dieselbe Antwort aller eingeschalteten Quellen — er ist eine Aussage über die Verfügbarkeit.
-
-**(d)** Der Fingerabdruck hebt den Takt unverändert auf, sobald sich die Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
+**F-M948 [U]:** **Abgelöst durch F-M950.** Am 09.12.2026 verlangte der Gesamtstempel kurzzeitig die Antwort jeder eingeschalteten Quelle. Das hielt jeden Eintrag dauerhaft fällig, solange eine Quelle ihr Tageskontingent aufgebraucht hatte — der Wochen-Takt kam so nie zum Tragen. F-M950 nimmt die Fälligkeit aus den Quellen-Stempeln.
 
 **F-M949 [U]:** **Die Frist hat drei Stunden Toleranz, und eine Quelle, die den Eintrag schon gesehen hat, wird nicht erneut gefragt.** Betreiber-Anweisung 09.12.2026, wörtlich: „Evtl kann man die gesuchten quellen die innerhalb der refetch frist erfolgreich waren ja überspringen. Die refetch frist sollte ferner eine Toleranz haben 3 stunden vor ablauf darf wieder gesucht werden."
 
@@ -2070,6 +2062,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Beim Abarbeiten wird eine Quelle nicht gefragt, deren eigener Zeitpunkt innerhalb des Fensters liegt (Takt minus Toleranz). Sie gilt als **erledigt**, nicht als ausgefallen: nur so kann der Stempel aus F-M948 landen, wenn eine andere Quelle in diesem Lauf fehlt.
 
 **(d)** Alte Einträge ohne Quellen-Zeitpunkt werden einmal normal gefragt; der Merker entsteht beim ersten Lauf.
+
+**F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
+
+**(a)** Der Eintrag ist fällig, sobald **eine** eingeschaltete Quelle fällig ist: kein eigener Zeitpunkt, oder ihr Zeitpunkt älter als das Fenster (Takt minus Toleranz). Hat jede eingeschaltete Quelle einen frischen Zeitpunkt, ist der Eintrag nicht fällig.
+
+**(b)** Der Lauf fragt je Quelle nur, was für sie selbst fällig ist; eine Quelle im Fenster wird übersprungen und gilt als erledigt. Dieselbe Regel entscheidet an beiden Stellen, damit Tor und Lauf nicht auseinanderlaufen.
+
+**(c)** Der Gesamtstempel wird weiterhin geschrieben — er trägt Sprachliste, Quellenlage und Leer-Merker —, entscheidet aber nichts mehr. Eine in diesem Lauf fehlende Quelle blockiert ihn nicht.
+
+**(d)** Die Spracheinstellung bleibt ein Ungültig-Macher: eine geänderte Sprachliste macht den Eintrag sofort fällig, unabhängig von den Quellen-Zeitpunkten.
 
 ## 11. Content Registry and Identity
 
