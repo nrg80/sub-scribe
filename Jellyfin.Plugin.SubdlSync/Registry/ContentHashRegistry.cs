@@ -644,6 +644,8 @@ public sealed class ContentHashRegistry : IDisposable
         kollision.Season ??= alt.Season;
         kollision.Episode ??= alt.Episode;
         kollision.SubtitlesUploadedAt ??= alt.SubtitlesUploadedAt;
+        // F-M951: die Quellen-Zettel beider Zeilen zusammenführen — je Quelle gewinnt der jüngere.
+        kollision.LastSearchPerSource = MergePerSource(kollision.LastSearchPerSource, alt.LastSearchPerSource);
         kollision.LastSearchUtc ??= alt.LastSearchUtc;
         kollision.LastSearchLanguages ??= alt.LastSearchLanguages;
         kollision.LastSearchEmptyUtc ??= alt.LastSearchEmptyUtc;
@@ -4024,4 +4026,43 @@ public sealed class ContentHashRegistry : IDisposable
     public void Dispose()
     {
     }
+    /// <summary>
+    /// F-M951: führt die Quellen-Zettel zweier Zeilen zusammen, die als dieselbe Datei erkannt wurden.
+    /// Je Quelle gewinnt der jüngere Zeitpunkt — ein älterer Zettel darf einen neueren nicht ersetzen.
+    /// </summary>
+    /// <param name="links">Der Zettel der bleibenden Zeile, oder null.</param>
+    /// <param name="rechts">Der Zettel der verschwindenden Zeile, oder null.</param>
+    /// <returns>Die zusammengeführte Form für die Spalte.</returns>
+    private static string? MergePerSource(string? links, string? rechts)
+    {
+        static Dictionary<string, string> Teile(string? roh)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string teil in (roh ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int gleich = teil.IndexOf('=', StringComparison.Ordinal);
+                if (gleich > 0)
+                {
+                    map[teil[..gleich]] = teil[(gleich + 1)..];
+                }
+            }
+
+            return map;
+        }
+
+        var zusammen = Teile(links);
+        foreach (var paar in Teile(rechts))
+        {
+            if (!zusammen.TryGetValue(paar.Key, out string? vorhanden)
+                || string.CompareOrdinal(paar.Value, vorhanden) > 0)
+            {
+                zusammen[paar.Key] = paar.Value;
+            }
+        }
+
+        return zusammen.Count == 0
+            ? null
+            : string.Join(';', zusammen.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value}"));
+    }
+
 }

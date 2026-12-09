@@ -2027,8 +2027,8 @@
     "T574": {
       "suite": "endpoints",
       "checks": 1,
-      "requirement": "F-M950",
-      "title": "Faellig ist, was eine Quelle noch nicht gesehen hat — der Gesamtstempel entscheidet nicht"
+      "requirement": "F-M951",
+      "title": "Der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln"
     },
     "T575": {
       "suite": "endpoints",

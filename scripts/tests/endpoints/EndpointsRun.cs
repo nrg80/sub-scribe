@@ -1476,7 +1476,7 @@ internal static class Program
             // F-M942: der Takt kommt jetzt aus EINER Funktion, die auch der Staffel-Merker fragt — die
             // Aussage der Pruefung bleibt dieselbe: leer heisst laenger, sonst der eingestellte Takt.
             // F-M949: die Toleranz steht seit 12.4.2.69 hinter demselben Ausdruck.
-            && tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
+            && tracker661.Contains("TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
             && tracker661.Contains("=> lastSearchEmpty ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
         Check("F-M661: ein Treffer raeumt den Leer-Merker, die Reset-Wege raeumen mit",
             tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
@@ -1494,14 +1494,13 @@ internal static class Program
                 .Contains("+ \"LastSearchSources TEXT NULL, \"", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                 .Contains("ALTER TABLE file ADD COLUMN LastSearchSources TEXT NULL;", StringComparison.Ordinal));
-        Check("F-M829: der Takt hebt sich auf, wenn die Quellenlage nicht mehr die des Stempels ist",
-            tracker661.Contains("public bool IsDue(", StringComparison.Ordinal)
-            && tracker661.Contains("IReadOnlyList<string>? currentSources)", StringComparison.Ordinal)
-            && tracker661.Contains("media.LastSearchSources is { Length: > 0 } gespeichert", StringComparison.Ordinal)
-            && tracker661.Contains("media.LastSearchSources = sources is null ? null : NormalizeSources(sources);", StringComparison.Ordinal)
-            && tracker661.Contains("private static string NormalizeSources(IReadOnlyList<string> sources)", StringComparison.Ordinal)
-            && downloadSource.Contains("_searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());", StringComparison.Ordinal)
-            && downloadSource.Contains("private List<string> QuellenFingerabdruck()", StringComparison.Ordinal));
+        Check("F-M951: eine neue Quelle ist von selbst faellig — sie hat noch keinen Zettel",
+            // Der Quellen-Fingerabdruck aus F-M829 faellt weg: eine Quelle, die dazukommt, hat fuer den
+            // Eintrag keinen Zettel und ist damit faellig; eine, die wegfaellt, fragt niemand mehr.
+            tracker661.Contains("foreach (string key in sourceKeys)", StringComparison.Ordinal)
+            && tracker661.Contains("if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, sprachen))", StringComparison.Ordinal)
+            && !tracker661.Contains("media.LastSearchSources is { Length: > 0 } gespeichert", StringComparison.Ordinal)
+            && downloadSource.Contains("private List<string> EingeschalteteQuellen()", StringComparison.Ordinal));
         Check("F-M829: eine Quelle ohne Antwort faellt fuer den Rest des Laufs aus der Kette — Such- wie Abholweg",
             downloadSource.Contains("MerkeQuelleTot(bremsName, sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt);", StringComparison.Ordinal)
             && downloadSource.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal)
@@ -1516,32 +1515,33 @@ internal static class Program
         Check("F-M949: die Frist hat drei Stunden Toleranz — nicht mehr als die Frist selbst",
             // Betreiber-Anweisung 09.12.2026: „Die refetch frist sollte ferner eine Toleranz haben 3
             // stunden vor ablauf darf wieder gesucht werden".
-            tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
+            tracker661.Contains("TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
             && tracker661.Contains("=> gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;", StringComparison.Ordinal));
         Check("F-M949: jede Quelle merkt sich, wann SIE den Eintrag gefragt hat",
             // Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
             // refetch frist erfolgreich waren ja überspringen".
-            tracker661.Contains("public void MarkSourceAsked(string itemId, string sourceKey)", StringComparison.Ordinal)
-            && tracker661.Contains("public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey)", StringComparison.Ordinal)
+            tracker661.Contains("public void MarkSourceAsked(string itemId, string sourceKey, IReadOnlyList<string>? languages = null)", StringComparison.Ordinal)
+            && tracker661.Contains("public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey, IReadOnlyList<string>? languages = null)", StringComparison.Ordinal)
             && f949Modell.Contains("public string? LastSearchPerSource { get; set; }", StringComparison.Ordinal)
             && f949Daten.Contains("+ \"LastSearchPerSource TEXT NULL, \"", StringComparison.Ordinal)
             && f949Daten.Contains("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;", StringComparison.Ordinal));
         Check("F-M949: eine Quelle innerhalb des Fensters wird uebersprungen und gilt als erledigt",
-            downloadSource.Contains("if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key))", StringComparison.Ordinal)
+            downloadSource.Contains("if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key, targets))", StringComparison.Ordinal)
             && downloadSource.Contains("kuerzlichGefragt.Add(key);", StringComparison.Ordinal)
-            && downloadSource.Contains("{Recent} already searched within the window (F-M950)", StringComparison.Ordinal)
-            && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949", StringComparison.Ordinal));
+            && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
         var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
-        Check("F-M950: faellig ist, was eine Quelle noch nicht gesehen hat — der Gesamtstempel entscheidet nicht",
-            // Betreiber-Anweisung 09.12.2026: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr.
-            // Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
-            tracker661.Contains("public bool IsDue(\n        string itemId,\n        TimeSpan gap,\n        IReadOnlyList<string> currentLanguages,\n        IReadOnlyList<string>? currentSources,\n        IReadOnlyList<string>? sourceKeys)", StringComparison.Ordinal)
-            && tracker661.Contains("if (alleFrisch)", StringComparison.Ordinal)
-            && downloadSource.Contains("EingeschalteteQuellen())", StringComparison.Ordinal)
-            && f950Seeder.Contains("null, eingeschaltet)", StringComparison.Ordinal)
-            && downloadSource.Contains("if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)", StringComparison.Ordinal)
-            && !downloadSource.Contains("&& uebersprungeneQuellen == 0)", StringComparison.Ordinal));
+        Check("F-M951: der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln",
+            // Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er soll weg.
+            // Der Zettel führt Zeitpunkt UND Sprachliste; ein Sprachwechsel macht den Eintrag faellig.
+            tracker661.Contains("public bool AnySourceDue(", StringComparison.Ordinal)
+            && !tracker661.Contains("public static bool Faellig(", StringComparison.Ordinal)
+            && tracker661.Contains("private static bool Faellig((DateTime Wann, string Sprachen) zettel, TimeSpan frist, string sprachen)", StringComparison.Ordinal)
+            && tracker661.Contains("=> AnySourceDue(itemId, gap, currentLanguages, sourceKeys);", StringComparison.Ordinal)
+            && !tracker661.Contains("media.LastSearchUtc.Value >= ", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkFound(item.Id.ToString(), targets);", StringComparison.Ordinal)
+            && f950Seeder.Contains("null, eingeschaltet)", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));

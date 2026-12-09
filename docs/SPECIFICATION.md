@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.70.
+**Status:** Implementation — v12.4.2.71.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 36 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 37 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2062,6 +2062,18 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Beim Abarbeiten wird eine Quelle nicht gefragt, deren eigener Zeitpunkt innerhalb des Fensters liegt (Takt minus Toleranz). Sie gilt als **erledigt**, nicht als ausgefallen: nur so kann der Stempel aus F-M948 landen, wenn eine andere Quelle in diesem Lauf fehlt.
 
 **(d)** Alte Einträge ohne Quellen-Zeitpunkt werden einmal normal gefragt; der Merker entsteht beim ersten Lauf.
+
+**F-M951 [U]:** **Der Sammelzettel ist weg — je Quelle ein Zettel, und der nennt die Sprache.** Betreiber-Entscheidung 09.12.2026, wörtlich: „Wir brauchen den sammelzettel noch?" — „Ja", er soll weg.
+
+**(a)** Je Eintrag und Quelle steht ein Zettel: wann diese Quelle den Eintrag gefragt hat **und für welche Sprachliste**. Er entsteht beim Fragen, unabhängig davon, was andere Quellen getan haben.
+
+**(b)** Fällig ist der Eintrag, sobald eine eingeschaltete Quelle fällig ist: kein Zettel, eine **andere Sprachliste** oder älter als das Fenster (Takt minus Toleranz aus F-M949).
+
+**(c)** Ein Sprachwechsel macht den Eintrag damit von selbst wieder fällig — niemand muss etwas löschen. Eine neu eingeschaltete Quelle hat keinen Zettel und ist sofort dran; eine abgeschaltete fragt niemand mehr.
+
+**(d)** Der Sammelstempel (Zeitpunkt, Sprachliste, Quellenlage) entscheidet nichts mehr und wird nicht mehr geschrieben. Zählung, Reset und das Zusammenführen doppelter Zeilen arbeiten auf den Quellen-Zetteln.
+
+**(e)** Der Leer-Merker bleibt: er ist eine Aussage über die Verfügbarkeit des Titels, nicht über eine Quelle. Er verlangt weiterhin die Antwort jeder geplanten Quelle und fällt, sobald etwas gefunden wurde.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

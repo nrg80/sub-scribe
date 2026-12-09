@@ -2607,7 +2607,7 @@ public sealed class DownloadPipeline : IDisposable
             // F-M950: EINE Regel für beide Seiten — `IsSourceDue` rechnet mit `NextAskGap` und der
             // Toleranz aus F-M949, genau wie das Tor oben. Zwei Rechnungen für dieselbe Frage laufen
             // sonst auseinander (Befund 09.12.2026).
-            if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key))
+            if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key, targets))
             {
                 kuerzlichGefragt.Add(key);
                 LogUtil.PerItem(
@@ -2664,7 +2664,7 @@ public sealed class DownloadPipeline : IDisposable
 
                 _letzteFrageOhneAntwort = false;
                 gefragteQuellen.Add(key);
-                _searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949
+                _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949
 
                 // F-M866: auch die Hauptsuche sagt, was sie gehört hat. Vorher stand ihr Name NACKT in
                 // der Liste, und „kein Status lesbar" war von „hat nicht geantwortet" nicht zu
@@ -2806,7 +2806,7 @@ public sealed class DownloadPipeline : IDisposable
             antworten[key] = Api.SiteTrace.Answer(status, trefferZahl);
 
             gefragteQuellen.Add(key);
-            _searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949
+            _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949
         }
 
         // F-M663/F-M664: die HI-Treffer bleiben in ihren Koerben. Sie haengen an derselben Bedingung wie
@@ -2861,22 +2861,20 @@ public sealed class DownloadPipeline : IDisposable
         // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
         // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
         // geänderte Quellenlage den Takt später von selbst aufhebt.
-        // F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann
-        // eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item
-        // noch nicht due"): die Fälligkeit hängt an den QUELLEN-Stempeln (F-M949). Der Gesamtstempel
-        // wird weiterhin geschrieben — er trägt die Sprachliste, die Quellenlage und den Leer-Merker —,
-        // entscheidet aber nichts mehr. Eine Quelle, die in diesem Lauf fehlte, blockiert ihn nicht: sie
-        // führt ihren eigenen Zeitpunkt und wird nachgeholt, sobald ihr Fenster abgelaufen ist.
+        // F-M951 (Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er
+        // soll weg): es gibt keinen Sammelzettel mehr. Was gefragt wurde, steht in den Quellen-Zetteln
+        // (F-M949/F-M951), und die entscheiden auch die Fälligkeit. Hier bleibt nur eins: kam etwas,
+        // fällt der Leer-Merker, damit die nächste Frage nicht auf den langen Takt wartet.
         if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)
         {
-            _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
+            _searchTracker.MarkFound(item.Id.ToString(), targets);
             if (ohneAntwort.Count > 0 || uebersprungeneQuellen > 0 || kuerzlichGefragt.Count > 0)
             {
                 LogUtil.PerItem(
                     _config.LogMode,
                     _logger,
-                    "[Sub Scribe-D] {File} — stamped for {Asked} source(s); {Missing} not part of this run, "
-                    + "{Recent} already searched within the window (F-M950)",
+                    "[Sub Scribe-D] {File} — asked {Asked} source(s); {Missing} not part of this run, "
+                    + "{Recent} already searched within the window (F-M951)",
                     Path.GetFileName(mediaPath),
                     gefragteQuellen.Count,
                     ohneAntwort.Count + uebersprungeneQuellen,
