@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.48",
-        "changelog": "v12.4.2.48: subf2m.co was never asked in a run. The pipeline keeps only sources with a wired download\n       endpoint, and that catalogue only takes engines reporting UsesEngineEndpoint - the source showed\n       green with every switch on while the run skipped it (measured: 0 requests against 48/49/47/85 of\n       the others). It now reports the capability (F-M933 k).",
+        "version": "12.4.2.49",
+        "changelog": "v12.4.2.49: season packs from subf2m.co were never cached - the engine read the shared archive cache but\n       nothing ever wrote it, so every episode of a pack downloaded the whole ZIP again. It is stored after\n       a multi-file fetch now, and docs/ENGINES.md lists the wiring traps for the next source (F-M933 l).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.48-dev/Jellyfin.Plugin.SubdlSync_12.4.2.48.zip",
-        "checksum": "13f451b272bbd1b67a86f3cd49ed3311",
-        "timestamp": "2026-12-09T02:57:47Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.49-dev/Jellyfin.Plugin.SubdlSync_12.4.2.49.zip",
+        "checksum": "5dacb37337c8dc72b176d3e18cbb287e",
+        "timestamp": "2026-12-09T03:22:28Z"
       }
     ]
   }
