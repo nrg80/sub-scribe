@@ -33,18 +33,42 @@ public sealed class PacingHandler : DelegatingHandler
     /// Initializes a new instance of the <see cref="PacingHandler"/> class.
     /// </summary>
     /// <param name="inner">The handler that performs the actual request.</param>
-    public PacingHandler(HttpMessageHandler inner)
+    /// <param name="tmdbSlot">F-M955: nur die TMDb-Kette haelt den Abstand VOR dem Aufruf
+    /// (<c>true</c>). Die Quellen-Ketten zahlen wie bisher nach der Antwort; fuer sie gilt die Pause
+    /// je Eintrag (F-M953).</param>
+    public PacingHandler(HttpMessageHandler inner, bool tmdbSlot = false)
         : base(inner)
     {
+        _tmdbSlot = tmdbSlot;
     }
+
+    /// <summary>F-M955: ob diese Kette den Abstand vor dem Aufruf haelt.</summary>
+    private readonly bool _tmdbSlot;
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        // F-M955 (Betreiber-Korrektur 10.12.2026: „api call difference dedicated to tmdb calls war
+        // gemeint"): NUR die TMDb-Kette haelt den Abstand VOR dem Aufruf — „letzter api call beendet
+        // und jetztiger api call start", nur die fehlende Differenz. Waehrend einer Engine-Schleife
+        // (F-M953) wartet sie nicht; dort bezahlt der Eintrag am Ende einmal.
+        if (_tmdbSlot)
+        {
+            await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        // Immer danach — auch bei einem Fehlerstatus, denn die Anfrage hat stattgefunden.
+        if (_tmdbSlot)
+        {
+            // F-M955: die Marke setzt das ENDE der Anfrage — auch bei einem Fehlerstatus, denn die
+            // Anfrage hat stattgefunden.
+            ExternalApiPacer.MarkCallEnd();
+            return response;
+        }
+
+        // Die Quellen-Ketten: wie bisher die Pause NACH der Antwort, auch bei einem Fehlerstatus.
         await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);
         return response;
     }

@@ -43,6 +43,15 @@ public static class ExternalApiPacer
     /// </summary>
     private static readonly System.Threading.AsyncLocal<bool> _suspended = new();
 
+    /// <summary>
+    /// F-M955: Ende des letzten externen Aufrufs — der Anker, ab dem der nächste seinen Abstand
+    /// rechnet. Prozessweit geteilt wie bei den Transfers (F-M594).
+    /// </summary>
+    private static DateTime _lastCallEndUtc = DateTime.MinValue;
+
+    /// <summary>F-M955: Schloss um den Anker.</summary>
+    private static readonly object _slotLock = new();
+
     /// <summary>Gets the pause that is currently drawn after each external call.</summary>
     public static int PauseMs => Volatile.Read(ref _pauseMs);
 
@@ -81,6 +90,81 @@ public static class ExternalApiPacer
         if (ms > 0 && !ct.IsCancellationRequested)
         {
             await Task.Delay(ms, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// F-M955: wartet den Abstand VOR dem Aufruf — gemessen ab dem Ende des letzten Aufrufs.
+    /// <para>
+    /// Betreiber-Anweisung 10.12.2026, wörtlich: „Auch den tmdb api können wir umstellen auf letzter
+    /// api call beendet und jetztiger api call start. Wenn noch api rate limit gewartet werden muss,
+    /// dass vor dem start tun." Bis 12.4.2.72 wurde NACH jeder Antwort blind gewartet; was der
+    /// Aufrufer zwischen zwei Aufrufen arbeitete, kam obendrauf. Jetzt zählt es mit: gewartet wird nur
+    /// die fehlende Differenz, und zwar bevor die Anfrage rausgeht.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Cancellation token des Laufs.</param>
+    /// <returns>Ein Task, der fertig ist, wenn der Slot erreicht ist.</returns>
+    public static async Task WaitForApiSlotAsync(CancellationToken ct)
+    {
+        if (_suspended.Value)
+        {
+            return;
+        }
+
+        int ms = PauseMs;
+        if (ms <= 0)
+        {
+            return;
+        }
+
+        DateTime anker;
+        lock (_slotLock)
+        {
+            anker = _lastCallEndUtc;
+        }
+
+        if (anker == DateTime.MinValue)
+        {
+            return;
+        }
+
+        TimeSpan warten = anker.AddMilliseconds(ms) - DateTime.UtcNow;
+        if (warten <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        await Task.Delay(warten, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// F-M955: setzt den Anker auf JETZT — nach einer Anfrage, die wirklich stattgefunden hat, auch
+    /// wenn sie mit einem Fehlerstatus antwortete. Während einer Engine-Schleife (F-M953) passiert
+    /// nichts: dort bezahlt der Eintrag am Ende einmal.
+    /// </summary>
+    public static void MarkCallEnd()
+    {
+        if (_suspended.Value)
+        {
+            return;
+        }
+
+        lock (_slotLock)
+        {
+            _lastCallEndUtc = DateTime.UtcNow;
+        }
+    }
+
+    /// <summary>
+    /// F-M953: der Eintrag hat sein Rate-Limit bezahlt — der Anker rückt auf JETZT, damit der nächste
+    /// Aufruf außerhalb der Schleife ab hier rechnet und nicht doppelt zahlt.
+    /// </summary>
+    public static void MarkPausePaid()
+    {
+        lock (_slotLock)
+        {
+            _lastCallEndUtc = DateTime.UtcNow;
         }
     }
 

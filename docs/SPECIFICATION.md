@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 39 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 41 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2094,6 +2094,29 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Nach der Schleife wird EINMAL gewartet, und nur die fehlende Differenz zur eingestellten Pause. Ein Eintrag, der ohnehin länger gebraucht hat, wartet gar nicht.
 
 **(d)** Beides steht im Protokoll: `engine sweep {Ist} ms, the {Soll} ms rate limit is already covered` oder `engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item`.
+
+**F-M954 [U]:** **Auch der Transferslot wartet nur den Rest — und rechnet mit der eingestellten Rate, nicht mit einem gestreuten Wert.** Betreiber-Anweisung 10.12.2026, wörtlich: „Und das download rate limit ähnlich. Jetziger download gestartet minus Letzter download beendet, wenn dann noch zeit übrig bleibt soll der rest der Transfer aktuell 500/h gewartet werden."
+
+**(a)** Gemessen wird ab dem Ende des letzten echten Transfers bis zum Start des nächsten. Was die Spur dazwischen gearbeitet hat — Auspacken, Tore, Tonabgleich —, zählt als Wartezeit mit.
+
+**(b)** Das Ziel ist die eingestellte Rate ohne Jitter: bei 500/h **7.200 ms**. Der ±30-%-Jitter bleibt den kleinen Versätzen vorbehalten und rührt die Zusage nicht an.
+
+**(c)** Gewartet wird nur, was bis zum Ziel fehlt; liegt das Ende des letzten Transfers länger zurück, wartet nichts.
+
+**(d)** Die Wartezeit steht im Protokoll: `transfer slot — {Rate}/h = {Interval} ms; the {Waited} ms left were waited`.
+
+**F-M955 [U]:** **Der Abstand der TMDb-Aufrufe wird VOR dem Aufruf gehalten, gemessen ab dem Ende des letzten.** Betreiber-Anweisung 10.12.2026, wörtlich: „Auch den tmdb api können wir umstellen auf letzter api call beendet und jetztiger api call start. Wenn noch api rate limit gewartet werden muss, dass vor dem start tun." Präzisiert am selben Tag: „api call difference dedicated to tmdb calls war gemeint."
+
+**(a)** Die Regel gilt der **TMDb-Kette** — und nur ihr. Der Anker ist das Ende des letzten TMDb-Aufrufs; vor dem nächsten wird nur die fehlende Differenz zur eingestellten Pause gewartet.
+
+**(b)** Die Marke fällt nach der Antwort, auch nach einer Absage: die Anfrage hat stattgefunden und zählt.
+
+**(c)** Die Quellen-Ketten (tvsubtitles, moviesubtitles, SubDL, subsource, os) behalten die Pause NACH der Antwort; für ihre Suchen gilt die Pause je Eintrag (F-M953).
+
+**(d)** Während einer Engine-Schleife wartet auch die TMDb-Kette nicht (F-M953) und die Marke fällt nicht — dort bezahlt der Eintrag am Ende einmal, und dieser bezahlte Eintrag rückt den Anker auf jetzt. So zahlt niemand doppelt.
+
+**(e)** Damit zählt die Arbeit zwischen zwei TMDb-Aufrufen (Antwort auswerten, Kandidaten ordnen) als Wartezeit mit, statt obendrauf zu kommen.
+
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

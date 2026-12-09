@@ -1531,6 +1531,42 @@ internal static class Program
             && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
+        var f955Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f955Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f955Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        var f955Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
+        var f955Scribe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        Check("F-M955: der Abstand wird VOR dem Aufruf gehalten, gemessen ab dem Ende des letzten",
+            // Anweisung 10.12.2026: "letzter api call beendet und jetztiger api call start".
+            f955Pacer.Contains("public static async Task WaitForApiSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && f955Pacer.Contains("TimeSpan warten = anker.AddMilliseconds(ms) - DateTime.UtcNow;", StringComparison.Ordinal)
+            && f955Handler.Contains("await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken)", StringComparison.Ordinal));
+        Check("F-M955: die Marke faellt am ENDE der Anfrage, auch bei einer Absage",
+            f955Handler.IndexOf("ExternalApiPacer.MarkCallEnd();", StringComparison.Ordinal)
+                > f955Handler.IndexOf("await base.SendAsync(request, cancellationToken)", StringComparison.Ordinal)
+            && f955Pacer.Contains("private static DateTime _lastCallEndUtc = DateTime.MinValue;", StringComparison.Ordinal));
+        Check("F-M955: der Slot gehoert der TMDb-Kette — die Quellen zahlen weiter nach der Antwort",
+            // Betreiber-Korrektur 10.12.2026: "api call difference dedicated to tmdb calls war gemeint".
+            f955Handler.Contains("bool tmdbSlot = false", StringComparison.Ordinal)
+            && f955Reg.Split("tmdbSlot: true").Length - 1 == 2
+            && !f955Scribe.Contains("tmdbSlot: true", StringComparison.Ordinal)
+            && f955Handler.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal));
+        Check("F-M955: waehrend der Engine-Schleife wartet nichts, und der bezahlte Eintrag rueckt den Anker",
+            f955Pacer.Contains("public static void MarkPausePaid()", StringComparison.Ordinal)
+            && f955Pipe.Contains("Api.ExternalApiPacer.MarkPausePaid();", StringComparison.Ordinal));
+
+        var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
+        var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M954: der Transferslot rechnet mit der eingestellten Rate ohne Jitter",
+            // Anweisung 10.12.2026: der Rest bis 500/h wird gewartet — nicht ein gestreuter Wert.
+            f954Limiter.Contains("public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);", StringComparison.Ordinal)
+            && f954Limiter.Contains("int interval = TransferIntervalMs();", StringComparison.Ordinal)
+            && !f954Limiter.Contains("int interval = TransferPauseMs();", StringComparison.Ordinal));
+        Check("F-M954: gewartet wird nur der Rest seit dem Ende des letzten Transfers, und er wird gemeldet",
+            f954Limiter.Contains("public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && f954Limiter.Contains("TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;", StringComparison.Ordinal)
+            && f954Pipe.Contains("the {Waited} ms left were waited (F-M954)", StringComparison.Ordinal));
+
         var f953Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
         var f953Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M953: die Pause nach dem Aufruf ist waehrend der Engine-Schleife ausgesetzt",
@@ -1942,7 +1978,8 @@ internal static class Program
         var downSource594 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M594: der Limiter haelt einen Zeitanker und bietet Slot und Marke an",
             limiterSource594.Contains("private static DateTime _lastTransferDoneUtc = DateTime.MinValue;", StringComparison.Ordinal)
-            && limiterSource594.Contains("public async Task WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            // F-M954: der Slot gibt seit 12.4.2.73 die gewartete Zeit zurueck.
+            && limiterSource594.Contains("public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
             && limiterSource594.Contains("public void MarkTransferDone()", StringComparison.Ordinal));
         Check("F-M594: gewartet wird nur die DIFFERENZ zum Ziel, in der Vergangenheit gar nicht",
             limiterSource594.Contains("TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;", StringComparison.Ordinal)
@@ -3121,12 +3158,16 @@ internal static class Program
                 Check("F-M547: the API pause sits in every HTTP chain, inside the retry handler",
                     registratorQuelle547.Split("new Api.PacingHandler(").Length - 1 == 2,
                     (registratorQuelle547.Split("new Api.PacingHandler(").Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " Kette(n)");
-                Check("F-M547: the pause is drawn after the call and defaults to half a second",
+                // F-M955 (Anweisung 10.12.2026) hat die Richtung gedreht: der Abstand wird VOR dem
+                // Aufruf gehalten, gemessen ab dem Ende des letzten. Die halbe Sekunde ist geblieben.
+                // F-M955 (Korrektur 10.12.2026): die halbe Sekunde ist geblieben. Die Quellen-Ketten
+                // zahlen sie wie bisher NACH der Antwort, nur die TMDb-Kette haelt sie VOR dem Aufruf.
+                Check("F-M547/F-M955: the pause defaults to half a second; sources after the call, TMDb before",
                     pacerQuelle.Contains("public const int DefaultPauseMs = 500;", StringComparison.Ordinal)
-                    && pacerQuelle.Contains("await Task.Delay(ms, ct).ConfigureAwait(false);", StringComparison.Ordinal)
+                    && pacerQuelle.Contains("await Task.Delay(warten, ct).ConfigureAwait(false);", StringComparison.Ordinal)
                     && handlerQuelle.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
-                    && handlerQuelle.IndexOf("await base.SendAsync", StringComparison.Ordinal)
-                       < handlerQuelle.IndexOf("await ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal));
+                    && handlerQuelle.IndexOf("await ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+                       < handlerQuelle.IndexOf("await base.SendAsync", StringComparison.Ordinal));
                 Check("F-M547: a pause of zero is honoured — the pause can be switched off",
                     pacerQuelle.Contains("if (ms > 0 && !ct.IsCancellationRequested)", StringComparison.Ordinal)
                     && pacerQuelle.Contains("Volatile.Write(ref _pauseMs, ms < 0 ? 0 : ms);", StringComparison.Ordinal));
@@ -4980,20 +5021,32 @@ internal static class Program
         var zaehler = new CountingInnerHandler();
         using var taktClient = new HttpClient(
             new Jellyfin.Plugin.SubScribe.Api.TmdbCacheHandler(
-                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler)));
+                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler, tmdbSlot: true)));
         const string TaktUrl = "https://api.themoviedb.org/3/tv/1416?api_key=egal&language=de-DE";
 
+        // F-M955 (Anweisung 10.12.2026: „letzter api call beendet und jetztiger api call start …
+        // vor dem start tun"): der Takt liegt jetzt VOR der Anfrage. Der erste Abruf hat noch keinen
+        // Anker und geht sofort raus; der zweite zahlt den Abstand zum Ende des ersten.
         var uhr = System.Diagnostics.Stopwatch.StartNew();
         using (var erste = await taktClient.GetAsync(TaktUrl))
         {
             uhr.Stop();
         }
 
-        long msFehltreffer = uhr.ElapsedMilliseconds;
+        long msErsterAbruf = uhr.ElapsedMilliseconds;
+
+        const string TaktUrlZwei = "https://api.themoviedb.org/3/tv/1417?api_key=egal&language=de-DE";
+        var uhrB = System.Diagnostics.Stopwatch.StartNew();
+        using (var zweite = await taktClient.GetAsync(TaktUrlZwei))
+        {
+            uhrB.Stop();
+        }
+
+        long msFehltreffer = uhrB.ElapsedMilliseconds;
         int aufrufeNachFehltreffer = zaehler.Calls;
 
         var uhr2 = System.Diagnostics.Stopwatch.StartNew();
-        using (var zweite = await taktClient.GetAsync(TaktUrl))
+        using (var dritte = await taktClient.GetAsync(TaktUrl))
         {
             uhr2.Stop();
         }
@@ -5004,19 +5057,19 @@ internal static class Program
         Jellyfin.Plugin.SubScribe.Api.TmdbCache.Clear();
 
         Check(
-            "F-M783: a miss pays the API pause — the pause hangs on the real request",
-            aufrufeNachFehltreffer == 1 && msFehltreffer >= 450,
-            $"1 echter Abruf, {msFehltreffer} ms (Takt 500 ms)");
+            "F-M783/F-M955: a miss pays the API pause — before the call, measured from the last one",
+            aufrufeNachFehltreffer == 2 && msErsterAbruf < 300 && msFehltreffer >= 450,
+            $"erster Abruf {msErsterAbruf} ms (ohne Anker), zweiter {msFehltreffer} ms (Takt 500 ms)");
         Check(
             "F-M783: a cache hit pays nothing — the shelf answers before the pause is reached",
-            aufrufeNachTreffer == 1 && msTreffer < 200,
-            $"kein zweiter Abruf, {msTreffer} ms statt >= 500");
+            aufrufeNachTreffer == 2 && msTreffer < 200,
+            $"kein dritter Abruf, {msTreffer} ms statt >= 500");
         Check(
             "F-M783: the season index and the status probe hang in the same order — shelf outside, pause inside",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs"))
-                .Contains("new TmdbCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler())))", StringComparison.Ordinal)
+                .Contains("new TmdbCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"))
-                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler()))", StringComparison.Ordinal),
+                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))", StringComparison.Ordinal),
             "Ablage aussen, Takt innen — auch dort");
 
 

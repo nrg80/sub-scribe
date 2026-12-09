@@ -25,8 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
-  v12.4.2.73: the rate limit is paid once per item instead of once per call — a sweep that already
-       took longer pays nothing (F-M953).
+  v12.4.2.73: the rate limit is paid once per item (F-M953), the transfer slot waits only the rest to
+       the configured rate (F-M954), and the API spacing is waited BEFORE the call, measured from the
+       end of the last one (F-M955).
   v12.4.2.72: the batch write takes the same lock as every other access — an open status page could
        kill a running download (F-M952).
   v12.4.2.71: the overall search stamp is gone. One note per source carries its time and its language

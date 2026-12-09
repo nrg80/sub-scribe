@@ -76,8 +76,20 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
+    /// F-M954: der Abstand zwischen zwei echten Transfers OHNE Jitter — genau die eingestellte Rate
+    /// (3600/Rate; bei 500/h also 7,2 s). Betreiber-Anweisung 10.12.2026, wörtlich: „Und das download
+    /// rate limit ähnlich. Jetziger download gestartet minus Letzter download beendet, wenn dann noch
+    /// zeit übrig bleibt soll der rest der Transfer aktuell 500/h gewartet werden." Der Slot
+    /// (<see cref="WaitForTransferSlotAsync"/>) rechnet mit DIESEM Wert: der Jitter gehört an die
+    /// kleinen Versätze, nicht an die Zusage, die der Betreiber einstellt.
+    /// </summary>
+    /// <returns>Der Abstand in Millisekunden, nie unter einer Sekunde.</returns>
+    public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
+
+    /// <summary>
     /// F-M26: pause between two REAL transfers (upload→upload, download→download): the
-    /// steered interval (3600/rate), randomised by ±30 %.
+    /// steered interval (3600/rate), randomised by ±30 %. Seit F-M954 gilt der Jitter nur noch für
+    /// die kleinen Versätze; der Transferslot selbst rechnet mit <see cref="TransferIntervalMs"/>.
     /// </summary>
     /// <returns>Delay in milliseconds.</returns>
     public int TransferPauseMs()
@@ -166,9 +178,12 @@ public sealed class GlobalRateLimiter
     /// nichts — die Rate ist ein Deckel, kein Metronom, das Leerlauf nachholt.
     /// </summary>
     /// <param name="ct">Abbruch des Laufs.</param>
-    public async Task WaitForTransferSlotAsync(CancellationToken ct)
+    /// <returns>F-M954: die tatsächlich gewartete Zeit (Null, wenn der Slot schon erreicht war).</returns>
+    public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)
     {
-        int interval = TransferPauseMs();
+        // F-M954: das Ziel ist die eingestellte Rate ohne Jitter — bei 500/h sieben Sekunden und
+        // zweihundert Millisekunden, nicht gestreut zwischen 5,0 und 9,4 s.
+        int interval = TransferIntervalMs();
         DateTime anchor;
         lock (_slotLock)
         {
@@ -177,16 +192,17 @@ public sealed class GlobalRateLimiter
 
         if (anchor == DateTime.MinValue)
         {
-            return;
+            return TimeSpan.Zero;
         }
 
         TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;
         if (warten <= TimeSpan.Zero)
         {
-            return;
+            return TimeSpan.Zero;
         }
 
         await Task.Delay(warten, ct).ConfigureAwait(false);
+        return warten;
     }
 
     /// <summary>

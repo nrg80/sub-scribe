@@ -50,7 +50,7 @@ public class ScribeStatusController : ControllerBase
     /// <returns>The one client the status probes use.</returns>
     private static HttpClient BuildProbeClient()
     {
-        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler()))
+        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))
         {
             Timeout = TimeSpan.FromSeconds(100)
         };

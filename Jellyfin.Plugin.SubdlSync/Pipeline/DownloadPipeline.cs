@@ -1824,6 +1824,7 @@ public sealed class DownloadPipeline : IDisposable
                 datei,
                 istMs,
                 sollMs);
+            Api.ExternalApiPacer.MarkPausePaid();   // F-M955: der Eintrag ist bezahlt
             return;
         }
 
@@ -1837,6 +1838,10 @@ public sealed class DownloadPipeline : IDisposable
             sollMs);
 
         await Task.Delay(restMs, ct).ConfigureAwait(false);
+
+        // F-M955: der Eintrag hat bezahlt — der Anker der API-Slots rueckt auf jetzt, damit der
+        // naechste Aufruf ausserhalb der Schleife nicht ein zweites Mal zahlt.
+        Api.ExternalApiPacer.MarkPausePaid();
     }
 
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)
@@ -6599,7 +6604,21 @@ public sealed class DownloadPipeline : IDisposable
         // Tonabgleich und Gate-Pruefungen der naechsten Spur sind Teil der Pause, kein Zuschlag.
         // Auch die Wiederholungen dieses Abrufs (429, leere Antwort, F-M455) laufen hier durch und
         // bekommen ihren eigenen Slot — eine Wiederholung ist ebenfalls eine Uebertragung.
-        await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
+        // F-M954 (Anweisung 10.12.2026): gewartet wird „jetziger Download startet minus letzter
+        // Download beendet", und zwar der REST bis zur eingestellten Rate (500/h = 7,2 s, ohne
+        // Jitter). Was die Spur dazwischen an Arbeit hatte, zaehlt mit — es wird nicht blind
+        // nachgeholt, sondern nur ergaenzt, was fehlt.
+        TimeSpan slotWartezeit = await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
+        if (slotWartezeit > TimeSpan.Zero)
+        {
+            LogUtil.PerItem(
+                _config.LogMode,
+                _logger,
+                "[Sub Scribe-D] transfer slot — {Rate}/h = {Interval} ms; the {Waited} ms left were waited (F-M954)",
+                _limiter.TransfersPerHour,
+                _limiter.TransferIntervalMs(),
+                (int)slotWartezeit.TotalMilliseconds);
+        }
 
 
         // F-M485/F-M504: ein Kandidat wird bei SEINEM Endpunkt geholt. F-M769: WELCHER Weg das ist,

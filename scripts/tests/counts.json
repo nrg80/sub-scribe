@@ -2047,6 +2047,18 @@
       "checks": 3,
       "requirement": "F-M953",
       "title": "Das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf"
+    },
+    "T578": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M954",
+      "title": "Der Transferslot wartet den Rest mit der eingestellten Rate"
+    },
+    "T579": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M955",
+      "title": "Der API-Abstand wird vor dem Aufruf gehalten"
     }
   }
 }
