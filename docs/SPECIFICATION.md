@@ -2081,9 +2081,9 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(b)** Der Lauf fragt je Quelle nur, was für sie selbst fällig ist; eine Quelle im Fenster wird übersprungen und gilt als erledigt. Dieselbe Regel entscheidet an beiden Stellen, damit Tor und Lauf nicht auseinanderlaufen.
 
-**(c)** Der Gesamtstempel wird weiterhin geschrieben — er trägt Sprachliste, Quellenlage und Leer-Merker —, entscheidet aber nichts mehr. Eine in diesem Lauf fehlende Quelle blockiert ihn nicht.
+**(c)** Der Gesamtstempel entscheidet nichts mehr; F-M951 hat ihn ganz abgelöst und nimmt auch die Sprachliste mit auf den Zettel der Quelle.
 
-**(d)** Die Spracheinstellung bleibt ein Ungültig-Macher: eine geänderte Sprachliste macht den Eintrag sofort fällig, unabhängig von den Quellen-Zeitpunkten.
+**(d)** Die Spracheinstellung bleibt ein Ungültig-Macher: eine geänderte Sprachliste macht den Eintrag sofort fällig — seit F-M951, weil der Zettel der Quelle die Sprache trägt und nicht mehr passt.
 
 ## 11. Content Registry and Identity
 
