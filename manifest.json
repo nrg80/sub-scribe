@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.62",
-        "changelog": "v12.4.2.62: the overview is read BEFORE the pack: a language it never names costs no request at all,\n       not even one press on a button the page does not carry (F-M943).",
+        "version": "12.4.2.63",
+        "changelog": "v12.4.2.63: one log line per request to the site — page kind, path, and whether the season marker\n       held or which deadline it carries (F-M944). No behaviour change.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.62-dev/Jellyfin.Plugin.SubdlSync_12.4.2.62.zip",
-        "checksum": "1d00b9ee252484ce85e58813974932c9",
-        "timestamp": "2026-12-09T14:34:39Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.63-dev/Jellyfin.Plugin.SubdlSync_12.4.2.63.zip",
+        "checksum": "6aadfaa0cde01ec80db5a51a8b13c247",
+        "timestamp": "2026-12-09T15:09:49Z"
       }
     ]
   }
