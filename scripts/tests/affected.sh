@@ -43,6 +43,9 @@ ALL=0
 
 for f in "${FILES[@]}"; do
     case "$f" in
+        scripts/tests/*/*.cs)
+            # Aenderung am Testprogramm: die Suite selbst fahren.
+            s="${f#scripts/tests/}"; add "${s%%/*}" ;;
         docs/*|README.md)
             add spec-doc; add readability; add doc-hygiene ;;
         scripts/tests/counts.json|scripts/tests/*/check.py)

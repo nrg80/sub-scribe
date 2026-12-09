@@ -109,6 +109,8 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // damit der nächste Lauf die Serienliste gar nicht erst holen muss (F-M501).
         _client.LastResolvedShowId = showId.Value;
 
+
+
         // F-M664 (Betreiber-Anweisung 21.11.2026: „Innerhalb von tvst erst staffelzip dann einzel, dann
         // hi."): zwei Listen, weil es zwei Seiten und drei Stufen sind. `hits` traegt die REGULAERE Seite
         // (Stufe 1 und 2), `hiTreffer` die HI-Seite (Stufe 3). Die HI-Treffer werden erst am Ende
@@ -195,6 +197,16 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         // Ist beides gedeckt, wird die Folgenseite gar nicht gefragt.
         if (!regulaerGedeckt || !hiGedeckt)
         {
+            // F-M943 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst geführt wird in
+            // der Übersicht"): die Staffelseite führt JE FOLGE die Sprachen, die es gibt. Nennt sie die
+            // gewünschte nicht, ist der Einzelweg genauso aussichtslos wie das Paket — und die Seite
+            // wird nicht dafür geholt. Gemessen an „The Middle" Staffel 8: en und fr, kein de.
+            if (!await _client.SeasonCarriesLanguageAsync(showId.Value, query.Season, language, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                return hits;
+            }
+
             var pages = await _client.EpisodePagesAsync(showId.Value, query.Season, cancellationToken)
                 .ConfigureAwait(false);
 

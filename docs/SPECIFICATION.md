@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.60.
+**Status:** Implementation — v12.4.2.61.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 28 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 29 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2006,6 +2006,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(d)** Takt und Merker fragen DIESELBE Funktion: `NextAskGap` in `DownloadSearchTracker`, dieselbe, die `IsDue` benutzt. Vorher schlief ein Eintrag mit leerer Suche 30 Tage, während der Merker nach 6 Tagen 21 h abgelaufen wäre. Er hätte für genau diese Einträge nichts getan.
 
 **(e)** Der Merker liegt neben den Behältern als `<key>.miss` in der Ablage und zählt weder als Treffer noch als Ablage. Ein abgelaufener Vermerk wird entfernt und der Gegenstand neu gefragt; kommt doch eine ZIP, fällt er weg. Gemessen in T568.
+
+**F-M943 [U]:** **Die Übersicht einer Staffel sagt, ob eine Sprache überhaupt geführt wird.** Betreiber-Anweisung 09.12.2026, wörtlich: „Wenn de doch gar nicht bei tvst geführt wird in der Übersicht". Gemessen an „The Middle" Staffel 8: die Staffelseite nennt je Folge nur `en` (24 Folgen) und `fr` (23), kein `de` — der Lauf griff trotzdem 44-mal nach dem deutschen Staffelpaket.
+
+**(a)** Die Staffelseite führt die vorhandenen Sprachen als eigene Verweise je Folge (`episode-77929-en.html`). EIN Blick auf die Seite, die der Lauf für die Folgenliste ohnehin holt, beantwortet die Frage für alle Folgen einer Staffel.
+
+**(b)** Gefragt wird sie erst, wenn der Griff nach dem Paket leer blieb — ein Paket, das trägt, kostet dadurch keinen Abruf mehr als bisher. Bleibt der Griff leer und nennt die Übersicht die Sprache nicht, gilt die Staffel als entschieden: die Sprache wird gemerkt (F-M942), und auch der Einzelweg der Folgenseite bleibt ungefragt.
+
+**(c)** Eine leere Auskunft — die Seite war nicht lesbar — sperrt nichts. Dann entscheidet wie bisher der Griff selbst, nie die Lücke einer Seite.
+
+**(d)** Beide Leser der Staffelseite teilen sich EINEN Abruf je Lauf; das Aufräumen nach einer eigenen Anlage verwirft Folgenliste, Sprachauskunft und Seite gemeinsam. Gemessen in T569.
 
 ## 11. Content Registry and Identity
 

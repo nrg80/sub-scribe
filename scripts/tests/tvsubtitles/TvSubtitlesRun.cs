@@ -1251,6 +1251,52 @@ internal static class Program
             && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
             "drei Uebergabestellen (Hauptsuche, HI-Suche, Zusatzquelle)");
 
+        // T569 / F-M943 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst gefuehrt wird
+        // in der Uebersicht"): die Staffelseite nennt je Folge die Sprachen, die es gibt. Fehlt die
+        // gewuenschte, ist der Einzelweg genauso aussichtslos wie das Paket — und wird nicht gefragt.
+        string fm943Basis = Path.Combine(Path.GetTempPath(), "tvst-943-" + Guid.NewGuid().ToString("N")[..8]);
+        var fm943Cache = new ArchiveDiskCache();
+        fm943Cache.Configure(fm943Basis, 7, 256);
+        var fm943Handler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3), EpisodesOnPages = { 1, 2 } };
+        var fm943Client = new TvSubtitlesClient(new HttpClient(fm943Handler), fm943Cache);
+        var fm943Endpoint = new TvSubtitlesDownloadEndpoint(fm943Client);
+        var fm943De = await fm943Endpoint
+            .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
+        Check("F-M943: eine Sprache, die die Uebersicht nicht nennt, kostet keinen einzigen Folgenseiten-Abruf",
+            fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.EpisodePages == 0,
+            "Treffer " + fm943De.Count + ", Folgenliste " + fm943Handler.EpisodeListPages
+            + ", Folgenseite " + fm943Handler.EpisodePages);
+        Check("F-M943: der Grund nennt die Uebersicht, nicht eine fehlende ZIP",
+            (fm943Client.LastSeasonPackError ?? string.Empty).Contains("Uebersicht", StringComparison.Ordinal)
+            && (fm943Client.LastSeasonPackError ?? string.Empty).Contains("kein de", StringComparison.Ordinal),
+            "\"" + (fm943Client.LastSeasonPackError ?? "—") + "\"");
+
+        int fm943ZipVorher = fm943Handler.SeasonPages;
+        var fm943DeNochmal = await fm943Endpoint
+            .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "de")).ConfigureAwait(false);
+        Check("F-M943: die zweite Folge derselben Staffel drueckt nicht wieder auf den kaputten Knopf",
+            fm943DeNochmal.Count == 0 && fm943Handler.SeasonPages == fm943ZipVorher
+            && fm943Handler.EpisodePages == 0,
+            "ZIP-Abrufe " + fm943Handler.SeasonPages + " (vorher " + fm943ZipVorher + ")");
+
+        // Gegenprobe: eine Sprache, die die Uebersicht NENNT, geht ihren Weg unveraendert — und kostet
+        // dabei keinen Abruf mehr als vorher (die Uebersicht wird erst nach einem leeren Griff gelesen).
+        var fm943EnHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
+        var fm943EnEndpoint = new TvSubtitlesDownloadEndpoint(
+            new TvSubtitlesClient(new HttpClient(fm943EnHandler), null));
+        var fm943En = await fm943EnEndpoint
+            .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
+        Check("F-M943: eine Sprache, die die Uebersicht nennt, geht ihren Weg — ohne zusaetzlichen Abruf",
+            fm943En.Count > 0 && fm943EnHandler.SeasonPages == 1 && fm943EnHandler.EpisodeListPages == 0,
+            "Treffer " + fm943En.Count + ", Staffelseite " + fm943EnHandler.SeasonPages
+            + ", Folgenliste " + fm943EnHandler.EpisodeListPages);
+        Check("F-M943: beide Leser teilen EINEN Abruf der Staffelseite, und die Invalidierung raeumt beide",
+            tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
+            && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2
+            && tvstClient.Contains("_seasonHtml.Remove((showId, season))", StringComparison.Ordinal)
+            && tvstClient.Contains("_seasonLanguages.Clear();", StringComparison.Ordinal),
+            "gemeinsamer HTML-Merker, zwei Leser, beide Aufraeumwege");
+
         try
         {
             foreach (var d in Directory.GetDirectories(Path.GetTempPath(), Path.GetFileName(fm665Basis) + "*")
@@ -1362,6 +1408,12 @@ internal static class Program
         public bool SeasonPageCarriesDe { get; set; }
 
         /// <summary>
+        /// F-M943: die Sprachen, die die Uebersicht je Folge nennt. Vorgabe: nur englisch — der Fall,
+        /// an dem gemessen wurde („The Middle" Staffel 8 fuehrt en und fr, kein de).
+        /// </summary>
+        public HashSet<string> SeasonOverviewLanguages { get; } = new(StringComparer.Ordinal) { "en" };
+
+        /// <summary>
         /// F-M664: jede Anfrage in ihrer Reihenfolge, nur der Dateiname. Damit laesst sich die
         /// Stufenfolge (Staffel-ZIP vor Folgenseite) nachweisen statt behaupten.
         /// </summary>
@@ -1416,10 +1468,22 @@ internal static class Program
             if (name == "tvshow-3234-2.html")
             {
                 EpisodeListPages++;
+
+                // F-M943: die Staffelseite fuehrt JE FOLGE die Sprachen, die es gibt —
+                // `episode-9001-en.html` neben `episode-9001.html`. Die Uebersicht ist damit die
+                // Auskunft darueber, welche Sprachen diese Staffel traegt.
+                string sprachen = string.Concat(SeasonOverviewLanguages);
                 return Html("<html><body>" + string.Concat(EpisodesOnPages
                     .OrderBy(n => n)
-                    .Select(n => "<a href=\"/episode-" + (9000 + n).ToString(CultureInfo.InvariantCulture)
-                        + ".html\">E" + n.ToString(CultureInfo.InvariantCulture) + "</a>")) + "</body></html>");
+                    .Select(n =>
+                    {
+                        string pid = (9000 + n).ToString(CultureInfo.InvariantCulture);
+                        string jeSprache = string.Concat(SeasonOverviewLanguages.Select(
+                            sp => "<a href=\"episode-" + pid + "-" + sp + ".html\"><img src=\"images/flags/"
+                                + sp + ".gif\"></a>"));
+                        return "<a href=\"/episode-" + pid + ".html\">E" + n.ToString(CultureInfo.InvariantCulture)
+                            + "</a>" + jeSprache;
+                    })) + "</body></html>");
             }
 
             if (name.StartsWith("episode-", StringComparison.Ordinal))

@@ -161,6 +161,12 @@ minus three hours. That leaves one retry before the item is due anyway. With Dai
 six days and 21 hours, with Monthly 29 days and 21 hours. A run without a clock (Manual) writes nothing to disk
 and remembers the answer for its own duration only.
 
+Where the marker comes from: the season overview names the languages the season carries, one link per
+episode (`episode-77929-en.html`). That page is read once per run anyway for the episode list, so the
+answer costs no extra request: a language the overview never names is remembered at once, and the
+single-episode path stays unasked as well. A language that is named is untouched — a pack that carries
+it costs exactly what it cost before.
+
 An expired marker is removed and the season is asked again. A ZIP that arrives removes it at once, so a source
 that starts carrying the language is not held back by an old note.
 
@@ -196,4 +202,4 @@ pack switch of its own. T546 and T548 cover the envelope store: the track it is 
 readable old rows, and the refresh that prunes every store.
 
 [SPECIFICATION.md](SPECIFICATION.md), F-M370, F-M542, F-M555, F-M663, F-M665, F-M719, F-M763, F-M766, F-M767,
-F-M768, F-M772, F-M773, F-M775, F-M776, F-M777, F-M778, F-M912, F-M913, F-M915, F-M942. F-M774 is deliberately not built.
+F-M768, F-M772, F-M773, F-M775, F-M776, F-M777, F-M778, F-M912, F-M913, F-M915, F-M942, F-M943. F-M774 is deliberately not built.
