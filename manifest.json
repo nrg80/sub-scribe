@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.52",
-        "changelog": "v12.4.2.52: two defects from the first live run of the format converter. A German cp1252 file lost every\n       umlaut (195 replacement characters) because the pipeline carried its own decoder that fell back to\n       lossy UTF-8 for Western languages - it now uses the one decoder (F-M936). And a film that the site\n       lists twice was asked on the empty stub page, so it counted as \"not available\" in every language\n       while the full page carried 47 Arabic, 4 Russian, 100 English and 4 German entries (F-M937).",
+        "version": "12.4.2.53",
+        "changelog": "v12.4.2.53: the first attempt at 12.4.2.52 still missed the film, because the search led with the IMDb\n       id and the site does not resolve one: tt0133093 answered with a music video, a song and two series.\n       The name with the year now leads, the id is the fallback (F-M937).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.52-dev/Jellyfin.Plugin.SubdlSync_12.4.2.52.zip",
-        "checksum": "7bdd96996f084abbd1721ff1d4b1acee",
-        "timestamp": "2026-12-09T07:43:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.53-dev/Jellyfin.Plugin.SubdlSync_12.4.2.53.zip",
+        "checksum": "9b703b3be32cd7f99e8c3a0f46035e02",
+        "timestamp": "2026-12-09T07:59:09Z"
       }
     ]
   }
