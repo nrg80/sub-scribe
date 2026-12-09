@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.64",
-        "changelog": "v12.4.2.64: the run ends only when no source is left. A spent allowance of one source drops that\n       source, the others keep working — the liveness test asks for the switch, not for an account\n       (F-M945).",
+        "version": "12.4.2.65",
+        "changelog": "v12.4.2.65: \"ready for download\" asks what the source needs, not whether it has an account — tvst,\n       subf2m and moviesubtitles need none. The run ends only at 6 of 6 out, switched-off sources\n       count as out, and every dropout names the count (F-M945, F-M946).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.64-dev/Jellyfin.Plugin.SubdlSync_12.4.2.64.zip",
-        "checksum": "bc25b0ce1cdf377e70dcb54b93fde14e",
-        "timestamp": "2026-12-09T18:28:42Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.65-dev/Jellyfin.Plugin.SubdlSync_12.4.2.65.zip",
+        "checksum": "d67a9deecd01ab64cf6fb1e5976d353d",
+        "timestamp": "2026-12-09T18:50:59Z"
       }
     ]
   }
