@@ -320,6 +320,14 @@ public class FileEntity
     /// </summary>
     public string? LastSearchSources { get; set; }
 
+    /// <summary>
+    /// F-M949: je Quelle der Zeitpunkt, an dem SIE diesen Eintrag zuletzt gefragt hat, als
+    /// <c>key=ticks</c> durch Semikolon getrennt. Der Gesamtstempel sagt nur „wann zuletzt" — fehlt in
+    /// einem Lauf eine Quelle, kommt er gar nicht zustande, und niemand weiß, wer den Eintrag schon
+    /// gesehen hat.
+    /// </summary>
+    public string? LastSearchPerSource { get; set; }
+
     /// <summary>Last time this media record was seen/updated.</summary>
     public DateTime LastSeen { get; set; } = DateTime.UtcNow;
 }

@@ -184,6 +184,7 @@ public sealed class ScribeDbContext : IDisposable
         + "LastSearchEmptyUtc TEXT NULL, "
         // F-M829: die Quellenlage, mit der der Suchstempel geschrieben wurde.
         + "LastSearchSources TEXT NULL, "
+        + "LastSearchPerSource TEXT NULL, "
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
@@ -1535,6 +1536,13 @@ public sealed class ScribeDbContext : IDisposable
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchSources TEXT NULL;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchSources added to file.");
+            }
+
+            // F-M949: derselbe Nachzug fuer den Quellen-Merker — die Spalte ist spaeter dazugekommen.
+            if (existing.Count > 0 && !existing.Contains("LastSearchPerSource"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchPerSource added to file.");
             }
         }
         catch (Exception ex)

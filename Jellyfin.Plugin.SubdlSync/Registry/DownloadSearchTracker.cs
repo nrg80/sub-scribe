@@ -148,9 +148,101 @@ public sealed class DownloadSearchTracker
         // F-M661: a search that came back empty does not buy the configured gap but the longer one
         // — the language list has already been checked above, so the mark belongs to what is asked
         // now. A search that found something clears the mark in MarkSearched.
-        TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null);
+        // F-M949 (Betreiber-Anweisung 09.12.2026: „Die refetch frist sollte ferner eine Toleranz haben
+        // 3 stunden vor ablauf darf wieder gesucht werden"): die Frist gilt drei Stunden früher als
+        // abgelaufen. Ein Wochen-Takt von 6 Tagen 21 Stunden ist damit nach 6 Tagen 18 Stunden fällig.
+        TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);
         return DateTime.UtcNow - media.LastSearchUtc.Value >= effective;
     }
+
+    /// <summary>
+    /// F-M949: die Toleranz vor Ablauf der Frist — drei Stunden (Betreiber-Anweisung 09.12.2026: „3
+    /// stunden vor ablauf darf wieder gesucht werden"). Bei einer Frist von drei Stunden oder weniger
+    /// bleibt sie null; eine Toleranz darf eine kurze Frist nicht aufheben.
+    /// </summary>
+    /// <param name="gap">Der Takt des Eintrags.</param>
+    /// <returns>Die Zugabe, nie größer als der Takt selbst.</returns>
+    public static TimeSpan Tolerance(TimeSpan gap)
+        => gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;
+
+    /// <summary>
+    /// F-M949 (Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
+    /// refetch frist erfolgreich waren ja überspringen"): merkt sich, dass EINE Quelle diesen Eintrag
+    /// gefragt hat — auch dann, wenn der Gesamtstempel scheitert, weil eine andere Quelle fehlte.
+    /// Ohne diesen Merker weiß niemand, wer den Eintrag schon gesehen hat, und die nächste Runde
+    /// fragt alle erneut.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="sourceKey">Der Quellenschlüssel, z. B. <c>tvst</c>.</param>
+    public void MarkSourceAsked(string itemId, string sourceKey)
+    {
+        var media = FindByItemId(itemId);
+        if (media == null || string.IsNullOrWhiteSpace(sourceKey))
+        {
+            return;
+        }
+
+        var stand = ParsePerSource(media.LastSearchPerSource);
+        stand[sourceKey] = DateTime.UtcNow;
+        media.LastSearchPerSource = WritePerSource(stand);
+        _db.Files.Update(media);
+    }
+
+    /// <summary>
+    /// F-M949: hat DIESE Quelle den Eintrag innerhalb des Fensters schon gefragt? Gefragt ist der
+    /// Abstand seit ihrer letzten Frage, nicht der Gesamtstempel — deshalb ein eigener Merker.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="sourceKey">Der Quellenschlüssel.</param>
+    /// <param name="window">Das Fenster (Takt minus Toleranz).</param>
+    /// <returns>True when the source may be skipped for this item.</returns>
+    public bool SourceSearchedWithin(string itemId, string sourceKey, TimeSpan window)
+    {
+        if (window <= TimeSpan.Zero || string.IsNullOrWhiteSpace(sourceKey))
+        {
+            return false;
+        }
+
+        var media = FindByItemId(itemId);
+        if (media?.LastSearchPerSource is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        var stand = ParsePerSource(media.LastSearchPerSource);
+        return stand.TryGetValue(sourceKey, out var wann) && DateTime.UtcNow - wann < window;
+    }
+
+    /// <summary>Liest die Quellen-Zeitpunkte aus der gespeicherten Form.</summary>
+    /// <param name="gespeichert">Die gespeicherte Form, z. B. <c>tvst=638...;os=638...</c>.</param>
+    /// <returns>Je Quellenschlüssel der Zeitpunkt (UTC).</returns>
+    private static Dictionary<string, DateTime> ParsePerSource(string? gespeichert)
+    {
+        var stand = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(gespeichert))
+        {
+            return stand;
+        }
+
+        foreach (string teil in gespeichert.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int gleich = teil.IndexOf('=', StringComparison.Ordinal);
+            if (gleich <= 0 || !long.TryParse(teil[(gleich + 1)..], out long ticks))
+            {
+                continue;
+            }
+
+            stand[teil[..gleich]] = new DateTime(ticks, DateTimeKind.Utc);
+        }
+
+        return stand;
+    }
+
+    /// <summary>Schreibt die Quellen-Zeitpunkte in die gespeicherte Form.</summary>
+    /// <param name="stand">Je Quellenschlüssel der Zeitpunkt.</param>
+    /// <returns>Die Form für die Spalte.</returns>
+    private static string WritePerSource(Dictionary<string, DateTime> stand)
+        => string.Join(';', stand.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value.Ticks}"));
 
     /// <summary>Is this item due, ignoring the language list.</summary>
     /// <param name="itemId">Jellyfin item id.</param>

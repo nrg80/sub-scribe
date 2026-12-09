@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.68.
+**Status:** Implementation — v12.4.2.69.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 34 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 35 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2060,6 +2060,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Der Leer-Merker („niemand hat es") verlangt dieselbe Antwort aller eingeschalteten Quellen — er ist eine Aussage über die Verfügbarkeit.
 
 **(d)** Der Fingerabdruck hebt den Takt unverändert auf, sobald sich die Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
+
+**F-M949 [U]:** **Die Frist hat drei Stunden Toleranz, und eine Quelle, die den Eintrag schon gesehen hat, wird nicht erneut gefragt.** Betreiber-Anweisung 09.12.2026, wörtlich: „Evtl kann man die gesuchten quellen die innerhalb der refetch frist erfolgreich waren ja überspringen. Die refetch frist sollte ferner eine Toleranz haben 3 stunden vor ablauf darf wieder gesucht werden."
+
+**(a)** Fällig ist ein Eintrag drei Stunden vor Ablauf seines Takts: bei einem Wochen-Takt von 6 Tagen und 21 Stunden also nach 6 Tagen und 18 Stunden. Die Zugabe ist nie größer als der Takt selbst, damit eine kurze Frist nicht aufgehoben wird.
+
+**(b)** Jede Quelle führt ihren **eigenen** Zeitpunkt am Eintrag, gesetzt sobald sie ihn gefragt hat — auch dann, wenn der Gesamtstempel scheitert, weil eine andere Quelle fehlte. Der Gesamtstempel allein sagt nur „wann zuletzt" und kommt im Problemfall gar nicht zustande.
+
+**(c)** Beim Abarbeiten wird eine Quelle nicht gefragt, deren eigener Zeitpunkt innerhalb des Fensters liegt (Takt minus Toleranz). Sie gilt als **erledigt**, nicht als ausgefallen: nur so kann der Stempel aus F-M948 landen, wenn eine andere Quelle in diesem Lauf fehlt.
+
+**(d)** Alte Einträge ohne Quellen-Zeitpunkt werden einmal normal gefragt; der Merker entsteht beim ersten Lauf.
 
 ## 11. Content Registry and Identity
 

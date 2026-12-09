@@ -2550,6 +2550,7 @@ public sealed class DownloadPipeline : IDisposable
         // Lauf schon ausgefallen ist. Auch das ist keine Antwort — und damit kein Urteil, das
         // gestempelt werden darf.
         int uebersprungeneQuellen = 0;
+        var kuerzlichGefragt = new List<string>();   // F-M949: diese Quelle hat den Eintrag schon gesehen
 
         foreach (var engine in quellenReihenfolge)
         {
@@ -2576,6 +2577,26 @@ public sealed class DownloadPipeline : IDisposable
             if (IstInZwangspause(key))
             {
                 uebersprungeneQuellen++;   // F-M890: nicht gefragt ist nicht "nichts gefunden"
+                continue;
+            }
+
+            // F-M949 (Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die
+            // innerhalb der refetch frist erfolgreich waren ja überspringen"): eine Quelle, die diesen
+            // Eintrag innerhalb der Frist schon gefragt hat, wird nicht erneut gefragt. Sie gilt als
+            // ERLEDIGT, nicht als ausgefallen — nur so kann der Stempel landen, wenn in diesem Lauf
+            // eine andere Quelle fehlt. Ohne diesen Merker fragt jeder Nachlauf dieselben Quellen
+            // erneut, und der Wochen-Takt kommt nie zustande.
+            TimeSpan fristFenster = DownloadSearchTracker.NextAskGap(refetchGap, _searchTracker.WasEmpty(item.Id.ToString()))
+                - DownloadSearchTracker.Tolerance(refetchGap);
+            if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))
+            {
+                kuerzlichGefragt.Add(key);
+                LogUtil.PerItem(
+                    _config.LogMode,
+                    _logger,
+                    "[Sub Scribe-D] {File} — {Source} skipped: searched this item within the refetch window (F-M949)",
+                    Path.GetFileName(mediaPath),
+                    caps.DisplayName);
                 continue;
             }
 
@@ -2624,6 +2645,7 @@ public sealed class DownloadPipeline : IDisposable
 
                 _letzteFrageOhneAntwort = false;
                 gefragteQuellen.Add(key);
+                _searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949
 
                 // F-M866: auch die Hauptsuche sagt, was sie gehört hat. Vorher stand ihr Name NACKT in
                 // der Liste, und „kein Status lesbar" war von „hat nicht geantwortet" nicht zu
@@ -2765,6 +2787,7 @@ public sealed class DownloadPipeline : IDisposable
             antworten[key] = Api.SiteTrace.Answer(status, trefferZahl);
 
             gefragteQuellen.Add(key);
+            _searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949
         }
 
         // F-M663/F-M664: die HI-Treffer bleiben in ihren Koerben. Sie haengen an derselben Bedingung wie
@@ -2832,6 +2855,15 @@ public sealed class DownloadPipeline : IDisposable
             && uebersprungeneQuellen == 0)
         {
             _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
+            if (kuerzlichGefragt.Count > 0)
+            {
+                LogUtil.PerItem(
+                    _config.LogMode,
+                    _logger,
+                    "[Sub Scribe-D] {File} — stamped: {Count} source(s) were already searched within the window (F-M949)",
+                    Path.GetFileName(mediaPath),
+                    kuerzlichGefragt.Count);
+            }
         }
         else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
         {

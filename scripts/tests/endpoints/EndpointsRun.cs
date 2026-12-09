@@ -1475,7 +1475,8 @@ internal static class Program
             && tracker661.Contains("Math.Min(30d, gap.TotalDays * EmptySearchFactor)", StringComparison.Ordinal)
             // F-M942: der Takt kommt jetzt aus EINER Funktion, die auch der Staffel-Merker fragt — die
             // Aussage der Pruefung bleibt dieselbe: leer heisst laenger, sonst der eingestellte Takt.
-            && tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null);", StringComparison.Ordinal)
+            // F-M949: die Toleranz steht seit 12.4.2.69 hinter demselben Ausdruck.
+            && tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
             && tracker661.Contains("=> lastSearchEmpty ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
         Check("F-M661: ein Treffer raeumt den Leer-Merker, die Reset-Wege raeumen mit",
             tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
@@ -1510,6 +1511,27 @@ internal static class Program
             downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
             && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
             && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal));
+        var f949Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var f949Modell = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        Check("F-M949: die Frist hat drei Stunden Toleranz — nicht mehr als die Frist selbst",
+            // Betreiber-Anweisung 09.12.2026: „Die refetch frist sollte ferner eine Toleranz haben 3
+            // stunden vor ablauf darf wieder gesucht werden".
+            tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
+            && tracker661.Contains("=> gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;", StringComparison.Ordinal));
+        Check("F-M949: jede Quelle merkt sich, wann SIE den Eintrag gefragt hat",
+            // Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
+            // refetch frist erfolgreich waren ja überspringen".
+            tracker661.Contains("public void MarkSourceAsked(string itemId, string sourceKey)", StringComparison.Ordinal)
+            && tracker661.Contains("public bool SourceSearchedWithin(string itemId, string sourceKey, TimeSpan window)", StringComparison.Ordinal)
+            && f949Modell.Contains("public string? LastSearchPerSource { get; set; }", StringComparison.Ordinal)
+            && f949Daten.Contains("+ \"LastSearchPerSource TEXT NULL, \"", StringComparison.Ordinal)
+            && f949Daten.Contains("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;", StringComparison.Ordinal));
+        Check("F-M949: eine Quelle innerhalb des Fensters wird uebersprungen und gilt als erledigt",
+            downloadSource.Contains("if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))", StringComparison.Ordinal)
+            && downloadSource.Contains("kuerzlichGefragt.Add(key);", StringComparison.Ordinal)
+            && downloadSource.Contains("stamped: {Count} source(s) were already searched within the window (F-M949)", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949", StringComparison.Ordinal));
+
         Check("F-M948: der Takt verlangt die Suche ALLER eingeschalteten Quellen",
             // Betreiber-Korrektur 09.12.2026: „Die vorherige Regelung war besser alle eingeschalteten
             // quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
