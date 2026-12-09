@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.60",
-        "changelog": "v12.4.2.60: a season that carries no ZIP for a language is remembered instead of asked again on every\n       episode: in the run for free, across runs until the item's own re-ask clock minus three hours (F-M942).",
+        "version": "12.4.2.61",
+        "changelog": "v12.4.2.61: the season overview names the languages a season carries. A language it never names is\n       remembered at once and neither the pack nor the episode pages are asked for it (F-M943).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.60-dev/Jellyfin.Plugin.SubdlSync_12.4.2.60.zip",
-        "checksum": "632542b93f6fc47f5bec8a9c7b5c2ee8",
-        "timestamp": "2026-12-09T13:07:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.61-dev/Jellyfin.Plugin.SubdlSync_12.4.2.61.zip",
+        "checksum": "2d74d779f10f61896295945be6f7e424",
+        "timestamp": "2026-12-09T14:12:03Z"
       }
     ]
   }
