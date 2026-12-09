@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.55",
-        "changelog": "v12.4.2.55: subf2m is searched by its IMDb id only, never by title (F-M938) - a title search returns a\n       foreign film of the same series whose runtime the gate cannot separate. The name now only orders\n       the pages, it no longer drops any. Measured: four titles resolve end to end, The Matrix does not.",
+        "version": "12.4.2.56",
+        "changelog": "v12.4.2.56: the statistics now name the reasons behind the rejected candidates, not just their sum\n       (F-M939), and the f2m engine writes through the one channel the sources share instead of bypassing\n       the log mode (F-M940).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.55-dev/Jellyfin.Plugin.SubdlSync_12.4.2.55.zip",
-        "checksum": "953ab917bf0eea53996b646c692a5308",
-        "timestamp": "2026-12-09T08:51:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.56-dev/Jellyfin.Plugin.SubdlSync_12.4.2.56.zip",
+        "checksum": "69b2b91a1b2da53c426dbcd3bba29024",
+        "timestamp": "2026-12-09T09:49:48Z"
       }
     ]
   }
