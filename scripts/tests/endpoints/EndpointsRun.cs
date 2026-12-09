@@ -1510,16 +1510,18 @@ internal static class Program
             downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
             && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
             && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal));
-        Check("F-M948: der Takt stempelt, was gefragt wurde — ein Ausfall stoppt ihn nicht mehr",
-            // Betreiber-Korrektur 09.12.2026: „Das sind sehr merkwürdige regeln die ich so nicht gesetzt
-            // habe" und „Dann sollte fast nix due sein". Gemessen: 605 übersprungen, davon nur 67 not due.
+        Check("F-M948: der Takt verlangt die Suche ALLER eingeschalteten Quellen",
+            // Betreiber-Korrektur 09.12.2026: „Die vorherige Regelung war besser alle eingeschalteten
+            // quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
+            // Die Lockerung vom selben Abend ist zurückgenommen.
             downloadSource.Contains(
-                "if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))\n"
-                + "        {\n"
-                + "            _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());",
+                "if (!_config.DownloadDryRun\n"
+                + "            && gefragteQuellen.Contains(MainSearchKey)\n"
+                + "            && ohneAntwort.Count == 0\n"
+                + "            && uebersprungeneQuellen == 0)",
                 StringComparison.Ordinal)
-            && downloadSource.Contains("stamped anyway: {Missing} source(s) of this item did not answer (F-M948)", StringComparison.Ordinal)
-            && !downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal));
+            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal)
+            && !downloadSource.Contains("stamped anyway: {Missing}", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));

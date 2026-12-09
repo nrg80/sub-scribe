@@ -1421,4 +1421,4 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
-**T574:** Der Takt stempelt, was gefragt wurde (F-M948), in `endpoints`. **1 Prüfung**. Der Stempel hängt nur noch daran, dass die Hauptsuche gefragt hat; die Zeile „stamped anyway" nennt die ausgefallenen Quellen, und der Leer-Merker bleibt streng.
+**T574:** Der Takt verlangt die Suche aller eingeschalteten Quellen (F-M948), in `endpoints`. **1 Prüfung**. Der Stempel hängt an der Antwort der Hauptsuche und daran, dass keine eingeschaltete Quelle ausgefallen oder übergangen wurde; die Zeile „no search stamp" nennt die Zahl.

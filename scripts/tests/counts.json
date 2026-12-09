@@ -2028,7 +2028,7 @@
       "suite": "endpoints",
       "checks": 1,
       "requirement": "F-M948",
-      "title": "Der Takt stempelt, was gefragt wurde — ein Ausfall stoppt ihn nicht mehr"
+      "title": "Der Takt verlangt die Suche aller eingeschalteten Quellen"
     }
   }
 }

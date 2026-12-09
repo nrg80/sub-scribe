@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.67.
+**Status:** Implementation — v12.4.2.68.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -2051,17 +2051,15 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(c)** Der Grund nennt den Topf, das Feuer hängt an der Frist der Auskunft, und der Lauf arbeitet mit den übrigen Quellen weiter (F-M945, F-M946).
 
-**F-M948 [U]:** **Der Takt stempelt, was gefragt wurde — nicht, was geplant war.** Betreiber-Korrektur 09.12.2026, wörtlich: „Das sind sehr merkwürdige regeln die ich so nicht gesetzt habe" und „Dann sollte fast nix due sein".
+**F-M948 [U]:** **Der Takt verlangt die Suche aller eingeschalteten Quellen.** Betreiber-Korrektur 09.12.2026, wörtlich: „Die vorherige Regelung war besser alle eingeschalteten quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
 
-**(a)** Bis hierher verlangte der Suchstempel, dass **jede** geplante Quelle geantwortet hat. Diese Bedingung war eine Auslegung der Korrektur vom 30.11.2026, nicht ihre Anweisung.
+**(a)** Ein Eintrag gilt als gesucht, wenn die Hauptsuche geantwortet hat **und** keine eingeschaltete Quelle in diesem Lauf ausgefallen oder übergangen wurde. Die Lockerung vom selben Abend („der Stempel zählt, was gefragt wurde") ist damit zurückgenommen.
 
-**(b)** Folge, gemessen am 09.12.2026: mit drei von sechs Quellen draußen bekam praktisch jeder Eintrag keinen Stempel, der Wochen-Takt war ausgehebelt, und von 605 übersprungenen Einträgen waren nur 67 „not due".
+**(b)** Der Grund für die Strenge: ein Eintrag, den drei von sechs Quellen nie gesehen haben, ist nicht als gesucht belegt. Der Wochen-Takt beginnt erst, wenn alle gefragt wurden.
 
-**(c)** Jetzt stempelt der Takt, sobald die Hauptsuche gefragt hat. Die ausgefallene Quelle ist kein Teil des Urteils, sie wurde schlicht nicht gefragt; die Zeile „stamped anyway" nennt sie.
+**(c)** Der Leer-Merker („niemand hat es") verlangt dieselbe Antwort aller eingeschalteten Quellen — er ist eine Aussage über die Verfügbarkeit.
 
-**(d)** Der Leer-Merker bleibt streng: „niemand hat es" ist eine Aussage über die Verfügbarkeit und verlangt weiterhin eine Antwort von jeder geplanten Quelle.
-
-**(e)** Der Fingerabdruck hebt den Takt unverändert auf, sobald sich die Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
+**(d)** Der Fingerabdruck hebt den Takt unverändert auf, sobald sich die Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
 
 ## 11. Content Registry and Identity
 
