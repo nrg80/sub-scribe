@@ -2281,6 +2281,9 @@ internal static class Program
             pipe941.Contains("the allowance could not be read after a non-answer", StringComparison.Ordinal)
             && pipe941.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && pipe941.Contains("the strike ladder decides (F-M941)", StringComparison.Ordinal));
+        Check("F-M941: die Vorpruefung nimmt eine erschoepfte Quelle sofort aus dem Lauf, nicht nur einen Strich",
+            pipe941.Contains("source not asked this run (F-M847)", StringComparison.Ordinal)
+            && pipe941.Contains("MerkeQuelleTot(key, sofort: true);\n                    summary.QuotaStopped++;", StringComparison.Ordinal));
         Check("F-M939: keine Zaehlstelle im Abruf zaehlt an der Aufschluesselung vorbei",
             !pipe939.Contains("summary.RejectedCandidates++", StringComparison.Ordinal)
             && !pipe939.Contains("summary.RejectedCandidates +=", StringComparison.Ordinal)

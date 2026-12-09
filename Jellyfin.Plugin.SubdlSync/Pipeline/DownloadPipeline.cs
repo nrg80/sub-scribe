@@ -2565,7 +2565,11 @@ public sealed class DownloadPipeline : IDisposable
                 var abrufKontingent = await _sources.QuotaAsync(key, forDownload: true, ct).ConfigureAwait(false);
                 if (abrufKontingent.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
                 {
-                    MerkeQuelleTot(key);
+                    // F-M941: „nicht mehr gefragt" ist ein Ausschluss, kein Strich. Bis 12.4.2.58 stand hier
+                    // die Strich-Fassung — seit der Leiter aus F-M927 (drei Striche) blieb die Quelle damit
+                    // im Lauf, obwohl die Zeile „source not asked this run" sagte: gemessen am 09.12.2026
+                    // wurde opensubtitles.com nach dieser Zeile um 11:18 erneut gefragt (Timeout, Strike 2).
+                    MerkeQuelleTot(key, sofort: true);
                     summary.QuotaStopped++;
 
                     // F-M835 (Betreiberansage 01.12.2026: „daily quota exceeded: recovery fire plus 30min

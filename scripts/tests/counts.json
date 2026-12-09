@@ -1984,7 +1984,7 @@
     },
     "T567": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M941",
       "title": "Vor dem Stricheverteilen wird das Kontingent der stummen Quelle gelesen."
     }
