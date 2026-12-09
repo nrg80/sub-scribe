@@ -9,6 +9,19 @@ The source has neither an upload nor a reporting channel (F-M933 f): `/upload`, 
 `/login` and `/register` all answer 404, and nothing on the start page links to a submission form. It is a
 pure output side, and the plugin treats it that way.
 
+## How it is wired
+
+The wiring of a new source is where the quiet failures live, and they are written down once in
+`docs/ENGINES.md` — the checklist that would have saved the day on this source. Three points from it apply
+here in particular:
+
+- The engine reports `UsesEngineEndpoint = true`. Without it the run keeps the source out of its question
+  order **silently** (measured 09.12.2026: 0 requests against 48/49/47/85 of the other sources).
+- The season ZIP lands in the shared archive cache (`Put` after a **multi-file** fetch). The read side had
+  been wired alone, so every episode of a pack re-downloaded the whole body.
+- The banner host `f2m.top` is on the banner list, matched against the **raw** text as well — the line is
+  pure markup, so a cleaned-text-only pattern would never fire (F-M934).
+
 ## What it is
 
 The whole conversation is four page shapes:

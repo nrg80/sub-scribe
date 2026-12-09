@@ -287,8 +287,12 @@ public sealed class Subf2mClient
     /// </summary>
     /// <param name="eintrag">Der Eintrag.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Untertiteldateien (Name, Bytes) und die Zahl der ZIP-Einträge.</returns>
-    public async Task<(IReadOnlyList<Subf2mDatei> Dateien, int ImZip, int Status)> DownloadAsync(
+    /// <returns>
+    /// Die Untertiteldateien (Name, Bytes), die Zahl der ZIP-Einträge, der Status — und das ROHE
+    /// Behälterband, sobald es ein echtes ZIP mit mehr als einer Datei war (F-M933 l: nur so kann die
+    /// Engine es in die gemeinsame Ablage legen; ein Einzelabruf bekommt hier <c>null</c>).
+    /// </returns>
+    public async Task<(IReadOnlyList<Subf2mDatei> Dateien, int ImZip, int Status, byte[]? Archiv)> DownloadAsync(
         Subf2mEintrag eintrag, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(eintrag);
@@ -298,13 +302,13 @@ public sealed class Subf2mClient
         LastStatus = (int)antwort.StatusCode;
         if (!antwort.IsSuccessStatusCode)
         {
-            return (Array.Empty<Subf2mDatei>(), 0, LastStatus);
+            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
         }
 
         byte[] roh = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         if (roh.Length == 0)
         {
-            return (Array.Empty<Subf2mDatei>(), 0, LastStatus);
+            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
         }
 
         if (roh.Length > 1 && roh[0] == (byte)'P' && roh[1] == (byte)'K')
@@ -333,16 +337,16 @@ public sealed class Subf2mClient
                     dateien.Add(new Subf2mDatei(eintragImZip.Name, puffer.ToArray()));
                 }
 
-                return (dateien, imZip, LastStatus);
+                return (dateien, imZip, LastStatus, imZip > 1 ? roh : null);
             }
             catch (InvalidDataException)
             {
                 // Kein lesbares ZIP: als lose Datei behandeln, der Inhalt entscheidet.
-                return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus);
+                return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
             }
         }
 
-        return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus);
+        return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
     }
 
     /// <summary>Ist die Endung eine Untertiteldatei?</summary>

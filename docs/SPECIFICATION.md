@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.48.
+**Status:** Implementation — v12.4.2.49.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -3472,7 +3472,7 @@ yields a source that silently does not run.
 
 This chapter governs how a subtitle source is attached. The rules of the two directions stand in chapter 3 and 4, the stored plugin database in chapter 14.
 
-The six attached sources — subdl.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com, subsource.net and subf2m.co — are described one paper each in `docs/SUBDL.md`, `docs/TVSUBTITLES.md`, `docs/MOVIESUBTITLES.md`, `docs/OPENSUBTITLES.md`, `docs/SUBSOURCE.md` and `docs/SUBF2M.md`. Those papers describe how a source is really built and answer the questions this chapter leaves open; none of them may contradict the rules here, and where a paper names a deviation it says so in plain words instead of glossing over it.
+The six attached sources — subdl.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com, subsource.net and subf2m.co — are described one paper each in `docs/SUBDL.md`, `docs/TVSUBTITLES.md`, `docs/MOVIESUBTITLES.md`, `docs/OPENSUBTITLES.md`, `docs/SUBSOURCE.md` and `docs/SUBF2M.md`. The way a NEW source is wired — the seven doors that failed on the sixth — is written down once in `docs/ENGINES.md`; it is the checklist for the next engine. Those papers describe how a source is really built and answer the questions this chapter leaves open; none of them may contradict the rules here, and where a paper names a deviation it says so in plain words instead of glossing over it.
 
 **How the sources play together as a whole** — what is settled at one source and open at the other, how download and upload deal with several sources and which measurements prove it — stands drawn together in [`CONTRACTS.md`](CONTRACTS.md). This chapter remains the source of the requirements (F-M624…), that sheet is the reading view of the same rules.
 
@@ -3852,6 +3852,8 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 **(i)** Der Rückfall der Behälter-Schalter ist die Vorgabe der Quelle (an) und **nicht** der Parameter `seasonPacks` der Registry: der bezeichnet den Upload-Slot (F-M654) und steht bei dieser Quelle immer aus. Als Rückfall gelesen hätte er das Angebot von Staffelarchiven dauerhaft abgeschaltet, während der Schalter „an" zeigt. Gemessen an 12.4.2.44 auf prod: die Karte führte `packsEnabled: true`, die Selbstauskunft `CanOfferSeasonPacks: false`.
 
 **(j)** Die Reihenfolge ohne gespeicherte Liste ist die Sitzreihenfolge, und zwar auch auf der Seite: das versteckte Feld `SourceOrderValue` wird nicht mehr mit der alten Drei-Namen-Vorbelegung (`subdl,tvsubtitles,moviesubtitles`) vorbelegt. Die Vorbelegung landete im Feld, das der Anlegevorgang zuerst liest, und hängte die ungenannten Quellen an — subf2m.co stand auf Platz 6, während Karten, Ampelblock und Lauf es auf Platz 3 führen (Betreiberbefund 08.12.2026). Der Vorlauf der alten Zwei-Werte-Einstellung gilt für den Lauf, nicht für die Anzeige (F-M867). Eine leere Liste wirft ihn beim Speichern nicht mehr um.
+
+**(l)** Der Behälter wandert in die **gemeinsame** Ablage. War der Abruf ein echtes ZIP mit mehreren Dateien, ruft die Engine `Put` auf; ein Einzelabruf wird nie abgelegt. Eine zweite Folge desselben Behälters kommt danach aus der Ablage (`ServedFromCache`), ohne neue Anfrage. Vorher las die Engine einen Schlüssel, den niemand schrieb — der Leseteil war toter Code, jedes Staffel-ZIP wurde je Folge erneut geladen (Befund 09.12.2026: im ganzen Subf2m-Ordner stand kein `Put`).
 
 **(k)** Die Engine meldet `UsesEngineEndpoint = true`. Ohne diese Fähigkeit steht sie in der Registry, leuchtet grün und zeigt ihre Schalter — der Lauf fragt sie aber **nie**, weil seine Frage-Reihenfolge auf `EndpointFor(key) is { Wired: true }` filtert und der Endpunkt-Katalog nur die Engines aufnimmt, die diese Fähigkeit melden. Gemessen 09.12.2026 im prod-Lauf 03:40–03:48: subsource 48 Anfragen, subdl 49, tvst 47, os 85, **subf2m 0** — der einzige Weg, das zu sehen, sind die Zähler unter `GET Plugins/SubdlSync/Sources` (`Counters`), weil Engine und Client selbst nichts schreiben. Gemessen in T564 und am Testkorpus von 345 Dateien.
 

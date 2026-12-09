@@ -206,6 +206,62 @@ Check(ohneSlot.PreferSeasonZip,
     "F-M933 (i): die Vorliebe für das Staffelarchiv steht mit Vorgabe ebenfalls an",
     "PreferSeasonZip=" + ohneSlot.PreferSeasonZip);
 
+
+// F-M933 (l): der Behälter von subf2m.co wandert in die GEMEINSAME Ablage. Vorher stand im ganzen
+// Subf2m-Ordner kein einziges `Put` — der Leseteil war toter Code und jedes Staffel-ZIP wurde je Folge
+// neu geladen. Die Probe hier ist der Weg selbst: ein Netz-Attrappen liefert zwei Folgen in EINEM ZIP,
+// danach wird die zweite Folge geholt. Zählt der Attrappen-Handler öfter als einmal, wurde der Behälter
+// nicht abgelegt.
+byte[] zipMitZweiFolgen;
+using (var speicher = new MemoryStream())
+{
+    using (var schreiber = new System.IO.Compression.ZipArchive(speicher, System.IO.Compression.ZipArchiveMode.Create, true))
+    {
+        foreach (string name in new[] { "Show.S01E01.srt", "Show.S01E02.srt" })
+        {
+            using Stream s = await schreiber.CreateEntry(name).OpenAsync().ConfigureAwait(false);
+            byte[] inhalt = System.Text.Encoding.UTF8.GetBytes(
+                "1\r\n00:00:01,000 --> 00:00:02,000\r\n" + name + "\r\n");
+            await s.WriteAsync(inhalt).ConfigureAwait(false);
+        }
+    }
+
+    zipMitZweiFolgen = speicher.ToArray();
+}
+
+var ablageVerzeichnis = Path.Combine(Path.GetTempPath(), "subf2m-t564-" + Guid.NewGuid().ToString("N"));
+var ablage = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache();
+ablage.Configure(ablageVerzeichnis, 1, 4);
+var attrappe = new ZipAttrappe(zipMitZweiFolgen);
+var ctxMitAblage = new SourceEngineContext(
+    new HttpClient(attrappe), NullLogger.Instance, TimeProvider.System, ArchiveCache: ablage);
+var engineMitAblage = new Subf2mEngine(new Subf2mClient(ctxMitAblage.Http), ctxMitAblage, seasonPacks: false);
+
+SourceFetchAnswer ersteFolge = await engineMitAblage
+    .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 1)), CancellationToken.None)
+    .ConfigureAwait(false);
+Check(ersteFolge.HasBytes && !ersteFolge.ServedFromCache && attrappe.Anfragen == 1,
+    "F-M933 (l): der erste Abruf holt den Behälter vom Netz",
+    "Anfragen=" + attrappe.Anfragen);
+Check(ablage.TryGet("subf2m-show-english-4242.zip", out byte[]? gelegt) && gelegt is { Length: > 0 },
+    "F-M933 (l): nach dem ersten Abruf liegt das ZIP in der gemeinsamen Ablage");
+
+SourceFetchAnswer zweiteFolge = await engineMitAblage
+    .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 2)), CancellationToken.None)
+    .ConfigureAwait(false);
+Check(zweiteFolge.HasBytes && zweiteFolge.ServedFromCache && attrappe.Anfragen == 1,
+    "F-M933 (l): die zweite Folge kommt aus der Ablage, ohne neue Anfrage",
+    "Anfragen=" + attrappe.Anfragen + " ausAblage=" + zweiteFolge.ServedFromCache);
+
+try
+{
+    Directory.Delete(ablageVerzeichnis, recursive: true);
+}
+catch (IOException)
+{
+    // Aufräumen ist Beiwerk — die Prüfungen stehen oben.
+}
+
 Console.WriteLine();
 if (fehler == 0)
 {
@@ -215,3 +271,27 @@ if (fehler == 0)
 
 Console.WriteLine(">>> SUBF2M FEHLER: " + fehler + " von " + geprueft + " Prüfungen fehlgeschlagen");
 return 1;
+
+/// <summary>
+/// F-M933 (l): ein Netz-Attrappen, das bei JEDER Anfrage denselben ZIP-Behälter liefert und mitzählt,
+/// wie oft es gefragt wurde. Nur so lässt sich zeigen, dass die zweite Folge aus der Ablage kommt.
+/// </summary>
+internal sealed class ZipAttrappe : HttpMessageHandler
+{
+    private readonly byte[] _zip;
+
+    public ZipAttrappe(byte[] zip) => _zip = zip;
+
+    /// <summary>Gets die Zahl der Anfragen, die dieser Attrappen beantwortet hat.</summary>
+    public int Anfragen { get; private set; }
+
+    /// <inheritdoc />
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Anfragen++;
+        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(_zip),
+        });
+    }
+}

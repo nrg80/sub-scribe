@@ -333,8 +333,18 @@ public sealed class Subf2mEngine : ISourceEngine
         }
 
         var eintrag = new Subf2mEintrag(id, slug, siteCode, Array.Empty<string>(), string.Empty, string.Empty);
-        (IReadOnlyList<Subf2mDatei> dateien, int imZip, int status) =
+        (IReadOnlyList<Subf2mDatei> dateien, int imZip, int status, byte[]? archiv) =
             await _client.DownloadAsync(eintrag, ct).ConfigureAwait(false);
+
+        // F-M933 (l): der Behälter wandert in die gemeinsame Ablage — aber NUR ein echtes Archiv mit
+        // mehreren Dateien. Ein Einzelabruf gilt genau einer Folge und würde unter demselben Schlüssel
+        // der nächsten Folge vorgesetzt (dieselbe Grenze wie im Leseteil oben). Ohne diese Zeile war der
+        // Leseteil toter Code: gemessen 09.12.2026 stand im ganzen Subf2m-Ordner kein einziges `Put`,
+        // also wurde das Staffel-ZIP für jede Folge erneut geladen.
+        if (archiv is { Length: > 0 } && imZip > 1 && _context.ArchiveCache is { } ablage)
+        {
+            ablage.Put(cacheSchluessel, archiv);
+        }
 
         if (dateien.Count == 0)
         {
