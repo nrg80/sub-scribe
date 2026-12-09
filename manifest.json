@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.67",
-        "changelog": "v12.4.2.67: the refetch clock stamps what was asked, not what was planned — a source that dropped\n       out no longer keeps the whole queue due. The empty marker stays strict (F-M948).",
+        "version": "12.4.2.68",
+        "changelog": "v12.4.2.68: the refetch clock requires every switched-on source to have searched the entry — the\n       relaxation of v12.4.2.67 is withdrawn (F-M948).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.67-dev/Jellyfin.Plugin.SubdlSync_12.4.2.67.zip",
-        "checksum": "017c1900c81b4e8e7f1bb11b0a56905c",
-        "timestamp": "2026-12-09T20:01:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.68-dev/Jellyfin.Plugin.SubdlSync_12.4.2.68.zip",
+        "checksum": "8fd1ad1c42e671bacf18c09a50f6a004",
+        "timestamp": "2026-12-09T20:19:03Z"
       }
     ]
   }
