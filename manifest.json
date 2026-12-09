@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.56",
-        "changelog": "v12.4.2.56: the statistics now name the reasons behind the rejected candidates, not just their sum\n       (F-M939), and the f2m engine writes through the one channel the sources share instead of bypassing\n       the log mode (F-M940).",
+        "version": "12.4.2.57",
+        "changelog": "v12.4.2.57: the migration of 12.4.2.56 never ran - its SQL carried a `{}` default, which ExecuteSqlRaw\n       reads as a format string, so the column stayed missing and /Stats answered 500 (F-M939).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.56-dev/Jellyfin.Plugin.SubdlSync_12.4.2.56.zip",
-        "checksum": "69b2b91a1b2da53c426dbcd3bba29024",
-        "timestamp": "2026-12-09T09:49:48Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.57-dev/Jellyfin.Plugin.SubdlSync_12.4.2.57.zip",
+        "checksum": "f648f939b73a6a0ce0c3a100bb8cfbdb",
+        "timestamp": "2026-12-09T10:03:53Z"
       }
     ]
   }
