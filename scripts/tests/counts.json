@@ -2030,11 +2030,17 @@
       "requirement": "F-M951",
       "title": "Der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln"
     },
-    "T575": {
+    "T576": {
       "suite": "endpoints",
       "checks": 2,
       "requirement": "F-M952",
       "title": "Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss"
+    },
+    "T575": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M949",
+      "title": "Toleranz und Quellen-Merker: die Frist gilt drei Stunden frueher, jede Quelle fuehrt ihren eigenen Zeitpunkt"
     }
   }
 }

@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**566 tests** in 16 chapters. The number is the identity: a test keeps its
+**576 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1421,7 +1421,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
-**T575:** Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss (F-M952), in `endpoints`. **2 Prüfungen**. `FlushPending` und `RequestSave` laufen unter dem gemeinsamen Schloss, und die Zahl der geführten Zeilen wird ebenfalls dort gelesen.
+**T576:** Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss (F-M952), in `endpoints`. **2 Prüfungen**. `FlushPending` und `RequestSave` laufen unter dem gemeinsamen Schloss, und die Zahl der geführten Zeilen wird ebenfalls dort gelesen.
 
 **T574:** Der Sammelzettel ist weg (F-M951), in `endpoints`. **1 Prüfung**. Gefragt wird je Quelle über ihren eigenen Zettel, der Zeitpunkt und Sprachliste führt; das Tor nimmt die eingeschalteten Quellen mit, und der Sammelzettel entscheidet nichts mehr.
 
