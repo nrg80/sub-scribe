@@ -1,6 +1,6 @@
 # The daily allowance
 
-Three of the six sources count what a day may spend, and every run has to live inside that count.
+Three sources count what a day may spend, and every run has to live inside that count.
 subdl.com counts by its tariff tiers, opensubtitles.com twenty downloads a day on a signed-in account,
 and subsource.net the hour and day window it reports about itself (F-M830). This paper says which source
 keeps such an allowance and how the plugin learns what it spent. It then follows each direction through a
@@ -33,7 +33,7 @@ It does not count; it asks. The plugin keeps no budget of its own, and the per-r
 
 Before a source's first search, and after a refusal. Each source is asked once per run before the ladder
 reaches it, and a source whose download pot is spent or paused is not searched at all: it leaves the run
-and the summary counts it in `QuotaStopped` (F-M847). The fifth source needs no rule of its own here —
+and the summary counts it in `QuotaStopped` (F-M847). subsource.net needs no rule of its own here —
 its answer already reports `Spent` or `Paused` from its day and hour window (F-M830, F-M835).
 After a refusal the allowance is read for the source that answered, on the search, on the file fetch or on the send.
 A read that fails, or that carries no limit for the direction being asked about, is not a yes: the allowance
@@ -63,7 +63,7 @@ event: the same deadline always draws the same offset, and a later one draws exa
 
 Two other fires carry no dice: the overload fire and the respacing fire keep the job spacing exactly.
 
-**The empty hour of the fifth source is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, F-M902).
+**The empty hour of subsource.net is not part of that vote** — it has its own pot, and its own moment: the **next-next full hour plus five to thirty-five minutes** (spent at 13:22 → anchor 15:00 → fire 15:05…15:35, F-M902).
 
 ## Two pots per direction
 
@@ -97,7 +97,7 @@ What the fourth source counts, *measured* on 30.11.2026 (`GET /infos/user`, sign
 There is **no request counter** in the answer. Search is therefore free of quota — by identifier, by file
 hash or by name — and costs only the pacer's half second. The key alone fetches five subtitles in twenty-four
 hours; the account login raises it to twenty a day. Nothing in the quota endpoint or the page
-compares a source key, so a fifth source with `CanQuota` shows up here without a change in either place.
+compares a source key, so a further source with `CanQuota` shows up here without a change in either place.
 
 ## Two limits, two places (F-M812)
 

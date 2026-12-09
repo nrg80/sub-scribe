@@ -45,7 +45,7 @@ only mandatory credential (F-M497); a missing source key costs that source, neve
 
 ## The switches
 
-Ten direction switches stand on the six sources: each source carries `Upload` and `Download`, and subsource.net and subf2m.co carry
+Every source carries an `Upload` and a `Download` switch, and subsource.net and subf2m.co carry
 `Download` alone, because neither has an upload route (F-M691, F-M693). The page carries no global direction switch any more. A switch nobody touched
 falls back to that source's old value, and then to the source's default (F-M477, F-M503). A switch for a capability the site does not
 offer is visible, switched off, and says why (F-M478) — except where the source has no such route at all and declares no field
@@ -74,7 +74,7 @@ marks the state, not red (F-M228).
 
 The cards stand behind one tab per source, not stacked one below the other (F-M743), each tab
 carrying the source's short name as its label with the full name in its tooltip and the card head
-(F-M746). The fifth source's tab is written out as `opensubtitles` and the first keeps `subsource`
+(F-M746). subsource.net's tab is written out as `opensubtitles` and the first keeps `subsource`
 while its card, light and status row say `subsource.net` (F-M834). Exactly one card is visible, the
 first tab open when the page is drawn, and the strip carries the source name and a dot once the
 source is configured, so one glance says which sources run. Switching hides the other cards but

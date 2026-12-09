@@ -150,8 +150,8 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The six sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
   [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
   [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md),
-  [docs/SUBF2M.md](docs/SUBF2M.md). How a new source is wired — the seven doors — stands in
-  [docs/ENGINES.md](docs/ENGINES.md)
+  [docs/SUBF2M.md](docs/SUBF2M.md). How a new source is wired stands as a checklist in
+  [the specification, §21](docs/SPECIFICATION.md#21-adding-another-source-checklist-and-pitfalls)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)
 - How a single download runs: [docs/SINGLE-DOWNLOAD.md](docs/SINGLE-DOWNLOAD.md)

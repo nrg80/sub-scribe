@@ -232,9 +232,8 @@ public sealed class SourceRegistry
         var subsource = new SubsourceEngine(
             context, Settings(context, SubsourceEngine.SourceKey, SubsourceEngine.Declared));
 
-        // Die sechste Quelle: kein Zugang, keine Schnittstelle — sie liest HTML. Sie hat wie
-        // subsource.net keinen Upload-Weg; ihr Download-Schalter und ihre drei Pack-Schalter stehen
-        // in ihrer eigenen Datei.
+        // subf2m.co: kein Zugang, keine Schnittstelle — sie liest HTML. Sie hat wie subsource.net
+        // keinen Upload-Weg; ihr Download-Schalter und ihre Pack-Schalter stehen in ihrer eigenen Datei.
         var subf2m = new Subf2mEngine(
             null,
             context,

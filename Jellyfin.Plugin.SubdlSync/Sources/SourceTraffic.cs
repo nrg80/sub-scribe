@@ -363,7 +363,7 @@ public static class SourceTraffic
     /// <summary>F-M684: die Zählung läuft, solange ein Auftrag der Grenze läuft (siehe <see cref="SourceTraffic.EngineScope"/>).</summary>
     private static readonly AsyncLocal<int> EngineDepth = new();
 
-    /// <summary>Gets die fünf Quellen dieser Fassung — dieselben Schlüssel wie im Bestand.</summary>
+    /// <summary>Gets die sechs Quellen dieser Fassung — dieselben Schlüssel wie im Bestand (F-M933).</summary>
     public static IReadOnlyList<string> KnownKeys { get; } =
         new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m" };
 

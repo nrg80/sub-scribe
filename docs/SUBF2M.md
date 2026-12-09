@@ -1,4 +1,4 @@
-# subf2m.co — the sixth source, HTML without a key
+# subf2m.co — subf2m.co, HTML without a key
 
 subf2m.co carries film and series subtitles and has **no interface at all**: no API, no key, no login, no
 JSON. What it has is a search field, a page per title, a page per language and a download per entry — all
@@ -11,9 +11,8 @@ pure output side, and the plugin treats it that way.
 
 ## How it is wired
 
-The wiring of a new source is where the quiet failures live, and they are written down once in
-`docs/ENGINES.md` — the checklist that would have saved the day on this source. Three points from it apply
-here in particular:
+The wiring of a new source is where the quiet failures live; the checklist stands in the specification,
+§21, and three of its points hit this source in particular:
 
 - The engine reports `UsesEngineEndpoint = true`. Without it the run keeps the source out of its question
   order **silently** (measured 09.12.2026: 0 requests against 48/49/47/85 of the other sources).

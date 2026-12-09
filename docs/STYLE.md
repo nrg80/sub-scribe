@@ -29,6 +29,14 @@ happens, what the log says, and where the rules live. The four papers [SEASON-PA
 [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md), [SEASON-PACK-DOWNLOAD.md](SEASON-PACK-DOWNLOAD.md) and
 [SINGLE-DOWNLOAD.md](SINGLE-DOWNLOAD.md) follow it, and one of them is the model for the next one.
 
+## Never number a source
+
+A source is named, or described by what it can do — **never by its place in a list**. "The fifth source"
+ages with every new source and turns a paper into a snapshot of a configuration. So write
+`subsource.net`, or write the capability that decides the question: every source that reports `CanQuota`,
+a source without an upload route. The architecture knows no fixed set of engines to count through, so a
+paper says "a further source" and never "a sixth".
+
 ## What is never written
 
 No keys, passwords, tokens, e-mail addresses or account names, and no server address, host name or

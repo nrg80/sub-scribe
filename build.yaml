@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.49"
+version: "12.4.2.50"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.50: one paper for wiring a source again - the old chapter 21 described an endpoint catalogue that
+       the engines replaced, so it now names the engine path, the silent drops and the live check, with
+       the measurements of the sixth source (docs stay in the specification).
   v12.4.2.49: season packs from subf2m.co were never cached - the engine read the shared archive cache but
        nothing ever wrote it, so every episode of a pack downloaded the whole ZIP again. It is stored after
        a multi-file fetch now, and docs/ENGINES.md lists the wiring traps for the next source (F-M933 l).
