@@ -197,10 +197,12 @@ public sealed class Subf2mClient
                 liste.Add(t.Slug);
             }
 
-            // 3. Zuletzt der erste Treffer, damit ein unbekannter Name nicht ohne Frage bleibt.
-            if (!liste.Contains(treffer[0].Slug))
+            // 3. Zuletzt der Rest in Seitenreihenfolge (F-M938): gefragt wurde mit der IMDb-Kennung,
+            // die Seite hat also schon geantwortet. Der Name ordnet nur noch, er wirft nichts weg —
+            // sonst faellt eine richtige Seite weg, bloss weil ihr Slug anders heißt als der Titel.
+            foreach (Subf2mTreffer t in treffer.Where(t => !liste.Contains(t.Slug)))
             {
-                liste.Add(treffer[0].Slug);
+                liste.Add(t.Slug);
             }
 
             return liste.Take(4).ToList();

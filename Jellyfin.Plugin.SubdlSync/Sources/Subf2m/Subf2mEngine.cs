@@ -168,36 +168,17 @@ public sealed class Subf2mEngine : ISourceEngine
 
     /// <inheritdoc />
     /// <summary>
-    /// Die Suchbegriffe in Frage-Reihenfolge (F-M937): erst der Name mit Jahr, dann die IMDb-Kennung.
-    /// Gemessen am 09.12.2026: die Suche nach <c>tt0133093</c> (The Matrix) gibt fremde Titel zurück —
-    /// ein Musikvideo, ein Lied, zwei Serien —, die Suche nach <c>The Matrix 1999</c> die richtige
-    /// Seite. Umgekehrt herum wurde ein Musikvideo-Untertitel zum Kandidaten für einen Spielfilm.
+    /// Die Suchbegriffe für subf2m: die IMDb-Kennung, sonst nichts (F-M938). Eine Titelsuche findet
+    /// auf dieser Seite nicht statt — sie liefert je nach Schreibweise fremde Filme derselben Reihe
+    /// oder gleich ein Musikvideo, und ein falscher Untertitel ist schlimmer als keiner. Gemessen am
+    /// 09.12.2026 löste die Kennung fünf von sechs Titeln sauber auf (Serie, Film, Staffeln);
+    /// <c>tt0133093</c> (The Matrix) ist die Ausnahme und liefert Musik — dort bleibt es beim
+    /// Nichts-Tun.
     /// </summary>
-    /// <param name="name">Der Titelname, oder null.</param>
-    /// <param name="year">Das Jahr, wenn bekannt.</param>
     /// <param name="imdbId">Die IMDb-Kennung, wenn bekannt.</param>
-    /// <returns>Die Begriffe; leer, wenn nichts zu fragen ist.</returns>
-    public static IReadOnlyList<string> Suchbegriffe(string? name, int? year, string? imdbId)
-    {
-        var liste = new List<string>();
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            liste.Add(year is { } jahr and > 1900
-                ? name.Trim() + " " + jahr.ToString(CultureInfo.InvariantCulture)
-                : name.Trim());
-        }
-
-        if (!string.IsNullOrWhiteSpace(imdbId))
-        {
-            string kennung = imdbId.Trim();
-            if (!liste.Contains(kennung, StringComparer.OrdinalIgnoreCase))
-            {
-                liste.Add(kennung);
-            }
-        }
-
-        return liste;
-    }
+    /// <returns>Ein Begriff oder leer, wenn nicht zu fragen ist.</returns>
+    public static IReadOnlyList<string> Suchbegriffe(string? imdbId)
+        => string.IsNullOrWhiteSpace(imdbId) ? Array.Empty<string>() : new[] { imdbId.Trim() };
 
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
@@ -210,12 +191,11 @@ public sealed class Subf2mEngine : ISourceEngine
         // — ein Musikvideo (`dj-felli-fel-…-boomerang`), ein Lied, zwei Serien —, während
         // "The Matrix 1999" die richtige Seite nannte. Die falsche Kennung ist damit auch der Grund,
         // warum ein Musikvideo-Untertitel als Kandidat für einen Spielfilm auftauchte.
-        string name = !string.IsNullOrWhiteSpace(request.Name) ? request.Name : request.OriginalName;
-        IReadOnlyList<string> begriffe = Suchbegriffe(name, request.Year, request.ImdbId);
+        IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
         if (begriffe.Count == 0)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
-                "subf2m.co is searched by name or IMDb id — the request carries neither"));
+                "subf2m.co is searched by its IMDb id — the request carries none"));
         }
 
         string begriff = begriffe[0];
@@ -232,23 +212,6 @@ public sealed class Subf2mEngine : ISourceEngine
         catch (Exception ex)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
-        }
-
-        // F-M937: findet der Name nichts, wird die Kennung gefragt — nie umgekehrt.
-        if (treffer.Count == 0 && begriffe.Count > 1)
-        {
-            try
-            {
-                treffer = await _client.SearchAsync(begriffe[1], ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
-            }
         }
 
         // F-M937: der Begriff und die Zahl der Treffer gehören ins Protokoll — ohne sie ist "0
