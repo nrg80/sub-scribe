@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.63.
+**Status:** Implementation — v12.4.2.64.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 30 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 31 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2024,6 +2024,14 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Der Merker meldet sich mit seiner Kennung und seiner Frist: ein Treffer mit „bis", ein Fehlschlag mit der geltenden Frist. Eine Frist von null heißt, dass nur der laufende Lauf merkt.
 
 **(c)** Die Zeile ändert kein Verhalten. Sie ist Auskunft, keine Steuerung.
+
+**F-M945 [U]:** **Der Lauf endet erst, wenn keine Quelle mehr lebt.** Betreiber-Anweisung 09.12.2026, wörtlich: „Nein. Wir haben weiterhin gültige Quellen" und „Das sollte schon längst so sein". Gemessen am 09.12.2026 im Lauf ab 16:33: um 17:45:35 fiel subsource.net aus, 17:45:50 SubDL, 17:45:57 subf2m — danach meldete der Lauf „no download source is left" und endete bei 461 von 1260, obwohl tvsubtitles weiterhin antwortete.
+
+**(a)** „Lebt noch eine Quelle" fragt nach dem Schalter der Quelle und danach, ob sie für diesen Lauf zur Seite gelegt wurde. Es fragt **nicht** nach `ReadyForDownload`; das ist nur wahr, wenn ein Konto eingerichtet ist, und eine Quelle ohne Konto braucht keines.
+
+**(b)** Ein aufgebrauchtes Kontingent einer Quelle beendet den Lauf nicht. Die Quelle bleibt für den Rest des Laufs draußen, die anderen arbeiten weiter; erst wenn keine mehr übrig ist, endet der Lauf.
+
+**(c)** Die Entscheidung fällt an einer Stelle. Ein Ausfall, ein aufgebrauchtes Kontingent und eine pausierte Quelle fragen dieselbe Funktion, damit Anzeige und Lauf nicht auseinanderlaufen.
 
 ## 11. Content Registry and Identity
 

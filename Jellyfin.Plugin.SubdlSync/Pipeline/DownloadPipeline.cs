@@ -519,6 +519,27 @@ public sealed class DownloadPipeline : IDisposable
     /// Aufgabe stand bis zum Recovery-Feuer am nächsten Vormittag still.
     /// </para>
     /// </param>
+    /// <summary>
+    /// F-M945 (Betreiber-Anweisung 09.12.2026: „Nein. Wir haben weiterhin gültige Quellen" und „Das
+    /// sollte schon längst so sein"): <b>lebt noch eine Quelle?</b> Gefragt ist, ob eine Quelle
+    /// eingeschaltet ist und für diesen Lauf nicht zur Seite gelegt wurde — nicht, ob sie ein Konto
+    /// führt.
+    /// <para>
+    /// Gemessen am 09.12.2026 im Lauf ab 16:33 auf prod: um 17:45:35 fiel subsource aus, 17:45:50
+    /// SubDL, 17:45:57 subf2m — danach meldete der Lauf „no download source is left" und endete bei 461
+    /// von 1260, obwohl tvsubtitles weiterhin antwortete. Der alte Test verlangte zusätzlich
+    /// <c>ReadyForDownload</c>, und das ist nur wahr, wenn ein Konto eingerichtet ist; diese Quelle
+    /// braucht keines. Sie galt damit als „nicht bereit" und wurde nicht mitgezählt.
+    /// </para>
+    /// </summary>
+    /// <param name="ausser">Eine Quelle, die nicht mitzählen soll.</param>
+    /// <returns>True when at least one switched-on source is still in the run.</returns>
+    private bool LebtNochEineQuelle(string? ausser = null)
+        => _sources.Engines.Any(e =>
+            e.Capabilities.DownloadEnabled
+            && !_quellenTot.Contains(e.Capabilities.Key)
+            && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));
+
     private void MerkeQuelleTot(string key, bool sofort = false)
     {
         if (string.IsNullOrEmpty(key) || _quellenTot.Contains(key))
@@ -556,11 +577,7 @@ public sealed class DownloadPipeline : IDisposable
             "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (F-M592).",
             _sources.Capabilities(key)?.DisplayName ?? key);
 
-        bool lebtNochEine = _sources.Engines.Any(e =>
-            e.Capabilities.DownloadEnabled
-            && e.Capabilities.ReadyForDownload
-            && !_quellenTot.Contains(e.Capabilities.Key));
-        if (!lebtNochEine)
+        if (!LebtNochEineQuelle())
         {
             _stopRunNoSources = true;
             _logger.LogWarning(
@@ -1656,7 +1673,23 @@ public sealed class DownloadPipeline : IDisposable
 
         if (_dailyLimitWaits >= 1)
         {
-            _logger.LogWarning("[Sub Scribe-D] Daily limit again — run stopped, next scheduled run.");
+            // F-M945: ein aufgebrauchtes Kontingent EINER Quelle beendet den Lauf nicht, solange eine
+            // andere noch antwortet. Gemessen am 09.12.2026: der Lauf endete bei 461 von 1260, obwohl
+            // tvsubtitles weiterlief.
+            if (!LebtNochEineQuelle(quelle))
+            {
+                _logger.LogWarning(
+                    "[Sub Scribe-D] Daily limit again and no source is left — run stopped, next scheduled run (F-M945).");
+                return false;
+            }
+
+            _logger.LogWarning(
+                "[Sub Scribe-D] {Source}: allowance spent — it stays out, the run continues with the others (F-M945).",
+                quelle ?? "the source");
+
+            // Die Quelle bleibt fuer den Rest des Laufs draussen (oben geschehen); false heisst hier
+            // "diesen Abruf auslassen", NICHT "den Lauf beenden" — das entscheidet allein
+            // LebtNochEineQuelle (F-M945).
             return false;
         }
 

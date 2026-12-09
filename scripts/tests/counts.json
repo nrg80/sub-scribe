@@ -2005,6 +2005,12 @@
       "checks": 1,
       "requirement": "F-M942",
       "title": "Der Vermerk einer Staffel trägt eine Frist und steht auf der Platte — die zweite Folge fragt nicht"
+    },
+    "T571": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M945",
+      "title": "Der Lauf endet erst, wenn keine Quelle mehr lebt — ein aufgebrauchtes Kontingent einer Quelle beendet ihn nicht"
     }
   }
 }

@@ -1911,6 +1911,26 @@ internal static class Program
             && downloadSource592.Contains("no answer from the API (client timeout) — deferred to the next run (F-M592)", StringComparison.Ordinal)
             && downloadSource592.Contains("report flush stopped on a client timeout — the open reports stay due for the next run (F-M592)", StringComparison.Ordinal));
 
+
+        Check("F-M945: 'lebt noch eine Quelle' fragt nach dem Schalter, nicht nach einem Konto",
+            // Gemessen 09.12.2026: Lauf ab 16:33 endete bei 461/1260 mit 'no download source is left',
+            // obwohl tvsubtitles weiter antwortete — der alte Test verlangte ReadyForDownload, und das
+            // ist nur wahr, wenn ein Konto eingerichtet ist. Diese Quelle braucht keines.
+            downloadSource592.Contains(
+                "private bool LebtNochEineQuelle(string? ausser = null)\n"
+                + "        => _sources.Engines.Any(e =>\n"
+                + "            e.Capabilities.DownloadEnabled\n"
+                + "            && !_quellenTot.Contains(e.Capabilities.Key)\n"
+                + "            && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));",
+                StringComparison.Ordinal));
+        Check("F-M945: der Ausfall einer Quelle prueft die Lebenden ueber EINE Stelle",
+            downloadSource592.Contains("if (!LebtNochEineQuelle())", StringComparison.Ordinal)
+            && !downloadSource592.Contains("bool lebtNochEine =", StringComparison.Ordinal));
+        Check("F-M945: ein aufgebrauchtes Kontingent beendet den Lauf nur, wenn keine Quelle mehr lebt",
+            downloadSource592.Contains("Daily limit again and no source is left — run stopped, next scheduled run (F-M945).", StringComparison.Ordinal)
+            && downloadSource592.Contains("allowance spent — it stays out, the run continues with the others (F-M945).", StringComparison.Ordinal)
+            && downloadSource592.Contains("if (!LebtNochEineQuelle(quelle))", StringComparison.Ordinal));
+
         // --- F-M591: derselbe Griff im Download --------------------------------------------------
         var downloadSource591 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M591: der Filmweg des Downloads ist gegen einen Timeout abgesichert",
