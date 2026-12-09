@@ -6452,78 +6452,14 @@ public sealed class DownloadPipeline : IDisposable
         new(s.Split(new[] { '.', '_', ' ', '-' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
 
 
-    /// <summary>
-    /// F-M536 (operator question 16.11.2026: „Die anders codierten files setzen wir um und werden die
-    /// richtig dargestellt?"): Alt-Codepage je Sprache, gemessen an echten Dateien der Seite —
-    /// Arabisch lag als cp1256 (one series 1x22), Griechisch als cp1253 (another series 1x10),
-    /// Bulgarisch als cp1251 (dieselbe Folge), Russisch dagegen als UTF-8. Die Sprache des Kandidaten
-    /// ist bekannt, also fuehrt sie: kein Raten ueber alle Codepages, sondern die eine, die zu dieser
-    /// Sprache gehoert.
-    /// </summary>
-    private static readonly Dictionary<string, int> LegacyCodepageByLanguage = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["ar"] = 1256, ["ara"] = 1256,
-        ["gr"] = 1253, ["el"] = 1253, ["ell"] = 1253, ["gre"] = 1253,
-        ["bg"] = 1251, ["bul"] = 1251,
-        ["ru"] = 1251, ["rus"] = 1251,
-        ["ua"] = 1251, ["uk"] = 1251, ["ukr"] = 1251,
-        ["cz"] = 1250, ["cs"] = 1250, ["cze"] = 1250,
-        ["pl"] = 1250, ["pol"] = 1250,
-        ["hu"] = 1250, ["hun"] = 1250,
-        ["ro"] = 1250, ["rum"] = 1250,
-        ["sl"] = 1250, ["slo"] = 1250, ["sk"] = 1250,
-        ["tr"] = 1254, ["tur"] = 1254,
-        ["he"] = 1255, ["heb"] = 1255,
-        ["jp"] = 932, ["ja"] = 932, ["jpn"] = 932,
-        ["cn"] = 936, ["zh"] = 936, ["chi"] = 936,
-        ["ko"] = 949, ["kor"] = 949,
-        ["th"] = 874, ["tha"] = 874,
-        ["vi"] = 1258, ["vie"] = 1258,
-    };
-
     /// <summary>Strict UTF-8: throws on a byte sequence that is not UTF-8 — the signal to look at the language.</summary>
     private static readonly System.Text.UTF8Encoding StrictUtf8 =
         new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private static readonly object CodepageGate = new();
-    private static bool _codepagesRegistered;
-
-    /// <summary>
-    /// F-M536: the codepage for a language code, 0 when the language is unknown or already UTF-8.
-    /// Region and three-letter forms are accepted (<c>ar-SA</c>, <c>ara</c>, <c>gr</c>).
-    /// </summary>
-    /// <param name="language">Language code as the candidate carries it.</param>
-    /// <returns>The Windows codepage, or 0.</returns>
-    private static int LegacyCodepageFor(string? language)
-    {
-        if (string.IsNullOrWhiteSpace(language))
-        {
-            return 0;
-        }
-
-        var code = language.Trim();
-        var dash = code.IndexOf('-', StringComparison.Ordinal);
-        if (dash > 0)
-        {
-            code = code[..dash];
-        }
-
-        return LegacyCodepageByLanguage.TryGetValue(code, out var cp) ? cp : 0;
-    }
-
-    private static System.Text.Encoding Codepage(int codepage)
-    {
-        lock (CodepageGate)
-        {
-            if (!_codepagesRegistered)
-            {
-                System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-                _codepagesRegistered = true;
-            }
-        }
-
-        return System.Text.Encoding.GetEncoding(codepage);
-    }
+    // F-M536 und F-M936: die Alt-Codepage je Sprache steht EINMAL, in `Api/SubtitleTextDecoding.cs`
+    // (`CodepageFor`), und `DecodeSrt` ruft sie auf. Die frueher hier gepflegte zweite Tabelle ist
+    // entfallen: sie kannte keine westliche Sprache und liess UTF-8 mit Ersatzzeichen dekodieren,
+    // was jeden Umlaut zerstoerte (F-M936).
 
     /// <summary>
     /// Decode SRT bytes with BOM detection (UTF-8/UTF-16LE/UTF-16BE) before any QA parse. The old
@@ -6714,10 +6650,18 @@ public sealed class DownloadPipeline : IDisposable
         {
         }
 
-        var codepage = LegacyCodepageFor(language);
-        return codepage == 0
-            ? System.Text.Encoding.UTF8.GetString(bytes)
-            : Codepage(codepage).GetString(bytes);
+        // F-M536 bleibt: ohne Sprachangabe wird nicht geraten — dann gilt verlustbehaftetes UTF-8,
+        // und ein Ersatzzeichen zeigt an, dass die Sprache fehlt.
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            return System.Text.Encoding.UTF8.GetString(bytes);
+        }
+
+        // F-M936: MIT Sprache laeuft derselbe Helfer wie an jeder anderen Stelle — ein Dekodierer,
+        // nicht zwei. Fuer eine westliche Sprache ist cp1252 die Vorgabe der Seite und von Windows;
+        // die verlustbehaftete UTF-8-Dekodierung machte aus jedem Umlaut ein Ersatzzeichen (gemessen:
+        // 195 Umlaute in einer 43.312-Byte-Datei, alle zu U+FFFD, kein einziger erhalten).
+        return Api.SubtitleTextDecoding.Decode(bytes, language);
     }
 
 

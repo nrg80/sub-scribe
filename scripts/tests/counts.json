@@ -1954,7 +1954,7 @@
     },
     "T562": {
       "suite": "fit",
-      "checks": 8,
+      "checks": 11,
       "requirement": "F-M931",
       "title": "Altkodierungen werden gelesen, nicht zu Ersatzzeichen."
     },
@@ -1966,7 +1966,7 @@
     },
     "T564": {
       "suite": "subf2m",
-      "checks": 42,
+      "checks": 45,
       "requirement": "F-M933",
       "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
     },

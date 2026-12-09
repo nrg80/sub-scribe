@@ -150,26 +150,64 @@ public sealed class Subf2mClient
     /// <param name="name">Der Titelname — für den Rückfall, wenn keine Staffelseite passt.</param>
     /// <returns>Der Slug der Zielseite, oder null.</returns>
     public static string? SeiteWaehlen(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
+        => SeitenKandidaten(treffer, staffel, name).FirstOrDefault();
+
+    /// <summary>
+    /// Alle Seiten, die den gesuchten Film tragen können, in der Reihenfolge, in der sie zu fragen
+    /// sind. Die Seite führt denselben Film zweimal: einmal als <c>the-matrix</c> und einmal als
+    /// <c>the-matrix-1999</c>, wobei eine der beiden eine leere Hülle ohne Einträge ist. Gemessen am
+    /// 09.12.2026: <c>the-matrix-1999</c> hatte 0 Einträge in jeder Sprache, <c>the-matrix</c> 47
+    /// arabische, 4 russische, 100 englische und 4 deutsche. Die Suche listet die leere Hülle zuerst,
+    /// deshalb reicht ein einzelner Slug nicht (F-M937).
+    /// </summary>
+    /// <param name="treffer">Die Treffer der Suche.</param>
+    /// <param name="staffel">Die Staffel, oder null für einen Film.</param>
+    /// <param name="name">Der Titelname.</param>
+    /// <returns>Die Slugs in Frage-Reihenfolge; leer, wenn keiner passt.</returns>
+    public static IReadOnlyList<string> SeitenKandidaten(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
     {
         if (treffer.Count == 0)
         {
-            return null;
+            return Array.Empty<string>();
         }
 
         if (staffel is not { } nummer || nummer < 1)
         {
-            // Ein Film: der erste Treffer, dessen Slug zum Namen passt, sonst der erste.
-            string? passend = treffer
-                .Select(t => t.Slug)
-                .FirstOrDefault(s => Aehnlich(s, name));
-            return passend ?? treffer[0].Slug;
+            var liste = new List<string>();
+            string genau = Normalisiert(name);
+
+            // 1. Der Slug, der der Titel ohne Jahreszahl ist: die volle Seite, nicht die Hülle.
+            foreach (Subf2mTreffer t in treffer)
+            {
+                if (genau.Length > 0 && t.Slug.Equals(genau, StringComparison.OrdinalIgnoreCase) && !liste.Contains(t.Slug))
+                {
+                    liste.Add(t.Slug);
+                }
+            }
+
+            // 2. Jeder weitere Slug, der zum Namen passt, in der Reihenfolge der Seite.
+            foreach (Subf2mTreffer t in treffer)
+            {
+                if (Aehnlich(t.Slug, name) && !liste.Contains(t.Slug))
+                {
+                    liste.Add(t.Slug);
+                }
+            }
+
+            // 3. Zuletzt der erste Treffer, damit ein unbekannter Name nicht ohne Frage bleibt.
+            if (!liste.Contains(treffer[0].Slug))
+            {
+                liste.Add(treffer[0].Slug);
+            }
+
+            return liste.Take(3).ToList();
         }
 
         foreach (Subf2mTreffer t in treffer)
         {
             if (t.Slug.Contains("-season-" + nummer.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
             {
-                return t.Slug;
+                return new[] { t.Slug };
             }
         }
 
@@ -180,12 +218,38 @@ public sealed class Subf2mClient
             {
                 if (t.Slug.Contains(wort, StringComparison.Ordinal))
                 {
-                    return t.Slug;
+                    return new[] { t.Slug };
                 }
             }
         }
 
-        return null;
+        return Array.Empty<string>();
+    }
+
+    /// <summary>Der Slug, den der Titel ohne Jahreszahl und ohne Satzzeichen ergibt.</summary>
+    /// <param name="name">Der Titelname.</param>
+    /// <returns>Der Slug, oder eine leere Zeichenkette.</returns>
+    private static string Normalisiert(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return string.Empty;
+        }
+
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in name.Trim().ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                sb.Append(c);
+            }
+            else if (sb.Length > 0 && sb[^1] != '-')
+            {
+                sb.Append('-');
+            }
+        }
+
+        return sb.ToString().Trim('-');
     }
 
     /// <summary>

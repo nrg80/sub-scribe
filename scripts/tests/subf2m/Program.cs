@@ -44,6 +44,18 @@ Check(staffel1 is not null && staffel1.Contains("-season-1", StringComparison.Or
 Check(staffel2 is not null && staffel2.Contains("-season-2", StringComparison.Ordinal),
     "Staffel 2 wird ueber die Ziffer gefunden", staffel2 ?? "null");
 
+// 1c. Ein Film steht zweimal auf der Seite: als volle Seite und als leere Huelle mit Jahreszahl.
+// Gemessen 09.12.2026: the-matrix-1999 hatte 0 Eintraege in jeder Sprache, the-matrix 47 arabische.
+// Die Suche listet die Huelle zuerst, also muss die volle Seite vorn stehen (F-M937).
+var filmTreffer = Subf2mClient.ParseTreffer(Lies("suche_the_matrix_1999.html"));
+IReadOnlyList<string> filmSeiten = Subf2mClient.SeitenKandidaten(filmTreffer, null, "The Matrix");
+Check(filmSeiten.Contains("the-matrix") && filmSeiten.Contains("the-matrix-1999"),
+    "beide Seiten desselben Films sind Kandidaten", string.Join(" | ", filmSeiten));
+Check(filmSeiten.Count > 0 && filmSeiten[0] == "the-matrix",
+    "die volle Seite steht vor der leeren Huelle", filmSeiten.Count > 0 ? filmSeiten[0] : "leer");
+Check(Subf2mClient.SeiteWaehlen(filmTreffer, null, "The Matrix") == "the-matrix",
+    "die erste Frage geht an die volle Seite, nicht an die Huelle");
+
 // Die Seite schreibt Staffeln auch aus ("-seventh-season") und gibt sie in beliebiger Reihenfolge
 // zurueck — die Ziffer fehlt dort. Gemessen an Game of Thrones: die Trefferliste beginnt mit der
 // siebten Staffel.

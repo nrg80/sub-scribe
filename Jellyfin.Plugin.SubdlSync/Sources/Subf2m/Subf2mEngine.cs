@@ -204,12 +204,14 @@ public sealed class Subf2mEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        string? slug = Subf2mClient.SeiteWaehlen(treffer, request.Season, request.Name);
-        if (slug is null)
+        IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
+        if (seiten.Count == 0)
         {
             // Kein Fehler: die Seite kennt den Titel nicht (oder diese Staffel nicht).
             return SourceSearchAnswer.Empty;
         }
+
+        string slug = seiten[0];
 
         if (request.Languages.Count == 0)
         {
@@ -236,6 +238,28 @@ public sealed class Subf2mEngine : ISourceEngine
             try
             {
                 eintraege = await _client.EntriesAsync(slug, siteCode, ct).ConfigureAwait(false);
+
+                // F-M937: führt der gewählte Slug für diese Sprache nichts, wird die nächste Seite
+                // desselben Titels gefragt — die Suche listet die leere Hülle zuerst. Gemessen:
+                // the-matrix-1999 trug 0 Einträge, the-matrix 47 arabische. Ein Slug allein hätte den
+                // Film für jede Sprache als "nicht verfügbar" verbucht.
+                if (eintraege.Count == 0 && seiten.Count > 1)
+                {
+                    foreach (string weitere in seiten.Skip(1))
+                    {
+                        IReadOnlyList<Subf2mEintrag> zweite =
+                            await _client.EntriesAsync(weitere, siteCode, ct).ConfigureAwait(false);
+                        if (zweite.Count > 0)
+                        {
+                            _context.Logger.LogDebug(
+                                "[Sub Scribe-D] {Name} [{Lang}] — Seite {Zweit}: {N} Eintrag/Einträge (F-M937)",
+                                request.Name, sprache, weitere, zweite.Count);
+                            slug = weitere;
+                            eintraege = zweite;
+                            break;
+                        }
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
