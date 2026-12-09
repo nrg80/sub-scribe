@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.57",
-        "changelog": "v12.4.2.57: the migration of 12.4.2.56 never ran - its SQL carried a `{}` default, which ExecuteSqlRaw\n       reads as a format string, so the column stayed missing and /Stats answered 500 (F-M939).",
+        "version": "12.4.2.58",
+        "changelog": "v12.4.2.58: a source that does not answer is asked for its allowance before it is charged a strike, so a\n       spent source leaves the run at once instead of costing the full client timeout (150 s) per item (F-M941).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.57-dev/Jellyfin.Plugin.SubdlSync_12.4.2.57.zip",
-        "checksum": "f648f939b73a6a0ce0c3a100bb8cfbdb",
-        "timestamp": "2026-12-09T10:03:53Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.58-dev/Jellyfin.Plugin.SubdlSync_12.4.2.58.zip",
+        "checksum": "4d5fb08cdc81e392a1cd7a33ae12b047",
+        "timestamp": "2026-12-09T11:02:17Z"
       }
     ]
   }
