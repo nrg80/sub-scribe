@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.71.
+**Status:** Implementation — v12.4.2.72.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 37 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 38 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2074,6 +2074,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(d)** Der Sammelstempel (Zeitpunkt, Sprachliste, Quellenlage) entscheidet nichts mehr und wird nicht mehr geschrieben. Zählung, Reset und das Zusammenführen doppelter Zeilen arbeiten auf den Quellen-Zetteln.
 
 **(e)** Der Leer-Merker bleibt: er ist eine Aussage über die Verfügbarkeit des Titels, nicht über eine Quelle. Er verlangt weiterhin die Antwort jeder geplanten Quelle und fällt, sobald etwas gefunden wurde.
+
+**F-M952 [U]:** **Das Sammelschreiben nimmt dasselbe Schloss wie jeder andere Zugriff — und die Diagnose liest ihre Zahl ebenso.** Messung 09.12.2026, 23:00:46 auf Prod.
+
+**(a)** Der Lauf starb mit „A second operation was started on this context instance before a previous operation completed", während die Statusseite die Datenbank las. Der Weg war `DownloadPipeline.RunAsync` → `FlushPending` → `SaveChanges`.
+
+**(b)** Ursache: alle Lese- und Schreibwege sichern sich über ein gemeinsames Schloss; `FlushPending` und `RequestSave` taten das nicht. Traf das Sammelschreiben auf eine gleichzeitige Anfrage, brach EF ab und der ganze Lauf war verloren.
+
+**(c)** Beides läuft jetzt unter demselben Schloss. Es ist wiedereintrittsfähig, verschachtelte Aufrufe aus bereits gesperrten Blöcken bleiben also erlaubt.
+
+**(d)** Die Diagnose zählt die geführten Zeilen des geteilten Kontexts (F-M769) ebenfalls unter diesem Schloss — dieselbe Zahl, nur nicht mehr mitten im Schreiben.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

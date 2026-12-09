@@ -169,7 +169,11 @@ public class ScribeDiagnosticsController : ControllerBase
                     Gen1 = GC.CollectionCount(1),
                     Gen2 = GC.CollectionCount(2),
                     // Zeilen, die der geteilte Kontext gerade mitführt — der größte eigene Posten (F-M769).
-                    TrackedRows = db.Context.ChangeTracker.Entries().Count()
+                    // F-M952: auch diese Zahl wird unter dem gemeinsamen Schloss gelesen. Der ChangeTracker
+                    // gehört dem geteilten Kontext; ihn ungeschützt zu durchzählen, während ein Lauf
+                    // schreibt, ist genau der Zusammenstoß, der am 09.12.2026 um 23:00:46 einen Lauf
+                    // gekostet hat. Die Zahl bleibt dieselbe — nur nicht mehr mitten im Schreiben.
+                    TrackedRows = TrackedRowCount(db.Context)
                 },
                 Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             };
@@ -192,6 +196,20 @@ public class ScribeDiagnosticsController : ControllerBase
         {
             _logger.LogError(ex, "[Sub Scribe] diagnostics endpoint failed");
             return StatusCode(500, new { error = ex.Message, stack = ex.StackTrace });
+        }
+    }
+
+    /// <summary>
+    /// F-M952: die Zahl der Zeilen, die der geteilte Kontext mitführt — gelesen unter dem gemeinsamen
+    /// Schloss, damit sie nicht mitten in ein Sammelschreiben fällt.
+    /// </summary>
+    /// <param name="db">Der geteilte Datenbankzugang.</param>
+    /// <returns>Die Zahl der geführten Zeilen.</returns>
+    private static int TrackedRowCount(Data.ScribeSqliteContext db)
+    {
+        lock (db.Gate)
+        {
+            return db.ChangeTracker.Entries().Count();
         }
     }
 

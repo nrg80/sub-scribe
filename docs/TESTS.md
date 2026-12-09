@@ -1421,6 +1421,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
+**T575:** Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss (F-M952), in `endpoints`. **2 Prüfungen**. `FlushPending` und `RequestSave` laufen unter dem gemeinsamen Schloss, und die Zahl der geführten Zeilen wird ebenfalls dort gelesen.
+
 **T574:** Der Sammelzettel ist weg (F-M951), in `endpoints`. **1 Prüfung**. Gefragt wird je Quelle über ihren eigenen Zettel, der Zeitpunkt und Sprachliste führt; das Tor nimmt die eingeschalteten Quellen mit, und der Sammelzettel entscheidet nichts mehr.
 
 **T575:** Toleranz und Quellen-Merker (F-M949), in `endpoints`. **3 Prüfungen**. Die Frist gilt drei Stunden früher als abgelaufen, nie mehr als der Takt selbst. Jede Quelle führt ihren eigenen Zeitpunkt am Eintrag, samt später Spalte. Eine Quelle innerhalb des Fensters wird übersprungen und zählt als erledigt.

@@ -2169,10 +2169,17 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void RequestSave()
     {
-        _pendingWrites++;
-        if (_batchDepth == 0 || _pendingWrites >= BatchFloor)
+        // F-M952 (Messung 09.12.2026, 23:00:46): das Sammelschreiben lief am gemeinsamen Schloss vorbei.
+        // Ein Lauf starb mit „A second operation was started on this context instance", während die
+        // Statusseite die Datenbank las — derselbe Kontext, zwei Threads. Jetzt zählt und schreibt es
+        // unter demselben Schloss wie jeder andere Zugriff.
+        lock (Gate)
         {
-            FlushPending();
+            _pendingWrites++;
+            if (_batchDepth == 0 || _pendingWrites >= BatchFloor)
+            {
+                FlushPending();
+            }
         }
     }
 
@@ -2183,13 +2190,20 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void FlushPending()
     {
-        if (_pendingWrites == 0)
+        // F-M952: SaveChanges gehört unter dasselbe Schloss wie Lesen und Schreiben. Ohne das konnte
+        // eine gleichzeitige Anfrage (Statusseite, Diagnose) den Kontext mitten im Sammelschreiben
+        // benutzen — der Lauf brach dann mit einer InvalidOperationException ab. Das Schloss ist
+        // wiedereintrittsfähig, verschachtelte Aufrufe aus gesperrten Blöcken bleiben also erlaubt.
+        lock (Gate)
         {
-            return;
-        }
+            if (_pendingWrites == 0)
+            {
+                return;
+            }
 
-        _pendingWrites = 0;
-        SaveChanges();
+            _pendingWrites = 0;
+            SaveChanges();
+        }
     }
 
     /// <summary>Area 0: the single compatibility row.</summary>

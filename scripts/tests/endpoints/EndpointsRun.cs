@@ -1531,6 +1531,21 @@ internal static class Program
             && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
+        var f952Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var f952Diag = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check("F-M952: das Sammelschreiben nimmt dasselbe Schloss wie jeder andere Zugriff",
+            // Messung 09.12.2026, 23:00:46: der Lauf starb mit "A second operation was started on this
+            // context instance", waehrend die Statusseite die Datenbank las. FlushPending lief am Gate vorbei.
+            f952Daten.Contains(
+                "public void FlushPending()\n    {\n        // F-M952: SaveChanges gehört unter dasselbe Schloss",
+                StringComparison.Ordinal)
+            && f952Daten.Contains("lock (Gate)\n        {\n            if (_pendingWrites == 0)", StringComparison.Ordinal)
+            && f952Daten.Contains("lock (Gate)\n        {\n            _pendingWrites++;", StringComparison.Ordinal));
+        Check("F-M952: die Diagnose zaehlt die gefuehrten Zeilen unter demselben Schloss",
+            f952Diag.Contains("private static int TrackedRowCount(Data.ScribeSqliteContext db)", StringComparison.Ordinal)
+            && f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && !f952Diag.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal));
+
         var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M951: der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln",
             // Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er soll weg.
@@ -4705,7 +4720,9 @@ internal static class Program
             "vier Zahlen und drei Zaehler");
         Check(
             "F-M769: and it counts the tracked rows of the shared context — the biggest item the plugin holds itself",
-            diagQuelle.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal),
+            // F-M952: dieselbe Zahl, seit 12.4.2.72 unter dem gemeinsamen Schloss gelesen.
+            diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && diagQuelle.Contains("return db.ChangeTracker.Entries().Count();", StringComparison.Ordinal),
             "ChangeTracker am geteilten Kontext");
         Check(
             "F-M769: the reading takes no forced collection — it must not change what it measures",
