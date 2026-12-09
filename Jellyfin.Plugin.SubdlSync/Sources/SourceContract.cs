@@ -434,6 +434,13 @@ public sealed record SourceSearchRequest
     public string? OsHash { get; init; }
 
     /// <summary>
+    /// Gets F-M942: wie lange eine Quelle sich einen Fehlschlag merken darf, der ihre eigene Auskunft
+    /// ist („für diese Staffel und Sprache gibt es hier nichts"). Der Ablauf setzt den Takt des
+    /// Eintrags minus drei Stunden ein; <see cref="TimeSpan.Zero"/> heißt „nur innerhalb dieses Laufs".
+    /// </summary>
+    public TimeSpan SeasonMissTtl { get; init; }
+
+    /// <summary>
     /// F-M686: die Nummer, die DIESES Medium bei DIESER Quelle schon hat (Bestand), wenn bekannt.
     /// <para>
     /// Sie ist der Grund, warum die Suche nicht raten muss: der Ablauf liest sie aus seinem eigenen

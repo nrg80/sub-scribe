@@ -1987,6 +1987,12 @@
       "checks": 4,
       "requirement": "F-M941",
       "title": "Vor dem Stricheverteilen wird das Kontingent der stummen Quelle gelesen."
+    },
+    "T568": {
+      "suite": "tvsubtitles",
+      "checks": 6,
+      "requirement": "F-M942",
+      "title": "Ein Staffel-Fehlschlag, der die Auskunft der Seite ist, wird gemerkt — im Lauf und, mit Frist, auch für den nächsten"
     }
   }
 }

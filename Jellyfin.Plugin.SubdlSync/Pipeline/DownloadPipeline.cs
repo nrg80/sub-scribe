@@ -1710,6 +1710,17 @@ public sealed class DownloadPipeline : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// F-M942: Vorlauf, um den ein gemerkter Fehlschlag VOR der nächsten Wiederfrage endet. Drei
+    /// Stunden, weil der Versuch dann einmal vor dem fälligen Eintrag wiederholt wird statt danach.
+    /// </summary>
+    private static readonly TimeSpan SeasonMissLead = TimeSpan.FromHours(3);
+
+    /// <summary>
+    /// F-M942: die Merkfrist für Staffel-Fehlschläge des Eintrags, der gerade läuft (Takt − 3 h).
+    /// </summary>
+    private TimeSpan _seasonMissTtl;
+
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)
     {
         string? mediaPath = item.Path;
@@ -1862,6 +1873,14 @@ public sealed class DownloadPipeline : IDisposable
             summary.SkippedNotDue++;
             return;
         }
+
+        // F-M942 (Bediener-Anweisung 09.12.2026: „Merkdauer … Refetch interval minus 3 h würde ich
+        // dynamisch sagen"): die Frist eines gemerkten Fehlschlags ist der Takt DIESES Eintrags minus
+        // drei Stunden — und der Takt kommt aus DERSELBEN Funktion wie das Tor oben
+        // (`NextAskGap`), damit Merker und Wiederfrage nicht auseinanderlaufen. Ohne Takt
+        // (Manual/Never) gibt es keine Frist; dann merkt nur der laufende Lauf.
+        TimeSpan takt = DownloadSearchTracker.NextAskGap(refetchGap, _searchTracker.WasEmpty(item.Id.ToString()));
+        _seasonMissTtl = takt > SeasonMissLead ? takt - SeasonMissLead : TimeSpan.Zero;
 
         // REMOVED (user decision 11.09.2026): move detection was dropped —
         // a moved file is simply treated as new content; MissingLanguages (file
@@ -5042,7 +5061,8 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: suchJahr),
+                        missing, hearingImpaired: false, wantsPack: false, earlyStop, year: suchJahr,
+                        seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
             if (mainAnswer is null)
             {
@@ -5111,7 +5131,8 @@ public sealed class DownloadPipeline : IDisposable
                     MainSearchSource,
                     SearchRequestFor(
                         imdbId, tmdbId, filename, item is Episode, season, episode,
-                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: suchJahr),
+                        variantMissing, hearingImpaired: true, wantsPack: false, earlyStop, year: suchJahr,
+                        seasonMissTtl: _seasonMissTtl),
                     ct).ConfigureAwait(false);
                 var hi = hiAnswer?.Candidates
                     .Select(c => CandidateOf(c, MainSearchSource))
@@ -5517,7 +5538,8 @@ public sealed class DownloadPipeline : IDisposable
             earlyStop: 0,
             year: filmYear,
             mediaNumber: filmNummer,
-            osHash: mediaHash);
+            osHash: mediaHash,
+            seasonMissTtl: _seasonMissTtl);
 
         try
         {
@@ -6180,7 +6202,8 @@ public sealed class DownloadPipeline : IDisposable
         int earlyStop,
         int? year = null,
         string? mediaNumber = null,
-        string? osHash = null)
+        string? osHash = null,
+        TimeSpan seasonMissTtl = default)
         => new()
         {
             ImdbId = string.IsNullOrWhiteSpace(imdbId) ? null : imdbId,
@@ -6196,6 +6219,7 @@ public sealed class DownloadPipeline : IDisposable
             Year = year,
             MediaNumber = mediaNumber,
             OsHash = osHash,
+            SeasonMissTtl = seasonMissTtl,
         };
 
     /// <summary>

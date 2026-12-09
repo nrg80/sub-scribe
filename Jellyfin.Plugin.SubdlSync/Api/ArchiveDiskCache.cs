@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
@@ -457,6 +458,120 @@ public sealed class ArchiveDiskCache
     }
 
     private string PathFor(string key) => Path.Combine(_directory!, key + ".zip");
+
+    /// <summary>
+    /// F-M942: Ablageort des Merkers „diese Staffel traegt fuer diese Sprache keine ZIP". Endung
+    /// <c>.miss</c>, damit die Aufraeum- und Zaehlwege des Caches (<c>*.zip</c>) ihn nicht als Behälter
+    /// sehen — er ist keiner, und er soll Hit/Miss/Store nicht verfaelschen.
+    /// </summary>
+    /// <param name="key">Merker-Schluessel.</param>
+    /// <returns>Full path of the marker file.</returns>
+    private string MissPathFor(string key) => Path.Combine(_directory!, key + ".miss");
+
+    /// <summary>
+    /// F-M942: liest den Merker, wenn er noch gilt. Ein abgelaufener oder unlesbarer Merker wird
+    /// entfernt und gilt als nicht vorhanden — daraus folgt ein neuer Versuch, kein Fehlschlag.
+    /// </summary>
+    /// <param name="key">Merker-Schluessel.</param>
+    /// <param name="untilUtc">Bis wann der Fehlschlag gemerkt ist.</param>
+    /// <returns>True when a live marker was found.</returns>
+    public bool TryGetSeasonMiss(string? key, out DateTime untilUtc)
+    {
+        untilUtc = default;
+        if (_directory == null || string.IsNullOrEmpty(key))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            try
+            {
+                string path = MissPathFor(key);
+                if (!File.Exists(path))
+                {
+                    return false;
+                }
+
+                string text = File.ReadAllText(path).Trim();
+                if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime bis))
+                {
+                    Delete(path, "unreadable miss mark (F-M942)");
+                    return false;
+                }
+
+                if (bis <= DateTime.UtcNow)
+                {
+                    Delete(path, "expired miss mark (F-M942)");
+                    return false;
+                }
+
+                untilUtc = bis;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// F-M942: merkt, dass eine Quelle fuer diesen Gegenstand nichts hat — bis zu dem Zeitpunkt, den
+    /// der Aufrufer nennt. Geschrieben wird eine Zeile ISO-Zeit; Frist und Groesse des Caches spielen
+    /// keine Rolle, der Merker ist ein Vermerk und kein Behälter.
+    /// </summary>
+    /// <param name="key">Merker-Schluessel.</param>
+    /// <param name="untilUtc">Bis wann er gilt.</param>
+    public void RememberSeasonMiss(string? key, DateTime untilUtc)
+    {
+        if (_directory == null || string.IsNullOrEmpty(key) || untilUtc <= DateTime.UtcNow)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            try
+            {
+                string path = MissPathFor(key);
+                bool neu = !File.Exists(path);
+                File.WriteAllText(path, untilUtc.ToString("O", CultureInfo.InvariantCulture));
+                // Kein Hit/Miss/Store-Zaehler: der Merker ist kein Behälter (F-M942).
+                Pipeline.LogUtil.Normal(_logger,
+                    neu ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (F-M942)"
+                        : "[Sub Scribe-Cache] miss extended to {Until} (F-M942)",
+                    key, untilUtc);
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+            }
+        }
+    }
+
+    /// <summary>
+    /// F-M942: nimmt den Merker weg — sobald doch eine ZIP kommt, gilt die Quelle wieder als
+    /// Auskunftgeberin und der nächste Versuch wird nicht durch einen alten Vermerk abgewuergt.
+    /// </summary>
+    /// <param name="key">Merker-Schluessel.</param>
+    public void ForgetSeasonMiss(string? key)
+    {
+        if (_directory == null || string.IsNullOrEmpty(key))
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            string path = MissPathFor(key);
+            if (File.Exists(path))
+            {
+                Delete(path, "a ZIP arrived (F-M942)");
+            }
+        }
+    }
 
     private bool IsExpired(FileInfo info) =>
         _ttlDays > 0 && info.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-_ttlDays);

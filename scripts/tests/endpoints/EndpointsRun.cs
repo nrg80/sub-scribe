@@ -1473,7 +1473,10 @@ internal static class Program
         Check("F-M661: der Takt waechst nur bei leerer Antwort — Faktor sieben, gedeckelt bei 30 Tagen",
             tracker661.Contains("public const int EmptySearchFactor = 7;", StringComparison.Ordinal)
             && tracker661.Contains("Math.Min(30d, gap.TotalDays * EmptySearchFactor)", StringComparison.Ordinal)
-            && tracker661.Contains("TimeSpan effective = media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
+            // F-M942: der Takt kommt jetzt aus EINER Funktion, die auch der Staffel-Merker fragt — die
+            // Aussage der Pruefung bleibt dieselbe: leer heisst laenger, sonst der eingestellte Takt.
+            && tracker661.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null);", StringComparison.Ordinal)
+            && tracker661.Contains("=> lastSearchEmpty ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
         Check("F-M661: ein Treffer raeumt den Leer-Merker, die Reset-Wege raeumen mit",
             tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
             && tracker661.Contains("public bool MarkSearchEmpty(string itemId)", StringComparison.Ordinal));

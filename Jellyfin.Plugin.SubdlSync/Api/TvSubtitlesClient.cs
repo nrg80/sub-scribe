@@ -1265,6 +1265,10 @@ public sealed class TvSubtitlesClient
 
         if (link == null)
         {
+            // F-M942: DAS ist die Aussage der Seite selbst — „fuer diese Sprache gibt es hier keine
+            // Staffel-ZIP". Alle anderen null-Ausgaenge dieser Methode sind Uebersetzungs- oder
+            // Netzwehen und werden NICHT gemerkt.
+            LastSeasonArchiveMissingOnSite = true;
             return null;
         }
 
@@ -1366,6 +1370,25 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public string? LastSeasonPackError { get; private set; }
 
+    /// <summary>
+    /// F-M942: ob der letzte Griff auf die Staffel-ZIP daran scheiterte, dass die SEITE fuer diese
+    /// Sprache keine ZIP traegt — nur dann lohnt ein Merker.
+    /// </summary>
+    public bool LastSeasonArchiveMissingOnSite { get; private set; }
+
+    /// <summary>
+    /// F-M942: der Merker des Laufs — (Serie, Staffel, Sprache) → bis wann der Versuch als
+    /// aussichtslos gilt. Er lebt nur so lange wie dieser Client, also fuer einen Lauf; die Frist
+    /// fuer den naechsten Lauf steht in <see cref="ArchiveDiskCache.TryGetSeasonMiss"/>.
+    /// </summary>
+    private readonly Dictionary<string, DateTime> _seasonMiss = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M942: wie lange ein Staffel-Fehlschlag gemerkt wird. Null heisst „nur innerhalb dieses Laufs"
+    /// — das ist der Fall bei Manual/Never, wo es keinen Takt gibt, an dem eine Frist haengen koennte.
+    /// </summary>
+    public TimeSpan SeasonMissTtl { get; set; }
+
 
     /// <summary>
     /// F-M663: die Eintraege der Staffel-ZIP einer Sprache. Leer, wenn die Seite keine ZIP fuer diese
@@ -1446,14 +1469,28 @@ public sealed class TvSubtitlesClient
         // F-M665: eigener Schluesselraum je Quelle, gebildet aus dem, was den Abruf bestimmt — Serie,
         // Staffel, Sprache. Welche Quelle geliefert hat, steht im Praefix, nicht im Verzeichnis.
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
+        LastSeasonArchiveMissingOnSite = false;
         try
         {
             if (_archives is not null
                 && _archives.TryGet(schluessel, out byte[]? gespeichert)
                 && gespeichert is { Length: > 0 })
             {
-                // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus.
+                // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus. Und ein alter
+                // Merker hat sich damit erledigt (F-M942).
+                VergissSeasonMiss(schluessel);
                 return gespeichert;
+            }
+
+            // F-M942: dann der Merker. Steht hier „fuer diese Sprache traegt die Staffel keine ZIP",
+            // kostet das KEINE Anfrage — genau die 132 Seitenabrufe eines Laufs, die dasselbe sagten.
+            if (SeasonMissGilt(schluessel, out DateTime gemerktBis))
+            {
+                LastSeasonPackError =
+                    "die Staffelseite trug keine ZIP fuer " + language
+                    + " (gemerkt bis " + gemerktBis.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
+                    + " Uhr, F-M942)";
+                return null;
             }
 
             byte[]? zip = await DownloadSeasonArchiveAsync(showId, season, language, cancellationToken).ConfigureAwait(false);
@@ -1462,9 +1499,18 @@ public sealed class TvSubtitlesClient
             if (zip is not null)
             {
                 _archives?.Put(schluessel, zip);
+                VergissSeasonMiss(schluessel);
+                return zip;
             }
 
-            return zip;
+            // F-M942: „die Seite traegt fuer diese Sprache keine ZIP" ist eine Auskunft und wird
+            // gemerkt — ein Netzfehler oder eine unlesbare ZIP dagegen nicht.
+            if (LastSeasonArchiveMissingOnSite)
+            {
+                MerkeSeasonMiss(schluessel);
+            }
+
+            return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -1481,6 +1527,80 @@ public sealed class TvSubtitlesClient
             LastSeasonPackError = ex.GetType().Name + ": " + ex.Message;
             return null;
         }
+    }
+
+    /// <summary>
+    /// F-M942: gilt fuer diesen Gegenstand noch der Vermerk „keine ZIP fuer diese Sprache"? Gefragt
+    /// werden beide Ablagen — der Merker des Laufs zuerst (kein Plattenzugriff), dann die Platte.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    /// <param name="bis">Bis wann der Vermerk gilt.</param>
+    /// <returns>True when the attempt is still known to be pointless.</returns>
+    private bool SeasonMissGilt(string? schluessel, out DateTime bis)
+    {
+        bis = default;
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return false;
+        }
+
+        if (_seasonMiss.TryGetValue(schluessel, out DateTime lauf) && lauf > DateTime.UtcNow)
+        {
+            bis = lauf;
+            return true;
+        }
+
+        if (_archives is not null
+            && _archives.TryGetSeasonMiss(schluessel, out DateTime platte)
+            && platte > DateTime.UtcNow)
+        {
+            bis = platte;
+            // Der Plattenvermerk wandert in den Merker des Laufs: die naechste Folge derselben Staffel
+            // soll nicht wieder die Platte lesen.
+            _seasonMiss[schluessel] = platte;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// F-M942: merkt einen Fehlschlag. Die Frist ist <see cref="SeasonMissTtl"/> — der Takt des
+    /// Eintrags minus drei Stunden, den der Ablauf setzt. Ist sie null (Manual/Never: es gibt keinen
+    /// Takt), gilt der Vermerk nur fuer diesen Lauf.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    private void MerkeSeasonMiss(string? schluessel)
+    {
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return;
+        }
+
+        DateTime bis = SeasonMissTtl > TimeSpan.Zero
+            ? DateTime.UtcNow + SeasonMissTtl
+            : DateTime.MaxValue;
+        _seasonMiss[schluessel] = bis;
+
+        if (SeasonMissTtl > TimeSpan.Zero)
+        {
+            _archives?.RememberSeasonMiss(schluessel, bis);
+        }
+    }
+
+    /// <summary>
+    /// F-M942: nimmt den Vermerk weg, sobald doch eine ZIP vorliegt.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    private void VergissSeasonMiss(string? schluessel)
+    {
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return;
+        }
+
+        _seasonMiss.Remove(schluessel);
+        _archives?.ForgetSeasonMiss(schluessel);
     }
 
     /// <summary>

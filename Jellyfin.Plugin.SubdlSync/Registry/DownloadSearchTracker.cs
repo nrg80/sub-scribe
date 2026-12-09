@@ -59,6 +59,31 @@ public sealed class DownloadSearchTracker
             ? TimeSpan.Zero
             : TimeSpan.FromDays(Math.Min(30d, gap.TotalDays * EmptySearchFactor));
 
+    /// <summary>
+    /// F-M942 (Bediener-Anweisung 09.12.2026: „Der empty gap muesste dann doch auch angepasst werden bzw
+    /// die Funktionen zusammen gefuehrt werden"): EINE Antwort auf „wann wird dieser Eintrag wieder
+    /// gefragt?" — der Takt, der fuer ihn gerade gilt.
+    /// <para>
+    /// Vorher stand die Frage an zwei Stellen: hier als Zeile in <see cref="IsDue"/> und, fuer den neuen
+    /// Staffel-Merker, gar nicht. Bei Weekly schlief ein Eintrag mit leerer Suche 30 Tage, waehrend der
+    /// Merker nach 6 Tagen 21 h abgelaufen waere — er haette fuer genau diese Eintraege nichts getan.
+    /// </para>
+    /// </summary>
+    /// <param name="gap">Configured refetch gap.</param>
+    /// <param name="lastSearchEmpty">Whether the last search for the item came back empty.</param>
+    /// <returns>The stretch until the item is asked again.</returns>
+    public static TimeSpan NextAskGap(TimeSpan gap, bool lastSearchEmpty)
+        => lastSearchEmpty ? EmptyGap(gap) : gap;
+
+    /// <summary>
+    /// F-M942: ob fuer diesen Eintrag die leere Suche vermerkt ist — dieselbe Auskunft, die
+    /// <see cref="IsDue"/> fuer den Takt benutzt, hier fuer den Aufrufer, der die Frist eines
+    /// Staffel-Merkers daraus ableitet.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <returns>True when the last search came back empty.</returns>
+    public bool WasEmpty(string itemId) => FindByItemId(itemId)?.LastSearchEmptyUtc != null;
+
     public DownloadSearchTracker(ScribeDbContext db, ILogger? logger = null)
     {
         _db = db;
@@ -123,7 +148,7 @@ public sealed class DownloadSearchTracker
         // F-M661: a search that came back empty does not buy the configured gap but the longer one
         // — the language list has already been checked above, so the mark belongs to what is asked
         // now. A search that found something clears the mark in MarkSearched.
-        TimeSpan effective = media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap;
+        TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null);
         return DateTime.UtcNow - media.LastSearchUtc.Value >= effective;
     }
 

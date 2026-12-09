@@ -757,6 +757,9 @@ internal static class Program
         string tvstClient = await File.ReadAllTextAsync(
             System.IO.Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TvSubtitlesClient.cs"))
             .ConfigureAwait(false);
+        string trackerQuelle = await File.ReadAllTextAsync(
+            System.IO.Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "DownloadSearchTracker.cs"))
+            .ConfigureAwait(false);
         Check("F-M533: the site's own report form is the channel (report_bad.php, sid + message)",
             tvstClient.Contains("/report_bad.php", StringComparison.Ordinal)
             && tvstClient.Contains("\"sid\"", StringComparison.Ordinal)
@@ -1175,9 +1178,83 @@ internal static class Program
             && tvstClient.Contains("_archives?.Put(schluessel, zip)", StringComparison.Ordinal),
             "TryGet steht vor DownloadSeasonArchiveAsync, Put hinter dem Abruf");
 
+        // T568 / F-M942 (Bediener-Anweisung 09.12.2026: „Merkdauer scheint mir etwas lang gewaehlt.
+        // Refetch interval minus 3 h wuerde ich dynamisch sagen"): ein Fehlschlag, der die AUSKUNFT der
+        // Seite ist — „fuer diese Sprache traegt die Staffel keine ZIP" —, wird gemerkt. Im Lauf immer,
+        // ueber den Lauf hinaus nur mit Takt (und dann Takt minus drei Stunden).
+        string fm942Basis = Path.Combine(Path.GetTempPath(), "tvst-942-" + Guid.NewGuid().ToString("N")[..8]);
+        var fm942Cache = new ArchiveDiskCache();
+        fm942Cache.Configure(fm942Basis, 7, 256);
+        TimeSpan fm942Frist = TimeSpan.FromDays(6) + TimeSpan.FromHours(21); // Weekly minus drei Stunden
+        string fm942Schluessel = ArchiveKey.ForTvstSeason(3234, 2, "de");
+        string fm942Vermerk = Path.Combine(ImArchiveCache(fm942Basis), fm942Schluessel + ".miss");
+
+        var fm942Handler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
+        var fm942Client = new TvSubtitlesClient(new HttpClient(fm942Handler), fm942Cache) { SeasonMissTtl = fm942Frist };
+        var fm942Erst = await fm942Client.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        int fm942AnfragenErst = fm942Handler.Requests;
+        string fm942GrundErst = fm942Client.LastSeasonPackError ?? string.Empty;
+        var fm942Zweit = await fm942Client.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        string fm942GrundZweit = fm942Client.LastSeasonPackError ?? string.Empty;
+        Check("F-M942: ein Staffel-Fehlschlag kostet im selben Lauf keine zweite Anfrage",
+            fm942Handler.SeasonPages == 1 && fm942Erst.Count == 0 && fm942Zweit.Count == 0
+            && fm942Handler.Requests == fm942AnfragenErst
+            && fm942GrundErst.Contains("keine ZIP fuer de", StringComparison.Ordinal)
+            && fm942GrundZweit.Contains("gemerkt bis", StringComparison.Ordinal),
+            "Seitenabrufe " + fm942Handler.SeasonPages + ", Anfragen nach dem zweiten Griff "
+            + fm942Handler.Requests + ", Grund \"" + fm942GrundZweit + "\"");
+
+        var fm942NaechsterHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
+        var fm942NaechsterClient = new TvSubtitlesClient(new HttpClient(fm942NaechsterHandler), fm942Cache) { SeasonMissTtl = fm942Frist };
+        var fm942Naechster = await fm942NaechsterClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        Check("F-M942: der Vermerk steht auf der Platte — auch der naechste Lauf fragt nicht",
+            fm942NaechsterHandler.Requests == 0 && fm942Naechster.Count == 0 && File.Exists(fm942Vermerk),
+            "Anfragen im naechsten Lauf " + fm942NaechsterHandler.Requests + ", Vermerk "
+            + (File.Exists(fm942Vermerk) ? "vorhanden" : "fehlt"));
+
+        // Ohne Takt (Manual/Never) gibt es keine Frist: der Vermerk gilt nur im Lauf und landet NICHT
+        // auf der Platte — sonst wuerde ein Lauf ohne Takt den naechsten mit sperren.
+        string fm942LaufBasis = fm942Basis + "-lauf";
+        var fm942LaufCache = new ArchiveDiskCache();
+        fm942LaufCache.Configure(fm942LaufBasis, 7, 256);
+        var fm942LaufHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3) };
+        var fm942LaufClient = new TvSubtitlesClient(new HttpClient(fm942LaufHandler), fm942LaufCache);
+        await fm942LaufClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        int fm942LaufAnfragen = fm942LaufHandler.Requests;
+        await fm942LaufClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        Check("F-M942: ohne Takt gilt der Vermerk nur im Lauf — die Platte bleibt frei",
+            fm942LaufHandler.Requests == fm942LaufAnfragen
+            && !File.Exists(Path.Combine(ImArchiveCache(fm942LaufBasis), fm942Schluessel + ".miss")),
+            "Anfragen " + fm942LaufHandler.Requests + " nach zwei Griffen");
+
+        // Ein abgelaufener Vermerk wird nicht mehr geehrt: es wird gefragt, geholt — und der Vermerk
+        // raeumt sich weg, sobald doch eine ZIP kommt.
+        await File.WriteAllTextAsync(fm942Vermerk, DateTime.UtcNow.AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture)).ConfigureAwait(false);
+        var fm942AbgelaufenHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 3), SeasonPageCarriesDe = true };
+        var fm942AbgelaufenClient = new TvSubtitlesClient(new HttpClient(fm942AbgelaufenHandler), fm942Cache) { SeasonMissTtl = fm942Frist };
+        var fm942Abgelaufen = await fm942AbgelaufenClient.SeasonPackAsync(3234, 2, "de").ConfigureAwait(false);
+        Check("F-M942: ein abgelaufener Vermerk wird nicht mehr geehrt — gefragt, geholt, weggeraeumt",
+            fm942AbgelaufenHandler.SeasonPages == 1 && fm942AbgelaufenHandler.DownloadPages == 1
+            && fm942Abgelaufen.Count > 0 && !File.Exists(fm942Vermerk),
+            "Seiten " + fm942AbgelaufenHandler.SeasonPages + ", ZIP-Abrufe " + fm942AbgelaufenHandler.DownloadPages
+            + ", Eintraege " + fm942Abgelaufen.Count);
+
+        // Naht im Quelltext: EINE Funktion fuer den Takt, und der Lauf gibt die Frist in JEDER Anfrage mit.
+        Check("F-M942: der Takt kommt aus EINER Funktion — IsDue und der Merker fragen dieselbe",
+            trackerQuelle.Contains("public static TimeSpan NextAskGap(TimeSpan gap, bool lastSearchEmpty)", StringComparison.Ordinal)
+            && trackerQuelle.Contains("TimeSpan effective = NextAskGap(gap, media.LastSearchEmptyUtc != null);", StringComparison.Ordinal)
+            && !trackerQuelle.Contains("media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap", StringComparison.Ordinal),
+            "NextAskGap in DownloadSearchTracker, IsDue darauf umgestellt");
+        Check("F-M942: die Merkfrist ist der Takt minus drei Stunden und geht in jede Anfrage des Laufs",
+            dlQuelle.Contains("DownloadSearchTracker.NextAskGap(refetchGap, _searchTracker.WasEmpty(item.Id.ToString()))", StringComparison.Ordinal)
+            && dlQuelle.Contains("SeasonMissLead = TimeSpan.FromHours(3)", StringComparison.Ordinal)
+            && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
+            "drei Uebergabestellen (Hauptsuche, HI-Suche, Zusatzquelle)");
+
         try
         {
-            foreach (var d in Directory.GetDirectories(Path.GetTempPath(), Path.GetFileName(fm665Basis) + "*"))
+            foreach (var d in Directory.GetDirectories(Path.GetTempPath(), Path.GetFileName(fm665Basis) + "*")
+                .Concat(Directory.GetDirectories(Path.GetTempPath(), Path.GetFileName(fm942Basis) + "*")))
             {
                 Directory.Delete(d, recursive: true);
             }
@@ -1281,6 +1358,9 @@ internal static class Program
 
         public int Requests { get; private set; }
 
+        /// <summary>F-M942: fuehrt die Staffelseite die deutsche ZIP? Vorgabe: nein.</summary>
+        public bool SeasonPageCarriesDe { get; set; }
+
         /// <summary>
         /// F-M664: jede Anfrage in ihrer Reihenfolge, nur der Dateiname. Damit laesst sich die
         /// Stufenfolge (Staffel-ZIP vor Folgenseite) nachweisen statt behaupten.
@@ -1303,7 +1383,13 @@ internal static class Program
             if (name.StartsWith("subtitle-3234-2-", StringComparison.Ordinal))
             {
                 SeasonPages++;
-                return Html("<html><body><a href=\"download-3234-2-en.html\">Sampleland season 2</a></body></html>");
+                // F-M942: die Seite traegt die Staffel-ZIP nur fuer die Sprachen, die sie fuehrt. Ohne
+                // `SeasonPageCarriesDe` fehlt der deutsche Verweis — genau der Fall „die Seite hat fuer
+                // diese Sprache nichts", den der Merker festhaelt.
+                string de = SeasonPageCarriesDe
+                    ? "<a href=\"download-3234-2-de.html\">Sampleland season 2 (de)</a>"
+                    : string.Empty;
+                return Html("<html><body><a href=\"download-3234-2-en.html\">Sampleland season 2</a>" + de + "</body></html>");
             }
 
             if (name.StartsWith("download-", StringComparison.Ordinal))
