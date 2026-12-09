@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**567 tests** in 16 chapters. The number is the identity: a test keeps its
+**566 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1422,7 +1422,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
 **T574:** Der Takt verlangt die Suche aller eingeschalteten Quellen (F-M948), in `endpoints`. **1 Prüfung**. Der Stempel hängt an der Antwort der Hauptsuche und daran, dass keine eingeschaltete Quelle ausgefallen oder übergangen wurde; die Zeile „no search stamp" nennt die Zahl.
-
-**T576:** Gestempelt wird, was als Quelle gelaufen ist (F-M950), in `endpoints`. **1 Prüfung**. Der Stempel verlangt nur, dass mindestens eine Quelle gelaufen ist; die Zeile nennt gefragte, fehlende und bereits im Fenster gefragte Quellen, und eine fehlende Quelle blockiert nicht.
 
 **T575:** Toleranz und Quellen-Merker (F-M949), in `endpoints`. **3 Prüfungen**. Die Frist gilt drei Stunden früher als abgelaufen, nie mehr als der Takt selbst. Jede Quelle führt ihren eigenen Zeitpunkt am Eintrag, samt später Spalte. Eine Quelle innerhalb des Fensters wird übersprungen und zählt als erledigt.
