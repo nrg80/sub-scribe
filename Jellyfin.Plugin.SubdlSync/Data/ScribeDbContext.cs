@@ -1468,7 +1468,11 @@ public sealed class ScribeDbContext : IDisposable
             // genauso — additiv, ein PRAGMA je Start, kein Marker-Sprung.
             if (!existing.Contains("RejectedReasons"))
             {
-                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN RejectedReasons TEXT NOT NULL DEFAULT '{}';");
+                // Kein Paar geschweifter Klammern im SQL: ExecuteSqlRaw liest seinen Text als
+                // Formatzeichenkette, und ein `{}` darin endet als "Input string was not in a correct
+                // format" — gemessen am 09.12.2026, die Spalte fehlte und /Stats antwortete 500.
+                // Leer heißt „keine Aufschlüsselung"; die Leser behandeln das wie ein leeres Objekt.
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN RejectedReasons TEXT NOT NULL DEFAULT '';");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column RejectedReasons added to status_stats.");
             }
 
