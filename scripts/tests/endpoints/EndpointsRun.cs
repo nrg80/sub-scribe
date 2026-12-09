@@ -1907,7 +1907,7 @@ internal static class Program
             && downloadSource592.Split("MerkeQuelleTot(").Length - 1 >= 4
             && downloadSource592.Contains("candidate from {Source} skipped: that source stopped answering in this run (F-M592)", StringComparison.Ordinal));
         Check("F-M592: erst wenn keine Quelle mehr uebrig ist, endet der Lauf — offene Meldungen werden zurueckgestellt",
-            downloadSource592.Contains("no download source is left — every one of them stopped answering; stopping the run early (F-M592)", StringComparison.Ordinal)
+            downloadSource592.Contains("raus — no download source is left; stopping the run early (F-M592/F-M946).", StringComparison.Ordinal)
             && downloadSource592.Contains("no answer from the API (client timeout) — deferred to the next run (F-M592)", StringComparison.Ordinal)
             && downloadSource592.Contains("report flush stopped on a client timeout — the open reports stay due for the next run (F-M592)", StringComparison.Ordinal));
 
@@ -1923,6 +1923,23 @@ internal static class Program
                 + "            && !_quellenTot.Contains(e.Capabilities.Key)\n"
                 + "            && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));",
                 StringComparison.Ordinal));
+        var switchSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
+        var switchRule = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceSwitches.cs"));
+        Check("F-M946: der Lauf endet erst bei 6/6 — abgeschaltete Quellen zaehlen als raus",
+            // Betreiber-Anweisung 09.12.2026: „Erst wenn 6/6 raus oder laufende ist finito" und
+            // „Abgeschaltete quellen gelten als raus, egal wie sie heißen".
+            downloadSource592.Contains("private (int Raus, int Gesamt) Quellenlage()", StringComparison.Ordinal)
+            && downloadSource592.Contains("!e.Capabilities.DownloadEnabled || _quellenTot.Contains(e.Capabilities.Key));", StringComparison.Ordinal)
+            && downloadSource592.Contains("{Raus} von {Gesamt} raus", StringComparison.Ordinal)
+            && downloadSource592.Contains("if (!LebtNochEineQuelle())", StringComparison.Ordinal));
+        Check("F-M945: 'bereit' fragt nach dem, was die Quelle braucht — f2m und mst brauchen kein Konto",
+            // Betreiber-Anweisung 09.12.2026: „Auch f2m Und mst brauchen keins". Die Regel stand seit
+            // F-M768 in SourceSwitches, die Huelle rechnete aber über IsConfiguredForDownload(provider)
+            // und damit gegen ein Konto, das diese Quellen gar nicht führen.
+            switchSource.Contains("ReadyForDownload = SourceSwitches.ReadyForDownload(caps.Key, config),", StringComparison.Ordinal)
+            && switchSource.Contains("ReadyForUpload = SourceSwitches.ReadyForUpload(caps.Key, config),", StringComparison.Ordinal)
+            && !switchSource.Contains("config.IsConfiguredForDownload(", StringComparison.Ordinal)
+            && switchRule.Contains("_ => SourceRegistry.Seat(key) is not null,", StringComparison.Ordinal));
         Check("F-M945: der Ausfall einer Quelle prueft die Lebenden ueber EINE Stelle",
             downloadSource592.Contains("if (!LebtNochEineQuelle())", StringComparison.Ordinal)
             && !downloadSource592.Contains("bool lebtNochEine =", StringComparison.Ordinal));

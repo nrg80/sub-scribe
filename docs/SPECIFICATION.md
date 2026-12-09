@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.64.
+**Status:** Implementation — v12.4.2.65.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 31 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 32 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2032,6 +2032,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Ein aufgebrauchtes Kontingent einer Quelle beendet den Lauf nicht. Die Quelle bleibt für den Rest des Laufs draußen, die anderen arbeiten weiter; erst wenn keine mehr übrig ist, endet der Lauf.
 
 **(c)** Die Entscheidung fällt an einer Stelle. Ein Ausfall, ein aufgebrauchtes Kontingent und eine pausierte Quelle fragen dieselbe Funktion, damit Anzeige und Lauf nicht auseinanderlaufen.
+
+**(d)** „Bereit für den Download" fragt nach dem, was **diese** Quelle braucht — nicht danach, ob es für sie ein Konto gibt. Betreiber-Anweisung 09.12.2026: „Auch f2m Und mst brauchen keins". Die Regel steht seit F-M768 in `SourceSwitches`: nur die Hauptsuche verlangt ihren Schlüssel, jede andere liest öffentlich oder führt ihren Zugang in ihrer eigenen Datei. Über `IsConfiguredForDownload(provider)` galten dagegen alle Quellen ohne Konto-Eintrag als „nicht bereit".
+
+**F-M946 [U]:** **Der Lauf endet erst bei 6 von 6 — oder wenn die Warteschlange abgearbeitet ist.** Betreiber-Anweisung 09.12.2026, wörtlich: „Erst wenn 6/6 raus oder laufende ist finito" und „Abgeschaltete quellen gelten als raus, egal wie sie heißen".
+
+**(a)** Gezählt werden alle sechs Quellen des Laufs. Eine abgeschaltete Quelle zählt als raus; ohne diese Regel endet ein Lauf mit einer abgeschalteten Quelle nie.
+
+**(b)** Jeder Ausfall nennt die Lage: „… raus; 3 von 6 raus". Am Ende steht „6 von 6 raus — no download source is left".
+
+**(c)** Der Termin für den Wiederanlauf bleibt die Abstimmung der gemeldeten Fristen; die späteste gewinnt (Betreiber-Anweisung: „Voting spateste reset beibehalten").
 
 ## 11. Content Registry and Identity
 

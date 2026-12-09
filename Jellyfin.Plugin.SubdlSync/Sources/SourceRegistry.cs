@@ -448,13 +448,19 @@ public sealed class SourceRegistry
             _inner = inner;
 
             SourceCapabilities caps = inner.Capabilities;
-            var provider = Api.Endpoints.Provenance.Provider(caps.Key);
+
+            // F-M945 (Betreiber-Anweisung 09.12.2026: „Auch f2m Und mst brauchen keins"): „bereit" fragt
+            // nach dem, was DIESE Quelle braucht — nicht danach, ob es für sie ein Konto gibt. Die Regel
+            // steht in SourceSwitches seit F-M768: nur die Hauptsuche verlangt ihren Schlüssel, jede
+            // andere liest öffentlich oder führt ihren Zugang in ihrer eigenen Datei. Über
+            // `IsConfiguredForDownload(provider)` galten alle Quellen ohne Konto-Eintrag als „nicht
+            // bereit" — gemessen am 09.12.2026 brauchten tvsubtitles, subf2m und moviesubtitles keines.
             Capabilities = caps with
             {
                 DownloadEnabled = SourceSwitches.DownloadOn(caps.Key, config),
                 UploadEnabled = SourceSwitches.UploadOn(caps.Key, config),
-                ReadyForDownload = provider is { } d && config.IsConfiguredForDownload(d),
-                ReadyForUpload = provider is { } u && config.IsConfiguredForUpload(u),
+                ReadyForDownload = SourceSwitches.ReadyForDownload(caps.Key, config),
+                ReadyForUpload = SourceSwitches.ReadyForUpload(caps.Key, config),
             };
         }
 

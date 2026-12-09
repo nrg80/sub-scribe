@@ -540,6 +540,21 @@ public sealed class DownloadPipeline : IDisposable
             && !_quellenTot.Contains(e.Capabilities.Key)
             && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));
 
+    /// <summary>
+    /// F-M946 (Betreiber-Anweisung 09.12.2026: „Erst wenn 6/6 raus oder laufende ist finito" und
+    /// „Abgeschaltete quellen gelten als raus, egal wie sie heißen"): die Lage aller Quellen als Paar
+    /// aus „raus" und „gesamt". Eine abgeschaltete Quelle zählt als raus — sie kann nichts liefern, und
+    /// ohne diese Regel endet ein Lauf mit einer abgeschalteten Quelle nie.
+    /// </summary>
+    /// <returns>Wie viele Quellen raus sind und wie viele es insgesamt gibt.</returns>
+    private (int Raus, int Gesamt) Quellenlage()
+    {
+        int gesamt = _sources.Engines.Count;
+        int raus = _sources.Engines.Count(e =>
+            !e.Capabilities.DownloadEnabled || _quellenTot.Contains(e.Capabilities.Key));
+        return (raus, gesamt);
+    }
+
     private void MerkeQuelleTot(string key, bool sofort = false)
     {
         if (string.IsNullOrEmpty(key) || _quellenTot.Contains(key))
@@ -573,15 +588,18 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
+        var (raus, gesamt) = Quellenlage();
         _logger.LogWarning(
-            "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (F-M592).",
-            _sources.Capabilities(key)?.DisplayName ?? key);
+            "[Sub Scribe-D] {Source} did not answer — it stays out for the rest of this run (F-M592); {Raus} von {Gesamt} raus.",
+            _sources.Capabilities(key)?.DisplayName ?? key, raus, gesamt);
 
         if (!LebtNochEineQuelle())
         {
             _stopRunNoSources = true;
             _logger.LogWarning(
-                "[Sub Scribe-D] no download source is left — every one of them stopped answering; stopping the run early (F-M592).");
+                "[Sub Scribe-D] {Raus} von {Gesamt} raus — no download source is left; stopping the run early (F-M592/F-M946).",
+                raus,
+                gesamt);
         }
     }
 

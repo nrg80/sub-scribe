@@ -2008,9 +2008,15 @@
     },
     "T571": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M945",
-      "title": "Der Lauf endet erst, wenn keine Quelle mehr lebt — ein aufgebrauchtes Kontingent einer Quelle beendet ihn nicht"
+      "title": "Der Lauf endet erst, wenn keine Quelle mehr lebt — „bereit\" fragt nach dem, was die Quelle braucht"
+    },
+    "T572": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M946",
+      "title": "Der Lauf endet erst bei 6 von 6 — abgeschaltete Quellen zählen als raus"
     }
   }
 }
