@@ -1441,6 +1441,12 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public TimeSpan SeasonMissTtl { get; set; }
 
+    /// <summary>
+    /// F-M944: der Melder dieser Quelle. Ohne ihn bleibt jede Anfrage unsichtbar; gesetzt wird er von
+    /// der Engine, die den Client ohnehin haelt.
+    /// </summary>
+    public Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
+
 
     /// <summary>
     /// F-M663: die Eintraege der Staffel-ZIP einer Sprache. Leer, wenn die Seite keine ZIP fuer diese
@@ -1542,12 +1548,17 @@ public sealed class TvSubtitlesClient
             // kostet das KEINE Anfrage — genau die 132 Seitenabrufe eines Laufs, die dasselbe sagten.
             if (SeasonMissGilt(schluessel, out DateTime gemerktBis))
             {
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] Merker trifft \"{Key}\" bis {Bis} (F-M944)",
+                    schluessel, gemerktBis);
                 LastSeasonPackError =
                     "die Staffelseite trug keine ZIP fuer " + language
                     + " (gemerkt bis " + gemerktBis.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
                     + " Uhr, F-M942)";
                 return null;
             }
+
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] kein Merker fuer \"{Key}\" — Frist {Ttl} (F-M944)",
+                schluessel, SeasonMissTtl);
 
             // F-M943 (e) (Betreiber-Anweisung 09.12.2026: „Erst sehen was da ist, dann zugreifen"): die
             // Uebersicht zuerst. Nennt sie die Sprache nicht, wird die Staffel-ZIP gar nicht erst
@@ -1593,6 +1604,39 @@ public sealed class TvSubtitlesClient
             LastSeasonPackError = ex.GetType().Name + ": " + ex.Message;
             return null;
         }
+    }
+
+    /// <summary>
+    /// F-M944 (Betreiber-Anweisung 09.12.2026: „Soll ich diese eine Diagnose-Zeile bauen"): eine Zeile je
+    /// Anfrage, die diese Quelle stellt — mit dem Pfad und der Kennung. Ohne sie laesst sich nicht
+    /// zuordnen, ob eine Staffel wieder gefragt wurde oder nur die Folgenliste gelesen.
+    /// </summary>
+    /// <param name="ziel">Die vollstaendige Adresse.</param>
+    private void LogSeite(string ziel)
+    {
+        if (Logger is null)
+        {
+            return;
+        }
+
+        string pfad = ziel;
+        int pos = ziel.IndexOf(".net", StringComparison.OrdinalIgnoreCase);
+        if (pos >= 0)
+        {
+            pfad = ziel[(pos + 4)..];
+        }
+
+        string art = pfad switch
+        {
+            _ when pfad.Contains("download-", StringComparison.Ordinal) => "ZIP-Knopf",
+            _ when pfad.StartsWith("/subtitle-", StringComparison.Ordinal) => "Staffelseite",
+            _ when pfad.StartsWith("/tvshow-", StringComparison.Ordinal) => "Uebersicht",
+            _ when pfad.StartsWith("/episode-", StringComparison.Ordinal) => "Folgenseite",
+            _ when pfad.Contains("search", StringComparison.Ordinal) => "Seriensuche",
+            _ => "andere",
+        };
+
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (F-M944)", art, pfad);
     }
 
     /// <summary>
@@ -2435,6 +2479,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
+        LogSeite(ziel);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
@@ -2468,6 +2513,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
+        LogSeite(ziel);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));

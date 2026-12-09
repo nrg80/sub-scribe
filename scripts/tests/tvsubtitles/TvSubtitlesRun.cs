@@ -1296,6 +1296,33 @@ internal static class Program
             new TvSubtitlesClient(new HttpClient(fm943EnHandler), null));
         var fm943En = await fm943EnEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
+
+        // PROBE F-M942/F-M943 mit Frist: auf Prod setzt die Engine `SeasonMissTtl` (Takt minus 3 h),
+        // im Test oben ist er null. Hier dieselbe Lage wie live: Frist gesetzt, Platte vorhanden.
+        fm943Client.SeasonMissTtl = TimeSpan.FromHours(21);
+        var fm943FristHandler = new SeasonPackHandler { Zip = BuildSeasonZipFor(1, 2) };
+        string fm943FristBasis = Path.Combine(Path.GetTempPath(), "tvst-942frist-" + Guid.NewGuid().ToString("N")[..8]);
+        var fm943FristCache = new ArchiveDiskCache();
+        fm943FristCache.Configure(fm943FristBasis, 7, 256);
+        var fm943FristClient = new TvSubtitlesClient(new HttpClient(fm943FristHandler), fm943FristCache)
+        {
+            SeasonMissTtl = TimeSpan.FromHours(21),
+        };
+        var fm943FristEndpoint = new TvSubtitlesDownloadEndpoint(fm943FristClient);
+        await fm943FristEndpoint.SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
+        int zipNachErstem = fm943FristHandler.SeasonPages;
+        // Der Archiv-Cache legt seine Ablage in einem Unterordner an — deshalb rekursiv suchen.
+        string[] fristDateien = Directory.GetFiles(fm943FristBasis, "*.miss", SearchOption.AllDirectories);
+        var fm943FristZweit = await fm943FristEndpoint
+            .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 2, "de")).ConfigureAwait(false);
+        Check("F-M942 mit Frist: der Vermerk steht auf der Platte und die zweite Folge fragt nicht",
+            fristDateien.Length == 1 && fm943FristZweit.Count == 0
+            && fm943FristHandler.SeasonPages == zipNachErstem
+            && (fm943FristClient.LastSeasonPackError ?? string.Empty).Contains("F-M942", StringComparison.Ordinal),
+            "Dateien " + fristDateien.Length + ", ZIP-Abrufe " + fm943FristHandler.SeasonPages
+            + " (nach erster Folge " + zipNachErstem + "), Grund \"" + (fm943FristClient.LastSeasonPackError ?? "—") + "\"");
+        try { Directory.Delete(fm943FristBasis, true); } catch { }
+
         Check("F-M943 (e): eine Sprache, die die Uebersicht nennt, geht ihren Weg — erst sehen, dann zugreifen",
             fm943En.Count > 0 && fm943EnHandler.EpisodeListPages == 1 && fm943EnHandler.SeasonPages == 1,
             "Treffer " + fm943En.Count + ", Uebersicht " + fm943EnHandler.EpisodeListPages

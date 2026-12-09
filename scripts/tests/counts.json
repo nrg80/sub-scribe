@@ -1999,6 +1999,12 @@
       "checks": 5,
       "requirement": "F-M943",
       "title": "Die Übersicht einer Staffel sagt, welche Sprachen sie führt — fehlt die gewünschte, bleibt der Einzelweg ungefragt"
+    },
+    "T570": {
+      "suite": "tvsubtitles",
+      "checks": 1,
+      "requirement": "F-M942",
+      "title": "Der Vermerk einer Staffel trägt eine Frist und steht auf der Platte — die zweite Folge fragt nicht"
     }
   }
 }

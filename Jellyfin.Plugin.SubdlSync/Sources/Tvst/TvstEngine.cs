@@ -115,6 +115,9 @@ public sealed class TvstEngine : ISourceEngine
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _client = client ?? new TvSubtitlesClient(context.Http, context.ArchiveCache);
+        // F-M944: eine Zeile je Anfrage dieser Quelle — ohne sie ist im Log nicht zu sehen, welche
+        // Seite geholt wurde und ob der Merker der Staffel gegriffen hat.
+        _client.Logger = context.Logger;
         _weg = new Api.Endpoints.TvSubtitlesDownloadEndpoint(_client);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
         // F-M719: der Schalter "Packs" gilt fuer beide Richtungen — steht er aus, wird auch beim

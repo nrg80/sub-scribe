@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.62.
+**Status:** Implementation — v12.4.2.63.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 29 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 30 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2016,6 +2016,14 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Eine leere Auskunft — die Seite war nicht lesbar — sperrt nichts. Dann entscheidet wie bisher der Griff selbst, nie die Lücke einer Seite.
 
 **(d)** Beide Leser der Staffelseite teilen sich EINEN Abruf je Lauf; das Aufräumen nach einer eigenen Anlage verwirft Folgenliste, Sprachauskunft und Seite gemeinsam. Gemessen in T569.
+
+**F-M944 [D]:** **Eine Zeile je Anfrage an die Seite.** Betreiber-Anweisung 09.12.2026, wörtlich: „Soll ich diese eine Diagnose-Zeile bauen? — Ja". Ohne sie ist im Log nicht zu sehen, welche Seite geholt wurde und ob der Merker einer Staffel gegriffen hat; ein Verdacht bleibt dann Vermutung.
+
+**(a)** Jede Anfrage dieser Quelle schreibt eine Zeile mit ihrer Art — `ZIP-Knopf`, `Staffelseite`, `Uebersicht`, `Folgenseite`, `Seriensuche` — und dem Pfad.
+
+**(b)** Der Merker meldet sich mit seiner Kennung und seiner Frist: ein Treffer mit „bis", ein Fehlschlag mit der geltenden Frist. Eine Frist von null heißt, dass nur der laufende Lauf merkt.
+
+**(c)** Die Zeile ändert kein Verhalten. Sie ist Auskunft, keine Steuerung.
 
 ## 11. Content Registry and Identity
 

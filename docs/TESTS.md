@@ -26,9 +26,9 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
-- [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M943)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m943) — 200 tests
+- [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M944)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m944) — 201 tests
 
-**560 tests** in 16 chapters. The number is the identity: a test keeps its
+**561 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -929,7 +929,7 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T396:** The language inquiry of the source (F-M735), in `sources`. **5 checks**: each of the three sources yields an inquiry and names its code for `DEU`. The two sites carry a supported-languages statement, the third carries **none** (`null`, not empty). A language that a site does not carry is denied, while the open source and an unknown key never deny. The return path delivers the plugin database's ISO identifier (`gr` → `GRE`, `cz` → `CZE`, `jp` → `JPN`). The unknown yields `null`. And in `Pipeline/` as well as `ScheduledTasks/` no file asks a client for its language chart any more.
 
-## 16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M943)
+## 16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M944)
 
 **T1:** Episode with mixed-language text subs and one wrong stream tag
 
@@ -1412,3 +1412,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T568:** Ein Staffel-Fehlschlag wird nach seiner Auskunft gemerkt, statt wiederholt zu werden (F-M942), in `tvsubtitles`. **6 Prüfungen**. Die Suite fährt einen Client gegen eine Staffelseite, die keine deutsche ZIP führt: der zweite Griff im selben Lauf kostet keine Anfrage, und ein neuer Client mit derselben Ablage fragt ebenfalls nicht. Der Vermerk liegt dabei als `.miss` neben den Behältern und zählt nicht als Treffer. Ohne Takt bleibt die Platte frei; ein abgelaufener Vermerk führt zum Abruf und räumt sich weg. Zwei Nahtprüfungen halten fest, dass der Takt aus einer Funktion kommt und der Lauf die Frist in allen drei Anfragen mitgibt.
 
 **T569:** Die Übersicht einer Staffel sagt, welche Sprachen sie führt (F-M943), in `tvsubtitles`. **5 Prüfungen**. Eine Sprache, die die Übersicht nicht nennt, kostet keinen Abruf der Folgenseite; der ZIP-Knopf wird gar nicht erst gedrückt, und der Grund nennt die Übersicht statt einer fehlenden ZIP. Die zweite Folge derselben Staffel drückt nicht wieder auf den Knopf. Die Gegenprobe zeigt, dass eine geführte Sprache erst gesehen und dann geholt wird. Eine Nahtprüfung hält fest, dass beide Leser sich einen Abruf der Staffelseite teilen und beide Aufräumwege ihn verwerfen.
+
+**T570:** Der Vermerk einer Staffel trägt eine Frist und steht dann auf der Platte (F-M942), in `tvsubtitles`. **1 Prüfung**. Mit gesetzter Frist (`SeasonMissTtl`) schreibt der Lauf eine `.miss`-Datei, die zweite Folge derselben Staffel kostet keinen ZIP-Abruf, und ihr Grund nennt den Vermerk statt einer fehlenden ZIP.
