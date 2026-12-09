@@ -834,13 +834,15 @@ internal static class Program
                 .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, folge, "en")).ConfigureAwait(false)).Count;
         }
 
-        Check("F-M663: fuenf Folgen einer Staffel kosten EINEN ZIP-Abruf — Serienliste plus Staffelseite plus ZIP, keine Folgenseite",
+        // F-M943 (e): die Uebersicht wird ZUERST gelesen — eine Anfrage je Staffel und Lauf, dafuer wird
+        // keine Taste gedrueckt, die die Seite nicht fuehrt. Die Folgenseite bleibt ungefragt.
+        Check("F-M663: fuenf Folgen einer Staffel kosten EINEN ZIP-Abruf — Serienliste plus Uebersicht plus Staffelseite plus ZIP, keine Folgenseite",
             staffelHandler.ShowLists == 1
             && staffelHandler.SeasonPages == 1
             && staffelHandler.DownloadPages == 1
-            && staffelHandler.EpisodeListPages == 0
+            && staffelHandler.EpisodeListPages == 1
             && staffelHandler.EpisodePages == 0
-            && staffelHandler.Requests == 3,
+            && staffelHandler.Requests == 4,
             "Anfragen: Liste=" + staffelHandler.ShowLists + " Staffel=" + staffelHandler.SeasonPages
             + " ZIP=" + staffelHandler.DownloadPages + " Folgenliste=" + staffelHandler.EpisodeListPages
             + " Folgenseite=" + staffelHandler.EpisodePages + " gesamt=" + staffelHandler.Requests);
@@ -898,7 +900,7 @@ internal static class Program
             && hiText.Contains("HI-FASSUNG", StringComparison.Ordinal) && !hiText.Contains("REGULAR", StringComparison.Ordinal),
             (regularPayload?.FileName ?? "—") + " gegen " + (hiPayload?.FileName ?? "—"));
         Check("F-M663: der Abruf eines ZIP-Treffers kostet KEINE weitere Anfrage",
-            staffelHandler.Requests == 3,
+            staffelHandler.Requests == 4,
             "Anfragen nach dem Abruf: " + staffelHandler.Requests);
 
         // Folge fehlt in der ZIP: Stufe 1 darf Stufe 2 nicht blockieren — genau diese Folge geht den
@@ -955,7 +957,7 @@ internal static class Program
         var stufe1Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
             stufe1, SubtitleProvider.TvSubtitles, "en", 2, 1);
         Check("F-M664: deckt die Staffel-ZIP die regulaere Seite, wird der Einzeleintrag der Folgenseite nicht gefragt",
-            stufe1Handler.EpisodeListPages == 0
+            stufe1Handler.EpisodeListPages == 1
             && stufe1Handler.EpisodePages == 0
             && stufe1Seiten.Regular.Count == 1
             && stufe1Seiten.Regular[0].Url!.StartsWith("seasonpack:", StringComparison.Ordinal)
@@ -1024,10 +1026,14 @@ internal static class Program
             .Select((name, i) => (name, i))
             .Where(x => x.name.StartsWith("episode-", StringComparison.Ordinal))
             .All(x => zipStelle >= 0 && x.i > zipStelle);
-        Check("F-M664: die Anfragen laufen in Stufenfolge — Staffel-ZIP, dann die Folgenseite",
-            zipStelle == 2 && seitenListeStelle > zipStelle && ersteFolgenSeiteNachZip
+        // F-M943 (e): die Uebersicht steht VOR dem Griff — und sie steht nur EINMAL in der Liste, weil
+        // Sprachauskunft und Folgenliste sich denselben Abruf teilen.
+        Check("F-M664: die Anfragen laufen in Stufenfolge — Uebersicht, Staffel-ZIP, dann die Folgenseite",
+            zipStelle == 3 && ersteFolgenSeiteNachZip
             && reihenfolge[0] == "add.html"
-            && reihenfolge[1] == "subtitle-3234-2-en.html",
+            && reihenfolge[1] == "tvshow-3234-2.html"
+            && reihenfolge[2] == "subtitle-3234-2-en.html"
+            && reihenfolge.Count(n => n == "tvshow-3234-2.html") == 1,
             "Anfragen=" + string.Join(" > ", reihenfolge));
 
         // (e) Regression: die Folge, die in der ZIP fehlt, geht weiter ueber ihre Folgenseite — und ihre
@@ -1078,7 +1084,7 @@ internal static class Program
 
         var fm665Zweit = await fm665Client.SeasonPackAsync(3234, 2, "en").ConfigureAwait(false);
         Check("F-M665/F-M768: derselbe Lauf fragt nicht zweimal — die Ablage auf der Platte traegt die zweite Folge",
-            fm665Zweit.Count == 4 && fm665Handler.Requests == 2,
+            fm665Zweit.Count == 4 && fm665Handler.Requests == 3,
             "Anfragen " + fm665Handler.Requests);
 
         // Der NAECHSTE Lauf: neuer Client, neue Cache-Instanz, dasselbe Verzeichnis, ein Handler, der
@@ -1262,9 +1268,13 @@ internal static class Program
         var fm943Endpoint = new TvSubtitlesDownloadEndpoint(fm943Client);
         var fm943De = await fm943Endpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "de")).ConfigureAwait(false);
-        Check("F-M943: eine Sprache, die die Uebersicht nicht nennt, kostet keinen einzigen Folgenseiten-Abruf",
-            fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.EpisodePages == 0,
-            "Treffer " + fm943De.Count + ", Folgenliste " + fm943Handler.EpisodeListPages
+        // Der Kern der Betreiber-Anweisung „Erst sehen was da ist, dann zugreifen": der ZIP-Knopf wird
+        // GAR NICHT gedrueckt, wenn die Uebersicht die Sprache nicht fuehrt.
+        Check("F-M943 (e): fuehrt die Uebersicht die Sprache nicht, wird der ZIP-Knopf gar nicht gedrueckt",
+            fm943De.Count == 0 && fm943Handler.EpisodeListPages == 1 && fm943Handler.SeasonPages == 0
+            && fm943Handler.DownloadPages == 0 && fm943Handler.EpisodePages == 0,
+            "Treffer " + fm943De.Count + ", Uebersicht " + fm943Handler.EpisodeListPages
+            + ", Staffelseite " + fm943Handler.SeasonPages + ", ZIP " + fm943Handler.DownloadPages
             + ", Folgenseite " + fm943Handler.EpisodePages);
         Check("F-M943: der Grund nennt die Uebersicht, nicht eine fehlende ZIP",
             (fm943Client.LastSeasonPackError ?? string.Empty).Contains("Uebersicht", StringComparison.Ordinal)
@@ -1286,10 +1296,10 @@ internal static class Program
             new TvSubtitlesClient(new HttpClient(fm943EnHandler), null));
         var fm943En = await fm943EnEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
-        Check("F-M943: eine Sprache, die die Uebersicht nennt, geht ihren Weg — ohne zusaetzlichen Abruf",
-            fm943En.Count > 0 && fm943EnHandler.SeasonPages == 1 && fm943EnHandler.EpisodeListPages == 0,
-            "Treffer " + fm943En.Count + ", Staffelseite " + fm943EnHandler.SeasonPages
-            + ", Folgenliste " + fm943EnHandler.EpisodeListPages);
+        Check("F-M943 (e): eine Sprache, die die Uebersicht nennt, geht ihren Weg — erst sehen, dann zugreifen",
+            fm943En.Count > 0 && fm943EnHandler.EpisodeListPages == 1 && fm943EnHandler.SeasonPages == 1,
+            "Treffer " + fm943En.Count + ", Uebersicht " + fm943EnHandler.EpisodeListPages
+            + ", Staffelseite " + fm943EnHandler.SeasonPages);
         Check("F-M943: beide Leser teilen EINEN Abruf der Staffelseite, und die Invalidierung raeumt beide",
             tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
             && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2

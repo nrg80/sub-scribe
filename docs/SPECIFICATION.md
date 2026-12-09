@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.61.
+**Status:** Implementation — v12.4.2.62.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -2011,7 +2011,7 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(a)** Die Staffelseite führt die vorhandenen Sprachen als eigene Verweise je Folge (`episode-77929-en.html`). EIN Blick auf die Seite, die der Lauf für die Folgenliste ohnehin holt, beantwortet die Frage für alle Folgen einer Staffel.
 
-**(b)** Gefragt wird sie erst, wenn der Griff nach dem Paket leer blieb — ein Paket, das trägt, kostet dadurch keinen Abruf mehr als bisher. Bleibt der Griff leer und nennt die Übersicht die Sprache nicht, gilt die Staffel als entschieden: die Sprache wird gemerkt (F-M942), und auch der Einzelweg der Folgenseite bleibt ungefragt.
+**(b)** Die Übersicht wird **vor** dem Griff gelesen, nicht danach: „Erst sehen was da ist, dann zugreifen" (Betreiber-Anweisung 09.12.2026). Nennt sie die Sprache nicht, wird die Staffel-ZIP gar nicht erst verlangt — es wird keine Taste gedrückt, die die Seite selbst nicht führt. Die Sprache gilt dann als entschieden: sie wird gemerkt (F-M942), und auch der Einzelweg der Folgenseite bleibt ungefragt. Ein Paket, das trägt, kostet dafür eine Seite mehr je Staffel und Lauf — dieselbe Seite, die die Folgenliste ohnehin liest.
 
 **(c)** Eine leere Auskunft — die Seite war nicht lesbar — sperrt nichts. Dann entscheidet wie bisher der Griff selbst, nie die Lücke einer Seite.
 

@@ -1549,6 +1549,15 @@ public sealed class TvSubtitlesClient
                 return null;
             }
 
+            // F-M943 (e) (Betreiber-Anweisung 09.12.2026: „Erst sehen was da ist, dann zugreifen"): die
+            // Uebersicht zuerst. Nennt sie die Sprache nicht, wird die Staffel-ZIP gar nicht erst
+            // verlangt — kein Griff auf eine Taste, die die Seite selbst nicht führt.
+            if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
+            {
+                MerkeSeasonMiss(schluessel);
+                return null;
+            }
+
             byte[]? zip = await DownloadSeasonArchiveAsync(showId, season, language, cancellationToken).ConfigureAwait(false);
 
             // Nur ein gelungener Abruf wird abgelegt. Ein Fehlschlag landet NICHT auf der Platte.
@@ -1565,14 +1574,6 @@ public sealed class TvSubtitlesClient
             {
                 MerkeSeasonMiss(schluessel);
                 return null;
-            }
-
-            // F-M943: der Griff ist auch auf andere Weise leer geblieben (kein ZIP, HTML statt Datei).
-            // Jetzt die Uebersicht fragen: nennt sie die Sprache gar nicht, ist die Sache entschieden —
-            // dann wird sie gemerkt, und der Einzelweg der Folgenseite bleibt ebenfalls ungefragt.
-            if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
-            {
-                MerkeSeasonMiss(schluessel);
             }
 
             return null;
