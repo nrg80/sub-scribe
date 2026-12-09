@@ -116,6 +116,11 @@
       "args": [
         "<root>"
       ]
+    },
+    "formats": {
+      "args": [
+        "<root>"
+      ]
     }
   },
   "tests": {
@@ -1964,6 +1969,12 @@
       "checks": 42,
       "requirement": "F-M933",
       "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
+    },
+    "T565": {
+      "suite": "formats",
+      "checks": 17,
+      "requirement": "F-M935",
+      "title": "Ein fremder Behälter wird zu SRT, bevor ein Gate ihn sieht."
     }
   }
 }

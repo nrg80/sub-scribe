@@ -6608,6 +6608,16 @@ public sealed class DownloadPipeline : IDisposable
 
     private byte[]? PrepareFetchedBytes(byte[]? raw, string? language, string? fileForLog = null)
     {
+        // F-M935: erst der Behälter, dann alles andere. Eine Datei in ASS, MicroDVD oder WebVTT
+        // scheitert sonst nicht an EINER Prüfung, sondern an allen — und das Protokoll nennt es
+        // "structure", als wäre die Datei kaputt.
+        raw = ConvertForeignContainer(raw, language, fileForLog);
+
+        if (raw is not { Length: > 0 })
+        {
+            return raw;
+        }
+
         byte[]? korrigiert = CorrectInvisibleCues(raw, language);
         if (korrigiert is not { Length: > 0 })
         {
@@ -6628,6 +6638,59 @@ public sealed class DownloadPipeline : IDisposable
         }
 
         return ContentHashRegistry.EncodeCanonical(clean);
+    }
+
+    /// <summary>
+    /// Brings a foreign container (ASS/SSA, MicroDVD, WebVTT) into SRT before any gate sees it
+    /// (F-M935). SRT and unknown bytes come back unchanged; a MicroDVD file without a frame rate
+    /// is left alone on purpose, because a guessed rate moves every timestamp.
+    /// </summary>
+    /// <param name="raw">The bytes as fetched.</param>
+    /// <param name="language">The language of the request, used for the codepage.</param>
+    /// <param name="fileForLog">The file name for the log line and the frame rate hint.</param>
+    /// <returns>SRT bytes when converted, the input otherwise.</returns>
+    private byte[] ConvertForeignContainer(byte[]? raw, string? language, string? fileForLog)
+    {
+        if (raw is not { Length: > 0 })
+        {
+            return raw ?? Array.Empty<byte>();
+        }
+
+        try
+        {
+            string text = DecodeSrt(raw, language);
+            Qa.SubtitleFormat format = Qa.SubtitleFormats.Sniff(text);
+            if (format is Qa.SubtitleFormat.Srt or Qa.SubtitleFormat.Unknown)
+            {
+                return raw;
+            }
+
+            if (!Qa.SubtitleFormats.TryConvert(text, fileForLog, out string srt, out int inCues, out int outCues))
+            {
+                if (!string.IsNullOrEmpty(fileForLog))
+                {
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe-D] {File} [{Lang}] — {Format} nicht umgewandelt (Bildrate unbekannt oder keine Cues)",
+                        fileForLog, language, format);
+                }
+
+                return raw;
+            }
+
+            if (!string.IsNullOrEmpty(fileForLog))
+            {
+                LogUtil.PerItem(_config.LogMode, _logger,
+                    "[Sub Scribe-D] {File} [{Lang}] — {Format} nach SRT umgewandelt ({In} → {Out} Cues, F-M935)",
+                    fileForLog, language, format, inCues, outCues);
+            }
+
+            return System.Text.Encoding.UTF8.GetBytes(srt);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "[Sub Scribe-D] Behälter-Umwandlung übersprungen");
+            return raw;
+        }
     }
 
     private static string DecodeSrt(byte[] bytes, string? language = null)

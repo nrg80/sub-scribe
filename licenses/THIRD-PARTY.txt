@@ -35,3 +35,17 @@ This plugin invokes ffmpeg as a separate process. ffmpeg is not bundled; it is
 resolved from the Jellyfin server's own installation or from PATH, and it
 carries its own license (LGPL-2.1-or-later by default, GPL when built with
 --enable-gpl).
+
+Prior art, read as a template and not shipped
+=============================================
+
+  SubtitlesParser 1.5.1 (AlexPoint)
+    License: MIT
+    Project: https://github.com/AlexPoint/SubtitlesParser
+    Read as a template when the in-house ASS/SSA, MicroDVD and WebVTT reader was
+    written (Qa/SubtitleFormats.cs, F-M935): the layout of one parser per container
+    with a shared cue list follows that project. No source code was copied and no
+    assembly of it is referenced, linked or shipped — the parsers here were written
+    against the files subf2m.co really delivers (measured 09.12.2026: 19 ASS/SSA
+    files in Arabic, Chinese and Russian script). The notice stands here because the
+    reading happened, not because the code is used.
