@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.50",
-        "changelog": "v12.4.2.50: one paper for wiring a source again - the old chapter 21 described an endpoint catalogue that\n       the engines replaced, so it now names the engine path, the silent drops and the live check, with\n       the measurements of the sixth source (docs stay in the specification).",
+        "version": "12.4.2.51",
+        "changelog": "v12.4.2.51: a downloaded ASS/SSA, MicroDVD or WebVTT file is turned into SRT before the gates see it -\n       measured on subf2m.co, where a German season pack of 8 files arrived in ASS and lost the whole\n       season to the structure check although every cue timing was right (F-M935, T565).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.50-dev/Jellyfin.Plugin.SubdlSync_12.4.2.50.zip",
-        "checksum": "b17e375fb8ec03bfe3890f3677c342b7",
-        "timestamp": "2026-12-09T03:46:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.51-dev/Jellyfin.Plugin.SubdlSync_12.4.2.51.zip",
+        "checksum": "51d0c99b17ce5e681bc3befb398564f9",
+        "timestamp": "2026-12-09T04:49:18Z"
       }
     ]
   }
