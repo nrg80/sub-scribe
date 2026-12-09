@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.65.
+**Status:** Implementation — v12.4.2.66.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 32 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 33 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2042,6 +2042,14 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Jeder Ausfall nennt die Lage: „… raus; 3 von 6 raus". Am Ende steht „6 von 6 raus — no download source is left".
 
 **(c)** Der Termin für den Wiederanlauf bleibt die Abstimmung der gemeldeten Fristen; die späteste gewinnt (Betreiber-Anweisung: „Voting spateste reset beibehalten").
+
+**F-M947 [U]:** **Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus.** Betreiber-Anweisung 09.12.2026, wörtlich: „Es sind aber 3 Quellen draußen" und „Sehr gut. Wir suchen bei subdl was, was wir dann nicht runterladen können".
+
+**(a)** Die Hauptsuche wird einmal je Lauf auf ihren **Abruf**-Topf geprüft, bevor sie sucht. Bis dahin fragte nur der 429-Zweig, und der liest den **Such**-Topf.
+
+**(b)** Ein leerer Abruf-Topf bei freier Suche bleibt damit nicht mehr unsichtbar: gemessen am 09.12.2026 stand die Hauptsuche bei 50/50 Abrufen, hatte 1.882/2.000 Suchen frei und wurde weiter gefragt — 20 Anfragen in 65 Sekunden.
+
+**(c)** Der Grund nennt den Topf, das Feuer hängt an der Frist der Auskunft, und der Lauf arbeitet mit den übrigen Quellen weiter (F-M945, F-M946).
 
 ## 11. Content Registry and Identity
 

@@ -1925,6 +1925,14 @@ internal static class Program
                 StringComparison.Ordinal));
         var switchSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
         var switchRule = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceSwitches.cs"));
+        Check("F-M947: ein leerer Abruf-Topf nimmt auch die Hauptsuche raus",
+            // Betreiber-Anweisung 09.12.2026: „Es sind aber 3 Quellen draußen" und „Sehr gut. Wir suchen
+            // bei subdl was, was wir dann nicht runterladen können". Gemessen: SubDL stand bei 50/50
+            // Downloads mit 1.882/2.000 freien Suchen und wurde weiter gefragt.
+            downloadSource592.Contains("if (_abrufKontingentGelesen.Add(MainSearchKey))", StringComparison.Ordinal)
+            && downloadSource592.Contains("QuotaAsync(MainSearchKey, forDownload: true", StringComparison.Ordinal)
+            && downloadSource592.Contains("the search is not asked ", StringComparison.Ordinal)
+            && downloadSource592.Contains("either, the run continues with the others (F-M947).", StringComparison.Ordinal));
         Check("F-M946: der Lauf endet erst bei 6/6 — abgeschaltete Quellen zaehlen als raus",
             // Betreiber-Anweisung 09.12.2026: „Erst wenn 6/6 raus oder laufende ist finito" und
             // „Abgeschaltete quellen gelten als raus, egal wie sie heißen".

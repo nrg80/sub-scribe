@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**563 tests** in 16 chapters. The number is the identity: a test keeps its
+**564 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1418,3 +1418,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T571:** Der Lauf endet erst, wenn keine Quelle mehr lebt (F-M945), in `endpoints`. **4 Prüfungen**. Die Lebendprüfung fragt nach dem Schalter, nicht nach `ReadyForDownload`. „Bereit" fragt nach dem, was die Quelle braucht — f2m und mst brauchen kein Konto. Der Ausfall einer Quelle geht über eine einzige Stelle, und ein aufgebrauchtes Kontingent beendet den Lauf nur, wenn keine Quelle mehr übrig ist.
 
 **T572:** Der Lauf endet erst bei 6 von 6 (F-M946), in `endpoints`. **1 Prüfung**. Die Lage aller Quellen wird als Paar aus „raus" und „gesamt" geführt, eine abgeschaltete Quelle zählt als raus, und die Ausfallzeile nennt den Stand.
+
+**T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.

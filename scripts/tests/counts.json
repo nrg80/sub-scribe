@@ -2017,6 +2017,12 @@
       "checks": 1,
       "requirement": "F-M946",
       "title": "Der Lauf endet erst bei 6 von 6 — abgeschaltete Quellen zählen als raus"
+    },
+    "T573": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M947",
+      "title": "Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus"
     }
   }
 }

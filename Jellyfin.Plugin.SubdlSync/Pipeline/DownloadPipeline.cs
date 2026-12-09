@@ -2344,6 +2344,35 @@ public sealed class DownloadPipeline : IDisposable
             // (16.09.2026, user decision): this pause is the only one before a search. An
             // extra delay sat here once and doubled it — every search waited 2× MinCallPauseSec.
 
+            // F-M947 (Betreiber-Anweisung 09.12.2026: „Es sind aber 3 Quellen draußen" und „Sehr gut.
+            // Wir suchen bei subdl was, was wir dann nicht runterladen können"): die Hauptsuche wird
+            // EINMAL je Lauf auf ihren ABRUF-Topf geprüft, bevor sie sucht. Bis hierher fragte nur der
+            // 429-Zweig unten, und der liest den SUCH-Topf — ein leerer Abruf-Topf bei freier Suche
+            // blieb damit unsichtbar: gemessen am 09.12.2026 stand SubDL bei 50/50 Downloads, hatte
+            // 1.882/2.000 Suchen frei und wurde weiter gefragt (20 Anfragen in 65 s). Ein Treffer, den
+            // man nicht holen darf, ist keiner.
+            if (_abrufKontingentGelesen.Add(MainSearchKey))
+            {
+                var abrufTopf = await _sources.QuotaAsync(MainSearchKey, forDownload: true, ct).ConfigureAwait(false);
+                if (abrufTopf.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused)
+                {
+                    summary.QuotaStopped++;
+                    MerkeQuelleTot(MainSearchKey, sofort: true);
+                    if (abrufTopf.ResetAtUtc is { } abrufFrist)
+                    {
+                        ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                            upload: false, abrufFrist.UtcDateTime, abrufTopf.Window, MainSearchKey);
+                    }
+
+                    _logger.LogWarning(
+                        "[Sub Scribe-D] {Source}: download allowance spent ({Reason}) — the search is not asked "
+                        + "either, the run continues with the others (F-M947).",
+                        MainSearchKey,
+                        abrufTopf.Reason ?? abrufTopf.State.ToString());
+                    return false;
+                }
+            }
+
             // One search per item with the server-side filters (season, episode, target
             // languages) — strict, no fallbacks (user decision 08.09.2026). The client-side
             // episode filter stays as a second safety net.
