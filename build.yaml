@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.47"
+version: "12.4.2.48"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.48: subf2m.co was never asked in a run. The pipeline keeps only sources with a wired download
+       endpoint, and that catalogue only takes engines reporting UsesEngineEndpoint - the source showed
+       green with every switch on while the run skipped it (measured: 0 requests against 48/49/47/85 of
+       the others). It now reports the capability (F-M933 k).
   v12.4.2.47: subf2m.co writes its banner line as "[ wWw.F2M.Top ]" wrapped in font tags. f2m.top joins the
        banner list, and the check now looks at the raw text too - the line is pure markup, so a pattern
        that only saw the cleaned text never matched (F-M934).

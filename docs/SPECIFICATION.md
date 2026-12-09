@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.47.
+**Status:** Implementation — v12.4.2.48.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -3851,5 +3851,7 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 
 **(i)** Der Rückfall der Behälter-Schalter ist die Vorgabe der Quelle (an) und **nicht** der Parameter `seasonPacks` der Registry: der bezeichnet den Upload-Slot (F-M654) und steht bei dieser Quelle immer aus. Als Rückfall gelesen hätte er das Angebot von Staffelarchiven dauerhaft abgeschaltet, während der Schalter „an" zeigt. Gemessen an 12.4.2.44 auf prod: die Karte führte `packsEnabled: true`, die Selbstauskunft `CanOfferSeasonPacks: false`.
 
-**(j)** Die Reihenfolge ohne gespeicherte Liste ist die Sitzreihenfolge, und zwar auch auf der Seite: das versteckte Feld `SourceOrderValue` wird nicht mehr mit der alten Drei-Namen-Vorbelegung (`subdl,tvsubtitles,moviesubtitles`) vorbelegt. Die Vorbelegung landete im Feld, das der Anlegevorgang zuerst liest, und hängte die ungenannten Quellen an — subf2m.co stand auf Platz 6, während Karten, Ampelblock und Lauf es auf Platz 3 führen (Betreiberbefund 08.12.2026). Der Vorlauf der alten Zwei-Werte-Einstellung gilt für den Lauf, nicht für die Anzeige (F-M867). Eine leere Liste wirft ihn beim Speichern nicht mehr um. Gemessen in T564 und am Testkorpus von 345 Dateien.
+**(j)** Die Reihenfolge ohne gespeicherte Liste ist die Sitzreihenfolge, und zwar auch auf der Seite: das versteckte Feld `SourceOrderValue` wird nicht mehr mit der alten Drei-Namen-Vorbelegung (`subdl,tvsubtitles,moviesubtitles`) vorbelegt. Die Vorbelegung landete im Feld, das der Anlegevorgang zuerst liest, und hängte die ungenannten Quellen an — subf2m.co stand auf Platz 6, während Karten, Ampelblock und Lauf es auf Platz 3 führen (Betreiberbefund 08.12.2026). Der Vorlauf der alten Zwei-Werte-Einstellung gilt für den Lauf, nicht für die Anzeige (F-M867). Eine leere Liste wirft ihn beim Speichern nicht mehr um.
+
+**(k)** Die Engine meldet `UsesEngineEndpoint = true`. Ohne diese Fähigkeit steht sie in der Registry, leuchtet grün und zeigt ihre Schalter — der Lauf fragt sie aber **nie**, weil seine Frage-Reihenfolge auf `EndpointFor(key) is { Wired: true }` filtert und der Endpunkt-Katalog nur die Engines aufnimmt, die diese Fähigkeit melden. Gemessen 09.12.2026 im prod-Lauf 03:40–03:48: subsource 48 Anfragen, subdl 49, tvst 47, os 85, **subf2m 0** — der einzige Weg, das zu sehen, sind die Zähler unter `GET Plugins/SubdlSync/Sources` (`Counters`), weil Engine und Client selbst nichts schreiben. Gemessen in T564 und am Testkorpus von 345 Dateien.
 

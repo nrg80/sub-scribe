@@ -84,6 +84,13 @@ public sealed class Subf2mEngine : ISourceEngine
         CanSeasonPacks = false,
         // F-M769: die Quelle holt ihre Behälter selbst.
         OwnsArchiveFetch = false,
+        // F-M933 (k): OHNE diese Zeile fragt der Lauf die Quelle NIE. Der Ablauf filtert seine
+        // Frage-Reihenfolge auf Quellen mit einem verdrahteten Download-Endpunkt
+        // (`EndpointFor(...) is { Wired: true }`), und der Endpunkt-Katalog bekommt nur die Engines,
+        // die `UsesEngineEndpoint` melden. Gemessen 09.12.2026 im Lauf auf prod: subf2m stand mit
+        // Licht grün, Karte an und Schalter an in der Registry — und hatte nach 47 Artikeln
+        // `Requests: 0`, weil es hier fehlte. subsource.net und opensubtitles.com melden es genauso.
+        UsesEngineEndpoint = true,
         SearchesByImdb = true,
         SearchesByName = true,
         SearchesByTmdb = false,

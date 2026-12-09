@@ -190,6 +190,13 @@ Check(Subf2mEngine.Declared.Single(x => x.Key == "preferSeasonZip").Help
 // Gemessen auf prod an 12.4.2.44: die Karte zeigte `packsEnabled` an, die Capabilities sagten aber
 // `CanOfferSeasonPacks: false`, weil `seasonPacks` (Upload-Slot, bei dieser Quelle immer aus) als
 // Rückfall stand — jeder Behälter fiel damit aus dem Angebot. Hier steht die Quelle ohne Schalterdatei.
+// F-M933 (k): ohne `UsesEngineEndpoint` faellt die Quelle aus der Frage-Reihenfolge des Laufs
+// (Filter `EndpointFor(...) is { Wired: true }`) — sie leuchtet gruen und wird trotzdem nie gefragt.
+Check(Subf2mEngine.Seat.UsesEngineEndpoint,
+    "F-M933 (k): die Quelle meldet ihren Engine-Endpunkt, sonst faellt sie still aus dem Lauf");
+Check(!Subf2mEngine.Seat.OwnsArchiveFetch,
+    "F-M933: den Archiv-Cache fuellt der gemeinsame Weg, nicht diese Engine");
+
 var ctx = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
 var ohneSlot = new Subf2mEngine(null, ctx, seasonPacks: false);
 Check(ohneSlot.Capabilities.CanOfferSeasonPacks,
