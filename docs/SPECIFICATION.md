@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.66.
+**Status:** Implementation — v12.4.2.67.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 33 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 34 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2050,6 +2050,18 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Ein leerer Abruf-Topf bei freier Suche bleibt damit nicht mehr unsichtbar: gemessen am 09.12.2026 stand die Hauptsuche bei 50/50 Abrufen, hatte 1.882/2.000 Suchen frei und wurde weiter gefragt — 20 Anfragen in 65 Sekunden.
 
 **(c)** Der Grund nennt den Topf, das Feuer hängt an der Frist der Auskunft, und der Lauf arbeitet mit den übrigen Quellen weiter (F-M945, F-M946).
+
+**F-M948 [U]:** **Der Takt stempelt, was gefragt wurde — nicht, was geplant war.** Betreiber-Korrektur 09.12.2026, wörtlich: „Das sind sehr merkwürdige regeln die ich so nicht gesetzt habe" und „Dann sollte fast nix due sein".
+
+**(a)** Bis hierher verlangte der Suchstempel, dass **jede** geplante Quelle geantwortet hat. Diese Bedingung war eine Auslegung der Korrektur vom 30.11.2026, nicht ihre Anweisung.
+
+**(b)** Folge, gemessen am 09.12.2026: mit drei von sechs Quellen draußen bekam praktisch jeder Eintrag keinen Stempel, der Wochen-Takt war ausgehebelt, und von 605 übersprungenen Einträgen waren nur 67 „not due".
+
+**(c)** Jetzt stempelt der Takt, sobald die Hauptsuche gefragt hat. Die ausgefallene Quelle ist kein Teil des Urteils, sie wurde schlicht nicht gefragt; die Zeile „stamped anyway" nennt sie.
+
+**(d)** Der Leer-Merker bleibt streng: „niemand hat es" ist eine Aussage über die Verfügbarkeit und verlangt weiterhin eine Antwort von jeder geplanten Quelle.
+
+**(e)** Der Fingerabdruck hebt den Takt unverändert auf, sobald sich die Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
 
 ## 11. Content Registry and Identity
 

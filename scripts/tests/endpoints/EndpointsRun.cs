@@ -1506,11 +1506,20 @@ internal static class Program
             && downloadSource.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal)
             // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
             && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));
-        Check("F-M829: gestempelt wird nur, wenn JEDE geplante Quelle geantwortet hat — Takt und Leer-Merker",
+        Check("F-M829: der Leer-Merker verlangt weiterhin jede geplante Antwort",
             downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
             && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
-            && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal)
-            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal));
+            && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal));
+        Check("F-M948: der Takt stempelt, was gefragt wurde — ein Ausfall stoppt ihn nicht mehr",
+            // Betreiber-Korrektur 09.12.2026: „Das sind sehr merkwürdige regeln die ich so nicht gesetzt
+            // habe" und „Dann sollte fast nix due sein". Gemessen: 605 übersprungen, davon nur 67 not due.
+            downloadSource.Contains(
+                "if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))\n"
+                + "        {\n"
+                + "            _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());",
+                StringComparison.Ordinal)
+            && downloadSource.Contains("stamped anyway: {Missing} source(s) of this item did not answer (F-M948)", StringComparison.Ordinal)
+            && !downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));

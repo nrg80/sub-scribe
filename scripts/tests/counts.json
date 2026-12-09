@@ -2023,6 +2023,12 @@
       "checks": 1,
       "requirement": "F-M947",
       "title": "Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus"
+    },
+    "T574": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M948",
+      "title": "Der Takt stempelt, was gefragt wurde — ein Ausfall stoppt ihn nicht mehr"
     }
   }
 }

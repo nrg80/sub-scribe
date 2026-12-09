@@ -2819,18 +2819,28 @@ public sealed class DownloadPipeline : IDisposable
         // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
         // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
         // geänderte Quellenlage den Takt später von selbst aufhebt.
-        if (!_config.DownloadDryRun
-            && gefragteQuellen.Contains(MainSearchKey)
-            && ohneAntwort.Count == 0
-            && uebersprungeneQuellen == 0)
+        // F-M948 (Betreiber-Korrektur 09.12.2026: „Das sind sehr merkwürdige regeln die ich so nicht
+        // gesetzt habe" und „Dann sollte fast nix due sein"): gestempelt wird, was GEFRAGT wurde. Bis
+        // hierher verlangte der Stempel, dass JEDE geplante Quelle geantwortet hat — die Bedingung war
+        // eine Auslegung der F-M829-Korrektur vom 30.11.2026, nicht ihre Anweisung. Folge gemessen am
+        // 09.12.2026: mit drei von sechs Quellen draußen bekam praktisch jeder Eintrag keinen Stempel,
+        // der Wochen-Takt war damit ausgehebelt, und von 605 übersprungenen Einträgen waren nur 67
+        // „not due". Die ausgefallene Quelle ist kein Teil des Urteils: sie ist schlicht nicht gefragt
+        // worden. Der Fingerabdruck (F-M829) hebt den Takt weiterhin auf, sobald sich die Quellenlage
+        // selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
+        if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
         {
             _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
-        }
-        else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
-        {
-            LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe-D] {File} — no search stamp: {Missing} source(s) of this item did not answer (F-M829); it stays due for the next run",
-                Path.GetFileName(mediaPath), ohneAntwort.Count + uebersprungeneQuellen);
+            if (ohneAntwort.Count > 0 || uebersprungeneQuellen > 0)
+            {
+                LogUtil.PerItem(
+                    _config.LogMode,
+                    _logger,
+                    "[Sub Scribe-D] {File} — stamped anyway: {Missing} source(s) of this item did not answer (F-M948); "
+                    + "the stamp counts what was asked, not what was planned",
+                    Path.GetFileName(mediaPath),
+                    ohneAntwort.Count + uebersprungeneQuellen);
+            }
         }
 
         // ID sanity check + fallback — compare the searched id with the
