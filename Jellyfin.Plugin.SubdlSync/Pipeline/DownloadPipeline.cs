@@ -2842,34 +2842,31 @@ public sealed class DownloadPipeline : IDisposable
         // erneut gefragt, statt den Takt lang als „gefragt" zu gelten. Die Quellen, mit denen
         // gestempelt wurde, gehen in den Stempel ein (Entities.LastSearchSources), damit eine
         // geänderte Quellenlage den Takt später von selbst aufhebt.
-        // F-M948 (Betreiber-Korrektur 09.12.2026, wörtlich: „Die vorherige Regelung war besser alle
-        // eingeschalteten quellen müssen den eintrag gesucht haben damit er als zum letzten datum als
-        // gesucht gilt"): der Stempel verlangt die Antwort JEDER EINGESCHALTETEN Quelle. Die Lockerung
-        // vom selben Abend („der Stempel zählt, was gefragt wurde") stand hier für gut eine Stunde und
-        // ist damit zurückgenommen: ein Eintrag, den drei von sechs Quellen nie gesehen haben, gilt
-        // nicht als gesucht. Der Fingerabdruck (F-M829) hebt den Takt zusätzlich auf, sobald sich die
-        // Quellenlage selbst ändert — Quelle dazu, weg oder neu eingeschaltet.
-        if (!_config.DownloadDryRun
-            && gefragteQuellen.Contains(MainSearchKey)
-            && ohneAntwort.Count == 0
-            && uebersprungeneQuellen == 0)
+        // F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Es wird das gestempelt was an source
+        // gelaufen ist und die source ubersprungen wenn noch nicht fällig"): gestempelt wird, was in
+        // DIESEM Lauf tatsächlich als Quelle gelaufen ist. Eine Quelle, die fehlt (Kontingent leer,
+        // Ausfall), blockiert den Stempel nicht — sie hat ihren EIGENEN Merker aus F-M949 und wird
+        // beim nächsten Lauf nur dann gefragt, wenn ihr eigenes Fenster abgelaufen ist. Genau dafür
+        // gibt es die Quellen-Zeitpunkte: der Eintrag bekommt seinen Wochen-Takt, die fehlende Quelle
+        // wird nachgeholt, ohne die übrigen erneut zu fragen.
+        // (Die strenge Fassung aus F-M948 — „alle eingeschalteten Quellen müssen gefragt haben" — steht
+        // damit nicht mehr: sie hat am 09.12. jeden Eintrag dauerhaft fällig gehalten, solange die
+        // Hauptsuche ihr Tageskontingent aufgebraucht hatte.)
+        if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)
         {
             _searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());
-            if (kuerzlichGefragt.Count > 0)
+            if (ohneAntwort.Count > 0 || uebersprungeneQuellen > 0 || kuerzlichGefragt.Count > 0)
             {
                 LogUtil.PerItem(
                     _config.LogMode,
                     _logger,
-                    "[Sub Scribe-D] {File} — stamped: {Count} source(s) were already searched within the window (F-M949)",
+                    "[Sub Scribe-D] {File} — stamped for {Asked} source(s); {Missing} not part of this run, "
+                    + "{Recent} already searched within the window (F-M950)",
                     Path.GetFileName(mediaPath),
+                    gefragteQuellen.Count,
+                    ohneAntwort.Count + uebersprungeneQuellen,
                     kuerzlichGefragt.Count);
             }
-        }
-        else if (!_config.DownloadDryRun && gefragteQuellen.Contains(MainSearchKey))
-        {
-            LogUtil.PerItem(_config.LogMode, _logger,
-                "[Sub Scribe-D] {File} — no search stamp: {Missing} source(s) of this item did not answer (F-M829); it stays due for the next run",
-                Path.GetFileName(mediaPath), ohneAntwort.Count + uebersprungeneQuellen);
         }
 
         // ID sanity check + fallback — compare the searched id with the

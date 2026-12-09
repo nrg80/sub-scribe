@@ -2035,6 +2035,12 @@
       "checks": 3,
       "requirement": "F-M949",
       "title": "Die Frist hat drei Stunden Toleranz, und eine Quelle, die den Eintrag schon gesehen hat, wird nicht erneut gefragt"
+    },
+    "T576": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M950",
+      "title": "Gestempelt wird, was als Quelle gelaufen ist — eine fehlende Quelle blockiert den Stempel nicht"
     }
   }
 }

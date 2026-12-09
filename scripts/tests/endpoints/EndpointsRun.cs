@@ -1529,21 +1529,17 @@ internal static class Program
         Check("F-M949: eine Quelle innerhalb des Fensters wird uebersprungen und gilt als erledigt",
             downloadSource.Contains("if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))", StringComparison.Ordinal)
             && downloadSource.Contains("kuerzlichGefragt.Add(key);", StringComparison.Ordinal)
-            && downloadSource.Contains("stamped: {Count} source(s) were already searched within the window (F-M949)", StringComparison.Ordinal)
+            && downloadSource.Contains("{Recent} already searched within the window (F-M950)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key);   // F-M949", StringComparison.Ordinal));
 
-        Check("F-M948: der Takt verlangt die Suche ALLER eingeschalteten Quellen",
-            // Betreiber-Korrektur 09.12.2026: „Die vorherige Regelung war besser alle eingeschalteten
-            // quellen müssen den eintrag gesucht haben damit er als zum letzten datum als gesucht gilt".
-            // Die Lockerung vom selben Abend ist zurückgenommen.
-            downloadSource.Contains(
-                "if (!_config.DownloadDryRun\n"
-                + "            && gefragteQuellen.Contains(MainSearchKey)\n"
-                + "            && ohneAntwort.Count == 0\n"
-                + "            && uebersprungeneQuellen == 0)",
-                StringComparison.Ordinal)
-            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal)
-            && !downloadSource.Contains("stamped anyway: {Missing}", StringComparison.Ordinal));
+        Check("F-M950: gestempelt wird, was als Quelle gelaufen ist — eine fehlende Quelle blockiert nicht",
+            // Betreiber-Anweisung 09.12.2026: „Es wird das gestempelt was an source gelaufen ist und die
+            // source ubersprungen wenn noch nicht fällig". Die strenge Fassung aus F-M948 hielt jeden
+            // Eintrag dauerhaft fällig, solange die Hauptsuche ihr Tageskontingent aufgebraucht hatte.
+            downloadSource.Contains("if (!_config.DownloadDryRun && gefragteQuellen.Count > 0)", StringComparison.Ordinal)
+            && downloadSource.Contains("stamped for {Asked} source(s); {Missing} not part of this run", StringComparison.Ordinal)
+            && !downloadSource.Contains("&& uebersprungeneQuellen == 0)", StringComparison.Ordinal)
+            && downloadSource.Contains("if (_searchTracker.SourceSearchedWithin(item.Id.ToString(), key, fristFenster))", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
