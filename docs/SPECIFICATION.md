@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 42 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 43 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -718,12 +718,7 @@ A dry run reports the HI pick from the HI pool; the real selection happens after
 
 **F-M47 [D]:** **Configurable refetch interval:** manual / daily / weekly / monthly. **Default: Weekly.** The per-file last-search stamp (the last-search stamp and the stored language list) protects already-downloaded languages and controls re-search. The unified cycle interval governs both directions; the per-direction refetch property is carried for XML compatibility only and read by no code path.
 
-**F-M661 [D]:** **An empty answer buys a longer clock.** When a run asked every configured source for a file and *none* returned a candidate, that verdict is stored as its own stamp (`LastSearchEmptyUtc`, late column on `media`). The item is due again only after **seven times** the configured refetch gap (capped at 30 days) instead of the plain gap. The rule exists because the plain interval spent the whole search budget on the same empty questions. With a daily gap that meant **2.015 SubDL searches per run** for **1.160 targets**, of which **1.128** came back empty (`no candidates`).
-
-- **The mark rides on a search that really ran** — it is only written when a search stamp exists *and* the main source was actually asked this run, and never in a dry run (same guard as the stamp itself, F-M504). An item that was never asked is not deferred.
-- **Any search that returns something clears it** (`MarkSearched`), and so do the reset paths (single-file reset, `ResetAll`, dead-item prune). The longer clock is never a verdict about the *title*, only a pause on asking.
-- **A new file is a new record**: a freshly arrived episode has no stamp at all and is searched at once, so the delay never touches an arrival.
-- Per-item evidence is logged as `SEARCH deferred <file> — the search came back empty, so the next ask waits <n> day(s) instead of <gap> (F-M661)`.
+**F-M661 [U] (superseded by F-M959):** **An empty answer buys a longer clock.** Bis 10.12.2026 verlängerte eine leere Antwort den Takt auf das Siebenfache (gedeckelt bei 30 Tagen) und hielt damit den ganzen Eintrag zurück. Die Messung, die dazu führte, bleibt gültig: mit täglichem Takt gingen **2.015 SubDL-Suchen je Lauf** auf **1.160 Ziele**, von denen **1.128** leer zurückkamen (`no candidates`). Der Merker ist mit F-M959 entfallen; die Spalte `LastSearchEmptyUtc` bleibt am Datensatz stehen und entscheidet nichts mehr.
 
 **F-M215 [D]:** **A season or range pack is resolved to the episode it belongs to — never saved whole.** A pack must yield exactly one subtitle file per episode, chosen from the pack's own listing:
 
@@ -2129,6 +2124,14 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(d)** Die Zeile im Protokoll: `engine sweep {Ist} ms, no engine was asked, nothing is paid`.
 
+
+**F-M959 [U]:** **Es gibt keinen Lang-Stempel.** Betreiber-Klarstellung 10.12.2026, wörtlich: „Wir haben gar keinen lang stempel mehr".
+
+**(a)** Der Takt eines Eintrags ist der eingestellte Takt. Eine leere Antwort — keine Quelle hatte einen Kandidaten — verlängert ihn **nicht**; es gibt weder einen Faktor noch einen Deckel.
+
+**(b)** Wann wieder gefragt wird, entscheiden allein die Quellen-Zettel aus F-M950/F-M951: eine Quelle im Fenster wird übersprungen, eine ohne Zettel ist fällig. Ein Stempel über den ganzen Eintrag hätte diese Entscheidung überschrieben — deshalb ist er weg.
+
+**(c)** Die Spalte `LastSearchEmptyUtc` bleibt am Datensatz (alte Zeilen behalten ihren Wert), sie wird aber nicht mehr geschrieben und nicht mehr gelesen. Ein leeres Ergebnis steht nur noch als Auskunft im Protokoll (`no candidates … — asked: …`).
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

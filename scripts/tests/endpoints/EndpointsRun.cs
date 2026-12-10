@@ -1462,29 +1462,24 @@ internal static class Program
             !uploadSource.Contains("ExtractAllStreamsAsync", StringComparison.Ordinal)
             && !uploadSource.Contains("private List<MediaStream> GetTextSubtitleStreams", StringComparison.Ordinal));
 
-        // --- F-M661: ein leerer Korb verlaengert den Takt ---------------------------------------------
+        // --- F-M959: es gibt keinen Lang-Stempel ------------------------------------------------
+        // Betreiber-Klarstellung 10.12.2026, woertlich: „Wir haben gar keinen lang stempel mehr" —
+        // der Takt je Eintrag kommt seit F-M950 aus den Quellen-Zetteln, ein Stempel ueber den ganzen
+        // Eintrag haette diese Entscheidung ueberschrieben.
         var tracker661 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/DownloadSearchTracker.cs"));
-        Check("F-M661: der Leer-Merker ist eine eigene spaete Spalte an media",
-            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"))
-                .Contains("public DateTime? LastSearchEmptyUtc { get; set; }", StringComparison.Ordinal)
-            // F-M671: die Spalte steht in der DDL der Datei-Ebene, nicht mehr in einem ALTER-Nachzug.
-            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
-                .Contains("+ \"LastSearchEmptyUtc TEXT NULL, \"", StringComparison.Ordinal));
-        Check("F-M661: der Takt waechst nur bei leerer Antwort — Faktor sieben, gedeckelt bei 30 Tagen",
-            tracker661.Contains("public const int EmptySearchFactor = 7;", StringComparison.Ordinal)
-            && tracker661.Contains("Math.Min(30d, gap.TotalDays * EmptySearchFactor)", StringComparison.Ordinal)
-            // F-M942: der Takt kommt jetzt aus EINER Funktion, die auch der Staffel-Merker fragt — die
-            // Aussage der Pruefung bleibt dieselbe: leer heisst laenger, sonst der eingestellte Takt.
-            // F-M949: die Toleranz steht seit 12.4.2.69 hinter demselben Ausdruck.
-            && tracker661.Contains("TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
-            && tracker661.Contains("=> lastSearchEmpty ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
-        Check("F-M661: ein Treffer raeumt den Leer-Merker, die Reset-Wege raeumen mit",
-            tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
-            && tracker661.Contains("public bool MarkSearchEmpty(string itemId)", StringComparison.Ordinal));
-        Check("F-M661: gestempelt wird nur nach einer wirklich gestellten Frage und nie im Trockenlauf",
-            downloadSource.Contains("&& gefragteQuellen.Contains(MainSearchKey)", StringComparison.Ordinal)
-            && downloadSource.Contains("_searchTracker.MarkSearchEmpty(item.Id.ToString())", StringComparison.Ordinal)
-            && downloadSource.Contains("SEARCH deferred {File} — the search came back empty", StringComparison.Ordinal));
+        Check("F-M959: der Faktor und die verlaengerte Frist sind weg",
+            !tracker661.Contains("EmptySearchFactor", StringComparison.Ordinal)
+            && !tracker661.Contains("EmptyGap(", StringComparison.Ordinal)
+            && !tracker661.Contains("MarkSearchEmpty", StringComparison.Ordinal));
+        Check("F-M959: der Takt ist der Takt — auch fuer eine leere Antwort",
+            tracker661.Contains("public static TimeSpan NextAskGap(TimeSpan gap) => gap;", StringComparison.Ordinal)
+            && tracker661.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
+            // die alte Spalte bleibt am Datensatz stehen, sie entscheidet aber nichts mehr
+            && !tracker661.Contains("LastSearchEmptyUtc != null)", StringComparison.Ordinal));
+        Check("F-M959: die Laufdatei stempelt keinen Leer-Merker mehr",
+            !downloadSource.Contains("MarkSearchEmpty", StringComparison.Ordinal)
+            && !downloadSource.Contains("SEARCH deferred {File}", StringComparison.Ordinal)
+            && !downloadSource.Contains("alleQuellenHabenGeantwortet", StringComparison.Ordinal));
 
         // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
         Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
@@ -1506,16 +1501,17 @@ internal static class Program
             && downloadSource.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal)
             // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
             && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));
-        Check("F-M829: der Leer-Merker verlangt weiterhin jede geplante Antwort",
-            downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
-            && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
-            && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal));
+        Check("F-M829: eine nicht gefragte Quelle zaehlt nicht als Antwort",
+            // F-M959: der Stempel, den diese Bedingung einst schuetzte, ist weg — die Zaehlung bleibt,
+            // weil sie im Lauf die Auskunft „geantwortet / nicht geantwortet" traegt.
+            downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
+            && downloadSource.Contains("bool alleQuellenHabenGeantwortet", StringComparison.Ordinal) == false);
         var f949Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         var f949Modell = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
         Check("F-M949: die Frist hat drei Stunden Toleranz — nicht mehr als die Frist selbst",
             // Betreiber-Anweisung 09.12.2026: „Die refetch frist sollte ferner eine Toleranz haben 3
             // stunden vor ablauf darf wieder gesucht werden".
-            tracker661.Contains("TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);", StringComparison.Ordinal)
+            tracker661.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
             && tracker661.Contains("=> gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;", StringComparison.Ordinal));
         Check("F-M949: jede Quelle merkt sich, wann SIE den Eintrag gefragt hat",
             // Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der

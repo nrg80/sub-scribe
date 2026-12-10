@@ -13,7 +13,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 
 - [1. Tests of the seeder (§2)](#1-tests-of-the-seeder-2) — 5 tests
 - [2. Tests of the upload pipeline (§3)](#2-tests-of-the-upload-pipeline-3) — 28 tests
-- [3. Tests of the download pipeline (§4)](#3-tests-of-the-download-pipeline-4) — 67 tests
+- [3. Tests of the download pipeline (§4)](#3-tests-of-the-download-pipeline-4) — 68 tests
 - [4. Tests of upload postprocessing (§5)](#4-tests-of-upload-postprocessing-5) — 7 tests
 - [5. Tests of the database refresh (§6)](#5-tests-of-the-database-refresh-6) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](#6-tests-of-the-rules-shared-by-both-directions-8) — 2 tests
@@ -1420,6 +1420,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T572:** Der Lauf endet erst bei 6 von 6 (F-M946), in `endpoints`. **1 Prüfung**. Die Lage aller Quellen wird als Paar aus „raus" und „gesamt" geführt, eine abgeschaltete Quelle zählt als raus, und die Ausfallzeile nennt den Stand.
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
+
+**T582:** Es gibt keinen Lang-Stempel (F-M959), in `endpoints`. **3 Prüfungen**. Der Faktor und die verlängerte Frist sind aus `DownloadSearchTracker` verschwunden, der Takt ist der eingestellte Takt — auch nach einer leeren Antwort —, und die Laufdatei stempelt keinen Leer-Merker mehr.
 
 **T581:** Ein Download ist der Abruf, nicht die Ablage (F-M958), in `endpoints`. **4 Prüfungen**. Verworfene Einzelsubs und Packs zählen als Download, ein nie abgerufener Kandidat zählt nicht, und die Verwurf-Zeile führt die Teilmenge.
 

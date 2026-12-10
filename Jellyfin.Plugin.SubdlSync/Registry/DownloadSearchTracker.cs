@@ -44,22 +44,6 @@ public sealed class DownloadSearchTracker
     /// <param name="db">Database context.</param>
     /// <param name="logger">Optional logger.</param>
     /// <summary>
-    /// F-M661: factor by which an EMPTY answer stretches the refetch gap. A title no source carries
-    /// is not asked again every day — that spent ~2.000 SubDL searches per run on 1.160 targets, of
-    /// which 1.128 came back empty. Any search that returns something clears the mark and the
-    /// normal interval applies again. Capped so a title never sleeps longer than a month.
-    /// </summary>
-    public const int EmptySearchFactor = 7;
-
-    /// <summary>The stretch of time an empty answer buys. Zero gap stays zero (never held back).</summary>
-    /// <param name="gap">Configured refetch gap.</param>
-    /// <returns>The gap to use while the last answer was empty.</returns>
-    public static TimeSpan EmptyGap(TimeSpan gap)
-        => gap <= TimeSpan.Zero
-            ? TimeSpan.Zero
-            : TimeSpan.FromDays(Math.Min(30d, gap.TotalDays * EmptySearchFactor));
-
-    /// <summary>
     /// F-M942 (Bediener-Anweisung 09.12.2026: „Der empty gap muesste dann doch auch angepasst werden bzw
     /// die Funktionen zusammen gefuehrt werden"): EINE Antwort auf „wann wird dieser Eintrag wieder
     /// gefragt?" — der Takt, der fuer ihn gerade gilt.
@@ -69,20 +53,16 @@ public sealed class DownloadSearchTracker
     /// Merker nach 6 Tagen 21 h abgelaufen waere — er haette fuer genau diese Eintraege nichts getan.
     /// </para>
     /// </summary>
-    /// <param name="gap">Configured refetch gap.</param>
-    /// <param name="lastSearchEmpty">Whether the last search for the item came back empty.</param>
-    /// <returns>The stretch until the item is asked again.</returns>
-    public static TimeSpan NextAskGap(TimeSpan gap, bool lastSearchEmpty)
-        => lastSearchEmpty ? EmptyGap(gap) : gap;
-
     /// <summary>
-    /// F-M942: ob fuer diesen Eintrag die leere Suche vermerkt ist — dieselbe Auskunft, die
-    /// <see cref="IsDue"/> fuer den Takt benutzt, hier fuer den Aufrufer, der die Frist eines
-    /// Staffel-Merkers daraus ableitet.
+    /// F-M959 (Betreiber-Klarstellung 10.12.2026: „Wir haben gar keinen lang stempel mehr"): es gibt
+    /// EINEN Takt, und eine leere Antwort verlaengert ihn nicht mehr. Den Takt je Eintrag entscheiden
+    /// seit F-M950 die Quellen-Zettel: was eine Quelle gesehen hat, wartet auf ihr Fenster, was keine
+    /// gesehen hat, ist faellig. Der Lang-Stempel aus F-M661 haette diesen Zetteln die Entscheidung
+    /// aus der Hand genommen — er schlaeft fuer den ganzen Eintrag, nicht je Quelle.
     /// </summary>
-    /// <param name="itemId">Jellyfin item id.</param>
-    /// <returns>True when the last search came back empty.</returns>
-    public bool WasEmpty(string itemId) => FindByItemId(itemId)?.LastSearchEmptyUtc != null;
+    /// <param name="gap">Configured refetch gap.</param>
+    /// <returns>The stretch until the item is asked again.</returns>
+    public static TimeSpan NextAskGap(TimeSpan gap) => gap;
 
     public DownloadSearchTracker(ScribeDbContext db, ILogger? logger = null)
     {
@@ -171,7 +151,7 @@ public sealed class DownloadSearchTracker
         }
 
         Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
-        TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);
+        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
         string sprachen = Normalize(currentLanguages);
 
         if (stand.Count == 0)
@@ -256,7 +236,7 @@ public sealed class DownloadSearchTracker
             return true;
         }
 
-        TimeSpan frist = NextAskGap(gap, media.LastSearchEmptyUtc != null) - Tolerance(gap);
+        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
         Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
         return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, frist, Normalize(languages ?? new List<string>()));
     }
@@ -378,27 +358,6 @@ public sealed class DownloadSearchTracker
     /// <summary>Records a search with no language list.</summary>
     /// <param name="itemId">Jellyfin item id.</param>
     public void MarkFound(string itemId) => MarkFound(itemId, new List<string>());
-
-    /// <summary>
-    /// F-M661: notes that the search for this item came back EMPTY — no candidate from any asked
-    /// source. The stamp only rides on a search that really ran (there must be a
-    /// <see cref="FileEntity.LastSearchUtc"/>), so an item that was never asked is not deferred.
-    /// </summary>
-    /// <param name="itemId">Jellyfin item id.</param>
-    /// <returns>True when the mark was stored.</returns>
-    public bool MarkSearchEmpty(string itemId)
-    {
-        var media = FindByItemId(itemId);
-        if (media?.LastSearchPerSource is not { Length: > 0 })
-        {
-            return false;   // F-M951: nur ein Eintrag, den eine Quelle wirklich gefragt hat, wird vertagt
-        }
-
-        media.LastSearchEmptyUtc = DateTime.UtcNow;
-        _db.Files.Update(media);
-        LogUtil.Debug(_logger, "[Sub Scribe-DB] empty search noted for {Item} — the next ask waits for the longer clock (F-M661)", itemId);
-        return true;
-    }
 
     /// <summary>
     /// Clears every search stamp, forcing all files due at the next run.

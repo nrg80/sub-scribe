@@ -2048,7 +2048,8 @@ public sealed class DownloadPipeline : IDisposable
         // drei Stunden — und der Takt kommt aus DERSELBEN Funktion wie das Tor oben
         // (`NextAskGap`), damit Merker und Wiederfrage nicht auseinanderlaufen. Ohne Takt
         // (Manual/Never) gibt es keine Frist; dann merkt nur der laufende Lauf.
-        TimeSpan takt = DownloadSearchTracker.NextAskGap(refetchGap, _searchTracker.WasEmpty(item.Id.ToString()));
+        // F-M959: der Takt ist der Takt — eine leere Antwort verlaengert ihn nicht mehr.
+        TimeSpan takt = DownloadSearchTracker.NextAskGap(refetchGap);
         _seasonMissTtl = takt > SeasonMissLead ? takt - SeasonMissLead : TimeSpan.Zero;
 
         // REMOVED (user decision 11.09.2026): move detection was dropped —
@@ -3102,31 +3103,11 @@ public sealed class DownloadPipeline : IDisposable
                         (_sources.Capabilities(q)?.Short ?? q)
                         + (antworten.TryGetValue(q, out var a) ? " (" + a + ")" : string.Empty))));
 
-            // F-M661 (Messung 21.11.2026): 1.160 Ziele, 1.128 davon leer — bei taeglichem Takt
-            // wurden 2.015 SubDL-Suchen je Lauf fuer dieselben leeren Fragen ausgegeben. Ein leerer
-            // Korb ist ein Urteil, das den naechsten Lauf ueberspringen darf: der Merker verlaengert
-            // den Takt (EmptyGap), jede Suche MIT Treffer raeumt ihn ueber MarkSearched wieder weg.
-            // Nur stempeln, wenn die Hauptsuche wirklich gefragt wurde und es kein Trockenlauf ist —
-            // dieselbe Bedingung wie beim Such-Stempel daneben (F-M504).
-            // F-M829: gestempelt wird nur, wenn JEDE geplante Quelle auch geantwortet hat. Vorher
-            // zählte „keine Antwort" wie „null Treffer": auf Prod am 30.11.2026 nahm ein Lauf mit
-            // 808 SSL-Warnungen und 341 Kontingent-Absagen 224 Titel für sieben Tage aus dem Verkehr —
-            // Fragen, die niemand beantwortet hat.
-            bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;
-            if (!_config.DownloadDryRun
-                && gefragteQuellen.Contains(MainSearchKey)
-                && alleQuellenHabenGeantwortet
-                && _searchTracker.MarkSearchEmpty(item.Id.ToString()))
-            {
-                LogUtil.PerItem(
-                    _config.LogMode,
-                    _logger,
-                    "[Sub Scribe-D] SEARCH deferred {File} — the search came back empty, so the next ask waits {Days} day(s) instead of {Gap} (F-M661)",
-                    Path.GetFileName(mediaPath),
-                    DownloadSearchTracker.EmptyGap(refetchGap).TotalDays,
-                    refetchGap.TotalDays);
-            }
-
+            // F-M959 (Betreiber-Klarstellung 10.12.2026: „Wir haben gar keinen lang stempel mehr"):
+            // hier stand der Lang-Stempel aus F-M661 — eine leere Antwort nahm den ganzen Eintrag fuer
+            // sieben Takte (bis 30 Tage) aus dem Verkehr. Seit F-M950 entscheiden die Quellen-Zettel,
+            // wann wieder gefragt wird; ein Stempel ueber den ganzen Eintrag haette diese Entscheidung
+            // ueberschrieben. Ein leerer Korb ist deshalb nur noch eine Auskunft im Protokoll.
             return;
         }
 

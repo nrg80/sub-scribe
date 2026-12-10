@@ -2071,6 +2071,12 @@
       "checks": 4,
       "requirement": "F-M958",
       "title": "Download heisst Abruf"
+    },
+    "T582": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M959",
+      "title": "Es gibt keinen Lang-Stempel: der Takt ist der Takt, auch nach einer leeren Antwort"
     }
   }
 }
