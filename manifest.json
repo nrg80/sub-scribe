@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.77",
-        "changelog": "v12.4.2.77: an unknown quota takes no source out of the run — only a confirmed spent allowance does\n       (F-M960).",
+        "version": "12.4.2.78",
+        "changelog": "v12.4.2.78: the same rule for the search — an unreadable allowance costs a strike instead of\n       ending the day (F-M960 c).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.77-dev/Jellyfin.Plugin.SubdlSync_12.4.2.77.zip",
-        "checksum": "cddc30a91a2adc95b7039bc00b394667",
-        "timestamp": "2026-12-10T06:57:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.78-dev/Jellyfin.Plugin.SubdlSync_12.4.2.78.zip",
+        "checksum": "d26f55e5ab9f10d6ddd2f34e81ccf5d5",
+        "timestamp": "2026-12-10T07:09:16Z"
       }
     ]
   }
