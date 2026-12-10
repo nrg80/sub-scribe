@@ -1024,7 +1024,10 @@ internal static class Program
             "F-M529: the rejected hits keep their sub and attribute for the log");
         string dlSource = File.ReadAllText(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
-        Check(dlSource.Contains("summary.Reject(\"format-api\", _api.LastRejectedByFormat)", StringComparison.Ordinal),
+        // F-M958: der Aufruf traegt jetzt `fetched: false` — ein Treffer, den die Quelle schon in der
+        // Liste zurueckweist, kam nie herunter und ist kein Download. Die Zahl erreicht die
+        // Schlusszeile weiterhin, deshalb prueft hier der Anfang des Aufrufs, nicht das Argument.
+        Check(dlSource.Contains("summary.Reject(\"format-api\", _api.LastRejectedByFormat", StringComparison.Ordinal),
             "F-M529: the count reaches the run's closing line");
 
         // ---- F-M530: jedes Metadatenfeld robust, Meldung + droppen, kein Run-Fail ----------------

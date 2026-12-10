@@ -68,6 +68,10 @@ for f in "${FILES[@]}"; do
             add endpoints; add sources; add seasonpack; add packretry ;;
         Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs)
             add endpoints; add sources ;;
+        # F-M957: die Delta-Regel der Statistik lesen drei Suiten — vorher fiel sie in "keine
+        # Zuordnung" und zwang damit jede Aenderung an ihr in die volle Runde.
+        Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs)
+            add endpoints; add seasonpack; add reporting ;;
         Jellyfin.Plugin.SubdlSync/Qa/*)
             add formats; add fit; add endpoints ;;
         Jellyfin.Plugin.SubdlSync/Sources/*)

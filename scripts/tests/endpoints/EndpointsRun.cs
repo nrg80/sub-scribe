@@ -2471,9 +2471,11 @@ internal static class Program
         Check("F-M939: keine Zaehlstelle im Abruf zaehlt an der Aufschluesselung vorbei",
             !pipe939.Contains("summary.RejectedCandidates++", StringComparison.Ordinal)
             && !pipe939.Contains("summary.RejectedCandidates +=", StringComparison.Ordinal)
-            && pipe939.Contains("summary.Reject(\"qa\")", StringComparison.Ordinal)
-            && pipe939.Contains("summary.Reject(\"content-known\")", StringComparison.Ordinal)
-            && pipe939.Contains("public void Reject(string reason, int count = 1)", StringComparison.Ordinal));
+            // F-M958: der Aufruf traegt jetzt die Herkunft (`isPack:`, `fetched:`) — geprüft wird, dass
+            // der Grund weiterhin an der einen Zaehlstelle ankommt, nicht die Argumentliste.
+            && pipe939.Contains("summary.Reject(\"qa\"", StringComparison.Ordinal)
+            && pipe939.Contains("summary.Reject(\"content-known\"", StringComparison.Ordinal)
+            && pipe939.Contains("public void Reject(string reason, int count = 1", StringComparison.Ordinal));
         Check("F-M939: die Aufschluesselung laeuft durch Zeile, Migration, Schreiber und Endpunkt",
             ent939.Contains("public string RejectedReasons { get; set; }", StringComparison.Ordinal)
             && db939.Contains("ALTER TABLE status_stats ADD COLUMN RejectedReasons", StringComparison.Ordinal)
