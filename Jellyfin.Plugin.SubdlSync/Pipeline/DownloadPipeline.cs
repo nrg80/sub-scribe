@@ -163,12 +163,27 @@ public class DownloadRunSummary
     public Dictionary<string, int> RejectedByReason { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// F-M958 (Betreiber-Anweisung 10.12.2026, wörtlich: „Ein download ist etwas das runtergeladen
+    /// wurde und weiterverarbeitet wird … Hier gezählt als pack und als einzelsub", und auf die
+    /// Rückfrage, welche Zahl denn gelten soll: „Alles"): ein Download ist der ABRUF, nicht die
+    /// Ablage. Abgelegt oder nach der Verarbeitung verworfen ist danach dasselbe Ereignis — bezahlt
+    /// wurde der Transfer. Diese Zahl ist die Menge der abgerufenen Einzeluntertitel, die verworfen
+    /// wurden; sie geht in den Download-Zähler der Statistik ein.
+    /// </summary>
+    public int RejectedFetchedSingle { get; set; }
+
+    /// <summary>
+    /// F-M958: dasselbe für einen abgerufenen Staffelpack. Ein Archiv ist ein Download, nicht 20.
+    /// </summary>
+    public int RejectedFetchedPacks { get; set; }
+
+    /// <summary>
     /// F-M939: verwirft einen Kandidaten und merkt sich den Grund. Jede Zählstelle im Abruf läuft
     /// hier durch, damit Summe und Aufschlüsselung nie auseinanderlaufen.
     /// </summary>
     /// <param name="reason">Der Grund, kurz und unveränderlich (englisch, klein geschrieben).</param>
     /// <param name="count">Wie viele Kandidaten dieser Grund trifft.</param>
-    public void Reject(string reason, int count = 1)
+    public void Reject(string reason, int count = 1, bool fetched = true, bool isPack = false)
     {
         if (count <= 0)
         {
@@ -176,8 +191,27 @@ public class DownloadRunSummary
         }
 
         RejectedCandidates += count;
+        if (fetched && count > 0)
+        {
+            // F-M958: nur ein Abruf ist ein Download. Eine Kennung, die die Quelle schon in der
+            // Trefferliste als unbrauchbar zurückweist, kam nie herunter und zählt hier nicht.
+            if (isPack)
+            {
+                RejectedFetchedPacks += count;
+            }
+            else
+            {
+                RejectedFetchedSingle += count;
+            }
+        }
         RejectedByReason[reason] = (RejectedByReason.TryGetValue(reason, out int bisher) ? bisher : 0) + count;
     }
+
+    /// <summary>
+    /// F-M958: was wirklich herunterkam und nach der Verarbeitung verworfen wurde — Pack und
+    /// Einzelsub zusammen. Das ist die Zahl, die die Statistik als „davon verworfen" führt.
+    /// </summary>
+    public int RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks;
 
     /// <summary>F-M939: die Aufschlüsselung als ein Satz für die Schlusszeile; leer heißt „keiner".</summary>
     /// <returns>Die Gründe, häufigster zuerst.</returns>
@@ -1437,7 +1471,7 @@ public sealed class DownloadPipeline : IDisposable
         // F-M286: {Rejected} names what was FETCHED AND THROWN AWAY. Without it a run that spent
         // its whole daily quota and kept 41 of 50 files read exactly like one that kept everything:
         // "skipped" counts items NOT PROCESSED, so the nine discards sat in no field at all.
-        summary.Reject("format-tvst", _tvstFormatRejected); // F-M533 / F-M939
+        summary.Reject("format-tvst", _tvstFormatRejected, fetched: false); // F-M533 / F-M939 / F-M958
 
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — done after {Ms} ms, {Items} item(s) (F-M598)", laufTakt.ElapsedMilliseconds, items.Count);
 
@@ -3594,7 +3628,7 @@ public sealed class DownloadPipeline : IDisposable
                                             // would overwrite an unprocessed file already kept — and it is
                                             // counted, because this is the one path where a fetched
                                             // subtitle is not written at all.
-                                            summary.Reject("hi-save-refused");
+                                            summary.Reject("hi-save-refused", isPack: IstSeasonPack(hi)); // F-M958
                                             LogUtil.PerItem(_config.LogMode, _logger,
                                                 "[Sub Scribe-D] HI SAVE REFUSED {File} [{Lang}] — not aligned and no free slot in the reserved range 51–99; nothing written ({Release})",
                                                 Path.GetFileName(mediaPath), lang, hi.ReleaseName);
@@ -3744,7 +3778,7 @@ public sealed class DownloadPipeline : IDisposable
                                     // request, so this belongs in the same number as the main-path
                                     // rejects. It was the largest single hole: seven of nine discards
                                     // in the audited run exited here and counted nothing.
-                                    summary.Reject("content-known");
+                                    summary.Reject("content-known", isPack: IstSeasonPack(hi)); // F-M958
                                     // F-M255: fetched, but the content is already known — a distinct
                                     // outcome that previously looked exactly like "not saved".
                                     // F-M891: der Inhalt ist bekannt — der Kandidat wird für den REST
@@ -3779,7 +3813,7 @@ public sealed class DownloadPipeline : IDisposable
 
                                 // F-M286: fetched and threw the bytes away in a gate — same spend,
                                 // same counter. One increment for every reason in this branch.
-                                summary.Reject("hi-gate");
+                                summary.Reject("hi-gate", isPack: IstSeasonPack(hi)); // F-M958
                                 string hiRejectReason = !hiBytesUsable
                                     ? (hiBytes == null
                                         ? "no bytes (" + hiDl.Label + ")"
@@ -4143,7 +4177,7 @@ public sealed class DownloadPipeline : IDisposable
                     // F-M286: fetched and thrown away — the bytes came back (or the call answered
                     // without a body) and were discarded, so the request was spent. Counted here,
                     // like every other reject path; F-M255 added the line, F-M286 the number.
-                    summary.Reject("fetch-discarded");
+                    summary.Reject("fetch-discarded", isPack: IstSeasonPack(cand)); // F-M958
                     // F-M255: no candidate is discarded without a line. This exit had none, so a
                     // fetched-and-thrown-away candidate left no trace at all.
                     LogUtil.PerItem(_config.LogMode, _logger,
@@ -4339,7 +4373,7 @@ public sealed class DownloadPipeline : IDisposable
                 if (gateFail != null)
                 {
                     // Burned fetch (QA gate): the request was spent and nothing is kept.
-                    summary.Reject("qa"); // F-M286 / F-M387 / F-M939
+                    summary.Reject("qa", isPack: IstSeasonPack(cand)); // F-M286 / F-M387 / F-M939 / F-M958
                     qaRejectedReleases.Add(cand.SubdlId); // burned fetch → memorized
                     // F-M893: die Quelle gehört zur Kennung — sonst wird eine tvst- oder subsource-
                     // Nummer später als SubDL verbucht und über den falschen Meldeweg geschickt.
@@ -5283,7 +5317,7 @@ public sealed class DownloadPipeline : IDisposable
             // F-M529: Treffer, deren Feldgestalt SubDLs eigene Doku nicht erlaubt (z. B. framerate
             // als Kommazahl 23.98), sind im Client schon verworfen worden. Der Zaehler geht in die
             // Schlusszeile des Laufs, damit die Zahl sichtbar ist, ohne dass jemand ins Debug-Log muss.
-            summary.Reject("format-api", _api.LastRejectedByFormat); // F-M939
+            summary.Reject("format-api", _api.LastRejectedByFormat, fetched: false); // F-M939 / F-M958
 
             // F-M531: die vorbereiteten Meldungen abgeben — nur wenn der Schalter steht (derselbe wie
             // fuer defekte Untertitel, F-M450) und nur mit Melde-Id. Ein Fehlschlag aendert am Lauf
@@ -5344,7 +5378,7 @@ public sealed class DownloadPipeline : IDisposable
                 var hi = hiAnswer?.Candidates
                     .Select(c => CandidateOf(c, MainSearchSource))
                     .ToList();
-                summary.Reject("format-api-hi", _api.LastRejectedByFormat); // F-M529, auch fuer den HI-Pool
+                summary.Reject("format-api-hi", _api.LastRejectedByFormat, fetched: false); // F-M529 / F-M958
                 if (hi != null && hi.Count > 0)
                 {
                     noHi = hi.Where(c => c.Language != null && variantMissing.Contains(c.Language, StringComparer.OrdinalIgnoreCase)).ToList();

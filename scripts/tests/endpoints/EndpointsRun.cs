@@ -1531,6 +1531,20 @@ internal static class Program
             && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
+        var f958Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f958Delta = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
+        Check("F-M958: ein Download ist der Abruf — verworfene Einzelsubs zaehlen mit",
+            f958Delta.Contains("+ (download?.RejectedFetchedSingle ?? 0)", StringComparison.Ordinal)
+            && f958Delta.Contains("+ (download?.DownloadedWithoutSignificance ?? 0)", StringComparison.Ordinal));
+        Check("F-M958: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
+            f958Delta.Contains("+ (download?.RejectedFetchedPacks ?? 0)", StringComparison.Ordinal));
+        Check("F-M958: was nie herunterkam, ist kein Download und kein Verwurf",
+            f958Pipe.Contains("Reject(\"format-api\", _api.LastRejectedByFormat, fetched: false)", StringComparison.Ordinal)
+            && f958Pipe.Contains("Reject(\"format-tvst\", _tvstFormatRejected, fetched: false)", StringComparison.Ordinal)
+            && f958Pipe.Contains("RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks", StringComparison.Ordinal));
+        Check("F-M958: die Verwurf-Zeile zeigt die Teilmenge, nicht die Summe aller Gruende",
+            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.RejectedFetched ?? 0", StringComparison.Ordinal));
+
         var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
         var f956Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));

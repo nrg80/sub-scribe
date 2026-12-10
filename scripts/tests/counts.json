@@ -2065,6 +2065,12 @@
       "checks": 3,
       "requirement": "F-M956",
       "title": "Ohne echten Aufruf keine Pause"
+    },
+    "T581": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M958",
+      "title": "Download heisst Abruf"
     }
   }
 }

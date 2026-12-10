@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.74.
+**Status:** Implementation — v12.4.2.75.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -42,7 +42,7 @@ states the rule, its constants, its ground and its test.**
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
-- [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 62 requirements
+- [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 63 requirements
 - [16. Non-Goals](#16-non-goals)
 - [17. Non-Functional Requirements](#17-non-functional-requirements) — 10 non-functional entries
 - [18. Acceptance Criteria](#18-acceptance-criteria) — 7 acceptance entries
@@ -3194,6 +3194,16 @@ Scope: **every path that fetches and then discards** — no bytes, content alrea
 Not counted: anything the run did not spend on — an empty hearing-impaired pool, candidates the walk left untried, a retry that re-runs a gate already counted.
 
 The number reconciles with the day's quota (`requests = saved + rejected`) and both run lines print it. See F-M218, F-M24d.
+
+**F-M958 [U]:** **Ein Download ist der Abruf, nicht die Ablage.** Betreiber-Anweisung 10.12.2026, wörtlich: „Ein download ist etwas das runtergeladen wurde und weiterverarbeitet wird. Down loaded. Hier gezählt als pack und als einzelsub", und auf die Rückfrage, welche der beiden Zahlen gilt: „Alles".
+
+**(a)** Die Statistik führt zwei Download-Zähler: Einzeluntertitel und Staffelpacks. Ein abgelegter Untertitel, ein ohne Signifikanz abgelegter und ein nach der Verarbeitung verworfener zählen gleich — bezahlt wurde in allen drei Fällen der Transfer.
+
+**(b)** Ein Staffelpack ist **ein** Download, nicht einer je Folge. Er zählt im Pack-Zähler, gleich ob er behalten oder verworfen wurde.
+
+**(c)** Verworfen bleibt eine eigene Zeile und ist jetzt eine **Teilmenge** der Download-Zähler: sie zählt nur, was wirklich herunterkam. Eine Kennung, die die Quelle schon in der Trefferliste als unbrauchbar zurückweist, kam nie herunter und zählt weder als Download noch als Verwurf.
+
+**(d)** Gemessen am 10.12.2026 im laufenden Betrieb: 32 abgelegte und 50 verworfene Einzelsubs sind danach 82 Downloads, dazu 5 Packs. Unter der alten Zählweise standen dort 32.
 
 **F-M24a [B1]:** **Tiered logging, all levels via Jellyfin's logger. DEFAULT: Normal.**
 

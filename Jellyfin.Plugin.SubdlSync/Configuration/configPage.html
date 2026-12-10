@@ -1433,13 +1433,15 @@
                             // the only ones that are NOT a direction: they count FILES the run edited on
                             // disk, and the seeder serves both directions, so neither carries a prefix.
                             var rows = [
-                                ['Subtitles downloaded', s.Downloaded || 0, true],
+                                // F-M958: ein Download ist der Abruf. Diese Zeile zählt abgelegte und
+                                // danach verworfene Einzelsubs zusammen — Packs stehen darunter.
+                                ['Subtitles downloaded (single, fetched)', s.Downloaded || 0, true],
                                 // F-M759: Season packs stehen direkt unter ihrer Richtung — ein Zip ist
                                 // ein Season pack, und seine Folgen zaehlen nicht mehr als Untertitel.
-                                ['Season packs downloaded', s.SeasonPacksDownloaded || 0, true],
+                                ['Season packs downloaded (fetched)', s.SeasonPacksDownloaded || 0, true],
                                 ['Subtitles uploaded', s.Uploaded || 0, true],
                                 ['Season packs uploaded', s.SeasonPacksUploaded || 0, true],
-                                ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
+                                ['Downloads: rejected after being fetched (part of the rows above)', s.RejectedDownload || 0],
                                 // F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der
                                 // Statistik... Zählt das die textsyncs mit?"): ZWEI Zeilen, weil der
                                 // Auto-Sync seit F-M913 zwei Messarten hat. Die eine Zeile las nur den
