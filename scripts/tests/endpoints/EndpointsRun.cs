@@ -1518,6 +1518,18 @@ internal static class Program
             downloadSource.Contains("unreadable: false", StringComparison.Ordinal)
             && !downloadSource.Contains("searchUnreadable);", StringComparison.Ordinal));
 
+        // --- NF-12: die Pruefrunde faehrt nur, was der Diff beruehrt -------------------------------
+        var releaseSh = ReadText(Path.Combine(root2, "scripts/release.sh"));
+        var countsPy = ReadText(Path.Combine(root2, "scripts/tests/counts/check.py"));
+        var affectedSh = ReadText(Path.Combine(root2, "scripts/tests/affected.sh"));
+        Check("NF-12: release.sh laesst den Diff die Suiten nennen und reicht sie an counts weiter",
+            releaseSh.Contains("scripts/tests/affected.sh --list", StringComparison.Ordinal)
+            && releaseSh.Contains("--suites=$AFFECTED", StringComparison.Ordinal));
+        Check("NF-12: affected.sh kennt --list und ALL, counts nimmt --suites",
+            affectedSh.Contains("--list)", StringComparison.Ordinal)
+            && affectedSh.Contains("echo \"ALL\"", StringComparison.Ordinal)
+            && countsPy.Contains("--suites=", StringComparison.Ordinal));
+
         // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
         Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
             ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"))

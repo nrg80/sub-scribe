@@ -3387,6 +3387,8 @@ The line under the Workers list names, per worker and in list order, its stored 
 
 **NF-11:** **Die Dokumentation ist auf Menschenmaß lesbar, und das wird gemessen statt behauptet.** Kein Satz über **45 Wörter**, kein Absatz über **200 Wörter**, kein Listenblock über **400 Wörter**. Gezählt wird je Dokument und nur an der Prosa. Code-Blöcke, Überschriften, Inhaltsverzeichnis, Tabellenzeilen und die Kopfzeilen der Papiere sind ausgenommen; eine Aufzählungszeile und eine Anforderungszeile zählen für sich allein. Gemessen von `scripts/tests/readability/check.py`, gebunden als **T537** (ein Dokument ist eine Prüfung); die Regeln selbst stehen in [STYLE.md](STYLE.md). Betreiberanweisung 04.12.2026: „Auch die Altbefunde in der readability bitte fixen" — der Stand davor waren **78 Verstöße** in elf Papieren.
 
+**NF-12:** **Die Prüfrunde eines Releases fährt nur die Suiten, die der Diff berührt.** Betreiber-Anweisung 10.12.2026, wörtlich: „Werde effizinter." `scripts/tests/affected.sh --list` ordnet jeder geänderten Datei ihre Suiten zu (eine je Zeile, `ALL` bei unzugeordneter Datei). `release.sh` bildet den Diff seit dem letzten Tag plus die Arbeitskopie und reicht die Namen als `--suites=` an `counts/check.py`; die Bindung Dokument ↔ `counts.json` wird weiterhin voll geprüft, nur der Lauf ist schmaler. Eine unzugeordnete Datei oder `--all` erzwingt die volle Runde. Gemessen: **18 s statt 345–390 s**. Geprüft von T584.
+
 ## 18. Acceptance Criteria
 
 **A-1:** New episode with embedded subs appears in JF → all text subs automatically extracted, QA-checked, uploaded, without manual intervention
