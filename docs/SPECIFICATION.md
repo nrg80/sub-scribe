@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 44 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2140,6 +2140,14 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Der 429-Marker des SubDL-Clients (`ServerRateLimited`) gehört der Hauptsuche. Er wird nur einem Kandidaten DIESER Quelle zugerechnet (F-M813); vorher nahm er nach SubDLs Tageslimit jeden folgenden Kandidaten der übrigen Quellen mit. Gemessen am 10.12.2026: drei Quellen in 18 Sekunden ausgetragen, die letzten 81 von 1.489 Einträgen blieben ungefragt. Gemessen in T583.
 
 **(c)** Dieselbe Regel gilt für die **Suche**: eine unlesbare Auskunft kostet einen Strich auf der Hauptsuche und stellt kein Feuer; nur ein bestätigtes `Spent` geht in den Tagespfad. Vorher entschied `QuotaStopDecision` auch dort „unlesbar wie aufgebraucht" und beendete die Suche für den Tag. Gemessen in T583.
+
+**F-M961 [U]:** **Der Mitgliedsname eines Packs ist ein eigenes Feld, nicht nur ein Zusatz im Befund.** Betreiber-Befund 10.12.2026 („Dateiname im pack mitgeschickt?"), gemessen an Auftrag 104 vom 09.12.2026: der Name stand im Meldetext, aber die Spalte `member` war leer und die Logzeile zeigte `"-"`.
+
+**(a)** Beide Tor-Zweige führen den Namen, den das Tor gemessen hat, als viertes Feld von `ReportFacts` mit (`packFile.Name` im Hauptweg, `hiDl.Member` im SDH-Weg). Der Befund behält den Zusatz ` ('<member>')`, damit der Empfänger ihn im Text sieht (F-M450).
+
+**(b)** `QaFailTracker` schreibt ihn in die Spalte `member` der Zeile in `badapple` und ergänzt ihn wie `NId`, Befund und Release — ein späterer Aufruf ohne Namen darf den gemessenen nicht leeren.
+
+**(c)** Der Meldungsschlüssel `Quelle|Kennung|Member|Sprache|Kategorie` trennt damit zwei kaputte Dateien desselben Packs. Vorher teilten sie einen Schlüssel, und der zweite Auftrag wurde als Duplikat verschluckt, obwohl der Text ihn nannte. Gemessen in T585.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

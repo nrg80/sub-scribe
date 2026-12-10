@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**584 tests** in 16 chapters. The number is the identity: a test keeps its
+**585 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1420,6 +1420,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T572:** Der Lauf endet erst bei 6 von 6 (F-M946), in `endpoints`. **1 Prüfung**. Die Lage aller Quellen wird als Paar aus „raus" und „gesamt" geführt, eine abgeschaltete Quelle zählt als raus, und die Ausfallzeile nennt den Stand.
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
+
+**T585:** Der Mitgliedsname eines Packs reist als eigenes Feld mit (F-M961), in `reporting`. **3 Prüfungen**. Beide Tor-Zweige übergeben ihn an `ReportFacts`; `QaFailTracker` schreibt und ergänzt ihn in `badapple`; der Meldungsschlüssel führt ihn, sodass zwei kaputte Member zwei Aufträge bleiben.
 
 **T584:** Die Prüfrunde eines Releases fährt nur die betroffenen Suiten (NF-12), in `endpoints`. **2 Prüfungen**. `release.sh` lässt den Diff die Suiten nennen und reicht sie an `counts` weiter; `affected.sh` kennt `--list` und `ALL`, `counts` nimmt `--suites`.
 
