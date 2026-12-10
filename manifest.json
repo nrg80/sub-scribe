@@ -12,9 +12,9 @@
         "version": "12.4.2.78",
         "changelog": "v12.4.2.78: the same rule for the search — an unreadable allowance costs a strike instead of\n       ending the day (F-M960 c).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.78-dev/Jellyfin.Plugin.SubdlSync_12.4.2.78.zip",
-        "checksum": "d26f55e5ab9f10d6ddd2f34e81ccf5d5",
-        "timestamp": "2026-12-10T07:09:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.78/Jellyfin.Plugin.SubdlSync_12.4.2.78.zip",
+        "checksum": "fd273ccc91313ff3d90d8a753cc4a5d5",
+        "timestamp": "2026-12-10T07:35:57Z"
       }
     ]
   }
