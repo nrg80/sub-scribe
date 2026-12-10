@@ -1421,7 +1421,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
-**T583:** Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf (F-M960), in `endpoints`. **3 Prüfungen**. Der Tagespfad folgt nur einem bestätigten `Spent`, die unlesbare Auskunft fällt auf die Strichleiter zurück, und der 429-Marker der Hauptsuche wird keinem fremden Kandidaten zugerechnet — kein 429-Zweig bleibt ohne Herkunftsprüfung.
+**T583:** Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf (F-M960), in `endpoints`. **5 Prüfungen**. Der Tagespfad folgt nur einem bestätigten `Spent` — im Abruf wie in der Suche —, die unlesbare Auskunft fällt auf die Strichleiter zurück, und der 429-Marker der Hauptsuche wird keinem fremden Kandidaten zugerechnet.
 
 **T582:** Es gibt keinen Lang-Stempel (F-M959), in `endpoints`. **3 Prüfungen**. Der Faktor und die verlängerte Frist sind aus `DownloadSearchTracker` verschwunden, der Takt ist der eingestellte Takt — auch nach einer leeren Antwort —, und die Laufdatei stempelt keinen Leer-Merker mehr.
 

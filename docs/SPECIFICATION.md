@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.77.
+**Status:** Implementation — v12.4.2.78.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -2138,6 +2138,8 @@ The anchor is static because upload and download share **one** field — otherwi
 **(a)** Der Tagespfad aus F-M238 gilt nur einem BESTÄTIGTEN `Spent`. Sagt die Auskunft „führt kein Kontingent" oder antwortet sie nicht, kostet der Fehlversuch einen Strich (F-M927) und die Quelle bleibt im Rennen. F-M941 (d) verlangt das ausdrücklich: „jeder Fehler dabei führt zur Leiter zurück und nie zum Abbruch des Laufs".
 
 **(b)** Der 429-Marker des SubDL-Clients (`ServerRateLimited`) gehört der Hauptsuche. Er wird nur einem Kandidaten DIESER Quelle zugerechnet (F-M813); vorher nahm er nach SubDLs Tageslimit jeden folgenden Kandidaten der übrigen Quellen mit. Gemessen am 10.12.2026: drei Quellen in 18 Sekunden ausgetragen, die letzten 81 von 1.489 Einträgen blieben ungefragt. Gemessen in T583.
+
+**(c)** Dieselbe Regel gilt für die **Suche**: eine unlesbare Auskunft kostet einen Strich auf der Hauptsuche und stellt kein Feuer; nur ein bestätigtes `Spent` geht in den Tagespfad. Vorher entschied `QuotaStopDecision` auch dort „unlesbar wie aufgebraucht" und beendete die Suche für den Tag. Gemessen in T583.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 

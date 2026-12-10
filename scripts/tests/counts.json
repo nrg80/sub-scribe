@@ -2080,7 +2080,7 @@
     },
     "T583": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 5,
       "requirement": "F-M960",
       "title": "Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf"
     }

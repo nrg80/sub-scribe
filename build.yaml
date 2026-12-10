@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.77"
+version: "12.4.2.78"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.78: the same rule for the search — an unreadable allowance costs a strike instead of
+       ending the day (F-M960 c).
   v12.4.2.77: an unknown quota takes no source out of the run — only a confirmed spent allowance does
        (F-M960).
   v12.4.2.76: no long clock — an empty answer no longer parks the whole item for 30 days

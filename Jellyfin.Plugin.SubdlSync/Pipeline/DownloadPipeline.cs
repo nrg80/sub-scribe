@@ -2610,11 +2610,24 @@ public sealed class DownloadPipeline : IDisposable
                             MainSearchKey, stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
                         return false;
                     }
+                    // F-M960 (c) (Betreiber-Korrektur 10.12.2026: „Das ist aber ein Bug"): dieselbe Regel
+                    // für die SUCHE. Eine unlesbare Auskunft ist keine Auskunft über das Kontingent; sie
+                    // nimmt die Hauptsuche nicht für den Tag aus dem Lauf, sondern kostet einen Strich
+                    // (F-M927/F-M890). Nur ein bestätigtes `Spent` geht in den Tagespfad.
+                    if (searchUnreadable)
+                    {
+                        MerkeQuelleTot(MainSearchKey);
+                        _logger.LogWarning(
+                            "[Sub Scribe-D] {Source}: search allowance unreadable — strike ladder, no day stop (F-M960).",
+                            MainSearchKey);
+                        return false;
+                    }
+
                     var stop = QuotaStopDecision.Decide(
                         _config.DownloadContinueAfterLimit,
                         IsArrivalRun,
                         searchExhausted,
-                        searchUnreadable);
+                        unreadable: false);   // F-M960 (c): oben abgefangen
 
                     if (stop == QuotaStop.Respaced)
                     {

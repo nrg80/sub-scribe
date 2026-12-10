@@ -1507,6 +1507,16 @@ internal static class Program
             && downloadSource.Contains(
                 "if (_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider))",
                 StringComparison.Ordinal));
+        int suchLeiter960 = downloadSource.IndexOf("if (searchUnreadable)", StringComparison.Ordinal);
+        int suchStrich960 = suchLeiter960 < 0
+            ? -1
+            : downloadSource.IndexOf("MerkeQuelleTot(MainSearchKey);", suchLeiter960, StringComparison.Ordinal);
+        int suchEntscheid960 = downloadSource.IndexOf("QuotaStopDecision.Decide(", StringComparison.Ordinal);
+        Check("F-M960: auch die Suche faellt bei unlesbarer Auskunft auf die Leiter zurueck",
+            suchLeiter960 >= 0 && suchStrich960 > suchLeiter960 && suchEntscheid960 > suchLeiter960);
+        Check("F-M960: keine unlesbare Auskunft erreicht den Tagespfad der Suche",
+            downloadSource.Contains("unreadable: false", StringComparison.Ordinal)
+            && !downloadSource.Contains("searchUnreadable);", StringComparison.Ordinal));
 
         // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
         Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
