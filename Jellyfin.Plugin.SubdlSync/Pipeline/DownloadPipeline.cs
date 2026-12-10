@@ -1655,8 +1655,11 @@ public sealed class DownloadPipeline : IDisposable
         // F-M238 (user decision 28.09.2026): the 429 alone does not prove the
         // allowance is spent — ask the counters first (same source the settings page
         // shows). A trip that left quota free is a rate-limit respacing, not a
-        // day-long stop: it gets one fire after JobSpacingMinutes. A spent OR
-        // unreadable allowance keeps the day-long path below.
+        // day-long stop: it gets one fire after JobSpacingMinutes.
+        // F-M960 (a) (Betreiber-Korrektur 10.12.2026: „Das ist aber ein Bug", zu F-M941 (c)/(d)):
+        // eine unlesbare Auskunft ist KEINE Auskunft über das Kontingent. Sie nimmt die Quelle nicht
+        // aus dem Lauf, sondern fällt auf die Leiter zurück — der Tagespfad gilt nur noch für ein
+        // BESTÄTIGTES `Spent`.
         // F-M733: Kontingent über den Status-Vertrag.
         var kontingent = await _sources.QuotaAsync(quelle, forDownload: true, ct).ConfigureAwait(false);
         var read = kontingent.State switch
@@ -1692,6 +1695,21 @@ public sealed class DownloadPipeline : IDisposable
                 "[Sub Scribe-D] 429 is a short-term rate limit — download allowance still has {Remaining}/{Limit} left; "
                 + "run respaced by JobSpacingMinutes, item stays due (F-M238).",
                 kontingent.Remaining, kontingent.Limit);
+            return false;
+        }
+
+        // F-M960 (a): nur ein BESTÄTIGTES `Spent` geht in den Tagespfad. Eine unlesbare Auskunft
+        // (und jeder künftige Zustand, den dieser Schalter nicht kennt) kostet einen Strich und
+        // lässt die Quelle im Rennen — F-M941 (d): „jeder Fehler dabei führt zur Leiter zurück und
+        // nie zum Abbruch des Laufs". Gemessen am 10.12.2026 nahm der alte Zweig subf2m, tvst und
+        // mst in 18 Sekunden aus dem Lauf, obwohl sie im selben Augenblick noch lieferten.
+        if (read != QuotaRead.Spent)
+        {
+            if (!string.IsNullOrEmpty(quelle))
+            {
+                MerkeQuelleTot(quelle);   // Leiter (F-M927/F-M890), kein Tagesausschluss
+            }
+
             return false;
         }
 
@@ -2592,11 +2610,24 @@ public sealed class DownloadPipeline : IDisposable
                             MainSearchKey, stundenFeuer.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
                         return false;
                     }
+                    // F-M960 (c) (Betreiber-Korrektur 10.12.2026: „Das ist aber ein Bug"): dieselbe Regel
+                    // für die SUCHE. Eine unlesbare Auskunft ist keine Auskunft über das Kontingent; sie
+                    // nimmt die Hauptsuche nicht für den Tag aus dem Lauf, sondern kostet einen Strich
+                    // (F-M927/F-M890). Nur ein bestätigtes `Spent` geht in den Tagespfad.
+                    if (searchUnreadable)
+                    {
+                        MerkeQuelleTot(MainSearchKey);
+                        _logger.LogWarning(
+                            "[Sub Scribe-D] {Source}: search allowance unreadable — strike ladder, no day stop (F-M960).",
+                            MainSearchKey);
+                        return false;
+                    }
+
                     var stop = QuotaStopDecision.Decide(
                         _config.DownloadContinueAfterLimit,
                         IsArrivalRun,
                         searchExhausted,
-                        searchUnreadable);
+                        unreadable: false);   // F-M960 (c): oben abgefangen
 
                     if (stop == QuotaStop.Respaced)
                     {
@@ -4077,7 +4108,8 @@ public sealed class DownloadPipeline : IDisposable
                 // F-M49: optional daily-limit resume — wait out the quota window
                 // once, then retry the same candidate with the fresh quota.
                 // F-M813: die Quelle, die den Abruf beantwortet hat — nicht die Vorgabe der Registry.
-                if (_api.ServerRateLimited && !_api.TransientOverload
+                // F-M960 (b): und nur, wenn der 429-Marker dieser Quelle gehört (Hauptsuche).
+                if (_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider)
                     && await WaitOutDailyLimitAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct).ConfigureAwait(false))
                 {
                     _api.ResetRateLimitFlag();
@@ -4089,7 +4121,7 @@ public sealed class DownloadPipeline : IDisposable
                     effectiveHi = packFile?.HearingImpaired ?? cand.HearingImpaired;
                 }
 
-                if (_api.ServerRateLimited && !_api.TransientOverload)
+                if (_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider))
                 {
                     // Quota reset info is logged once by WaitForDailyLimitResetAsync; no second line here.
                     summary.QuotaStopped++;
@@ -6063,6 +6095,18 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="provider">Die Quelle des Kandidaten, der abgerufen werden soll.</param>
     /// <returns>Wahr, wenn diese Quelle per Download-Schalter freigeschaltet ist.</returns>
     private bool SourceAllowed(Configuration.SubtitleProvider provider) => SourceAllowed(Api.Endpoints.Provenance.Name(provider));
+
+    /// <summary>
+    /// F-M960 (b) (Betreiber-Korrektur 10.12.2026: „Das ist aber ein Bug"): der 429-Marker des
+    /// SubDL-Clients (<see cref="Api.ScribeApiClient.ServerRateLimited"/>) gehört der HAUPTSUCHE.
+    /// Auf einen Kandidaten einer anderen Quelle angewandt, fragte er deren Kontingent, bekam
+    /// „führt keins" und nahm sie für den Rest des Laufs aus dem Verkehr — gemessen am 10.12.2026
+    /// fielen so subf2m, tvst und mst in 18 Sekunden, obwohl alle drei weiterlieferten (F-M813).
+    /// </summary>
+    /// <param name="provider">Der Anbieter des Kandidaten.</param>
+    /// <returns>Wahr, wenn dieser Kandidat aus der Hauptsuche stammt.</returns>
+    private bool IsMainSearchCandidate(Configuration.SubtitleProvider provider)
+        => string.Equals(Api.Endpoints.Provenance.Name(provider), MainSearchKey, StringComparison.Ordinal);
 
     /// <summary>
     /// F-M769: derselbe Schalter mit dem Quellenschlüssel — die Form, die der Ablauf benutzt. Gefragt
