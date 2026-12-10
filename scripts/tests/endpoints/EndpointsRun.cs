@@ -1481,6 +1481,33 @@ internal static class Program
             && !downloadSource.Contains("SEARCH deferred {File}", StringComparison.Ordinal)
             && !downloadSource.Contains("alleQuellenHabenGeantwortet", StringComparison.Ordinal));
 
+        // --- F-M960: ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf ---------------------
+        // Betreiber-Korrektur 10.12.2026, woertlich: „Das ist aber ein Bug". F-M941 (c)/(d) verlangt
+        // die Rueckkehr zur Leiter, nie den Ausschluss; F-M813 verlangt, die 429 der Quelle
+        // zuzurechnen, die sie geschickt hat.
+        int unlesbar960 = downloadSource.IndexOf("if (read != QuotaRead.Spent)", StringComparison.Ordinal);
+        int leiter960 = downloadSource.IndexOf("MerkeQuelleTot(quelle);   // Leiter", StringComparison.Ordinal);
+        int tagespfad960 = downloadSource.IndexOf("if (_dailyLimitWaits >= 1)", StringComparison.Ordinal);
+        Check("F-M960: eine unlesbare Auskunft faellt auf die Leiter zurueck, nicht in den Tagespfad",
+            unlesbar960 >= 0 && leiter960 > unlesbar960 && tagespfad960 > leiter960
+            && !downloadSource.Contains("A spent OR\n        // unreadable allowance keeps the day-long path below", StringComparison.Ordinal));
+        int marker960 = downloadSource.IndexOf(
+            "_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider)", StringComparison.Ordinal);
+        int markerZwei960 = marker960 < 0
+            ? -1
+            : downloadSource.IndexOf(
+                "_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider)",
+                marker960 + 1,
+                StringComparison.Ordinal);
+        Check("F-M960: der 429-Marker der Hauptsuche trifft keinen fremden Kandidaten",
+            marker960 >= 0 && markerZwei960 > marker960
+            && downloadSource.Contains("private bool IsMainSearchCandidate", StringComparison.Ordinal));
+        Check("F-M960: kein 429-Zweig bleibt ohne die Herkunftspruefung",
+            !downloadSource.Contains("_api.ServerRateLimited && !_api.TransientOverload)", StringComparison.Ordinal)
+            && downloadSource.Contains(
+                "if (_api.ServerRateLimited && !_api.TransientOverload && IsMainSearchCandidate(cand.Provider))",
+                StringComparison.Ordinal));
+
         // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
         Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
             ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"))

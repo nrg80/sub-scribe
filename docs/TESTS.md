@@ -13,7 +13,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 
 - [1. Tests of the seeder (§2)](#1-tests-of-the-seeder-2) — 5 tests
 - [2. Tests of the upload pipeline (§3)](#2-tests-of-the-upload-pipeline-3) — 28 tests
-- [3. Tests of the download pipeline (§4)](#3-tests-of-the-download-pipeline-4) — 68 tests
+- [3. Tests of the download pipeline (§4)](#3-tests-of-the-download-pipeline-4) — 67 tests
 - [4. Tests of upload postprocessing (§5)](#4-tests-of-upload-postprocessing-5) — 7 tests
 - [5. Tests of the database refresh (§6)](#5-tests-of-the-database-refresh-6) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](#6-tests-of-the-rules-shared-by-both-directions-8) — 2 tests
@@ -24,11 +24,11 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [11. Tests of the configuration and the settings page (§13)](#11-tests-of-the-configuration-and-the-settings-page-13) — 34 tests
 - [12. Tests of the data model and persistence (§14)](#12-tests-of-the-data-model-and-persistence-14) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
-- [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 34 tests
+- [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 33 tests
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**576 tests** in 16 chapters. The number is the identity: a test keeps its
+**583 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -1420,6 +1420,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T572:** Der Lauf endet erst bei 6 von 6 (F-M946), in `endpoints`. **1 Prüfung**. Die Lage aller Quellen wird als Paar aus „raus" und „gesamt" geführt, eine abgeschaltete Quelle zählt als raus, und die Ausfallzeile nennt den Stand.
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
+
+**T583:** Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf (F-M960), in `endpoints`. **3 Prüfungen**. Der Tagespfad folgt nur einem bestätigten `Spent`, die unlesbare Auskunft fällt auf die Strichleiter zurück, und der 429-Marker der Hauptsuche wird keinem fremden Kandidaten zugerechnet — kein 429-Zweig bleibt ohne Herkunftsprüfung.
 
 **T582:** Es gibt keinen Lang-Stempel (F-M959), in `endpoints`. **3 Prüfungen**. Der Faktor und die verlängerte Frist sind aus `DownloadSearchTracker` verschwunden, der Takt ist der eingestellte Takt — auch nach einer leeren Antwort —, und die Laufdatei stempelt keinen Leer-Merker mehr.
 

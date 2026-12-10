@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 43 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 44 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2132,6 +2132,12 @@ The anchor is static because upload and download share **one** field — otherwi
 **(b)** Wann wieder gefragt wird, entscheiden allein die Quellen-Zettel aus F-M950/F-M951: eine Quelle im Fenster wird übersprungen, eine ohne Zettel ist fällig. Ein Stempel über den ganzen Eintrag hätte diese Entscheidung überschrieben — deshalb ist er weg.
 
 **(c)** Die Spalte `LastSearchEmptyUtc` bleibt am Datensatz (alte Zeilen behalten ihren Wert), sie wird aber nicht mehr geschrieben und nicht mehr gelesen. Ein leeres Ergebnis steht nur noch als Auskunft im Protokoll (`no candidates … — asked: …`).
+
+**F-M960 [U]:** **Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf.** Betreiber-Korrektur 10.12.2026, wörtlich: „Das ist aber ein Bug", auf den Befund, dass der Lauf um 03:41:41 „6 von 6 raus" meldete, obwohl subf2m.co, tvsubtitles.net und moviesubtitles.org im selben Augenblick noch lieferten.
+
+**(a)** Der Tagespfad aus F-M238 gilt nur einem BESTÄTIGTEN `Spent`. Sagt die Auskunft „führt kein Kontingent" oder antwortet sie nicht, kostet der Fehlversuch einen Strich (F-M927) und die Quelle bleibt im Rennen. F-M941 (d) verlangt das ausdrücklich: „jeder Fehler dabei führt zur Leiter zurück und nie zum Abbruch des Laufs".
+
+**(b)** Der 429-Marker des SubDL-Clients (`ServerRateLimited`) gehört der Hauptsuche. Er wird nur einem Kandidaten DIESER Quelle zugerechnet (F-M813); vorher nahm er nach SubDLs Tageslimit jeden folgenden Kandidaten der übrigen Quellen mit. Gemessen am 10.12.2026: drei Quellen in 18 Sekunden ausgetragen, die letzten 81 von 1.489 Einträgen blieben ungefragt. Gemessen in T583.
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 
