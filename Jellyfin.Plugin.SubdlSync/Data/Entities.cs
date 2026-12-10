@@ -599,7 +599,7 @@ public class SidecarEntity : SubtitleState
 /// <param name="NId">Subtitle report id.</param>
 /// <param name="Finding">Bare finding.</param>
 /// <param name="ReleaseName">Release name as SubDL lists it.</param>
-public sealed record ReportFacts(string NId, string Finding, string ReleaseName);
+public sealed record ReportFacts(string NId, string Finding, string ReleaseName, string? Member = null);
 
 /// <summary>
 /// Area 1: OSHash cache entry mapping a media path to its computed hash.

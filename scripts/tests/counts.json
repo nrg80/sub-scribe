@@ -2083,6 +2083,18 @@
       "checks": 5,
       "requirement": "F-M960",
       "title": "Ein unbekanntes Kontingent nimmt keine Quelle aus dem Lauf"
+    },
+    "T584": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "NF-12",
+      "title": "Die Pruefrunde eines Releases faehrt nur die betroffenen Suiten"
+    },
+    "T585": {
+      "suite": "reporting",
+      "checks": 3,
+      "requirement": "F-M961",
+      "title": "Der Mitgliedsname eines Packs reist als eigenes Feld mit"
     }
   }
 }

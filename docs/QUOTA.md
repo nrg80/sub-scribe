@@ -36,8 +36,9 @@ reaches it, and a source whose download pot is spent or paused is not searched a
 and the summary counts it in `QuotaStopped` (F-M847). subsource.net needs no rule of its own here —
 its answer already reports `Spent` or `Paused` from its day and hour window (F-M830, F-M835).
 After a refusal the allowance is read for the source that answered, on the search, on the file fetch or on the send.
-A read that fails, or that carries no limit for the direction being asked about, is not a yes: the allowance
-counts as unknown and takes the same road as spent.
+A read that fails, or that carries no limit for the direction being asked about, is not a yes. Since
+F-M960 an unknown read costs one strike on the source in the download and search paths (F-M927), and only a
+confirmed `Spent` takes it out for the day; the upload keeps the day-long road below.
 
 ## The shapes of a refusal
 
@@ -45,11 +46,11 @@ A 429 is sorted into three shapes. A rate header is the day's allowance and carr
 
 ## The download side
 
-An arrival run stops at once and leaves the waiting to the scheduled run. With the switch on, every other download run reads the download number: with room left the direction is respaced by the job spacing, and with the allowance spent or unknown it stops for the day. A second hit in the same run stops without arming another. The stop takes one source out of the run, not the run out of the work, so the item stays queued and the direction reports a deferral instead of a green run.
+An arrival run stops at once and leaves the waiting to the scheduled run. With the switch on, every other download run reads the download number: with room left the direction is respaced by the job spacing, and only a confirmed `Spent` stops it for the day — an unknown read costs a strike instead (F-M960). A second hit in the same run stops without arming another. The stop takes one source out of the run, not the run out of the work, so the item stays queued and the direction reports a deferral instead of a green run.
 
 ## The upload side
 
-The upload reads the search number, because sending spends requests. An arrival run takes SubDL out of the run and lets the other sources carry on. Otherwise, with the switch on, the same outcomes apply: room left means a respacing after the job spacing, spent or unknown means the day's stop and one fire, and a second hit stops without arming another. A spent allowance takes SubDL out of the run and leaves the item due, and the other sources keep sending. The upload also has a ceiling of its own, five hundred subtitles in an hour, and that ceiling is not the allowance: it arrives as 200 with a refusal in the body, and it takes SubDL out the same way.
+The upload reads the search number, because sending spends requests. An arrival run takes SubDL out of the run and lets the other sources carry on. Otherwise, with the switch on, the same outcomes apply. Room left means a respacing after the job spacing, spent means the day's stop and one fire, unknown still takes that road here (F-M960 leaves the send side unchanged), and a second hit stops without arming another. A spent allowance takes SubDL out of the run and leaves the item due, and the other sources keep sending. The upload also has a ceiling of its own, five hundred subtitles in an hour, and that ceiling is not the allowance: it arrives as 200 with a refusal in the body, and it takes SubDL out the same way.
 
 ## Why a fire at all
 

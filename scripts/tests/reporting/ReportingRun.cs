@@ -608,6 +608,22 @@ internal static class ReportingRun
               && Read(plugin, "Api/ScribeReset.cs").Contains("ClearDuplicates(", StringComparison.Ordinal),
             "F-M921: der Refresh raeumt ab, der Reset nimmt die Sperren mit");
 
+        // F-M961: der Mitgliedsname eines Packs ist ein eigenes Feld, nicht nur ein Zusatz im Befund —
+        // sonst teilen zwei kaputte Member desselben Packs einen Meldungsschluessel, und der zweite
+        // Auftrag wird als Duplikat verschluckt. Gemessen an Auftrag 104 (10.12.2026): Name im Text,
+        // Spalte und Log leer.
+        Check(pipelineQuelle.Contains("new ReportFacts(kennung, gateFinding, cand.ReleaseName, packFile?.Name)", StringComparison.Ordinal)
+              && pipelineQuelle.Contains("new ReportFacts(hiKennung, hiFinding, hi.ReleaseName, hiDl.Member)", StringComparison.Ordinal),
+            "F-M961: beide Tor-Zweige tragen den Mitgliedsnamen als eigenes Feld");
+        string qaTracker = Read(plugin, "Registry/QaFailTracker.cs");
+        Check(qaTracker.Contains("member = detail.Member ?? string.Empty;", StringComparison.Ordinal)
+              && qaTracker.Contains("member: member,", StringComparison.Ordinal)
+              && qaTracker.Contains("member = previous?.Member ?? string.Empty;", StringComparison.Ordinal),
+            "F-M961: der Tracker reicht den Namen an die Zeile weiter und ergaenzt ihn, statt ihn zu leeren");
+        Check(pipelineQuelle.Contains("string member = row.Member ?? string.Empty;", StringComparison.Ordinal)
+              && pipelineQuelle.Contains("DedupeKey = string.Join('|', source, kennung, member, lang, text.Category)", StringComparison.Ordinal),
+            "F-M961: der Meldungsschluessel fuehrt den Mitgliedsnamen — zwei kaputte Subs eines Packs bleiben zwei Auftraege");
+
         try
         {
             Directory.Delete(sperrDir, true);

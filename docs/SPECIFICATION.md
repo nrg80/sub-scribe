@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.78.
+**Status:** Implementation — v12.4.2.79.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 44 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2141,6 +2141,14 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(c)** Dieselbe Regel gilt für die **Suche**: eine unlesbare Auskunft kostet einen Strich auf der Hauptsuche und stellt kein Feuer; nur ein bestätigtes `Spent` geht in den Tagespfad. Vorher entschied `QuotaStopDecision` auch dort „unlesbar wie aufgebraucht" und beendete die Suche für den Tag. Gemessen in T583.
 
+**F-M961 [U]:** **Der Mitgliedsname eines Packs ist ein eigenes Feld, nicht nur ein Zusatz im Befund.** Betreiber-Befund 10.12.2026 („Dateiname im pack mitgeschickt?"), gemessen an Auftrag 104 vom 09.12.2026: der Name stand im Meldetext, aber die Spalte `member` war leer und die Logzeile zeigte `"-"`.
+
+**(a)** Beide Tor-Zweige führen den Namen, den das Tor gemessen hat, als viertes Feld von `ReportFacts` mit (`packFile.Name` im Hauptweg, `hiDl.Member` im SDH-Weg). Der Befund behält den Zusatz ` ('<member>')`, damit der Empfänger ihn im Text sieht (F-M450).
+
+**(b)** `QaFailTracker` schreibt ihn in die Spalte `member` der Zeile in `badapple` und ergänzt ihn wie `NId`, Befund und Release — ein späterer Aufruf ohne Namen darf den gemessenen nicht leeren.
+
+**(c)** Der Meldungsschlüssel `Quelle|Kennung|Member|Sprache|Kategorie` trennt damit zwei kaputte Dateien desselben Packs. Vorher teilten sie einen Schlüssel, und der zweite Auftrag wurde als Duplikat verschluckt, obwohl der Text ihn nannte. Gemessen in T585.
+
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 
 **(a)** Der Eintrag ist fällig, sobald **eine** eingeschaltete Quelle fällig ist: kein eigener Zeitpunkt, oder ihr Zeitpunkt älter als das Fenster (Takt minus Toleranz). Hat jede eingeschaltete Quelle einen frischen Zeitpunkt, ist der Eintrag nicht fällig.
@@ -3386,6 +3394,8 @@ The line under the Workers list names, per worker and in list order, its stored 
 **NF-10:** **The documentation is published with the repository, so it carries no credentials, no addresses and no operator paths.** Every document under `docs/` and the README is checked for: a credential value behind `api_key`, `token`, `password` or `secret` (a state word such as `set` or a template such as `{key}` is not a value). Also checked: a provider key shape (a GitHub, OpenAI, Slack or AWS prefix followed by its payload); a hex string of 32 characters or more. Then: an e-mail address outside `example.org`; a private host address; an IBAN; and an absolute path of the operator's machine. Placeholders stand in their place: `<repo>`, `<dotnet>`, `<library>`, `<scratch>`. The whitepapers per source (`docs/engines/`) follow the same rule, which is why no account name, no field value and no library listing appears in them. Checked by T403. The same eight patterns run over any other repository and branch with `scripts/tests/doc-hygiene/check.py <tree>`. Public identifiers of a plugin database link (a Roku channel id, a content hash inside a GitHub raw link) and the contact address of an upstream project are the only allowed exceptions, each named with its reason in the script.
 
 **NF-11:** **Die Dokumentation ist auf Menschenmaß lesbar, und das wird gemessen statt behauptet.** Kein Satz über **45 Wörter**, kein Absatz über **200 Wörter**, kein Listenblock über **400 Wörter**. Gezählt wird je Dokument und nur an der Prosa. Code-Blöcke, Überschriften, Inhaltsverzeichnis, Tabellenzeilen und die Kopfzeilen der Papiere sind ausgenommen; eine Aufzählungszeile und eine Anforderungszeile zählen für sich allein. Gemessen von `scripts/tests/readability/check.py`, gebunden als **T537** (ein Dokument ist eine Prüfung); die Regeln selbst stehen in [STYLE.md](STYLE.md). Betreiberanweisung 04.12.2026: „Auch die Altbefunde in der readability bitte fixen" — der Stand davor waren **78 Verstöße** in elf Papieren.
+
+**NF-12:** **Die Prüfrunde eines Releases fährt nur die Suiten, die der Diff berührt.** Betreiber-Anweisung 10.12.2026, wörtlich: „Werde effizinter." `scripts/tests/affected.sh --list` ordnet jeder geänderten Datei ihre Suiten zu (eine je Zeile, `ALL` bei unzugeordneter Datei). `release.sh` bildet den Diff seit dem letzten Tag plus die Arbeitskopie und reicht die Namen als `--suites=` an `counts/check.py`; die Bindung Dokument ↔ `counts.json` wird weiterhin voll geprüft, nur der Lauf ist schmaler. Eine unzugeordnete Datei oder `--all` erzwingt die volle Runde. Gemessen: **18 s statt 345–390 s**. Geprüft von T584.
 
 ## 18. Acceptance Criteria
 

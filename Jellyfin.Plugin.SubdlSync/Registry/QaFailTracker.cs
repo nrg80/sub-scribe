@@ -202,11 +202,13 @@ public sealed class QaFailTracker
             string nId = string.Empty;
             string finding = string.Empty;
             string release = string.Empty;
+            string member = string.Empty;
             if (details != null && details.TryGetValue(id, out var detail))
             {
                 nId = detail.NId ?? string.Empty;
                 finding = detail.Finding ?? string.Empty;
                 release = detail.ReleaseName ?? string.Empty;
+                member = detail.Member ?? string.Empty;
             }
 
             // F-M450: the row may already carry a report timestamp. Upsert replaces the whole row,
@@ -235,6 +237,13 @@ public sealed class QaFailTracker
                 release = previous?.ReleaseName ?? string.Empty;
             }
 
+            // F-M961: der Mitgliedsname gehoert wie NId/Befund/Release nur ergaenzt, nie geleert — ein
+            // spaeterer Aufruf ohne Namen darf den gemessenen nicht loeschen.
+            if (string.IsNullOrEmpty(member))
+            {
+                member = previous?.Member ?? string.Empty;
+            }
+
             // F-M200: the verdict is burned here, keyed by file + source + candidate id.
             // F-M893: „source" ist die Quelle DIESER Kennung (siehe oben), nicht der Lauf-Standard.
             // F-M929: die gemessene Datei geht mit — `FileName` ist der Name in Jellyfin, `Path` die
@@ -242,6 +251,7 @@ public sealed class QaFailTracker
             string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
                 _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt,
+                member: member,
                 mediaFile: datei);
             recorded++;
         }

@@ -3871,7 +3871,7 @@ public sealed class DownloadPipeline : IDisposable
                                         RejectReason.CandidateRejected,
                                         new Dictionary<string, ReportFacts>
                                         {
-                                            [hiKennung] = new ReportFacts(hiKennung, hiFinding, hi.ReleaseName)
+                                            [hiKennung] = new ReportFacts(hiKennung, hiFinding, hi.ReleaseName, hiDl.Member)
                                         },
                                         "qa");
 
@@ -4403,13 +4403,14 @@ public sealed class DownloadPipeline : IDisposable
                         // F-M450: a pack has many members and the report must say WHICH one is broken —
                         // otherwise the uploader has to guess. The member name is the one the gate
                         // actually measured; it goes into the finding, and the category is still read
-                        // from the part before it.
+                        // from the part before it. F-M961: it also travels as its own field, so the
+                        // report key separates two broken members of the same pack.
                         if (packFile != null && !string.IsNullOrWhiteSpace(packFile.Name))
                         {
                             gateFinding += " ('" + packFile.Name + "')";
                         }
 
-                        qaRejectedFacts[kennung] = new ReportFacts(kennung, gateFinding, cand.ReleaseName);
+                        qaRejectedFacts[kennung] = new ReportFacts(kennung, gateFinding, cand.ReleaseName, packFile?.Name);
 
                         // F-M462 (operator order 10.11.2026): the finding is filed HERE, not at the end
                         // of the language walk. That flush only runs when NOTHING was saved for the
