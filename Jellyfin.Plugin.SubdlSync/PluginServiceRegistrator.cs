@@ -52,7 +52,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
         // and cancel them mid-sequence.
         // F-M547: die API-Pause sitzt INNEN (jeder Versuch zaehlt), der Retry aussen.
-        var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler()));
+        // F-M955: diese Kette fragt TMDb — sie haelt den Abstand VOR dem Aufruf.
+        var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler(), tmdbSlot: true));
         var chain = new Api.TmdbCacheHandler(retry);
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         Api.ExternalApiPacer.Configure(config.MinCallPauseSec);
@@ -178,7 +179,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         {
             // F-M235: same retry discipline for the DI-resolved resolver.
             // F-M547: dieselbe Kette wie in BuildApiClient — eine Regel, zwei Baustellen.
-            var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler()));
+            // F-M955: TMDb-Kette — Abstand vor dem Aufruf.
+            var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler(), tmdbSlot: true));
             var chain = new Api.TmdbCacheHandler(retry);
             Api.ExternalApiPacer.Configure(Plugin.Instance!.Configuration.MinCallPauseSec);
             var http = new System.Net.Http.HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };

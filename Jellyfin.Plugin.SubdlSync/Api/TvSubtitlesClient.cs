@@ -737,9 +737,29 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        var url = string.Format(
-            CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
-        var html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+        // F-M943: dieselbe Seite, EIN Abruf — die Sprachauskunft liest sie mit.
+        string html;
+        lock (_seasonHtml)
+        {
+            _seasonHtml.TryGetValue((showId, season), out html!);
+        }
+
+        if (string.IsNullOrEmpty(html))
+        {
+            var url = string.Format(
+                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
+            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+            lock (_seasonHtml)
+            {
+                if (_seasonHtml.Count >= MemoLimit)
+                {
+                    _seasonHtml.Clear();
+                }
+
+                _seasonHtml[(showId, season)] = html;
+            }
+        }
+
         var seiten = ParseEpisodePages(html);
         lock (_episodeLabels)
         {
@@ -771,6 +791,16 @@ public sealed class TvSubtitlesClient
             _seasonPages.Clear();
             _pageByEpisode.Clear();
         }
+
+        lock (_seasonHtml)
+        {
+            _seasonHtml.Clear();
+        }
+
+        lock (_seasonLanguages)
+        {
+            _seasonLanguages.Clear();
+        }
     }
 
     public void InvalidateSeasonPages(int showId, int season)
@@ -778,6 +808,8 @@ public sealed class TvSubtitlesClient
         lock (_episodeLabels)
         {
             _seasonPages.Remove((showId, season));
+            _seasonHtml.Remove((showId, season));
+            _seasonLanguages.Remove((showId, season));
             foreach (var key in _pageByEpisode.Keys.Where(k => k.ShowId == showId && k.Season == season).ToList())
             {
                 _pageByEpisode.Remove(key);
@@ -1265,6 +1297,10 @@ public sealed class TvSubtitlesClient
 
         if (link == null)
         {
+            // F-M942: DAS ist die Aussage der Seite selbst — „fuer diese Sprache gibt es hier keine
+            // Staffel-ZIP". Alle anderen null-Ausgaenge dieser Methode sind Uebersetzungs- oder
+            // Netzwehen und werden NICHT gemerkt.
+            LastSeasonArchiveMissingOnSite = true;
             return null;
         }
 
@@ -1366,6 +1402,51 @@ public sealed class TvSubtitlesClient
     /// </summary>
     public string? LastSeasonPackError { get; private set; }
 
+    /// <summary>
+    /// F-M942: ob der letzte Griff auf die Staffel-ZIP daran scheiterte, dass die SEITE fuer diese
+    /// Sprache keine ZIP traegt — nur dann lohnt ein Merker.
+    /// </summary>
+    public bool LastSeasonArchiveMissingOnSite { get; private set; }
+
+    /// <summary>
+    /// F-M943: die Sprachkuerzel, die die Staffelseite JE FOLGE als Verweis fuehrt
+    /// (<c>episode-77929-en.html</c>, <c>subtitle-512-8-de.html</c>). Die Uebersicht ist damit die
+    /// Auskunft darueber, welche Sprachen diese Staffel ueberhaupt traegt.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex LanguageLink = new(
+        "(?:episode|subtitle)-\\d+(?:-\\d+)?-([a-z]{2,3})\\.html",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// F-M943: je Staffel die Sprachen, die ihre Uebersicht nennt — einmal je Lauf gelesen.
+    /// </summary>
+    private readonly Dictionary<(int ShowId, int Season), HashSet<string>> _seasonLanguages = new();
+
+    /// <summary>
+    /// F-M943: die Staffelseite selbst, je Lauf einmal geholt. Zwei Leser brauchen sie — die Folgenliste
+    /// (F-M543) und die Sprachauskunft — und beide sollen dieselbe Antwort aus EINEM Abruf bekommen.
+    /// </summary>
+    private readonly Dictionary<(int ShowId, int Season), string> _seasonHtml = new();
+
+    /// <summary>
+    /// F-M942: der Merker des Laufs — (Serie, Staffel, Sprache) → bis wann der Versuch als
+    /// aussichtslos gilt. Er lebt nur so lange wie dieser Client, also fuer einen Lauf; die Frist
+    /// fuer den naechsten Lauf steht in <see cref="ArchiveDiskCache.TryGetSeasonMiss"/>.
+    /// </summary>
+    private readonly Dictionary<string, DateTime> _seasonMiss = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M942: wie lange ein Staffel-Fehlschlag gemerkt wird. Null heisst „nur innerhalb dieses Laufs"
+    /// — das ist der Fall bei Manual/Never, wo es keinen Takt gibt, an dem eine Frist haengen koennte.
+    /// </summary>
+    public TimeSpan SeasonMissTtl { get; set; }
+
+    /// <summary>
+    /// F-M944: der Melder dieser Quelle. Ohne ihn bleibt jede Anfrage unsichtbar; gesetzt wird er von
+    /// der Engine, die den Client ohnehin haelt.
+    /// </summary>
+    public Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
+
 
     /// <summary>
     /// F-M663: die Eintraege der Staffel-ZIP einer Sprache. Leer, wenn die Seite keine ZIP fuer diese
@@ -1398,6 +1479,10 @@ public sealed class TvSubtitlesClient
         // gerade braucht.
         IReadOnlyList<TvSubtitlesPackEntry> files = Array.Empty<TvSubtitlesPackEntry>();
         string? fehler = null;
+
+        // F-M943: NICHT vorab. Ein Griff, der traegt, soll keinen Abruf mehr kosten als bisher — die
+        // Uebersicht wird erst gefragt, wenn der Griff leer blieb, und beantwortet dann, ob es sich
+        // lohnt, ueberhaupt weiterzumachen.
 
         byte[]? zip = await SeasonArchiveAsync(showId, season, lang, cancellationToken).ConfigureAwait(false);
         if (zip is null)
@@ -1446,14 +1531,42 @@ public sealed class TvSubtitlesClient
         // F-M665: eigener Schluesselraum je Quelle, gebildet aus dem, was den Abruf bestimmt — Serie,
         // Staffel, Sprache. Welche Quelle geliefert hat, steht im Praefix, nicht im Verzeichnis.
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
+        LastSeasonArchiveMissingOnSite = false;
         try
         {
             if (_archives is not null
                 && _archives.TryGet(schluessel, out byte[]? gespeichert)
                 && gespeichert is { Length: > 0 })
             {
-                // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus.
+                // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus. Und ein alter
+                // Merker hat sich damit erledigt (F-M942).
+                VergissSeasonMiss(schluessel);
                 return gespeichert;
+            }
+
+            // F-M942: dann der Merker. Steht hier „fuer diese Sprache traegt die Staffel keine ZIP",
+            // kostet das KEINE Anfrage — genau die 132 Seitenabrufe eines Laufs, die dasselbe sagten.
+            if (SeasonMissGilt(schluessel, out DateTime gemerktBis))
+            {
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] Merker trifft \"{Key}\" bis {Bis} (F-M944)",
+                    schluessel, gemerktBis);
+                LastSeasonPackError =
+                    "die Staffelseite trug keine ZIP fuer " + language
+                    + " (gemerkt bis " + gemerktBis.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture)
+                    + " Uhr, F-M942)";
+                return null;
+            }
+
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] kein Merker fuer \"{Key}\" — Frist {Ttl} (F-M944)",
+                schluessel, SeasonMissTtl);
+
+            // F-M943 (e) (Betreiber-Anweisung 09.12.2026: „Erst sehen was da ist, dann zugreifen"): die
+            // Uebersicht zuerst. Nennt sie die Sprache nicht, wird die Staffel-ZIP gar nicht erst
+            // verlangt — kein Griff auf eine Taste, die die Seite selbst nicht führt.
+            if (!await SeasonCarriesLanguageAsync(showId, season, language, cancellationToken).ConfigureAwait(false))
+            {
+                MerkeSeasonMiss(schluessel);
+                return null;
             }
 
             byte[]? zip = await DownloadSeasonArchiveAsync(showId, season, language, cancellationToken).ConfigureAwait(false);
@@ -1462,9 +1575,19 @@ public sealed class TvSubtitlesClient
             if (zip is not null)
             {
                 _archives?.Put(schluessel, zip);
+                VergissSeasonMiss(schluessel);
+                return zip;
             }
 
-            return zip;
+            // F-M942: „die Seite traegt fuer diese Sprache keine ZIP" ist eine Auskunft und wird
+            // gemerkt — ein Netzfehler oder eine unlesbare ZIP dagegen nicht.
+            if (LastSeasonArchiveMissingOnSite)
+            {
+                MerkeSeasonMiss(schluessel);
+                return null;
+            }
+
+            return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -1481,6 +1604,221 @@ public sealed class TvSubtitlesClient
             LastSeasonPackError = ex.GetType().Name + ": " + ex.Message;
             return null;
         }
+    }
+
+    /// <summary>
+    /// F-M944 (Betreiber-Anweisung 09.12.2026: „Soll ich diese eine Diagnose-Zeile bauen"): eine Zeile je
+    /// Anfrage, die diese Quelle stellt — mit dem Pfad und der Kennung. Ohne sie laesst sich nicht
+    /// zuordnen, ob eine Staffel wieder gefragt wurde oder nur die Folgenliste gelesen.
+    /// </summary>
+    /// <param name="ziel">Die vollstaendige Adresse.</param>
+    private void LogSeite(string ziel)
+    {
+        if (Logger is null)
+        {
+            return;
+        }
+
+        string pfad = ziel;
+        int pos = ziel.IndexOf(".net", StringComparison.OrdinalIgnoreCase);
+        if (pos >= 0)
+        {
+            pfad = ziel[(pos + 4)..];
+        }
+
+        string art = pfad switch
+        {
+            _ when pfad.Contains("download-", StringComparison.Ordinal) => "ZIP-Knopf",
+            _ when pfad.StartsWith("/subtitle-", StringComparison.Ordinal) => "Staffelseite",
+            _ when pfad.StartsWith("/tvshow-", StringComparison.Ordinal) => "Uebersicht",
+            _ when pfad.StartsWith("/episode-", StringComparison.Ordinal) => "Folgenseite",
+            _ when pfad.Contains("search", StringComparison.Ordinal) => "Seriensuche",
+            _ => "andere",
+        };
+
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-TVST] {Art} {Pfad} (F-M944)", art, pfad);
+    }
+
+    /// <summary>
+    /// F-M943 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst geführt wird in der
+    /// Übersicht"): welche Sprachen trägt diese Staffel überhaupt? Die Staffelseite führt sie JE FOLGE
+    /// als eigene Verweise (<c>episode-77929-en.html</c>) — EIN Blick auf die Seite, die der Lauf für
+    /// die Folgenliste ohnehin holt, beantwortet die Frage für alle Folgen und alle Sprachen.
+    /// <para>
+    /// Gemessen an „The Middle" Staffel 8: die Übersicht nennt nur <c>en</c> (24 Folgen) und <c>fr</c>
+    /// (23) — Deutsch kommt nicht vor. Der Lauf fragte trotzdem 44-mal die deutsche Staffel-ZIP.
+    /// </para>
+    /// <para>
+    /// Eine leere Menge heißt „die Seite war nicht lesbar" und sperrt NICHTS: dann entscheidet wie
+    /// bisher der Griff selbst.
+    /// </para>
+    /// </summary>
+    /// <param name="showId">The site's show id.</param>
+    /// <param name="season">The season number.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Site language codes named by the season overview, empty when unreadable.</returns>
+    public async Task<IReadOnlySet<string>> SeasonLanguagesAsync(
+        int showId, int season, CancellationToken cancellationToken = default)
+    {
+        if (showId <= 0 || season <= 0)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        lock (_seasonLanguages)
+        {
+            if (_seasonLanguages.TryGetValue((showId, season), out var gemerkt))
+            {
+                return gemerkt;
+            }
+        }
+
+        string html;
+        lock (_seasonHtml)
+        {
+            _seasonHtml.TryGetValue((showId, season), out html!);
+        }
+
+        if (string.IsNullOrEmpty(html))
+        {
+            var url = string.Format(
+                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
+            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+            lock (_seasonHtml)
+            {
+                if (_seasonHtml.Count >= MemoLimit)
+                {
+                    _seasonHtml.Clear();
+                }
+
+                _seasonHtml[(showId, season)] = html;
+            }
+        }
+
+        var sprachen = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(html))
+        {
+            foreach (Match m in LanguageLink.Matches(html))
+            {
+                sprachen.Add(m.Groups[1].Value.ToLowerInvariant());
+            }
+        }
+
+        lock (_seasonLanguages)
+        {
+            if (_seasonLanguages.Count >= MemoLimit)
+            {
+                _seasonLanguages.Clear();
+            }
+
+            _seasonLanguages[(showId, season)] = sprachen;
+        }
+
+        return sprachen;
+    }
+
+    /// <summary>
+    /// F-M943: führt die Übersicht dieser Staffel die Sprache? Ist sie nicht lesbar, lautet die
+    /// Antwort „ja" — dann entscheidet der Griff selbst, nie die Lücke einer Seite.
+    /// </summary>
+    /// <param name="showId">The site's show id.</param>
+    /// <param name="season">The season number.</param>
+    /// <param name="language">Site language code, already lower-cased.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>True when the language appears, or when the overview could not be read.</returns>
+    public async Task<bool> SeasonCarriesLanguageAsync(
+        int showId, int season, string language, CancellationToken cancellationToken = default)
+    {
+        var sprachen = await SeasonLanguagesAsync(showId, season, cancellationToken).ConfigureAwait(false);
+        if (sprachen.Count == 0)
+        {
+            return true;
+        }
+
+        string gesucht = (language ?? string.Empty).Trim().ToLowerInvariant();
+        bool da = sprachen.Contains(gesucht);
+        if (!da)
+        {
+            // Der Grund fuer die Zeile des Laufs — gesetzt an EINER Stelle, damit Staffel-ZIP und
+            // Folgenseite denselben Satz tragen (F-M943).
+            LastSeasonPackError = "die Uebersicht dieser Staffel fuehrt kein " + gesucht + " (F-M943)";
+        }
+
+        return da;
+    }
+
+    /// <summary>
+    /// F-M942: gilt fuer diesen Gegenstand noch der Vermerk „keine ZIP fuer diese Sprache"? Gefragt
+    /// werden beide Ablagen — der Merker des Laufs zuerst (kein Plattenzugriff), dann die Platte.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    /// <param name="bis">Bis wann der Vermerk gilt.</param>
+    /// <returns>True when the attempt is still known to be pointless.</returns>
+    private bool SeasonMissGilt(string? schluessel, out DateTime bis)
+    {
+        bis = default;
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return false;
+        }
+
+        if (_seasonMiss.TryGetValue(schluessel, out DateTime lauf) && lauf > DateTime.UtcNow)
+        {
+            bis = lauf;
+            return true;
+        }
+
+        if (_archives is not null
+            && _archives.TryGetSeasonMiss(schluessel, out DateTime platte)
+            && platte > DateTime.UtcNow)
+        {
+            bis = platte;
+            // Der Plattenvermerk wandert in den Merker des Laufs: die naechste Folge derselben Staffel
+            // soll nicht wieder die Platte lesen.
+            _seasonMiss[schluessel] = platte;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// F-M942: merkt einen Fehlschlag. Die Frist ist <see cref="SeasonMissTtl"/> — der Takt des
+    /// Eintrags minus drei Stunden, den der Ablauf setzt. Ist sie null (Manual/Never: es gibt keinen
+    /// Takt), gilt der Vermerk nur fuer diesen Lauf.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    private void MerkeSeasonMiss(string? schluessel)
+    {
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return;
+        }
+
+        DateTime bis = SeasonMissTtl > TimeSpan.Zero
+            ? DateTime.UtcNow + SeasonMissTtl
+            : DateTime.MaxValue;
+        _seasonMiss[schluessel] = bis;
+
+        if (SeasonMissTtl > TimeSpan.Zero)
+        {
+            _archives?.RememberSeasonMiss(schluessel, bis);
+        }
+    }
+
+    /// <summary>
+    /// F-M942: nimmt den Vermerk weg, sobald doch eine ZIP vorliegt.
+    /// </summary>
+    /// <param name="schluessel">Archivschluessel der Staffel-ZIP.</param>
+    private void VergissSeasonMiss(string? schluessel)
+    {
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            return;
+        }
+
+        _seasonMiss.Remove(schluessel);
+        _archives?.ForgetSeasonMiss(schluessel);
     }
 
     /// <summary>
@@ -2141,6 +2479,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
+        LogSeite(ziel);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
@@ -2174,6 +2513,7 @@ public sealed class TvSubtitlesClient
         }
 
         DebugTrace?.Invoke(SiteTrace.Call("GET", ziel));
+        LogSeite(ziel);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));

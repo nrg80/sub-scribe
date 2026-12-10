@@ -91,6 +91,13 @@ def run_suite(repo, name, spec):
 def main():
     argv = [a for a in sys.argv[1:] if not a.startswith("--")]
     no_run = "--no-run" in sys.argv
+    # F-M957: nur die Suiten fahren, die der Diff seit dem letzten Release beruehrt. Die Bindung
+    # (Dokument <-> counts.json) wird immer ganz geprueft, gefahren wird die Teilmenge — und das steht
+    # auch so in der Ausgabe, damit ein Teil-Lauf nie als volle Runde durchgeht.
+    nur = set()
+    for a in sys.argv[1:]:
+        if a.startswith("--suites="):
+            nur = {s for s in a.split("=", 1)[1].split(",") if s}
     repo = argv[0] if argv else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
     doc = os.path.join(repo, DOC)
@@ -135,8 +142,13 @@ def main():
     if no_run:
         print("   (Suiten nicht ausgeführt: --no-run)")
     else:
+        ausgelassen = []
         for name in sorted(per_suite):
             if name not in suites:
+                continue
+            if nur and name not in nur:
+                ausgelassen.append(name)
+                print("   %-14s nicht betroffen — nicht gefahren" % name)
                 continue
             if suites[name].get("skip_run"):
                 # Bound, but this host cannot run it (see the reason in counts.json). The binding is
@@ -154,6 +166,11 @@ def main():
             print("   %-14s Suite %4s  Summe der Tests %3d  %s"
                   % (name, total if total is not None else "?", want,
                      "exakt" if total == want else "Teilmenge"))
+
+    if nur:
+        print("   Runde: %d von %d Suiten gefahren (F-M957)%s"
+              % (len([n for n in per_suite if n in nur or n not in suites]), len(per_suite),
+                 "" if not ausgelassen else " — nicht betroffen: " + ", ".join(ausgelassen)))
 
     failed = [r for r in results if not r[1]]
     for name, ok, detail in results:

@@ -184,6 +184,7 @@ public sealed class ScribeDbContext : IDisposable
         + "LastSearchEmptyUtc TEXT NULL, "
         // F-M829: die Quellenlage, mit der der Suchstempel geschrieben wurde.
         + "LastSearchSources TEXT NULL, "
+        + "LastSearchPerSource TEXT NULL, "
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
@@ -1464,6 +1465,18 @@ public sealed class ScribeDbContext : IDisposable
 
             // F-M759: the two season-pack counters reach an existing data file the same way — additively,
             // one PRAGMA per start, no schema bump. A fresh file has them from the model.
+            // F-M939: die Aufschlüsselung der verworfenen Kandidaten erreicht eine bestehende Datei
+            // genauso — additiv, ein PRAGMA je Start, kein Marker-Sprung.
+            if (!existing.Contains("RejectedReasons"))
+            {
+                // Kein Paar geschweifter Klammern im SQL: ExecuteSqlRaw liest seinen Text als
+                // Formatzeichenkette, und ein `{}` darin endet als "Input string was not in a correct
+                // format" — gemessen am 09.12.2026, die Spalte fehlte und /Stats antwortete 500.
+                // Leer heißt „keine Aufschlüsselung"; die Leser behandeln das wie ein leeres Objekt.
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN RejectedReasons TEXT NOT NULL DEFAULT '';");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column RejectedReasons added to status_stats.");
+            }
+
             if (!existing.Contains("SeasonPacksUploaded"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPacksUploaded INTEGER NOT NULL DEFAULT 0;");
@@ -1523,6 +1536,13 @@ public sealed class ScribeDbContext : IDisposable
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchSources TEXT NULL;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchSources added to file.");
+            }
+
+            // F-M949: derselbe Nachzug fuer den Quellen-Merker — die Spalte ist spaeter dazugekommen.
+            if (existing.Count > 0 && !existing.Contains("LastSearchPerSource"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchPerSource added to file.");
             }
         }
         catch (Exception ex)
@@ -2149,10 +2169,17 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void RequestSave()
     {
-        _pendingWrites++;
-        if (_batchDepth == 0 || _pendingWrites >= BatchFloor)
+        // F-M952 (Messung 09.12.2026, 23:00:46): das Sammelschreiben lief am gemeinsamen Schloss vorbei.
+        // Ein Lauf starb mit „A second operation was started on this context instance", während die
+        // Statusseite die Datenbank las — derselbe Kontext, zwei Threads. Jetzt zählt und schreibt es
+        // unter demselben Schloss wie jeder andere Zugriff.
+        lock (Gate)
         {
-            FlushPending();
+            _pendingWrites++;
+            if (_batchDepth == 0 || _pendingWrites >= BatchFloor)
+            {
+                FlushPending();
+            }
         }
     }
 
@@ -2163,13 +2190,20 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void FlushPending()
     {
-        if (_pendingWrites == 0)
+        // F-M952: SaveChanges gehört unter dasselbe Schloss wie Lesen und Schreiben. Ohne das konnte
+        // eine gleichzeitige Anfrage (Statusseite, Diagnose) den Kontext mitten im Sammelschreiben
+        // benutzen — der Lauf brach dann mit einer InvalidOperationException ab. Das Schloss ist
+        // wiedereintrittsfähig, verschachtelte Aufrufe aus gesperrten Blöcken bleiben also erlaubt.
+        lock (Gate)
         {
-            return;
-        }
+            if (_pendingWrites == 0)
+            {
+                return;
+            }
 
-        _pendingWrites = 0;
-        SaveChanges();
+            _pendingWrites = 0;
+            SaveChanges();
+        }
     }
 
     /// <summary>Area 0: the single compatibility row.</summary>

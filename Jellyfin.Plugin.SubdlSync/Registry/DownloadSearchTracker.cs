@@ -44,20 +44,25 @@ public sealed class DownloadSearchTracker
     /// <param name="db">Database context.</param>
     /// <param name="logger">Optional logger.</param>
     /// <summary>
-    /// F-M661: factor by which an EMPTY answer stretches the refetch gap. A title no source carries
-    /// is not asked again every day — that spent ~2.000 SubDL searches per run on 1.160 targets, of
-    /// which 1.128 came back empty. Any search that returns something clears the mark and the
-    /// normal interval applies again. Capped so a title never sleeps longer than a month.
+    /// F-M942 (Bediener-Anweisung 09.12.2026: „Der empty gap muesste dann doch auch angepasst werden bzw
+    /// die Funktionen zusammen gefuehrt werden"): EINE Antwort auf „wann wird dieser Eintrag wieder
+    /// gefragt?" — der Takt, der fuer ihn gerade gilt.
+    /// <para>
+    /// Vorher stand die Frage an zwei Stellen: hier als Zeile in <see cref="IsDue"/> und, fuer den neuen
+    /// Staffel-Merker, gar nicht. Bei Weekly schlief ein Eintrag mit leerer Suche 30 Tage, waehrend der
+    /// Merker nach 6 Tagen 21 h abgelaufen waere — er haette fuer genau diese Eintraege nichts getan.
+    /// </para>
     /// </summary>
-    public const int EmptySearchFactor = 7;
-
-    /// <summary>The stretch of time an empty answer buys. Zero gap stays zero (never held back).</summary>
+    /// <summary>
+    /// F-M959 (Betreiber-Klarstellung 10.12.2026: „Wir haben gar keinen lang stempel mehr"): es gibt
+    /// EINEN Takt, und eine leere Antwort verlaengert ihn nicht mehr. Den Takt je Eintrag entscheiden
+    /// seit F-M950 die Quellen-Zettel: was eine Quelle gesehen hat, wartet auf ihr Fenster, was keine
+    /// gesehen hat, ist faellig. Der Lang-Stempel aus F-M661 haette diesen Zetteln die Entscheidung
+    /// aus der Hand genommen — er schlaeft fuer den ganzen Eintrag, nicht je Quelle.
+    /// </summary>
     /// <param name="gap">Configured refetch gap.</param>
-    /// <returns>The gap to use while the last answer was empty.</returns>
-    public static TimeSpan EmptyGap(TimeSpan gap)
-        => gap <= TimeSpan.Zero
-            ? TimeSpan.Zero
-            : TimeSpan.FromDays(Math.Min(30d, gap.TotalDays * EmptySearchFactor));
+    /// <returns>The stretch until the item is asked again.</returns>
+    public static TimeSpan NextAskGap(TimeSpan gap) => gap;
 
     public DownloadSearchTracker(ScribeDbContext db, ILogger? logger = null)
     {
@@ -66,7 +71,7 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>Number of files that carry a search timestamp.</summary>
-    public int Count => _db.Files.Count(x => x.LastSearchUtc != null);
+    public int Count => _db.Files.Count(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty);   // F-M951: die Quellen-Zettel zählen
 
     /// <summary>
     /// True when this Jellyfin item is due for a (re-)search: never searched, searched under a
@@ -96,36 +101,189 @@ public sealed class DownloadSearchTracker
         TimeSpan gap,
         IReadOnlyList<string> currentLanguages,
         IReadOnlyList<string>? currentSources)
+        => IsDue(itemId, gap, currentLanguages, currentSources, null);
+
+    /// <summary>
+    /// F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann
+    /// eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch
+    /// nicht due"): das Urteil kommt aus den QUELLEN-Stempeln. Hat jede eingeschaltete Quelle ihren
+    /// eigenen Zeitpunkt innerhalb des Fensters, ist der Eintrag nicht fällig — der Gesamtstempel
+    /// entscheidet nicht mehr. Fehlt für eine Quelle der Zeitpunkt, ist der Eintrag fällig, und der
+    /// Lauf fragt nur diese Quelle.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Refetch gap.</param>
+    /// <param name="currentLanguages">Languages currently configured.</param>
+    /// <param name="currentSources">Die Quellenlage von jetzt, oder null.</param>
+    /// <param name="sourceKeys">Die eingeschalteten Quellen, oder null.</param>
+    /// <returns>True when a search should run.</returns>
+    public bool IsDue(
+        string itemId,
+        TimeSpan gap,
+        IReadOnlyList<string> currentLanguages,
+        IReadOnlyList<string>? currentSources,
+        IReadOnlyList<string>? sourceKeys)
+        => AnySourceDue(itemId, gap, currentLanguages, sourceKeys);
+
+    /// <summary>
+    /// F-M951 (Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er soll
+    /// weg): das Urteil kommt allein aus den QUELLEN-Zetteln. Fällig ist ein Eintrag, sobald EINE
+    /// eingeschaltete Quelle keinen eigenen Zettel hat, auf eine andere Sprachliste lautet oder älter
+    /// ist als das Fenster (Takt minus Toleranz). Der Sammelzettel entscheidet nichts und wird nicht
+    /// mehr geschrieben; ein Sprachwechsel macht den Eintrag von selbst fällig, weil der Zettel die
+    /// Sprache mitführt — niemand muss etwas löschen.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Refetch gap.</param>
+    /// <param name="currentLanguages">Languages currently configured.</param>
+    /// <param name="sourceKeys">Die eingeschalteten Quellen, oder null.</param>
+    /// <returns>True when a search should run.</returns>
+    public bool AnySourceDue(
+        string itemId,
+        TimeSpan gap,
+        IReadOnlyList<string> currentLanguages,
+        IReadOnlyList<string>? sourceKeys)
     {
         var media = FindByItemId(itemId);
-        if (media?.LastSearchUtc == null)
+        if (media == null)
         {
             return true;
         }
 
-        var current = Normalize(currentLanguages);
-        if (!string.Equals(media.LastSearchLanguages ?? string.Empty, current, StringComparison.OrdinalIgnoreCase))
+        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
+        string sprachen = Normalize(currentLanguages);
+
+        if (stand.Count == 0)
         {
-            // Searched under a different language list — that verdict does not cover what we want now.
-            return true;
+            return true;    // niemand hat den Eintrag je gesehen
         }
 
-        // F-M829: die Quellenlage hat sich geändert — der Stempel wurde mit anderen Quellen
-        // geschrieben, als heute fragen würden. Ein Urteil über drei Quellen beantwortet keine
-        // Frage an vier.
-        if (currentSources is not null
-            && media.LastSearchSources is { Length: > 0 } gespeichert
-            && !string.Equals(gespeichert, NormalizeSources(currentSources), StringComparison.Ordinal))
+        if (sourceKeys is not { Count: > 0 })
         {
-            return true;
+            // Ohne Quellenverzeichnis zählt, ob überhaupt noch ein Zettel im Fenster liegt.
+            return stand.Values.All(z => Faellig(z, frist, sprachen));
         }
 
-        // F-M661: a search that came back empty does not buy the configured gap but the longer one
-        // — the language list has already been checked above, so the mark belongs to what is asked
-        // now. A search that found something clears the mark in MarkSearched.
-        TimeSpan effective = media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap;
-        return DateTime.UtcNow - media.LastSearchUtc.Value >= effective;
+        foreach (string key in sourceKeys)
+        {
+            if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, sprachen))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
+
+    /// <summary>F-M951: ist ein einzelner Quellen-Zettel fällig?</summary>
+    /// <param name="zettel">Zeitpunkt und Sprachliste des Zettels.</param>
+    /// <param name="frist">Das Fenster (Takt minus Toleranz).</param>
+    /// <param name="sprachen">Die heute eingestellte Sprachliste.</param>
+    /// <returns>True when this source is due again.</returns>
+    private static bool Faellig((DateTime Wann, string Sprachen) zettel, TimeSpan frist, string sprachen)
+        => !string.Equals(zettel.Sprachen, sprachen, StringComparison.OrdinalIgnoreCase)
+            || DateTime.UtcNow - zettel.Wann >= frist;
+
+    /// <summary>
+    /// F-M949: die Toleranz vor Ablauf der Frist — drei Stunden (Betreiber-Anweisung 09.12.2026: „3
+    /// stunden vor ablauf darf wieder gesucht werden"). Bei einer Frist von drei Stunden oder weniger
+    /// bleibt sie null; eine Toleranz darf eine kurze Frist nicht aufheben.
+    /// </summary>
+    /// <param name="gap">Der Takt des Eintrags.</param>
+    /// <returns>Die Zugabe, nie größer als der Takt selbst.</returns>
+    public static TimeSpan Tolerance(TimeSpan gap)
+        => gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;
+
+    /// <summary>
+    /// F-M949 (Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
+    /// refetch frist erfolgreich waren ja überspringen"): merkt sich, dass EINE Quelle diesen Eintrag
+    /// gefragt hat — auch dann, wenn der Gesamtstempel scheitert, weil eine andere Quelle fehlte.
+    /// Ohne diesen Merker weiß niemand, wer den Eintrag schon gesehen hat, und die nächste Runde
+    /// fragt alle erneut.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="sourceKey">Der Quellenschlüssel, z. B. <c>tvst</c>.</param>
+    /// <param name="languages">Die Sprachliste, für die gefragt wurde (F-M951: sie hängt am Zettel).</param>
+    public void MarkSourceAsked(string itemId, string sourceKey, IReadOnlyList<string>? languages = null)
+    {
+        var media = FindByItemId(itemId);
+        if (media == null || string.IsNullOrWhiteSpace(sourceKey))
+        {
+            return;
+        }
+
+        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        stand[sourceKey] = (DateTime.UtcNow, Normalize(languages ?? new List<string>()));
+        media.LastSearchPerSource = WritePerSource(stand);
+        _db.Files.Update(media);
+    }
+
+    /// <summary>
+    /// F-M950: ist DIESE Quelle für diesen Eintrag fällig? Kein eigener Zeitpunkt heißt ja; ein
+    /// Zeitpunkt innerhalb des Fensters (Takt minus Toleranz) heißt nein.
+    /// </summary>
+    /// <param name="itemId">Jellyfin item id.</param>
+    /// <param name="gap">Der Takt des Eintrags.</param>
+    /// <param name="sourceKey">Der Quellenschlüssel.</param>
+    /// <returns>True when the source should be asked.</returns>
+    /// <param name="languages">Die heute eingestellte Sprachliste, oder null.</param>
+    public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey, IReadOnlyList<string>? languages = null)
+    {
+        var media = FindByItemId(itemId);
+        if (media == null)
+        {
+            return true;
+        }
+
+        TimeSpan frist = NextAskGap(gap) - Tolerance(gap);
+        Dictionary<string, (DateTime Wann, string Sprachen)> stand = ParsePerSource(media.LastSearchPerSource);
+        return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, frist, Normalize(languages ?? new List<string>()));
+    }
+
+    /// <summary>Liest die Quellen-Zeitpunkte aus der gespeicherten Form.</summary>
+    /// <param name="gespeichert">Die gespeicherte Form, z. B. <c>tvst=638...;os=638...</c>.</param>
+    /// <returns>Je Quellenschlüssel der Zeitpunkt (UTC).</returns>
+    private static Dictionary<string, (DateTime Wann, string Sprachen)> ParsePerSource(string? gespeichert)
+    {
+        var stand = new Dictionary<string, (DateTime Wann, string Sprachen)>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(gespeichert))
+        {
+            return stand;
+        }
+
+        foreach (string teil in gespeichert.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int gleich = teil.IndexOf('=', StringComparison.Ordinal);
+            if (gleich <= 0)
+            {
+                continue;
+            }
+
+            // F-M951: der Zettel lautet „ticks|LANGS"; die alte Form ohne Sprachen wird weiter gelesen
+            // und gilt als „andere Sprachen" — solche Einträge werden einmal neu gefragt.
+            string wert = teil[(gleich + 1)..];
+            int trenner = wert.IndexOf('|', StringComparison.Ordinal);
+            string zahl = trenner < 0 ? wert : wert[..trenner];
+            string sprachen = trenner < 0 ? string.Empty : wert[(trenner + 1)..];
+            if (!long.TryParse(zahl, out long ticks))
+            {
+                continue;
+            }
+
+            stand[teil[..gleich]] = (new DateTime(ticks, DateTimeKind.Utc), sprachen);
+        }
+
+        return stand;
+    }
+
+    /// <summary>Schreibt die Quellen-Zeitpunkte in die gespeicherte Form.</summary>
+    /// <param name="stand">Je Quellenschlüssel der Zeitpunkt.</param>
+    /// <returns>Die Form für die Spalte.</returns>
+    /// <param name="stand">Je Quellenschlüssel Zeitpunkt und Sprachliste.</param>
+    /// <returns>Die Form für die Spalte.</returns>
+    private static string WritePerSource(Dictionary<string, (DateTime Wann, string Sprachen)> stand)
+        => string.Join(';', stand.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value.Wann.Ticks}|{x.Value.Sprachen}"));
 
     /// <summary>Is this item due, ignoring the language list.</summary>
     /// <param name="itemId">Jellyfin item id.</param>
@@ -151,10 +309,13 @@ public sealed class DownloadSearchTracker
             return false;
         }
 
+        // F-M951: der Sammelzettel ist abgeloest — fällig wird ein Eintrag, indem seine Quellen-Zettel
+        // verschwinden. Die alten Spalten werden nur noch geleert, damit keine Reste stehen bleiben.
+        media.LastSearchPerSource = null;
         media.LastSearchUtc = null;
         media.LastSearchLanguages = null;
-        media.LastSearchEmptyUtc = null; // F-M661: der Leer-Merker haengt am Such-Stempel
-        media.LastSearchSources = null;  // F-M829: die Quellenlage gehoert zum Stempel
+        media.LastSearchEmptyUtc = null;
+        media.LastSearchSources = null;
         _db.Files.Update(media);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] search stamp cleared for {Item} — rework due now", itemId);
         return true;
@@ -163,8 +324,8 @@ public sealed class DownloadSearchTracker
     /// <summary>Records that a search ran for this item and which languages it covered.</summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="currentLanguages">Languages searched for.</param>
-    public void MarkSearched(string itemId, IReadOnlyList<string> currentLanguages)
-        => MarkSearched(itemId, currentLanguages, null);
+    public void MarkFound(string itemId, IReadOnlyList<string> currentLanguages)
+        => MarkFound(itemId, currentLanguages, null);
 
     /// <summary>
     /// F-M829: derselbe Stempel, zusätzlich mit der Quellenlage, mit der er geschrieben wurde. Der
@@ -174,7 +335,7 @@ public sealed class DownloadSearchTracker
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="currentLanguages">Languages searched for.</param>
     /// <param name="sources">Die Quellenlage, oder null (nicht vergleichbar).</param>
-    public void MarkSearched(string itemId, IReadOnlyList<string> currentLanguages, IReadOnlyList<string>? sources)
+    public void MarkFound(string itemId, IReadOnlyList<string> currentLanguages, IReadOnlyList<string>? sources)
     {
         var media = FindByItemId(itemId);
         if (media == null)
@@ -183,40 +344,20 @@ public sealed class DownloadSearchTracker
             return;
         }
 
-        media.LastSearchUtc = DateTime.UtcNow;
-        media.LastSearchLanguages = Normalize(currentLanguages);
-        media.LastSearchSources = sources is null ? null : NormalizeSources(sources); // F-M829
-
-        // F-M661: dieser Stempel heisst "gefragt, und es kam etwas" — ein alter Leer-Merker faellt.
+        // F-M951 (Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er
+        // soll weg): hier wird KEIN Sammelzettel mehr geschrieben. Was gefragt wurde, steht in den
+        // Quellen-Zetteln (LastSearchPerSource); dieser Aufruf räumt nur noch den Leer-Merker weg —
+        // ein Treffer heißt, die nächste Frage braucht den langen Takt nicht mehr.
+        _ = currentLanguages;
+        _ = sources;
         media.LastSearchEmptyUtc = null;
         _db.Files.Update(media);
-        LogUtil.Debug(_logger, "[Sub Scribe-DB] search stamp {Item} langs={Langs}", itemId, media.LastSearchLanguages);
+        LogUtil.Debug(_logger, "[Sub Scribe-DB] found something for {Item} — the long clock is off (F-M651)", itemId);
     }
 
     /// <summary>Records a search with no language list.</summary>
     /// <param name="itemId">Jellyfin item id.</param>
-    public void MarkSearched(string itemId) => MarkSearched(itemId, new List<string>());
-
-    /// <summary>
-    /// F-M661: notes that the search for this item came back EMPTY — no candidate from any asked
-    /// source. The stamp only rides on a search that really ran (there must be a
-    /// <see cref="FileEntity.LastSearchUtc"/>), so an item that was never asked is not deferred.
-    /// </summary>
-    /// <param name="itemId">Jellyfin item id.</param>
-    /// <returns>True when the mark was stored.</returns>
-    public bool MarkSearchEmpty(string itemId)
-    {
-        var media = FindByItemId(itemId);
-        if (media?.LastSearchUtc == null)
-        {
-            return false;
-        }
-
-        media.LastSearchEmptyUtc = DateTime.UtcNow;
-        _db.Files.Update(media);
-        LogUtil.Debug(_logger, "[Sub Scribe-DB] empty search noted for {Item} — the next ask waits for the longer clock (F-M661)", itemId);
-        return true;
-    }
+    public void MarkFound(string itemId) => MarkFound(itemId, new List<string>());
 
     /// <summary>
     /// Clears every search stamp, forcing all files due at the next run.
@@ -228,7 +369,8 @@ public sealed class DownloadSearchTracker
     /// <returns>Number of stamps cleared.</returns>
     public int ResetAll()
     {
-        var stamped = _db.Files.Find(x => x.LastSearchUtc != null).ToList();
+        // F-M951: gestempelt heißt jetzt „mindestens eine Quelle hat einen Zettel".
+        var stamped = _db.Files.Find(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty).ToList();
         foreach (var media in stamped)
         {
             media.LastSearchUtc = null;

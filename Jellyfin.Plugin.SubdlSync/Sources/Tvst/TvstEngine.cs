@@ -115,6 +115,9 @@ public sealed class TvstEngine : ISourceEngine
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _client = client ?? new TvSubtitlesClient(context.Http, context.ArchiveCache);
+        // F-M944: eine Zeile je Anfrage dieser Quelle — ohne sie ist im Log nicht zu sehen, welche
+        // Seite geholt wurde und ob der Merker der Staffel gegriffen hat.
+        _client.Logger = context.Logger;
         _weg = new Api.Endpoints.TvSubtitlesDownloadEndpoint(_client);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
         // F-M719: der Schalter "Packs" gilt fuer beide Richtungen — steht er aus, wird auch beim
@@ -246,6 +249,10 @@ public sealed class TvstEngine : ISourceEngine
         // ist die der Anfrage, und innerhalb einer Sprache bleibt die Reihenfolge der Seite. Was der
         // Ablauf je Sprache bekommt, hängt an GENAU dieser Sprache: er fragt, er gruppiert, und keine
         // Sprache füllt die Liste einer anderen.
+        // F-M942: die Frist fuer den Staffel-Merker kommt vom Ablauf (Takt des Eintrags minus drei
+        // Stunden) — der Client fuehrt sie, weil er der Ort ist, an dem der Griff scheitert.
+        _client.SeasonMissTtl = request.SeasonMissTtl;
+
         var kandidaten = new List<SourceCandidate>();
         foreach (string sprache in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
         {

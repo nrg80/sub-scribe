@@ -8,6 +8,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Registry;
 using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
+using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 // T158 / F-M352 (operator order 19.10.2026): a worker that cannot start reads "off".
@@ -31,6 +32,14 @@ SourceSettingsFile.Save(schalterDir, OsEngine.SourceKey, OsEngine.Declared, new 
 // Dasselbe für die fünfte Quelle: auch sie führt ihre Richtungsschalter in ihrer eigenen Datei und
 // tritt mit Vorgabe AN an — ohne diesen Eintrag bliebe „alles aus" eine halbe Aussage.
 SourceSettingsFile.Save(schalterDir, SubsourceEngine.SourceKey, SubsourceEngine.Declared, new Dictionary<string, string>
+{
+    [SourceSwitches.DownloadField] = "false",
+    [SourceSwitches.UploadField] = "false",
+});
+
+// Und für die sechste Quelle: subf2m.co tritt wie die anderen mit Vorgabe AN an (Download an,
+// Packs an) — ohne eigenen Eintrag bliebe "alles aus" auch hier eine halbe Aussage.
+SourceSettingsFile.Save(schalterDir, Subf2mEngine.SourceKey, Subf2mEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",

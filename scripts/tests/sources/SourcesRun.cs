@@ -44,6 +44,7 @@ using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -186,11 +187,11 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        Check(mitTvst.Engines.Count == 5,
-            "F-M682 (c): die Registry gibt die fünf Engines als Liste heraus",
+        Check(mitTvst.Engines.Count == 6,
+            "F-M682 (c): die Registry gibt die sechs Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -413,13 +414,15 @@ internal static class Program
                 registry.Engine<MsubEngine>()!.Settings.Path,
                 registry.Engine<OsEngine>()!.Settings.Path,
                 registry.Engine<SubsourceEngine>()!.Settings.Path,
+                registry.Engine<Subf2mEngine>()!.Settings.Path,
             };
-            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 5
+            Check(dateien.Distinct(StringComparer.Ordinal).Count() == 6
                   && quellen.Select(k => string.Equals(dateien[Array.IndexOf(quellen, k)],
                       SourceSettingsFile.PathIn(tmp, k), StringComparison.Ordinal)).All(x => x)
                   && string.Equals(dateien[3], SourceSettingsFile.PathIn(tmp, OsEngine.SourceKey), StringComparison.Ordinal)
-                  && string.Equals(dateien[4], SourceSettingsFile.PathIn(tmp, SubsourceEngine.SourceKey), StringComparison.Ordinal),
-                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — fünf verschiedene Pfade, je <key>.json",
+                  && string.Equals(dateien[4], SourceSettingsFile.PathIn(tmp, SubsourceEngine.SourceKey), StringComparison.Ordinal)
+                  && string.Equals(dateien[5], SourceSettingsFile.PathIn(tmp, Subf2mEngine.SourceKey), StringComparison.Ordinal),
+                "F-M683 (B): jede Quelle liest ihre EIGENE Datei — sechs verschiedene Pfade, je <key>.json",
                 string.Join(", ", dateien.Select(d => Path.GetFileName(d!))));
 
             // Eine kopierte Datei gehört weiter der Quelle, die in ihr steht: sie gilt für die andere
@@ -433,7 +436,7 @@ internal static class Program
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            Check(sicht.Count == 5 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
+            Check(sicht.Count == 6 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
                 "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
@@ -492,6 +495,11 @@ internal static class Program
                 // F-M711: die drei frueheren "SubDL only"-Einstellungen sind jetzt Felder dieser Quelle.
                 "subdl uploadContinueAfterLimit = true", "subdl downloadContinueAfterLimit = true",
                 "subdl allowAiTranslatedSubs = false",
+                // F-M933: subf2m.co steht direkt ueber tvsubtitles.net. Kein Upload-Badge (kein Weg),
+                // kein Zugangsfeld: Download, Packs, die Vorliebe fuer das Staffelpack und der Filter
+                // auf die Bewertung good — dessen Vorgabe ist AUS (Ansage 09.12.2026).
+                "subf2m downloadEnabled = true", "subf2m packsEnabled = true",
+                "subf2m preferSeasonZip = true", "subf2m goodTagOnly = false",
                 "tvsubtitles uploadEnabled = false", "tvsubtitles downloadEnabled = true",
                 "tvsubtitles packsEnabled = true", "tvsubtitles reportEnabled = true",
                 "tvsubtitles preferSeasonZip = true",
@@ -536,18 +544,20 @@ internal static class Program
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
-            Check(reiheFilm.Count == 4
+            Check(reiheFilm.Count == 5
                   && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
+                  && reiheFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
                 string.Join(", ", reiheFilm));
-            Check(reiheSerie.Count == 4
+            Check(reiheSerie.Count == 5
                   && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
                   && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
+                  && reiheSerie[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
@@ -556,11 +566,12 @@ internal static class Program
                 SourceOrderList = "subdl",
             };
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            Check(restFilm.Count == 4
+            Check(restFilm.Count == 5
                   && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
+                  && restFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
                 string.Join(", ", restFilm));
 
@@ -942,8 +953,8 @@ internal static class Program
             // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
             // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
-            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "tvsubtitles", "moviesubtitles", "os" }),
-                "F-M836: die Standardreihenfolge ist subsource, subdl, tvst, mst, os — die fuenfte Quelle fuehrt (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
+                "F-M836/F-M933: die Standardreihenfolge ist subsource, subdl, subf2m, tvst, mst, os — subf2m.co steht direkt ueber tvsubtitles.net (Karten, Register und der Rueckfall der Abfrage lesen sie)",
                 "Reihe: " + string.Join(",", sitzReihe));
             // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
             // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
@@ -2010,8 +2021,14 @@ internal static class Program
             "F-M812: der Takt kommt aus MinCallPauseSec, 0 schaltet ihn ab");
 
         string pacing = File.ReadAllText(Path.Combine(plugin, "Api", "PacingHandler.cs"));
+        // F-M955 (Anweisung 10.12.2026): der Abstand wird VOR der Anfrage gewartet, gemessen ab dem
+        // Ende des letzten Aufrufs — die Marke faellt nach der Antwort, auch nach einer Absage.
         Check(pacing.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal),
             "F-M812: die Pause wird nach JEDER Antwort gezogen, auch nach einer Absage");
+        // F-M955 (Korrektur 10.12.2026: "api call difference dedicated to tmdb calls") — der Slot vor
+        // dem Aufruf gehoert der TMDb-Kette; eine Quellen-Kette fordert ihn nicht an.
+        Check(!pacing.Contains("tmdbSlot: true", StringComparison.Ordinal),
+            "F-M955: der Slot vor dem Aufruf ist der TMDb-Kette vorbehalten");
 
         // Die Trennung selbst: der Takt kennt weder Abruf noch Kontingent noch Abgabe.
         foreach (var verboten in new[] { "Quota", "Download", "Upload", "SourceQuotaState" })
@@ -2023,8 +2040,15 @@ internal static class Program
         // Das Kontingent haengt an Abruf und Abgabe, nicht am Takt.
         Check(laufDatei.Contains("WaitOutDailyLimitAsync", StringComparison.Ordinal),
             "F-M812: das Tageskontingent bremst den Abruf (WaitOutDailyLimitAsync), nicht die Anfrage");
-        Check(!laufDatei.Contains("ExternalApiPacer.", StringComparison.Ordinal),
-            "F-M812: der Lauf drosselt nicht selbst — der Takt sitzt in der Kette, nicht an den Aufrufstellen");
+        // F-M953 (Anweisung 10.12.2026) hat die eine Ausnahme geschaffen: der Lauf setzt die Pause
+        // fuer die Dauer der Engine-Schleife aus und bezahlt sie danach EINMAL fuer den Eintrag.
+        // Der Takt sitzt weiter in der Kette — der Lauf beruehrt ihn nur noch an dieser einen Stelle,
+        // und dort nur, um die Differenz zu warten. Jede andere Beruehrung bleibt verboten.
+        Check(laufDatei.Contains("ExternalApiPacer.", StringComparison.Ordinal)
+            && laufDatei.Contains("Api.ExternalApiPacer.SuspendForSweep()", StringComparison.Ordinal),
+            "F-M812: der Takt sitzt in der Kette — der Lauf setzt ihn nur fuer die Engine-Schleife aus (F-M953)");
+        Check(!laufDatei.Contains("ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal),
+            "F-M812: der Lauf zieht die Pause nicht selbst nach Aufrufen — das tut die Kette");
 
         // Die Quellen bekommen ihre Kette aus derselben Stelle, also mit Takt.
         string ablauf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
@@ -2750,12 +2774,12 @@ internal static class Program
         string gui883 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
         Check(config883.Contains("public string DownloadBannerPatterns { get; set; }", StringComparison.Ordinal)
               && config883.Contains("string.Join(\"\\n\", Qa.QaGates.DefaultBannerHosts)", StringComparison.Ordinal),
-            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die drei Gastgeber");
+            "F-M883: die Banner-Muster sind eine Einstellung, Vorgabe sind die vier Gastgeber");
         Check(gui883.Contains("id=\"DownloadBannerPatterns\"", StringComparison.Ordinal)
               && gui883.Contains("config.DownloadBannerPatterns", StringComparison.Ordinal)
               && Jellyfin.Plugin.SubScribe.Qa.QaGates.DefaultBannerHosts.SequenceEqual(
-                  new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com" }),
-            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die drei Gastgeber");
+                  new[] { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" }),
+            "F-M883: das Feld steht in der GUI (Expert → Download) und die Vorgabe nennt die vier Gastgeber");
 
         // F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
         // tvst bannern entfernen"): gemessen 02.12.2026 an 31 Dateien von opensubtitles.com — genau
@@ -2772,6 +2796,27 @@ internal static class Program
               && !ohneAddic7ed.Contains("addic7ed.com", StringComparison.Ordinal)
               && ohneAddic7ed.Contains("We bury what we find", StringComparison.Ordinal),
             "F-M882: auch die Gutschriftzeile von addic7ed.com faellt weg, der Dialog bleibt");
+
+        // F-M934 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): am Korpus von
+        // subf2m.co gemessen — 4 von 329 Dateien trugen `<font color=#ff0000>[ wWw.F2M.Top ]</font>`.
+        // Die Zeile steht VOLLSTAENDIG in Markup: die Bereinigung nimmt das `[…]` mit weg, danach bleibt
+        // Leerraum. Ein Muster, das nur am bereinigten Text greift, waere ein toter Eintrag — die Probe
+        // unten ist deshalb die echte Zeile, nicht ihr Gastgebername allein.
+        const string F2MZeile = "<font color=#ff0000>[ wWw.F2M.Top ]</font></font></b>";
+        string srtMitF2m = string.Join("\n", new[]
+        {
+            "1", "00:00:04,100 --> 00:00:06,200", "We bury what we find", "",
+            "2", "00:21:30,000 --> 00:21:32,000", F2MZeile, "",
+        });
+        var (ohneF2m, entfernt934) = Jellyfin.Plugin.SubScribe.Qa.QaGates.StripBanners(srtMitF2m);
+        Check(Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue(F2MZeile)
+              && entfernt934 == 1
+              && !ohneF2m.Contains("F2M.Top", StringComparison.OrdinalIgnoreCase)
+              && ohneF2m.Contains("We bury what we find", StringComparison.Ordinal),
+            "F-M934: die f2m.top-Bannerzeile faellt weg, der Dialog bleibt",
+            "entfernt=" + entfernt934);
+        Check(!Jellyfin.Plugin.SubScribe.Qa.QaGates.IsBannerCue("We bury what we find"),
+            "F-M934: eine Dialogzeile ist kein Banner");
 
         // F-M884 (Betreiberanweisung 02.12.2026: „ich will das das plugin resourceneffizent
         // arbeitet. ohne GB an RAM"): ein Lauf nennt seine Kosten selbst — Allokation, lebender
@@ -3038,14 +3083,14 @@ internal static class Program
         // ENGINE, nicht am Namen: wer sucht, sagt auch, was er gehoert hat.
         var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
-                or "MsubEngine.cs" or "OsEngine.cs")
+                or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs")
             .ToList();
-        Check(engineMitSuche.Count == 5, "F-M866: alle fuenf Engines gefunden (" + engineMitSuche.Count + ")");
+        Check(engineMitSuche.Count == 6, "F-M866: alle sechs Engines gefunden (" + engineMitSuche.Count + ")");
         var ohneAuskunft = new List<string>();
         foreach (var engineTyp in new[]
                  {
                      typeof(SubsourceEngine), typeof(SubdlEngine), typeof(TvstEngine),
-                     typeof(MsubEngine), typeof(OsEngine),
+                     typeof(MsubEngine), typeof(OsEngine), typeof(Subf2mEngine),
                  })
         {
             // Nachgesehen am TYP, nicht im Text: die Selbstauskunft ist ein geschachtelter Typ, der die
@@ -4824,8 +4869,8 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subsource", "tvsubtitles" }),
-            "F-M730 (2): alle fünf Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource)",
+        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles" }),
+            "F-M730 (2): alle sechs Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource, subf2m)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -5219,13 +5264,16 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm[^2] == SubtitleProvider.Subsource
-              && reiheSerie[^2] == SubtitleProvider.Subsource
+        Check(reiheFilm[^3] == SubtitleProvider.Subsource
+              && reiheSerie[^3] == SubtitleProvider.Subsource
               && reiheKurz.Contains(SubtitleProvider.Subsource)
+              && reiheFilm[^2] == SubtitleProvider.Subf2m
+              && reiheSerie[^2] == SubtitleProvider.Subf2m
+              && reiheKurz[^2] == SubtitleProvider.Subf2m
               && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheFilm.Count == 4 && reiheSerie.Count == 4 && reiheKurz.Count == 4,
+              && reiheFilm.Count == 5 && reiheSerie.Count == 5 && reiheKurz.Count == 5,
             "F-M833: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor opensubtitles, und ohne die Reihenfolge der genannten zu verschieben",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));

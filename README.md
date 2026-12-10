@@ -1,10 +1,11 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with five subtitle sites —
+Sub Scribe keeps your Jellyfin library subtitled. It works with six subtitle sites —
 [SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
 [moviesubtitles.org](https://www.moviesubtitles.org),
-[opensubtitles.com](https://www.opensubtitles.com) and
-[subsource.net](https://subsource.net). It **downloads** the subtitles that are missing for
+[opensubtitles.com](https://www.opensubtitles.com),
+[subsource.net](https://subsource.net) and
+[subf2m.co](https://subf2m.co). It **downloads** the subtitles that are missing for
 the languages and libraries you pick, **synchronizes them against the file's own embedded subtitle**, and **uploads** the
 subtitle tracks that already sit inside your own media files. The audio track is read only when a file carries no subtitle of its own. Every source has a download switch of its own and,
 where the site accepts an upload, an upload switch; you decide in which order the sources are asked.
@@ -19,21 +20,21 @@ The page has five tabs, and the three run buttons stand below the tab strip, abo
 one: the setup (libraries, target languages, TMDb key), the endpoints with the order in which the
 sources are asked, one card per source, the refetch interval and the media-file switch.
 
-![Essential settings](docs/images/config-essential.png?v=12.4.2.35)
+![Essential settings](docs/images/config-essential.png?v=12.4.2.50)
 
 **Status** is read-only: quota bars per source, the connection lights, the library directories, the
 last run of every worker and the statistics.
 
-![Status](docs/images/config-status.png?v=12.4.2.35)
+![Status](docs/images/config-status.png?v=12.4.2.50)
 
 The **download** tab says what gets fetched, when a run happens, and which quality gates a subtitle has
 to pass before it is saved.
 
-![Download settings](docs/images/config-download.png?v=12.4.2.35)
+![Download settings](docs/images/config-download.png?v=12.4.2.50)
 
 The **upload** tab has the same shape, with its own gates. It is off by default.
 
-![Upload settings](docs/images/config-upload.png?v=12.4.2.35)
+![Upload settings](docs/images/config-upload.png?v=12.4.2.50)
 
 ## Requirements
 
@@ -44,8 +45,9 @@ The **upload** tab has the same shape, with its own gates. It is off by default.
   (`Free API key after registration at subsource.net.`) for downloads from that source, and an
   [opensubtitles.com](https://www.opensubtitles.com) consumer key
   (`Key from your opensubtitles.com account page.`) with an optional account login — without the
-  login that source fetches five subtitles a day instead of twenty. A source without its credentials
-  is skipped and the remaining sources keep running.
+  login that source fetches five subtitles a day instead of twenty. [subf2m.co](https://subf2m.co)
+  needs no credential at all. A source without its credentials is skipped and the remaining sources
+  keep running.
 
 ## Installation
 
@@ -100,7 +102,8 @@ Save.
 ## Upload (off by default)
 
 The upload side sends the subtitle tracks that are embedded in your media files. You turn it on in the source's own card under
-**Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net, which has no upload route.
+**Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net and
+subf2m.co, which have no upload route.
 Every source whose upload switch is on is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
 consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
 default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
@@ -144,9 +147,11 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The five sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+- The six sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
   [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
-  [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md)
+  [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md),
+  [docs/SUBF2M.md](docs/SUBF2M.md). How a new source is wired stands as a checklist in
+  [the specification, §21](docs/SPECIFICATION.md#21-adding-another-source-checklist-and-pitfalls)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)
 - How a single download runs: [docs/SINGLE-DOWNLOAD.md](docs/SINGLE-DOWNLOAD.md)

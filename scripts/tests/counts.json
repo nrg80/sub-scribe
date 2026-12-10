@@ -89,6 +89,9 @@
         "<root>"
       ]
     },
+    "subf2m": {
+      "args": []
+    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
     },
@@ -110,6 +113,11 @@
       ]
     },
     "tvsubtitles": {
+      "args": [
+        "<root>"
+      ]
+    },
+    "formats": {
       "args": [
         "<root>"
       ]
@@ -1654,7 +1662,7 @@
     },
     "T514": {
       "suite": "sources",
-      "checks": 11,
+      "checks": 13,
       "requirement": "F-M877",
       "title": "Werbezeilen der Sammelseiten sind kein Dialog und brechen die Zeitfolge nicht."
     },
@@ -1946,7 +1954,7 @@
     },
     "T562": {
       "suite": "fit",
-      "checks": 8,
+      "checks": 11,
       "requirement": "F-M931",
       "title": "Altkodierungen werden gelesen, nicht zu Ersatzzeichen."
     },
@@ -1955,6 +1963,120 @@
       "checks": 6,
       "requirement": "F-M932",
       "title": "Die Großbuchstaben-Regel gilt nur in Dateien mit Kleinbuchstaben."
+    },
+    "T564": {
+      "suite": "subf2m",
+      "checks": 47,
+      "requirement": "F-M933",
+      "title": "Der Leser von subf2m.co trägt die Seite so, wie sie gemessen ist."
+    },
+    "T565": {
+      "suite": "formats",
+      "checks": 17,
+      "requirement": "F-M935",
+      "title": "Ein fremder Behälter wird zu SRT, bevor ein Gate ihn sieht."
+    },
+    "T566": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M939",
+      "title": "Die Statistik nennt die Gruende der verworfenen Kandidaten; eine Quelle schreibt in den einen Kanal."
+    },
+    "T567": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M941",
+      "title": "Vor dem Stricheverteilen wird das Kontingent der stummen Quelle gelesen."
+    },
+    "T568": {
+      "suite": "tvsubtitles",
+      "checks": 6,
+      "requirement": "F-M942",
+      "title": "Ein Staffel-Fehlschlag, der die Auskunft der Seite ist, wird gemerkt — im Lauf und, mit Frist, auch für den nächsten"
+    },
+    "T569": {
+      "suite": "tvsubtitles",
+      "checks": 5,
+      "requirement": "F-M943",
+      "title": "Die Übersicht einer Staffel sagt, welche Sprachen sie führt — fehlt die gewünschte, bleibt der Einzelweg ungefragt"
+    },
+    "T570": {
+      "suite": "tvsubtitles",
+      "checks": 1,
+      "requirement": "F-M942",
+      "title": "Der Vermerk einer Staffel trägt eine Frist und steht auf der Platte — die zweite Folge fragt nicht"
+    },
+    "T571": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M945",
+      "title": "Der Lauf endet erst, wenn keine Quelle mehr lebt — „bereit\" fragt nach dem, was die Quelle braucht"
+    },
+    "T572": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M946",
+      "title": "Der Lauf endet erst bei 6 von 6 — abgeschaltete Quellen zählen als raus"
+    },
+    "T573": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M947",
+      "title": "Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus"
+    },
+    "T574": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M951",
+      "title": "Der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln"
+    },
+    "T576": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M952",
+      "title": "Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss"
+    },
+    "T575": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M949",
+      "title": "Toleranz und Quellen-Merker: die Frist gilt drei Stunden frueher, jede Quelle fuehrt ihren eigenen Zeitpunkt"
+    },
+    "T577": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M953",
+      "title": "Das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf"
+    },
+    "T578": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M954",
+      "title": "Der Transferslot wartet den Rest mit der eingestellten Rate"
+    },
+    "T579": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M955",
+      "title": "Der API-Abstand wird vor dem Aufruf gehalten"
+    },
+    "T580": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M956",
+      "title": "Ohne echten Aufruf keine Pause"
+    },
+    "T581": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M958",
+      "title": "Download heisst Abruf"
+    },
+    "T582": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M959",
+      "title": "Es gibt keinen Lang-Stempel: der Takt ist der Takt, auch nach einer leeren Antwort"
     }
   }
 }

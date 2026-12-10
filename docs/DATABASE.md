@@ -52,10 +52,17 @@ create.
 - `pack` has 16 columns: `PackId`, `SeasonKey`, `Source`, title identifiers, `Season`, `Language`,
   `HearingImpaired`, `ReleaseName`, `Signature`, `MtimeUnix`, `EpisodeCount`, `Episodes`,
   `AbsorbedIds`, `Created`, `Updated`.
-- `file` has 22 columns: `FileId`, `OsHash`, `FileName`, `Size`, `MtimeUnix`, `Path`, `JellyfinItemId`,
-  the per-source title identifiers, `IsSeries`, `Season`, `Episode`, the search bookkeeping
-  (`LastSearchUtc`, `LastSearchLanguages`, `LastSearchEmptyUtc`), `Created`, `LastSeen`. **No language,
-  no hearing-impaired, no pack identifier**, because a file has no subtitle property.
+- `file` has 24 columns: `FileId`, `OsHash`, `FileName`, `Size`, `MtimeUnix`, `Path`, `JellyfinItemId`,
+  the per-source title identifiers, `IsSeries`, `Season`, `Episode`, the search bookkeeping, `Created`,
+  `LastSeen`. **No language, no hearing-impaired, no pack identifier**, because a file has no subtitle
+  property.
+- The search bookkeeping is **one note per source** (`LastSearchPerSource`): which source asked this
+  entry, when, and for which language list. It decides what is due — an entry is due as soon as one
+  switched-on source has no note, a note for another language list, or one older than the window
+  (F-M951). `LastSearchEmptyUtc` stays beside it: it says the title is not there, not that a source
+  is behind. `LastSearchUtc`, `LastSearchLanguages` and `LastSearchSources` are the older single stamp;
+  they are no longer written and only cleared, so that rows carried over from earlier versions leave
+  nothing behind.
 - `track` has 16 columns: `TrackId`, `TrackNumber`, `MediaHash`, `SubPos`, `Language`,
   `HearingImpaired`, `Forced`, `ContentHash`, `Status`, `Reason`, `StatusAt`, `Origin`, the
   detection fields, `Created`, `LastSeen`.

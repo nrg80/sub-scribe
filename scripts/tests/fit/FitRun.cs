@@ -725,6 +725,39 @@ internal static class FitRun
                 File.Delete(pfad);
             }
         }
+
+        // 7. Westliche Sprache in cp1252 (F-M936). Gemessen am 09.12.2026 an einer deutschen Datei
+        // von subf2m.co (43.312 B, 195 Umlaute): die verlustbehaftete UTF-8-Dekodierung machte aus
+        // jedem Umlaut ein Ersatzzeichen. Der Weg ueber die Sprache muss die Umlaute erhalten.
+        const string Deutsch = "Gr\u00fc\u00dfe, wie geht es dir? \u00c4pfel und \u00d6l f\u00fcr Herrn M\u00fcller.";
+        byte[] cp1252 = System.Text.Encoding.GetEncoding(1252).GetBytes(Deutsch);
+        string ausCp1252 = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.Decode(cp1252, "DEU");
+        Check(ausCp1252 == Deutsch && !ausCp1252.Contains('\uFFFD', StringComparison.Ordinal),
+            "cp1252 als westliche Sprache kommt mit Umlauten zurueck (kein Ersatzzeichen: "
+            + ausCp1252.Count(c => c == '\uFFFD') + ")");
+
+        // 8. Dieselbe Datei ueber den Dateinamen statt ueber die Sprachangabe.
+        string dePfad = Path.Combine(Path.GetTempPath(), "FitRun-" + Environment.ProcessId + ".de.srt");
+        try
+        {
+            File.WriteAllBytes(dePfad, cp1252);
+            string deutschGelesen = Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding
+                .ReadAsync(dePfad, null, CancellationToken.None).GetAwaiter().GetResult();
+            Check(deutschGelesen == Deutsch, "Dateiname nennt die Sprache: .de.srt wird als cp1252 gelesen");
+        }
+        finally
+        {
+            if (File.Exists(dePfad))
+            {
+                File.Delete(dePfad);
+            }
+        }
+
+        // 9. Region-Formen: der Zusatz darf die Zuordnung nicht kippen (ar-SA bleibt 1256, zh-TW 950).
+        Check(Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor("ar-SA") == 1256
+            && Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor("zh-TW") == 950
+            && Jellyfin.Plugin.SubScribe.Api.SubtitleTextDecoding.CodepageFor("pt-BR") == 1252,
+            "Region-Formen: ar-SA 1256, zh-TW 950, pt-BR 1252");
     }
 
     /// <summary>

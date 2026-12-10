@@ -320,6 +320,14 @@ public class FileEntity
     /// </summary>
     public string? LastSearchSources { get; set; }
 
+    /// <summary>
+    /// F-M949: je Quelle der Zeitpunkt, an dem SIE diesen Eintrag zuletzt gefragt hat, als
+    /// <c>key=ticks</c> durch Semikolon getrennt. Der Gesamtstempel sagt nur „wann zuletzt" — fehlt in
+    /// einem Lauf eine Quelle, kommt er gar nicht zustande, und niemand weiß, wer den Eintrag schon
+    /// gesehen hat.
+    /// </summary>
+    public string? LastSearchPerSource { get; set; }
+
     /// <summary>Last time this media record was seen/updated.</summary>
     public DateTime LastSeen { get; set; } = DateTime.UtcNow;
 }
@@ -739,6 +747,17 @@ public class StatusStatsEntity
     /// deshalb 0. Eigener Topf, eigene Zeile — der Leser soll sehen, WELCHE Messung gegriffen hat.
     /// </summary>
     public long FittedToSubtitle { get; set; }
+
+    /// <summary>
+    /// F-M939 (Betreiber-Anweisung 09.12.2026: „Bescheid"): the reasons behind
+    /// <see cref="RejectedDownload"/>, as a JSON object (<c>{"qa":2,"content-known":1}</c>).
+    /// <para>
+    /// The sum alone could not answer "what were the two?", and three of the five counting sites in
+    /// the download run wrote no log line of their own. The column carries the breakdown beside the
+    /// sum so the statistics answer the question themselves.
+    /// </para>
+    /// </summary>
+    public string RejectedReasons { get; set; } = "{}";
 
     /// <summary>
     /// F-M455 (operator order 10.11.2026: "Neues Statistikfeld Download: Broken subtitle reported to

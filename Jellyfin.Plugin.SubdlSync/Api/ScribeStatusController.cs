@@ -50,7 +50,7 @@ public class ScribeStatusController : ControllerBase
     /// <returns>The one client the status probes use.</returns>
     private static HttpClient BuildProbeClient()
     {
-        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler()))
+        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))
         {
             Timeout = TimeSpan.FromSeconds(100)
         };
@@ -228,6 +228,10 @@ public class ScribeStatusController : ControllerBase
             // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
             // über ihren Schlüssel führt und sonst nichts zu sagen hat.
             Subsource = Kachel("subsource", "subsource.net API"),
+
+            // Die sechste Quelle hat weder Konto noch Schlüssel: ihre Kachel ist die Erreichbarkeit
+            // der Seite.
+            Subf2m = Kachel("subf2m", "subf2m.co Seite"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -271,6 +275,9 @@ public class ScribeStatusController : ControllerBase
             Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
             Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
+            // F-M939: die Summe allein ließ die Frage „was waren die zwei?" offen — hier stehen die
+            // Gründe daneben. Gelesen aus der Zeile; ein laufender Lauf trägt seine Gründe erst am Ende ein.
+            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
             RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
             FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
             FittedToSubtitle = row.FittedToSubtitle + (laufendAbruf * laufAbruf.FittedToSubtitle), // F-M928
@@ -540,6 +547,7 @@ public class ScribeStatusController : ControllerBase
             SeasonPacksUploaded = row.SeasonPacksUploaded, // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
             RejectedDownload = row.RejectedDownload,
+            RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // F-M939
             RejectedUpload = row.RejectedUpload,
             FittedToAudio = row.FittedToAudio,
             FittedToSubtitle = row.FittedToSubtitle, // F-M928
@@ -549,6 +557,30 @@ public class ScribeStatusController : ControllerBase
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             Updated = row.Updated.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
+    }
+
+    /// <summary>
+    /// F-M939: reads the stored reject breakdown. A broken or missing value reads as an empty map —
+    /// the statistics must not fail because one column cannot be parsed.
+    /// </summary>
+    /// <param name="gespeichert">The stored JSON.</param>
+    /// <returns>Reason → count, empty when nothing was recorded.</returns>
+    private static IReadOnlyDictionary<string, int> RejectedReasonMap(string? gespeichert)
+    {
+        if (string.IsNullOrWhiteSpace(gespeichert))
+        {
+            return new Dictionary<string, int>();
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(gespeichert)
+                ?? new Dictionary<string, int>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new Dictionary<string, int>();
+        }
     }
 
     private async Task<ApiStatusDto> CheckTmdbAsync(PluginConfiguration cfg, CancellationToken ct)
@@ -712,6 +744,12 @@ public class ScribeStatusController : ControllerBase
         /// Kontingent eine zweite Zeile füllen könnte, kennt ihre Schnittstelle nicht.
         /// </summary>
         public ApiStatusDto Subsource { get; set; } = new();
+
+        /// <summary>
+        /// Die sechste Quelle (subf2m.co). Sie führt EIN Licht — die Seite ist ohne Zugang lesbar,
+        /// also zeigt die Kachel, ob sie überhaupt antwortet.
+        /// </summary>
+        public ApiStatusDto Subf2m { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

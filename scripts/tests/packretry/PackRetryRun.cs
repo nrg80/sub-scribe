@@ -142,7 +142,7 @@ internal static class Program
             "and takes them out of the archive it already holds");
         Check(pipe.Contains("next file of the same archive accepted", StringComparison.Ordinal),
             "an accepted sibling is named in the log, not swapped in silently");
-        Check(pipe.Split("summary.RejectedCandidates++;").Length - 1 >= 2,
+        Check(pipe.Split("summary.Reject(\"").Length - 1 >= 2, // F-M939: gezaehlt wird mit Grund
             "a candidate is still counted as rejected after its files were tried");
         Check(pipe.Contains("no usable file left in this archive", StringComparison.Ordinal),
             "and the reject line says the archive was exhausted, not that one file failed");

@@ -684,7 +684,13 @@ public sealed class ScribeSeeder
 
             // F-M47: refetch gate.
             var searchTracker = new Registry.DownloadSearchTracker(db);
-            if (!searchTracker.IsDue(item.Id.ToString(), ScribeDownloadTask.IntervalToGap(config.RefetchInterval), TargetLanguagesOf(config)))
+            // F-M950: das Tor fragt die QUELLEN-Stempel. Ohne diese Liste entschiede weiter der alte
+            // Gesamtstempel, und ein Eintrag, den eine Quelle nie gesehen hat, fiele hier schon heraus.
+            var eingeschaltet = Sources.SourceRegistry.Seats
+                .Where(seat => Sources.SourceSwitches.DownloadOn(seat.Key, config))
+                .Select(seat => seat.Key)
+                .ToList();
+            if (!searchTracker.IsDue(item.Id.ToString(), ScribeDownloadTask.IntervalToGap(config.RefetchInterval), TargetLanguagesOf(config), null, eingeschaltet))
             {
                 return false;
             }

@@ -230,10 +230,18 @@ public class ScribeReset : ControllerBase
                 // though its tracker type is deleted: that is the ONLY place those orphaned rows can be
                 // cleared, and a later reader who finds the prefix "unused" must not delete the clause.
                 db.Counters.DeleteMany(x => x.Key.StartsWith("qa-fail:") || x.Key.StartsWith("id-not-found:") || x.Key.StartsWith("file-retry:"));
-                foreach (var media in db.Files.Find(x => x.LastSearchUtc != null))
+                // F-M951: fällig wird ein Eintrag über seine Quellen-Zettel — der Reset nimmt sie mit.
+                // Die alten Spalten werden nur noch geleert, damit keine Reste aus früheren Fassungen
+                // stehen bleiben.
+                foreach (var media in db.Files.Find(x =>
+                             (x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty)
+                             || x.LastSearchUtc != null))
                 {
+                    media.LastSearchPerSource = null;
                     media.LastSearchUtc = null;
                     media.LastSearchLanguages = null;
+                    media.LastSearchSources = null;
+                    media.LastSearchEmptyUtc = null;
                     db.Files.Update(media);
                 }
 

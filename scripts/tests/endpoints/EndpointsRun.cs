@@ -1462,25 +1462,24 @@ internal static class Program
             !uploadSource.Contains("ExtractAllStreamsAsync", StringComparison.Ordinal)
             && !uploadSource.Contains("private List<MediaStream> GetTextSubtitleStreams", StringComparison.Ordinal));
 
-        // --- F-M661: ein leerer Korb verlaengert den Takt ---------------------------------------------
+        // --- F-M959: es gibt keinen Lang-Stempel ------------------------------------------------
+        // Betreiber-Klarstellung 10.12.2026, woertlich: „Wir haben gar keinen lang stempel mehr" —
+        // der Takt je Eintrag kommt seit F-M950 aus den Quellen-Zetteln, ein Stempel ueber den ganzen
+        // Eintrag haette diese Entscheidung ueberschrieben.
         var tracker661 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/DownloadSearchTracker.cs"));
-        Check("F-M661: der Leer-Merker ist eine eigene spaete Spalte an media",
-            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"))
-                .Contains("public DateTime? LastSearchEmptyUtc { get; set; }", StringComparison.Ordinal)
-            // F-M671: die Spalte steht in der DDL der Datei-Ebene, nicht mehr in einem ALTER-Nachzug.
-            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
-                .Contains("+ \"LastSearchEmptyUtc TEXT NULL, \"", StringComparison.Ordinal));
-        Check("F-M661: der Takt waechst nur bei leerer Antwort — Faktor sieben, gedeckelt bei 30 Tagen",
-            tracker661.Contains("public const int EmptySearchFactor = 7;", StringComparison.Ordinal)
-            && tracker661.Contains("Math.Min(30d, gap.TotalDays * EmptySearchFactor)", StringComparison.Ordinal)
-            && tracker661.Contains("TimeSpan effective = media.LastSearchEmptyUtc != null ? EmptyGap(gap) : gap;", StringComparison.Ordinal));
-        Check("F-M661: ein Treffer raeumt den Leer-Merker, die Reset-Wege raeumen mit",
-            tracker661.Contains("media.LastSearchEmptyUtc = null;", StringComparison.Ordinal)
-            && tracker661.Contains("public bool MarkSearchEmpty(string itemId)", StringComparison.Ordinal));
-        Check("F-M661: gestempelt wird nur nach einer wirklich gestellten Frage und nie im Trockenlauf",
-            downloadSource.Contains("&& gefragteQuellen.Contains(MainSearchKey)", StringComparison.Ordinal)
-            && downloadSource.Contains("_searchTracker.MarkSearchEmpty(item.Id.ToString())", StringComparison.Ordinal)
-            && downloadSource.Contains("SEARCH deferred {File} — the search came back empty", StringComparison.Ordinal));
+        Check("F-M959: der Faktor und die verlaengerte Frist sind weg",
+            !tracker661.Contains("EmptySearchFactor", StringComparison.Ordinal)
+            && !tracker661.Contains("EmptyGap(", StringComparison.Ordinal)
+            && !tracker661.Contains("MarkSearchEmpty", StringComparison.Ordinal));
+        Check("F-M959: der Takt ist der Takt — auch fuer eine leere Antwort",
+            tracker661.Contains("public static TimeSpan NextAskGap(TimeSpan gap) => gap;", StringComparison.Ordinal)
+            && tracker661.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
+            // die alte Spalte bleibt am Datensatz stehen, sie entscheidet aber nichts mehr
+            && !tracker661.Contains("LastSearchEmptyUtc != null)", StringComparison.Ordinal));
+        Check("F-M959: die Laufdatei stempelt keinen Leer-Merker mehr",
+            !downloadSource.Contains("MarkSearchEmpty", StringComparison.Ordinal)
+            && !downloadSource.Contains("SEARCH deferred {File}", StringComparison.Ordinal)
+            && !downloadSource.Contains("alleQuellenHabenGeantwortet", StringComparison.Ordinal));
 
         // --- F-M829: wer nicht antwortet, ist kein Urteil --------------------------------------------
         Check("F-M829: der Stempel fuehrt die Quellenlage mit — als spaete Spalte an file, im Modell und im Nachzug",
@@ -1490,24 +1489,159 @@ internal static class Program
                 .Contains("+ \"LastSearchSources TEXT NULL, \"", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                 .Contains("ALTER TABLE file ADD COLUMN LastSearchSources TEXT NULL;", StringComparison.Ordinal));
-        Check("F-M829: der Takt hebt sich auf, wenn die Quellenlage nicht mehr die des Stempels ist",
-            tracker661.Contains("public bool IsDue(", StringComparison.Ordinal)
-            && tracker661.Contains("IReadOnlyList<string>? currentSources)", StringComparison.Ordinal)
-            && tracker661.Contains("media.LastSearchSources is { Length: > 0 } gespeichert", StringComparison.Ordinal)
-            && tracker661.Contains("media.LastSearchSources = sources is null ? null : NormalizeSources(sources);", StringComparison.Ordinal)
-            && tracker661.Contains("private static string NormalizeSources(IReadOnlyList<string> sources)", StringComparison.Ordinal)
-            && downloadSource.Contains("_searchTracker.MarkSearched(item.Id.ToString(), targets, QuellenFingerabdruck());", StringComparison.Ordinal)
-            && downloadSource.Contains("private List<string> QuellenFingerabdruck()", StringComparison.Ordinal));
+        Check("F-M951: eine neue Quelle ist von selbst faellig — sie hat noch keinen Zettel",
+            // Der Quellen-Fingerabdruck aus F-M829 faellt weg: eine Quelle, die dazukommt, hat fuer den
+            // Eintrag keinen Zettel und ist damit faellig; eine, die wegfaellt, fragt niemand mehr.
+            tracker661.Contains("foreach (string key in sourceKeys)", StringComparison.Ordinal)
+            && tracker661.Contains("if (!stand.TryGetValue(key, out var zettel) || Faellig(zettel, frist, sprachen))", StringComparison.Ordinal)
+            && !tracker661.Contains("media.LastSearchSources is { Length: > 0 } gespeichert", StringComparison.Ordinal)
+            && downloadSource.Contains("private List<string> EingeschalteteQuellen()", StringComparison.Ordinal));
         Check("F-M829: eine Quelle ohne Antwort faellt fuer den Rest des Laufs aus der Kette — Such- wie Abholweg",
             downloadSource.Contains("MerkeQuelleTot(bremsName, sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt);", StringComparison.Ordinal)
             && downloadSource.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal)
             // der Kontingent-Fall sitzt in WaitOutDailyLimitAsync, der Abholweg nimmt den Schluessel
             && downloadSource.Contains("WaitOutDailyLimitAsync(engine.Capabilities.Key, ct, frist)", StringComparison.Ordinal));
-        Check("F-M829: gestempelt wird nur, wenn JEDE geplante Quelle geantwortet hat — Takt und Leer-Merker",
-            downloadSource.Contains("bool alleQuellenHabenGeantwortet = ohneAntwort.Count == 0 && uebersprungeneQuellen == 0;", StringComparison.Ordinal)
-            && downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
-            && downloadSource.Contains("&& alleQuellenHabenGeantwortet", StringComparison.Ordinal)
-            && downloadSource.Contains("no search stamp: {Missing} source(s) of this item did not answer (F-M829)", StringComparison.Ordinal));
+        Check("F-M829: eine nicht gefragte Quelle zaehlt nicht als Antwort",
+            // F-M959: der Stempel, den diese Bedingung einst schuetzte, ist weg — die Zaehlung bleibt,
+            // weil sie im Lauf die Auskunft „geantwortet / nicht geantwortet" traegt.
+            downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
+            && downloadSource.Contains("bool alleQuellenHabenGeantwortet", StringComparison.Ordinal) == false);
+        var f949Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var f949Modell = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        Check("F-M949: die Frist hat drei Stunden Toleranz — nicht mehr als die Frist selbst",
+            // Betreiber-Anweisung 09.12.2026: „Die refetch frist sollte ferner eine Toleranz haben 3
+            // stunden vor ablauf darf wieder gesucht werden".
+            tracker661.Contains("TimeSpan frist = NextAskGap(gap) - Tolerance(gap);", StringComparison.Ordinal)
+            && tracker661.Contains("=> gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;", StringComparison.Ordinal));
+        Check("F-M949: jede Quelle merkt sich, wann SIE den Eintrag gefragt hat",
+            // Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
+            // refetch frist erfolgreich waren ja überspringen".
+            tracker661.Contains("public void MarkSourceAsked(string itemId, string sourceKey, IReadOnlyList<string>? languages = null)", StringComparison.Ordinal)
+            && tracker661.Contains("public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey, IReadOnlyList<string>? languages = null)", StringComparison.Ordinal)
+            && f949Modell.Contains("public string? LastSearchPerSource { get; set; }", StringComparison.Ordinal)
+            && f949Daten.Contains("+ \"LastSearchPerSource TEXT NULL, \"", StringComparison.Ordinal)
+            && f949Daten.Contains("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;", StringComparison.Ordinal));
+        Check("F-M949: eine Quelle innerhalb des Fensters wird uebersprungen und gilt als erledigt",
+            downloadSource.Contains("if (!_searchTracker.IsSourceDue(item.Id.ToString(), refetchGap, key, targets))", StringComparison.Ordinal)
+            && downloadSource.Contains("kuerzlichGefragt.Add(key);", StringComparison.Ordinal)
+            && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
+
+        var f958Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f958Delta = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
+        Check("F-M958: ein Download ist der Abruf — verworfene Einzelsubs zaehlen mit",
+            f958Delta.Contains("+ (download?.RejectedFetchedSingle ?? 0)", StringComparison.Ordinal)
+            && f958Delta.Contains("+ (download?.DownloadedWithoutSignificance ?? 0)", StringComparison.Ordinal));
+        Check("F-M958: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
+            f958Delta.Contains("+ (download?.RejectedFetchedPacks ?? 0)", StringComparison.Ordinal));
+        Check("F-M958: was nie herunterkam, ist kein Download und kein Verwurf",
+            f958Pipe.Contains("Reject(\"format-api\", _api.LastRejectedByFormat, fetched: false)", StringComparison.Ordinal)
+            && f958Pipe.Contains("Reject(\"format-tvst\", _tvstFormatRejected, fetched: false)", StringComparison.Ordinal)
+            && f958Pipe.Contains("RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks", StringComparison.Ordinal));
+        Check("F-M958: die Verwurf-Zeile zeigt die Teilmenge, nicht die Summe aller Gruende",
+            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.RejectedFetched ?? 0", StringComparison.Ordinal));
+
+        var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f956Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        Check("F-M956: ohne echten Aufruf wird nichts bezahlt",
+            // Anweisung 10.12.2026: ein Eintrag, den keine Quelle gefragt hat, kostet keine Pause.
+            f956Pacer.Contains("public static int SweepCalls => Volatile.Read(ref _sweepCalls);", StringComparison.Ordinal)
+            && f956Pipe.Contains("if (Api.ExternalApiPacer.SweepCalls == 0)", StringComparison.Ordinal)
+            && f956Pipe.Contains("no engine was asked, nothing is paid (F-M956)", StringComparison.Ordinal));
+        Check("F-M956: gezaehlt wird der Aufruf, der wirklich rausgeht",
+            f956Handler.Contains("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
+            && f956Handler.IndexOf("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
+               < f956Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal)
+            && f956Pacer.Contains("public static void NoteCallStarted()", StringComparison.Ordinal));
+        Check("F-M956: jede Engine-Schleife beginnt bei null",
+            f956Pacer.Contains("Interlocked.Exchange(ref _sweepCalls, 0);", StringComparison.Ordinal)
+            && f956Pacer.Contains("Interlocked.Increment(ref _sweepCalls);", StringComparison.Ordinal));
+
+        var f955Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f955Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f955Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        var f955Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
+        var f955Scribe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        Check("F-M955: der Abstand wird VOR dem Aufruf gehalten, gemessen ab dem Ende des letzten",
+            // Anweisung 10.12.2026: "letzter api call beendet und jetztiger api call start".
+            f955Pacer.Contains("public static async Task WaitForApiSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && f955Pacer.Contains("TimeSpan warten = anker.AddMilliseconds(ms) - DateTime.UtcNow;", StringComparison.Ordinal)
+            && f955Handler.Contains("await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken)", StringComparison.Ordinal));
+        Check("F-M955: die Marke faellt am ENDE der Anfrage, auch bei einer Absage",
+            f955Handler.IndexOf("ExternalApiPacer.MarkCallEnd();", StringComparison.Ordinal)
+                > f955Handler.IndexOf("await base.SendAsync(request, cancellationToken)", StringComparison.Ordinal)
+            && f955Pacer.Contains("private static DateTime _lastCallEndUtc = DateTime.MinValue;", StringComparison.Ordinal));
+        Check("F-M955: der Slot gehoert der TMDb-Kette — die Quellen zahlen weiter nach der Antwort",
+            // Betreiber-Korrektur 10.12.2026: "api call difference dedicated to tmdb calls war gemeint".
+            f955Handler.Contains("bool tmdbSlot = false", StringComparison.Ordinal)
+            && f955Reg.Split("tmdbSlot: true").Length - 1 == 2
+            && !f955Scribe.Contains("tmdbSlot: true", StringComparison.Ordinal)
+            && f955Handler.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal));
+        // Betreiber-Frage 10.12.2026: "Wie der Anker gilt trotzdem als bezahlt?" — er gilt nicht.
+        // Der Anker rueckt NUR durch echte Aufrufe (MarkCallEnd), nie durch eine bezahlte Pause und nie
+        // durch einen Eintrag, der nichts gefragt hat. Auch in der Schleife zaehlt ein echter Aufruf.
+        Check("F-M955: der Anker rueckt nur durch echte Aufrufe, nicht durch eine bezahlte Pause",
+            f955Pacer.Contains("public static void MarkCallEnd()", StringComparison.Ordinal)
+            && !f955Pacer.Contains("MarkPausePaid", StringComparison.Ordinal)
+            && !f955Pipe.Contains("MarkPausePaid", StringComparison.Ordinal)
+            && f955Pacer.IndexOf("public static void MarkCallEnd()", StringComparison.Ordinal)
+               < f955Pacer.IndexOf("_lastCallEndUtc = DateTime.UtcNow;", StringComparison.Ordinal));
+
+        var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
+        var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M954: der Transferslot rechnet mit der eingestellten Rate ohne Jitter",
+            // Anweisung 10.12.2026: der Rest bis 500/h wird gewartet — nicht ein gestreuter Wert.
+            f954Limiter.Contains("public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);", StringComparison.Ordinal)
+            && f954Limiter.Contains("int interval = TransferIntervalMs();", StringComparison.Ordinal)
+            && !f954Limiter.Contains("int interval = TransferPauseMs();", StringComparison.Ordinal));
+        Check("F-M954: gewartet wird nur der Rest seit dem Ende des letzten Transfers, und er wird gemeldet",
+            f954Limiter.Contains("public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && f954Limiter.Contains("TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;", StringComparison.Ordinal)
+            && f954Pipe.Contains("the {Waited} ms left were waited (F-M954)", StringComparison.Ordinal));
+
+        var f953Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f953Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M953: die Pause nach dem Aufruf ist waehrend der Engine-Schleife ausgesetzt",
+            // Anweisung 10.12.2026: das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf.
+            f953Pacer.Contains("public static IDisposable SuspendForSweep()", StringComparison.Ordinal)
+            && f953Pacer.Contains("if (_suspended.Value)", StringComparison.Ordinal)
+            && f953Pacer.Contains("AsyncLocal<bool> _suspended", StringComparison.Ordinal));
+        Check("F-M953: die Schleife oeffnet die Aussetzung und bezahlt danach einmal",
+            f953Pipe.Contains("Api.ExternalApiPacer.SuspendForSweep()", StringComparison.Ordinal)
+            && f953Pipe.Contains("await RateLimitFuerEintragAsync(item, taktStartTicks, ct)", StringComparison.Ordinal));
+        Check("F-M953: gewartet wird nur die fehlende Differenz zur eingestellten Pause",
+            f953Pipe.Contains("int sollMs = Api.ExternalApiPacer.PauseMs;", StringComparison.Ordinal)
+            && f953Pipe.Contains("int restMs = sollMs - istMs;", StringComparison.Ordinal)
+            && f953Pipe.Contains("await Task.Delay(restMs, ct).ConfigureAwait(false);", StringComparison.Ordinal)
+            && f953Pipe.Contains("the {Soll} ms rate limit is already covered (F-M953)", StringComparison.Ordinal));
+
+        var f952Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var f952Diag = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check("F-M952: das Sammelschreiben nimmt dasselbe Schloss wie jeder andere Zugriff",
+            // Messung 09.12.2026, 23:00:46: der Lauf starb mit "A second operation was started on this
+            // context instance", waehrend die Statusseite die Datenbank las. FlushPending lief am Gate vorbei.
+            f952Daten.Contains(
+                "public void FlushPending()\n    {\n        // F-M952: SaveChanges gehört unter dasselbe Schloss",
+                StringComparison.Ordinal)
+            && f952Daten.Contains("lock (Gate)\n        {\n            if (_pendingWrites == 0)", StringComparison.Ordinal)
+            && f952Daten.Contains("lock (Gate)\n        {\n            _pendingWrites++;", StringComparison.Ordinal));
+        Check("F-M952: die Diagnose zaehlt die gefuehrten Zeilen unter demselben Schloss",
+            f952Diag.Contains("private static int TrackedRowCount(Data.ScribeSqliteContext db)", StringComparison.Ordinal)
+            && f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && !f952Diag.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal));
+
+        var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M951: der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln",
+            // Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er soll weg.
+            // Der Zettel führt Zeitpunkt UND Sprachliste; ein Sprachwechsel macht den Eintrag faellig.
+            tracker661.Contains("public bool AnySourceDue(", StringComparison.Ordinal)
+            && !tracker661.Contains("public static bool Faellig(", StringComparison.Ordinal)
+            && tracker661.Contains("private static bool Faellig((DateTime Wann, string Sprachen) zettel, TimeSpan frist, string sprachen)", StringComparison.Ordinal)
+            && tracker661.Contains("=> AnySourceDue(itemId, gap, currentLanguages, sourceKeys);", StringComparison.Ordinal)
+            && !tracker661.Contains("media.LastSearchUtc.Value >= ", StringComparison.Ordinal)
+            && downloadSource.Contains("_searchTracker.MarkFound(item.Id.ToString(), targets);", StringComparison.Ordinal)
+            && f950Seeder.Contains("null, eingeschaltet)", StringComparison.Ordinal));
 
         // --- F-M660: der Datei-Reset kann die Staffel-Urteile der Pack-Phase mitnehmen ---------------
         var reset660 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
@@ -1877,7 +2011,8 @@ internal static class Program
         var downSource594 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M594: der Limiter haelt einen Zeitanker und bietet Slot und Marke an",
             limiterSource594.Contains("private static DateTime _lastTransferDoneUtc = DateTime.MinValue;", StringComparison.Ordinal)
-            && limiterSource594.Contains("public async Task WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
+            // F-M954: der Slot gibt seit 12.4.2.73 die gewartete Zeit zurueck.
+            && limiterSource594.Contains("public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
             && limiterSource594.Contains("public void MarkTransferDone()", StringComparison.Ordinal));
         Check("F-M594: gewartet wird nur die DIFFERENZ zum Ziel, in der Vergangenheit gar nicht",
             limiterSource594.Contains("TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;", StringComparison.Ordinal)
@@ -1904,9 +2039,54 @@ internal static class Program
             && downloadSource592.Split("MerkeQuelleTot(").Length - 1 >= 4
             && downloadSource592.Contains("candidate from {Source} skipped: that source stopped answering in this run (F-M592)", StringComparison.Ordinal));
         Check("F-M592: erst wenn keine Quelle mehr uebrig ist, endet der Lauf — offene Meldungen werden zurueckgestellt",
-            downloadSource592.Contains("no download source is left — every one of them stopped answering; stopping the run early (F-M592)", StringComparison.Ordinal)
+            downloadSource592.Contains("raus — no download source is left; stopping the run early (F-M592/F-M946).", StringComparison.Ordinal)
             && downloadSource592.Contains("no answer from the API (client timeout) — deferred to the next run (F-M592)", StringComparison.Ordinal)
             && downloadSource592.Contains("report flush stopped on a client timeout — the open reports stay due for the next run (F-M592)", StringComparison.Ordinal));
+
+
+        Check("F-M945: 'lebt noch eine Quelle' fragt nach dem Schalter, nicht nach einem Konto",
+            // Gemessen 09.12.2026: Lauf ab 16:33 endete bei 461/1260 mit 'no download source is left',
+            // obwohl tvsubtitles weiter antwortete — der alte Test verlangte ReadyForDownload, und das
+            // ist nur wahr, wenn ein Konto eingerichtet ist. Diese Quelle braucht keines.
+            downloadSource592.Contains(
+                "private bool LebtNochEineQuelle(string? ausser = null)\n"
+                + "        => _sources.Engines.Any(e =>\n"
+                + "            e.Capabilities.DownloadEnabled\n"
+                + "            && !_quellenTot.Contains(e.Capabilities.Key)\n"
+                + "            && !string.Equals(e.Capabilities.Key, ausser, StringComparison.Ordinal));",
+                StringComparison.Ordinal));
+        var switchSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
+        var switchRule = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceSwitches.cs"));
+        Check("F-M947: ein leerer Abruf-Topf nimmt auch die Hauptsuche raus",
+            // Betreiber-Anweisung 09.12.2026: „Es sind aber 3 Quellen draußen" und „Sehr gut. Wir suchen
+            // bei subdl was, was wir dann nicht runterladen können". Gemessen: SubDL stand bei 50/50
+            // Downloads mit 1.882/2.000 freien Suchen und wurde weiter gefragt.
+            downloadSource592.Contains("if (_abrufKontingentGelesen.Add(MainSearchKey))", StringComparison.Ordinal)
+            && downloadSource592.Contains("QuotaAsync(MainSearchKey, forDownload: true", StringComparison.Ordinal)
+            && downloadSource592.Contains("the search is not asked ", StringComparison.Ordinal)
+            && downloadSource592.Contains("either, the run continues with the others (F-M947).", StringComparison.Ordinal));
+        Check("F-M946: der Lauf endet erst bei 6/6 — abgeschaltete Quellen zaehlen als raus",
+            // Betreiber-Anweisung 09.12.2026: „Erst wenn 6/6 raus oder laufende ist finito" und
+            // „Abgeschaltete quellen gelten als raus, egal wie sie heißen".
+            downloadSource592.Contains("private (int Raus, int Gesamt) Quellenlage()", StringComparison.Ordinal)
+            && downloadSource592.Contains("!e.Capabilities.DownloadEnabled || _quellenTot.Contains(e.Capabilities.Key));", StringComparison.Ordinal)
+            && downloadSource592.Contains("{Raus} von {Gesamt} raus", StringComparison.Ordinal)
+            && downloadSource592.Contains("if (!LebtNochEineQuelle())", StringComparison.Ordinal));
+        Check("F-M945: 'bereit' fragt nach dem, was die Quelle braucht — f2m und mst brauchen kein Konto",
+            // Betreiber-Anweisung 09.12.2026: „Auch f2m Und mst brauchen keins". Die Regel stand seit
+            // F-M768 in SourceSwitches, die Huelle rechnete aber über IsConfiguredForDownload(provider)
+            // und damit gegen ein Konto, das diese Quellen gar nicht führen.
+            switchSource.Contains("ReadyForDownload = SourceSwitches.ReadyForDownload(caps.Key, config),", StringComparison.Ordinal)
+            && switchSource.Contains("ReadyForUpload = SourceSwitches.ReadyForUpload(caps.Key, config),", StringComparison.Ordinal)
+            && !switchSource.Contains("config.IsConfiguredForDownload(", StringComparison.Ordinal)
+            && switchRule.Contains("_ => SourceRegistry.Seat(key) is not null,", StringComparison.Ordinal));
+        Check("F-M945: der Ausfall einer Quelle prueft die Lebenden ueber EINE Stelle",
+            downloadSource592.Contains("if (!LebtNochEineQuelle())", StringComparison.Ordinal)
+            && !downloadSource592.Contains("bool lebtNochEine =", StringComparison.Ordinal));
+        Check("F-M945: ein aufgebrauchtes Kontingent beendet den Lauf nur, wenn keine Quelle mehr lebt",
+            downloadSource592.Contains("Daily limit again and no source is left — run stopped, next scheduled run (F-M945).", StringComparison.Ordinal)
+            && downloadSource592.Contains("allowance spent — it stays out, the run continues with the others (F-M945).", StringComparison.Ordinal)
+            && downloadSource592.Contains("if (!LebtNochEineQuelle(quelle))", StringComparison.Ordinal));
 
         // --- F-M591: derselbe Griff im Download --------------------------------------------------
         var downloadSource591 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
@@ -2262,6 +2442,47 @@ internal static class Program
                 .Contains("Downloads: Auto-Sync (audio)", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("FittedToSubtitle = row.FittedToSubtitle", StringComparison.Ordinal));
+        var pipe939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var ent939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
+        var db939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var api939 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        var pipe941 = pipe939;
+        Check("F-M941: eine stumme Quelle wird vor dem Strich nach ihrem Kontingent gefragt",
+            pipe941.Contains("private async Task MerkeNichtantwortAsync(string key, CancellationToken ct, DownloadRunSummary? summary = null)", StringComparison.Ordinal)
+            && pipe941.Contains("await _sources.QuotaAsync(key, forDownload: true, ct)", StringComparison.Ordinal)
+            && pipe941.Contains("gelesen.State is Sources.SourceQuotaState.Spent or Sources.SourceQuotaState.Paused", StringComparison.Ordinal)
+            && pipe941.Contains("MerkeQuelleTot(key, sofort: true);", StringComparison.Ordinal));
+        Check("F-M941: alle Zeitueberschreitungen im Abruf laufen durch diesen Helfer",
+            pipe941.Contains("await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false)", StringComparison.Ordinal)
+            && pipe941.Contains("await MerkeNichtantwortAsync(Api.Endpoints.Provenance.Name(cand.Provider), ct, summary)", StringComparison.Ordinal)
+            && pipe941.Contains("await MerkeNichtantwortAsync(caps.Key, ct)", StringComparison.Ordinal)
+            && !pipe941.Contains("_letzteFrageOhneAntwort = true;\n            MerkeQuelleTot(caps.Key);", StringComparison.Ordinal));
+        Check("F-M941: ein Fehler beim Lesen fuehrt zur Leiter zurueck, nie zum Abbruch",
+            pipe941.Contains("the allowance could not be read after a non-answer", StringComparison.Ordinal)
+            && pipe941.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && pipe941.Contains("the strike ladder decides (F-M941)", StringComparison.Ordinal));
+        Check("F-M941: die Vorpruefung nimmt eine erschoepfte Quelle sofort aus dem Lauf, nicht nur einen Strich",
+            pipe941.Contains("source not asked this run (F-M847)", StringComparison.Ordinal)
+            && pipe941.Contains("MerkeQuelleTot(key, sofort: true);\n                    summary.QuotaStopped++;", StringComparison.Ordinal));
+        Check("F-M939: keine Zaehlstelle im Abruf zaehlt an der Aufschluesselung vorbei",
+            !pipe939.Contains("summary.RejectedCandidates++", StringComparison.Ordinal)
+            && !pipe939.Contains("summary.RejectedCandidates +=", StringComparison.Ordinal)
+            // F-M958: der Aufruf traegt jetzt die Herkunft (`isPack:`, `fetched:`) — geprüft wird, dass
+            // der Grund weiterhin an der einen Zaehlstelle ankommt, nicht die Argumentliste.
+            && pipe939.Contains("summary.Reject(\"qa\"", StringComparison.Ordinal)
+            && pipe939.Contains("summary.Reject(\"content-known\"", StringComparison.Ordinal)
+            && pipe939.Contains("public void Reject(string reason, int count = 1", StringComparison.Ordinal));
+        Check("F-M939: die Aufschluesselung laeuft durch Zeile, Migration, Schreiber und Endpunkt",
+            ent939.Contains("public string RejectedReasons { get; set; }", StringComparison.Ordinal)
+            && db939.Contains("ALTER TABLE status_stats ADD COLUMN RejectedReasons", StringComparison.Ordinal)
+            && plugin928.Contains("row.RejectedReasons = \"{}\"", StringComparison.Ordinal)
+            && delta928.Contains("rejectedReasons: downloadDry ? null : download?.RejectedByReason", StringComparison.Ordinal)
+            && api939.Contains("RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons)", StringComparison.Ordinal));
+        Check("F-M940: der f2m-Engine schreibt in den einen Kanal, nicht am Modus vorbei",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"))
+                .Contains("_context.Trace?.Invoke(", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"))
+                .Contains("_context.Logger.LogInformation(", StringComparison.Ordinal));
         Check("F-M913: die Schlusszeile trennt Untertitel- und Tonmessung",
             sync913.Contains("ViaSubtitleReference", StringComparison.Ordinal)
             && pipe909.Contains("summary.FittedToSubtitle", StringComparison.Ordinal)
@@ -2972,12 +3193,16 @@ internal static class Program
                 Check("F-M547: the API pause sits in every HTTP chain, inside the retry handler",
                     registratorQuelle547.Split("new Api.PacingHandler(").Length - 1 == 2,
                     (registratorQuelle547.Split("new Api.PacingHandler(").Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " Kette(n)");
-                Check("F-M547: the pause is drawn after the call and defaults to half a second",
+                // F-M955 (Anweisung 10.12.2026) hat die Richtung gedreht: der Abstand wird VOR dem
+                // Aufruf gehalten, gemessen ab dem Ende des letzten. Die halbe Sekunde ist geblieben.
+                // F-M955 (Korrektur 10.12.2026): die halbe Sekunde ist geblieben. Die Quellen-Ketten
+                // zahlen sie wie bisher NACH der Antwort, nur die TMDb-Kette haelt sie VOR dem Aufruf.
+                Check("F-M547/F-M955: the pause defaults to half a second; sources after the call, TMDb before",
                     pacerQuelle.Contains("public const int DefaultPauseMs = 500;", StringComparison.Ordinal)
-                    && pacerQuelle.Contains("await Task.Delay(ms, ct).ConfigureAwait(false);", StringComparison.Ordinal)
+                    && pacerQuelle.Contains("await Task.Delay(warten, ct).ConfigureAwait(false);", StringComparison.Ordinal)
                     && handlerQuelle.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
-                    && handlerQuelle.IndexOf("await base.SendAsync", StringComparison.Ordinal)
-                       < handlerQuelle.IndexOf("await ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal));
+                    && handlerQuelle.IndexOf("await ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+                       < handlerQuelle.IndexOf("await base.SendAsync", StringComparison.Ordinal));
                 Check("F-M547: a pause of zero is honoured — the pause can be switched off",
                     pacerQuelle.Contains("if (ms > 0 && !ct.IsCancellationRequested)", StringComparison.Ordinal)
                     && pacerQuelle.Contains("Volatile.Write(ref _pauseMs, ms < 0 ? 0 : ms);", StringComparison.Ordinal));
@@ -4587,7 +4812,9 @@ internal static class Program
             "vier Zahlen und drei Zaehler");
         Check(
             "F-M769: and it counts the tracked rows of the shared context — the biggest item the plugin holds itself",
-            diagQuelle.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal),
+            // F-M952: dieselbe Zahl, seit 12.4.2.72 unter dem gemeinsamen Schloss gelesen.
+            diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && diagQuelle.Contains("return db.ChangeTracker.Entries().Count();", StringComparison.Ordinal),
             "ChangeTracker am geteilten Kontext");
         Check(
             "F-M769: the reading takes no forced collection — it must not change what it measures",
@@ -4829,20 +5056,32 @@ internal static class Program
         var zaehler = new CountingInnerHandler();
         using var taktClient = new HttpClient(
             new Jellyfin.Plugin.SubScribe.Api.TmdbCacheHandler(
-                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler)));
+                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler, tmdbSlot: true)));
         const string TaktUrl = "https://api.themoviedb.org/3/tv/1416?api_key=egal&language=de-DE";
 
+        // F-M955 (Anweisung 10.12.2026: „letzter api call beendet und jetztiger api call start …
+        // vor dem start tun"): der Takt liegt jetzt VOR der Anfrage. Der erste Abruf hat noch keinen
+        // Anker und geht sofort raus; der zweite zahlt den Abstand zum Ende des ersten.
         var uhr = System.Diagnostics.Stopwatch.StartNew();
         using (var erste = await taktClient.GetAsync(TaktUrl))
         {
             uhr.Stop();
         }
 
-        long msFehltreffer = uhr.ElapsedMilliseconds;
+        long msErsterAbruf = uhr.ElapsedMilliseconds;
+
+        const string TaktUrlZwei = "https://api.themoviedb.org/3/tv/1417?api_key=egal&language=de-DE";
+        var uhrB = System.Diagnostics.Stopwatch.StartNew();
+        using (var zweite = await taktClient.GetAsync(TaktUrlZwei))
+        {
+            uhrB.Stop();
+        }
+
+        long msFehltreffer = uhrB.ElapsedMilliseconds;
         int aufrufeNachFehltreffer = zaehler.Calls;
 
         var uhr2 = System.Diagnostics.Stopwatch.StartNew();
-        using (var zweite = await taktClient.GetAsync(TaktUrl))
+        using (var dritte = await taktClient.GetAsync(TaktUrl))
         {
             uhr2.Stop();
         }
@@ -4853,19 +5092,19 @@ internal static class Program
         Jellyfin.Plugin.SubScribe.Api.TmdbCache.Clear();
 
         Check(
-            "F-M783: a miss pays the API pause — the pause hangs on the real request",
-            aufrufeNachFehltreffer == 1 && msFehltreffer >= 450,
-            $"1 echter Abruf, {msFehltreffer} ms (Takt 500 ms)");
+            "F-M783/F-M955: a miss pays the API pause — before the call, measured from the last one",
+            aufrufeNachFehltreffer == 2 && msErsterAbruf < 300 && msFehltreffer >= 450,
+            $"erster Abruf {msErsterAbruf} ms (ohne Anker), zweiter {msFehltreffer} ms (Takt 500 ms)");
         Check(
             "F-M783: a cache hit pays nothing — the shelf answers before the pause is reached",
-            aufrufeNachTreffer == 1 && msTreffer < 200,
-            $"kein zweiter Abruf, {msTreffer} ms statt >= 500");
+            aufrufeNachTreffer == 2 && msTreffer < 200,
+            $"kein dritter Abruf, {msTreffer} ms statt >= 500");
         Check(
             "F-M783: the season index and the status probe hang in the same order — shelf outside, pause inside",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs"))
-                .Contains("new TmdbCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler())))", StringComparison.Ordinal)
+                .Contains("new TmdbCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"))
-                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler()))", StringComparison.Ordinal),
+                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))", StringComparison.Ordinal),
             "Ablage aussen, Takt innen — auch dort");
 
 

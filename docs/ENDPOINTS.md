@@ -1,4 +1,4 @@
-# Endpoints — five sources, one path
+# Endpoints — every source, one path
 
 Eight endpoints carry one per source and direction, and the rest of the plugin stays as it is; this paper applies to the endpoints of the client. The checklist and its pitfalls stand normatively in §21 of `SPECIFICATION.md`, the boundary in `CONTRACTS.md`.
 
@@ -11,7 +11,9 @@ Eight endpoints carry one per source and direction, and the rest of the plugin s
 
 `DownloadPipeline`, `UploadPipeline`, the plugin database, QA gates, the scheduler and the GUI layout are untouched. The SubDL endpoint is a thin translation around exactly the calls the pipeline made itself before, and the seam claims no wiring that does not exist — see `Wired`.
 
-**The fifth source brings no endpoint class, and that is on purpose.** subsource.net delivers its subtitles as containers it fetches itself, so `OwnsArchiveFetch` is false and the pipeline calls *that* engine's `FetchAsync` with the handle the search produced (F-M769). It therefore adds no `…Endpoint` type, and it adds no upload line either: the documented API has no submit route. Its routes, its limits and its own waits stand in [SUBSOURCE.md](SUBSOURCE.md).
+**subf2m.co brings no endpoint class either.** subf2m.co delivers its subtitles as containers it fetches itself (`OwnsArchiveFetch` false, so the pipeline calls that engine's `FetchAsync`), and it has no upload line at all: the page has no submission form (`/upload` answers 404). Its four page shapes, its 59 language keys and its two pack traps stand in [SUBF2M.md](SUBF2M.md).
+
+**subsource.net brings no endpoint class, and that is on purpose.** subsource.net delivers its subtitles as containers it fetches itself, so `OwnsArchiveFetch` is false and the pipeline calls *that* engine's `FetchAsync` with the handle the search produced (F-M769). It therefore adds no `…Endpoint` type, and it adds no upload line either: the documented API has no submit route. Its routes, its limits and its own waits stand in [SUBSOURCE.md](SUBSOURCE.md).
 
 ## The seam
 

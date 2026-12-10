@@ -68,8 +68,16 @@ public static class QaGates
     /// anderen am Gastgeber-Namen — die Zeile ist eine Gutschrift, kein Dialog, und sie kam durch,
     /// weil opensubtitles.com nie auf der Liste stand.
     /// </para>
+    /// <para>
+    /// F-M934 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): f2m.top steht als
+    /// vierter Gastgeber auf der Liste. Gemessen 08.12.2026 am Testkorpus von subf2m.co: 4 von 329 Dateien
+    /// trugen die Zeile `<font color=#ff0000>[ wWw.F2M.Top ]</font>`, dazu einzelne Gutschriften mit
+    /// Spendenlink. Der Gastgeber steht als Ausdruck mit Punkt (`f2m\.top`), weil der Punkt sonst ein
+    /// beliebiges Zeichen wäre.
+    /// </para>
     /// </summary>
-    private static readonly string[] SiteBannerHosts = { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com" };
+    private static readonly string[] SiteBannerHosts =
+        { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" };
 
     /// <summary>
     /// F-M883 (Betreiber-Anweisung 02.12.2026: „Wie banner bitte extern in eine json schreiben mit
@@ -185,10 +193,14 @@ public static class QaGates
             return false;
         }
 
+        // F-M934: geprueft wird der bereinigte UND der rohe Text. Die Bannerzeile von f2m.top steht
+        // vollstaendig in Markup (`<font …>[ wWw.F2M.Top ]</font>`); die Bereinigung nimmt das `[…]`
+        // mit weg, danach bleibt nur Leerraum — ein Muster auf den Gastgeber haette dort NIE gegriffen
+        // und waere ein toter Eintrag in der Liste. Gemessen 08.12.2026 an der echten Zeile.
         string klar = TagRegex.Replace(text, " ");
         foreach (Regex ausdruck in muster)
         {
-            if (ausdruck.IsMatch(klar))
+            if (ausdruck.IsMatch(klar) || ausdruck.IsMatch(text))
             {
                 return true;
             }

@@ -172,7 +172,7 @@ public static class SeasonEpisodeIndex
             using var http = new HttpClient(
                 new TmdbCacheHandler(
                     new TransientRetryHandler(
-                        new PacingHandler(new SocketsHttpHandler()))))
+                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))
             {
                 Timeout = TimeSpan.FromSeconds(30)
             };

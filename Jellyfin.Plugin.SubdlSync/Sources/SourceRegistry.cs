@@ -19,6 +19,7 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
+using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
@@ -64,7 +65,10 @@ public sealed class SourceRegistry
         // Karten, Register und der Rückfall der Abfrage lesen sie (F-M767/F-M768).
         // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1. subdl ist no. 2. Tvst ist no. 3. Mst ist no.4.
         // os ist no. 5"): die Standardreihenfolge ist neu gesetzt — die fuenfte Quelle fuehrt.
-        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+        // F-M933 (Betreiberansage 09.12.2026: „oder: right above tvst"): subf2m.co steht direkt UEBER
+        // tvsubtitles.net, also auf Platz 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
+        // moviesubtitles.org, opensubtitles.com.
+        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
 
     /// <summary>F-M768: der Sitz einer Quelle, oder null für einen Namen, diesen Build nicht kennt.</summary>
     /// <param name="key">Der Quellenschlüssel.</param>
@@ -228,6 +232,14 @@ public sealed class SourceRegistry
         var subsource = new SubsourceEngine(
             context, Settings(context, SubsourceEngine.SourceKey, SubsourceEngine.Declared));
 
+        // subf2m.co: kein Zugang, keine Schnittstelle — sie liest HTML. Sie hat wie subsource.net
+        // keinen Upload-Weg; ihr Download-Schalter und ihre Pack-Schalter stehen in ihrer eigenen Datei.
+        var subf2m = new Subf2mEngine(
+            null,
+            context,
+            seasonPacks: config.IsUploadEnabled(SubtitleProvider.Subf2m),
+            Settings(context, Subf2mEngine.SourceKey, Subf2mEngine.Declared));
+
         // F-M684: jede Engine geht EINMAL durch die sprechende Hülle — eine Debug-Zeile je Auftrag, eine
         // sichtbare Zeile je Fehlerfall, ein Zähler je Quelle. Die Hülle gibt Fähigkeiten und Felder
         // unverändert weiter; der Ablauf merkt nichts davon.
@@ -243,6 +255,7 @@ public sealed class SourceRegistry
             // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
             Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
+            Seal(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
             Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
@@ -388,6 +401,14 @@ public sealed class SourceRegistry
             // nennen könnte (die Schnittstelle hat keinen Konto-Endpunkt) — sie prüft ihren Schlüssel.
             new Subsource.SubsourceStatus(
                 context, Settings(context, Subsource.SubsourceEngine.SourceKey, Subsource.SubsourceEngine.Declared)),
+
+            // Die sechste Quelle: kein Konto, kein Schlüssel — eine Ampel, die die Seite anklopft.
+            new ReachabilityStatus(
+                Subf2m.Subf2mEngine.SourceKey,
+                "subf2m",
+                "subf2m (subf2m.co)",
+                Subf2m.Subf2mClient.BaseUrl,
+                context),
         };
 
     /// <summary>
@@ -427,13 +448,19 @@ public sealed class SourceRegistry
             _inner = inner;
 
             SourceCapabilities caps = inner.Capabilities;
-            var provider = Api.Endpoints.Provenance.Provider(caps.Key);
+
+            // F-M945 (Betreiber-Anweisung 09.12.2026: „Auch f2m Und mst brauchen keins"): „bereit" fragt
+            // nach dem, was DIESE Quelle braucht — nicht danach, ob es für sie ein Konto gibt. Die Regel
+            // steht in SourceSwitches seit F-M768: nur die Hauptsuche verlangt ihren Schlüssel, jede
+            // andere liest öffentlich oder führt ihren Zugang in ihrer eigenen Datei. Über
+            // `IsConfiguredForDownload(provider)` galten alle Quellen ohne Konto-Eintrag als „nicht
+            // bereit" — gemessen am 09.12.2026 brauchten tvsubtitles, subf2m und moviesubtitles keines.
             Capabilities = caps with
             {
                 DownloadEnabled = SourceSwitches.DownloadOn(caps.Key, config),
                 UploadEnabled = SourceSwitches.UploadOn(caps.Key, config),
-                ReadyForDownload = provider is { } d && config.IsConfiguredForDownload(d),
-                ReadyForUpload = provider is { } u && config.IsConfiguredForUpload(u),
+                ReadyForDownload = SourceSwitches.ReadyForDownload(caps.Key, config),
+                ReadyForUpload = SourceSwitches.ReadyForUpload(caps.Key, config),
             };
         }
 
