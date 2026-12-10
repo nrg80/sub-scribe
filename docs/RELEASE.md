@@ -13,6 +13,13 @@ doc-hygiene, leaves the forty code suites standing, and still builds, tags and p
 30 seconds instead of five minutes, and it aborts the moment a file outside `configPage.html`, `docs/`,
 `README.md`, `build.yaml` and `manifest.json` appears in the diff.
 
+A full round runs the suites this diff touches, not all of them. `scripts/tests/affected.sh` maps every
+changed file to the suites that can observe it, and the release reads that list from the last tag to the
+working tree. The binding between the papers and `counts.json` is always checked in full; only the run is
+narrowed, and the metric line names it (`Runde: 1 von 25 Suiten gefahren`). A file nobody has mapped forces
+the full round, and `--all` asks for it outright. Measured on a two-file change: five seconds instead of
+five minutes.
+
 ## The order
 
 The script commits and pushes the manifest first, then sets the tag, then creates the release, then downloads

@@ -26,6 +26,7 @@
 #   scripts/release.sh                 # version from build.yaml
 #   scripts/release.sh --dry-run       # build + verify, print the plan, touch nothing
 #   scripts/release.sh <ver> --fast    # settings page or papers only: skips the code suites
+#   scripts/release.sh <ver> --all     # full round even when the diff touches only a few suites
 #                                      # and the full metric run, refuses on any code change
 #   scripts/release.sh 12.1.12.82      # explicit version (must match build.yaml)
 
@@ -46,6 +47,8 @@ for a in "$@"; do
     case "$a" in
         --dry-run) DRY_RUN=1 ;;
         --fast)    FAST=1 ;;
+        # --all: volle Runde erzwingen, auch wenn der Diff nur wenige Suiten beruehrt.
+        --all)     FORCE_ALL=1 ;;
         *)         ARG="$a" ;;
     esac
 done
@@ -255,6 +258,40 @@ python3 scripts/tests/spec-doc/check.py | tail -3 \
 # every stated count to the suite that carries it (scripts/tests/counts.json) and holds the suite's own
 # total against the sum of its claims.
 say "Metriken"
+# F-M957 (Befund 10.12.2026, Betreiber-Anweisung: „Werde effizinter"): die volle Runde fuhr je Release
+# alle Suiten, auch die dieser Diff gar nicht beruehrt — sechs Minuten, davon der groesste Teil
+# Wiederholung. Jetzt entscheidet der Diff seit dem letzten Release, welche Suiten laufen.
+# Im Zweifel wird VOLL gefahren: eine unzugeordnete Datei, eine Aenderung an der Pruefmittel selbst
+# oder ein fehlender Vergleichspunkt heisst „alle".
+AFFECTED=""
+if [[ ${FORCE_ALL:-0} -eq 1 ]]; then
+    ok "(volle Runde verlangt)"
+elif [[ $FAST -eq 1 ]]; then
+    :
+else
+    PREV_TAG="$(git tag --list 'v*' | sort -V | tail -1)"
+    if [[ -z "$PREV_TAG" ]]; then
+        ok "(kein Vergleichspunkt — volle Runde)"
+    else
+        mapfile -t DIFF_FILES < <(git diff --name-only "$PREV_TAG"..HEAD | grep -v '^manifest.json$' || true)
+        mapfile -t DIRTY_FILES < <(git status --porcelain | awk '{ $1=""; sub(/^ /, ""); print }' | grep -v '^manifest.json$' || true)
+        ALL_FILES=("${DIFF_FILES[@]}" "${DIRTY_FILES[@]}")
+        if [[ ${#ALL_FILES[@]} -eq 0 ]]; then
+            ok "(kein Unterschied zu $PREV_TAG — nichts zu fahren)"
+            AFFECTED="none"
+        else
+            AFFECTED="$(bash scripts/tests/affected.sh --list "${ALL_FILES[@]}" | tr '\n' ' ' | sed 's/ *$//')"
+            if [[ -z "$AFFECTED" || "$AFFECTED" == "ALL" ]]; then
+                ok "(unzugeordnete Aenderung — volle Runde)"
+                AFFECTED=""
+            else
+                AFFECTED="$(echo "$AFFECTED" | tr ' ' ',')"
+                ok "Runde nach Diff seit $PREV_TAG: ${AFFECTED//,/, }"
+            fi
+        fi
+    fi
+fi
+
 if [[ $FAST -eq 1 ]]; then
     ok "(fast lane: the full metric run is skipped — it would run all forty suites)"
     python3 scripts/tests/gui-structure/check.py \
@@ -264,8 +301,12 @@ if [[ $FAST -eq 1 ]]; then
         || die "readability is not green"
     python3 scripts/tests/doc-hygiene/check.py "$ROOT" | tail -2 \
         || die "doc-hygiene is not green"
+elif [[ "$AFFECTED" == "none" ]]; then
+    ok "(nichts zu fahren — die Bindung wird trotzdem geprueft)"
+    python3 scripts/tests/counts/check.py --no-run | tail -3 \
+        || die "counts check failed — a stated check count is not carried by its suite"
 else
-    python3 scripts/tests/counts/check.py | tail -3 \
+    python3 scripts/tests/counts/check.py ${AFFECTED:+--suites=$AFFECTED} | tail -4 \
         || die "counts check failed — a stated check count is not carried by its suite"
 fi
 
@@ -283,7 +324,14 @@ JFDIR="${JF_TEST_DIR:-/opt/data/jf-test/jellyfin}"
 if [[ $FAST -eq 1 ]]; then
     ok "(fast lane: the code suites are skipped — nothing in the code moved)"
 elif [[ -d "$JFDIR" ]]; then
+    # F-M957: in der verkuerzten Runde nur die Suiten, die der Diff beruehrt.
+    betroffen() {
+        [[ -z "$AFFECTED" ]] && return 0
+        [[ ",$AFFECTED," == *",$1,"* ]]
+    }
+
     for suite in langcorrect archivecache seasonpack reporting; do
+        betroffen "$suite" || { ok "(nicht betroffen: $suite)"; continue; }
         python3 - "$suite" <<'PY' \
             || die "suite $suite is not bound in counts.json — she would run nowhere; bind her or put her back into this loop"
 import json, sys
@@ -293,16 +341,21 @@ PY
     done
 
     for suite in anchorgate forcedtitle aifilter; do
+        betroffen "$suite" || { ok "(nicht betroffen: $suite)"; continue; }
         OUT="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /opt/data/.dotnet/dotnet run \
             --project "scripts/tests/$suite/$suite.csproj" -- "$ROOT" 2>&1 | tail -2)"
         echo "$OUT"
         grep -q "all green" <<<"$OUT" || die "suite $suite is not green — the Lastenheft's counts and the code disagree"
     done
 
-    OUT="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /opt/data/.dotnet/dotnet run \
-        --project "$ROOT/scripts/tests/autosync/autosync.csproj" -- "$ROOT" 2>&1 | tail -2)"
-    echo "$OUT"
-    grep -q "ALL CASES PASSED" <<<"$OUT" || die "suite autosync is not green — the slot blocks and the code disagree"
+    if betroffen autosync; then
+        OUT="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /opt/data/.dotnet/dotnet run \
+            --project "$ROOT/scripts/tests/autosync/autosync.csproj" -- "$ROOT" 2>&1 | tail -2)"
+        echo "$OUT"
+        grep -q "ALL CASES PASSED" <<<"$OUT" || die "suite autosync is not green — the slot blocks and the code disagree"
+    else
+        ok "(nicht betroffen: autosync)"
+    fi
 else
     ok "(skipped: no Jellyfin reference at $JFDIR, set JF_TEST_DIR to run them)"
 fi

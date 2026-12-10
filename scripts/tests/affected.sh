@@ -20,10 +20,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 RUN=0
+LIST_ONLY=0
 FILES=()
 for a in "$@"; do
     case "$a" in
         --run) RUN=1 ;;
+        # --list: nur die Namen der betroffenen Suiten, eine je Zeile ("ALL", wenn eine Datei keine
+        # Zuordnung hat). So kann `scripts/release.sh` die Runde auf das Noetige kuerzen, statt jede
+        # Suite zu fahren, die dieser Diff gar nicht beruehrt (Befund 10.12.2026: sechs Minuten je
+        # Release, davon der groesste Teil Wiederholung).
+        --list) LIST_ONLY=1 ;;
         *) FILES+=("$a") ;;
     esac
 done
@@ -80,12 +86,14 @@ for f in "${FILES[@]}"; do
 done
 
 if [[ $ALL -eq 1 ]]; then
+    [[ $LIST_ONLY -eq 1 ]] && { echo "ALL"; exit 0; }
     echo "mindestens eine Datei ohne Zuordnung — volle Runde"
     echo "(die volle Runde faehrt ohnehin scripts/release.sh)"
     exit 0
 fi
 
 LIST="$(printf '%s\n' "${!SUITES[@]}" | sort)"
+[[ $LIST_ONLY -eq 1 ]] && { printf '%s\n' "$LIST"; exit 0; }
 
 # Dokumente haben eigene Pruefer, der Rest sind dotnet-Projekte.
 PY_DONE=0
