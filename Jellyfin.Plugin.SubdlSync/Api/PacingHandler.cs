@@ -58,6 +58,8 @@ public sealed class PacingHandler : DelegatingHandler
             await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        ExternalApiPacer.NoteCallStarted();   // F-M956: ein echter Aufruf geht jetzt raus
+
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (_tmdbSlot)

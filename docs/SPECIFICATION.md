@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.73.
+**Status:** Implementation — v12.4.2.74.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 86 requirements
-- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 41 requirements
+- [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 42 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
 - [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 52 requirements
@@ -2116,6 +2116,16 @@ The anchor is static because upload and download share **one** field — otherwi
 **(d)** Während einer Engine-Schleife wartet auch die TMDb-Kette nicht (F-M953) und die Marke fällt nicht — dort bezahlt der Eintrag am Ende einmal, und dieser bezahlte Eintrag rückt den Anker auf jetzt. So zahlt niemand doppelt.
 
 **(e)** Damit zählt die Arbeit zwischen zwei TMDb-Aufrufen (Antwort auswerten, Kandidaten ordnen) als Wartezeit mit, statt obendrauf zu kommen.
+
+**F-M956 [U]:** **Ein Eintrag, den keine Quelle gefragt hat, kostet keine Pause.** Betreiber-Anweisung 10.12.2026 auf den Befund zum Leerlauf, wörtlich: „Ja."
+
+**(a)** Gezählt wird der Aufruf, der wirklich rausgeht. Eine Schleife, in der alles im Refetch-Fenster übersprungen wurde oder alle Quellen abgeschaltet sind, hat keinen Aufruf.
+
+**(b)** Steht der Zähler auf null, wird nichts gewartet — der Eintrag ist trotzdem bezahlt, der Anker der TMDb-Slots rückt trotzdem auf jetzt.
+
+**(c)** Der Zähler gilt je Engine-Schleife und beginnt bei jeder bei null. Gemessen vor der Änderung: 246 von 249 Einträgen ohne einen einzigen Aufruf, zusammen 123 s Wartezeit.
+
+**(d)** Die Zeile im Protokoll: `engine sweep {Ist} ms, no engine was asked, nothing is paid`.
 
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".

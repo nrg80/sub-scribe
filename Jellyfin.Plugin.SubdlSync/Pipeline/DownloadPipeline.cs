@@ -1815,6 +1815,22 @@ public sealed class DownloadPipeline : IDisposable
         int restMs = sollMs - istMs;
         string datei = Path.GetFileName(item.Path ?? item.Name);
 
+        // F-M956 (Betreiber-Anweisung 10.12.2026, auf die Frage nach dem Leerlauf: „Ja"): hat keine
+        // Quelle wirklich gefragt — alles im Refetch-Fenster übersprungen, alle Quellen abgeschaltet —,
+        // dann ist auch nichts zu bezahlen. Gemessen 10.12.2026: 246 von 249 Eintraegen hatten keinen
+        // einzigen Aufruf und verbrannten zusammen 123 s.
+        if (Api.ExternalApiPacer.SweepCalls == 0)
+        {
+            LogUtil.PerItem(
+                _config.LogMode,
+                _logger,
+                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, no engine was asked, nothing is paid (F-M956)",
+                datei,
+                istMs);
+            Api.ExternalApiPacer.MarkPausePaid();
+            return;
+        }
+
         if (restMs <= 0)
         {
             LogUtil.PerItem(

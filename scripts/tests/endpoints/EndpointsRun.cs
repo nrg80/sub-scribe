@@ -1531,6 +1531,23 @@ internal static class Program
             && downloadSource.Contains("{Recent} already searched within the window (F-M951)", StringComparison.Ordinal)
             && downloadSource.Contains("_searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949", StringComparison.Ordinal));
 
+        var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f956Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        Check("F-M956: ohne echten Aufruf wird nichts bezahlt",
+            // Anweisung 10.12.2026: ein Eintrag, den keine Quelle gefragt hat, kostet keine Pause.
+            f956Pacer.Contains("public static int SweepCalls => Volatile.Read(ref _sweepCalls);", StringComparison.Ordinal)
+            && f956Pipe.Contains("if (Api.ExternalApiPacer.SweepCalls == 0)", StringComparison.Ordinal)
+            && f956Pipe.Contains("no engine was asked, nothing is paid (F-M956)", StringComparison.Ordinal));
+        Check("F-M956: gezaehlt wird der Aufruf, der wirklich rausgeht",
+            f956Handler.Contains("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
+            && f956Handler.IndexOf("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
+               < f956Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal)
+            && f956Pacer.Contains("public static void NoteCallStarted()", StringComparison.Ordinal));
+        Check("F-M956: jede Engine-Schleife beginnt bei null",
+            f956Pacer.Contains("Interlocked.Exchange(ref _sweepCalls, 0);", StringComparison.Ordinal)
+            && f956Pacer.Contains("Interlocked.Increment(ref _sweepCalls);", StringComparison.Ordinal));
+
         var f955Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f955Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
         var f955Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));

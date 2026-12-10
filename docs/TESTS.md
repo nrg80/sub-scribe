@@ -1421,6 +1421,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T573:** Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus (F-M947), in `endpoints`. **1 Prüfung**. Die Hauptsuche wird einmal je Lauf auf ihren Abruf-Topf geprüft, und der Grund sagt, dass auch nicht mehr gesucht wird.
 
+**T580:** Ein Eintrag ohne echten Quellenaufruf kostet keine Pause (F-M956), in `endpoints`. **3 Prüfungen**. Der Zähler steht auf null und die Pause entfällt, gezählt wird der Aufruf der wirklich rausgeht, und jede Schleife beginnt bei null.
+
 **T579:** Der API-Abstand der TMDb-Aufrufe wird vor dem Aufruf gehalten (F-M955), in `endpoints`. **4 Prüfungen**. Der Slot wird vor dem Senden gehalten und rechnet ab dem Ende des letzten Aufrufs, die Marke fällt nach der Antwort, ein bezahlter Eintrag rückt den Anker — und der Slot gehört der TMDb-Kette: die Quellen zahlen weiter nach der Antwort.
 
 **T578:** Auch der Transferslot wartet nur den Rest, mit der eingestellten Rate (F-M954), in `endpoints`. **2 Prüfungen**. Der Slot rechnet mit `TransferIntervalMs()` (3600/Rate, keine Streuung), und er gibt die tatsächlich gewartete Zeit zurück, die im Protokoll erscheint.

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.73"
+version: "12.4.2.74"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.74: an item whose engines were all skipped pays no rate limit at all — nothing was asked,
+       nothing is owed (F-M956).
   v12.4.2.73: the rate limit is paid once per item (F-M953), the transfer slot waits only the rest to
        the configured rate (F-M954), and the API spacing is waited BEFORE the call, measured from the
        end of the last one (F-M955).

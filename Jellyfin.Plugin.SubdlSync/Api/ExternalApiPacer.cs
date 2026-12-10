@@ -52,6 +52,15 @@ public static class ExternalApiPacer
     /// <summary>F-M955: Schloss um den Anker.</summary>
     private static readonly object _slotLock = new();
 
+    /// <summary>
+    /// F-M956: wie viele echte Aufrufe in der laufenden Engine-Schleife stecken. Nur wenn hier etwas
+    /// steht, ist die Pause des Eintrags fällig — „nichts gefragt" kostet nichts.
+    /// </summary>
+    private static int _sweepCalls;
+
+    /// <summary>F-M956: die Anzahl der echten Aufrufe der laufenden Engine-Schleife.</summary>
+    public static int SweepCalls => Volatile.Read(ref _sweepCalls);
+
     /// <summary>Gets the pause that is currently drawn after each external call.</summary>
     public static int PauseMs => Volatile.Read(ref _pauseMs);
 
@@ -90,6 +99,18 @@ public static class ExternalApiPacer
         if (ms > 0 && !ct.IsCancellationRequested)
         {
             await Task.Delay(ms, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// F-M956: zählt einen echten Aufruf, der jetzt rausgeht. Während einer Engine-Schleife (F-M953)
+    /// ist das der einzige Grund, warum der Eintrag am Ende überhaupt etwas zahlt.
+    /// </summary>
+    public static void NoteCallStarted()
+    {
+        if (_suspended.Value)
+        {
+            Interlocked.Increment(ref _sweepCalls);
         }
     }
 
@@ -175,6 +196,7 @@ public static class ExternalApiPacer
     /// <returns>Ein Bereich, der die Aussetzung beim Verlassen wieder aufhebt.</returns>
     public static IDisposable SuspendForSweep()
     {
+        Interlocked.Exchange(ref _sweepCalls, 0);   // F-M956: die Schleife beginnt bei null
         bool vorher = _suspended.Value;
         _suspended.Value = true;
         return new SweepScope(vorher);

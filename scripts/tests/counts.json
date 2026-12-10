@@ -2059,6 +2059,12 @@
       "checks": 4,
       "requirement": "F-M955",
       "title": "Der API-Abstand wird vor dem Aufruf gehalten"
+    },
+    "T580": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M956",
+      "title": "Ohne echten Aufruf keine Pause"
     }
   }
 }
