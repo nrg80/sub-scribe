@@ -1827,7 +1827,6 @@ public sealed class DownloadPipeline : IDisposable
                 "[Sub Scribe-D] {File} — engine sweep {Ist} ms, no engine was asked, nothing is paid (F-M956)",
                 datei,
                 istMs);
-            Api.ExternalApiPacer.MarkPausePaid();
             return;
         }
 
@@ -1840,7 +1839,6 @@ public sealed class DownloadPipeline : IDisposable
                 datei,
                 istMs,
                 sollMs);
-            Api.ExternalApiPacer.MarkPausePaid();   // F-M955: der Eintrag ist bezahlt
             return;
         }
 
@@ -1854,10 +1852,6 @@ public sealed class DownloadPipeline : IDisposable
             sollMs);
 
         await Task.Delay(restMs, ct).ConfigureAwait(false);
-
-        // F-M955: der Eintrag hat bezahlt — der Anker der API-Slots rueckt auf jetzt, damit der
-        // naechste Aufruf ausserhalb der Schleife nicht ein zweites Mal zahlt.
-        Api.ExternalApiPacer.MarkPausePaid();
     }
 
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)

@@ -161,27 +161,12 @@ public static class ExternalApiPacer
 
     /// <summary>
     /// F-M955: setzt den Anker auf JETZT — nach einer Anfrage, die wirklich stattgefunden hat, auch
-    /// wenn sie mit einem Fehlerstatus antwortete. Während einer Engine-Schleife (F-M953) passiert
-    /// nichts: dort bezahlt der Eintrag am Ende einmal.
+    /// wenn sie mit einem Fehlerstatus antwortete. Das gilt auch innerhalb einer Engine-Schleife: ein
+    /// echter TMDb-Aufruf ist ein echter Aufruf. Betreiber-Frage 10.12.2026, wörtlich: „Wie der Anker
+    /// gilt trotzdem als bezahlt?" — er gilt nicht: der Anker rückt NUR durch echte Aufrufe, niemals
+    /// durch eine bezahlte Pause und niemals durch einen Eintrag, der nichts gefragt hat.
     /// </summary>
     public static void MarkCallEnd()
-    {
-        if (_suspended.Value)
-        {
-            return;
-        }
-
-        lock (_slotLock)
-        {
-            _lastCallEndUtc = DateTime.UtcNow;
-        }
-    }
-
-    /// <summary>
-    /// F-M953: der Eintrag hat sein Rate-Limit bezahlt — der Anker rückt auf JETZT, damit der nächste
-    /// Aufruf außerhalb der Schleife ab hier rechnet und nicht doppelt zahlt.
-    /// </summary>
-    public static void MarkPausePaid()
     {
         lock (_slotLock)
         {

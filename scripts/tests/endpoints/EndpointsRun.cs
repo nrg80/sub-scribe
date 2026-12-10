@@ -1568,9 +1568,15 @@ internal static class Program
             && f955Reg.Split("tmdbSlot: true").Length - 1 == 2
             && !f955Scribe.Contains("tmdbSlot: true", StringComparison.Ordinal)
             && f955Handler.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal));
-        Check("F-M955: waehrend der Engine-Schleife wartet nichts, und der bezahlte Eintrag rueckt den Anker",
-            f955Pacer.Contains("public static void MarkPausePaid()", StringComparison.Ordinal)
-            && f955Pipe.Contains("Api.ExternalApiPacer.MarkPausePaid();", StringComparison.Ordinal));
+        // Betreiber-Frage 10.12.2026: "Wie der Anker gilt trotzdem als bezahlt?" — er gilt nicht.
+        // Der Anker rueckt NUR durch echte Aufrufe (MarkCallEnd), nie durch eine bezahlte Pause und nie
+        // durch einen Eintrag, der nichts gefragt hat. Auch in der Schleife zaehlt ein echter Aufruf.
+        Check("F-M955: der Anker rueckt nur durch echte Aufrufe, nicht durch eine bezahlte Pause",
+            f955Pacer.Contains("public static void MarkCallEnd()", StringComparison.Ordinal)
+            && !f955Pacer.Contains("MarkPausePaid", StringComparison.Ordinal)
+            && !f955Pipe.Contains("MarkPausePaid", StringComparison.Ordinal)
+            && f955Pacer.IndexOf("public static void MarkCallEnd()", StringComparison.Ordinal)
+               < f955Pacer.IndexOf("_lastCallEndUtc = DateTime.UtcNow;", StringComparison.Ordinal));
 
         var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));

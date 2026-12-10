@@ -2113,15 +2113,17 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(c)** Die Quellen-Ketten (tvsubtitles, moviesubtitles, SubDL, subsource, os) behalten die Pause NACH der Antwort; für ihre Suchen gilt die Pause je Eintrag (F-M953).
 
-**(d)** Während einer Engine-Schleife wartet auch die TMDb-Kette nicht (F-M953) und die Marke fällt nicht — dort bezahlt der Eintrag am Ende einmal, und dieser bezahlte Eintrag rückt den Anker auf jetzt. So zahlt niemand doppelt.
+**(d)** Während einer Engine-Schleife wartet auch die TMDb-Kette nicht (F-M953) — der Eintrag bezahlt am Ende einmal. Die Marke fällt aber auch dort: ein echter TMDb-Aufruf ist ein echter Aufruf.
 
-**(e)** Damit zählt die Arbeit zwischen zwei TMDb-Aufrufen (Antwort auswerten, Kandidaten ordnen) als Wartezeit mit, statt obendrauf zu kommen.
+**(e)** Der Anker rückt **nur** durch echte Aufrufe. Eine bezahlte Pause rückt ihn nicht, und ein Eintrag, der nichts gefragt hat, rückt ihn auch nicht — sonst würde der nächste Aufruf grundlos warten.
+
+**(f)** Damit zählt die Arbeit zwischen zwei TMDb-Aufrufen (Antwort auswerten, Kandidaten ordnen) als Wartezeit mit, statt obendrauf zu kommen.
 
 **F-M956 [U]:** **Ein Eintrag, den keine Quelle gefragt hat, kostet keine Pause.** Betreiber-Anweisung 10.12.2026 auf den Befund zum Leerlauf, wörtlich: „Ja."
 
 **(a)** Gezählt wird der Aufruf, der wirklich rausgeht. Eine Schleife, in der alles im Refetch-Fenster übersprungen wurde oder alle Quellen abgeschaltet sind, hat keinen Aufruf.
 
-**(b)** Steht der Zähler auf null, wird nichts gewartet — der Eintrag ist trotzdem bezahlt, der Anker der TMDb-Slots rückt trotzdem auf jetzt.
+**(b)** Steht der Zähler auf null, wird nichts gewartet. Der Anker der TMDb-Slots rückt dabei **nicht** (F-M955 (e)): es gab keinen Aufruf, also auch nichts zu datieren.
 
 **(c)** Der Zähler gilt je Engine-Schleife und beginnt bei jeder bei null. Gemessen vor der Änderung: 246 von 249 Einträgen ohne einen einzigen Aufruf, zusammen 123 s Wartezeit.
 
