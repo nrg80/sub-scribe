@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.43",
-        "changelog": "v12.4.2.43: subtitles that are not saved as UTF-8 are read with their own character set, so Cyrillic,\n       Greek, Arabic, Hebrew and the Asian scripts keep their text. Their alignment finds its anchors\n       again instead of treating every line as a sound effect (F-M931, F-M932).",
+        "version": "12.4.2.76",
+        "changelog": "v12.4.2.76: no long clock — an empty answer no longer parks the whole item for 30 days",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.43/Jellyfin.Plugin.SubdlSync_12.4.2.43.zip",
-        "checksum": "4817ab3142552f88676f99c72aeee033",
-        "timestamp": "2026-12-08T16:02:45Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.76/Jellyfin.Plugin.SubdlSync_12.4.2.76.zip",
+        "checksum": "de68954bd514f9c23759e2154f956859",
+        "timestamp": "2026-12-10T02:06:56Z"
       }
     ]
   }
