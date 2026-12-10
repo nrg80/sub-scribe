@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.76",
-        "changelog": "v12.4.2.76: no long clock — an empty answer no longer parks the whole item for 30 days",
+        "version": "12.4.2.77",
+        "changelog": "v12.4.2.77: an unknown quota takes no source out of the run — only a confirmed spent allowance does\n       (F-M960).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.76/Jellyfin.Plugin.SubdlSync_12.4.2.76.zip",
-        "checksum": "de68954bd514f9c23759e2154f956859",
-        "timestamp": "2026-12-10T02:06:56Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.77-dev/Jellyfin.Plugin.SubdlSync_12.4.2.77.zip",
+        "checksum": "cddc30a91a2adc95b7039bc00b394667",
+        "timestamp": "2026-12-10T06:57:28Z"
       }
     ]
   }
