@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.73",
-        "changelog": "v12.4.2.73: the rate limit is paid once per item (F-M953), the transfer slot waits only the rest to\n       the configured rate (F-M954), and the API spacing is waited BEFORE the call, measured from the\n       end of the last one (F-M955).",
+        "version": "12.4.2.74",
+        "changelog": "v12.4.2.74: an item whose engines were all skipped pays no rate limit at all — nothing was asked,\n       nothing is owed (F-M956).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.73-dev/Jellyfin.Plugin.SubdlSync_12.4.2.73.zip",
-        "checksum": "91457641c85fdd271201296b5bd1d067",
-        "timestamp": "2026-12-09T23:49:49Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.74-dev/Jellyfin.Plugin.SubdlSync_12.4.2.74.zip",
+        "checksum": "2407d56a3ba4cb337fb4115a990f8f74",
+        "timestamp": "2026-12-10T00:40:48Z"
       }
     ]
   }
