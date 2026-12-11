@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.88"
+version: "12.4.2.93"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,17 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead
+       of the media hash, so uploaded episodes are seen again (F-M977).
+  v12.4.2.92: a pack counts as uploaded when its upload field is filled — the numeric id arrives
+       later with postprocessing and is only a handle (F-M975, F-M976).
+  v12.4.2.91: a pack note says "uploaded" without pretending the pack name is an id; a later id
+       replaces it (F-M976). Only numeric SubDL ids count as proof of a container (F-M975).
+  v12.4.2.90: a pack note without a pack id no longer closes a season — SubDL marks must carry an
+       id, otherwise the container is offered again (F-M975). Title bans now escalate 5/30/90 days
+       and then never (F-M974).
+  v12.4.2.89: an arrival run keeps its collected ids until it reads them — since 12.4.2.85 every
+       arrival cycle died with "no arrivals collected" and nothing was uploaded on arrival (F-M973).
   v12.4.2.88: a stored "no pack" verdict now names why it no longer applies — fingerprint of the
        signature and the part that drifted (aired list, files, or both) (F-M972).
   v12.4.2.87: the language coverage is read once per item and, during a run, from the rows the

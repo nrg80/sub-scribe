@@ -486,6 +486,16 @@ public sealed class SeasonPackCoordinator
                     continue;
                 }
 
+                // F-M975: die Marke ist da, aber ohne Kennung — sie schliesst die Staffel nicht mehr.
+                if (string.Equals(quelle, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(alteZeile.PackId))
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: the note for {Source} has no upload recorded, so it does not close the season; the container is offered again (F-M975).",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), quelle);
+                }
+
                 if (_registry.ResetPackMark(imdbId, season, lang, hi, quelle))
                 {
                     LogUtil.Normal(
@@ -1301,15 +1311,17 @@ public sealed class SeasonPackCoordinator
         string? packId = result.SourceId;
         if (string.IsNullOrWhiteSpace(packId))
         {
-            packId = await ResolveOwnPackIdAsync(releases: plan.Releases, key, ct).ConfigureAwait(false)
-                     ?? plan.Name;
-            if (packId == plan.Name)
+            packId = await ResolveOwnPackIdAsync(releases: plan.Releases, key, ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(packId))
             {
-                // F-M421: the pack row then carries the NAME instead of an id — say so, because a pack
-                // without an id cannot be deleted or matched against the account's own list later.
+                // F-M976 (Betreiber-Anweisung 11.12.2026: „Sobald hochgeladen wurde die Markierung
+                // uploaded setzen und später, sollten wir eine Kennung erhalten, durch diese ersetzen"):
+                // Die Marke sagt „hochgeladen" — sie traegt aber NICHT den Pack-Namen als Kennung.
+                // Bis 12.4.2.90 fiel hier der Pack-Name ein; damit hatte jede Marke einen Griff, der
+                // keiner war, und das Tor konnte sie nicht von einer echten Kennung unterscheiden.
                 _logger.LogWarning(
-                    "[Sub Scribe] no pack id for {Imdb} S{Season} [{Lang}] — the pack row carries its name \"{Name}\" instead of an id.",
-                    key.ImdbId, key.Season, SeasonPack.LangTag(key.Lang, key.Hi), plan.Name);
+                    "[Sub Scribe] no pack id for {Imdb} S{Season} [{Lang}] — the note says uploaded and stays without an id, it can be replaced later (F-M976).",
+                    key.ImdbId, key.Season, SeasonPack.LangTag(key.Lang, key.Hi));
             }
         }
 

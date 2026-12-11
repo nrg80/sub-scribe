@@ -1376,7 +1376,7 @@ internal static class Program
             tfs615.Contains("NOT attached — the ladder can only count within the run", StringComparison.Ordinal)
             && (tfs615.Contains("NOT in the store — the ladder runs again (F-M618)", StringComparison.Ordinal)
                 || tfs615.Contains("not in the store (F-M615)", StringComparison.Ordinal))
-            && tfs615.Contains("is closed ({Reason}, attempts {Attempts})", StringComparison.Ordinal));
+            && tfs615.Contains("is closed ({Reason}, attempts {Attempts}, closing {Closings})", StringComparison.Ordinal));
         Check("F-M615: das Plugin haengt das Protokoll beim Start an",
             pl615.Contains("TitleFailureStore.AttachLogger(logger);", StringComparison.Ordinal));
 
@@ -4945,7 +4945,7 @@ internal static class Program
             leiter771.Contains("TitleFailureStore.IsProbe(quelle, titelId)", StringComparison.Ordinal)
             && store771.Contains("public static bool IsProbe(string source, string titleId)", StringComparison.Ordinal)
             && store771.Contains("reopened for a probe after {Days:0} day(s)", StringComparison.Ordinal)
-            && store771.Contains("closed and written until {Until:yyyy-MM-dd HH:mm}", StringComparison.Ordinal),
+            && store771.Contains("closed ({Closings}) {Until}", StringComparison.Ordinal),
             "ein Zug bei der Probe, zwei Logzeilen");
 
         // ---- 25. F-M772 bis F-M778: die eine TMDb-Ablage -------------------------------------
@@ -6073,6 +6073,107 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"))
                 .Contains("pack verdict re-examined", StringComparison.Ordinal),
             "Log-Zeile fehlt");
+
+
+        // ---- F-M973 (T595): ein Ankunftslauf behaelt seine Kennungen -----------------------------
+        string disp973 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        int cut = disp973.IndexOf("_cycleActive = true;", StringComparison.Ordinal);
+        int end = cut > 0 ? disp973.IndexOf("var eventDirection", cut, StringComparison.Ordinal) : -1;
+        string nonActive = cut > 0 && end > cut ? disp973.Substring(cut, end - cut) : "";
+        Check(
+            "F-M973: TimerFired leert das Kennungsfeld nicht vorzeitig",
+            nonActive.Contains("pending = _pendingEventIds;", StringComparison.Ordinal)
+            && !nonActive.Contains("_pendingEventIds = null;", StringComparison.Ordinal),
+            "Feld wird vor dem Lauf geleert");
+        Check(
+            "F-M973: der Lauf verbraucht das Feld selbst",
+            disp973.Contains("onlyItems = _pendingEventIds;", StringComparison.Ordinal)
+            && disp973.Contains("_pendingEventIds = null; // consumed by this cycle", StringComparison.Ordinal),
+            "PrepareCycleState verbraucht nicht");
+        Check(
+            "F-M973: laufender Zyklus uebergibt weiter an den Nachlauf",
+            disp973.Contains("debounce fired during a running cycle", StringComparison.Ordinal),
+            "Nachlauf-Uebergabe fehlt");
+
+
+        // ---- F-M975 (T596): eine Marke ohne Kennung schliesst keine Staffel -----------------------
+        string reg975 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M975: HasPack prueft die Belegbarkeit",
+            reg975.Contains("&& Belegbar(source, row)", StringComparison.Ordinal),
+            "Belegbar fehlt im Tor");
+        Check(
+            "F-M975: bei SubDL entscheidet das Hochlade-Feld, tvsubtitles bleibt ausgenommen",
+            reg975.Contains("string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && reg975.Contains("|| row.UploadedAt is not null", StringComparison.Ordinal),
+            "Ausnahme fehlt");
+        Check(
+            "F-M975: der uebergangene Fall wird protokolliert",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("has no upload recorded, so it does not close the season", StringComparison.Ordinal),
+            "Log-Zeile fehlt");
+
+
+        // ---- F-M974 (T597): die Titelsperre steigt in Stufen -------------------------------------
+        string tfs974 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
+        Check(
+            "F-M974: die Kaskade steht bei 5, 30 und 90 Tagen",
+            tfs974.Contains("TimeSpan.FromDays(5),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromDays(90),", StringComparison.Ordinal),
+            "Kaskade fehlt");
+        Check(
+            "F-M974: ab der vierten Sperre wird nicht mehr geoeffnet",
+            tfs974.Contains("public const int NeverRung = 4;", StringComparison.Ordinal)
+            && tfs974.Contains("return DateTime.MaxValue;", StringComparison.Ordinal),
+            "Endstufe fehlt");
+        Check(
+            "F-M974: die Zeile zaehlt die Sperre mit",
+            tfs974.Contains("row.Closings += 1;", StringComparison.Ordinal)
+            && tfs974.Contains("ReopenAt(row.Written, id, row.Closings)", StringComparison.Ordinal),
+            "Stufe wird nicht gezaehlt");
+
+
+        // ---- F-M976 (T598): die Marke sagt "hochgeladen", die Kennung kommt spaeter ----------------
+        Check(
+            "F-M976: der Pack-Name wird nicht mehr als Kennung eingetragen",
+            !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("?? plan.Name", StringComparison.Ordinal),
+            "Name faellt weiterhin als Kennung ein");
+        Check(
+            "F-M976: die Marke bleibt ohne Kennung erhalten",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("the note says uploaded and stays without an id", StringComparison.Ordinal),
+            "Hinweis fehlt");
+        Check(
+            "F-M976: die Kennung ist ein Griff, kein Beleg",
+            reg975.Contains("row.UploadedAt is not null", StringComparison.Ordinal)
+            && !reg975.Contains("char.IsDigit", StringComparison.Ordinal),
+            "Kennung entscheidet weiterhin ueber den Beleg");
+
+
+        // ---- F-M977 (T599): die Quittung wird je Folge gelesen ------------------------------------
+        string pipe977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        string reg977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M977: der Plan fragt die Quittungen je Folge",
+            pipe977.Contains("Registry.UploadedPairsOfEpisode(imdbId, season, episode.IndexNumber ?? 0)", StringComparison.Ordinal),
+            "Abfrage je Folge fehlt");
+        Check(
+            "F-M977: eine gefuellte Zeile zaehlt, eine leere nicht",
+            reg977.Contains("string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && reg977.Contains("&& x.Season == season", StringComparison.Ordinal)
+            && reg977.Contains("&& x.Episode == episode", StringComparison.Ordinal),
+            "Bedingung der Quittung fehlt");
+        Check(
+            "F-M977: der Medien-Hash bleibt der zweite Zeuge",
+            pipe977.Contains("foreach (var row in Registry.GetEmbeds(mediaHash))", StringComparison.Ordinal),
+            "zweiter Zeuge entfernt");
+        Check(
+            "F-M977: die Quittung zaehlt auch bei der Staffelfrage",
+            reg977.Contains("foreach (var wagen in _db.Sidecars.FindAll()", StringComparison.Ordinal)
+            && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
+            "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
         if (_failures > 0)
         {

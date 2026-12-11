@@ -1102,6 +1102,38 @@ public sealed class ContentHashRegistry : IDisposable
         return found;
     }
 
+    /// <summary>
+    /// F-M977: die Quittungen EINER Folge — jede Seitenwagen-Zeile mit gefuelltem Status
+    /// <c>uploaded</c>, abgefragt ueber Serie, Staffel und Folge statt ueber einen Hash.
+    /// <para>
+    /// Die Zeile ist die Quittung: steht etwas darin, ist die Sprache hochgeladen; ist sie leer,
+    /// nicht (Betreiber-Regel 11.12.2026). Der Medien-Hash taugt dafuer nicht — die Zeile haengt am
+    /// Hash der Untertiteldatei, nicht am Hash der MKV.
+    /// </para>
+    /// </summary>
+    /// <param name="imdbId">Serie.</param>
+    /// <param name="season">Staffel.</param>
+    /// <param name="episode">Folge.</param>
+    /// <returns>Die hochgeladenen (Sprache, HI)-Paare dieser Folge.</returns>
+    public List<(string Language, bool HearingImpaired)> UploadedPairsOfEpisode(string imdbId, int season, int episode)
+    {
+        if (string.IsNullOrWhiteSpace(imdbId) || season <= 0 || episode <= 0)
+        {
+            return new List<(string Language, bool HearingImpaired)>();
+        }
+
+        return _db.Sidecars.FindAll()
+            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
+                        && x.Season == season
+                        && x.Episode == episode
+                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
+                        && x.Forced != true
+                        && !string.IsNullOrWhiteSpace(x.Language))
+            .Select(x => (x.Language, x.HearingImpaired ?? false))
+            .Distinct()
+            .ToList();
+    }
+
     /// <summary>All embedded tracks of a file, ordered by position.</summary>
     /// <param name="mediaHash">Parent media hash.</param>
     /// <returns>Tracks.</returns>
@@ -1777,6 +1809,22 @@ public sealed class ContentHashRegistry : IDisposable
             {
                 numbers.Add(episode);
             }
+        }
+
+        // F-M977: auch die Quittungszeilen eines Seitenwagens zaehlen. Sie haengen an der Folge
+        // (Serie, Staffel, Folge), nicht am Medien-Hash — der Weg oben sieht sie deshalb nie. Ohne
+        // diesen Zeugen galt eine Staffel, deren Texte als Seitenwagen hochgingen, als "keine Sprache
+        // in der Datei" (gemessen 11.12.2026 auf jf-test an Better Call Saul S01).
+        foreach (var wagen in _db.Sidecars.FindAll()
+            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
+                        && x.Season == season
+                        && string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
+                        && (x.HearingImpaired ?? false) == hearingImpaired
+                        && x.Forced != true
+                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
+                        && x.Episode is int e && e > 0))
+        {
+            numbers.Add(wagen.Episode!.Value);
         }
 
         return numbers.OrderBy(x => x).ToList();
@@ -2590,7 +2638,27 @@ public sealed class ContentHashRegistry : IDisposable
         // Umstellung jede Staffel der Bibliothek erneut hochladen.
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
+           && Belegbar(source, row)
            && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
+
+    /// <summary>
+    /// F-M975 (Betreiber-Korrektur 11.12.2026: „Gilt als hochgeladen, wenn das Feld ausgefuellt
+    /// wurde"): Fuer SubDL entscheidet das Hochlade-Feld, nicht die Kennung.
+    /// <para>
+    /// Der Einzel-Upload holt seine Kennung am Laufende aus der eigenen Liste nach (F-M588); der Pack
+    /// tat das nie. Eine Annahme ohne Kennung (F-M603) wurde damit zum Beweis, den niemand nachsehen
+    /// kann — und das Tor schloss die Staffel dauerhaft. Ohne Kennung wird der Behaelter jetzt erneut
+    /// angeboten: nimmt ihn die Quelle an, ist es ein echter Beleg; lehnt sie mit „duplicate" ab, ist
+    /// die Absage der echte Beleg. tvsubtitles ist ausgenommen — dort ist der Behaelter die Datei
+    /// selbst, und die Quelle nennt keine Kennung (F-M687).
+    /// </para>
+    /// </summary>
+    /// <param name="source">The source whose note is being read.</param>
+    /// <param name="row">The note.</param>
+    /// <returns>True when the note may close the season.</returns>
+    private static bool Belegbar(string source, PackView row)
+        => !string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
+           || row.UploadedAt is not null;
 
     /// <summary>
     /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?

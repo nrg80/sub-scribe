@@ -2149,6 +2149,36 @@
       "checks": 4,
       "requirement": "F-M972",
       "title": "Pack-Urteil nennt den Grund seiner Ungueltigkeit"
+    },
+    "T595": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M973",
+      "title": "Ankunftslauf behaelt seine Kennungen"
+    },
+    "T596": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M975",
+      "title": "Pack-Marke ohne Kennung schliesst keine Staffel"
+    },
+    "T597": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M974",
+      "title": "Titelsperre steigt in Stufen 5/30/90 und schliesst dann endgueltig"
+    },
+    "T598": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M976",
+      "title": "Pack-Marke ohne Name-als-Kennung"
+    },
+    "T599": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M977",
+      "title": "Quittung je Folge statt ueber den Medien-Hash"
     }
   }
 }

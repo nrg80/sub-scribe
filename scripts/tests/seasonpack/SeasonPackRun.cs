@@ -486,11 +486,13 @@ internal static class Program
               == "Foundation S01 - complete season [FR]",
             "no names, no facts — the neutral label stands in");
         Check(coordinator.Contains("DRY-RUN would upload season pack", StringComparison.Ordinal), "a dry run names the pack it would send and sends nothing");
-        // F-M414: the id comes from mySubtitles right after the upload; the pack name is only the
-        // last resort when the account's own list has nothing matching.
+        // F-M414/F-M976: the id comes from mySubtitles right after the upload. When the list has
+        // nothing matching, the note stays WITHOUT an id — the name is no handle (operator order
+        // 11.12.2026: "uploaded now, replaced by the id later").
         Check(coordinator.Contains("ResolveOwnPackIdAsync", StringComparison.Ordinal)
-              && coordinator.Contains("?? plan.Name", StringComparison.Ordinal),
-            "the pack takes its id from mySubtitles and keeps the name only as the last resort");
+              && !coordinator.Contains("?? plan.Name", StringComparison.Ordinal)
+              && coordinator.Contains("the note says uploaded and stays without an id", StringComparison.Ordinal),
+            "the pack takes its id from mySubtitles; without one the note stays without an id (F-M976)");
 
         var pipeline = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
 
@@ -1458,7 +1460,7 @@ internal static class Program
                         "tt650", 2, "EN", false, Grund, "fingerprint-of-the-pack",
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, signature: "sig-A");
                     reg.RecordPack(
-                        "tt650", 2, "EN", false, "Show.S02.1080p", "tt650.S02.x.EN",
+                        "tt650", 2, "EN", false, "Show.S02.1080p", "3840870",
                         new[] { 1, 2, 3, 4, 5, 6, 7, 8 },
                         Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource,
                         absorbedIds: null,
