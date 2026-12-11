@@ -6151,6 +6151,25 @@ internal static class Program
             && !reg975.Contains("char.IsDigit", StringComparison.Ordinal),
             "Kennung entscheidet weiterhin ueber den Beleg");
 
+
+        // ---- F-M977 (T599): die Quittung wird je Folge gelesen ------------------------------------
+        string pipe977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        string reg977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M977: der Plan fragt die Quittungen je Folge",
+            pipe977.Contains("Registry.UploadedPairsOfEpisode(imdbId, season, episode.IndexNumber ?? 0)", StringComparison.Ordinal),
+            "Abfrage je Folge fehlt");
+        Check(
+            "F-M977: eine gefuellte Zeile zaehlt, eine leere nicht",
+            reg977.Contains("string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && reg977.Contains("&& x.Season == season", StringComparison.Ordinal)
+            && reg977.Contains("&& x.Episode == episode", StringComparison.Ordinal),
+            "Bedingung der Quittung fehlt");
+        Check(
+            "F-M977: der Medien-Hash bleibt der zweite Zeuge",
+            pipe977.Contains("foreach (var row in Registry.GetEmbeds(mediaHash))", StringComparison.Ordinal),
+            "zweiter Zeuge entfernt");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

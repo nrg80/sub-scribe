@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.92.
+**Status:** Implementation — v12.4.2.93.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -40,7 +40,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
-- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 62 requirements
+- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 63 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
 - [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 63 requirements
 - [16. Non-Goals](#16-non-goals)
@@ -388,7 +388,7 @@ The tvst pack phase **always reports** (F-M645): if it occurs, it names at Norma
 
 **F-M418 [P]:** **An arrival run uploads singly only — no season pack arises there.** The question of which season is complete is not even asked in the arrival (without a full run), every position goes via the single path; the log says it with `no season pack this run — an arrival run uploads single only`. Reason: the arrival run works off the arrival that triggered it, not the season. Technically the dispatcher passes the cycle reason down into the pipeline (direction run → pipeline → its fill switch = !IsArrivalTrigger(reason)`), true for everything except `event` and `arrival-followup`.
 
-**F-M420 [P]:** **In a refetch and a manual run the rule is: single upload first, then season pack.** Nothing is held back for a pack any more — `packable` stays empty, no candidate lands in a buffer, the closing order falls away; every position goes up singly right away and writes its SubDL id in the process (F-M413). The pack plan is therefore computed **after** the episode loop from the plugin database: a season is packable per language when every aired episode carries an `uploaded` row and no `packs` row exists (F-M399). The pack then arises from the same texts and deletes the single uploads whose ids it knows beforehand at SubDL (F-M391). Computed before, the plan did not see the uploads of the same run and the season waited a whole cycle for its pack. Consequence: a complete season costs single uploads **and** a pack per run — intended.
+**F-M420 [P]:** **In a refetch and a manual run the rule is: single upload first, then season pack.** Nothing is held back for a pack any more — `packable` stays empty, no candidate lands in a buffer, the closing order falls away; every position goes up singly right away and writes its SubDL id in the process (F-M413). The pack plan is therefore computed **after** the episode loop from the plugin database: a season is packable per language when every aired episode carries an `uploaded` row and no `packs` row exists (F-M399). The row is found by series, season and episode, and the row alone decides: filled means uploaded (F-M977). The pack then arises from the same texts and deletes the single uploads whose ids it knows beforehand at SubDL (F-M391). Computed before, the plan did not see the uploads of the same run and the season waited a whole cycle for its pack. Consequence: a complete season costs single uploads **and** a pack per run — intended.
 
 **F-M421 [P]:** **The SubDL upload id of every single episode stands in the log — always, and with its origin.** Until now the single path was silent when the upload answer already contained the id or when it could not be determined at all; the line was written only after a catch-up from `/user/mySubtitles`. Now there is exactly one line per upload:
 
@@ -2458,6 +2458,8 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 **F-M974 [S]:** **Die Titelsperre wächst in Stufen.** Betreiber-Anweisung 11.12.2026: „Kaskade 5 Tage, 30 Tage, 90 Tage, nie einführen". Bisher galt nach jeder Sperre dieselben fünf Tage (F-M771) — derselbe falsche Titeltreffer wurde also beliebig oft erneut gesucht. Es gilt: **(a)** Erste Sperre fünf Tage, zweite dreißig, dritte neunzig. **(b)** Ab der vierten Sperre wird nicht mehr geöffnet. **(c)** Die Staffelung zählt an der Zeile mit (`Closings`), bestehende Zeilen beginnen bei eins. **(d)** Die Protokollzeile nennt die Stufe; ein endgültiger Verschluss steht als „for good" darin. Gemessen in T597.
 
 **F-M976 [S]:** **Die Pack-Marke sagt „hochgeladen", nicht „hier ist eine Kennung".** Betreiber-Anweisung 11.12.2026: „Sobald hochgeladen wurde die Markierung uploaded setzen und später, sollten wir eine Kennung erhalten, durch diese ersetzen". Bis 12.4.2.90 fiel der Pack-Name als Kennung ein (`?? plan.Name`); damit trug jede Marke einen Griff, der keiner war. Es gilt: **(a)** Der Name wird nie als Kennung gespeichert. **(b)** Ohne Kennung bleibt die Marke stehen und sagt das im Protokoll. **(c)** Beleg ist das ausgefüllte Hochlade-Feld, nicht die Kennung. **(d)** Eine später eintreffende Kennung ersetzt den leeren Wert. Gemessen in T598.
+
+**F-M977 [S]:** **Die Quittung einer Folge wird über die Folge gelesen, nicht über einen Hash.** Betreiber-Regel 11.12.2026: „Es reicht, wenn was im Feld steht als Quittung. Leer: nicht hochgeladen; etwas oder eine Id: hochgeladen." Gemessen auf jf-test: zehn Folgen standen mit `Status=uploaded` und `Language=DEU` im Store, und der Pack-Plan meldete „Episodes with no uploaded row at all: 1,2,…,10". Ursache: der Plan fragte den Store über den **Medien**-Hash; die Zeile hängt aber am Hash der **Untertiteldatei**. Es gilt: **(a)** Die Paare einer Folge kommen aus ihren Quittungszeilen über Serie, Staffel und Folge. **(b)** Eine Zeile mit gefülltem Status zählt, eine leere nicht. **(c)** Der Weg über den Medien-Hash bleibt als zweiter Zeuge erhalten. Gemessen in T599.
 
 **F-M968 [S]:** **Kein fremder Rumpf wird ungebremst gelesen.** Befund des IT-Sicherheitstests vom 11.12.2026: zehn Stellen lasen Antworten mit `ReadAsByteArrayAsync` vollständig in den Speicher; eine fehlerhafte oder bösartige Quelle konnte den Prozess mit einem einzigen 2-GB-Rumpf töten (Container 2 GB). Es gilt: ein Einzeluntertitel höchstens **8 MB**, ein Staffel- oder Pack-Archiv höchstens **200 MB**, eine Text- oder JSON-Seite höchstens **8 MB**, ein Wiederholungsrumpf höchstens **200 MB**. Gelesen wird in 64-KB-Stücken; eine angekündigte Länge über der Grenze entscheidet sofort, sonst endet das Lesen beim Überschreiten. Überschreitung ist ein normaler Fehlschlag des Kandidaten, kein Absturz. Gemessen in T591.
 

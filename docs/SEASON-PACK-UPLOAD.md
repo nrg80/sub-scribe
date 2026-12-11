@@ -37,6 +37,16 @@ it. The text also has to speak the language, and in a pack a correction is a ref
 a whole: all members share one quality and one frame rate, and not one member comes from a download of
 any source. Forced tracks and loose subtitle files never become a candidate.
 
+## Where the receipt of an episode is read
+
+A season is packable in a language when every aired episode carries a receipt for it, and the receipt is
+the row itself: filled means uploaded, empty means not uploaded, and an id is a handle only. The row is
+found by series, season and episode. It is never found by a hash, because the row hangs on the hash of the
+subtitle file while the plan knows the hash of the video file — the two never meet. Measured on the test
+instance on 11.12.2026: ten episodes stood with status `uploaded` and language `DEU`, and the plan still
+reported no receipt for any of them. The media hash stays as a second witness, not as the first.
+See F-M977.
+
 ## How it is built and sent
 
 Member names are built per site, because each site reads its own language code in the file name. One pack is

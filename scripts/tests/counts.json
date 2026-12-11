@@ -2173,6 +2173,12 @@
       "checks": 3,
       "requirement": "F-M976",
       "title": "Pack-Marke ohne Name-als-Kennung"
+    },
+    "T599": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M977",
+      "title": "Quittung je Folge statt ueber den Medien-Hash"
     }
   }
 }

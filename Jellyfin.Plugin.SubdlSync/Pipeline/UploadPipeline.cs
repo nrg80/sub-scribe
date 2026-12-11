@@ -6369,7 +6369,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="episode">Episode item.</param>
     /// <param name="mediaHash">Media hash, for the store fallback.</param>
     /// <returns>The pairs the file offers.</returns>
-    private HashSet<(string Lang, bool Hi)> PackPairsOf(BaseItem episode, string? mediaHash)
+    private HashSet<(string Lang, bool Hi)> PackPairsOf(BaseItem episode, string? mediaHash, string imdbId, int season)
     {
         var pairs = new HashSet<(string Lang, bool Hi)>();
         try
@@ -6424,6 +6424,17 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             pairs.Add((row.Language, row.HearingImpaired ?? false));
+        }
+
+        // F-M977 (Betreiber-Regel 11.12.2026: "Es reicht, wenn was im Feld steht als Quittung —
+        // leer: nicht hochgeladen, etwas/id: hochgeladen"): Der Store wird ueber die FOLGE gefragt,
+        // nicht ueber den Medien-Hash. Die Quittung steht in der `sidecar`-Zeile unter dem Hash der
+        // UNTERTITELDATEI; GetEmbeds(mediaHash) sucht sie unter dem Hash der MKV und findet sie nie.
+        // Gemessen 11.12.2026 auf jf-test: zehn Folgen mit Status=uploaded, Language=DEU, und der
+        // Plan meldete "Episodes with no uploaded row at all: 1,2,...,10".
+        foreach (var row in Registry.UploadedPairsOfEpisode(imdbId, season, episode.IndexNumber ?? 0))
+        {
+            pairs.Add(row);
         }
 
         return pairs;
@@ -6518,7 +6529,7 @@ public sealed class UploadPipeline : IPackFiller
                 // store says nothing about this run's episodes yet. What a pack can carry is what the
                 // FILE carries: its embedded dialogue tracks. The store rows stay the fallback for the
                 // case where the stream list cannot be read.
-                var pairs = PackPairsOf(episode, mediaHash);
+                var pairs = PackPairsOf(episode, mediaHash, entry.Key.Item1, entry.Key.Item2);
 
                 // Counted per EPISODE, not per row: a file may carry two tracks of the same language,
                 // and the question is whether every episode has one, not how many.

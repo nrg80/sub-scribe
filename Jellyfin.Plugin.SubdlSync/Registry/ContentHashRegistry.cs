@@ -1102,6 +1102,38 @@ public sealed class ContentHashRegistry : IDisposable
         return found;
     }
 
+    /// <summary>
+    /// F-M977: die Quittungen EINER Folge — jede Seitenwagen-Zeile mit gefuelltem Status
+    /// <c>uploaded</c>, abgefragt ueber Serie, Staffel und Folge statt ueber einen Hash.
+    /// <para>
+    /// Die Zeile ist die Quittung: steht etwas darin, ist die Sprache hochgeladen; ist sie leer,
+    /// nicht (Betreiber-Regel 11.12.2026). Der Medien-Hash taugt dafuer nicht — die Zeile haengt am
+    /// Hash der Untertiteldatei, nicht am Hash der MKV.
+    /// </para>
+    /// </summary>
+    /// <param name="imdbId">Serie.</param>
+    /// <param name="season">Staffel.</param>
+    /// <param name="episode">Folge.</param>
+    /// <returns>Die hochgeladenen (Sprache, HI)-Paare dieser Folge.</returns>
+    public List<(string Language, bool HearingImpaired)> UploadedPairsOfEpisode(string imdbId, int season, int episode)
+    {
+        if (string.IsNullOrWhiteSpace(imdbId) || season <= 0 || episode <= 0)
+        {
+            return new List<(string Language, bool HearingImpaired)>();
+        }
+
+        return _db.Sidecars.FindAll()
+            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
+                        && x.Season == season
+                        && x.Episode == episode
+                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
+                        && x.Forced != true
+                        && !string.IsNullOrWhiteSpace(x.Language))
+            .Select(x => (x.Language, x.HearingImpaired ?? false))
+            .Distinct()
+            .ToList();
+    }
+
     /// <summary>All embedded tracks of a file, ordered by position.</summary>
     /// <param name="mediaHash">Parent media hash.</param>
     /// <returns>Tracks.</returns>
