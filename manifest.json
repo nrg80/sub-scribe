@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.88",
-        "changelog": "v12.4.2.88: a stored \"no pack\" verdict now names why it no longer applies — fingerprint of the\n       signature and the part that drifted (aired list, files, or both) (F-M972).",
+        "version": "12.4.2.89",
+        "changelog": "v12.4.2.89: an arrival run keeps its collected ids until it reads them — since 12.4.2.85 every\n       arrival cycle died with \"no arrivals collected\" and nothing was uploaded on arrival (F-M973).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.88-dev/Jellyfin.Plugin.SubdlSync_12.4.2.88.zip",
-        "checksum": "d76a46a39156462358a041cbb0260106",
-        "timestamp": "2026-12-11T13:52:23Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.89-dev/Jellyfin.Plugin.SubdlSync_12.4.2.89.zip",
+        "checksum": "d2c6d6160eef2947f6c959acd309ca17",
+        "timestamp": "2026-12-11T15:19:18Z"
       }
     ]
   }
