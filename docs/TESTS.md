@@ -17,7 +17,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [4. Tests of upload postprocessing (§5)](#4-tests-of-upload-postprocessing-5) — 7 tests
 - [5. Tests of the database refresh (§6)](#5-tests-of-the-database-refresh-6) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](#6-tests-of-the-rules-shared-by-both-directions-8) — 2 tests
-- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 39 tests
+- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 40 tests
 - [8. Tests of the scheduler, the quota and the timing (§10)](#8-tests-of-the-scheduler-the-quota-and-the-timing-10) — 17 tests
 - [9. Tests of the content registry and identity (§11)](#9-tests-of-the-content-registry-and-identity-11) — 11 tests
 - [10. Tests of the library scope and the skip filters (§12)](#10-tests-of-the-library-scope-and-the-skip-filters-12) — 3 tests
@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**593 tests** in 16 chapters. The number is the identity: a test keeps its
+**594 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -428,6 +428,8 @@ Without a hash **and** without a path row it stays with the honest result: the n
 **T589:** Das Strich-Fenster (F-M966), in `endpoints`. **1 Prüfung**. Drei Fehlschläge zählen nur innerhalb von 60 Sekunden zusammen, und die Zwangspause schließt das Fenster.
 
 **T590:** Der Speicher bleibt nicht im Prozess hängen (F-M967), in `endpoints`. **1 Prüfung**. Der Debounce sammelt Kennungen statt `BaseItem`, beide Läufe geben den ChangeTracker frei, die vier Sammlungen haben einen Deckel, und die subf2m-Anfrage wird freigegeben.
+
+**T593:** Der Sprachstand kommt einmal je Item aus einer Liste, im Lauf aus der Ablage (F-M971), in `endpoints`. **5 Prüfungen**. Die Abdeckung nimmt eine vorgegebene Namensliste an, `OpenPairs` reicht sie durch, der Seeder liest genau einmal und gibt sie an Beobachtung und Tor weiter, der Download-Lauf liest das Verzeichnis nicht mehr, und `FindLooseSrts` nimmt die Liste ebenfalls entgegen.
 
 **T591:** Fremde Rumpfe werden begrenzt und Protokollzeilen entschärft (F-M968/F-M969), in `endpoints`. **5 Prüfungen**. Eine angekündigte Größe über der Grenze liefert `null`, ein gestreamter Rumpf ohne Längenangabe endet an der Grenze, ein kleiner Rumpf kommt vollständig an, `LogSafe.Line` ersetzt Umbruch und Steuerzeichen, und keine der geprüften Stellen liest mehr ungebremst.
 

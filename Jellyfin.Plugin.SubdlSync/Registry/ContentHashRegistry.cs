@@ -3589,9 +3589,11 @@ public sealed class ContentHashRegistry : IDisposable
         IEnumerable<SubtitleRef> required,
         IEnumerable<string>? embeddedLanguages = null,
         bool onlyOwnDownloads = false,
-        bool countOriginals = false)
+        bool countOriginals = false,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? listing = null,
+        bool listDirectory = true)
         => SubtitleCoverage
-            .Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals)
+            .Read(this, mediaPath, embeddedLanguages, onlyOwnDownloads, countOriginals, listing, listDirectory)
             .Open(required);
 
 

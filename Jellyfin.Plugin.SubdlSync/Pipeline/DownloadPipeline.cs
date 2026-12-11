@@ -2077,7 +2077,8 @@ public sealed class DownloadPipeline : IDisposable
         var openPairs = Registry.OpenPairs(
             mediaPath, required, EmbeddedPresentLanguagesOf(item),
             onlyOwnDownloads: !_config.DownloadOnlyMissing,
-            countOriginals: !_config.QaDownloadAutoSync);
+            countOriginals: !_config.QaDownloadAutoSync,
+            listDirectory: false);
 
         // F-M320 (operator order 08.10.2026): a gate rejection no longer closes a pair. The QA retry
         // limit is the FIT's budget (F-M318) — it says how often another candidate may be fetched
@@ -2435,7 +2436,8 @@ public sealed class DownloadPipeline : IDisposable
         var openPairsNow = Registry.OpenPairs(
             mediaPath, requiredPairs, EmbeddedPresentLanguagesOf(item),
             onlyOwnDownloads: !_config.DownloadOnlyMissing,
-            countOriginals: !_config.QaDownloadAutoSync);
+            countOriginals: !_config.QaDownloadAutoSync,
+            listDirectory: false);
 
         var regularMissing = Jellyfin.Plugin.SubScribe.Registry.SubtitleCoverage
             .RegularLanguages(openPairsNow);
@@ -5293,7 +5295,7 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>Pairs without evidence.</returns>
     private List<Jellyfin.Plugin.SubScribe.Registry.SubtitleRef> OpenPairs(
         IReadOnlyList<string> targets, string mediaPath)
-        => Registry.OpenPairs(mediaPath, RequiredPairs(targets));
+        => Registry.OpenPairs(mediaPath, RequiredPairs(targets), listDirectory: false);
 
     /// <summary>F-M44 weighted release score: group match × WeightGroup + token overlap × WeightToken + min(dl,500) × WeightDownload.</summary>
     /// <summary>
