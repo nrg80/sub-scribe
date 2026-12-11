@@ -5012,6 +5012,18 @@ internal static class Program
             && lauf964.Contains("Ablagen nach dem Lauf geraeumt", StringComparison.Ordinal),
             "drei Ablagen, eine Stelle, im finally");
 
+        string strich966 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
+        Check(
+            "F-M966: drei Striche zaehlen nur innerhalb von 60 Sekunden zusammen",
+            strich966.Contains("private const int StrichFensterSekunden = 60;", StringComparison.Ordinal)
+            && strich966.Contains("_strichFenster.TryGetValue(key", StringComparison.Ordinal)
+            && strich966.Contains("_strichFenster.Remove(key);", StringComparison.Ordinal)
+            && strich966.Contains("private int Strich(string key)", StringComparison.Ordinal)
+            && strich966.Contains("int striche = Strich(name);", StringComparison.Ordinal)
+            && strich966.Contains("int striche = Strich(key);", StringComparison.Ordinal)
+            && !strich966.Contains("_fehlschlaege[name] = striche;", StringComparison.Ordinal),
+            "Fenster 60 s, beide Stellen zaehlen ueber Strich()");
+
         string beob965 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         Check(
             "F-M965: Treffer, Niete und Schreibvorgang werden protokolliert, und beide Laeufe melden Summen",

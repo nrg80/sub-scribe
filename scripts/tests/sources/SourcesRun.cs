@@ -2645,7 +2645,7 @@ internal static class Program
         int fehlerZweig = pipeline835.IndexOf("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal);
         string fehlerBlock = fehlerZweig >= 0 ? pipeline835.Substring(fehlerZweig, 1400) : string.Empty;
         Check(fehlerBlock.Length > 0
-              && fehlerBlock.Contains("_fehlschlaege[name] = striche", StringComparison.Ordinal)
+              && fehlerBlock.Contains("int striche = Strich(name);", StringComparison.Ordinal)
               && fehlerBlock.Contains("if (striche >= FehlschlaegeBisAusfall)", StringComparison.Ordinal),
             "F-M871: erst der dritte Fehlschlag nimmt die Quelle aus dem Lauf");
 

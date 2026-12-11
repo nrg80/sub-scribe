@@ -527,6 +527,19 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly Dictionary<string, int> _fehlschlaege = new(StringComparer.Ordinal);
 
+    /// <summary>F-M966: der Beginn des Strich-Fensters je Quelle; kein Eintrag heisst „kein offenes Fenster".</summary>
+    private readonly Dictionary<string, DateTime> _strichFenster = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M966 (Betreiber-Anweisung 11.12.2026: „3 Strikes nur bei fehler innerhalb von 60 sekunden
+    /// quelle raus ist ein gutes Kriterium"): die drei Striche gelten nur, wenn sie zusammenhaengen.
+    /// Gemessen am 11.12.2026 lagen drei 429 von SubDL ueber acht Minuten verteilt, dazwischen rund
+    /// 400 erfolgreiche Suchen — die Leiter zaehlte sie trotzdem zusammen und stellte die gesuendeste
+    /// Quelle des Laufs 15 Minuten zur Seite. Jetzt beginnt die Leiter neu, sobald der erste Strich
+    /// laenger als <see cref="StrichFensterSekunden"/> zurueckliegt.
+    /// </summary>
+    private const int StrichFensterSekunden = 60;
+
     /// <summary>
     /// F-M592 (Operator-Anweisung 17.11.2026: „Jo"): merkt eine Quelle als in diesem Lauf ausgefallen
     /// und prueft, ob ueberhaupt noch eine uebrig ist. Eine tote Quelle wird fuer den REST des Laufs
@@ -614,8 +627,7 @@ public sealed class DownloadPipeline : IDisposable
 
         if (!sofort)
         {
-            int striche = _fehlschlaege.TryGetValue(key, out int bisher) ? bisher + 1 : 1;
-            _fehlschlaege[key] = striche;
+            int striche = Strich(key);
 
             if (striche < FehlschlaegeBisAusfall)
             {
@@ -784,6 +796,29 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly Dictionary<string, DateTime> _pauseBis = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// F-M966: zaehlt einen Strich — aber nur innerhalb des Fensters. Liegt der erste Strich laenger
+    /// als <see cref="StrichFensterSekunden"/> zurueck, beginnt die Leiter bei eins.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>The number of strikes inside the open window.</returns>
+    private int Strich(string key)
+    {
+        DateTime jetzt = DateTime.UtcNow;
+        _fehlschlaege.TryGetValue(key, out int bisher);
+        if (bisher == 0
+            || !_strichFenster.TryGetValue(key, out DateTime beginn)
+            || (jetzt - beginn).TotalSeconds > StrichFensterSekunden)
+        {
+            bisher = 0;
+            _strichFenster[key] = jetzt;
+        }
+
+        int striche = bisher + 1;
+        _fehlschlaege[key] = striche;
+        return striche;
+    }
+
     /// <summary>F-M890: die Dauer einer Zwangspause in Minuten — JobSpacing, wie im Rest des Plugins.</summary>
     private int ZwangspauseMinuten => Math.Clamp(_config.JobSpacingMinutes, 5, 120);
 
@@ -802,6 +837,7 @@ public sealed class DownloadPipeline : IDisposable
         int minuten = ZwangspauseMinuten;
         _pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);
         _fehlschlaege[key] = 0;
+        _strichFenster.Remove(key);
         _logger.LogWarning(
             "[Sub Scribe-D] {Source} paused for {Minutes} min after {Strikes} failures (F-M890) — it is asked again once the pause is over.",
             _sources.Capabilities(key)?.DisplayName ?? key,
@@ -6429,8 +6465,7 @@ public sealed class DownloadPipeline : IDisposable
         if (answer.Fault is { Kind: Sources.SourceFault.Transient } voruebergehend)
         {
             string name = Api.Endpoints.Provenance.Name(quelle);
-            int striche = _fehlschlaege.TryGetValue(name, out int bisher) ? bisher + 1 : 1;
-            _fehlschlaege[name] = striche;
+            int striche = Strich(name);
             _letzteFrageOhneAntwort = true;
 
             LogUtil.PerItem(_config.LogMode, _logger,
