@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.92",
-        "changelog": "v12.4.2.92: a pack counts as uploaded when its upload field is filled — the numeric id arrives\n       later with postprocessing and is only a handle (F-M975, F-M976).",
+        "version": "12.4.2.93",
+        "changelog": "v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead\n       of the media hash, so uploaded episodes are seen again (F-M977).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.92-dev/Jellyfin.Plugin.SubdlSync_12.4.2.92.zip",
-        "checksum": "b679e2f96d973477d7d3820c3c024a09",
-        "timestamp": "2026-12-11T17:08:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.93-dev/Jellyfin.Plugin.SubdlSync_12.4.2.93.zip",
+        "checksum": "f1868048fa8b7cae93e04c6ee996105b",
+        "timestamp": "2026-12-11T19:01:44Z"
       }
     ]
   }
