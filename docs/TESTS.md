@@ -429,7 +429,7 @@ Without a hash **and** without a path row it stays with the honest result: the n
 
 **T590:** Der Speicher bleibt nicht im Prozess hängen (F-M967), in `endpoints`. **1 Prüfung**. Der Debounce sammelt Kennungen statt `BaseItem`, beide Läufe geben den ChangeTracker frei, die vier Sammlungen haben einen Deckel, und die subf2m-Anfrage wird freigegeben.
 
-**T599:** Die Quittung einer Folge wird über Serie, Staffel und Folge gelesen (F-M977), in `endpoints`. **3 Prüfungen**. Der Plan fragt die Quittungszeilen je Folge, eine gefüllte Zeile zählt, und der Weg über den Medien-Hash bleibt als zweiter Zeuge bestehen.
+**T599:** Die Quittung einer Folge wird über Serie, Staffel und Folge gelesen (F-M977), in `endpoints`. **4 Prüfungen**. Der Plan fragt die Quittungszeilen je Folge, eine gefüllte Zeile zählt, der Weg über den Medien-Hash bleibt als zweiter Zeuge bestehen, und dieselbe Zeile beantwortet die Staffelfrage.
 
 **T598:** Die Pack-Marke trägt „hochgeladen" ohne Name-als-Kennung (F-M976), in `endpoints`. **3 Prüfungen**. Der Name fällt nicht mehr ein, die Marke bleibt ohne Kennung stehen, und nur numerische Kennungen gelten als Beleg.
 

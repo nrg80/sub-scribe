@@ -2176,7 +2176,7 @@
     },
     "T599": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M977",
       "title": "Quittung je Folge statt ueber den Medien-Hash"
     }

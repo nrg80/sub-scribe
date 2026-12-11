@@ -6169,6 +6169,11 @@ internal static class Program
             "F-M977: der Medien-Hash bleibt der zweite Zeuge",
             pipe977.Contains("foreach (var row in Registry.GetEmbeds(mediaHash))", StringComparison.Ordinal),
             "zweiter Zeuge entfernt");
+        Check(
+            "F-M977: die Quittung zaehlt auch bei der Staffelfrage",
+            reg977.Contains("foreach (var wagen in _db.Sidecars.FindAll()", StringComparison.Ordinal)
+            && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
+            "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
         if (_failures > 0)
         {

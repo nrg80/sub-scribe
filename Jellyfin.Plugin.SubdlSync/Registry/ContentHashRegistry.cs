@@ -1811,6 +1811,22 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
+        // F-M977: auch die Quittungszeilen eines Seitenwagens zaehlen. Sie haengen an der Folge
+        // (Serie, Staffel, Folge), nicht am Medien-Hash — der Weg oben sieht sie deshalb nie. Ohne
+        // diesen Zeugen galt eine Staffel, deren Texte als Seitenwagen hochgingen, als "keine Sprache
+        // in der Datei" (gemessen 11.12.2026 auf jf-test an Better Call Saul S01).
+        foreach (var wagen in _db.Sidecars.FindAll()
+            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
+                        && x.Season == season
+                        && string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
+                        && (x.HearingImpaired ?? false) == hearingImpaired
+                        && x.Forced != true
+                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
+                        && x.Episode is int e && e > 0))
+        {
+            numbers.Add(wagen.Episode!.Value);
+        }
+
         return numbers.OrderBy(x => x).ToList();
     }
 
