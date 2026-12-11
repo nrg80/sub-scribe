@@ -93,7 +93,9 @@ public sealed class SubtitleCoverage
         string? mediaPath,
         IEnumerable<string>? embeddedLanguages = null,
         bool onlyOwnDownloads = false,
-        bool countOriginals = false)
+        bool countOriginals = false,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? listing = null,
+        bool listDirectory = true)
     {
         var covered = new HashSet<SubtitleRef>();
 
@@ -132,9 +134,12 @@ public sealed class SubtitleCoverage
         //    by the very file that proved it wrong. The pair stays open and a later candidate gets
         //    its chance; the original keeps sitting there as the fallback it is. Names without a
         //    slot (written before F-M316) are not in either block and still count.
-        if (!string.IsNullOrEmpty(mediaPath))
+        // F-M971: der Aufrufer kann die Namensliste EINMAL je Item lesen und hier hereinreichen;
+        // dann faellt das Verzeichnis weg. Im Lauf selbst ist sie sogar ganz abgeschaltet
+        // (`listDirectory: false`) — die Zeilen hat der Seeder Sekunden vorher geschrieben.
+        if (!string.IsNullOrEmpty(mediaPath) && (listing != null || listDirectory))
         {
-            foreach (var (path, language, hearingImpaired, forced) in SidecarNaming.List(mediaPath))
+            foreach (var (path, language, hearingImpaired, forced) in listing ?? SidecarNaming.List(mediaPath))
             {
                 string baseName = System.IO.Path.GetFileNameWithoutExtension(mediaPath);
                 if (!countOriginals

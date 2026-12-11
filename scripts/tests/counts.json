@@ -2137,6 +2137,12 @@
       "checks": 5,
       "requirement": "F-M970",
       "title": "Gemeinsames Tor und lueckenlose Freigabe"
+    },
+    "T593": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M971",
+      "title": "Ein Verzeichnis-Blick je Item"
     }
   }
 }

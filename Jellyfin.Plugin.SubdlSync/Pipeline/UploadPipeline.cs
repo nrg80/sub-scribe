@@ -3345,8 +3345,10 @@ public sealed class UploadPipeline : IPackFiller
         return false;
     }
 
-    public static List<(string Path, string Lang, bool HearingImpaired, bool Forced)> FindLooseSrts(string mediaPath)
-        => Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath)
+    public static List<(string Path, string Lang, bool HearingImpaired, bool Forced)> FindLooseSrts(
+        string mediaPath,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? listing = null)
+        => (listing ?? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath))
             // Upload stays SRT-only: the QA reader parses SRT cue text, and SubDL takes `.srt`
             // (a `.ass` would be rejected as structure damage and recorded as a rejected content).
             // The other containers count towards COVERAGE (see SidecarNaming.List), not towards uploads.

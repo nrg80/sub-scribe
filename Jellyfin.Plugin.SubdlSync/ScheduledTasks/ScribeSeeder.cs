@@ -350,6 +350,11 @@ public sealed class ScribeSeeder
                 // Download-Scan: 75,1 s (30 ms) — die Differenz war genau diese Mehrfacharbeit.
                 // Die Liste ist innerhalb eines Scans dieselbe: Jellyfin cacht sie, deshalb aendert das
                 // Weiterreichen nichts am Ergebnis (siehe den Hinweis in AllocateMissingLanguageCodes).
+                // F-M971: EIN Verzeichnis-Blick je Item. Ernaehert die Beobachtung (die ihn bisher
+                // selbst las) und das Tor (das bisher einen zweiten las); der Lauf liest danach die
+                // Zeilen aus der Ablage. Gemessen: vier Verzeichnis-Abfragen je Item, drei davon
+                // innerhalb von Sekunden doppelt.
+                var sidecarListing = Registry.SidecarNaming.List(mediaPath);
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // F-M257: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
@@ -357,7 +362,7 @@ public sealed class ScribeSeeder
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
                 // F-M259: the same for the loose .srt files beside the media.
-                ObserveEmbeddedFacts(item, mediaPath, itemStreams);
+                ObserveSidecarFacts(mediaPath, sidecarListing);
                 // F-M313: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
@@ -408,7 +413,7 @@ public sealed class ScribeSeeder
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
                 if (dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
-                    && IsDownloadTodo(item, mediaPath, config, itemStreams))
+                    && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing))
                 {
                     snapshot.Download.Add(Clone(qi));
                 }
@@ -666,7 +671,8 @@ public sealed class ScribeSeeder
         BaseItem item,
         string mediaPath,
         Configuration.PluginConfiguration config,
-        StreamProbe? probe = null)
+        StreamProbe? probe = null,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         try
         {
@@ -1126,7 +1132,8 @@ public sealed class ScribeSeeder
         string mediaPath,
         List<string> targets,
         bool onlyMissing,
-        StreamProbe? probe = null)
+        StreamProbe? probe = null,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         // F-M246: one rule with the pipeline — a forced track does not make its language present.
         // The language-level stream evidence only counts when the configuration says embedded
@@ -1146,7 +1153,9 @@ public sealed class ScribeSeeder
         return (Plugin.Instance?.Registry
                 ?? throw new InvalidOperationException("registry unavailable"))
             .OpenPairs(mediaPath, required, streamLangs, onlyOwnDownloads: !onlyMissing,
-                countOriginals: Plugin.Instance?.Configuration.QaDownloadAutoSync != true);
+                countOriginals: Plugin.Instance?.Configuration.QaDownloadAutoSync != true,
+                listing: sidecarListing,
+                listDirectory: sidecarListing is null);
     }
 
 
@@ -1561,7 +1570,9 @@ public sealed class ScribeSeeder
     /// — how many loose files were renamed so their name carries the language (F-M313). Two numbers
     /// because they are not the same: a file can be renamed while its row already exists (nothing
     /// written), and a file can be recorded without any rename (its name was already correct).</returns>
-    private SidecarObservation ObserveSidecarFacts(string mediaPath)
+    private SidecarObservation ObserveSidecarFacts(
+        string mediaPath,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
     {
         try
         {
@@ -1592,7 +1603,7 @@ public sealed class ScribeSeeder
             // marker, so it cannot answer the question this method records. Reading a name here with
             // a fifth parser is exactly how the earlier four drifted apart.
             foreach (var (loosePath, looseLang, looseHi, looseForced) in
-                     Pipeline.UploadPipeline.FindLooseSrts(mediaPath))
+                     Pipeline.UploadPipeline.FindLooseSrts(mediaPath, sidecarListing))
             {
                 // F-M725: ein benannter, bereits erfasster und seit dem letzten Sehen unveraenderter
                 // Seitenwagen wird NICHT mehr gelesen. Gemessen: 1 287 Seitenwagen-Zeilen lagen bei jedem

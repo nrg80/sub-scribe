@@ -6018,6 +6018,37 @@ internal static class Program
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal),
             "ein Lauf uebergibt die Freigabe nicht");
 
+
+        // ---- F-M971 (T593): ein Verzeichnis-Blick je Item -------------------------------------
+        string cov971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/SubtitleCoverage.cs"));
+        string reg971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        string seed971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        string pipe971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check(
+            "F-M971: die Abdeckung nimmt eine vorgegebene Namensliste an",
+            cov971.Contains("listing ?? SidecarNaming.List(mediaPath)", StringComparison.Ordinal)
+            && cov971.Contains("bool listDirectory = true", StringComparison.Ordinal),
+            "Coverage liest weiterhin unbedingt das Verzeichnis");
+        Check(
+            "F-M971: OpenPairs reicht Liste und Schalter durch",
+            reg971.Contains("listing, listDirectory)", StringComparison.Ordinal)
+            && reg971.Contains("IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? listing", StringComparison.Ordinal),
+            "OpenPairs kennt die Liste nicht");
+        Check(
+            "F-M971: der Seeder liest genau einmal je Item",
+            seed971.Contains("var sidecarListing = Registry.SidecarNaming.List(mediaPath);", StringComparison.Ordinal)
+            && seed971.Contains("ObserveSidecarFacts(mediaPath, sidecarListing)", StringComparison.Ordinal)
+            && seed971.Contains("listing: sidecarListing,", StringComparison.Ordinal),
+            "Seeder reicht die Liste nicht weiter");
+        Check(
+            "F-M971: der Lauf liest das Verzeichnis nicht mehr",
+            pipe971.Split("listDirectory: false").Length - 1 >= 3,
+            "Download-Lauf liest weiterhin das Verzeichnis");
+        Check(
+            "F-M971: die lose Dateiliste kann vorgegeben werden",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("(listing ?? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath))", StringComparison.Ordinal),
+            "FindLooseSrts liest weiterhin selbst");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

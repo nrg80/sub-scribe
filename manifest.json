@@ -12,9 +12,9 @@
         "version": "12.4.2.86",
         "changelog": "v12.4.2.86: the body limits now share one gate (at most two large bodies at a time), the buffer\n       is pre-sized, the run lock runs the tracker release before any waiter can acquire, and\n       LogSafe also covers line separators and bidi characters (F-M970).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.86/Jellyfin.Plugin.SubdlSync_12.4.2.86.zip",
-        "checksum": "44419a899e7d786fe110a48e1103c16f",
-        "timestamp": "2026-12-11T12:53:43Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.86-dev/Jellyfin.Plugin.SubdlSync_12.4.2.86.zip",
+        "checksum": "896341711a522c22a97e589ec0adf396",
+        "timestamp": "2026-12-11T12:54:07Z"
       }
     ]
   }

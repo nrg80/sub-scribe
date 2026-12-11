@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.86.
+**Status:** Implementation — v12.4.2.87.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -40,7 +40,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
-- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 56 requirements
+- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 57 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
 - [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 63 requirements
 - [16. Non-Goals](#16-non-goals)
@@ -2446,6 +2446,8 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 
 **F-M770 [S]:** **A reader reads without remembering, and says what the read cost.** Concept decision: the store offers a read-only look at an area. It tracks nothing there and leaves the row memory of the write path untouched. It also offers a count that does not pull the rows into the context at all. The diagnostics endpoint reads every big area only through those two: tracks, loose subtitles, media and counters. Per call it writes one Debug line naming the rows it read, the milliseconds that took and the rows the context carries afterwards. The write path stays as it is, because there the identity map is the save. Until 12.3.8.69 the endpoint read the three big areas through the write path and left roughly 13.000 rows in the shared context, 10 to 30 MB that only a restart freed (F-M769 showed 31.117 carried rows); a caller that only reports must leave nothing behind. Checked in `endpoints`.
 **F-M967 [S]:** **Fünf Stellen, die Speicher über den Lauf hinaus hielten, sind geschlossen.** Betreiber-Anweisung 11.12.2026 nach dem OOM-Kill im Upload-Lauf: „Ich werde nen Download client sicherlich keine 4gb ram geben." Der Prozess wuchs vorher 40 MB je Stunde und fiel nur bei einem Neustart zurück. Es gilt: **(a)** Der Debounce sammelt nur noch Kennungen, keine `BaseItem`-Objekte; das Objekt wird beim Feuern einmal geholt, um den Bibliotheksnamen zu lesen, und fällt danach weg. **(b)** Beide Läufe geben den ChangeTracker am Ende frei (`ReleaseTracker`), nachdem alle Schreibvorgänge abgeschlossen sind — vorher hielt der geteilte Kontext 41.362 Zeilen bis zum Neustart. **(c)** Vier statische Sammlungen haben einen Deckel und beginnen darüber neu: Titelsuche 20.000, Staffelantworten 5.000, OSHash-Meldungen 20.000, JSON-Anomalien 2.000. **(d)** Die subf2m-Anfrage wird freigegeben (CodeQL `cs/local-not-disposed`). Die dauerhaften Ablagen (Antwortablage, Archiv, TMDb-Speicher) bleiben unverändert; der Deckel gilt nur der Prozess-Kopie. Gemessen in T590.
+
+**F-M971 [S]:** **Der Sprachstand wird einmal je Item gelesen, im Lauf aus der Ablage.** Gemessen am 11.12.2026: `SubtitleCoverage.Read` listete den Medienordner, obwohl die Zeilen in der Ablage stehen — und zwar viermal je Item (Beobachtung, Tor, zwei Pipeline-Stellen), rund 6.000 Verzeichnis-Abfragen je Lauf. Es gilt drei Punkte. **(a)** Der Seeder liest die Namensliste **einmal** je Item und reicht sie an die Beobachtung und an das Tor weiter. **(b)** Der Download-Lauf liest das Verzeichnis **gar nicht** mehr, sondern nimmt die Zeilen, die der Seeder kurz zuvor geschrieben hat. **(c)** Steht keine Liste bereit, liest die Abdeckung wie bisher selbst. Der wöchentliche Refresh behält damit sein eigenes Bild. Der Preis ist bewusst: eine von Hand dazwischengelegte Datei wird erst im nächsten Scan gesehen (Betreiberentscheidung 11.12.2026: „Jf überwacht die libs"). Gemessen in T593.
 
 **F-M968 [S]:** **Kein fremder Rumpf wird ungebremst gelesen.** Befund des IT-Sicherheitstests vom 11.12.2026: zehn Stellen lasen Antworten mit `ReadAsByteArrayAsync` vollständig in den Speicher; eine fehlerhafte oder bösartige Quelle konnte den Prozess mit einem einzigen 2-GB-Rumpf töten (Container 2 GB). Es gilt: ein Einzeluntertitel höchstens **8 MB**, ein Staffel- oder Pack-Archiv höchstens **200 MB**, eine Text- oder JSON-Seite höchstens **8 MB**, ein Wiederholungsrumpf höchstens **200 MB**. Gelesen wird in 64-KB-Stücken; eine angekündigte Länge über der Grenze entscheidet sofort, sonst endet das Lesen beim Überschreiten. Überschreitung ist ein normaler Fehlschlag des Kandidaten, kein Absturz. Gemessen in T591.
 
