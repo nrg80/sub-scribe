@@ -37,8 +37,9 @@ and the German wording is retired; `SPECIFICATION.md`, `CONTRACTS.md`, `AUTOSYNC
 - **season** — a block of a title's episodes. Retired: Staffel.
 - **episode** — one installment of a season. Retired: Folge.
 - **track** — one subtitle stream inside a media file. Retired: Spur.
-- **mark** — our stamp on a track for one source: uploaded there, rejected there, origin known. Retired:
-  Marke.
+- **mark** — our stamp on a track for one source: uploaded there, rejected there, origin known. The stamp
+  is the receipt: filled means uploaded, empty means not, and an id inside is a handle that may arrive
+  later. Retired: Marke.
 - **lock** — pipeline knowledge that a title stays closed after repeated failure. Retired: Sperre.
 - **loose subtitle** — a subtitle file lying loose in the library next to the media file, as opposed to one
   embedded in it. Retired: Beiwerk. The plugin database keeps the old name as a level: the table is
