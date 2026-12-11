@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.84",
-        "changelog": "v12.4.2.84: three strikes only count inside a 60-second window; three isolated 429s no longer\n       park the healthiest source for 15 minutes (F-M966).",
+        "version": "12.4.2.85",
+        "changelog": "v12.4.2.85: five retention sites closed — event debounce stores ids not library items, the\n       shared tracker is released at run end, four static caches are capped, and a subf2m request\n       is disposed (F-M967).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.84-dev/Jellyfin.Plugin.SubdlSync_12.4.2.84.zip",
-        "checksum": "a3f0f3eeaba389c627d632981aba8124",
-        "timestamp": "2026-12-11T07:25:48Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.85-dev/Jellyfin.Plugin.SubdlSync_12.4.2.85.zip",
+        "checksum": "35a88b9716bd1daf9981c73e164d4be6",
+        "timestamp": "2026-12-11T12:29:44Z"
       }
     ]
   }
