@@ -86,7 +86,7 @@ RE_ID_LINE = re.compile(r"^\*\*(?P<id>" + ID + r")\b")
 # count reported 403 where the document holds 404 entries. The suffix is part of the number.
 RE_TEST_DEF = re.compile(r"^\*\*T(?P<t>\d+)[a-z]?(?P<rest>[^\n]*?):\*\*")
 RE_TEST_REF = re.compile(r"\bT(?P<t>\d+)\b")
-RE_TOC = re.compile(r"^\s*- \[(?P<num>\d+(?:\.\d+)*)[^\]]*\]\(#[^)]*\) — (?P<n>\d+) requirements?", re.M)
+RE_TOC = re.compile(r"^\s*- \[(?P<num>\d+(?:\.\d+)*)[^\]]*\]\([^)]*\) — (?P<n>\d+) requirements?", re.M)
 RE_HEADING = re.compile(r"^(?P<hashes>#{2,3}) (?P<num>\d+(?:\.\d+)*)\.? .+$", re.M)
 RE_HEADING_LINE = re.compile(r"^(?P<hashes>#{2,3}) (?P<num>\d+(?:\.\d+)*)\.? .+$")
 RE_STATUS = re.compile(r"^\*\*Status:\*\* .*?v(?P<ver>\d+\.\d+\.\d+\.\d+)", re.M)
@@ -155,7 +155,16 @@ def main():
     if os.path.isdir(path):
         path = os.path.join(path, "docs", "SPECIFICATION.md")
     with open(path, encoding="utf-8") as fh:
-        text = fh.read()
+        index_text = fh.read()
+
+    # The rules live in docs/specification/, one file per chapter, and the index names them. Reading BOTH keeps every check below unchanged — the concatenation is the same sequence
+    # the reader follows through the contents, so a section's line block is still one block.
+    chapter_dir = os.path.join(os.path.dirname(path), "specification")
+    chapter_files = sorted(f for f in os.listdir(chapter_dir) if f.endswith(".md")) if os.path.isdir(chapter_dir) else []
+    text = index_text
+    for name in chapter_files:
+        with open(os.path.join(chapter_dir, name), encoding="utf-8") as fh:
+            text += "\n" + fh.read()
 
     # The test catalogue is its own document (docs/TESTS.md): 404 entries in one chapter made
     # SPECIFICATION.md unreadable. Checks 3 and 4 therefore read the numbers from BOTH files — the
