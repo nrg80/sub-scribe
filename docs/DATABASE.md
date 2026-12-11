@@ -75,7 +75,8 @@ create.
 
 **The source level**
 - `upload` has `SubjectId`, `Source`, `UploadedAt`, `RefusedAt`, `RefusedReason`, `RefusalSignature`,
-  `Fingerprint`, `MtimeUnix`, `Written`.
+  `Fingerprint`, `MtimeUnix`, `Written`. `UploadedAt` is the receipt of that send: set means uploaded,
+  empty means not uploaded (F-M977).
 - `reference` has `SubjectId`, `Source`, `DownloadSourceId`, `UploadedId`, `ItemId`, `SdId`, `Url`,
   `Written` (F-M672).
 - `badapple` has `SubjectId`, `Source`, `SourceId`, `Member`, `Language`, `Reason`, `Finding`, `NId`,

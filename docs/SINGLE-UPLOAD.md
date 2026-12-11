@@ -57,6 +57,14 @@ The question is the one the send path asks — uploaded, rejected, origin known,
 item that answers yes for all of them is skipped and costs no ffmpeg pass. Anything else is read and worked
 through, even when one site already holds the language.
 
+## The mark is the receipt
+
+A mark is the receipt of one send, and the receipt is the field itself: filled means uploaded there, empty
+means not uploaded. What stands in it is secondary — a minted `own:` marker and a source id count the same.
+A mark without an id is a finished upload, not half an upload, and nothing may read it as missing because
+the id has not come back yet. The id is a handle for later edits; it replaces the minted marker once the
+source hands it over (F-M975, F-M976, F-M977).
+
 ## What the log says
 
 `SKIP {File} — item settled before extraction`, `SKIP {File} — every open text stream is parked after an
