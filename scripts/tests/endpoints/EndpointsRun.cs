@@ -1376,7 +1376,7 @@ internal static class Program
             tfs615.Contains("NOT attached — the ladder can only count within the run", StringComparison.Ordinal)
             && (tfs615.Contains("NOT in the store — the ladder runs again (F-M618)", StringComparison.Ordinal)
                 || tfs615.Contains("not in the store (F-M615)", StringComparison.Ordinal))
-            && tfs615.Contains("is closed ({Reason}, attempts {Attempts})", StringComparison.Ordinal));
+            && tfs615.Contains("is closed ({Reason}, attempts {Attempts}, closing {Closings})", StringComparison.Ordinal));
         Check("F-M615: das Plugin haengt das Protokoll beim Start an",
             pl615.Contains("TitleFailureStore.AttachLogger(logger);", StringComparison.Ordinal));
 
@@ -4945,7 +4945,7 @@ internal static class Program
             leiter771.Contains("TitleFailureStore.IsProbe(quelle, titelId)", StringComparison.Ordinal)
             && store771.Contains("public static bool IsProbe(string source, string titleId)", StringComparison.Ordinal)
             && store771.Contains("reopened for a probe after {Days:0} day(s)", StringComparison.Ordinal)
-            && store771.Contains("closed and written until {Until:yyyy-MM-dd HH:mm}", StringComparison.Ordinal),
+            && store771.Contains("closed ({Closings}) {Until}", StringComparison.Ordinal),
             "ein Zug bei der Probe, zwei Logzeilen");
 
         // ---- 25. F-M772 bis F-M778: die eine TMDb-Ablage -------------------------------------
@@ -6094,6 +6094,44 @@ internal static class Program
             "F-M973: laufender Zyklus uebergibt weiter an den Nachlauf",
             disp973.Contains("debounce fired during a running cycle", StringComparison.Ordinal),
             "Nachlauf-Uebergabe fehlt");
+
+
+        // ---- F-M975 (T596): eine Marke ohne Kennung schliesst keine Staffel -----------------------
+        string reg975 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M975: HasPack prueft die Belegbarkeit",
+            reg975.Contains("&& Belegbar(source, row)", StringComparison.Ordinal),
+            "Belegbar fehlt im Tor");
+        Check(
+            "F-M975: SubDL verlangt eine Kennung, tvsubtitles nicht",
+            reg975.Contains("string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && reg975.Contains("|| !string.IsNullOrWhiteSpace(row.PackId)", StringComparison.Ordinal),
+            "Ausnahme fehlt");
+        Check(
+            "F-M975: der uebergangene Fall wird protokolliert",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("carries no pack id, so it does not close the season", StringComparison.Ordinal),
+            "Log-Zeile fehlt");
+
+
+        // ---- F-M974 (T597): die Titelsperre steigt in Stufen -------------------------------------
+        string tfs974 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
+        Check(
+            "F-M974: die Kaskade steht bei 5, 30 und 90 Tagen",
+            tfs974.Contains("TimeSpan.FromDays(5),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && tfs974.Contains("TimeSpan.FromDays(90),", StringComparison.Ordinal),
+            "Kaskade fehlt");
+        Check(
+            "F-M974: ab der vierten Sperre wird nicht mehr geoeffnet",
+            tfs974.Contains("public const int NeverRung = 4;", StringComparison.Ordinal)
+            && tfs974.Contains("return DateTime.MaxValue;", StringComparison.Ordinal),
+            "Endstufe fehlt");
+        Check(
+            "F-M974: die Zeile zaehlt die Sperre mit",
+            tfs974.Contains("row.Closings += 1;", StringComparison.Ordinal)
+            && tfs974.Contains("ReopenAt(row.Written, id, row.Closings)", StringComparison.Ordinal),
+            "Stufe wird nicht gezaehlt");
 
         if (_failures > 0)
         {

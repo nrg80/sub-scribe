@@ -486,6 +486,16 @@ public sealed class SeasonPackCoordinator
                     continue;
                 }
 
+                // F-M975: die Marke ist da, aber ohne Kennung — sie schliesst die Staffel nicht mehr.
+                if (string.Equals(quelle, Jellyfin.Plugin.SubScribe.Data.PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(alteZeile.PackId))
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: the note for {Source} carries no pack id, so it does not close the season; the container is offered again (F-M975).",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), quelle);
+                }
+
                 if (_registry.ResetPackMark(imdbId, season, lang, hi, quelle))
                 {
                     LogUtil.Normal(

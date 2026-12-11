@@ -2590,7 +2590,27 @@ public sealed class ContentHashRegistry : IDisposable
         // Umstellung jede Staffel der Bibliothek erneut hochladen.
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
+           && Belegbar(source, row)
            && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
+
+    /// <summary>
+    /// F-M975 (Befund 11.12.2026 an tt16867040: „already up as a pack", ohne dass je ein Pack gebaut
+    /// wurde): Fuer SubDL gilt eine Marke nur als Beleg, wenn sie eine Kennung traegt.
+    /// <para>
+    /// Der Einzel-Upload holt seine Kennung am Laufende aus der eigenen Liste nach (F-M588); der Pack
+    /// tat das nie. Eine Annahme ohne Kennung (F-M603) wurde damit zum Beweis, den niemand nachsehen
+    /// kann — und das Tor schloss die Staffel dauerhaft. Ohne Kennung wird der Behaelter jetzt erneut
+    /// angeboten: nimmt ihn die Quelle an, ist es ein echter Beleg; lehnt sie mit „duplicate" ab, ist
+    /// die Absage der echte Beleg. tvsubtitles ist ausgenommen — dort ist der Behaelter die Datei
+    /// selbst, und die Quelle nennt keine Kennung (F-M687).
+    /// </para>
+    /// </summary>
+    /// <param name="source">The source whose note is being read.</param>
+    /// <param name="row">The note.</param>
+    /// <returns>True when the note may close the season.</returns>
+    private static bool Belegbar(string source, PackView row)
+        => !string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
+           || !string.IsNullOrWhiteSpace(row.PackId);
 
     /// <summary>
     /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?

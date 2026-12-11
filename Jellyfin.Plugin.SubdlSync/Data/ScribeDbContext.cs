@@ -863,8 +863,19 @@ public sealed class ScribeDbContext : IDisposable
                 + "Id TEXT NOT NULL PRIMARY KEY, "
                 + "Attempts INTEGER NOT NULL DEFAULT 0, "
                 + "Closed INTEGER NOT NULL DEFAULT 0, "
+                + "Closings INTEGER NOT NULL DEFAULT 0, "
                 + "Reason TEXT NOT NULL DEFAULT '', "
                 + "Written TEXT NOT NULL DEFAULT '');");
+            // F-M974: eine bestehende Datei kennt die Spalte noch nicht — EnsureCreated aendert keine Tabelle.
+            try
+            {
+                _db.Database.ExecuteSqlRaw(
+                    "ALTER TABLE title_failures ADD COLUMN Closings INTEGER NOT NULL DEFAULT 0;");
+            }
+            catch (Exception)
+            {
+                // Spalte ist schon da.
+            }
         }
         catch (Exception ex)
         {

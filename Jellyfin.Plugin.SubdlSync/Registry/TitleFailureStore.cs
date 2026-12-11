@@ -49,6 +49,25 @@ public static class TitleFailureStore
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
+    /// F-M974 (Betreiber-Anweisung 11.12.2026: „Kaskade 5 tage, 30 tage, 90 tage, nie einführen"):
+    /// Die Sperre waechst mit jedem erneuten Schliessen. Erste Sperre fuenf Tage, zweite dreissig,
+    /// dritte neunzig, ab der vierten gilt der Titel als endgueltig geschlossen. Der Grund: derselbe
+    /// falsche Titeltreffer wurde bisher alle fuenf Tage erneut gesucht, ohne dass sich etwas aendern
+    /// konnte.
+    /// </summary>
+    public static readonly TimeSpan[] CloseLadder =
+    {
+        TimeSpan.FromDays(5),
+        TimeSpan.FromDays(30),
+        TimeSpan.FromDays(90),
+    };
+
+    /// <summary>
+    /// F-M974: die Stufe, ab der nicht mehr geoeffnet wird (die vierte Sperre).
+    /// </summary>
+    public const int NeverRung = 4;
+
+    /// <summary>
     /// F-M771: the window the probe is spread over, so that closed titles do not all ask in the same
     /// minute. The offset is derived from the lock key, so it stays the same for a title instead of
     /// wandering on every read.
@@ -169,7 +188,7 @@ public static class TitleFailureStore
 
                 // F-M771: die Sperre ist eine Pause. Ist sie abgelaufen, gilt der Titel als offen und
                 // bekommt genau einen Versuch — die Leiter fragt dafuer IsProbe.
-                if (DateTime.UtcNow >= ReopenAt(row.Written, id))
+                if (DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings))
                 {
                     _log?.LogInformation(
                         "[Sub Scribe] title store: {Key} reopened for a probe after {Days:0} day(s) — one attempt, not four (F-M771)",
@@ -178,9 +197,13 @@ public static class TitleFailureStore
                     return false;
                 }
 
+                DateTime faellig = ReopenAt(row.Written, id, row.Closings);
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}) until {Until:yyyy-MM-dd HH:mm} — the ladder is skipped (F-M615, F-M771)",
-                    id, row.Reason, row.Attempts, ReopenAt(row.Written, id));
+                    "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}, closing {Closings}) {Until} — the ladder is skipped (F-M615, F-M771, F-M974)",
+                    id, row.Reason, row.Attempts, row.Closings,
+                    faellig == DateTime.MaxValue
+                        ? "for good"
+                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
                 reason = row.Reason ?? string.Empty;
                 return true;
             }
@@ -262,12 +285,18 @@ public static class TitleFailureStore
 
                 row.Closed = true;
                 row.Attempts = ClosingAttempt;
+                row.Closings += 1; // F-M974: jede weitere Sperre eine Stufe hoeher
                 row.Reason = Trunc(reason, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
+                DateTime faellig = ReopenAt(row.Written, id, row.Closings);
                 _log?.LogInformation(
-                    "[Sub Scribe] title store: {Key} closed and written until {Until:yyyy-MM-dd HH:mm} ({Reason}) (F-M615, F-M771)",
-                    id, ReopenAt(row.Written, id), reason);
+                    "[Sub Scribe] title store: {Key} closed ({Closings}) {Until} ({Reason}) (F-M615, F-M771, F-M974)",
+                    id, row.Closings,
+                    faellig == DateTime.MaxValue
+                        ? "for good — never asked again"
+                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                    reason);
             }
         }
         catch (Exception ex)
@@ -326,9 +355,26 @@ public static class TitleFailureStore
     /// <param name="lockKey">Der Schluessel der Sperre.</param>
     /// <returns>Der Zeitpunkt (UTC), ab dem die Probe laeuft.</returns>
     public static DateTime ReopenAt(DateTime closedAt, string lockKey)
+        => ReopenAt(closedAt, lockKey, 1);
+
+    /// <summary>
+    /// F-M974: dieselbe Rechnung mit der Stufe aus der Kaskade. Die vierte Sperre oeffnet nie wieder,
+    /// deshalb <see cref="DateTime.MaxValue"/>.
+    /// </summary>
+    /// <param name="closedAt">When the title was closed.</param>
+    /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
+    /// <param name="closings">How often this title has been closed, one-based.</param>
+    /// <returns>The moment the probe is due, or <see cref="DateTime.MaxValue"/>.</returns>
+    public static DateTime ReopenAt(DateTime closedAt, string lockKey, int closings)
     {
+        int stufe = Math.Clamp(closings, 1, NeverRung);
+        if (stufe >= NeverRung)
+        {
+            return DateTime.MaxValue;
+        }
+
         int minuten = ProbeSpreadHours <= 0 ? 0 : (int)(StableHash(lockKey ?? string.Empty) % (uint)(ProbeSpreadHours * 60));
-        return closedAt.Add(ProbePause).AddMinutes(minuten);
+        return closedAt.Add(CloseLadder[stufe - 1]).AddMinutes(minuten);
     }
 
     /// <summary>
@@ -423,6 +469,9 @@ public class TitleFailureEntity
 
     /// <summary>True when every pair of this title is closed.</summary>
     public bool Closed { get; set; }
+
+    /// <summary>F-M974: how often this title has been closed (drives the 5/30/90/never ladder).</summary>
+    public int Closings { get; set; }
 
     /// <summary>The last reason, short enough for one log line.</summary>
     public string Reason { get; set; } = string.Empty;
