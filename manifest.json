@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.81",
-        "changelog": "v12.4.2.81: one answer shelf for TMDb, SubDL, OpenSubtitles and subsource.net — a lifetime per\n       row, 128 MB ceiling, the old TMDb cache retires (F-M963).",
+        "version": "12.4.2.82",
+        "changelog": "v12.4.2.82: a download run clears its three stores once, in the finally — archive, audio\n       signatures and answers (F-M964).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.81-dev/Jellyfin.Plugin.SubdlSync_12.4.2.81.zip",
-        "checksum": "bc32f169e8b2c984f018338245002fa9",
-        "timestamp": "2026-12-11T04:45:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.82/Jellyfin.Plugin.SubdlSync_12.4.2.82.zip",
+        "checksum": "60aa4112f7f88fafb7be727c52ae21ba",
+        "timestamp": "2026-12-11T04:54:01Z"
       }
     ]
   }
