@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.83",
-        "changelog": "v12.4.2.83: the answer shelf names every hit, miss and write at debug level, and each run ends\n       with one summary line per scope (F-M965).",
+        "version": "12.4.2.84",
+        "changelog": "v12.4.2.84: three strikes only count inside a 60-second window; three isolated 429s no longer\n       park the healthiest source for 15 minutes (F-M966).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.83-dev/Jellyfin.Plugin.SubdlSync_12.4.2.83.zip",
-        "checksum": "01e7db663de49c1d165106f231c4db10",
-        "timestamp": "2026-12-11T05:07:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.84-dev/Jellyfin.Plugin.SubdlSync_12.4.2.84.zip",
+        "checksum": "a3f0f3eeaba389c627d632981aba8124",
+        "timestamp": "2026-12-11T07:25:48Z"
       }
     ]
   }
