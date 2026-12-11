@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.83.
+**Status:** Implementation — v12.4.2.84.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -52,7 +52,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](#212-what-goes-wrong-measured) — pitfalls
  - [21.3 What stays off limits](#213-what-stays-off-limits) — taboos
 
-- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 152 requirements
+- [22. Subtitle Sources — one contract](#22-subtitle-sources-one-contract) — 153 requirements
 - [20. References](#20-references) — 4 requirements
 
 ## 1. Objective and Scope
@@ -3906,6 +3906,9 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 
 **F-M889 [D]:** **Eine Ankunft stellt kein Wiederanlauf-Feuer — nur ein geplanter Lauf tut das.** Betreiberanweisung 02.12.2026, wörtlich: „Arrivals lösen auch keine Recovery runs aus. Sie laufen bei freiem lock einfach, sonst verzögert um job spacing. Ein bereits anstehendes recovery bleibt unberührt. Das einzige was einen Recovery run triggert bei erschöpftem tagesquota ist damit ein scheduled run." Während ein Ankunfts-Zyklus läuft (ScribeEventDispatcher.ArrivalCycleActive), verweigert der Koordinator jedes Stellen eines Feuers. ScheduleRecoveryFire, ScheduleRecoveryFireAt und ScheduleOverloadFire steigen aus, ein bereits gestelltes Feuer bleibt damit unangetastet (gemessen 02.12.2026, 13:41:12: die Ankunft „Man.Of.War.(2026)" schob das Download-Feuer von 01:43 auf 03:13, obwohl sich an der Frist nichts geändert hatte). Erschöpft eine Quelle im Ankunfts-Lauf, fällt sie aus (F-M847); das Feuer stellt der nächste geplante Lauf. Ist der Lock beim Eintreffen belegt, wird der Ankunfts-Lauf um JobSpacingMinutes verschoben — nicht um 90 Sekunden. Gemessen in T523.
 **F-M890 [D]:** **Der dritte Strich stellt eine Quelle zur Seite, statt sie aus dem Lauf zu nehmen.** Betreiberanweisung 03.12.2026, wörtlich: „Evtl statt 3 strikes eine Zwangspause von jobspacing minutes einführen dann darf die jeweilige engine wieder starten? Entweder es klappt.. dann weiter oder es klappt nicht dann wieder strike 1, strike 2, strike 3... Jobspacing minutes Zwangspause". Gemessen am Lauf vom 03.12.2026 (Strikes 03:53:55, 04:04:14, 04:11:08) hatte SubDL dreimal mit HTTP 429 `service_busy` geantwortet und war danach für die restlichen 326 Artikel des Laufs überhaupt nicht mehr gefragt worden — obwohl die Überlastung Minuten später vorbei war. Jetzt kostet der dritte vorübergehende Fehlschlag eine **Zwangspause von `JobSpacingMinutes`** je Quelle (15, Grenzen 5–120): der Termin steht in `_pauseBis`, die Striche gehen auf null, die Quelle bleibt im Lauf. In der Pause wird sie übersprungen, und das zählt als „nicht gefragt" (F-M829), nicht als „nichts gefunden"; ist die Pause vorbei, wird sie wieder gefragt — klappt es, läuft sie weiter, klappt es nicht, beginnt die Leiter erneut bei Strike 1. Aus dem Lauf nehmen unverändert die zwei Fälle, in denen Warten nichts heilt: ein abgelehnter Schlüssel (AuthFailed) und das erschöpfte Tageskontingent (F-M238, F-M713). Seit **F-M927** führt dieselbe Leiter auch die Nicht-Antwort (Timeout, Bremse ohne bestätigte Erschöpfung). Gemessen in T524 und T558.
+
+**F-M966 [U]:** **Drei Striche zählen nur, wenn sie zusammenhängen — 60 Sekunden.** Betreiber-Anweisung 11.12.2026: „3 Strikes nur bei fehler innerhalb von 60 sekunden quelle raus ist ein gutes Kriterium". Gemessen am Lauf vom 11.12.2026 (06:42:08, 06:46:09, 06:50:21) lagen drei 429 `service_busy` von SubDL über acht Minuten verteilt. Dazwischen lagen rund 400 erfolgreiche Suchen. Die Leiter zählte sie dennoch zusammen und stellte die gesündeste Quelle des Laufs ab 06:50 für 15 Minuten zur Seite — die letzten 572 von 1.564 Artikeln liefen ohne SubDL. Es gilt: **(a)** Der erste Strich öffnet ein Fenster von 60 Sekunden; jeder weitere Strich zählt nur hinein. **(b)** Liegt der Fensterbeginn länger als 60 Sekunden zurück, beginnt die Leiter bei eins — ein Erfolg dazwischen ist damit gleichbedeutend mit „kein offenes Fenster". **(c)** Die Zwangspause schließt das Fenster; nach der Pause beginnt die Leiter ohnehin von vorn. **(d)** Unberührt bleibt, was sofort aus dem Lauf nimmt: abgelehnter Schlüssel und bestätigt erschöpftes Kontingent (F-M927). Gemessen in T589.
+
 
 **F-M823 [U]:** **Die zwei Hilfetexte von opensubtitles.com nennen nur noch Feld und Herkunft — kein „Free", kein „raises".** Betreiber-Anweisung 30.11.2026 (wörtlich, mit den alten Sätzen zitiert): „Für os bitte nur Key from your…. ohne free. Und nur login of the opensubtitles.com account, ohne raises…". Der Schlüssel-Hilfetext lautet jetzt `Key from your opensubtitles.com account page.` (vorher „Free API key from your opensubtitles.com account page."), der Kontoname-Hilfetext `Login of the opensubtitles.com account.` (vorher mit dem Zusatz „(raises the daily downloads)"). Beides betrifft NUR diese Quelle — die gleichlautenden Texte von SubDL und TMDb bleiben unangetastet.
 

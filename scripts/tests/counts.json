@@ -2113,6 +2113,12 @@
       "checks": 1,
       "requirement": "F-M965",
       "title": "Beobachtung des Speichers"
+    },
+    "T589": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M966",
+      "title": "Strich-Fenster 60 Sekunden"
     }
   }
 }
