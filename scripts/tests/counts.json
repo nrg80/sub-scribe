@@ -2149,6 +2149,12 @@
       "checks": 4,
       "requirement": "F-M972",
       "title": "Pack-Urteil nennt den Grund seiner Ungueltigkeit"
+    },
+    "T595": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M973",
+      "title": "Ankunftslauf behaelt seine Kennungen"
     }
   }
 }

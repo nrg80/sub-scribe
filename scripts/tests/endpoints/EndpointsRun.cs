@@ -6074,6 +6074,27 @@ internal static class Program
                 .Contains("pack verdict re-examined", StringComparison.Ordinal),
             "Log-Zeile fehlt");
 
+
+        // ---- F-M973 (T595): ein Ankunftslauf behaelt seine Kennungen -----------------------------
+        string disp973 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        int cut = disp973.IndexOf("_cycleActive = true;", StringComparison.Ordinal);
+        int end = cut > 0 ? disp973.IndexOf("var eventDirection", cut, StringComparison.Ordinal) : -1;
+        string nonActive = cut > 0 && end > cut ? disp973.Substring(cut, end - cut) : "";
+        Check(
+            "F-M973: TimerFired leert das Kennungsfeld nicht vorzeitig",
+            nonActive.Contains("pending = _pendingEventIds;", StringComparison.Ordinal)
+            && !nonActive.Contains("_pendingEventIds = null;", StringComparison.Ordinal),
+            "Feld wird vor dem Lauf geleert");
+        Check(
+            "F-M973: der Lauf verbraucht das Feld selbst",
+            disp973.Contains("onlyItems = _pendingEventIds;", StringComparison.Ordinal)
+            && disp973.Contains("_pendingEventIds = null; // consumed by this cycle", StringComparison.Ordinal),
+            "PrepareCycleState verbraucht nicht");
+        Check(
+            "F-M973: laufender Zyklus uebergibt weiter an den Nachlauf",
+            disp973.Contains("debounce fired during a running cycle", StringComparison.Ordinal),
+            "Nachlauf-Uebergabe fehlt");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

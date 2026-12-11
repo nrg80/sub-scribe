@@ -413,8 +413,12 @@ public sealed class ScribeEventDispatcher : IDisposable
             _cycleActive = true;
             // Fix 13.09.2026: resolve library names NOW (import complete) — at
             // ItemAdded time the virtual-folder link does not exist yet.
+            //
+            // F-M973 (Fund 11.12.2026): die Kennungen bleiben im Feld stehen. Bis 12.4.2.88 wurden
+            // sie hier geleert, und `PrepareCycleState` liest genau dieses Feld — der Lauf sah null
+            // Ankuenfte und brach mit „no arrivals collected" ab. Das Feld wird jetzt erst dort
+            // verbraucht, wo der Lauf es liest.
             pending = _pendingEventIds;
-            _pendingEventIds = null;
             _eventLibraries = null;
         }
 
