@@ -492,7 +492,7 @@ public sealed class SeasonPackCoordinator
                 {
                     LogUtil.Detail(
                         _logger,
-                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: the note for {Source} carries no pack id, so it does not close the season; the container is offered again (F-M975).",
+                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: the note for {Source} has no upload recorded, so it does not close the season; the container is offered again (F-M975).",
                         imdbId, season, SeasonPack.LangTag(lang, hi), quelle);
                 }
 

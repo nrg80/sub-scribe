@@ -6103,14 +6103,14 @@ internal static class Program
             reg975.Contains("&& Belegbar(source, row)", StringComparison.Ordinal),
             "Belegbar fehlt im Tor");
         Check(
-            "F-M975: SubDL verlangt eine Kennung, tvsubtitles nicht",
+            "F-M975: bei SubDL entscheidet das Hochlade-Feld, tvsubtitles bleibt ausgenommen",
             reg975.Contains("string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
-            && reg975.Contains("|| IstKennung(row.PackId)", StringComparison.Ordinal),
+            && reg975.Contains("|| row.UploadedAt is not null", StringComparison.Ordinal),
             "Ausnahme fehlt");
         Check(
             "F-M975: der uebergangene Fall wird protokolliert",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
-                .Contains("carries no pack id, so it does not close the season", StringComparison.Ordinal),
+                .Contains("has no upload recorded, so it does not close the season", StringComparison.Ordinal),
             "Log-Zeile fehlt");
 
 
@@ -6146,9 +6146,10 @@ internal static class Program
                 .Contains("the note says uploaded and stays without an id", StringComparison.Ordinal),
             "Hinweis fehlt");
         Check(
-            "F-M976: nur numerische Kennungen gelten als Beleg",
-            reg975.Contains("packId!.All(char.IsDigit)", StringComparison.Ordinal),
-            "Kennungsform ungeprueft");
+            "F-M976: die Kennung ist ein Griff, kein Beleg",
+            reg975.Contains("row.UploadedAt is not null", StringComparison.Ordinal)
+            && !reg975.Contains("char.IsDigit", StringComparison.Ordinal),
+            "Kennung entscheidet weiterhin ueber den Beleg");
 
         if (_failures > 0)
         {

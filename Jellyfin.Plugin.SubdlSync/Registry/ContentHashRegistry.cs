@@ -2594,8 +2594,8 @@ public sealed class ContentHashRegistry : IDisposable
            && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
 
     /// <summary>
-    /// F-M975 (Befund 11.12.2026 an tt16867040: „already up as a pack", ohne dass je ein Pack gebaut
-    /// wurde): Fuer SubDL gilt eine Marke nur als Beleg, wenn sie eine Kennung traegt.
+    /// F-M975 (Betreiber-Korrektur 11.12.2026: „Gilt als hochgeladen, wenn das Feld ausgefuellt
+    /// wurde"): Fuer SubDL entscheidet das Hochlade-Feld, nicht die Kennung.
     /// <para>
     /// Der Einzel-Upload holt seine Kennung am Laufende aus der eigenen Liste nach (F-M588); der Pack
     /// tat das nie. Eine Annahme ohne Kennung (F-M603) wurde damit zum Beweis, den niemand nachsehen
@@ -2610,16 +2610,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>True when the note may close the season.</returns>
     private static bool Belegbar(string source, PackView row)
         => !string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
-           || IstKennung(row.PackId);
-
-    /// <summary>
-    /// F-M976: SubDL vergibt rein numerische Kennungen. Der Pack-NAME ist keine — bis 12.4.2.90 wurde
-    /// er als Kennung eingetragen und machte damit jede Marke scheinbar belegt.
-    /// </summary>
-    /// <param name="packId">The stored handle.</param>
-    /// <returns>True when the handle is a SubDL id.</returns>
-    private static bool IstKennung(string? packId)
-        => !string.IsNullOrWhiteSpace(packId) && packId!.All(char.IsDigit);
+           || row.UploadedAt is not null;
 
     /// <summary>
     /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?
