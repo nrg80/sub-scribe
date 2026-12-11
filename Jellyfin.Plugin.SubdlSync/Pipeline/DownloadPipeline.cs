@@ -1562,6 +1562,28 @@ public sealed class DownloadPipeline : IDisposable
             // nach einem Abbruch erscheint.
             Sources.SourceTraffic.WriteSummary(_logger, Sources.SourceTraffic.KnownKeys);
 
+            // F-M964: ein Download-Lauf legt Packs im Archiv und Klang-Signaturen ab. Beide werden
+            // EINMAL je Lauf geraeumt — sonst startet der naechste Lauf auf einem vollen Deckel, und
+            // die woechentliche Runde waere die einzige, die je aufraeumt.
+            try
+            {
+                int packsWeg = _api.ArchiveDiskCache.Trim();
+                int klangWeg = Qa.AudioFitCache.PruneFile(Plugin.Instance?.DataFolderPath);
+                int antwortWeg = Api.ApiSearchCache.Trim();
+                if (packsWeg + klangWeg + antwortWeg > 0)
+                {
+                    _logger.LogInformation(
+                        "[Sub Scribe] Ablagen nach dem Lauf geraeumt: Archiv {Packs}, Audio {Audio}, Antworten {Answers} (F-M964).",
+                        packsWeg,
+                        klangWeg,
+                        antwortWeg);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("[Sub Scribe] Ablagen nach dem Lauf nicht geraeumt: {Msg}", ex.Message);
+            }
+
             PipelineRunLock.Release(_logger, "download");
         }
     }

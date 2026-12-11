@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.81.
+**Status:** Implementation — v12.4.2.82.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -32,7 +32,7 @@ states the rule, its constants, its ground and its test.**
  - [4.4 Season Packs — Download](#44-season-packs-download) — Querschnitt, zitiert F-M334, F-M384, F-M397, F-M454
  - [4.5 Download completion criteria](#45-download-completion-criteria) — 6 requirements (F-M565–F-M570)
 - [5. Upload Postprocessing](#5-upload-postprocessing) — 17 requirements
-- [6. Database Refresh](#6-database-refresh) — 10 requirements
+- [6. Database Refresh](#6-database-refresh) — 11 requirements
 - [7. OSHash Refresh](#7-oshash-refresh) — 3 requirements
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
@@ -1235,6 +1235,8 @@ The statistics run as their OWN guarded step. A failure is logged as a warning a
 The rewrite is folded in before the footprint is measured (the journal fold), so the reported "after" describes the settled file instead of a journal holding the rebuilt database. See F-M214.
 
 **F-M404 [P]:** **The database refresh also cleans up the pack side: a `packs` row whose pack identifier no longer stands on any subtitle row is removed and counted in the refresh sum.** Such a row would have no carrier left — the media were rehashed, the files cleared away or the pack replaced —, but still claimed „this season is packed" and thereby shut it down for good.3.
+
+**F-M964 [U]:** **Ein Download-Lauf räumt seine drei Ablagen einmal, bevor er den Platz freigibt.** Betreiber-Anweisung 11.12.2026: „Auch download runs speichern packs im cache und audio signaturen.. Da sollte dann auch aufgeräumt werden, einmal pro run" und „Plus cleanup im db refresh". Bis dahin räumte das Archiv nur nach Upload-Läufen (`UploadPipeline`) und die Klang-Signaturen nur beim Schreiben; ein reiner Download-Lauf konnte beide wachsen lassen, bis die wöchentliche Runde kam. Es gilt: **(a)** Im `finally` des Laufs, also auch nach einem Abbruch, laufen `ArchiveDiskCache.Trim`, `AudioFitCache.PruneFile` und `ApiSearchCache.Trim`. **(b)** Eine Zeile nennt die drei Zahlen, aber nur wenn etwas entfernt wurde. **(c)** Ein Fehler beim Räumen beendet den Lauf nicht, er wird als Warnung gemeldet. **(d)** Der Datenbank-Refresh räumt dieselben drei Ablagen weiterhin und faltet zusätzlich die Antworten. Gemessen in T587.
 
 ## 7. OSHash Refresh
 

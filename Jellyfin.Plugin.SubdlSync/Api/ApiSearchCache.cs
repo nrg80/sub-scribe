@@ -146,7 +146,7 @@ public static class ApiSearchCache
                     + "Written TEXT NOT NULL DEFAULT '', TtlSeconds INTEGER NOT NULL DEFAULT 0, "
                     + "PRIMARY KEY (Scope, Key));");
                 Exec("CREATE INDEX IF NOT EXISTS answer_written ON answer (Written);");
-                Log("configured — file \"{File}\", ceiling {Mb} MB, TTL per row (F-M963)",
+                Log("configured — file {File}, ceiling {Mb} MB, TTL per row (F-M963)",
                     FileName, CeilingBytes / (1024L * 1024L));
                 TrimLocked("start");
                 _heldBytes = TotalBytesLocked();

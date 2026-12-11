@@ -5003,6 +5003,15 @@ internal static class Program
             && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.MemoryMirrorCap == 5000,
             $"{stand773.FactRows} Zeile(n), {stand773.FactBytes} B, Datei {stand773.FileBytes} B");
 
+        string lauf964 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
+        Check(
+            "F-M964: ein Download-Lauf raeumt Archiv, Klang-Signaturen und Antworten einmal im finally",
+            lauf964.Contains("_api.ArchiveDiskCache.Trim()", StringComparison.Ordinal)
+            && lauf964.Contains("Qa.AudioFitCache.PruneFile(", StringComparison.Ordinal)
+            && lauf964.Contains("Api.ApiSearchCache.Trim()", StringComparison.Ordinal)
+            && lauf964.Contains("Ablagen nach dem Lauf geraeumt", StringComparison.Ordinal),
+            "drei Ablagen, eine Stelle, im finally");
+
         string ablage963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         string refresh963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
         Check(
