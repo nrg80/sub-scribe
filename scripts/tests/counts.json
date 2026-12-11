@@ -2101,6 +2101,12 @@
       "checks": 7,
       "requirement": "F-M963",
       "title": "Die eine Antwortablage fuer alle Schnittstellen"
+    },
+    "T587": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M964",
+      "title": "Aufraeumen je Download-Lauf"
     }
   }
 }

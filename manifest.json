@@ -12,9 +12,9 @@
         "version": "12.4.2.81",
         "changelog": "v12.4.2.81: one answer shelf for TMDb, SubDL, OpenSubtitles and subsource.net — a lifetime per\n       row, 128 MB ceiling, the old TMDb cache retires (F-M963).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.81/Jellyfin.Plugin.SubdlSync_12.4.2.81.zip",
-        "checksum": "caae1fc696c0780451175e07201c729c",
-        "timestamp": "2026-12-11T04:44:40Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.81-dev/Jellyfin.Plugin.SubdlSync_12.4.2.81.zip",
+        "checksum": "bc32f169e8b2c984f018338245002fa9",
+        "timestamp": "2026-12-11T04:45:20Z"
       }
     ]
   }
