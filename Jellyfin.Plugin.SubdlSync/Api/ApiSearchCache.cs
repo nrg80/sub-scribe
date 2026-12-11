@@ -1,0 +1,672 @@
+// This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Sub Scribe is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
+// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Jellyfin.Plugin.SubScribe.Configuration;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.SubScribe.Api;
+
+/// <summary>
+/// F-M963: EINE Ablage für alle Antworten der fremden Schnittstellen — TMDb, SubDL, OpenSubtitles
+/// und subsource.net. Sie ersetzt die frühere TMDb-Ablage und den laufgebundenen Speicher der
+/// Quelle: eine Datei, eine Tabelle, eine Frist JE ZEILE.
+/// <para>
+/// WARUM JE ZEILE. Eine Frist je Art war der Fehler: eine Kennung ändert sich nie (365 Tage), eine
+/// Suchseite mit Untertiteln ändert sich stündlich. Beides lag in derselben Tabelle, also musste die
+/// kürzere Frist für alles gelten — oder die längere verdeckte neue Einträge. Mit <c>TtlSeconds</c>
+/// an der Zeile trägt jeder Eintrag seine eigene Haltezeit, und die Tabelle bleibt eine.
+/// </para>
+/// <para>
+/// WAS NICHT HINEINGEHÖRT. Dateien (ZIP, SRT) liegen im Archiv-Cache, nicht hier. Und ein Abruf wird
+/// nie abgelegt: er ist eine Datei, keine Antwort. Der Handler entscheidet das an der Adresse.
+/// </para>
+/// <para>
+/// DER DECKEL IST DIE DATEI. 128 MB über alle Zeilen; geräumt wird erst alles Abgelaufene, dann die
+/// ältesten Zeilen, bis es wieder passt. <c>Compact</c> gibt den Platz an das Dateisystem zurück,
+/// weil SQLite beim Löschen nicht schrumpft.
+/// </para>
+/// </summary>
+public static class ApiSearchCache
+{
+    /// <summary>Name of the cache file inside the plugin's data folder.</summary>
+    public const string FileName = "api-search-cache.sqlite";
+
+    /// <summary>Prefix of every log line, so one search finds them all.</summary>
+    public const string LogPrefix = "[Sub Scribe-API-Cache] ";
+
+    /// <summary>Ceiling over all stored answers — the operator's number (128 MB).</summary>
+    public const long CeilingBytes = 128L * 1024 * 1024;
+
+    /// <summary>How many facts the memory mirror keeps at most.</summary>
+    public const int MemoryMirrorCap = 5000;
+
+    /// <summary>Largest body worth storing; anything above is a download in disguise.</summary>
+    public const int MaxBodyBytes = 512 * 1024;
+
+    /// <summary>A fact TMDb stated itself: asked by number, answered by number.</summary>
+    public static readonly TimeSpan StatedIdLifetime = TimeSpan.FromDays(365);
+
+    /// <summary>A fact the plugin guessed from a title and a year.</summary>
+    public static readonly TimeSpan GuessedIdLifetime = TimeSpan.FromDays(30);
+
+    /// <summary>Any other fact.</summary>
+    public static readonly TimeSpan FactLifetime = TimeSpan.FromDays(180);
+
+    /// <summary>A question that found nothing — new entries appear over time.</summary>
+    public static readonly TimeSpan MissLifetime = TimeSpan.FromMinutes(30);
+
+    private static readonly object Gate = new();
+    private static readonly Dictionary<string, (string Value, DateTime Written, TimeSpan Ttl)> Mirror =
+        new(StringComparer.Ordinal);
+
+    private static readonly TimeSpan[] FactLifetimes =
+    {
+        StatedIdLifetime, GuessedIdLifetime, FactLifetime, MissLifetime,
+    };
+
+    private static SqliteConnection? _db;
+    private static string? _path;
+    private static ILogger? _log;
+    private static LogLevelMode _mode = LogLevelMode.Debug;
+    private static long _servedFromShelf;
+    private static long _networkRequests;
+    private static long _heldBytes;
+    private static long _writes;
+
+    /// <summary>Gets a value indicating whether the shelf is attached and usable.</summary>
+    public static bool Enabled
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _db is not null;
+            }
+        }
+    }
+
+    /// <summary>Gets how many answers came from the shelf instead of the network.</summary>
+    public static long ServedFromShelf => System.Threading.Interlocked.Read(ref _servedFromShelf);
+
+    /// <summary>Gets how many requests really went out.</summary>
+    public static long NetworkRequests => System.Threading.Interlocked.Read(ref _networkRequests);
+
+    /// <summary>Gets the file the shelf lives in, or null when it is off.</summary>
+    public static string? FilePath => _path;
+
+    /// <summary>Counts a request that really left the plugin.</summary>
+    public static void NoteNetworkRequest() => System.Threading.Interlocked.Increment(ref _networkRequests);
+
+    /// <summary>
+    /// Opens the shelf. A missing data folder or a broken file turns it off; the plugin then asks
+    /// directly and nothing else changes.
+    /// </summary>
+    /// <param name="dataFolder">The plugin's data folder.</param>
+    /// <param name="logger">Target logger.</param>
+    /// <param name="mode">Effective plugin log mode.</param>
+    public static void Attach(string? dataFolder, ILogger? logger, LogLevelMode mode = LogLevelMode.Debug)
+    {
+        lock (Gate)
+        {
+            _log = logger;
+            _mode = mode;
+
+            if (string.IsNullOrWhiteSpace(dataFolder))
+            {
+                Log("off — no data folder, nothing is stored or read (F-M963)");
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(dataFolder);
+                _path = Path.Combine(dataFolder, FileName);
+                _db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = _path }.ToString());
+                _db.Open();
+                Exec("PRAGMA journal_mode=WAL;");
+                Exec("PRAGMA synchronous=NORMAL;");
+                Exec("CREATE TABLE IF NOT EXISTS answer ("
+                    + "Scope TEXT NOT NULL, Key TEXT NOT NULL, Body TEXT NOT NULL DEFAULT '', "
+                    + "Bytes INTEGER NOT NULL DEFAULT 0, Hits INTEGER NOT NULL DEFAULT 0, "
+                    + "Written TEXT NOT NULL DEFAULT '', TtlSeconds INTEGER NOT NULL DEFAULT 0, "
+                    + "PRIMARY KEY (Scope, Key));");
+                Exec("CREATE INDEX IF NOT EXISTS answer_written ON answer (Written);");
+                Log("configured — file \"{File}\", ceiling {Mb} MB, TTL per row (F-M963)",
+                    FileName, CeilingBytes / (1024L * 1024L));
+                TrimLocked("start");
+                _heldBytes = TotalBytesLocked();
+            }
+            catch (Exception ex)
+            {
+                _db = null;
+                _path = null;
+                _log?.LogWarning("{Prefix}could not open the cache file: {Type}: {Msg} — the plugin asks directly (F-M963)",
+                    LogPrefix, ex.GetType().Name, ex.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads an answer — memory first, then the file. An expired row is removed and answers
+    /// <c>false</c>, so the caller asks again.
+    /// </summary>
+    /// <param name="scope">Which source and which kind of question.</param>
+    /// <param name="key">The question.</param>
+    /// <param name="body">The stored answer.</param>
+    /// <returns>True when a fresh answer exists.</returns>
+    public static bool TryGet(string scope, string key, out string? body)
+    {
+        body = null;
+        string mirrorKey = scope + "|" + key;
+        lock (Gate)
+        {
+            if (_db == null)
+            {
+                return false;
+            }
+
+            if (Mirror.TryGetValue(mirrorKey, out var gemerkt))
+            {
+                if (IsFresh(gemerkt.Written, gemerkt.Ttl))
+                {
+                    _servedFromShelf++;
+                    body = gemerkt.Value.Length == 0 ? null : gemerkt.Value;
+                    return true;
+                }
+
+                Mirror.Remove(mirrorKey);
+            }
+
+            try
+            {
+                using var cmd = _db.CreateCommand();
+                cmd.CommandText = "SELECT Body, Written, TtlSeconds FROM answer WHERE Scope = $s AND Key = $k;";
+                cmd.Parameters.AddWithValue("$s", scope);
+                cmd.Parameters.AddWithValue("$k", key);
+                using var reader = cmd.ExecuteReader();
+                if (!reader.Read())
+                {
+                    return false;
+                }
+
+                string stored = reader.GetString(0);
+                DateTime written = ParseTime(reader.GetString(1));
+                TimeSpan ttl = TimeSpan.FromSeconds(reader.GetInt64(2));
+                if (!IsFresh(written, ttl))
+                {
+                    reader.Close();
+                    Delete(scope, key);
+                    return false;
+                }
+
+                reader.Close();
+                _servedFromShelf++;
+                body = stored.Length == 0 ? null : stored;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _log?.LogDebug("{Prefix}read failed ({Type}) — asking directly", LogPrefix, ex.GetType().Name);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stores an answer with its own lifetime. A body above the size limit is refused: that is a
+    /// download, and downloads belong in the archive.
+    /// </summary>
+    /// <param name="scope">Which source and which kind of question.</param>
+    /// <param name="key">The question.</param>
+    /// <param name="body">The answer.</param>
+    /// <param name="ttl">How long the answer stays fresh.</param>
+    /// <param name="written">When it was learned; defaults to now.</param>
+    public static void Put(string scope, string key, string? body, TimeSpan ttl, DateTime? written = null)
+    {
+        if (body is null || ttl <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        int bytes = System.Text.Encoding.UTF8.GetByteCount(body);
+        if (bytes > MaxBodyBytes)
+        {
+            return;
+        }
+
+        lock (Gate)
+        {
+            if (_db == null)
+            {
+                return;
+            }
+
+            try
+            {
+                using var cmd = _db.CreateCommand();
+                cmd.CommandText =
+                    "INSERT INTO answer (Scope, Key, Body, Bytes, Hits, Written, TtlSeconds) "
+                    + "VALUES ($s, $k, $b, $bytes, 0, $w, $ttl) "
+                    + "ON CONFLICT(Scope, Key) DO UPDATE SET Body = $b, Bytes = $bytes, Written = $w, TtlSeconds = $ttl;";
+                cmd.Parameters.AddWithValue("$s", scope);
+                cmd.Parameters.AddWithValue("$k", key);
+                cmd.Parameters.AddWithValue("$b", body);
+                cmd.Parameters.AddWithValue("$bytes", bytes);
+                cmd.Parameters.AddWithValue("$w", Stamp(written ?? DateTime.UtcNow));
+                cmd.Parameters.AddWithValue("$ttl", (long)ttl.TotalSeconds);
+                cmd.ExecuteNonQuery();
+                _heldBytes += bytes;
+
+                // F-M963: der Deckel greift beim Schreiben, nicht erst beim naechsten Refresh. Und
+                // alle 500 Schreibvorgaenge wird Abgelaufenes gefegt, damit die Frist nicht nur beim
+                // Lesen wirkt.
+                if (_heldBytes > CeilingBytes)
+                {
+                    TrimLocked("ceiling");
+                }
+                else if (++_writes % 500 == 0)
+                {
+                    TrimLocked("sweep");
+                }
+            }
+            catch (Exception ex)
+            {
+                _log?.LogDebug("{Prefix}write failed ({Type}) — the answer is simply not kept", LogPrefix, ex.GetType().Name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads a fact — the shape TMDb's identifier questions use. The lifetime comes from the kind.
+    /// </summary>
+    /// <param name="kind">What kind of statement it is.</param>
+    /// <param name="subject">What it is about.</param>
+    /// <param name="value">The value, or null for "asked and found nothing".</param>
+    /// <returns>True when a fresh fact exists.</returns>
+    public static bool TryGetFact(string kind, string subject, out string? value)
+        => TryGet(ScopeOfFact(kind), subject, out value);
+
+    /// <summary>
+    /// Stores a fact. The lifetime is decided by <see cref="LifetimeOfFact"/>.
+    /// </summary>
+    /// <param name="kind">What kind of statement it is.</param>
+    /// <param name="subject">What it is about.</param>
+    /// <param name="value">The value, or null for "asked and found nothing".</param>
+    /// <param name="written">When it was learned; defaults to now.</param>
+    public static void PutFact(string kind, string subject, string? value, DateTime? written = null)
+    {
+        TimeSpan ttl = LifetimeOfFact(kind, value);
+        Put(ScopeOfFact(kind), subject, value ?? string.Empty, ttl, written);
+        lock (Gate)
+        {
+            if (Mirror.Count < MemoryMirrorCap)
+            {
+                Mirror[ScopeOfFact(kind) + "|" + subject] = (value ?? string.Empty, written ?? DateTime.UtcNow, ttl);
+            }
+        }
+    }
+
+    /// <summary>How long a fact of this kind may live.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="value">The value; empty means "found nothing".</param>
+    /// <returns>The lifetime.</returns>
+    public static TimeSpan LifetimeOfFact(string kind, string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return MissLifetime;
+        }
+
+        return kind switch
+        {
+            Kinds.IdentifierStated => StatedIdLifetime,
+            Kinds.IdentifierGuessed => GuessedIdLifetime,
+            _ => FactLifetime,
+        };
+    }
+
+    /// <summary>Maps a resolver question key onto the kind of fact it asks for.</summary>
+    /// <param name="questionKey">The question key.</param>
+    /// <returns>The kind.</returns>
+    public static string KindOfQuestion(string questionKey)
+    {
+        if (string.IsNullOrEmpty(questionKey))
+        {
+            return Kinds.IdentifierGuessed;
+        }
+
+        bool guessed = questionKey.StartsWith("multi:", StringComparison.Ordinal)
+            || questionKey.StartsWith("q:", StringComparison.Ordinal)
+            || questionKey.StartsWith("showByEp:", StringComparison.Ordinal);
+        return guessed ? Kinds.IdentifierGuessed : Kinds.IdentifierStated;
+    }
+
+    /// <summary>Counts a legacy table that was retired; kept for the refresh report.</summary>
+    public static void NoteRetiredTable()
+    {
+    }
+
+    /// <summary>Deletes every expired row and then the oldest until the ceiling holds.</summary>
+    /// <returns>How many rows were removed.</returns>
+    public static int Trim()
+    {
+        lock (Gate)
+        {
+            return TrimLocked("trim");
+        }
+    }
+
+    /// <summary>Gives the space back to the file system — SQLite does not shrink on delete.</summary>
+    /// <returns>File size before and after.</returns>
+    public static (long Before, long After) Compact()
+    {
+        lock (Gate)
+        {
+            if (_db == null || _path == null)
+            {
+                return (0, 0);
+            }
+
+            long before = SafeLength(_path, includeJournal: true);
+            try
+            {
+                Exec("PRAGMA wal_checkpoint(TRUNCATE);");
+                Exec("VACUUM;");
+            }
+            catch (Exception ex)
+            {
+                _log?.LogDebug("{Prefix}VACUUM failed ({Type})", LogPrefix, ex.GetType().Name);
+            }
+
+            long after = SafeLength(_path, includeJournal: true);
+            if (before != after)
+            {
+                Log("compacted — {Before} MB -> {After} MB (F-M963)", before / (1024L * 1024L), after / (1024L * 1024L));
+            }
+
+            return (before, after);
+        }
+    }
+
+    /// <summary>Deletes every row — the reset scope of the plugin.</summary>
+    public static void Clear()
+    {
+        lock (Gate)
+        {
+            Mirror.Clear();
+            if (_db == null)
+            {
+                return;
+            }
+
+            try
+            {
+                Exec("DELETE FROM answer;");
+                Exec("VACUUM;");
+                _heldBytes = 0;
+                Log("cleared — every answer removed (F-M963)");
+            }
+            catch (Exception ex)
+            {
+                _log?.LogWarning("{Prefix}clear failed: {Type}: {Msg}", LogPrefix, ex.GetType().Name, ex.Message);
+            }
+        }
+    }
+
+    /// <summary>Rows, bytes and ceilings, for the diagnostics endpoint.</summary>
+    /// <returns>The state.</returns>
+    public static ApiSearchCacheStats Stats()
+    {
+        var stats = new ApiSearchCacheStats
+        {
+            Enabled = Enabled,
+            CeilingBytes = CeilingBytes,
+        };
+
+        lock (Gate)
+        {
+            if (_db == null)
+            {
+                return stats;
+            }
+
+            try
+            {
+                using (var cmd = _db.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT Scope, COUNT(*), COALESCE(SUM(Bytes), 0) FROM answer GROUP BY Scope;";
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        string scope = reader.GetString(0);
+                        long rows = reader.GetInt64(1);
+                        long bytes = reader.GetInt64(2);
+                        stats.ByScope[scope] = (rows, bytes);
+                        if (scope.StartsWith("fact:", StringComparison.Ordinal))
+                        {
+                            stats.FactRows += rows;
+                            stats.FactBytes += bytes;
+                        }
+                        else
+                        {
+                            stats.BodyRows += rows;
+                            stats.BodyBytes += bytes;
+                        }
+                    }
+                }
+
+                stats.FileBytes = _path is null ? 0 : SafeLength(_path, includeJournal: true);
+            }
+            catch (Exception ex)
+            {
+                _log?.LogDebug("{Prefix}stats failed ({Type})", LogPrefix, ex.GetType().Name);
+            }
+        }
+
+        return stats;
+    }
+
+    /// <summary>The kinds of fact the resolver asks for.</summary>
+    public static class Kinds
+    {
+        /// <summary>An identifier TMDb stated itself.</summary>
+        public const string IdentifierStated = "id-stated";
+
+        /// <summary>An identifier the plugin guessed.</summary>
+        public const string IdentifierGuessed = "id-guessed";
+
+        /// <summary>Anything else (runtime, year, counts).</summary>
+        public const string Details = "details";
+    }
+
+    private static string ScopeOfFact(string kind) => "fact:" + kind;
+
+    private static int TrimLocked(string reason)
+    {
+        if (_db == null)
+        {
+            return 0;
+        }
+
+        int removed = 0;
+        try
+        {
+            DateTime now = DateTime.UtcNow;
+            using (var cmd = _db.CreateCommand())
+            {
+                cmd.CommandText = "SELECT Scope, Key, Written, TtlSeconds FROM answer;";
+                var expired = new List<(string Scope, string Key)>();
+                using (var reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        DateTime written = ParseTime(reader.GetString(2));
+                        if (!IsFresh(written, TimeSpan.FromSeconds(reader.GetInt64(3))))
+                        {
+                            expired.Add((reader.GetString(0), reader.GetString(1)));
+                        }
+                    }
+                }
+
+                foreach (var (scope, key) in expired)
+                {
+                    Delete(scope, key);
+                    removed++;
+                }
+            }
+
+            // Danach die aeltesten Zeilen, bis der Deckel haelt.
+            long total = TotalBytesLocked();
+            while (total > CeilingBytes)
+            {
+                using var oldest = _db.CreateCommand();
+                oldest.CommandText = "SELECT Scope, Key, Bytes FROM answer ORDER BY Written ASC LIMIT 1;";
+                using var reader = oldest.ExecuteReader();
+                if (!reader.Read())
+                {
+                    break;
+                }
+
+                string scope = reader.GetString(0);
+                string key = reader.GetString(1);
+                long bytes = reader.GetInt64(2);
+                reader.Close();
+                Delete(scope, key);
+                total -= bytes;
+                removed++;
+            }
+
+            _heldBytes = total;
+            if (removed > 0)
+            {
+                Log("trim ({Reason}) — {Count} row(s) removed, {Total} MB held (F-M963)",
+                    reason, removed, total / (1024L * 1024L));
+            }
+        }
+        catch (Exception ex)
+        {
+            _log?.LogDebug("{Prefix}trim failed ({Type})", LogPrefix, ex.GetType().Name);
+        }
+
+        return removed;
+    }
+
+    private static long TotalBytesLocked()
+    {
+        using var cmd = _db!.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(SUM(Bytes), 0) FROM answer;";
+        return Convert.ToInt64(cmd.ExecuteScalar() ?? 0L, CultureInfo.InvariantCulture);
+    }
+
+    private static void Delete(string scope, string key)
+    {
+        try
+        {
+            using var cmd = _db!.CreateCommand();
+            cmd.CommandText = "DELETE FROM answer WHERE Scope = $s AND Key = $k;";
+            cmd.Parameters.AddWithValue("$s", scope);
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.ExecuteNonQuery();
+        }
+        catch (Exception ex)
+        {
+            _log?.LogDebug("{Prefix}delete failed ({Type})", LogPrefix, ex.GetType().Name);
+        }
+    }
+
+    private static bool IsFresh(DateTime written, TimeSpan ttl)
+    {
+        if (ttl <= TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        return DateTime.UtcNow - written <= ttl;
+    }
+
+    private static string Stamp(DateTime utc) => utc.ToString("o", CultureInfo.InvariantCulture);
+
+    private static DateTime ParseTime(string? text)
+        => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsed)
+            ? parsed.ToUniversalTime()
+            : DateTime.MinValue;
+
+    private static long SafeLength(string path, bool includeJournal = false)
+    {
+        try
+        {
+            long main = File.Exists(path) ? new FileInfo(path).Length : 0;
+            if (!includeJournal)
+            {
+                return main;
+            }
+
+            string wal = path + "-wal";
+            return main + (File.Exists(wal) ? new FileInfo(wal).Length : 0);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static void Exec(string sql)
+    {
+        using var cmd = _db!.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void Log(string template, params object[] args)
+    {
+        if (_log is null)
+        {
+            return;
+        }
+
+        _log.LogInformation(LogPrefix + template, args);
+    }
+}
+
+/// <summary>State of the answer shelf, as the diagnostics endpoint reports it.</summary>
+public sealed class ApiSearchCacheStats
+{
+    /// <summary>True when the shelf is attached.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Rows and bytes per scope.</summary>
+    public Dictionary<string, (long Rows, long Bytes)> ByScope { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Rows over all facts.</summary>
+    public long FactRows { get; set; }
+
+    /// <summary>Bytes over all facts.</summary>
+    public long FactBytes { get; set; }
+
+    /// <summary>Rows of raw answers.</summary>
+    public long BodyRows { get; set; }
+
+    /// <summary>Bytes of raw answers.</summary>
+    public long BodyBytes { get; set; }
+
+    /// <summary>Size of the cache file.</summary>
+    public long FileBytes { get; set; }
+
+    /// <summary>Ceiling over everything.</summary>
+    public long CeilingBytes { get; set; }
+}

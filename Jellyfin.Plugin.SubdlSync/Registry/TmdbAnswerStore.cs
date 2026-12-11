@@ -66,7 +66,7 @@ public static class TmdbAnswerStore
     {
         // F-M775: die Art der Tatsache folgt aus dem Aussehen der Frage, nicht aus dem Aufrufer. Eine von
         // TMDb belegte Kennung lebt 365 Tage, eine aus Titel und Jahr geratene 30, eine Niete einen Tag.
-        return Api.TmdbCache.TryGetFact(Api.TmdbCache.KindOfQuestion(key.Item1), KeyOf(key), out value);
+        return Api.ApiSearchCache.TryGetFact(Api.ApiSearchCache.KindOfQuestion(key.Item1), KeyOf(key), out value);
     }
 
     /// <summary>
@@ -79,14 +79,14 @@ public static class TmdbAnswerStore
         // F-M780: bis 12.3.8.72 schrieb jede Antwort ZWEIMAL — in die Ablage und in die Tabelle
         // tmdb_answers, die dieselbe Auskunft unter anderen Fristen hielt. Die Plugin-Datenbank wuchs also
         // weiter mit, obwohl niemand mehr daraus las.
-        Api.TmdbCache.PutFact(Api.TmdbCache.KindOfQuestion(key.Item1), KeyOf(key), value);
+        Api.ApiSearchCache.PutFact(Api.ApiSearchCache.KindOfQuestion(key.Item1), KeyOf(key), value);
     }
 
     /// <summary>
     /// F-M772: räumt die Ablage auf — abgelaufene Zeilen und beide Decken. Der Name ist der alte; die
     /// Arbeit macht die Ablage.
     /// </summary>
-    public static void Prune() => Api.TmdbCache.Trim();
+    public static void Prune() => Api.ApiSearchCache.Trim();
 
     /// <summary>
     /// F-M781: removes the old answer table once and for all — no takeover.
@@ -121,7 +121,7 @@ public static class TmdbAnswerStore
             }
 
             _oldTableGone = true;
-            Api.TmdbCache.NoteRetiredTable();
+            Api.ApiSearchCache.NoteRetiredTable();
         }
         catch (Exception ex)
         {

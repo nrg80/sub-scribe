@@ -219,7 +219,7 @@ public class ScribeDiagnosticsController : ControllerBase
     /// <returns>The state as the endpoint reports it.</returns>
     private static object DescribeTmdbCache()
     {
-        var stats = TmdbCache.Stats();
+        var stats = ApiSearchCache.Stats();
         return new
         {
             stats.Enabled,
@@ -228,9 +228,8 @@ public class ScribeDiagnosticsController : ControllerBase
             stats.BodyRows,
             stats.BodyBytes,
             stats.FileBytes,
-            stats.FactCeilingBytes,
-            stats.BodyCeilingBytes,
-            ByKind = stats.FactsByKind.ToDictionary(
+            stats.CeilingBytes,
+            ByKind = stats.ByScope.ToDictionary(
                 e => e.Key,
                 e => new { Rows = e.Value.Rows, Bytes = e.Value.Bytes })
         };

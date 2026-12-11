@@ -2097,10 +2097,10 @@
       "title": "Der Mitgliedsname eines Packs reist als eigenes Feld mit"
     },
     "T586": {
-      "suite": "sources",
-      "checks": 5,
-      "requirement": "F-M962",
-      "title": "The run cache of the source"
+      "suite": "endpoints",
+      "checks": 7,
+      "requirement": "F-M963",
+      "title": "Die eine Antwortablage fuer alle Schnittstellen"
     }
   }
 }

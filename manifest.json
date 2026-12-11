@@ -12,9 +12,9 @@
         "version": "12.4.2.80",
         "changelog": "v12.4.2.80: subsource.net is asked once per season, not once per episode — a title search and a\n       page are cached for the run (F-M962).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.80/Jellyfin.Plugin.SubdlSync_12.4.2.80.zip",
-        "checksum": "d96b67297efb9a59aa0ed4b6b4f659d9",
-        "timestamp": "2026-12-11T04:06:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.80-dev/Jellyfin.Plugin.SubdlSync_12.4.2.80.zip",
+        "checksum": "4079bde20497e4ac008dde6d4586734f",
+        "timestamp": "2026-12-11T04:06:51Z"
       }
     ]
   }

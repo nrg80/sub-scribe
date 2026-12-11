@@ -172,10 +172,29 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 archiv.Configure(dataDir, cfg.DownloadArchiveCacheDays, cfg.DownloadArchiveCacheMaxMb);
                 int archivWeg = archiv.Trim();
 
-                int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Trim();
+                int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
+
+                // F-M963: die alte TMDb-Ablage wird sieben Tage nach dem Umzug entfernt. Sie ist die
+                // Rückfallebene; solange sie liegt, kostet sie nur Platz, und ihr Alter sagt, wann der
+                // Umzug stattfand (nach dem Umzug schreibt niemand mehr hinein).
+                string legacy = System.IO.Path.Combine(dataDir, "tmdb-cache.sqlite");
+                if (System.IO.File.Exists(legacy)
+                    && System.IO.File.GetLastWriteTimeUtc(legacy) < DateTime.UtcNow.AddDays(-7))
+                {
+                    try
+                    {
+                        System.IO.File.Delete(legacy);
+                        _logger.LogInformation(
+                            "[Sub Scribe-Refresh] Legacy-Cache tmdb-cache.sqlite entfernt (7 Tage nach dem Umzug, F-M963).");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning("[Sub Scribe-Refresh] Legacy-Cache blieb liegen: {Msg}", ex.Message);
+                    }
+                }
 
                 _logger.LogInformation(
-                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, TMDB {Tmdb} (F-M915).",
+                    "[Sub Scribe-Refresh] Ablagen aufgeräumt: Audio {Audio} entfernt, Archiv {Archiv}, Antworten {Answers} (F-M915).",
                     audioWeg,
                     archivWeg,
                     tmdbWeg);
@@ -403,7 +422,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 // braucht sie ihr eigenes Falten — sonst haelt sie Zeilen weg, die laengst geloescht sind.
                 try
                 {
-                    var (cacheBefore, cacheAfter) = Api.TmdbCache.Compact();
+                    var (cacheBefore, cacheAfter) = Api.ApiSearchCache.Compact();
                     LogUtil.Normal(
                         _logger,
                         "[Sub Scribe-Refresh] TMDb shelf compacted: {Before} -> {After} bytes.",
