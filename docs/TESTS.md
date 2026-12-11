@@ -25,10 +25,10 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [12. Tests of the data model and persistence (§14)](#12-tests-of-the-data-model-and-persistence-14) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 33 tests
-- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
+- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 13 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**585 tests** in 16 chapters. The number is the identity: a test keeps its
+**586 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -928,6 +928,8 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 **T395:** Title creation in the send job (F-M734), in `sources`. **5 checks**: the job carries the title question and the dry run, the answer the title. Only "created"/"ready" means ready, and only "without identifier" means decided. A source that finds titles via its identifiers answers "not askable" instead of inventing a title. Both lookup paths are plugin database-free and answer in the neutral states. Both sides create in the job and pass the dry run through. In the dry run there is no verdict.
 
 **T396:** The language inquiry of the source (F-M735), in `sources`. **5 checks**: each of the three sources yields an inquiry and names its code for `DEU`. The two sites carry a supported-languages statement, the third carries **none** (`null`, not empty). A language that a site does not carry is denied, while the open source and an unknown key never deny. The return path delivers the plugin database's ISO identifier (`gr` → `GRE`, `cz` → `CZE`, `jp` → `JPN`). The unknown yields `null`. And in `Pipeline/` as well as `ScheduledTasks/` no file asks a client for its language chart any more.
+
+**T586:** The run cache of the source (F-M962), in `sources`. **5 Prüfungen**. Ein Schlüssel fragt einmal und trifft beim zweiten Mal den Speicher; ein anderer Schlüssel baut neu; eine abgelehnte Antwort wird verworfen; acht gleichzeitige Aufrufe lösen eine Anfrage aus; und am echten Client kosten zwei Folgen derselben Staffel keine zweite Anfrage.
 
 ## 16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)
 

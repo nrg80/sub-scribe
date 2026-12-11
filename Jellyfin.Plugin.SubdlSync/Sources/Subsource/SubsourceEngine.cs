@@ -153,6 +153,12 @@ public sealed class SubsourceEngine : ISourceEngine
     private readonly Api.ArchiveDiskCache? _ablage;
     private readonly SubsourceClient _client;
 
+    // F-M962: die Antworten, die für alle Folgen einer Staffel identisch sind. Die Quelle hat keinen
+    // Folgen-Parameter — Titel und Staffel sind der Schlüssel, die Folge ist keiner. Gemessen am
+    // 11.12.2026: 231 Suchen für 45 (Titel, Staffel), also Faktor 5,1 ohne neuen Inhalt.
+    private readonly SubsourceRunCache<SubsourceLookup> _titelCache = new();
+    private readonly SubsourceRunCache<SubsourcePage> _seitenCache = new();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsourceEngine"/> class.
     /// </summary>
@@ -404,8 +410,16 @@ public sealed class SubsourceEngine : ISourceEngine
             return new[] { bekannt };
         }
 
-        SubsourceLookup antwort = await _client
-            .SearchTitlesAsync(request.ImdbId, request.OriginalName.Length > 0 ? request.OriginalName : request.Name, ct)
+        // F-M962: die Titelsuche ist staffelweit dieselbe — sie wird EINMAL je (Kennung, Name) gefragt.
+        string name = request.OriginalName.Length > 0 ? request.OriginalName : request.Name;
+        string titelSchluessel = "t|" + (request.ImdbId ?? string.Empty).Trim().ToLowerInvariant()
+            + "|" + name.Trim().ToLowerInvariant();
+        SubsourceLookup antwort = await _titelCache
+            .GetAsync(
+                titelSchluessel,
+                () => _client.SearchTitlesAsync(request.ImdbId, name, ct),
+                a => a.Ok,
+                ct)
             .ConfigureAwait(false);
 
         if (!antwort.Ok)
@@ -494,8 +508,14 @@ public sealed class SubsourceEngine : ISourceEngine
 
         for (int seite = 1; seite <= Math.Min(seiten, MaxPagesPerTitle); seite++)
         {
-            SubsourcePage antwort = await _client
-                .SubtitlesAsync(movieId, sprache, seite, PageSize, ct)
+            // F-M962: eine Seite ist eine reine Funktion aus (Titel, Sprache, Seite, Größe) — dieselbe
+            // Anfrage liefert dieselben Zeilen. Der Schlüssel trägt alle vier Angaben.
+            string seitenSchluessel = "p|" + movieId.ToString(CultureInfo.InvariantCulture)
+                + "|" + (sprache ?? "-")
+                + "|" + seite.ToString(CultureInfo.InvariantCulture)
+                + "|" + PageSize.ToString(CultureInfo.InvariantCulture);
+            SubsourcePage antwort = await _seitenCache
+                .GetAsync(seitenSchluessel, () => _client.SubtitlesAsync(movieId, sprache, seite, PageSize, ct), a => a.Ok, ct)
                 .ConfigureAwait(false);
 
             if (!antwort.Ok)
