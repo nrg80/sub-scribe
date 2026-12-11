@@ -1872,7 +1872,19 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"v2 download {format} attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                byte[] payload = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                // F-M968: ein Archiv wird nur bis 200 MB gelesen.
+                byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
+                if (payload is null)
+                {
+                    return new DownloadOutcome
+                    {
+                        Status = (int)resp.StatusCode,
+                        Bytes = 0,
+                        Error = "response larger than " + BodyLimit.Describe(BodyLimit.Pack),
+                        Route = route,
+                    };
+                }
+
                 return new DownloadOutcome
                 {
                     Status = (int)resp.StatusCode,
@@ -2275,7 +2287,19 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"download attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                byte[] payload = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                // F-M968: auch der aeltere Weg liest nur bis zur Grenze.
+                byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
+                if (payload is null)
+                {
+                    return new DownloadOutcome
+                    {
+                        Status = (int)resp.StatusCode,
+                        Bytes = 0,
+                        Error = "response larger than " + BodyLimit.Describe(BodyLimit.Pack),
+                        Route = "v1",
+                    };
+                }
+
                 // F-M461 (measured 10.11.2026): this route recorded NO verdict at all, so every
                 // reject it caused quoted whatever the last v2 call had left behind — "HTTP 200" on
                 // a healthy upload, or "no request made" on a request that plainly happened.

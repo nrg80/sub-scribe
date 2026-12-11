@@ -189,6 +189,18 @@ public static class PipelineRunLock
     /// <param name="logger">Logger.</param>
     /// <param name="who">Component label.</param>
     public static void Release(ILogger logger, string who)
+        => Release(logger, who, null);
+
+    /// <summary>
+    /// F-M970: gibt frei und fuehrt dabei eine Nacharbeit aus, BEVOR ein Wartender das Schloss
+    /// bekommen kann. <see cref="Acquire(ILogger, string)"/> nimmt dasselbe <c>InternalLock</c>,
+    /// also liegt die Nacharbeit garantiert in der Luecke zwischen zwei Laeufen — kein zweiter Lauf
+    /// kann sie mit einem halb gefuellten ChangeTracker ueberholen.
+    /// </summary>
+    /// <param name="logger">Logger.</param>
+    /// <param name="who">Component label.</param>
+    /// <param name="afterRelease">Nacharbeit, oder <c>null</c>.</param>
+    public static void Release(ILogger logger, string who, Action? afterRelease)
     {
         lock (InternalLock)
         {
@@ -205,6 +217,7 @@ public static class PipelineRunLock
                     File.Delete(path);
                 }
 
+                afterRelease?.Invoke();
                 _holder = null;
                 LogUtil.Detail(logger, "[Sub Scribe] {Who}: finished — lock released.", who);
             }

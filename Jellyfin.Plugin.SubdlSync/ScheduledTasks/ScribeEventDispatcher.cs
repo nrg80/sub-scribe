@@ -1032,6 +1032,9 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// </summary>
     private bool TryDeferForLibraryScan(PluginConfiguration config, string reason, CycleDirection dir)
     {
+        // F-M969: der Grund kann einen Dateinamen tragen; ein Umbruch darin wuerde eine zweite
+        // Protokollzeile erfinden. Einmal entschaerfen, alle drei Zeilen dieses Verfahrens sind damit sauber.
+        reason = Jellyfin.Plugin.SubScribe.Api.LogSafe.Line(reason);
         int minutes = config.JobSpacingMinutes;
         if (minutes <= 0)
         {

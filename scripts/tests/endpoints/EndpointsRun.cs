@@ -5019,8 +5019,8 @@ internal static class Program
             speicher967.Contains("_pendingEventIds ??= new System.Collections.Generic.HashSet<string>", StringComparison.Ordinal)
             && !speicher967.Contains("List<MediaBrowser.Controller.Entities.BaseItem>? _pendingEventItems", StringComparison.Ordinal)
             && tracker967.Contains("public void ReleaseTracker()", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).Contains("ReleaseTracker();", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs")).Contains("ReleaseTracker();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).Contains("ReleaseTracker()", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs")).Contains("ReleaseTracker()", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TmdbImdbResolver.cs")).Contains("CacheCeiling", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs")).Contains("CacheCeiling", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "OshashCache.cs")).Contains("LoggedHits.Count >= 20000", StringComparison.Ordinal)
@@ -5930,6 +5930,93 @@ internal static class Program
             && quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
             && quota867.Contains(".DisplayKeys(plugin.Configuration)", StringComparison.Ordinal),
             "Ordnung im Endpunkt geprueft");
+
+
+        // ---- F-M968 (T591): a foreign body is read only up to a limit --------------------------
+        using (var announced = new HttpResponseMessage(HttpStatusCode.OK)
+               {
+                   Content = new ByteArrayContent(Array.Empty<byte>()),
+               })
+        {
+            announced.Content.Headers.ContentLength = BodyLimit.SingleSubtitle + 1;
+            byte[]? refused = await BodyLimit.ReadAsync(announced, BodyLimit.SingleSubtitle, CancellationToken.None);
+            Check(
+                "F-M968: eine angekuendigte Groesse ueber der Grenze wird nicht gelesen",
+                refused is null,
+                "Content-Length ueber der Grenze lieferte " + (refused is null ? "null" : refused.Length + " B"));
+        }
+
+        using (var streamed = new HttpResponseMessage(HttpStatusCode.OK)
+               {
+                   Content = new StreamContent(new MemoryStream(new byte[BodyLimit.SingleSubtitle + 1024])),
+               })
+        {
+            byte[]? refused = await BodyLimit.ReadAsync(streamed, BodyLimit.SingleSubtitle, CancellationToken.None);
+            Check(
+                "F-M968: auch ohne Laengenangabe endet das Lesen an der Grenze",
+                refused is null,
+                "gestreamter Rumpf ueber der Grenze lieferte " + (refused is null ? "null" : refused.Length + " B"));
+        }
+
+        using (var small = new HttpResponseMessage(HttpStatusCode.OK)
+               {
+                   Content = new StringContent("hallo", Encoding.UTF8),
+               })
+        {
+            byte[]? kept = await BodyLimit.ReadAsync(small, BodyLimit.Text, CancellationToken.None);
+            Check(
+                "F-M968: ein Rumpf unter der Grenze kommt vollstaendig an",
+                kept is { Length: 5 },
+                "kleiner Rumpf lieferte " + (kept?.Length.ToString() ?? "null"));
+        }
+
+        Check(
+            "F-M969: ein Dateiname mit Umbruch wird zu einer Protokollzeile",
+            LogSafe.Line("a\nb\rc\u0000d").Replace(' ', 'x') == "axbxcxd",
+            "LogSafe.Line hat den Umbruch nicht ersetzt");
+
+        string bodyLimitSites = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"))
+            + ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/OpenSubtitlesClient.cs"))
+            + ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"))
+            + ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"))
+            + ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
+        Check(
+            "F-M968: kein fremder Rumpf wird mehr ungebremst gelesen",
+            !bodyLimitSites.Contains(".Content.ReadAsByteArrayAsync(", StringComparison.Ordinal),
+            "eine Stelle liest noch ohne Grenze");
+
+
+        // ---- F-M970 (T592): ein gemeinsames Tor, eine lueckenlose Freigabe ---------------------
+        string body970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/BodyLimit.cs"));
+        string log970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/LogSafe.cs"));
+        string lock970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PipelineRunLock.cs"));
+        Check(
+            "F-M970: grosse Rumpfe laufen durch ein gemeinsames Tor",
+            body970.Contains("LargeSlots = new(2, 2)", StringComparison.Ordinal)
+            && body970.Contains("LargeSlots.WaitAsync(ct)", StringComparison.Ordinal)
+            && body970.Contains("LargeSlots.Release()", StringComparison.Ordinal),
+            "kein gemeinsames Tor gefunden");
+        Check(
+            "F-M970: der Puffer wird vorbemessen und die Grenze geprueft",
+            body970.Contains("Math.Min(known, LargeThreshold)", StringComparison.Ordinal)
+            && body970.Contains("if (max <= 0)", StringComparison.Ordinal)
+            && body970.Contains("response.Content is null", StringComparison.Ordinal),
+            "Vorbemessung oder Grenzpruefung fehlt");
+        Check(
+            "F-M970: LogSafe entschaerft Zeilentrenner und Bidi-Zeichen",
+            log970.Contains("\\u2028", StringComparison.Ordinal)
+            && log970.Contains("\\u2066", StringComparison.Ordinal),
+            "U+2028/U+2066 fehlen");
+        Check(
+            "F-M970: die Freigabe fuehrt die Nacharbeit unter dem Schloss aus",
+            lock970.Contains("public static void Release(ILogger logger, string who, Action? afterRelease)", StringComparison.Ordinal)
+            && lock970.Contains("afterRelease?.Invoke();", StringComparison.Ordinal),
+            "Release ohne Nacharbeit");
+        Check(
+            "F-M970: beide Laeufe uebergeben die Tracker-Freigabe an Release",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal),
+            "ein Lauf uebergibt die Freigabe nicht");
 
         if (_failures > 0)
         {

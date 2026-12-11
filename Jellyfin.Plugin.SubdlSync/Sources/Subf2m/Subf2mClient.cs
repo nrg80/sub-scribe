@@ -374,7 +374,14 @@ public sealed class Subf2mClient
             return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
         }
 
-        byte[] roh = await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        // F-M968: Grenze statt ungebremstem Lesen — ein 2-GB-Rumpf tötet den Prozess.
+        byte[]? roh = await Jellyfin.Plugin.SubScribe.Api.BodyLimit.ReadAsync(
+            antwort, Jellyfin.Plugin.SubScribe.Api.BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
+        if (roh is null)
+        {
+            return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
+        }
+
         if (roh.Length == 0)
         {
             return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);

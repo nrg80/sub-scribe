@@ -3090,10 +3090,11 @@ public sealed class UploadPipeline : IPackFiller
             // F-M965: dieselbe Summenzeile wie im Download — eine Ablage, ein Massstab.
             Api.ApiSearchCache.WriteRunSummary(_logger);
 
-            // F-M967: dieselbe Freigabe auf der Upload-Seite.
-            Plugin.Instance?.SharedDbContext.ReleaseTracker();
-
-            PipelineRunLock.Release(_logger, "upload");
+            // F-M967/F-M970: dieselbe Freigabe auf der Upload-Seite, ebenfalls unter dem Schloss.
+            PipelineRunLock.Release(
+                _logger,
+                "upload",
+                () => Plugin.Instance?.SharedDbContext.ReleaseTracker());
         }
     }
 

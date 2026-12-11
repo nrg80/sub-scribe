@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.85"
+version: "12.4.2.86"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.86: the body limits now share one gate (at most two large bodies at a time), the buffer
+       is pre-sized, the run lock runs the tracker release before any waiter can acquire, and
+       LogSafe also covers line separators and bidi characters (F-M970).
   v12.4.2.85: five retention sites closed — event debounce stores ids not library items, the
        shared tracker is released at run end, four static caches are capped, and a subf2m request
        is disposed (F-M967).
