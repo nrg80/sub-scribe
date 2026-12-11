@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**598 tests** in 16 chapters. The number is the identity: a test keeps its
+**599 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -428,6 +428,8 @@ Without a hash **and** without a path row it stays with the honest result: the n
 **T589:** Das Strich-Fenster (F-M966), in `endpoints`. **1 Prüfung**. Drei Fehlschläge zählen nur innerhalb von 60 Sekunden zusammen, und die Zwangspause schließt das Fenster.
 
 **T590:** Der Speicher bleibt nicht im Prozess hängen (F-M967), in `endpoints`. **1 Prüfung**. Der Debounce sammelt Kennungen statt `BaseItem`, beide Läufe geben den ChangeTracker frei, die vier Sammlungen haben einen Deckel, und die subf2m-Anfrage wird freigegeben.
+
+**T598:** Die Pack-Marke trägt „hochgeladen" ohne Name-als-Kennung (F-M976), in `endpoints`. **3 Prüfungen**. Der Name fällt nicht mehr ein, die Marke bleibt ohne Kennung stehen, und nur numerische Kennungen gelten als Beleg.
 
 **T597:** Die Titelsperre steigt in Stufen 5/30/90 Tage und schließt ab der vierten Sperre endgültig (F-M974), in `endpoints`. **3 Prüfungen**. Die Kaskade steht so im Code, die vierte Stufe liefert kein Öffnungsdatum, und die Sperrzeile zählt die Stufe mit.
 

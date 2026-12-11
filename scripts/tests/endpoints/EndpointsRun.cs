@@ -6105,7 +6105,7 @@ internal static class Program
         Check(
             "F-M975: SubDL verlangt eine Kennung, tvsubtitles nicht",
             reg975.Contains("string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
-            && reg975.Contains("|| !string.IsNullOrWhiteSpace(row.PackId)", StringComparison.Ordinal),
+            && reg975.Contains("|| IstKennung(row.PackId)", StringComparison.Ordinal),
             "Ausnahme fehlt");
         Check(
             "F-M975: der uebergangene Fall wird protokolliert",
@@ -6132,6 +6132,23 @@ internal static class Program
             tfs974.Contains("row.Closings += 1;", StringComparison.Ordinal)
             && tfs974.Contains("ReopenAt(row.Written, id, row.Closings)", StringComparison.Ordinal),
             "Stufe wird nicht gezaehlt");
+
+
+        // ---- F-M976 (T598): die Marke sagt "hochgeladen", die Kennung kommt spaeter ----------------
+        Check(
+            "F-M976: der Pack-Name wird nicht mehr als Kennung eingetragen",
+            !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("?? plan.Name", StringComparison.Ordinal),
+            "Name faellt weiterhin als Kennung ein");
+        Check(
+            "F-M976: die Marke bleibt ohne Kennung erhalten",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("the note says uploaded and stays without an id", StringComparison.Ordinal),
+            "Hinweis fehlt");
+        Check(
+            "F-M976: nur numerische Kennungen gelten als Beleg",
+            reg975.Contains("packId!.All(char.IsDigit)", StringComparison.Ordinal),
+            "Kennungsform ungeprueft");
 
         if (_failures > 0)
         {

@@ -2167,6 +2167,12 @@
       "checks": 3,
       "requirement": "F-M974",
       "title": "Titelsperre steigt in Stufen 5/30/90 und schliesst dann endgueltig"
+    },
+    "T598": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M976",
+      "title": "Pack-Marke ohne Name-als-Kennung"
     }
   }
 }

@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.90.
+**Status:** Implementation — v12.4.2.91.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -40,7 +40,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
-- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 61 requirements
+- [13. Configuration and Settings Page](#13-configuration-and-settings-page) — 62 requirements
 - [14. Data Model and Persistence](#14-data-model-and-persistence) — 93 requirements
 - [15. Logging, Status and Transparency](#15-logging-status-and-transparency) — 63 requirements
 - [16. Non-Goals](#16-non-goals)
@@ -2456,6 +2456,8 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 **F-M975 [S]:** **Eine Pack-Marke ohne Kennung schließt keine Staffel mehr.** Befund 11.12.2026 an `tt16867040`: das Tor meldete „already up as a pack", obwohl nie ein Pack gebaut wurde; die Marke trug keine Kennung. Bis dahin galt eine Annahme ohne Kennung als Beleg (F-M603). Es gilt: **(a)** Für SubDL zählt eine Marke nur mit Kennung. **(b)** Ohne Kennung wird der Behälter erneut angeboten — Annahme oder „duplicate" liefern den echten Beleg. **(c)** tvsubtitles ist ausgenommen, dort ist die Datei der Behälter. **(d)** Wird eine Marke deshalb übergangen, steht das auf Debug im Protokoll. Gemessen in T596.
 
 **F-M974 [S]:** **Die Titelsperre wächst in Stufen.** Betreiber-Anweisung 11.12.2026: „Kaskade 5 Tage, 30 Tage, 90 Tage, nie einführen". Bisher galt nach jeder Sperre dieselben fünf Tage (F-M771) — derselbe falsche Titeltreffer wurde also beliebig oft erneut gesucht. Es gilt: **(a)** Erste Sperre fünf Tage, zweite dreißig, dritte neunzig. **(b)** Ab der vierten Sperre wird nicht mehr geöffnet. **(c)** Die Staffelung zählt an der Zeile mit (`Closings`), bestehende Zeilen beginnen bei eins. **(d)** Die Protokollzeile nennt die Stufe; ein endgültiger Verschluss steht als „for good" darin. Gemessen in T597.
+
+**F-M976 [S]:** **Die Pack-Marke sagt „hochgeladen", nicht „hier ist eine Kennung".** Betreiber-Anweisung 11.12.2026: „Sobald hochgeladen wurde die Markierung uploaded setzen und später, sollten wir eine Kennung erhalten, durch diese ersetzen". Bis 12.4.2.90 fiel der Pack-Name als Kennung ein (`?? plan.Name`); damit trug jede Marke einen Griff, der keiner war. Es gilt: **(a)** Der Name wird nie als Kennung gespeichert. **(b)** Ohne Kennung bleibt die Marke stehen und sagt das im Protokoll. **(c)** Als Beleg zählt bei SubDL nur eine rein numerische Kennung. **(d)** Eine spätere Kennung ersetzt den leeren Wert. Gemessen in T598.
 
 **F-M968 [S]:** **Kein fremder Rumpf wird ungebremst gelesen.** Befund des IT-Sicherheitstests vom 11.12.2026: zehn Stellen lasen Antworten mit `ReadAsByteArrayAsync` vollständig in den Speicher; eine fehlerhafte oder bösartige Quelle konnte den Prozess mit einem einzigen 2-GB-Rumpf töten (Container 2 GB). Es gilt: ein Einzeluntertitel höchstens **8 MB**, ein Staffel- oder Pack-Archiv höchstens **200 MB**, eine Text- oder JSON-Seite höchstens **8 MB**, ein Wiederholungsrumpf höchstens **200 MB**. Gelesen wird in 64-KB-Stücken; eine angekündigte Länge über der Grenze entscheidet sofort, sonst endet das Lesen beim Überschreiten. Überschreitung ist ein normaler Fehlschlag des Kandidaten, kein Absturz. Gemessen in T591.
 

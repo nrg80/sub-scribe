@@ -2610,7 +2610,16 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>True when the note may close the season.</returns>
     private static bool Belegbar(string source, PackView row)
         => !string.Equals(source, PackEntity.SubdlSource, StringComparison.OrdinalIgnoreCase)
-           || !string.IsNullOrWhiteSpace(row.PackId);
+           || IstKennung(row.PackId);
+
+    /// <summary>
+    /// F-M976: SubDL vergibt rein numerische Kennungen. Der Pack-NAME ist keine — bis 12.4.2.90 wurde
+    /// er als Kennung eingetragen und machte damit jede Marke scheinbar belegt.
+    /// </summary>
+    /// <param name="packId">The stored handle.</param>
+    /// <returns>True when the handle is a SubDL id.</returns>
+    private static bool IstKennung(string? packId)
+        => !string.IsNullOrWhiteSpace(packId) && packId!.All(char.IsDigit);
 
     /// <summary>
     /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?
