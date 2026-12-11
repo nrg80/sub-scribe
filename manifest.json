@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.86",
-        "changelog": "v12.4.2.86: the body limits now share one gate (at most two large bodies at a time), the buffer\n       is pre-sized, the run lock runs the tracker release before any waiter can acquire, and\n       LogSafe also covers line separators and bidi characters (F-M970).",
+        "version": "12.4.2.87",
+        "changelog": "v12.4.2.87: the language coverage is read once per item and, during a run, from the rows the\n       seeder wrote seconds before — four directory listings per item became one (F-M971).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.86-dev/Jellyfin.Plugin.SubdlSync_12.4.2.86.zip",
-        "checksum": "896341711a522c22a97e589ec0adf396",
-        "timestamp": "2026-12-11T12:54:07Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.87-dev/Jellyfin.Plugin.SubdlSync_12.4.2.87.zip",
+        "checksum": "962d4b013abb3e262e6de477f4b57d0e",
+        "timestamp": "2026-12-11T13:30:19Z"
       }
     ]
   }
