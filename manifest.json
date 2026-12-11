@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.90",
-        "changelog": "v12.4.2.90: a pack note without a pack id no longer closes a season — SubDL marks must carry an\n       id, otherwise the container is offered again (F-M975). Title bans now escalate 5/30/90 days\n       and then never (F-M974).",
+        "version": "12.4.2.91",
+        "changelog": "v12.4.2.91: a pack note says \"uploaded\" without pretending the pack name is an id; a later id\n       replaces it (F-M976). Only numeric SubDL ids count as proof of a container (F-M975).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.90-dev/Jellyfin.Plugin.SubdlSync_12.4.2.90.zip",
-        "checksum": "2988bb9eee695d6b88183822239bed9c",
-        "timestamp": "2026-12-11T16:24:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.91-dev/Jellyfin.Plugin.SubdlSync_12.4.2.91.zip",
+        "checksum": "b5128169fcf405062d1509b13d839134",
+        "timestamp": "2026-12-11T16:59:18Z"
       }
     ]
   }
