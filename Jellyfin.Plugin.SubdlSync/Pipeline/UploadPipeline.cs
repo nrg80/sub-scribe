@@ -5113,6 +5113,17 @@ public sealed class UploadPipeline : IPackFiller
                     continue;
                 }
 
+                // F-M972: das Urteil liegt vor, gilt aber nicht mehr — die Zeile nennt den Grund.
+                string? urteilDrift = Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.DiagnoseAny(
+                    entry.Key.Item1, entry.Key.Item2, paarTag, saisonSignatur, mitSprache.Count);
+                if (urteilDrift != null)
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] pack verdict re-examined — {Imdb} S{Season} [{Lang}]: {Drift} (F-M972)",
+                        entry.Key.Item1, entry.Key.Item2, paarTag, urteilDrift);
+                }
+
                 bool whole = SeasonPack.IsComplete(aired, mitSprache)
                     || SeasonCarriesInFiles(entry.Key.Item1, entry.Key.Item2, aired, language, hi);
                 if (whole)

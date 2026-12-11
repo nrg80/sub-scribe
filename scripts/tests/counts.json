@@ -2143,6 +2143,12 @@
       "checks": 5,
       "requirement": "F-M971",
       "title": "Ein Verzeichnis-Blick je Item"
+    },
+    "T594": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M972",
+      "title": "Pack-Urteil nennt den Grund seiner Ungueltigkeit"
     }
   }
 }

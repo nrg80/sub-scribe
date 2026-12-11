@@ -6049,6 +6049,31 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("(listing ?? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath))", StringComparison.Ordinal),
             "FindLooseSrts liest weiterhin selbst");
 
+
+        // ---- F-M972 (T594): ein Urteil nennt den Grund seiner Ungueltigkeit --------------------
+        string store972 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        Check(
+            "F-M972: der Fingerabdruck hat acht Stellen",
+            store972.Contains("ToHexString(hash)[..8]", StringComparison.Ordinal),
+            "Fingerprint fehlt");
+        Check(
+            "F-M972: die Diagnose prueft Plan- und Fuellschluessel",
+            store972.Contains("public static string? DiagnoseAny(", StringComparison.Ordinal)
+            && store972.Contains("FillSignatureVersion", StringComparison.Ordinal)
+            && store972.Contains("langTag + FillTagSuffix", StringComparison.Ordinal),
+            "DiagnoseAny deckt beide Schluessel nicht ab");
+        Check(
+            "F-M972: die Diagnose unterscheidet Folgenliste und Dateien",
+            store972.Contains("aired list and files differ", StringComparison.Ordinal)
+            && store972.Contains("files differ", StringComparison.Ordinal)
+            && store972.Contains("aired list differs", StringComparison.Ordinal),
+            "Unterscheidung fehlt");
+        Check(
+            "F-M972: der Lauf schreibt die Zeile",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"))
+                .Contains("pack verdict re-examined", StringComparison.Ordinal),
+            "Log-Zeile fehlt");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
