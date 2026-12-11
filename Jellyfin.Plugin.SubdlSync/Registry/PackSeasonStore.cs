@@ -230,6 +230,94 @@ public static class PackSeasonStore
     }
 
     /// <summary>
+    /// F-M972 (Betreiber-Freigabe 11.12.2026: „Ok"): warum ein gespeichertes Urteil NICHT mehr gilt.
+    /// <para>
+    /// Gemessen am Upload-Lauf vom 11.12.2026: 502 Urteile geschrieben, 8 wiederverwendet, 614
+    /// Fuellversuche in 403 s. Die Urteile waren also alle da — nur ihre Signatur traf nicht mehr.
+    /// Ohne diese Zeile laesst sich nicht sagen, ob die Folgenliste waechst, die Dateien wandern oder
+    /// nur ein Teil der Staffel im Lauf liegt. Darum: je Urteil ein kurzer Fingerabdruck und der Teil,
+    /// der sich unterscheidet.
+    /// </para>
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="langTag">Language tag of the pair.</param>
+    /// <param name="seasonSignature">Signature of the season's files right now.</param>
+    /// <param name="storedTracks">How many episodes the store knows with this language.</param>
+    /// <returns>One line naming the drift, or null when no verdict is stored at all.</returns>
+    public static string? DiagnoseAny(
+        string imdbId, int season, string langTag, string seasonSignature, int storedTracks)
+    {
+        string planSignatur = seasonSignature + "|store="
+            + storedTracks.ToString(CultureInfo.InvariantCulture);
+        string? plan = Diagnose(imdbId, season, langTag, planSignatur);
+        string? fill = Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature + FillSignatureVersion);
+        if (plan == null && fill == null)
+        {
+            return null;
+        }
+
+        return string.Join("; ", new[] { plan, fill }.Where(x => x != null));
+    }
+
+    /// <summary>
+    /// F-M972: der Fingerabdruck einer Signatur — acht Stellen, genug zum Vergleichen, zu wenig zum
+    /// Fuellen einer Protokollzeile.
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <returns>Eight lower-case hex characters.</returns>
+    public static string Fingerprint(string signature)
+    {
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(signature ?? string.Empty));
+        return Convert.ToHexString(hash)[..8].ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// F-M972: vergleicht ein gespeichertes Urteil mit der heutigen Signatur und nennt den Unterschied.
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="langTag">Language tag, with or without the fill suffix.</param>
+    /// <param name="currentSignature">The signature right now.</param>
+    /// <returns>One clause, or null when nothing is stored under this key.</returns>
+    private static string? Diagnose(string imdbId, int season, string langTag, string currentSignature)
+    {
+        if (!TryGet(imdbId, season, langTag, out string stored, out string verdict, out _))
+        {
+            return null;
+        }
+
+        if (string.Equals(stored, currentSignature, StringComparison.Ordinal))
+        {
+            return $"{langTag}: stored {Fingerprint(stored)} matches but verdict \"{verdict}\" was not applied";
+        }
+
+        string teil = DescribeDifference(stored, currentSignature);
+        return $"{langTag}: stored {Fingerprint(stored)} vs now {Fingerprint(currentSignature)}, {teil}";
+    }
+
+    /// <summary>
+    /// F-M972: welcher Teil der Signatur sich unterscheidet — die Folgenliste oder die Dateien.
+    /// </summary>
+    private static string DescribeDifference(string stored, string current)
+    {
+        string[] a = stored.Split("|files=", 2, StringSplitOptions.None);
+        string[] b = current.Split("|files=", 2, StringSplitOptions.None);
+        bool aired = a.Length == 2 && b.Length == 2
+            && !string.Equals(a[0], b[0], StringComparison.Ordinal);
+        bool files = a.Length == 2 && b.Length == 2
+            && !string.Equals(a[1], b[1], StringComparison.Ordinal);
+        return (aired, files) switch
+        {
+            (true, true) => "aired list and files differ",
+            (true, false) => "aired list differs",
+            (false, true) => "files differ",
+            _ => "signature differs",
+        };
+    }
+
+    /// <summary>
     /// Stores a verdict together with the signature it belongs to.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
