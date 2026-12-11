@@ -59,6 +59,21 @@ disk for every episode; raw answers are never held in memory. And the ladder sti
 answered before and after its attempts: a run in which only the shelf spoke counts the attempt but does not close
 the title, because an old answer is not a verdict about today.
 
+
+### Once per run, and once a week
+
+A download run writes into three stores: packs into the archive, audio signatures into the quality store,
+and answers into the shelf. All three are trimmed in the run's `finally`, so a run that dies still leaves
+its stores in order (F-M964). The weekly database refresh does the same three and folds the shelf with
+`VACUUM`, which is the only step that returns space to the file system. A store that nobody writes into
+does not grow, so the missing trim in that week costs nothing.
+
+### Who joins
+
+A new source joins the shelf with one entry in the handler's policy table — host, path, lifetime. The
+list is in [ENGINE-INTEGRATION.md](ENGINE-INTEGRATION.md), together with the rest of the integration work.
+A source without an entry is asked every run and stored never; that is deliberate.
+
 ## The envelope store
 
 The audio fit needs the loudness of the file, one value per 20 ms frame. Decoding it is the expensive half of the

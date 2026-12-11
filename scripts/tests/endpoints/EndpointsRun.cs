@@ -5012,6 +5012,20 @@ internal static class Program
             && lauf964.Contains("Ablagen nach dem Lauf geraeumt", StringComparison.Ordinal),
             "drei Ablagen, eine Stelle, im finally");
 
+        string beob965 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
+        Check(
+            "F-M965: Treffer, Niete und Schreibvorgang werden protokolliert, und beide Laeufe melden Summen",
+            beob965.Contains("Trace(\"hit {Scope}", StringComparison.Ordinal)
+            && beob965.Contains("Trace(\"miss {Scope}", StringComparison.Ordinal)
+            && beob965.Contains("Trace(\"stored {Scope}", StringComparison.Ordinal)
+            && beob965.Contains("_mode != LogLevelMode.Debug", StringComparison.Ordinal)
+            && beob965.Contains("public static void WriteRunSummary(", StringComparison.Ordinal)
+            && lauf964.Contains("Api.ApiSearchCache.WriteRunSummary(_logger)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"))
+                .Contains("Api.ApiSearchCache.WriteRunSummary(_logger)", StringComparison.Ordinal),
+            "drei Zeilen je Anfrage, eine Summenzeile je Lauf");
+
+
         string ablage963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         string refresh963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
         Check(

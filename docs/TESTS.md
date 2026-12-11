@@ -17,7 +17,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [4. Tests of upload postprocessing (§5)](#4-tests-of-upload-postprocessing-5) — 7 tests
 - [5. Tests of the database refresh (§6)](#5-tests-of-the-database-refresh-6) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](#6-tests-of-the-rules-shared-by-both-directions-8) — 2 tests
-- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 33 tests
+- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 34 tests
 - [8. Tests of the scheduler, the quota and the timing (§10)](#8-tests-of-the-scheduler-the-quota-and-the-timing-10) — 17 tests
 - [9. Tests of the content registry and identity (§11)](#9-tests-of-the-content-registry-and-identity-11) — 11 tests
 - [10. Tests of the library scope and the skip filters (§12)](#10-tests-of-the-library-scope-and-the-skip-filters-12) — 3 tests
@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
-**587 tests** in 16 chapters. The number is the identity: a test keeps its
+**588 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## 1. Tests of the seeder (§2)
@@ -422,6 +422,8 @@ Without a hash **and** without a path row it stays with the honest result: the n
 **T586:** Die eine Antwortablage für alle Schnittstellen (F-M963), in `endpoints`. **7 Prüfungen**. Die Fristen je Frage stehen in der Richtlinie, die Niete lebt 30 Minuten. Der Handler sitzt in beiden Ketten, und sein Schlüssel trägt keinen Zugang. Ein echter Durchlauf schreibt, liest, kennt die Niete und leert beim Reset ohne die Datei zu entfernen. Der Bericht nennt Zeilen, Bytes, Dateigröße und den einen Deckel von 128 MB. Und das Löschen greift beim Schreiben und im Refresh, nicht nur beim Start.
 
 **T587:** Das Aufräumen je Download-Lauf (F-M964), in `endpoints`. **1 Prüfung**. Das `finally` des Laufs ruft Archiv, Klang-Signaturen und Antworten, und der Refresh räumt dieselben drei und faltet die Antworten.
+
+**T588:** Die Beobachtung des Speichers (F-M965), in `endpoints`. **1 Prüfung**. Treffer, Niete und Schreibvorgang schreiben je eine Debug-Zeile, und beide Läufe melden am Ende Treffer, Nieten und Schreibvorgänge je Bereich.
 
 ## 8. Tests of the scheduler, the quota and the timing (§10)
 

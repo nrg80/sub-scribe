@@ -3087,6 +3087,9 @@ public sealed class UploadPipeline : IPackFiller
             // einem Abbruch erscheint.
             Sources.SourceTraffic.WriteSummary(_logger, _sources.Keys);
 
+            // F-M965: dieselbe Summenzeile wie im Download — eine Ablage, ein Massstab.
+            Api.ApiSearchCache.WriteRunSummary(_logger);
+
             PipelineRunLock.Release(_logger, "upload");
         }
     }

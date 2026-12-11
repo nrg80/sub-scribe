@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.82.
+**Status:** Implementation — v12.4.2.83.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -36,7 +36,7 @@ states the rule, its constants, its ground and its test.**
 - [7. OSHash Refresh](#7-oshash-refresh) — 3 requirements
 - [8. Rules Shared by Both Directions](#8-rules-shared-by-both-directions) — 5 requirements
 
-- [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 87 requirements
+- [9. SubDL/TMDb API, IDs and Credentials](#9-subdltmdb-api-ids-and-credentials) — 88 requirements
 - [10. Scheduler, Quota and Timing](#10-scheduler-quota-and-timing) — 45 requirements
 - [11. Content Registry and Identity](#11-content-registry-and-identity) — 27 requirements
 - [12. Library Scope and Skip Filters](#12-library-scope-and-skip-filters) — 8 requirements
@@ -1892,6 +1892,8 @@ Evidence on the image of the live plugin database (copy, only the copy written):
 **F-M783 [S]:** **The API pause hangs on the real request, not on the lookup.** Concept decision: the rate limit applies when TMDb is really asked, and not when the shelf answers. The chain is shelf, then retries, then the pause, then the network. A hit is answered by the shelf before the pause is reached, so it costs nothing; a miss pays exactly one pause. Measured in the test: a miss 500 ms with one real request, a hit under 200 ms with no second request. The season index and the status probe hang in the same order — the shelf outside, the pause inside — because the season index used to reach the network without any pause at all. Checked by T435. <!-- Operator order 2026-11-27, verbatim: "Ähnlich wie beim upload/download soll für tmdb das rate limit nur gelten, wenn tmdb tatsächlich angefragt wird, nicht wenn der cache benutzt wird" -->
 
 **F-M963 [U]:** **Eine Ablage für alle Antworten der fremden Schnittstellen, mit einer Frist je Zeile.** Betreiber-Anweisung 11.12.2026: „Ich würde nix umbauen sondern neu aufbauen … und auch eine allgemeingültige Architektur für alle api searches (aktuell os, ss, subdl) einführen", ergänzt um „Plus tmdb" und „Wenn die neue db aufgebaut ist kann die alte weg". Sie löst die TMDb-Ablage und den laufgebundenen Speicher der Quelle ab: eine Datei `api-search-cache.sqlite`, eine Tabelle `answer` mit `TtlSeconds` an der Zeile. Gemessen am 11.12.2026: subsource.net fragte je Folge, obwohl die Quelle je Staffel antwortet — 231 Suchen für 45 (Titel, Staffel). Es gilt: **(a)** Die Frist steht am Eintrag, nicht an der Art: TMDb-Kennung 365 Tage, TMDb-Suche 1 Tag, TMDb-Detail 3 Tage, Titelsuche und Seitenseite je 30 Minuten, SubDL und OpenSubtitles 1 Stunde, Niete 30 Minuten. **(b)** Der Deckel ist 128 MB über alle Zeilen; geräumt wird erst Abgelaufenes, dann die älteste Zeile. **(c)** Ein Handler in der HTTP-Kette beantwortet nur Adressen mit Eintrag in der Richtlinie; Downloads und Nicht-GET bleiben draußen. **(d)** Der Schlüssel trägt Host, Pfad und Query ohne Zugangsdaten. **(e)** Der Refresh löscht Abgelaufenes, faltet die Datei und entfernt die alte `tmdb-cache.sqlite` sieben Tage nach dem Umzug. **(f)** Der Reset leert die Tabelle und faltet sie. Gemessen in T586.
+
+**F-M965 [U]:** **Der Speicher sagt, was er tut.** Betreiber-Frage 11.12.2026: „Haben wir debug log zeilen um den cache zu beobachten?" und „Und schreib Vorgänge auch". Bis dahin gab es nur vier Zeilen bei Zustandswechsel (geöffnet, geräumt, gefaltet, geleert); Treffer und Nieten waren unsichtbar. Es gilt: **(a)** Je Anfrage eine Zeile auf Debug: `hit` mit Bereich, gekürztem Schlüssel, Alter in Minuten und Bytes, `miss` mit Grund (nichts gespeichert, abgelaufen), `stored` mit Bytes und Frist. **(b)** Die Zeilen erscheinen nur bei Protokollstufe Debug, weil ein Lauf hunderte schreibt. **(c)** Am Ende jedes Laufs, im `finally` von Download und Upload, eine Zeile auf Info: Treffer, Nieten und Schreibvorgänge je Bereich, dazu Zeilen und MB. **(d)** Die Zähler beginnen mit jedem Lauf neu. Gemessen in T588.
 
 ## 10. Scheduler, Quota and Timing
 
