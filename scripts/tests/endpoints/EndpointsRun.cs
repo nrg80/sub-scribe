@@ -5689,7 +5689,22 @@ internal static class Program
             && packDoc.Contains("`preferSeasonZip`", StringComparison.Ordinal)
             && packDoc.Contains("A switch is only a permission", StringComparison.Ordinal),
             "Papier gelesen: " + packDoc.Length + " Zeichen");
-        string spec800 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "SPECIFICATION.md"));
+        // Die Regeln stehen seit dem Split in docs/specification/, der Index nennt sie nur. Der Test
+        // liest deshalb Index UND Kapitel — sonst prueft er eine Datei, die keine Regel mehr enthaelt.
+        var specTeile800 = new List<string>
+        {
+            await File.ReadAllTextAsync(Path.Combine(root, "docs", "SPECIFICATION.md"))
+        };
+        string kapitel800 = Path.Combine(root, "docs", "specification");
+        if (Directory.Exists(kapitel800))
+        {
+            foreach (string kapitelDatei in Directory.GetFiles(kapitel800, "*.md").OrderBy(x => x, StringComparer.Ordinal))
+            {
+                specTeile800.Add(await File.ReadAllTextAsync(kapitelDatei));
+            }
+        }
+
+        string spec800 = string.Join("\n", specTeile800);
         Check(
             "F-M800: the spec entry points at the paper and no longer narrows the origin to one source",
             spec800.Contains("**F-M800 [U]:**", StringComparison.Ordinal)
