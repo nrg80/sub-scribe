@@ -1082,7 +1082,10 @@ public sealed class MovieSubtitlesClient
         else
         {
             response.EnsureSuccessStatusCode();
-            payload = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            // F-M968: nur bis zur Grenze lesen.
+            payload = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
+                      ?? throw new InvalidOperationException(
+                          "the subtitle file exceeds " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
 
             // Ein Handler, der die Weiterleitung selbst folgt, liefert hier die Bytes der Datei — dann
             // nennt die letzte Adresse den Namen.
@@ -1812,7 +1815,9 @@ public sealed class MovieSubtitlesClient
             response.EnsureSuccessStatusCode();
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        // F-M968: eine Seite wird nur bis 8 MB gelesen.
+        byte[]? bytes = await BodyLimit.ReadAsync(response, BodyLimit.Text, cancellationToken).ConfigureAwait(false)
+                        ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
         return Encoding.UTF8.GetString(bytes);
     }
 
@@ -1820,7 +1825,8 @@ public sealed class MovieSubtitlesClient
     {
         using var response = await SendAsync(url, referer, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        return await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
+               ?? throw new IOException("file larger than " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
     }
 
     private async Task<HttpResponseMessage> SendAsync(string url, string? referer, CancellationToken cancellationToken)

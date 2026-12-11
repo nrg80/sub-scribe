@@ -155,7 +155,13 @@ public sealed class TransientRetryHandler : DelegatingHandler
         byte[]? body = null;
         if (request.Content != null)
         {
-            body = await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            // F-M968: ein eigener Rumpf (Upload) ist zwar nicht fremd, aber auch er wird begrenzt.
+            body = await BodyLimit.ReadAsync(
+                       new HttpResponseMessage { Content = request.Content },
+                       BodyLimit.RetryBody,
+                       cancellationToken).ConfigureAwait(false)
+                   ?? throw new HttpRequestException(
+                       "request body larger than " + BodyLimit.Describe(BodyLimit.RetryBody));
         }
 
         TimeSpan timeout = request.Options.TryGetValue(AttemptTimeoutKey, out var custom) ? custom : _attemptTimeout;

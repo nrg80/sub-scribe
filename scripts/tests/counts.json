@@ -2125,6 +2125,18 @@
       "checks": 1,
       "requirement": "F-M967",
       "title": "Speicher-Retainer geschlossen"
+    },
+    "T591": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M968/F-M969",
+      "title": "Rumpf-Grenzen und Protokollzeile"
+    },
+    "T592": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M970",
+      "title": "Gemeinsames Tor und lueckenlose Freigabe"
     }
   }
 }

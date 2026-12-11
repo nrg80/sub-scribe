@@ -2484,7 +2484,9 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        // F-M968: Grenze statt ungebremstem Lesen.
+        return await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
+               ?? throw new IOException("file larger than " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
     }
 
     /// <summary>
@@ -2518,7 +2520,9 @@ public sealed class TvSubtitlesClient
         LastStatus = (int)response.StatusCode;
         DebugTrace?.Invoke(SiteTrace.Response("GET", ziel, LastStatus));
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        // F-M968: Grenze statt ungebremstem Lesen.
+        var body = await BodyLimit.ReadAsync(response, BodyLimit.Pack, cancellationToken).ConfigureAwait(false)
+                   ?? throw new IOException("archive larger than " + BodyLimit.Describe(BodyLimit.Pack));
 
         var jar = new List<string>();
         if (response.Headers.TryGetValues("Set-Cookie", out var setCookies))

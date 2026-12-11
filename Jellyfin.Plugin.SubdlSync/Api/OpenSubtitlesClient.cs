@@ -492,7 +492,14 @@ public sealed class OpenSubtitlesClient
             return Array.Empty<byte>();
         }
 
-        byte[] inhalt = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        // F-M968: eine fremde Antwort wird nur bis zur Grenze gelesen, nie ganz in den Speicher.
+        byte[]? inhalt = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
+        if (inhalt is null)
+        {
+            TraceResponse("GET", link, LastStatus, "response larger than " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
+            return Array.Empty<byte>();
+        }
+
         TraceResponse("GET", link, LastStatus, inhalt.Length.ToString(CultureInfo.InvariantCulture) + " bytes");
         return inhalt;
     }
