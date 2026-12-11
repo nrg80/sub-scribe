@@ -12,9 +12,9 @@
         "version": "12.4.2.93",
         "changelog": "v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead\n       of the media hash, so uploaded episodes are seen again (F-M977).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.93-dev/Jellyfin.Plugin.SubdlSync_12.4.2.93.zip",
-        "checksum": "f1868048fa8b7cae93e04c6ee996105b",
-        "timestamp": "2026-12-11T19:01:44Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.93/Jellyfin.Plugin.SubdlSync_12.4.2.93.zip",
+        "checksum": "dae780881d78c5847cc3d5bbbe745f10",
+        "timestamp": "2026-12-11T19:29:39Z"
       }
     ]
   }
