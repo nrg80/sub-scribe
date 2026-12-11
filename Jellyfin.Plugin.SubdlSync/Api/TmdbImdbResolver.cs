@@ -33,6 +33,9 @@ public sealed class TmdbImdbResolver
     private readonly string? _apiKey;
     private static readonly System.Collections.Generic.Dictionary<(string, bool), string?> _cache = new();
 
+    /// <summary>F-M967: Deckel fuer die Titelsuche — darueber wird die Ablage geleert, nicht verworfen.</summary>
+    private const int CacheCeiling = 20000;
+
     /// <summary>
     /// F-M510: ein ABSCHLIESSENDES Klammer-Jahr am Titel — <c>(2023)</c>, <c>(2019–2023)</c>,
     /// <c>[2023]</c>. Es ist die Schreibweise, in der ein Datei- oder Ordnername sein Jahr mitfuehrt
@@ -1560,6 +1563,12 @@ public sealed class TmdbImdbResolver
     {
         lock (_cache)
         {
+            if (_cache.Count >= CacheCeiling)
+            {
+                // F-M967: die dauerhafte Ablage bleibt vollstaendig; nur die Prozess-Kopie beginnt neu.
+                _cache.Clear();
+            }
+
             _cache[key] = value;
         }
 

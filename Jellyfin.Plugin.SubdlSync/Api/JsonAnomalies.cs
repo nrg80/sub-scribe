@@ -38,6 +38,13 @@ internal static class JsonAnomalies
     /// <summary>Per-field notes of the running search: at most one line per distinct shape.</summary>
     private static readonly ConcurrentDictionary<string, JsonAnomalyRecord> Notes = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// F-M967: Deckel fuer die Fundnotizen. Der Schluessel enthaelt die Kennung des Treffers, also
+    /// wuchs der Satz mit jedem Untertitel des Prozesses — ueber 2.000 beginnt er neu. Die Notizen
+    /// eines Laufs liegen weit darunter; was verloren geht, ist eine Zeile im Protokoll, kein Befund.
+    /// </summary>
+    private const int NotesCeiling = 2000;
+
     /// <summary>Identity of the hit being parsed right now (F-M529) — needed so a note can name
     /// WHICH subtitle carried the odd value. Without it a mismatch is a fact about the API only,
     /// and SubDL cannot act on it.</summary>
@@ -173,6 +180,11 @@ internal static class JsonAnomalies
     {
         string field = name ?? string.Empty;
         var shown = raw.Length > 40 ? raw[..40] + "…" : raw;
+        if (Notes.Count >= NotesCeiling)
+        {
+            Notes.Clear();
+        }
+
         Notes.TryAdd(
             $"{field}|{shown}|{kind}|{_subId}",
             new JsonAnomalyRecord(field, shown, kind.ToString(), readAs, _subId, _subName, _subLang));

@@ -5012,6 +5012,22 @@ internal static class Program
             && lauf964.Contains("Ablagen nach dem Lauf geraeumt", StringComparison.Ordinal),
             "drei Ablagen, eine Stelle, im finally");
 
+        string speicher967 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs"));
+        string tracker967 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Data", "ScribeDbContext.cs"));
+        Check(
+            "F-M967: fuenf Retainer geschlossen (Kennungen statt BaseItem, Tracker-Freigabe, vier Deckel, subf2m-Anfrage)",
+            speicher967.Contains("_pendingEventIds ??= new System.Collections.Generic.HashSet<string>", StringComparison.Ordinal)
+            && !speicher967.Contains("List<MediaBrowser.Controller.Entities.BaseItem>? _pendingEventItems", StringComparison.Ordinal)
+            && tracker967.Contains("public void ReleaseTracker()", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).Contains("ReleaseTracker();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs")).Contains("ReleaseTracker();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TmdbImdbResolver.cs")).Contains("CacheCeiling", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs")).Contains("CacheCeiling", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "OshashCache.cs")).Contains("LoggedHits.Count >= 20000", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "JsonAnomalies.cs")).Contains("NotesCeiling", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "Subf2m", "Subf2mClient.cs")).Contains("using var anfrage = new HttpRequestMessage", StringComparison.Ordinal),
+            "Kennungen statt Objekte, Tracker frei, vier Deckel, Anfrage freigegeben");
+
         string strich966 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
         Check(
             "F-M966: drei Striche zaehlen nur innerhalb von 60 Sekunden zusammen",

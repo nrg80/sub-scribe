@@ -1623,6 +1623,10 @@ public sealed class DownloadPipeline : IDisposable
             // F-M965: die Summenzeile der Ablage gehoert zum Lauf — danach faengt sie neu an.
             Api.ApiSearchCache.WriteRunSummary(_logger);
 
+            // F-M967: am Laufende ist keine Schreibarbeit offen — der geteilte Kontext gibt seine
+            // 41.000 verfolgten Zeilen frei, statt sie bis zum naechsten Neustart zu halten.
+            Plugin.Instance?.SharedDbContext.ReleaseTracker();
+
             PipelineRunLock.Release(_logger, "download");
         }
     }
