@@ -79,7 +79,11 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     // Fix 13.09.2026: items from events, resolved to libraries at TIMER FIRE
     // (ItemAdded fires before JF links the item to its virtual folder).
-    private System.Collections.Generic.List<MediaBrowser.Controller.Entities.BaseItem>? _pendingEventItems;
+    // F-M967: hier stand einmal eine Liste von BaseItem-Objekten. Ein BaseItem ist der schwerste
+    // Gegenstand im Prozess (Pfade, Metadaten, Providerverweise, Bildbezug); bei einer
+    // Mediathek-Aktualisierung kamen Hunderte davon zusammen und blieben bis zum Debounce am Leben.
+    // Gespeichert wird jetzt nur noch die Kennung; das Objekt holt der Lauf einmal zurueck, wenn er
+    // den Bibliotheksnamen braucht. Siehe _pendingEventIds.
 
     // F-M233 (28.09.2026, user decision): the ids of everything that arrived inside
     // the current debounce window. The event cycle is scoped to exactly these items
@@ -366,8 +370,6 @@ public sealed class ScribeEventDispatcher : IDisposable
         // later, when the import is complete).
         lock (_lock)
         {
-            _pendingEventItems ??= new System.Collections.Generic.List<MediaBrowser.Controller.Entities.BaseItem>();
-            _pendingEventItems.Add(e.Item);
             _pendingEventIds ??= new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             _pendingEventIds.Add(e.Item.Id.ToString());
         }
@@ -379,7 +381,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     private async Task TimerFiredAsync()
     {
-        List<MediaBrowser.Controller.Entities.BaseItem>? pending;
+        System.Collections.Generic.HashSet<string>? pending;
         lock (_lock)
         {
             _timerArmed = false;
@@ -404,7 +406,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 }
 
                 _pendingEventIds = null;
-                _pendingEventItems = null;
                 _eventLibraries = null;
                 return;
             }
@@ -412,8 +413,8 @@ public sealed class ScribeEventDispatcher : IDisposable
             _cycleActive = true;
             // Fix 13.09.2026: resolve library names NOW (import complete) — at
             // ItemAdded time the virtual-folder link does not exist yet.
-            pending = _pendingEventItems;
-            _pendingEventItems = null;
+            pending = _pendingEventIds;
+            _pendingEventIds = null;
             _eventLibraries = null;
         }
 
@@ -421,12 +422,27 @@ public sealed class ScribeEventDispatcher : IDisposable
 
         if (pending != null)
         {
-            foreach (var item in pending)
+            // F-M967: die Kennung wird EINMAL zum Objekt, nur um den Bibliotheksnamen zu lesen — danach
+            // faellt die Referenz wieder weg. Vorher hing sie bis zum Ende des Fensters in einer Liste.
+            foreach (var id in pending)
             {
-                var libName = ResolveLibraryName(item);
+                MediaBrowser.Controller.Entities.BaseItem? item = null;
+                if (Guid.TryParse(id, out Guid itemId))
+                {
+                    try
+                    {
+                        item = _libraryManager.GetItemById(itemId);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogUtil.Detail(Plugin.Instance?.Configuration.LogMode ?? LogLevelMode.Normal, _logger, "[Sub Scribe-Dispatch] Event item {Id} not readable: {Msg}", id, ex.Message);
+                    }
+                }
+
+                var libName = item is null ? null : ResolveLibraryName(item);
                 if (libName == null)
                 {
-                    _logger.LogWarning("[Sub Scribe-Dispatch] Library unresolvable for {Name} — full scan.", item.Name);
+                    _logger.LogWarning("[Sub Scribe-Dispatch] Library unresolvable for {Name} — full scan.", item?.Name ?? id);
                     lock (_lock)
                     {
                         _eventLibraries = null;

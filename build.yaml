@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.84"
+version: "12.4.2.85"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.85: five retention sites closed — event debounce stores ids not library items, the
+       shared tracker is released at run end, four static caches are capped, and a subf2m request
+       is disposed (F-M967).
   v12.4.2.84: three strikes only count inside a 60-second window; three isolated 429s no longer
        park the healthiest source for 15 minutes (F-M966).
   v12.4.2.83: the answer shelf names every hit, miss and write at debug level, and each run ends

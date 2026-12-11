@@ -501,16 +501,19 @@ public sealed class Subf2mClient
         return await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
     }
 
-    private Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
     {
-        var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
+        // F-M967 (CodeQL cs/local-not-disposed): die Anfrage wurde nie freigegeben. Nach dem
+        // Abschluss von SendAsync haelt sie nur noch Kopfzeilen und Adresse — genau dann ist sie
+        // entbehrlich, und `using` gibt sie frei.
+        using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
         // Die Seite liefert ohne Browserkennung eine andere Fassung; gemessen ist diese hier tragfähig.
         anfrage.Headers.TryAddWithoutValidation(
             "User-Agent",
             "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36");
         anfrage.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
         _trace?.Invoke("subf2m GET " + adresse);
-        return _http.SendAsync(anfrage, HttpCompletionOption.ResponseContentRead, ct);
+        return await _http.SendAsync(anfrage, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
     }
 }
 

@@ -34,6 +34,9 @@ public static class SeasonEpisodeIndex
     /// <summary>One answer per (imdb id, season) per plugin lifetime — a season never changes.</summary>
     private static readonly Dictionary<(string ImdbId, int Season), IReadOnlyList<int>> Cache = new();
 
+    /// <summary>F-M967: Deckel fuer die Staffel-Antworten; darueber beginnt der Prozess-Cache neu.</summary>
+    private const int CacheCeiling = 5000;
+
     /// <summary>
     /// Aired episode numbers of one season, ascending. <c>null</c> means "nobody answered" —
     /// the caller must then not pack.
@@ -75,6 +78,11 @@ public static class SeasonEpisodeIndex
         {
             lock (Cache)
             {
+                if (Cache.Count >= CacheCeiling)
+                {
+                    Cache.Clear();
+                }
+
                 Cache[key] = fromTmdb;
             }
 

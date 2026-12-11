@@ -2119,6 +2119,12 @@
       "checks": 1,
       "requirement": "F-M966",
       "title": "Strich-Fenster 60 Sekunden"
+    },
+    "T590": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M967",
+      "title": "Speicher-Retainer geschlossen"
     }
   }
 }

@@ -72,6 +72,12 @@ public sealed class OshashCache
         bool firstHit;
         lock (LoggedHits)
         {
+            // F-M967: der Satz wuchs mit jeder Datei des Prozesses; ueber 20.000 beginnt er neu.
+            if (LoggedHits.Count >= 20000)
+            {
+                LoggedHits.Clear();
+            }
+
             firstHit = LoggedHits.Add(mediaPath);
         }
 
