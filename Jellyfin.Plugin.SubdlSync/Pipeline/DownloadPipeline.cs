@@ -1584,6 +1584,9 @@ public sealed class DownloadPipeline : IDisposable
                 _logger.LogWarning("[Sub Scribe] Ablagen nach dem Lauf nicht geraeumt: {Msg}", ex.Message);
             }
 
+            // F-M965: die Summenzeile der Ablage gehoert zum Lauf — danach faengt sie neu an.
+            Api.ApiSearchCache.WriteRunSummary(_logger);
+
             PipelineRunLock.Release(_logger, "download");
         }
     }

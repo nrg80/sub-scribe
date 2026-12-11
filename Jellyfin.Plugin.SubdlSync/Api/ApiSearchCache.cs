@@ -87,6 +87,8 @@ public static class ApiSearchCache
     private static long _networkRequests;
     private static long _heldBytes;
     private static long _writes;
+    private static readonly Dictionary<string, (long Hits, long Misses, long Writes)> RunCounts =
+        new(StringComparer.Ordinal);
 
     /// <summary>Gets a value indicating whether the shelf is attached and usable.</summary>
     public static bool Enabled
@@ -185,7 +187,10 @@ public static class ApiSearchCache
                 if (IsFresh(gemerkt.Written, gemerkt.Ttl))
                 {
                     _servedFromShelf++;
+                    Count(scope, hit: true);
                     body = gemerkt.Value.Length == 0 ? null : gemerkt.Value;
+                    Trace("hit {Scope} {Key} — {Age:0.0} min old, {Bytes} B",
+                        scope, Short(key), (DateTime.UtcNow - gemerkt.Written).TotalMinutes, gemerkt.Value.Length);
                     return true;
                 }
 
@@ -201,6 +206,8 @@ public static class ApiSearchCache
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
                 {
+                    Count(scope, hit: false);
+                    Trace("miss {Scope} {Key} — nothing stored", scope, Short(key));
                     return false;
                 }
 
@@ -211,12 +218,17 @@ public static class ApiSearchCache
                 {
                     reader.Close();
                     Delete(scope, key);
+                    Count(scope, hit: false);
+                    Trace("miss {Scope} {Key} — expired after {Age:0.0} min", scope, Short(key), (DateTime.UtcNow - written).TotalMinutes);
                     return false;
                 }
 
                 reader.Close();
                 _servedFromShelf++;
+                Count(scope, hit: true);
                 body = stored.Length == 0 ? null : stored;
+                Trace("hit {Scope} {Key} — {Age:0.0} min old, {Bytes} B",
+                    scope, Short(key), (DateTime.UtcNow - written).TotalMinutes, stored.Length);
                 return true;
             }
             catch (Exception ex)
@@ -271,6 +283,8 @@ public static class ApiSearchCache
                 cmd.Parameters.AddWithValue("$ttl", (long)ttl.TotalSeconds);
                 cmd.ExecuteNonQuery();
                 _heldBytes += bytes;
+                Count(scope, hit: null);
+                Trace("stored {Scope} {Key} — {Bytes} B, {Ttl:0} min", scope, Short(key), bytes, ttl.TotalMinutes);
 
                 // F-M963: der Deckel greift beim Schreiben, nicht erst beim naechsten Refresh. Und
                 // alle 500 Schreibvorgaenge wird Abgelaufenes gefegt, damit die Frist nicht nur beim
@@ -479,6 +493,70 @@ public static class ApiSearchCache
         }
 
         return stats;
+    }
+
+
+    /// <summary>
+    /// F-M965: die Summenzeile eines Laufs — Treffer, Nieten und Schreibvorgaenge je Bereich. Sie
+    /// setzt die Zaehler zurueck, damit der naechste Lauf seine eigene Zeile bekommt.
+    /// </summary>
+    /// <param name="logger">Target logger.</param>
+    public static void WriteRunSummary(ILogger? logger)
+    {
+        if (logger is null)
+        {
+            return;
+        }
+
+        string text;
+        lock (Gate)
+        {
+            if (RunCounts.Count == 0)
+            {
+                return;
+            }
+
+            text = string.Join(
+                ", ",
+                RunCounts
+                    .OrderByDescending(e => e.Value.Hits)
+                    .Select(e => e.Key + " " + e.Value.Hits + "/" + e.Value.Misses + "/" + e.Value.Writes));
+            RunCounts.Clear();
+        }
+
+        var stand = Stats();
+        logger.LogInformation(
+            LogPrefix + "run — hit/miss/write per scope: {Scopes}; held {Rows} row(s), {Mb} MB (F-M965)",
+            text,
+            stand.FactRows + stand.BodyRows,
+            stand.FileBytes / (1024L * 1024L));
+    }
+
+    /// <summary>Counts one lookup outcome; <paramref name="hit"/> null means a write.</summary>
+    private static void Count(string scope, bool? hit)
+    {
+        RunCounts.TryGetValue(scope, out var stand);
+        RunCounts[scope] = hit switch
+        {
+            true => (stand.Hits + 1, stand.Misses, stand.Writes),
+            false => (stand.Hits, stand.Misses + 1, stand.Writes),
+            null => (stand.Hits, stand.Misses, stand.Writes + 1),
+        };
+    }
+
+    /// <summary>Shortens a key for a log line; the whole key would be a paragraph.</summary>
+    private static string Short(string key)
+        => key.Length <= 96 ? key : key[..93] + "...";
+
+    /// <summary>Writes a per-call line, but only when the plugin runs at Debug (F-M965).</summary>
+    private static void Trace(string template, params object[] args)
+    {
+        if (_log is null || _mode != LogLevelMode.Debug)
+        {
+            return;
+        }
+
+        _log.LogDebug(LogPrefix + template, args);
     }
 
     /// <summary>The kinds of fact the resolver asks for.</summary>

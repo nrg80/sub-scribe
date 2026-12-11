@@ -2107,6 +2107,12 @@
       "checks": 1,
       "requirement": "F-M964",
       "title": "Aufraeumen je Download-Lauf"
+    },
+    "T588": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M965",
+      "title": "Beobachtung des Speichers"
     }
   }
 }
