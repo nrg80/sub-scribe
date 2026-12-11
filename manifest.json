@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.82",
-        "changelog": "v12.4.2.82: a download run clears its three stores once, in the finally — archive, audio\n       signatures and answers (F-M964).",
+        "version": "12.4.2.83",
+        "changelog": "v12.4.2.83: the answer shelf names every hit, miss and write at debug level, and each run ends\n       with one summary line per scope (F-M965).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.82-dev/Jellyfin.Plugin.SubdlSync_12.4.2.82.zip",
-        "checksum": "1b2c309934a3ba5b1f2d8ecc703ba217",
-        "timestamp": "2026-12-11T04:54:22Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.83-dev/Jellyfin.Plugin.SubdlSync_12.4.2.83.zip",
+        "checksum": "01e7db663de49c1d165106f231c4db10",
+        "timestamp": "2026-12-11T05:07:13Z"
       }
     ]
   }
