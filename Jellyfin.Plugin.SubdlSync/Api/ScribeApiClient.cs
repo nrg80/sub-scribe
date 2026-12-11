@@ -572,7 +572,9 @@ public sealed class ScribeApiClient
         // hinzu, sonst aendert sich nichts (Kekse, Umleitung, Kompression, Zeitgrenze). Das ist die
         // Betreiber-Auflage vom 29.11.2026: „Nix kaputtmachen bitte". Die drei Altclients lesen und
         // setzen ihre Kekse ohnehin selbst ueber Koepfe (F-M678), sie haengen nicht am Handler.
-        var client = new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()));
+        // F-M963: die eine Antwortablage sitzt in DIESER Kette — jede Quelle, die ihren Client hier baut,
+        // erbt sie, ohne von ihr zu wissen. Nur Adressen mit Eintrag in der Richtlinie werden beantwortet.
+        var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
             client.Timeout = timeout.Value;

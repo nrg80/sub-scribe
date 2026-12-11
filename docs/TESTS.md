@@ -17,7 +17,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [4. Tests of upload postprocessing (§5)](#4-tests-of-upload-postprocessing-5) — 7 tests
 - [5. Tests of the database refresh (§6)](#5-tests-of-the-database-refresh-6) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](#6-tests-of-the-rules-shared-by-both-directions-8) — 2 tests
-- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 31 tests
+- [7. Tests of the API, the identifiers and the credentials (§9)](#7-tests-of-the-api-the-identifiers-and-the-credentials-9) — 32 tests
 - [8. Tests of the scheduler, the quota and the timing (§10)](#8-tests-of-the-scheduler-the-quota-and-the-timing-10) — 17 tests
 - [9. Tests of the content registry and identity (§11)](#9-tests-of-the-content-registry-and-identity-11) — 11 tests
 - [10. Tests of the library scope and the skip filters (§12)](#10-tests-of-the-library-scope-and-the-skip-filters-12) — 3 tests
@@ -25,7 +25,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [12. Tests of the data model and persistence (§14)](#12-tests-of-the-data-model-and-persistence-14) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](#13-tests-of-logging-status-and-transparency-15) — 19 tests
 - [14. Tests of the test discipline itself (§19)](#14-tests-of-the-test-discipline-itself-19) — 33 tests
-- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 13 tests
+- [15. Tests of the source contracts (§22)](#15-tests-of-the-source-contracts-22) — 12 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](#16-tests-of-the-rules-from-the-test-bench-f-m927f-m932-f-m941f-m945) — 202 tests
 
 **586 tests** in 16 chapters. The number is the identity: a test keeps its
@@ -418,6 +418,8 @@ Without a hash **and** without a path row it stays with the honest result: the n
 **T248:** The download tab no longer carries a `tvst` heading, the upload tab exactly one (F-M525), and the GUI suite counts its failures at the end. Checked in `gui-structure`: `<h3>tvst</h3>` **0×** in the download part, **1×** in the upload part. The address switch ids no longer occur in the whole page; `TvstUpload/DownloadEnabled` including reasons are there, each direction names both addresses in one sentence, and the order field carries exactly two values (`tvst first`, `SubDL first`). **7 checks** in `gui-structure` (314 → 321), summary now honest (ten outdated F-M508/F-M509 checks replaced).
 
 **T398:** The identity check decides about the pair (F-M738), in `endpoints`. **5 checks**: without IMDb in the hit the old IMDb is discarded instead of mixed. A matching pair reports no correction; a really different series delivers both identifiers of the hit; a type switch counts as a correction; and the old mixed row no longer stands in the resolver.
+
+**T586:** Die eine Antwortablage für alle Schnittstellen (F-M963), in `endpoints`. **7 Prüfungen**. Die Fristen je Frage stehen in der Richtlinie, die Niete lebt 30 Minuten. Der Handler sitzt in beiden Ketten, und sein Schlüssel trägt keinen Zugang. Ein echter Durchlauf schreibt, liest, kennt die Niete und leert beim Reset ohne die Datei zu entfernen. Der Bericht nennt Zeilen, Bytes, Dateigröße und den einen Deckel von 128 MB. Und das Löschen greift beim Schreiben und im Refresh, nicht nur beim Start.
 
 ## 8. Tests of the scheduler, the quota and the timing (§10)
 
@@ -928,8 +930,6 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 **T395:** Title creation in the send job (F-M734), in `sources`. **5 checks**: the job carries the title question and the dry run, the answer the title. Only "created"/"ready" means ready, and only "without identifier" means decided. A source that finds titles via its identifiers answers "not askable" instead of inventing a title. Both lookup paths are plugin database-free and answer in the neutral states. Both sides create in the job and pass the dry run through. In the dry run there is no verdict.
 
 **T396:** The language inquiry of the source (F-M735), in `sources`. **5 checks**: each of the three sources yields an inquiry and names its code for `DEU`. The two sites carry a supported-languages statement, the third carries **none** (`null`, not empty). A language that a site does not carry is denied, while the open source and an unknown key never deny. The return path delivers the plugin database's ISO identifier (`gr` → `GRE`, `cz` → `CZE`, `jp` → `JPN`). The unknown yields `null`. And in `Pipeline/` as well as `ScheduledTasks/` no file asks a client for its language chart any more.
-
-**T586:** The run cache of the source (F-M962), in `sources`. **5 Prüfungen**. Ein Schlüssel fragt einmal und trifft beim zweiten Mal den Speicher; ein anderer Schlüssel baut neu; eine abgelehnte Antwort wird verworfen; acht gleichzeitige Aufrufe lösen eine Anfrage aus; und am echten Client kosten zwei Folgen derselben Staffel keine zweite Anfrage.
 
 ## 16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)
 

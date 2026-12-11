@@ -122,7 +122,7 @@ public class ScribeReset : ControllerBase
 
                 // F-M772: ein Reset heisst "alles vergessen" — die TMDb-Ablage ist eine Datei und wird
                 // mitgeloescht.
-                TmdbCache.Clear();
+                ApiSearchCache.Clear();
 
 
                 Plugin.Instance.RecreateDbContext();

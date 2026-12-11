@@ -571,7 +571,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     private static void AttachStores(Data.ScribeSqliteContext? db, Microsoft.Extensions.Logging.ILogger? logger, string? dataFolder, Configuration.LogLevelMode logMode)
     {
         // F-M772: die eine Ablage fuer alle Antworten von TMDb — eigene Datei, zwei Decken, Fristen nach Art.
-        Api.TmdbCache.Attach(dataFolder, logger, logMode);
+        Api.ApiSearchCache.Attach(dataFolder, logger, logMode);
 
         // F-M542: die Fragen des Resolvers sind Tatsachen und liegen in derselben Ablage.
         Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(db);

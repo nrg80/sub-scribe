@@ -2557,7 +2557,7 @@ internal static class Program
         Check("F-M915: der Refresh raeumt alle drei Ablagen auf",
             refresh915.Contains("AudioFitCache.PruneFile(dataDir)", StringComparison.Ordinal)
             && refresh915.Contains("ArchiveDiskCache(_logger, LogLevelMode.Normal)", StringComparison.Ordinal)
-            && refresh915.Contains("TmdbCache.Trim()", StringComparison.Ordinal)
+            && refresh915.Contains("ApiSearchCache.Trim()", StringComparison.Ordinal)
             && refresh915.Contains("Ablagen aufgeräumt", StringComparison.Ordinal));
         Check("F-M915: die Huellkurve laesst sich ohne Schreiben aufraeumen",
             audio915.Contains("public static int PruneFile(string? dataFolder)", StringComparison.Ordinal)
@@ -2719,28 +2719,28 @@ internal static class Program
         string? cacheHandler = null;
         try
         {
-            cacheHandler = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TmdbCacheHandler.cs")).ConfigureAwait(false);
+            cacheHandler = await File.ReadAllTextAsync(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCacheHandler.cs")).ConfigureAwait(false);
         }
         catch (FileNotFoundException)
         {
         }
 
-        Check("F-M555: ein Handler in der Kette beantwortet jede TMDb-Adresse aus dem Speicher",
+        Check("F-M555: ein Handler in der Kette beantwortet die Adressen der Quellen aus der Ablage",
             cacheHandler != null
-            && cacheHandler.Contains("public sealed class TmdbCacheHandler : DelegatingHandler", StringComparison.Ordinal)
-            // F-M773: seit 12.3.8.72 liegt die Rohantwort in der eigenen Ablage, nicht mehr unter den
-            // Antworten des Resolvers.
-            && cacheHandler.Contains("TmdbCache.TryGetBody(key, out string? stored)", StringComparison.Ordinal)
-            && cacheHandler.Contains("TmdbCache.PutBody(key, body)", StringComparison.Ordinal));
-        Check("F-M555: der Handler fasst nur TMDb an, und der Schluessel traegt keinen api_key",
+            && cacheHandler.Contains("public sealed class ApiSearchCacheHandler : DelegatingHandler", StringComparison.Ordinal)
+            // F-M963: eine Ablage fuer alle vier Schnittstellen, Frist je Zeile statt je Art.
+            && cacheHandler.Contains("ApiSearchCache.TryGet(policy.Scope, key, out string? stored)", StringComparison.Ordinal)
+            && cacheHandler.Contains("ApiSearchCache.Put(policy.Scope, key, body, EffectiveTtl(policy.Ttl, body))", StringComparison.Ordinal));
+        Check("F-M555/F-M963: der Handler fasst nur Adressen mit Eintrag in der Richtlinie an, der Schluessel traegt keinen api_key",
             cacheHandler != null
-            && cacheHandler.Contains("private const string TmdbHost = \"api.themoviedb.org\";", StringComparison.Ordinal)
-            && cacheHandler.Contains("!string.Equals(request.RequestUri.Host, TmdbHost, StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && cacheHandler.Contains("public static (string Scope, TimeSpan Ttl)? Policy(Uri? uri)", StringComparison.Ordinal)
+            && cacheHandler.Contains("api.subsource.net", StringComparison.Ordinal)
+            && cacheHandler.Contains("api.subdl.com", StringComparison.Ordinal)
             && cacheHandler.Contains("part.StartsWith(\"api_key=\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
             && cacheHandler.Contains("private const string KeyPrefix = \"url:\";", StringComparison.Ordinal));
         Check("F-M555: er sitzt in BEIDEN HTTP-Ketten (sonst hilft er nur der Haelfte der Aufrufe)",
-            registratorSource.Contains("var chain = new Api.TmdbCacheHandler(retry);", StringComparison.Ordinal)
-            && CountOccurrences(registratorSource, "var chain = new Api.TmdbCacheHandler(retry);") == 2
+            registratorSource.Contains("var chain = new Api.ApiSearchCacheHandler(retry);", StringComparison.Ordinal)
+            && CountOccurrences(registratorSource, "var chain = new Api.ApiSearchCacheHandler(retry);") == 2
             && CountOccurrences(registratorSource, "new HttpClient(chain)") + CountOccurrences(registratorSource, "new System.Net.Http.HttpClient(chain)") == 2);
 
         // --- F-M554: der Kopf urteilt ueber die SPUREN DER DATEI, nicht ueber die Zeilen des Stores ----
@@ -4954,38 +4954,40 @@ internal static class Program
         // Tatsache daraus 66 B. Jetzt: eigene Datei, Tatsachen und Rohantworten getrennt, Fristen nach Art.
         Check(
             "F-M775: an identifier TMDb stated lives a year, a guessed one a month, a miss a day, anything else half a year",
-            Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, "tt0133093") == TimeSpan.FromDays(365)
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierGuessed, "603") == TimeSpan.FromDays(30)
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.Details, "136") == TimeSpan.FromDays(180)
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, null) == TimeSpan.FromDays(1),
-            "365 / 30 / 180 Tage, Niete 1");
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, "tt0133093") == TimeSpan.FromDays(365)
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierGuessed, "603") == TimeSpan.FromDays(30)
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.Details, "136") == TimeSpan.FromDays(180)
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.LifetimeOfFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, null) == TimeSpan.FromMinutes(30),
+            "365 / 30 / 180 Tage, Niete 30 Minuten (F-M963)");
         Check(
             "F-M776: a search answer is kept one day, every other raw answer three",
-            Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfBody("url:https://api.themoviedb.org/3/search/tv?query=x") == TimeSpan.FromDays(1)
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.LifetimeOfBody("url:https://api.themoviedb.org/3/tv/1416?language=de-DE") == TimeSpan.FromDays(3),
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCacheHandler.Policy(new Uri("https://api.themoviedb.org/3/search/tv?query=x"))?.Ttl == TimeSpan.FromDays(1)
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCacheHandler.Policy(new Uri("https://api.themoviedb.org/3/tv/1416?language=de-DE"))?.Ttl == TimeSpan.FromDays(3),
             "Suche 1 Tag, sonst 3");
         Check(
             "F-M775: a question by number counts as stated, a question carrying a title as guessed",
-            Jellyfin.Plugin.SubScribe.Api.TmdbCache.KindOfQuestion("id:1416|S") == Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.KindOfQuestion("imdb:tt0133093|S") == Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.KindOfQuestion("movie:603|M") == Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.KindOfQuestion("multi:CUNK ON CINEMA|2026|strict|S") == Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierGuessed
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.KindOfQuestion("q:CUNK ON CINEMA|2026|M") == Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierGuessed,
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.KindOfQuestion("id:1416|S") == Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.KindOfQuestion("imdb:tt0133093|S") == Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.KindOfQuestion("movie:603|M") == Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.KindOfQuestion("multi:CUNK ON CINEMA|2026|strict|S") == Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierGuessed
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.KindOfQuestion("q:CUNK ON CINEMA|2026|M") == Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierGuessed,
             "Schluessel entscheidet, nicht der Aufrufer");
 
         // Echter Durchlauf gegen eine eigene Datei: schreiben, lesen, Niete, putzen.
         string ablageOrdner773 = Path.Combine(Path.GetTempPath(), "tmdbcache-" + Guid.NewGuid().ToString("N"));
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Attach(ablageOrdner773, null);
-        bool angelegt773 = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Enabled
-            && File.Exists(Path.Combine(ablageOrdner773, Jellyfin.Plugin.SubScribe.Api.TmdbCache.FileName));
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.PutFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, "id:1416|S", "tt0133093");
-        bool treffer = Jellyfin.Plugin.SubScribe.Api.TmdbCache.TryGetFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, "id:1416|S", out string? gelesen773);
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.PutFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, "id:999999999|S", null);
-        bool niete773 = Jellyfin.Plugin.SubScribe.Api.TmdbCache.TryGetFact(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated, "id:999999999|S", out string? leer773);
-        var stand773 = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Stats();
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Clear();
-        bool geputzt773 = !Jellyfin.Plugin.SubScribe.Api.TmdbCache.Enabled
-            && !File.Exists(Path.Combine(ablageOrdner773, Jellyfin.Plugin.SubScribe.Api.TmdbCache.FileName));
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(ablageOrdner773, null);
+        bool angelegt773 = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Enabled
+            && File.Exists(Path.Combine(ablageOrdner773, Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.FileName));
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.PutFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, "id:1416|S", "tt0133093");
+        bool treffer = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.TryGetFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, "id:1416|S", out string? gelesen773);
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.PutFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, "id:999999999|S", null);
+        bool niete773 = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.TryGetFact(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated, "id:999999999|S", out string? leer773);
+        var stand773 = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Stats();
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Clear();
+        var nachClear773 = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Stats();
+        bool geputzt773 = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Enabled
+            && nachClear773.FactRows == 0
+            && File.Exists(Path.Combine(ablageOrdner773, Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.FileName));
         Check(
             "F-M772: the shelf is one file of its own, it keeps a fact, it knows a miss, and a purge removes the file",
             angelegt773 && treffer && gelesen773 == "tt0133093" && niete773 && leer773 == null && geputzt773,
@@ -4996,26 +4998,37 @@ internal static class Program
             && stand773.FactRows >= 2
             && stand773.FactBytes > 0
             && stand773.FileBytes > 0
-            && stand773.FactCeilingBytes == 16L * 1024 * 1024
-            && stand773.BodyCeilingBytes == 16L * 1024 * 1024
-            && stand773.FactsByKind.ContainsKey(Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated)
-            && Jellyfin.Plugin.SubScribe.Api.TmdbCache.MemoryMirrorCap == 5000,
+            && stand773.CeilingBytes == 128L * 1024 * 1024
+            && stand773.ByScope.ContainsKey("fact:" + Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated)
+            && Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.MemoryMirrorCap == 5000,
             $"{stand773.FactRows} Zeile(n), {stand773.FactBytes} B, Datei {stand773.FileBytes} B");
 
-        string handler773 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TmdbCacheHandler.cs"));
+        string ablage963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
+        string refresh963 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
+        Check(
+            "F-M963: das Loeschen greift beim Schreiben und im Refresh, nicht nur beim Start",
+            ablage963.Contains("if (_heldBytes > CeilingBytes)", StringComparison.Ordinal)
+            && ablage963.Contains("TrimLocked(\"ceiling\")", StringComparison.Ordinal)
+            && ablage963.Contains("++_writes % 500 == 0", StringComparison.Ordinal)
+            && ablage963.Contains("TrimLocked(\"sweep\")", StringComparison.Ordinal)
+            && refresh963.Contains("Api.ApiSearchCache.Trim()", StringComparison.Ordinal)
+            && refresh963.Contains("Api.ApiSearchCache.Compact()", StringComparison.Ordinal),
+            "Deckel beim Schreiben, Fegen alle 500 Schreibvorgaenge, Refresh raeumt und faltet");
+
+        string handler773 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCacheHandler.cs"));
         string antwortStore = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "TmdbAnswerStore.cs"));
         string leiter777 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "TitleLadder.cs"));
         string plugin772 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Plugin.cs"));
         Check(
             "F-M773/F-M777: raw answers go through the shelf, the resolver's answers become facts, and the shelf never closes a title",
-            handler773.Contains("TmdbCache.TryGetBody(key", StringComparison.Ordinal)
-            && handler773.Contains("TmdbCache.PutBody(key, body)", StringComparison.Ordinal)
-            && handler773.Contains("TmdbCache.NoteNetworkRequest()", StringComparison.Ordinal)
-            && antwortStore.Contains("Api.TmdbCache.TryGetFact(", StringComparison.Ordinal)
-            && antwortStore.Contains("Api.TmdbCache.PutFact(", StringComparison.Ordinal)
-            && leiter777.Contains("Api.TmdbCache.NetworkRequests == anfragenVorher", StringComparison.Ordinal)
+            handler773.Contains("ApiSearchCache.TryGet(policy.Scope, key", StringComparison.Ordinal)
+            && handler773.Contains("ApiSearchCache.Put(policy.Scope, key, body", StringComparison.Ordinal)
+            && handler773.Contains("ApiSearchCache.NoteNetworkRequest()", StringComparison.Ordinal)
+            && antwortStore.Contains("Api.ApiSearchCache.TryGetFact(", StringComparison.Ordinal)
+            && antwortStore.Contains("Api.ApiSearchCache.PutFact(", StringComparison.Ordinal)
+            && leiter777.Contains("Api.ApiSearchCache.NetworkRequests == anfragenVorher", StringComparison.Ordinal)
             && leiter777.Contains("counted, not closed (F-M777)", StringComparison.Ordinal)
-            && plugin772.Contains("Api.TmdbCache.Attach(dataFolder, logger, logMode)", StringComparison.Ordinal),
+            && plugin772.Contains("Api.ApiSearchCache.Attach(dataFolder, logger, logMode)", StringComparison.Ordinal),
             "Handler, Resolver, Leiter und Start haengen an der Ablage");
 
         // ---- 26. F-M779/F-M780: die zwei Eigenwege und der Doppelschreiber ----------------------
@@ -5031,7 +5044,7 @@ internal static class Program
             "F-M779: the season index hangs on the same shelf instead of fetching past it",
             // F-M783 hat die Kette erweitert (Ablage aussen, Takt innen) — der Punkt bleibt: der
             // Staffel-Index holt nicht mehr am Regal vorbei.
-            index779.Contains("new TmdbCacheHandler(", StringComparison.Ordinal)
+            index779.Contains("new ApiSearchCacheHandler(", StringComparison.Ordinal)
             && eigeneTmdbClients == 1
             && status779.Contains("geht BEWUSST an der Ablage vorbei", StringComparison.Ordinal),
             $"{eigeneTmdbClients} nackte(r) Client(s) — nur der IMDb-Weg, die Statusprobe bleibt Ausnahme");
@@ -5041,7 +5054,7 @@ internal static class Program
         string put780 = store780[putBlock..putEnde];
         Check(
             "F-M780: an answer is written once — the old table is no longer filled",
-            put780.Contains("Api.TmdbCache.PutFact(", StringComparison.Ordinal)
+            put780.Contains("Api.ApiSearchCache.PutFact(", StringComparison.Ordinal)
             && !put780.Contains("TmdbAnswerRows.Add", StringComparison.Ordinal)
             && !put780.Contains("SaveChanges", StringComparison.Ordinal),
             "nur noch die Ablage, kein zweiter Schreibweg");
@@ -5060,10 +5073,10 @@ internal static class Program
             && !store780.Contains("TmdbAnswerEntity", StringComparison.Ordinal),
             "kein CREATE TABLE, kein DbSet, keine Entity");
         string refresh782 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeDatabaseRefreshTask.cs"));
-        string cache782 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "TmdbCache.cs"));
+        string cache782 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         Check(
             "F-M782: the refresh folds the TMDb shelf with the same run, and the shelf reports file plus journal",
-            refresh782.Contains("Api.TmdbCache.Compact()", StringComparison.Ordinal)
+            refresh782.Contains("Api.ApiSearchCache.Compact()", StringComparison.Ordinal)
             && refresh782.Contains("TMDb shelf compacted", StringComparison.Ordinal)
             && cache782.Contains("VACUUM;", StringComparison.Ordinal)
             && cache782.Contains("PRAGMA wal_checkpoint(TRUNCATE)", StringComparison.Ordinal)
@@ -5072,21 +5085,21 @@ internal static class Program
 
         // F-M782 am echten Fall: eine Ablage, die Zeilen abgibt, haelt die Seiten — erst das Falten gibt sie zurueck.
         string kompaktOrdner = Path.Combine(Path.GetTempPath(), "tmdbcompact-" + Guid.NewGuid().ToString("N"));
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Attach(kompaktOrdner, null);
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(kompaktOrdner, null);
         for (int n = 0; n < 200; n++)
         {
-            Jellyfin.Plugin.SubScribe.Api.TmdbCache.PutFact(
-                Jellyfin.Plugin.SubScribe.Api.TmdbCache.Kinds.IdentifierStated,
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.PutFact(
+                Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Kinds.IdentifierStated,
                 "id:" + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|S",
                 "tt" + n.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 DateTime.UtcNow.AddDays(-400));
         }
 
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Trim();
-        long vorFalten = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Stats().FileBytes;
-        var (faltenVor, faltenNach) = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Compact();
-        long nachFalten = Jellyfin.Plugin.SubScribe.Api.TmdbCache.Stats().FileBytes;
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Clear();
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
+        long vorFalten = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Stats().FileBytes;
+        var (faltenVor, faltenNach) = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Compact();
+        long nachFalten = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Stats().FileBytes;
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Clear();
         Check(
             "F-M782: folding really returns the pages a shelf gave up — the file gets smaller",
             vorFalten > 0 && faltenNach < faltenVor && nachFalten <= faltenVor,
@@ -5100,11 +5113,11 @@ internal static class Program
         // wird." Die Kette ist Ablage -> Retry -> Takt -> Netz, also beantwortet ein Treffer die Anfrage,
         // BEVOR der Takt ueberhaupt erreicht wird. Gemessen statt behauptet.
         string taktOrdner = Path.Combine(Path.GetTempPath(), "tmdbtakt-" + Guid.NewGuid().ToString("N"));
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Attach(taktOrdner, null);
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(taktOrdner, null);
         Jellyfin.Plugin.SubScribe.Api.ExternalApiPacer.Configure(0.5);
         var zaehler = new CountingInnerHandler();
         using var taktClient = new HttpClient(
-            new Jellyfin.Plugin.SubScribe.Api.TmdbCacheHandler(
+            new Jellyfin.Plugin.SubScribe.Api.ApiSearchCacheHandler(
                 new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler, tmdbSlot: true)));
         const string TaktUrl = "https://api.themoviedb.org/3/tv/1416?api_key=egal&language=de-DE";
 
@@ -5138,7 +5151,7 @@ internal static class Program
         long msTreffer = uhr2.ElapsedMilliseconds;
         int aufrufeNachTreffer = zaehler.Calls;
         Jellyfin.Plugin.SubScribe.Api.ExternalApiPacer.Configure(0);
-        Jellyfin.Plugin.SubScribe.Api.TmdbCache.Clear();
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Clear();
 
         Check(
             "F-M783/F-M955: a miss pays the API pause — before the call, measured from the last one",
@@ -5151,7 +5164,7 @@ internal static class Program
         Check(
             "F-M783: the season index and the status probe hang in the same order — shelf outside, pause inside",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs"))
-                .Contains("new TmdbCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))", StringComparison.Ordinal)
+                .Contains("new ApiSearchCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"))
                 .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))", StringComparison.Ordinal),
             "Ablage aussen, Takt innen — auch dort");

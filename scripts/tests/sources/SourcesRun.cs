@@ -1881,7 +1881,7 @@ internal static class Program
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 
         string fabrik = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
-        Check(fabrik.Contains("new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal),
+        Check(fabrik.Contains("new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())))", StringComparison.Ordinal),
             "F-M842: die gemeinsame Client-Fabrik haengt die API-Pause an jede Kette");
 
         string ssEngine = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
@@ -2007,7 +2007,7 @@ internal static class Program
         Console.WriteLine("(t) Rate-Limit am API-Aufruf, Kontingent an Abruf/Abgabe (F-M812)");
 
         string apiClient = File.ReadAllText(Path.Combine(plugin, "Api", "ScribeApiClient.cs"));
-        Check(apiClient.Contains("new HttpClient(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal),
+        Check(apiClient.Contains("new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())))", StringComparison.Ordinal),
             "F-M812: jeder hier gebaute Client traegt den Takt (vorher: nackter HttpClient)");
         Check(apiClient.Contains("HttpClientHandler", StringComparison.Ordinal)
               && !apiClient.Contains("new PacingHandler(new System.Net.Http.SocketsHttpHandler())", StringComparison.Ordinal),
@@ -3434,89 +3434,8 @@ internal static class Program
               && status894.Contains("UtcGuard.ToOffset(r)", StringComparison.Ordinal),
             "F-M894: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
 
-        // ---------------------------------------------------------------- F-M962
-        // Der Lauf fragt je Folge, die Quelle antwortet je Staffel. Der Zwischenspeicher ist die
-        // Antwort darauf: gleicher Schluessel = keine zweite Anfrage.
-        var laufCache = new SubsourceRunCache<string>();
-        int bauten962 = 0;
-        Task<string> Bau962() { bauten962++; return Task.FromResult("antwort"); }
-
-        string erste962 = laufCache.GetAsync("a", Bau962, _ => true).GetAwaiter().GetResult();
-        string zweite962 = laufCache.GetAsync("a", Bau962, _ => true).GetAwaiter().GetResult();
-        Check(bauten962 == 1 && ReferenceEquals(erste962, zweite962) && laufCache.Hits == 1 && laufCache.Builds == 1,
-            "F-M962 (a): derselbe Schluessel fragt EINMAL — der zweite Aufruf kommt aus dem Speicher",
-            "bauten=" + bauten962 + " hits=" + laufCache.Hits);
-
-        _ = laufCache.GetAsync("b", Bau962, _ => true).GetAwaiter().GetResult();
-        Check(bauten962 == 2 && laufCache.Hits == 1,
-            "F-M962 (a): ein anderer Schluessel baut neu — der Speicher raet keine Naehe",
-            "bauten=" + bauten962 + " hits=" + laufCache.Hits);
-
-        int fehlBauten962 = 0;
-        var fehlerCache962 = new SubsourceRunCache<string>();
-        for (int i = 0; i < 2; i++)
-        {
-            _ = fehlerCache962
-                .GetAsync("x", () => { fehlBauten962++; return Task.FromResult("429"); }, r => r != "429")
-                .GetAwaiter().GetResult();
-        }
-
-        Check(fehlBauten962 == 2,
-            "F-M962 (b): eine abgelehnte Antwort bleibt nicht im Speicher — der naechste Aufruf fragt erneut",
-            "bauten=" + fehlBauten962);
-
-        int parallelBauten962 = 0;
-        var parallelCache962 = new SubsourceRunCache<string>();
-        var parallel962 = Enumerable.Range(0, 8)
-            .Select(_ => Task.Run(() => parallelCache962.GetAsync(
-                "gleich",
-                async () =>
-                {
-                    Interlocked.Increment(ref parallelBauten962);
-                    await Task.Delay(30);
-                    return "x";
-                },
-                _ => true)))
-            .ToArray();
-        Task.WaitAll(parallel962);
-        Check(parallelBauten962 == 1,
-            "F-M962 (c): acht gleichzeitige Aufrufe desselben Schluessels loesen EINE Anfrage aus",
-            "bauten=" + parallelBauten962);
-
-        // Der Beweis am echten Client: zwei Folgen derselben Staffel, ein Zaehler am HttpClient.
-        var zaehler962 = new SubsourceZaehlHandler();
-        using (var http962 = new HttpClient(zaehler962))
-        {
-            var einstellungen962 = new SourceSettings(
-                SubsourceEngine.SourceKey,
-                SubsourceEngine.Declared,
-                new Dictionary<string, string>(StringComparer.Ordinal) { [SubsourceEngine.FieldApiKey] = "pruef" },
-                null,
-                null);
-            var kontext962 = new SourceEngineContext(http962, NullLogger.Instance, TimeProvider.System);
-            var engine962 = new SubsourceEngine(kontext962, einstellungen962, new SubsourceClient(http962));
-            var anfrage962 = new SourceSearchRequest
-            {
-                ImdbId = "tt2085059",
-                Name = "Black Mirror",
-                OriginalName = "Black Mirror",
-                IsSeries = true,
-                Season = 7,
-                Languages = new[] { "ENG" },
-                EarlyStop = 5,
-            };
-
-            _ = engine962.SearchAsync(anfrage962, CancellationToken.None).GetAwaiter().GetResult();
-            int nachErster962 = zaehler962.Pfade.Count;
-            _ = engine962.SearchAsync(anfrage962, CancellationToken.None).GetAwaiter().GetResult();
-            int suchen962 = zaehler962.Pfade.Count(p => p.Contains("/movies/search", StringComparison.Ordinal));
-            Check(nachErster962 > 0 && zaehler962.Pfade.Count == nachErster962 && suchen962 == 1,
-                "F-M962 (d): die zweite Folge derselben Staffel kostet KEINE neue Anfrage — eine Titelsuche fuer beide",
-                "Anfragen " + nachErster962 + " -> " + zaehler962.Pfade.Count + ", Titelsuchen " + suchen962);
-        }
-
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, T586, F-M682-F-M962)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, F-M682-F-M895)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
@@ -5681,33 +5600,6 @@ internal static class Program
         }
     }
 
-
-    /// <summary>F-M962: zaehlt die Anfragen und antwortet mit einer Staffel und einer leeren Seite.</summary>
-    private sealed class SubsourceZaehlHandler : HttpMessageHandler
-    {
-        /// <summary>Gets die angefragten Pfade in der Reihenfolge, in der sie ankamen.</summary>
-        public List<string> Pfade { get; } = new();
-
-        /// <inheritdoc />
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            string pfad = request.RequestUri!.PathAndQuery;
-            lock (Pfade)
-            {
-                Pfade.Add(pfad);
-            }
-
-            string rumpf = pfad.Contains("/movies/search", StringComparison.Ordinal)
-                ? "{\"success\":true,\"data\":[{\"movieId\":21170,\"title\":\"Black Mirror\",\"type\":\"tvseries\",\"season\":7,\"imdbId\":\"tt2085059\"}]}"
-                : "{\"success\":true,\"data\":[],\"pagination\":{\"pages\":1}}";
-
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-            {
-                Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
-            });
-        }
-    }
 
     /// <summary>F-M693: eine Quelldatei mit genau diesen Feldern schreiben (Pruefstand)</summary>
     private static void QuelleSchreiben(

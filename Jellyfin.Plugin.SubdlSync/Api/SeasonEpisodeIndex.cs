@@ -170,7 +170,7 @@ public static class SeasonEpisodeIndex
             // beantwortet, bevor die Kette den Takt ueberhaupt erreicht — er kostet also keine Pause. Erst
             // ein echter Abruf geht durch PacingHandler und Retry, genau wie im Haupt-Client.
             using var http = new HttpClient(
-                new TmdbCacheHandler(
+                new ApiSearchCacheHandler(
                     new TransientRetryHandler(
                         new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))
             {

@@ -13,45 +13,51 @@ switches it off. Every lookup is answered by the store first and by the world se
 after the world answered successfully. Nothing unsuccessful is ever written: a failed fetch, a failed extraction or
 an empty body leaves no entry, so a transient fault cannot poison a store and the next run is free to try again.
 
-## The TMDb shelf
+## The answer shelf
 
 Jellyfin, TMDb and the sources count differently, and every conversation between them needs an identifier, so the
 plugin asks TMDb constantly. Measured over one day: 1.221 requests against 305 different addresses, of which 916
 were repeats, with one series asked twenty-one times and one film nineteen times, sometimes twice within a second.
-Before the shelf existed, a single day of restarts was enough to make 283 of 555 requests repeats.
+The same shape repeats on the subtitle sources: one run asked subsource.net 231 times for 45 distinct titles and
+seasons, because the source answers per season and the run asks per episode.
 
-### Facts first, raw answers as a net
+### One shelf for every interface
 
-The shelf keeps two kinds of row. A **fact** is the answer to a question in the plugin's own terms — which TMDb
-identifier a title has — and it is keyed by the question and by whether the question meant a series. A **raw
-answer** is the whole response as TMDb sent it, keyed by the address with the credential stripped. The fact is what
-a later run reads; the raw answer is the net for addresses no call site knows about today, because no future call
-site can forget a shelf that sits in the HTTP handler. Facts are also mirrored in a capped memory map, so a run over
-a season does not read the disk for every episode; raw answers are never held in memory.
+The shelf keeps answers for four interfaces — TMDb, SubDL, OpenSubtitles and subsource.net — in one file beside the
+plugin database: `api-search-cache.sqlite`, one table `answer` with `Scope`, `Key`, `Body`, `Bytes`, `Hits`,
+`Written` and `TtlSeconds`. The scope names the source and the kind of question (`tmdb:search`, `subsource:page`,
+`subdl:search`, `fact:id-stated`); the key names the question. For an address the key is host, path and query
+without the credential — SubDL and TMDb pass it as a parameter, subsource and OpenSubtitles as a header.
 
-### Its own file
+### The lifetime is a column, not a constant
 
-The shelf lives in its own file beside the plugin database, and the reason is that a ceiling has to be a fact.
-Deleting rows from SQLite does not shrink the file they live in, so the ceiling would be a calculation while the
-file stays large; in its own file the ceiling is the file, and a trim can be followed by a real shrink. Clearing is
-then a delete, because a switch at `0` means keep nothing, which is a file to remove. Both kinds carry a ceiling of
-16 MB, measured on the host at 166 facts and 235 raw answers inside a 5 MB file.
+A fact lives by the kind of question: an identifier TMDb stated lives 365 days, one guessed from a title and a year
+30 days, anything else 180 days. An answer that found nothing lives 30 minutes, because a title or a subtitle that
+does not exist yet may exist soon. A raw answer lives one day after a TMDb search, three days otherwise, one hour
+one hour for a SubDL or OpenSubtitles search, and 30 minutes for both a subsource title lookup and a subsource page.
+The subsource title lookup is deliberately short: it carries one entry per season, so a long lifetime would hide
+a new season for as long as it lasts. Half an hour covers a whole run and hides a new season for no longer than that.
 
-### Its lifetimes, and what a stored answer may not do
+### What it will not store
 
-A fact lives by the kind of question. An identifier TMDb stated itself lives 365 days, one guessed from a
-title and a year 30 days, and anything else 180 days; an answer that found nothing lives one day, because
-a title that does not exist yet may exist next month. A raw answer lives one day after a search and three
-days otherwise. The shelf also never closes a title. The ladder compares how often the shelf
-answered before and after its attempts. A run in which only the shelf spoke counts the attempt but does not close the
-title, because an old answer is not a verdict about today.
+Downloads and anything that is not a GET stay out. A subtitle file is a file, not an answer, and belongs in the
+archive store. A body above 512 KB is refused for the same reason. A host without a rule in the handler's policy
+table is asked and never kept, so a fifth source inherits nothing silently.
 
-### Where it stops
+### The ceiling, the refresh and the reset
 
-One rule is deliberately not built. Facts are still asked with a language in the key and requests still append
-blocks, so the shelf is smaller today than this paper wants it; the rule waits for the call sites. One address also
-slips past the handler, because the status page builds its own HTTP client and asks for the TMDb configuration every
-time.
+The ceiling is 128 MB over all rows, and the file is the ceiling: a trim deletes expired rows first, then the
+oldest row until the total fits. The database refresh calls that trim, folds the file with `VACUUM`, and removes
+the retired `tmdb-cache.sqlite` seven days after the move, so the old file stays as a way back until the new one
+has proven itself. A reset empties the table and folds the file; the file stays, because the shelf is not the
+switch.
+
+### It still never closes a title
+
+The shelf keeps a memory mirror of facts only, capped at 5000 entries, so a run over a season does not read the
+disk for every episode; raw answers are never held in memory. And the ladder still compares how often the shelf
+answered before and after its attempts: a run in which only the shelf spoke counts the attempt but does not close
+the title, because an old answer is not a verdict about today.
 
 ## The envelope store
 
