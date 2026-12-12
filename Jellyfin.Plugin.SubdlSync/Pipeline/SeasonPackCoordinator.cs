@@ -165,7 +165,7 @@ public sealed class SeasonPackCoordinator
     private readonly ISet<(string ImdbId, int Season)> _packable;
     private readonly Dictionary<(string ImdbId, int Season, string Lang, bool Hi), List<Candidate>> _buffers = new();
     private readonly Action<string, int> _countUploaded;
-    private readonly Action<string>? _countPackUploaded;
+    private readonly Action<string, int>? _countPackUploaded;
     private readonly Action<int> _countFailed;
     private readonly Action<string> _reportDone;
     private readonly IPackFiller? _filler;
@@ -222,7 +222,7 @@ public sealed class SeasonPackCoordinator
         IPackFiller? filler = null,
         Action? progress = null,
         Sources.SourceRegistry? sources = null,
-        Action<string>? countPackUploaded = null)
+        Action<string, int>? countPackUploaded = null)
     {
         _api = api;
         _registry = registry;
@@ -1284,7 +1284,7 @@ public sealed class SeasonPackCoordinator
             // Folgen NICHT mehr als Untertitel — sonst beschrieben zwei Zeilen dieselbe Lieferung.
             if (_countPackUploaded != null)
             {
-                _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]");
+                _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
             }
             else
             {
@@ -1364,7 +1364,7 @@ public sealed class SeasonPackCoordinator
         // F-M759: derselbe Griff wie oben — ein angenommener Behälter ist ein Season pack.
         if (_countPackUploaded != null)
         {
-            _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]");
+            _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
         }
         else
         {

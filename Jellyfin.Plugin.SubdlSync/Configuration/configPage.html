@@ -1447,7 +1447,10 @@
                                 // ein Season pack, und seine Folgen zaehlen nicht mehr als Untertitel.
                                 ['Season packs downloaded (files/subs)', filesSubs(s.SeasonPacksDownloaded, s.SeasonPackSubs), true],
                                 ['Subtitles uploaded', s.Uploaded || 0, true],
-                                ['Season packs uploaded', s.SeasonPacksUploaded || 0, true],
+                                // F-M985 (Betreiber-Anweisung 12.12.2026: „Season packs uploaded
+                                // (files/subs)"): der hochgeladene Behaelter nennt seine Dateien und die
+                                // Untertitel darin, wie seine Schwester in der Download-Richtung.
+                                ['Season packs uploaded (files/subs)', filesSubs(s.SeasonPacksUploaded, s.SeasonPackSubsUploaded), true],
                                 ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
                                 // F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der
                                 // Statistik... Zählt das die textsyncs mit?"): ZWEI Zeilen, weil der

@@ -51,6 +51,7 @@ public static class LiveRunProgress
             slot.SeasonPacksDownloaded = 0;
             slot.DownloadedSubs = 0; // F-M980
             slot.SeasonPackSubs = 0; // F-M980
+            slot.SeasonPackSubsUploaded = 0; // F-M985
             slot.FittedToAudio = 0;
         }
     }
@@ -110,6 +111,7 @@ public static class LiveRunProgress
         long seasonPacksUploaded = 0,
         long downloadedSubs = 0,
         long seasonPackSubs = 0,
+        long seasonPackSubsUploaded = 0,
         long fittedToAudio = 0,
         int? total = null,
         long fittedToSubtitle = 0)
@@ -130,6 +132,7 @@ public static class LiveRunProgress
             slot.SeasonPacksDownloaded = Math.Max(0, seasonPacksDownloaded);
             slot.DownloadedSubs = Math.Max(0, downloadedSubs); // F-M980
             slot.SeasonPackSubs = Math.Max(0, seasonPackSubs); // F-M980
+            slot.SeasonPackSubsUploaded = Math.Max(0, seasonPackSubsUploaded); // F-M985
             slot.SeasonPacksUploaded = Math.Max(0, seasonPacksUploaded);
             slot.FittedToAudio = Math.Max(0, fittedToAudio);
             slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle); // F-M928
@@ -174,6 +177,7 @@ public static class LiveRunProgress
                 SeasonPacksDownloaded = slot.SeasonPacksDownloaded,
                 DownloadedSubs = slot.DownloadedSubs, // F-M980
                 SeasonPackSubs = slot.SeasonPackSubs, // F-M980
+            SeasonPackSubsUploaded = slot.SeasonPackSubsUploaded, // F-M985
                 SeasonPacksUploaded = slot.SeasonPacksUploaded,
                 FittedToAudio = slot.FittedToAudio,
                 FittedToSubtitle = slot.FittedToSubtitle // F-M928
@@ -199,6 +203,9 @@ public static class LiveRunProgress
         public long SeasonPacksDownloaded;
         public long DownloadedSubs;
         public long SeasonPackSubs;
+
+        /// <summary>F-M985: die Untertitel in den hochgeladenen Behältern.</summary>
+        public long SeasonPackSubsUploaded;
         public long SeasonPacksUploaded;
         public long FittedToAudio;
         public long FittedToSubtitle;
@@ -252,6 +259,9 @@ public sealed class LiveRunSnapshot
 
     /// <summary>Gets F-M980: Untertitel in den abgelegten Staffelpacks dieses Laufs.</summary>
     public long SeasonPackSubs { get; init; }
+
+    /// <summary>Gets F-M985: Untertitel in den abgegebenen Staffelpacks dieses Laufs.</summary>
+    public long SeasonPackSubsUploaded { get; init; }
 
     /// <summary>F-M920: Pakete in der Abgabe.</summary>
     public long SeasonPacksUploaded { get; init; }

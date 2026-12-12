@@ -1534,6 +1534,13 @@ public sealed class ScribeDbContext : IDisposable
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubs INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubs added to status_stats.");
             }
+
+            // F-M985: dieselbe zweite Zahl fuer die Upload-Richtung („Season packs uploaded (files/subs)").
+            if (!existing.Contains("SeasonPackSubsUploaded"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubsUploaded INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubsUploaded added to status_stats.");
+            }
         }
         catch (Exception ex)
         {

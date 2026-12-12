@@ -592,7 +592,7 @@ def main():
         "Single subtitles downloaded (files/subs)",
         "Season packs downloaded (files/subs)",
         "Subtitles uploaded",
-        "Season packs uploaded",
+        "Season packs uploaded (files/subs)",
     ]
     check("the volume rows lead, download first",
           order[:4] == expected_prefix,
@@ -623,7 +623,8 @@ def main():
     longest_fitting = max(
         len("Downloads: rejected after being fetched"),
         len("Single subtitles downloaded (files/subs)"),
-        len("Season packs downloaded (files/subs)"))
+        len("Season packs downloaded (files/subs)"),
+        len("Season packs uploaded (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (F-M458)",
           not too_long,
@@ -3106,7 +3107,7 @@ def main():
     _dl = page_src.find("'Single subtitles downloaded (files/subs)'")
     _dlp = page_src.find("'Season packs downloaded (files/subs)'")
     _ul = page_src.find("'Subtitles uploaded'")
-    _ulp = page_src.find("'Season packs uploaded'")
+    _ulp = page_src.find("'Season packs uploaded (files/subs)'")
     _naechste = lambda a, b: page_src[a:b].count("['") <= 1 if (a > 0 and b > a) else False
     check("F-M759: Season packs downloaded steht direkt unter Subtitles downloaded",
           _dl > 0 and _dlp > _dl and _naechste(_dl, _dlp)

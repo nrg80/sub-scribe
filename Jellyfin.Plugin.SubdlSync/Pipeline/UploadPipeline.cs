@@ -56,6 +56,13 @@ public class RunSummary
     /// </summary>
     public int SeasonPacksUploaded { get; set; }
 
+    /// <summary>
+    /// F-M985 (Betreiber-Anweisung 12.12.2026: „Season packs uploaded (files/subs)"): die Zahl der
+    /// Untertitel IN den hochgeladenen Behältern. Die Zeile nennt damit Dateien und Subs wie ihre
+    /// Schwester in der Download-Richtung, statt nur eine der beiden Zahlen zu zeigen.
+    /// </summary>
+    public int SeasonPackSubsUploaded { get; set; }
+
     /// <summary>Gets or sets the number of failed uploads.</summary>
     public int Failed { get; set; }
 
@@ -573,7 +580,8 @@ public sealed class UploadPipeline : IPackFiller
             done: idx,
             uploaded: summary.Uploaded,
             rejectedUpload: summary.Refused,
-            seasonPacksUploaded: summary.SeasonPacksUploaded);
+            seasonPacksUploaded: summary.SeasonPacksUploaded,
+            seasonPackSubsUploaded: summary.SeasonPackSubsUploaded); // F-M985
     }
 
     public async Task<RunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
@@ -849,7 +857,11 @@ public sealed class UploadPipeline : IPackFiller
                     _sources,
                     // F-M759: der angenommene Behälter zählt als Season pack; seine Folgen zählen
                     // nicht zusätzlich als Untertitel.
-                    label => { summary.SeasonPacksUploaded++; });
+                    (label, count) =>
+                    {
+                        summary.SeasonPacksUploaded++;
+                        summary.SeasonPackSubsUploaded += count;
+                    });
 
                 // F-M611: der Koordinator schreibt seine Urteile mit der Datei-Signatur der Staffel,
                 // die die Planung gerade berechnet hat (Luftzahl + Groesse + Speicherdatum je Folge).

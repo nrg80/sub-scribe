@@ -1758,7 +1758,8 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.FittedToSubtitle,      // F-M928
                 delta.DownloadedSubs,        // F-M980: files/subs
                 delta.SeasonPackSubs,        // F-M980: files/subs
-                delta.RejectedReasons);      // F-M939
+                delta.RejectedReasons,       // F-M939
+                delta.SeasonPackSubsUploaded); // F-M985: files/subs (upload)
         }
         catch (Exception ex)
         {
@@ -2004,6 +2005,15 @@ public sealed class ScribeEventDispatcher : IDisposable
     private bool _dirRowWrittenUp;
     private bool _dirRowWrittenDown;
 
+    // F-M984 (Betreiber-Auftrag 12.12.2026: „dann kann keine „läuft noch"-Zeile über Stunden stehen
+    // bleiben"): welche Richtungszeile hat DIESER Lauf geoeffnet? Bisher schloss FinishDirectionRow
+    // nur, wenn ein Ergebnis oder ein Detail vorlag — ein Lauf, der normal endete, aber keinen Satz
+    // setzte, liess seine Zeile auf „run" stehen, bis der naechste Prozessstart sie als Fehlschlag
+    // eintrug. Gemessen auf prod: Start 20:08:52, geschlossen erst 05:29 beim Neustart, obwohl der
+    // Lauf um 20:16 mit „upload: finished" endete. Wer die Zeile oeffnet, schliesst sie auch.
+    private bool _dirStartedUp;
+    private bool _dirStartedDown;
+
     // The current cycle's seeder accounting, one entry per leg. See PrepareCycleState for why.
     private int _seedLegsScanned;
     private bool _seedCoveredUp;
@@ -2051,6 +2061,24 @@ public sealed class ScribeEventDispatcher : IDisposable
     public bool DirectionRowWritten(bool upload) => upload ? _dirRowWrittenUp : _dirRowWrittenDown;
 
     /// <summary>
+    /// F-M984: merkt sich, dass dieser Lauf die Richtungszeile geoeffnet hat. Der Schliesser
+    /// (<see cref="FinishDirectionRow"/>) schliesst sie dann auch ohne eigenen Ergebnis-Satz —
+    /// sonst bleibt sie auf „run" stehen, bis ein Prozessstart sie faelschlich als Fehlschlag eintraegt.
+    /// </summary>
+    /// <param name="upload">Richtung, deren Zeile geoeffnet wurde.</param>
+    internal void NoteDirectionRowOpened(bool upload)
+    {
+        if (upload)
+        {
+            _dirStartedUp = true;
+        }
+        else
+        {
+            _dirStartedDown = true;
+        }
+    }
+
+    /// <summary>
     /// Writes a direction's row from ITS OWN result, start to finish — the row states what this
     /// direction did and nothing else.
     /// <para>
@@ -2070,8 +2098,13 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
+        // F-M984: hat DIESER Lauf die Zeile geoeffnet, wird sie hier auch geschlossen — notfalls mit
+        // einem neutralen Satz. Der alte Fruehausstieg liess genau den Fall stehen, in dem der Lauf
+        // normal endete, aber keinen eigenen Satz setzte: die Zeile blieb auf „run", und der naechste
+        // Prozessstart schrieb „process ended mid-run" darueber, obwohl nichts abgebrochen war.
+        bool geoeffnet = upload ? _dirStartedUp : _dirStartedDown;
         var (outcome, detail) = GetDirectionOutcome(upload);
-        if (outcome == null && detail == null)
+        if (outcome == null && detail == null && !geoeffnet)
         {
             return; // nothing happened in this direction — not this writer's row to claim
         }
@@ -2079,17 +2112,19 @@ public sealed class ScribeEventDispatcher : IDisposable
         // A run that finished with nothing special to report is GREEN with its own one-line result;
         // a quota stop, a user stop or a failure keeps its own stronger word.
         var word = outcome ?? Registry.WorkerRunRegistry.Outcome.Ok;
-        var text = detail ?? "cycle finished";
+        var text = detail ?? "run ended without a summary of its own";
         var dryRun = upload ? plugin.Configuration.DryRun : plugin.Configuration.DownloadDryRun;
         if (upload)
         {
             plugin.WorkerRuns.Finish(Registry.WorkerRunRegistry.UploadWorkerKey, "Upload", word, text, dryRun);
             _dirRowWrittenUp = true;
+            _dirStartedUp = false;
         }
         else
         {
             plugin.WorkerRuns.Finish(Registry.WorkerRunRegistry.DownloadWorkerKey, "Download", word, text, dryRun);
             _dirRowWrittenDown = true;
+            _dirStartedDown = false;
         }
     }
 
@@ -2115,10 +2150,12 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (upload)
         {
             runs.Start(Registry.WorkerRunRegistry.UploadWorkerKey, "Upload");
+            ScribeEventDispatcher.Instance?.NoteDirectionRowOpened(upload: true);
         }
         else
         {
             runs.Start(Registry.WorkerRunRegistry.DownloadWorkerKey, "Download");
+            ScribeEventDispatcher.Instance?.NoteDirectionRowOpened(upload: false);
         }
     }
 

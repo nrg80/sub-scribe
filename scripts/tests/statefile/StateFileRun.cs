@@ -246,6 +246,17 @@ internal static class Program
             Check(dbSrc.Contains("PRAGMA table_info(status_stats)", StringComparison.Ordinal),
                 "F-M982: der Nachzieh-Lauf fragt die vorhandenen Spalten vorher ab");
 
+            // ---- F-M985: die Upload-Pack-Zeile nennt files/subs -----------------------------------
+            Console.WriteLine("F-M985: the upload pack row names files and subs");
+            string page985 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
+            Check(page985.Contains("['Season packs uploaded (files/subs)', filesSubs(s.SeasonPacksUploaded, s.SeasonPackSubsUploaded), true]", StringComparison.Ordinal),
+                "F-M985: die Zeile traegt Datei- und Sub-Zahl der hochgeladenen Behaelter");
+            string ent985 = File.ReadAllText(Path.Combine(root, "Data", "Entities.cs"));
+            Check(ent985.Contains("public long SeasonPackSubsUploaded { get; set; }", StringComparison.Ordinal)
+                  && File.ReadAllText(Path.Combine(root, "Data", "ScribeDbContext.cs"))
+                      .Contains("ADD COLUMN SeasonPackSubsUploaded INTEGER", StringComparison.Ordinal),
+                "F-M985: die Zahl steht im Modell UND im Nachzieh-Befehl fuer bestehende Dateien");
+
             Console.WriteLine($"statefile: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;
         }

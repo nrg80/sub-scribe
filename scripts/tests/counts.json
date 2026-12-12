@@ -2209,6 +2209,16 @@
       "suite": "statefile",
       "checks": 3,
       "requirement": "F-M983"
+    },
+    "T605": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M984"
+    },
+    "T606": {
+      "suite": "statefile",
+      "checks": 2,
+      "requirement": "F-M985"
     }
   }
 }

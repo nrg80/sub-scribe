@@ -287,6 +287,7 @@ public class ScribeStatusController : ControllerBase
             SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // F-M759
             SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // F-M980
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded + (laufendAbgabe * laufAbgabe.SeasonPackSubsUploaded), // F-M985
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             LooseSubtitlesRenamed = row.LooseSubtitlesRenamed,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
@@ -551,6 +552,7 @@ public class ScribeStatusController : ControllerBase
             SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
             DownloadedSubs = row.DownloadedSubs, // F-M980: files/subs
             SeasonPackSubs = row.SeasonPackSubs, // F-M980: files/subs
+            SeasonPackSubsUploaded = row.SeasonPackSubsUploaded, // F-M985: files/subs (upload)
             RejectedDownload = row.RejectedDownload,
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // F-M939
             RejectedUpload = row.RejectedUpload,

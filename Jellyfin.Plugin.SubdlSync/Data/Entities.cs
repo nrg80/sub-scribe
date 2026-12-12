@@ -728,6 +728,12 @@ public class StatusStatsEntity
     /// </summary>
     public long SeasonPackSubs { get; set; }
 
+    /// <summary>
+    /// F-M985: die Untertitel IN den hochgeladenen Behältern — die zweite Zahl der Zeile
+    /// „Season packs uploaded (files/subs)".
+    /// </summary>
+    public long SeasonPackSubsUploaded { get; set; }
+
 
     /// <summary>
     /// F-M286: candidates FETCHED and then thrown away, per direction — every reject path, not the QA

@@ -4636,6 +4636,26 @@ internal static class Program
             && pluginDatei.IndexOf("ClearOnStartup", StringComparison.Ordinal)
                 < pluginDatei.IndexOf("CloseOpenRunsOnStartup(", StringComparison.Ordinal));
 
+        // ---- F-M984: wer die Richtungszeile oeffnet, schliesst sie auch -------------------------------
+        // Gemessen auf prod am 12.12.2026: die Upload-Zeile stand von 20:08 bis 05:29 auf "run", obwohl
+        // der Lauf um 20:16 mit "upload: finished" endete — der Prozessstart schrieb dann "process
+        // ended mid-run" darueber, und der Betreiber las einen Fehlschlag, der keiner war.
+        string dispatcher984 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs")).ConfigureAwait(false);
+        Check(
+            "F-M984: der Lauf merkt sich, dass er die Richtungszeile geoeffnet hat",
+            dispatcher984.Contains("NoteDirectionRowOpened(", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedUp", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedDown", StringComparison.Ordinal));
+        Check(
+            "F-M984: ein geoeffneter Lauf schliesst seine Zeile auch ohne eigenen Ergebnis-Satz",
+            dispatcher984.Contains("if (outcome == null && detail == null && !geoeffnet)", StringComparison.Ordinal)
+            && dispatcher984.Contains("run ended without a summary of its own", StringComparison.Ordinal));
+        Check(
+            "F-M984: der Merker faellt beim Schliessen, nicht beim Oeffnen",
+            dispatcher984.Contains("_dirStartedUp = false;", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedDown = false;", StringComparison.Ordinal));
+
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs")).ConfigureAwait(false);
