@@ -427,7 +427,7 @@ Gemessen am 12.12.2026 vor dem Umbau: 504 Fragen in elf Minuten, davon 504 einde
 
 So antworten **openSubtitles** (fragt HI gar nicht ab, markiert jeden Treffer) und **subsource** (liefert beide Sorten; ohne Merkmal fällt ihre eigene Siebung weg).
 
-**SubDL** führt das Merkmal weiter im Schlüssel, und zwar aus einem Grund, der gemessen ist. Ohne `hi` antwortet die API mit einer Mischung: über alle Sprachen und je Seite 10 Treffer, während `hi=0` und `hi=1` zusammen 20 haben — es fehlt die Hälfte. `hi=0&hi=1` in einem Aufruf ist kein Sweep, sondern wieder eine Seite (der letzte Parameter gewinnt); `hi=true` und `hi=false` werden ignoriert. Nach der Betreiberregel vom 12.12.2026 holt das Plugin die HI-Seite **nur, wenn die Anfrage sie ausdrücklich nennt** — kein zusätzlicher Abruf auf Verdacht. **tvsubtitles** trennt ebenfalls im Abruf.
+**SubDL** führt das Merkmal weiter im Schlüssel, und zwar aus einem Grund, der gemessen ist. Ohne `hi` antwortet die API mit einer Mischung: über alle Sprachen und je Seite 10 Treffer, während `hi=0` und `hi=1` zusammen 20 haben — es fehlt die Hälfte. `hi=0&hi=1` in einem Aufruf ist kein Sweep, sondern wieder eine Seite (der letzte Parameter gewinnt); `hi=true` und `hi=false` werden ignoriert. Nach der Betreiberregel vom 12.12.2026 holt das Plugin die HI-Seite **nur, wenn die Anfrage sie ausdrücklich nennt** — kein zusätzlicher Abruf auf Verdacht. **subf2m.co** führt seit 12.4.2.107 ebenfalls beide Seiten in einer Antwort: die Seite hat gar keine Variante für Hörgeschädigte, die Antwort ist also dieselbe, welche Seite auch gefragt wird — das Merkmal hielt nur zwei Fragen auseinander. **tvsubtitles** trennt im Abruf.
 
 Die Regel hängt an der Fähigkeit, nicht am Namen: eine vierte Quelle erbt nichts, was sie nicht erklärt hat.
 
@@ -439,8 +439,22 @@ Capability `SearchTakesSeasonAlone` says whether the source accepts a season wit
 
 Two consequences are worth stating, because they bound what this can save. A season question can return many more candidates than an episode question did. They are stored as one row, so the first episode of a season pays for the whole season. Every further episode of that season is served from the shelf. Nothing changes across runs: the row lives as long as any other search answer.
 
-**subf2m.co** also joins the HI sweep. Its page has no variant for the hearing impaired at all, so its answer is the same whichever side is asked; the flag was the only thing keeping two questions apart.
-
 A dry test guards the call itself, without network and without spending a search: one recording source stands behind the envelope and notes what the engine is really asked. Two episodes of one season must cost exactly one search, the engine must see the request without an episode, and each answer must carry only the episode it belongs to plus the season pack. That test caught a real fault on its first run: a row read back from the shelf was handed to the caller unfiltered, so the second episode received the whole season. The episode sieve now runs on the shelf path as well.
 
 The file hash travels with every question, and it belongs to one single file. Left in place, two episodes of a season would have carried two different keys and the season row would never have been hit — the saving would have been zero in a real run, whatever the dry test said. The hash therefore leaves the question together with the episode, which is only allowed for sources that do not search by hash anyway. **opensubtitles** does: its hash is the sharpest key it has, so it keeps asking per file and stays out of the season question.
+
+### Die Regeln in einer Übersicht (Stand 12.4.2.109)
+
+Was eine Quelle in **einer** Frage beantworten kann, hängt an drei Fähigkeiten. Sie stehen im Vertrag, nicht im Ablauf — eine neue Quelle erbt nur, was sie selbst erklärt.
+
+**Mehrere Sprachen in einer Frage** — alle sechs Quellen. Die Hülle schickt die Zielsprachen des Laufs als eine Anfrage (`F-M994`); der Schlüssel trägt keine Sprache mehr. Welche Sprache der Aufrufer will, siebt `Narrow` nach dem Lesen aus. Ausnahme tvsubtitles: dort ist die Sprache Teil der Adresse, die Seite wird also je Sprache geholt.
+
+**Beide HI-Seiten in einer Antwort** (`SearchSweepsBothHiSides`, `F-M996`) — subsource.net, opensubtitles.com und subf2m.co. subdl.com trennt die Seiten serverseitig und liefert ohne Merkmal nur eine Mischung; tvsubtitles trennt im Abruf. Bei beiden bleibt das Merkmal im Schlüssel.
+
+**Die Staffel ohne die Folge** (`SearchTakesSeasonAlone`, `F-M997`) — subdl.com, subsource.net und subf2m.co. tvsubtitles braucht die Folge im Abruf, moviesubtitles.org führt keine Serien.
+
+**Was die Ablage je Frage behält:** die geparste Antwort, nie die Seite (`F-M989`, `F-M991`). Der Schlüssel trägt Name, Originalname, Jahr, Serie, Staffel, Kennungen, Pack und Suchbreite — die Folge und der Datei-Hash nur, wo die Quelle sie zum Suchen braucht. Eine Fehlerantwort wird nie abgelegt.
+
+**Die Fristen:** Suche 60 Minuten, leere Antwort 30 Minuten, Seite 120 Minuten, genannte Kennung 30 Tage, geratene 7 Tage, Fakt 180 Tage. Dazu der Deckel (128 MB, `Trim()` am wöchentlichen Anker) und der Handweg `POST /Plugins/SubdlReset/CacheReset?confirm=true` (`F-M992`).
+
+**Was ausdrücklich nicht abgedeckt ist:** derselbe Titel in einem späteren Lauf. Die Ablage lebt 60 Minuten, die Läufe liegen weiter auseinander — gemessen am 12.12.2026: 593 Fragen an einem Tag, 576 verschiedene, 14 Treffer. Der Gewinn entsteht innerhalb eines Laufs oder einer Staffel, nicht zwischen Läufen.
