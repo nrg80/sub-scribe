@@ -60,6 +60,13 @@ its stores in order (F-M964). The weekly database refresh does the same three an
 `VACUUM`, which is the only step that returns space to the file system. A store that nobody writes into
 does not grow, so the missing trim in that week costs nothing.
 
+### How to watch it
+
+Every question leaves one line at debug level: `hit` with scope, shortened key, age in minutes and bytes, `miss`
+with its reason, `stored` with bytes and lifetime. A run writes hundreds of these, so they stay off the info level.
+At the end of a download or upload run one info line sums hits, misses and writes per scope, with rows and megabytes;
+the counters start again with every run (F-M965).
+
 ### Who joins
 
 A new source joins the shelf with one entry in the handler's policy table — host, path, lifetime. The
