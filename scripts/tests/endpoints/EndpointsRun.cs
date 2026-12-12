@@ -4687,26 +4687,30 @@ internal static class Program
             dl987.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal)
             && dl987.Contains("public int StatisticDownloaded => Downloaded;", StringComparison.Ordinal));
 
-        // ---- F-M989: abgelegt wird die geparste Antwort, nicht die Seite ---------------------------
-        string cached989 = await File.ReadAllTextAsync(
-            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "Endpoints", "CachedDownloadEndpoint.cs")).ConfigureAwait(false);
+        // ---- F-M989/F-M993: abgelegt wird die geparste Antwort, nicht die Seite ---------------------
+        string cached993 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "CachedSearchEngine.cs")).ConfigureAwait(false);
+        string registry993 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "SourceRegistry.cs")).ConfigureAwait(false);
         Check(
-            "F-M989: ein Dekorator um die Download-Endpunkte legt die Trefferliste ab",
-            cached989.Contains("public sealed class CachedDownloadEndpoint : IDownloadEndpoint", StringComparison.Ordinal)
-            && f958Pipe.Contains("new Api.Endpoints.CachedDownloadEndpoint(endpunkt, _logger)", StringComparison.Ordinal));
+            "F-M993: die Huelle sitzt um die Engine, nicht um den Download-Endpunkt",
+            cached993.Contains("public sealed class CachedSearchEngine : ISourceEngine", StringComparison.Ordinal)
+            && registry993.Contains("Seal(new CachedSearchEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
+            && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
-            "F-M989: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached989.Contains("query.ShowName?.Trim().ToUpperInvariant()", StringComparison.Ordinal)
-            && cached989.Contains("+ \"|v\" + AnswerVersion", StringComparison.Ordinal));
+            "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request)", StringComparison.Ordinal)
+            && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
+            && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
-            "F-M989: Suche 60 Minuten, leere Antwort 30 Minuten",
-            cached989.Contains("TimeSpan.FromMinutes(60)", StringComparison.Ordinal)
-            && cached989.Contains("TimeSpan.FromMinutes(30)", StringComparison.Ordinal)
-            && cached989.Contains("answer.Count == 0 ? MissLifetime : SearchLifetime", StringComparison.Ordinal));
+            "F-M993: Suche 60 Minuten, leere Antwort 30 Minuten, ein Fehler wird nicht abgelegt",
+            cached993.Contains("TimeSpan.FromMinutes(60)", StringComparison.Ordinal)
+            && cached993.Contains("TimeSpan.FromMinutes(30)", StringComparison.Ordinal)
+            && cached993.Contains("if (answer.Fault is null)", StringComparison.Ordinal));
         Check(
-            "F-M989: Zustaende wie das Kontingent kommen nicht in die Ablage",
-            !cached989.Contains("quota", StringComparison.OrdinalIgnoreCase)
-            || cached989.Contains("Kontingent, Restabrufe, Rate-Grenzen", StringComparison.Ordinal));
+            "F-M993: die Suche des Ablaufs geht durch die Huelle, der Abruf unveraendert an die Engine",
+            cached993.Contains("SourceSearchAnswer answer = await _inner.SearchAsync(request, ct)", StringComparison.Ordinal)
+            && cached993.Contains("=> _inner.FetchAsync(request, ct);", StringComparison.Ordinal));
 
         // ---- F-M990: jeder Cache-Zugriff protokolliert, aber nur auf Debug --------------------------
         string arch990 = await File.ReadAllTextAsync(
@@ -4720,9 +4724,9 @@ internal static class Program
             && !arch990.Contains("LogUtil.Normal(_logger, \"[Sub Scribe-Cache] hit", StringComparison.Ordinal));
         Check(
             "F-M990: die Ablage der geparsten Antwort protokolliert Lesen, Fehltreffer und Schreiben",
-            cached989.Contains("\"[Sub Scribe-Answer] read hit", StringComparison.Ordinal)
-            && cached989.Contains("\"[Sub Scribe-Answer] read miss", StringComparison.Ordinal)
-            && cached989.Contains("\"[Sub Scribe-Answer] write", StringComparison.Ordinal));
+            cached993.Contains("[Sub Scribe-Answer] read hit", StringComparison.Ordinal)
+            && cached993.Contains("[Sub Scribe-Answer] read miss", StringComparison.Ordinal)
+            && cached993.Contains("[Sub Scribe-Answer] write", StringComparison.Ordinal));
         Check(
             "F-M990: der Klang-Speicher protokolliert Lesen, Schreiben und Loeschen",
             fit990.Contains("read hit", StringComparison.Ordinal)

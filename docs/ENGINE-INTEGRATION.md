@@ -34,7 +34,7 @@ Quelle bei jedem Lauf erneut und ist damit fertig, bevor er angefangen hat.
   `subf2m-<slug>-<site>-<entry>`, or the archive key for a pack. A body that is not a ZIP is wrapped into
   a one-entry container first, and unwrapped again on the way out. Put happens after a successful fetch,
   read happens before the request — a hit costs neither a request nor a quota unit.
-- **The search answers → the answer shelf** (`ApiSearchCache` + `CachedDownloadEndpoint`, F-M989). Every
+- **The search answers → the answer shelf** (`ApiSearchCache` + `Sources/CachedSearchEngine`, F-M989/F-M993). Every
   source that answers a search keeps the PARSED list (`SubtitleHit`), not the page. The decorator around
   the download endpoints does this for you as soon as the engine registers as an `IDownloadEndpoint`;
   anyone who bypasses that path writes the same two calls themselves. Key = the question plus the parser
@@ -50,7 +50,8 @@ Quelle bei jedem Lauf erneut und ist damit fertig, bevor er angefangen hat.
 
 A source that fulfils neither store is not integrated, it is only wired. The two files to copy are
 `Api/ArchiveDiskCache.cs` (read `TryGetBody` before, `PutBody` after) and
-`Api/Endpoints/CachedDownloadEndpoint.cs` (the shape the decorator expects).
+`Sources/CachedSearchEngine.cs` (the shape the wrapper expects — it sits around the engine, because
+that is where a search is actually asked).
 
 
 ## 4. Quota and failure

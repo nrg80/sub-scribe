@@ -44,3 +44,5 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T612:** Gecacht wird der geparste Abruf (F-M991) und die Ablage lässt sich allein leeren (F-M992), in `endpoints`. **3 Prüfungen**. Die drei Untertitel-Schnittstellen haben keine Roh-Regel mehr, die geparste Antwort bleibt der Eintrag, und der Knopf `CacheReset` verlangt die Bestätigung.
 
+**T613:** Die Antwort-Ablage sitzt um die Engine (F-M993), in `endpoints`. **4 Prüfungen**. Die Hülle ist eine `ISourceEngine` in `SourceRegistry`, der Schlüssel trägt Frage und Parser-Fassung, die Fristen sind 60/30 Minuten und ein Fehler wird nicht abgelegt, der Abruf geht unverändert an die Engine.
+

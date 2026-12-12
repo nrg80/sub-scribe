@@ -253,12 +253,12 @@ public sealed class SourceRegistry
             // dem dritten Platz. Diese Liste ist die zweite Trägerin derselben Aussage: die SITZE sagen,
             // was eine Quelle ist, hier steht, in welcher Folge die Engines gebaut werden. Der Prüflauf
             // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
-            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger), config),
         };
 
         // F-M729: die Konto-Pflege steht neben den vier Auftraegen. Heute kann sie nur SubDL —
@@ -432,6 +432,10 @@ public sealed class SourceRegistry
     /// <returns>Die Engine mit verrechneten Schaltern.</returns>
     private static ISourceEngine Seal(ISourceEngine inner, PluginConfiguration config)
         => new SwitchedEngine(inner, config);
+
+    // F-M993: die Antwort-Ablage sitzt INNEN (CachedSearchEngine um die Engine), der Schalter AUSSEN
+    // (SwitchedEngine). So fragt der Ablauf wie bisher `SearchAsync` — und bekommt entweder die
+    // abgelegte Antwort oder die der Quelle.
 
     /// <summary>
     /// F-M769: die Hülle, die den Richtungsschalter der Quelle (eigene Datei, dann Alt-Wert) und ihre

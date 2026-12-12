@@ -40,9 +40,9 @@ HTML liest. Zwei Häuser, zwei Inhalte, ein Maßstab:
 - **Dateien → Datei-Cache** (`ArchiveDiskCache`): jeder geholte Körper liegt unter einem Schlüssel, der die
   DATEI nennt (`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`), nie unter
   einer geteilten Seite. Erst lesen, dann fragen; nach dem Holen ablegen.
-- **Suchantworten → API-Cache** (`ApiSearchCache` + `CachedDownloadEndpoint`): abgelegt wird die geparste
-  Liste (`SubtitleHit`), nicht die Seite. Der Dekorator erledigt das, sobald die Quelle als
-  `IDownloadEndpoint` steht; wer diesen Weg umgeht, schreibt dieselben zwei Aufrufe selbst.
+- **Suchantworten → API-Cache** (`ApiSearchCache` + `Sources/CachedSearchEngine`): abgelegt wird die geparste
+  Liste (`SubtitleHit`), nicht die Seite. Die Hülle um die Engine erledigt das für jede Quelle, die in
+  `SourceRegistry` mit `CachedSearchEngine` umschlossen wird (F-M993).
 - **Die Seite → nirgendwohin.** Menüs, Grafiken, Skripte und Sitzungsmarke sind Verpackung, nicht Antwort.
 - **Zustand → nie.** Kontingent, Restabrufe und Rate-Grenzen werden bei jeder Frage frisch gelesen.
 

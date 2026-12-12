@@ -1118,12 +1118,10 @@ public sealed class DownloadPipeline : IDisposable
             .Select(engine => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.OsDownloadEndpoint(
                 engine, Api.Endpoints.Provenance.Provider(engine.Capabilities.Key) ?? default)));
 
-        // F-M989: jede Quelle, die hier steht, bekommt den Zwischenspeicher fuer die GEPARSTE
-        // Trefferliste — API-Quellen und HTML-Quellen mit einer Regel, ohne dass eine Engine davon
-        // weiss. Der Treffer entsteht vor dem Transport und zaehlt deshalb nicht als Abruf.
-        downloadEndpunkte = downloadEndpunkte
-            .Select(endpunkt => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.CachedDownloadEndpoint(endpunkt, _logger))
-            .ToList();
+        // F-M993: der Zwischenspeicher fuer die GEPARSTE Suchantwort sitzt nicht mehr hier. Gemessen am
+        // 12.12.2026 lief die Suche ueber `engine.SearchAsync` und erreichte diesen Dekorator nie —
+        // 1.770 Datei-Cache-Zeilen, null Zeilen in der Ablage. Er steht jetzt um die Engine
+        // (`Sources.CachedSearchEngine`, F-M993).
 
         _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
             downloadEndpunkte,

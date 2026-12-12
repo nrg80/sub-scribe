@@ -2249,6 +2249,11 @@
       "suite": "endpoints",
       "checks": 3,
       "requirement": "F-M991"
+    },
+    "T613": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M993"
     }
   }
 }

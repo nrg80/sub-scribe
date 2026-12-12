@@ -432,6 +432,12 @@ public static class ApiSearchCache
             {
                 Exec("DELETE FROM answer;");
                 Exec("VACUUM;");
+
+                // F-M993: nach dem Umbau steht der neue Inhalt in der WAL-Datei, und die behaelt ihre
+                // Groesse — gemessen am 12.12.2026: 1.392 Zeilen geloescht, die Diagnose meldete
+                // weiter 5.058.304 B (`includeJournal: true`). Die Tabelle war leer, der Platz auf
+                // der Platte nicht. checkpoint(TRUNCATE) schneidet die WAL auf 0 zurueck.
+                Exec("PRAGMA wal_checkpoint(TRUNCATE);");
                 _heldBytes = 0;
                 Log("cleared — every answer removed (F-M963)");
             }

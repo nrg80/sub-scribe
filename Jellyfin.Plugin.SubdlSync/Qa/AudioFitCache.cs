@@ -64,7 +64,7 @@ public static class AudioFitCache
     public static void Attach(Microsoft.Extensions.Logging.ILogger? logger) => _log = logger;
 
     private static void Note(string template, params object?[] args)
-        => _log?.LogDebug("[Sub Scribe-AudioFit] " + template, args);
+        => Pipeline.LogUtil.Detail(_log, "[Sub Scribe-AudioFit] " + template, args);
 
     /// <summary>Kennung im Kopf jeder Hüllkurve; eine Änderung an der Berechnung hebt sie an.</summary>
     private const string Magic = "SSAF0001";
