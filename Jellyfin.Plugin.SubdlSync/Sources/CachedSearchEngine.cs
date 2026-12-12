@@ -83,17 +83,25 @@ public sealed class CachedSearchEngine : ISourceEngine
 
     /// <summary>F-M993: baut den Schlüssel aus der Frage — normalisiert, damit zwei gleiche Fragen ihn treffen.</summary>
     /// <param name="request">Die Suchfrage.</param>
+    /// <param name="sweepsBothHiSides">Führt die Quelle beide HI-Seiten in einer Antwort?</param>
+    /// <param name="seasonQuestion">
+    /// F-M997: die Frage gilt der ganzen Staffel. Dann bleibt der Dateiname draußen — er nennt die
+    /// einzelne Folge (`…S02E03…`) und machte aus jeder Folge einen eigenen Schlüssel. Nur erlaubt,
+    /// wenn eine feste Kennung den Titel vertritt; ohne sie bleibt der Name der einzige Unterschied.
+    /// </param>
     /// <returns>Der Schlüssel.</returns>
-    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false)
+    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)
     {
         if (request is null)
         {
             return "empty";
         }
 
+        bool kennungDa = !string.IsNullOrWhiteSpace(request.ImdbId) || !string.IsNullOrWhiteSpace(request.TmdbId);
+        bool nameDraussen = seasonQuestion && kennungDa;
         var b = new StringBuilder(160);
-        b.Append(Norm(request.Name)).Append('|')
-         .Append(Norm(request.OriginalName)).Append('|')
+        b.Append(nameDraussen ? "-" : Norm(request.Name)).Append('|')
+         .Append(nameDraussen ? "-" : Norm(request.OriginalName)).Append('|')
          .Append(request.Year?.ToString(CultureInfo.InvariantCulture) ?? "-").Append('|')
          .Append(request.IsSeries ? 'S' : 'F').Append('|')
          .Append(request.Season?.ToString(CultureInfo.InvariantCulture) ?? "-").Append('|')
@@ -123,7 +131,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
             ? request with { Episode = null, OsHash = null }
             : request;
-        string key = KeyOf(keyReq, _sweepsHi);
+        string key = KeyOf(keyReq, _sweepsHi, seasonQuestion: !ReferenceEquals(keyReq, request));
 
         if (TryRead(key) is { } kept)
         {

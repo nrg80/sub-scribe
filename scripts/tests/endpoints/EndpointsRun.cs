@@ -4699,7 +4699,7 @@ internal static class Program
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false)", StringComparison.Ordinal)
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)", StringComparison.Ordinal)
             && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
             && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
