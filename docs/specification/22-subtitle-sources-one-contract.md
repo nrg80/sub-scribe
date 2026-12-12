@@ -468,3 +468,5 @@ The panel shows two pairs, files and subtitles. They only differ where a single 
 The source now says how many subtitles its container held (`ContainerSubtitles` on the fetch answer), and the counter prefers that number. Where a source stays silent, the members its search listed are used, and only then the body itself. Every number still comes from a fetch: a row served by the archive shelf never counts (`F-M988`), and an episode unpacked out of a pack fetched minutes earlier is a shelf hit, no matter how many files it wrote.
 
 So a pack of ten episodes counts once, with ten subtitles — not ten downloads, and not one subtitle.
+
+A “single” does not have to be one subtitle either. opensubtitles.com hands out a body that may carry the hearing-impaired and the plain version together — one file, two subtitles. The counter therefore reads the container on every answer, not only when the candidate is called a pack: a ZIP counts its subtitle entries, a plain body counts one. The pair in the panel is files and subtitles, and the two numbers part wherever a single fetch brought more than one subtitle — pack or not.

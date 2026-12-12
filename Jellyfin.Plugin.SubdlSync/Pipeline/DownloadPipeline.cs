@@ -6742,7 +6742,12 @@ public sealed class DownloadPipeline : IDisposable
                 Bytes = answer.Bytes.Length,
                 Route = route,
                 Content = answer.Bytes,
-                ContainerSubtitles = answer.ContainerSubtitles, // F-M998
+                // F-M998: trägt der Körper einen Behälter (ZIP), zählt er seine Einträge. Das gilt für
+                // JEDE Quelle — auch ein "einzelner" Abruf bei opensubtitles.com kann HI und non-HI in
+                // einem ZIP tragen: eine Datei, zwei Untertitel.
+                ContainerSubtitles = answer.ContainerSubtitles > 0
+                    ? answer.ContainerSubtitles
+                    : Api.ArchiveDiskCache.CountSubtitleEntries(answer.Bytes),
                 Member = string.IsNullOrWhiteSpace(answer.FileName) ? null : answer.FileName,
             };
         }
