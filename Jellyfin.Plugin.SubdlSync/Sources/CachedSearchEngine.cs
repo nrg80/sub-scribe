@@ -116,8 +116,12 @@ public sealed class CachedSearchEngine : ISourceEngine
         // F-M997: nimmt die Quelle die Staffel allein, wird EINMAL je Staffel gefragt — die Folge
         // traegt dann nicht im Schluessel, und die zweite Folge derselben Staffel trifft dieselbe
         // Zeile. Welche Folge der Aufrufer will, entscheidet erst das Aussieben nach dem Lesen.
+        // Der Datei-Hash gehoert zur EINZELNEN Datei. Bliebe er in der Staffelfrage, truege jede Folge
+        // ihren eigenen Schluessel und die Staffelzeile waere nie zu treffen — deshalb faellt er mit
+        // der Folge weg. Das ist nur bei Quellen erlaubt, die ohnehin nicht nach Hash suchen
+        // (`SearchTakesSeasonAlone` wird nur dort gesetzt).
         SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
-            ? request with { Episode = null }
+            ? request with { Episode = null, OsHash = null }
             : request;
         string key = KeyOf(keyReq, _sweepsHi);
 

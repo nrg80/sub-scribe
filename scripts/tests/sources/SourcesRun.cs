@@ -5473,8 +5473,10 @@ internal static class Program
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
             var aufzeichner997 = new AufzeichnerQuelle();
             var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });
-            var folge3_997 = new SourceSearchRequest { Name = "Trockenserie", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" } };
-            var folge4_997 = folge3_997 with { Episode = 4 };
+            var folge3_997 = new SourceSearchRequest { Name = "Trockenserie", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" }, OsHash = "hash-der-folge-3" };
+            // Eigener Datei-Hash: genau der Fall aus dem Lauf — ohne das Weglassen des Hashes truege
+            // jede Folge einen eigenen Schluessel und die Staffelzeile wuerde nie getroffen.
+            var folge4_997 = folge3_997 with { Episode = 4, OsHash = "hash-der-folge-4" };
             var antwort3_997 = gehuellt997.SearchAsync(folge3_997, CancellationToken.None).GetAwaiter().GetResult();
             var antwort4_997 = gehuellt997.SearchAsync(folge4_997, CancellationToken.None).GetAwaiter().GetResult();
             Check(
