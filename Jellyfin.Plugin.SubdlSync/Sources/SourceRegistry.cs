@@ -523,6 +523,10 @@ public sealed class SourceRegistry
                 SwitchedEngine s => s.Inner,
                 _ => e,
             })
+            // F-M993: die Antwort-Ablage ist eine weitere Huelle — ohne diesen Schritt saehe
+            // Engine<T>() durch sie hindurch ins Leere (gemessen am 12.12.2026: NullReferenceException
+            // im sources-Lauf bei der ersten Zeile, die eine konkrete Engine erwartet).
+            .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
             .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
             .OfType<T>()
             .FirstOrDefault();

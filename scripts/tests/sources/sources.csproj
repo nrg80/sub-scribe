@@ -35,6 +35,9 @@
     <PluginDir Condition="'$(PluginDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\Jellyfin.Plugin.SubdlSync\bin\Release\net10.0</PluginDir>
   </PropertyGroup>
   <ItemGroup>
+    <!-- F-M993: die Antwort-Ablage (ApiSearchCache) haengt an SQLite; die Engine-Huelle zieht sie in
+         diesen Prueflauf, also braucht er denselben Paketverweis wie der endpoints-Lauf. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.11" />
     <Reference Include="Jellyfin.Plugin.SubdlSync"><HintPath>$(PluginDir)/Jellyfin.Plugin.SubdlSync.dll</HintPath></Reference>
     <Reference Include="MediaBrowser.Common"><HintPath>$(JellyfinDir)/MediaBrowser.Common.dll</HintPath></Reference>
     <Reference Include="MediaBrowser.Controller"><HintPath>$(JellyfinDir)/MediaBrowser.Controller.dll</HintPath></Reference>
