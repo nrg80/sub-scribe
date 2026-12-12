@@ -174,6 +174,13 @@ def main():
     if os.path.exists(tests_path):
         with open(tests_path, encoding="utf-8") as fh:
             test_text = fh.read()
+        # The catalogue is split the same way as the rules: the index names the chapters, the entries
+        # live in docs/tests/. Reading both keeps the numbering check looking at the whole catalogue.
+        tests_dir = os.path.join(os.path.dirname(tests_path), "tests")
+        if os.path.isdir(tests_dir):
+            for name in sorted(f for f in os.listdir(tests_dir) if f.endswith(".md")):
+                with open(os.path.join(tests_dir, name), encoding="utf-8") as fh:
+                    test_text += "\n" + fh.read()
 
     defs = definitions(text)
     defs_by_id = {}
