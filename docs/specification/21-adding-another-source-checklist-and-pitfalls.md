@@ -32,6 +32,22 @@ it exist, 6–12 make it visible to the run, 13–18 make it honest and proven.
    a column pair. Never share a field of another source — one upload would settle the other along with it
    (F-M500).
 
+### 21.1a Both stores, or it is not integrated
+
+Betreiber-Regel 12.12.2026: **jede neue Quelle legt sich in beide Ablagen**, gleich ob sie eine API hat oder
+HTML liest. Zwei Häuser, zwei Inhalte, ein Maßstab:
+
+- **Dateien → Datei-Cache** (`ArchiveDiskCache`): jeder geholte Körper liegt unter einem Schlüssel, der die
+  DATEI nennt (`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`), nie unter
+  einer geteilten Seite. Erst lesen, dann fragen; nach dem Holen ablegen.
+- **Suchantworten → API-Cache** (`ApiSearchCache` + `CachedDownloadEndpoint`): abgelegt wird die geparste
+  Liste (`SubtitleHit`), nicht die Seite. Der Dekorator erledigt das, sobald die Quelle als
+  `IDownloadEndpoint` steht; wer diesen Weg umgeht, schreibt dieselben zwei Aufrufe selbst.
+- **Die Seite → nirgendwohin.** Menüs, Grafiken, Skripte und Sitzungsmarke sind Verpackung, nicht Antwort.
+- **Zustand → nie.** Kontingent, Restabrufe und Rate-Grenzen werden bei jeder Frage frisch gelesen.
+
+Eine Quelle, die keine der beiden Ablagen füllt, ist nicht integriert, sondern nur verdrahtet.
+
 ### 21.2 Make it visible to the run
 
 6. **The switch file** `sources/<key>.json` carries the four names every source shares —

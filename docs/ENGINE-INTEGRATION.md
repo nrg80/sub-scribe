@@ -23,20 +23,35 @@ declares) and register it in `SourceRegistry`. Rules that already exist and are 
   configuration (F-M729/F-M730).
 - **Its own traffic counters.** Report through `SourceTraffic` so the run summary names the source.
 
-## 3. The answer shelf — do not skip this
+## 3. The two stores — every new engine goes through both
 
-The shelf is `ApiSearchCache`, reached through `ApiSearchCacheHandler` in the HTTP chain. A source joins
-it with **one entry** in `ApiSearchCacheHandler.Policy`: host, path and the lifetime of that question.
+Betreiber-Regel 12.12.2026: **jede neue Quelle legt sich in beide Ablagen** — gleich, ob sie eine API hat
+oder HTML liest. Das ist keine Kür und keine Frage der Bauart. Wer diese Zeile nicht erfüllt, fragt die
+Quelle bei jedem Lauf erneut und ist damit fertig, bevor er angefangen hat.
 
+- **The files → the file cache** (`ArchiveDiskCache`, F-M980). Every fetched body is stored under a key
+  that names the FILE, never a shared page: `os-<file_id>`, `msub-<entry>`, `subsource-<entry>`,
+  `subf2m-<slug>-<site>-<entry>`, or the archive key for a pack. A body that is not a ZIP is wrapped into
+  a one-entry container first, and unwrapped again on the way out. Put happens after a successful fetch,
+  read happens before the request — a hit costs neither a request nor a quota unit.
+- **The search answers → the answer shelf** (`ApiSearchCache` + `CachedDownloadEndpoint`, F-M989). Every
+  source that answers a search keeps the PARSED list (`SubtitleHit`), not the page. The decorator around
+  the download endpoints does this for you as soon as the engine registers as an `IDownloadEndpoint`;
+  anyone who bypasses that path writes the same two calls themselves. Key = the question plus the parser
+  version, one lifetime per kind (search 60 minutes, page 120, empty answer 30).
+- **The page → nowhere.** A search page of a site without an interface is 150–300 KB of menus, graphics,
+  scripts and a session marker, and its charset depends on the language. Keeping the parse removes the
+  charset question, the session question and the size question at once.
 - **A stable identity may live long.** An identifier or a season map changes rarely; days are fine.
-- **A listing lives short.** Entries appear hourly. Half an hour to one hour is the range that pays
-  within a run without hiding new material.
-- **A file is never cached here.** Downloads belong in `ArchiveDiskCache`. Addresses with `download`
-  in the path stay out of the policy on purpose.
+- **A listing lives short.** Entries appear hourly. One hour pays within a run without hiding new material.
 - **A miss lives shorter than a hit.** An empty answer must not hide a title that appears tomorrow.
+- **Never stored: state.** Quota, remaining requests and rate limits change with every request and are
+  read live, every time. A stored state is a number from yesterday that a run would then decide on.
 
-A source without an entry is asked every time and nothing is stored. That is deliberate: a fifth
-source inherits the shelf when someone writes its rule, not by accident.
+A source that fulfils neither store is not integrated, it is only wired. The two files to copy are
+`Api/ArchiveDiskCache.cs` (read `TryGetBody` before, `PutBody` after) and
+`Api/Endpoints/CachedDownloadEndpoint.cs` (the shape the decorator expects).
+
 
 ## 4. Quota and failure
 
