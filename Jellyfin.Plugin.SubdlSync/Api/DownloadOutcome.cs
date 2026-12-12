@@ -42,6 +42,13 @@ public sealed record DownloadOutcome
     /// <summary>Entry name inside the archive that was handed back, when there was one.</summary>
     public string? Member { get; init; }
 
+    /// <summary>
+    /// F-M998: wie viele Untertitel im gelieferten Behälter lagen (0 = kein Behälter, die Bytes sind
+    /// die Datei selbst). Die Statistik zeigt Dateien/Untertitel — ein Staffelpack ist eine Datei mit
+    /// vielen Untertiteln, und ohne diese Zahl stand dort „1 in 1 pack(s)".
+    /// </summary>
+    public int ContainerSubtitles { get; init; }
+
     /// <summary>True when the attempt delivered something usable.</summary>
     public bool HasContent => Content is { Length: > 0 };
 

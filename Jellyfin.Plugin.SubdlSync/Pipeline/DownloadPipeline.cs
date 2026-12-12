@@ -6742,6 +6742,7 @@ public sealed class DownloadPipeline : IDisposable
                 Bytes = answer.Bytes.Length,
                 Route = route,
                 Content = answer.Bytes,
+                ContainerSubtitles = answer.ContainerSubtitles, // F-M998
                 Member = string.IsNullOrWhiteSpace(answer.FileName) ? null : answer.FileName,
             };
         }
@@ -7615,7 +7616,15 @@ public sealed class DownloadPipeline : IDisposable
             return;
         }
 
-        int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+        // F-M998: der Abruf liefert die gewählte Folge, nicht den Behälter. Die Quelle nennt die Zahl
+        // der Untertitel im Behälter mit; fehlt sie, zählt der Körper selbst.
+        // Reihenfolge: die Zahl, die die Quelle über den Behälter genannt hat; sonst die Mitglieder, die
+        // ihre Suche aufgelistet hat (jede Quelle führt sie bei einem Pack); sonst der Körper selbst.
+        int subs = dl.ContainerSubtitles > 0
+            ? dl.ContainerSubtitles
+            : cand.UnpackFiles.Count > 0
+                ? cand.UnpackFiles.Count
+                : Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
         if (IstSeasonPack(cand))
         {
             if (ZaehleSeasonPack(cand, true))

@@ -660,6 +660,14 @@ public sealed record SourceFetchAnswer(
     public bool ServedFromCache { get; init; }
 
     /// <summary>
+    /// F-M998 (Betreiber, 12.12.2026: „Downloaded files / total number if files in the subs"): wie
+    /// viele Untertitel im gelieferten BEHÄLTER lagen. Der Abruf gibt nur die gewählte Folge zurück —
+    /// ein Staffelpack mit zehn Folgen meldete deshalb bisher EINE Datei. 0 heißt: kein Behälter,
+    /// die Bytes sind die Untertiteldatei selbst.
+    /// </summary>
+    public int ContainerSubtitles { get; init; }
+
+    /// <summary>
     /// F-M686: eine echte leere Antwort der Quelle — ein 200, das nichts trug. Sie ist von „kein
     /// Abruf" (Status 0) und von einer Absage zu unterscheiden; der Ablauf wiederholt genau diesen
     /// Fall (F-M455).

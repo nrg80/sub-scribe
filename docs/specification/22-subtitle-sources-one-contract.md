@@ -460,3 +460,11 @@ Was eine Quelle in **einer** Frage beantworten kann, hängt an drei Fähigkeiten
 **Was ausdrücklich nicht abgedeckt ist:** derselbe Titel in einem späteren Lauf. Die Ablage lebt 60 Minuten, die Läufe liegen weiter auseinander — gemessen am 12.12.2026: 593 Fragen an einem Tag, 576 verschiedene, 14 Treffer. Der Gewinn entsteht innerhalb eines Laufs oder einer Staffel, nicht zwischen Läufen.
 
 The first run on 12.4.2.109 showed the gap: subsource and subf2m served 91 % and 87 % of their season questions from the shelf, subdl served none. Its key still carried the media file name — `mobland.s02e03.bonzo.goes.to.bitburg…mkv` — so every episode of a season produced its own key. In a season question the name now leaves the key as well, but only when an identifier (IMDb or TMDb) stands for the title; without one the name stays, because it is the only thing telling two titles apart. The dry test sends two differently named episodes of the same season and still expects one search.
+
+### F-M998 — what the counter shows is a download, and a pack carries many subtitles
+
+The panel shows two pairs, files and subtitles. They only differ where a single fetch brings more than one subtitle: the season pack. Until now the second number repeated the first — “19 in 19 pack(s)” — because the fetch hands the pipeline the one episode it asked for, and the pack around it was gone by then.
+
+The source now says how many subtitles its container held (`ContainerSubtitles` on the fetch answer), and the counter prefers that number. Where a source stays silent, the members its search listed are used, and only then the body itself. Every number still comes from a fetch: a row served by the archive shelf never counts (`F-M988`), and an episode unpacked out of a pack fetched minutes earlier is a shelf hit, no matter how many files it wrote.
+
+So a pack of ten episodes counts once, with ten subtitles — not ten downloads, and not one subtitle.

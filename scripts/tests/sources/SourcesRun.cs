@@ -5470,6 +5470,16 @@ internal static class Program
             // erste Frage schon bedienen und den Test stillschweigend entwerten.
             string trockenOrdner997 = Path.Combine(Path.GetTempPath(), "subdl-sources-997-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(trockenOrdner997);
+            // F-M998: ein Behälter meldet seine Untertitel mit — sonst zählt die Statistik ihn als eine Datei.
+            var behaelter998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
+                new byte[] { 1, 2, 3 }, "folge3.srt", "1", "h") { Status = 200, ContainerSubtitles = 10 };
+            var einzeln998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
+                new byte[] { 1 }, "a.srt", "1", "h") { Status = 200 };
+            Check(
+                behaelter998.ContainerSubtitles == 10 && einzeln998.ContainerSubtitles == 0,
+                "F-M998: ein Staffelpack meldet die Zahl seiner Untertitel mit, eine Einzeldatei meldet keine",
+                "Behälter=" + behaelter998.ContainerSubtitles + " einzeln=" + einzeln998.ContainerSubtitles);
+
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
             var aufzeichner997 = new AufzeichnerQuelle();
             var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });

@@ -822,10 +822,15 @@ public sealed class SubsourceEngine : ISourceEngine
                     "the chosen file is empty")) with { Status = 200 };
             }
 
+            // F-M998: der Behälter trägt mehr als die eine gewählte Folge — die Zahl gehört an die
+            // Antwort, sonst zählt die Statistik ein Staffelpack als eine Datei.
+            int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+
             return new SourceFetchAnswer(
                 inhalt, gewaehlt.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(inhalt))
             {
                 Status = 200,
+                ContainerSubtitles = imBehaelter,
             };
         }
         catch (InvalidDataException ex)
