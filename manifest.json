@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.96",
-        "changelog": "v12.4.2.96: a direction's worker row is now closed by the run that opened it — the Upload row could\n       stand on \"run\" for hours after the run had finished and then read as a failure (F-M984). The\n       rows \"Single subtitles uploaded\" and \"Season packs uploaded (files/subs)\" name what they count (F-M985).",
+        "version": "12.4.2.97",
+        "changelog": "v12.4.2.97: the statistics now read and write the stored row itself — the page could keep showing\n       zeros from an earlier day while the runs kept counting (F-M986).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.96-dev/Jellyfin.Plugin.SubdlSync_12.4.2.96.zip",
-        "checksum": "e9df7b27805af5b34c253b846b311b1d",
-        "timestamp": "2026-12-12T04:48:14Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.97-dev/Jellyfin.Plugin.SubdlSync_12.4.2.97.zip",
+        "checksum": "e25360608946c5123db325ee904083e5",
+        "timestamp": "2026-12-12T04:56:05Z"
       }
     ]
   }
