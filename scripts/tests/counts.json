@@ -2239,6 +2239,11 @@
       "suite": "endpoints",
       "checks": 4,
       "requirement": "F-M989"
+    },
+    "T611": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M990"
     }
   }
 }

@@ -17,6 +17,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
@@ -56,11 +57,16 @@ public sealed class CachedDownloadEndpoint : IDownloadEndpoint
     public static readonly TimeSpan MissLifetime = TimeSpan.FromMinutes(30);
 
     private readonly IDownloadEndpoint _inner;
+    private readonly ILogger? _logger;
 
     /// <summary>Initializes a new instance of the <see cref="CachedDownloadEndpoint"/> class.</summary>
     /// <param name="inner">The endpoint whose answers are kept.</param>
-    public CachedDownloadEndpoint(IDownloadEndpoint inner)
-        => _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+    /// <param name="logger">Logger for the read/write lines (debug only, F-M990).</param>
+    public CachedDownloadEndpoint(IDownloadEndpoint inner, ILogger? logger = null)
+    {
+        _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        _logger = logger;
+    }
 
     /// <inheritdoc />
     public SubtitleProvider Provider => _inner.Provider;
@@ -82,6 +88,11 @@ public sealed class CachedDownloadEndpoint : IDownloadEndpoint
                 List<SubtitleHit>? kept = JsonSerializer.Deserialize<List<SubtitleHit>>(stored);
                 if (kept != null)
                 {
+                    // F-M990: jeder Zugriff eine Zeile, aber nur auf Debug — die Frage, die Zahl der
+                    // Angebote und die Tatsache, dass kein Abruf faellig war.
+                    _logger?.LogDebug(
+                        "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} offer(s), no request spent (F-M989)",
+                        Scope, key, kept.Count);
                     return kept;
                 }
             }
@@ -91,12 +102,19 @@ public sealed class CachedDownloadEndpoint : IDownloadEndpoint
             }
         }
 
+        _logger?.LogDebug(
+            "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking {Provider} (F-M989)",
+            Scope, key, _inner.Provider);
         IReadOnlyList<SubtitleHit> answer = await _inner.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         if (answer != null)
         {
             string body = JsonSerializer.Serialize(answer);
             // Ein leeres Ergebnis lebt kuerzer: „nichts da" darf neue Uploads nicht eine Stunde verdecken.
-            ApiSearchCache.Put(Scope, key, body, answer.Count == 0 ? MissLifetime : SearchLifetime);
+            TimeSpan ttl = answer.Count == 0 ? MissLifetime : SearchLifetime;
+            ApiSearchCache.Put(Scope, key, body, ttl);
+            _logger?.LogDebug(
+                "[Sub Scribe-Answer] write {Scope} \"{Key}\" — {Count} offer(s), {Minutes} min (F-M989)",
+                Scope, key, answer.Count, (int)ttl.TotalMinutes);
         }
 
         return answer ?? Array.Empty<SubtitleHit>();

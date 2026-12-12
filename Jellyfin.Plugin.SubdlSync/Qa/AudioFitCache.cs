@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
 
 namespace Jellyfin.Plugin.SubScribe.Qa;
@@ -53,6 +54,18 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// </remarks>
 public static class AudioFitCache
 {
+    private static Microsoft.Extensions.Logging.ILogger? _log;
+
+    /// <summary>
+    /// F-M990: haengt das Protokoll ein. Jeder Lese-, Schreib- und Loeschzugriff des Klang-Speichers
+    /// bekommt eine Zeile — aber nur auf Debug, denn ein Lauf liest die Huellkurve je Datei.
+    /// </summary>
+    /// <param name="logger">Das Protokoll des Plugins.</param>
+    public static void Attach(Microsoft.Extensions.Logging.ILogger? logger) => _log = logger;
+
+    private static void Note(string template, params object?[] args)
+        => _log?.LogDebug("[Sub Scribe-AudioFit] " + template, args);
+
     /// <summary>Kennung im Kopf jeder Hüllkurve; eine Änderung an der Berechnung hebt sie an.</summary>
     private const string Magic = "SSAF0001";
 
@@ -172,6 +185,7 @@ public static class AudioFitCache
             using SqliteDataReader leser = cmd.ExecuteReader();
             if (!leser.Read())
             {
+                Note("read miss \"{Key}\" — no entry (F-M990)", schluessel);
                 return false;
             }
 
@@ -200,6 +214,8 @@ public static class AudioFitCache
                 return false;
             }
 
+            Note("read hit \"{Key}\" — {Count} value(s), written {Age:0.0} d ago (F-M990)",
+                schluessel, count, (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - geschrieben) / 86400.0);
             var gelesen = new double[count];
             for (int i = 0; i < count; i++)
             {
@@ -265,6 +281,7 @@ public static class AudioFitCache
             cmd.ExecuteNonQuery();
 
             Prune(cn);
+            Note("write \"{Key}\" — {Count} value(s), {Bytes} B packed (F-M990)", schluessel, levels.Length, blob.Length);
             return true;
         }
         catch (Exception)
@@ -449,6 +466,7 @@ public static class AudioFitCache
                 if (File.Exists(path))
                 {
                     File.Delete(path);
+                    Note("delete \"{File}\" — reset cleared the store (F-M990)", Path.GetFileName(path));
                     weg = true;
                 }
             }

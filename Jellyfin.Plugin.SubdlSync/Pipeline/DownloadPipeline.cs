@@ -1122,7 +1122,7 @@ public sealed class DownloadPipeline : IDisposable
         // Trefferliste — API-Quellen und HTML-Quellen mit einer Regel, ohne dass eine Engine davon
         // weiss. Der Treffer entsteht vor dem Transport und zaehlt deshalb nicht als Abruf.
         downloadEndpunkte = downloadEndpunkte
-            .Select(endpunkt => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.CachedDownloadEndpoint(endpunkt))
+            .Select(endpunkt => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.CachedDownloadEndpoint(endpunkt, _logger))
             .ToList();
 
         _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(

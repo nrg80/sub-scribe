@@ -4694,7 +4694,7 @@ internal static class Program
         Check(
             "F-M989: ein Dekorator um die Download-Endpunkte legt die Trefferliste ab",
             cached989.Contains("public sealed class CachedDownloadEndpoint : IDownloadEndpoint", StringComparison.Ordinal)
-            && f958Pipe.Contains("new Api.Endpoints.CachedDownloadEndpoint(endpunkt)", StringComparison.Ordinal));
+            && f958Pipe.Contains("new Api.Endpoints.CachedDownloadEndpoint(endpunkt, _logger)", StringComparison.Ordinal));
         Check(
             "F-M989: der Schluessel traegt die Frage und die Parser-Fassung",
             cached989.Contains("query.ShowName?.Trim().ToUpperInvariant()", StringComparison.Ordinal)
@@ -4708,6 +4708,27 @@ internal static class Program
             "F-M989: Zustaende wie das Kontingent kommen nicht in die Ablage",
             !cached989.Contains("quota", StringComparison.OrdinalIgnoreCase)
             || cached989.Contains("Kontingent, Restabrufe, Rate-Grenzen", StringComparison.Ordinal));
+
+        // ---- F-M990: jeder Cache-Zugriff protokolliert, aber nur auf Debug --------------------------
+        string arch990 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ArchiveDiskCache.cs")).ConfigureAwait(false);
+        string fit990 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Qa", "AudioFitCache.cs")).ConfigureAwait(false);
+        Check(
+            "F-M990: der Datei-Cache protokolliert Lesen und Schreiben auf Debug, nicht auf Normal",
+            arch990.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
+            && arch990.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
+            && !arch990.Contains("LogUtil.Normal(_logger, \"[Sub Scribe-Cache] hit", StringComparison.Ordinal));
+        Check(
+            "F-M990: die Ablage der geparsten Antwort protokolliert Lesen, Fehltreffer und Schreiben",
+            cached989.Contains("\"[Sub Scribe-Answer] read hit", StringComparison.Ordinal)
+            && cached989.Contains("\"[Sub Scribe-Answer] read miss", StringComparison.Ordinal)
+            && cached989.Contains("\"[Sub Scribe-Answer] write", StringComparison.Ordinal));
+        Check(
+            "F-M990: der Klang-Speicher protokolliert Lesen, Schreiben und Loeschen",
+            fit990.Contains("read hit", StringComparison.Ordinal)
+            && fit990.Contains("read miss", StringComparison.Ordinal)
+            && fit990.Contains("reset cleared the store", StringComparison.Ordinal));
 
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(

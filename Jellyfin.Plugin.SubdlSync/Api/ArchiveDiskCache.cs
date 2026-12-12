@@ -268,7 +268,11 @@ public sealed class ArchiveDiskCache
                 // Ereignis, das man im normalen Lauf sehen muss — vorher stand er nur auf `Detail`, und
                 // damit liess sich „wurde der Behälter abgelegt?" an einem Prod-Lauf nicht beantworten.
                 // Fehlschlaege bleiben auf `Detail`: sie sind der Normalfall, nicht die Ausnahme.
-                Pipeline.LogUtil.Normal(_logger, "[Sub Scribe-Cache] hit \"{Key}\" (F-M849)", key);
+                // F-M990 (Betreiber-Anweisung 12.12.2026: „Lese- und Schreibzugriffe, Löschzugriffe für
+                // alle Cache-Operationen — aber Level debug nur"): der Treffer gehört auf `Detail`.
+                // Eine Zeile je Zugriff, nicht je Lauf — bei 968 Treffern am Tag ist das Protokoll sonst
+                // unlesbar, und die Zahl steht ohnehin in der Laufsumme (F-M965).
+                Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (F-M990)", key);
                 Log(
                     "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (F-M767)",
                     key, bytes.Length, (DateTime.UtcNow - info.LastWriteTimeUtc).TotalHours, Count(), SizeBytes());
@@ -293,7 +297,7 @@ public sealed class ArchiveDiskCache
     public void Put(string? key, byte[]? bytes)
     {
         // F-M849: die Ablage ist ein Ereignis, kein Rauschen — eine Zeile je abgelegtem Behälter.
-        Pipeline.LogUtil.Normal(_logger, "[Sub Scribe-Cache] stored \"{Key}\" ({Bytes} B) (F-M849)",
+        Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] write \"{Key}\" ({Bytes} B) (F-M990)",
             key ?? "(no key)", bytes?.Length ?? 0);
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
         {

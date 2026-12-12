@@ -51,3 +51,6 @@
 **T608:** F-M958 gilt auch für den laufenden Lauf (F-M987), in `endpoints`. **2 Prüfungen**. Die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs, und verworfen bleibt die Teilmenge der geladenen.
 
 **T609:** Ein Download ist der Abruf (F-M988), in `endpoints`. **3 Prüfungen**. Die Antwort aus dem Archiv-Cache zählt nicht, die Untertitel werden aus den Bytes gezählt, und die Begriffe stehen in `docs/TERMS.md`.
+
+**T611:** Jeder Cache-Zugriff protokolliert auf Debug (F-M990), in `endpoints`. **3 Prüfungen**. Datei-Cache und Antwort-Ablage lesen/schreiben/entfernen mit eigener Zeile, der Klang-Speicher ebenso, und keine dieser Zeilen steht auf `Normal`.
+

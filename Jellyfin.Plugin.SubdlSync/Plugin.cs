@@ -607,6 +607,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     {
         // F-M772: die eine Ablage fuer alle Antworten von TMDb — eigene Datei, zwei Decken, Fristen nach Art.
         Api.ApiSearchCache.Attach(dataFolder, logger, logMode);
+        // F-M990: der Klang-Speicher bekommt dasselbe Protokoll — Lese-, Schreib- und Loeschzugriffe,
+        // aber nur auf Debug (ein Lauf liest die Huellkurve je Datei).
+        Qa.AudioFitCache.Attach(logger);
 
         // F-M542: die Fragen des Resolvers sind Tatsachen und liegen in derselben Ablage.
         Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(db);

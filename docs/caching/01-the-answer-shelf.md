@@ -27,8 +27,8 @@ A fact lives by the kind of question: an identifier TMDb stated lives 365 days, 
 30 days, anything else 180 days. An answer that found nothing lives 30 minutes, because a title or a subtitle that
 does not exist yet may exist soon. A lifetime follows the KIND of question, not the source (F-M989): a search answer lives **60 minutes**, a page
 or detail answer **120 minutes**, an empty answer **30 minutes**, an identifier the source stated **30 days**, one
-we guessed **7 days**. The earlier values were grown rather than measured — 30 minutes for a subsource lookup,
-one hour for SubDL and OpenSubtitles, one and three days for TMDb — and the shortest of them forced a second run
+we guessed **7 days**. The earlier values were grown rather than measured. A subsource lookup lived
+30 minutes, SubDL and OpenSubtitles one hour, TMDb one and three days. The shortest of them forced a second run
 in the same hour to pay for the same question twice. The one exception that stays uneven is the empty answer: it
 must expire sooner than a hit, or "nothing found" outlives the upload it hides.
 
