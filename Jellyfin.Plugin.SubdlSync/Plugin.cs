@@ -245,7 +245,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         db.FlushPending();
         (_loggerFactory?.CreateLogger("SubDL-Stats") ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).LogInformation(
             "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since}",
-            "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since:u}",
             uploaded,
             downloaded,
             downloadedSubs,

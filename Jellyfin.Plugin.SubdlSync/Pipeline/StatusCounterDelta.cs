@@ -157,12 +157,10 @@ public readonly struct StatusCounterDelta
             // ein Download ist der Abruf. Also zählen abgelegte Einzelsubs, die ohne Signifikanz
             // abgelegten und die nach der Verarbeitung verworfenen zusammen — Packs getrennt, denn ein
             // Archiv ist ein Download und nicht zwanzig.
-            downloaded: downloadDry ? 0
-                : (download?.Downloaded ?? 0)
-                  + (download?.DownloadedWithoutSignificance ?? 0)
-                  + (download?.RejectedFetchedSingle ?? 0),
+            // F-M987: dieselbe Zahl, die der laufende Lauf zeigt — eine Quelle fuer beide Anzeigen.
+            downloaded: downloadDry ? 0 : download?.StatisticDownloaded ?? 0,
             // F-M958: die Zeile heißt „rejected after being fetched" — also nur, was wirklich kam.
-            rejectedDownload: downloadDry ? 0 : download?.RejectedFetched ?? 0,
+            rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0,
             // F-M595: die Statistik zaehlt nur die QA-Urteile, nicht jede verworfene Spur.
             rejectedUpload: uploadDry ? 0 : upload?.RejectedQaFail ?? 0,
             fittedToAudio: downloadDry ? 0 : download?.FittedToAudio ?? 0,
@@ -172,8 +170,7 @@ public readonly struct StatusCounterDelta
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,
             // F-M759: ein trockener Lauf liefert nichts, also zaehlt er auch keine Packs.
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,
-            seasonPacksDownloaded: downloadDry ? 0
-                : (download?.SeasonPacksDownloaded ?? 0) + (download?.RejectedFetchedPacks ?? 0),
+            seasonPacksDownloaded: downloadDry ? 0 : download?.StatisticSeasonPacks ?? 0, // F-M987
             // F-M980: die files/subs-Zahlen. Ein trockener Lauf hat nichts abgelegt, also 0.
             downloadedSubs: downloadDry ? 0 : download?.DownloadedSubs ?? 0,
             seasonPackSubs: downloadDry ? 0 : download?.SeasonPackSubs ?? 0,

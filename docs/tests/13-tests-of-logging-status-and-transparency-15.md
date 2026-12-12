@@ -47,3 +47,5 @@
 **T606:** Auch die Upload-Pack-Zeile nennt files/subs (F-M985), in `statefile`. **2 Prüfungen**. Die Zeile trägt Datei- und Sub-Zahl, und die Seite rechnet sie als `files/subs`.
 
 **T607:** Statistik frisch gelesen und sofort geschrieben (F-M986), in `statefile`. **3 Prüfungen**. Lesen/Schreiben gehen an der Zeilenkopie vorbei, Zähler und Reset schieben sofort, und der Lauf protokolliert Zuwachs und neuen Stand.
+
+**T608:** F-M958 gilt auch für den laufenden Lauf (F-M987), in `endpoints`. **2 Prüfungen**. Die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs, und verworfen bleibt die Teilmenge der geladenen.

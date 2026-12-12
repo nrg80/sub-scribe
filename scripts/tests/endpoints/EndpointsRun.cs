@@ -1578,17 +1578,21 @@ internal static class Program
 
         var f958Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f958Delta = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
+        // F-M987: die drei Zahlen stehen jetzt EINMAL am Lauf-Ergebnis; Zuwachs und laufende Anzeige
+        // lesen sie dort. Der Test haelt die Regel, nicht den Ort des Ausdrucks.
         Check("F-M958: ein Download ist der Abruf — verworfene Einzelsubs zaehlen mit",
-            f958Delta.Contains("+ (download?.RejectedFetchedSingle ?? 0)", StringComparison.Ordinal)
-            && f958Delta.Contains("+ (download?.DownloadedWithoutSignificance ?? 0)", StringComparison.Ordinal));
+            f958Pipe.Contains("public int StatisticDownloaded => Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle", StringComparison.Ordinal)
+            && f958Delta.Contains("download?.StatisticDownloaded ?? 0", StringComparison.Ordinal));
         Check("F-M958: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
-            f958Delta.Contains("+ (download?.RejectedFetchedPacks ?? 0)", StringComparison.Ordinal));
+            f958Pipe.Contains("public int StatisticSeasonPacks => SeasonPacksDownloaded + RejectedFetchedPacks", StringComparison.Ordinal)
+            && f958Delta.Contains("download?.StatisticSeasonPacks ?? 0", StringComparison.Ordinal));
         Check("F-M958: was nie herunterkam, ist kein Download und kein Verwurf",
             f958Pipe.Contains("Reject(\"format-api\", _api.LastRejectedByFormat, fetched: false)", StringComparison.Ordinal)
             && f958Pipe.Contains("Reject(\"format-tvst\", _tvstFormatRejected, fetched: false)", StringComparison.Ordinal)
             && f958Pipe.Contains("RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks", StringComparison.Ordinal));
         Check("F-M958: die Verwurf-Zeile zeigt die Teilmenge, nicht die Summe aller Gruende",
-            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.RejectedFetched ?? 0", StringComparison.Ordinal));
+            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0", StringComparison.Ordinal)
+            && f958Pipe.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal));
 
         var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
@@ -4655,6 +4659,20 @@ internal static class Program
             "F-M984: der Merker faellt beim Schliessen, nicht beim Oeffnen",
             dispatcher984.Contains("_dirStartedUp = false;", StringComparison.Ordinal)
             && dispatcher984.Contains("_dirStartedDown = false;", StringComparison.Ordinal));
+
+        // ---- F-M987: F-M958 gilt auch fuer den laufenden Lauf ----------------------------------------
+        string dl987 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).ConfigureAwait(false);
+        Check(
+            "F-M987: die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs",
+            dl987.Contains("public int StatisticDownloaded =>", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticRejected =>", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticSeasonPacks =>", StringComparison.Ordinal)
+            && !dl987.Contains("rejectedDownload: summary.RejectedCandidates", StringComparison.Ordinal));
+        Check(
+            "F-M987: verworfen ist die Teilmenge der geladenen (F-M958c), laufend wie gespeichert",
+            dl987.Contains("Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle", StringComparison.Ordinal)
+            && dl987.Contains("RejectedFetched;", StringComparison.Ordinal));
 
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(

@@ -227,6 +227,32 @@ public class DownloadRunSummary
     /// </summary>
     public int RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks;
 
+    /// <summary>
+    /// F-M987: die Zahl, die die Statistik als „geladen" führt — EINE Quelle fuer Laufende und
+    /// abgeschlossene Anzeige.
+    /// <para>
+    /// F-M958 sagt seit dem 10.12.2026: ein Download ist der Abruf, nicht die Ablage; die
+    /// Verwurf-Zeile ist eine TEILMENGE der Download-Zähler. Der gespeicherte Zuwachs hielt sich
+    /// daran, der laufende Stand nicht — der reichte nur <see cref="Downloaded"/> weiter (die
+    /// abgelegten) und daneben <see cref="RejectedCandidates"/> (auch nie Abgerufenes). Auf der
+    /// Seite stand dann „0 geladen / 3 verworfen", also genau der Widerspruch, den F-M958(c)
+    /// ausschliesst.
+    /// </para>
+    /// </summary>
+    public int StatisticDownloaded => Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle;
+
+    /// <summary>
+    /// F-M987: die Verwurf-Zeile der Statistik — nur, was wirklich herunterkam (F-M848), also die
+    /// Teilmenge zu <see cref="StatisticDownloaded"/>.
+    /// </summary>
+    public int StatisticRejected => RejectedFetched;
+
+    /// <summary>
+    /// F-M987: die Pack-Zeile der Statistik — behaltene plus verworfene Behälter, denn ein Behälter
+    /// ist EIN Download (F-M958(b)).
+    /// </summary>
+    public int StatisticSeasonPacks => SeasonPacksDownloaded + RejectedFetchedPacks;
+
     /// <summary>F-M939: die Aufschlüsselung als ein Satz für die Schlusszeile; leer heißt „keiner".</summary>
     /// <returns>Die Gründe, häufigster zuerst.</returns>
     public string RejectReasonText()
@@ -1402,9 +1428,9 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx - 1,
-                downloaded: summary.Downloaded,
-                rejectedDownload: summary.RejectedCandidates,
-                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloaded: summary.StatisticDownloaded,          // F-M987: F-M958 gilt auch laufend
+                rejectedDownload: summary.StatisticRejected,      // F-M987: nur Abgerufenes
+                seasonPacksDownloaded: summary.StatisticSeasonPacks, // F-M987
                 downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
                 seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,
@@ -1415,9 +1441,9 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx,
-                downloaded: summary.Downloaded,
-                rejectedDownload: summary.RejectedCandidates,
-                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloaded: summary.StatisticDownloaded,          // F-M987: F-M958 gilt auch laufend
+                rejectedDownload: summary.StatisticRejected,      // F-M987: nur Abgerufenes
+                seasonPacksDownloaded: summary.StatisticSeasonPacks, // F-M987
                 downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
                 seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,

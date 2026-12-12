@@ -115,6 +115,8 @@ The number reconciles with the day's quota (`requests = saved + rejected`) and b
 
 **(d)** Gemessen am 10.12.2026 im laufenden Betrieb: 32 abgelegte und 50 verworfene Einzelsubs sind danach 82 Downloads, dazu 5 Packs. Unter der alten Zählweise standen dort 32.
 
+**F-M987 [U]:** **F-M958 gilt auch für den laufenden Lauf.** Betreiber-Befund 12.12.2026: „Nichts wurde geladen aber etwas abgelehnt?" — die Seite zeigte `0` geladen und `3` verworfen, obwohl F-M958(c) die Verwurf-Zeile als **Teilmenge** der Download-Zähler festlegt und die drei also auch als Downloads zählen müssen. Ursache: der gespeicherte Zuwachs rechnete richtig, der **laufende** Stand nicht — er reichte `Downloaded` (nur die abgelegten) und daneben `RejectedCandidates` (auch nie Abgerufenes, gegen F-M848) weiter. Es gilt: **(a)** `StatisticDownloaded`, `StatisticRejected` und `StatisticSeasonPacks` am Lauf-Ergebnis sind die **einzige** Quelle; gespeicherter Zuwachs und laufende Anzeige lesen dieselben drei. **(b)** Laufend wie gespeichert gilt: verworfen ⊆ geladen, und die Verwurf-Zeile trägt nur Abgerufenes. **(c)** Die Pack-Zeile zählt behaltene und verworfene Behälter, ein Behälter bleibt ein Download. Gemessen in T608.
+
 **F-M24a [B1]:** **Tiered logging, all levels via Jellyfin's logger. DEFAULT: Normal.**
 
 Normal: run STARTED/DONE lines with counters, run aborts with reason, critical errors, aggregate skip lines per reason class, wrong API keys reported ONCE as Error.
