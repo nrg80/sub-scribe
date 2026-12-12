@@ -8,7 +8,7 @@ those of `TERMS.md`.
 
 ## Chapters
 
-- [What a store is, and the answer shelf](caching/01-the-answer-shelf.md) — 68 lines
+- [What a store is, and the answer shelf](caching/01-the-answer-shelf.md) — 93 lines
 - [The envelope store](caching/02-the-envelope-store.md) — 28 lines
 - [The archive store, its ledger and its checks](caching/03-the-archive-store.md) — 122 lines
 
@@ -27,3 +27,16 @@ carries `ServedFromCache` (F-M845).
 File names are made portable (F-M981): only letters, digits, `-`, `_` and `.` survive, everything else becomes `_`,
 and a short hash of the original key is appended when anything was replaced. A colon — Windows drive separator and
 alternate data stream, refused by many SMB shares — therefore never reaches the disk.
+
+## 2026-12-12 — the parsed answer is what is kept (F-M989)
+
+The shelf used to hold raw responses only, which meant a page with menus, graphics, scripts and a session marker
+had to be stored whole if a source had no interface — and its charset had to survive the round trip. That question
+is gone: a decorator around the download endpoints keeps the **parsed** answer (the offer list, `SubtitleHit`) for
+every source, API and HTML alike, under the key of the question plus the parser version. The page is never stored;
+a hit is a few kilobytes and costs no request, so it does not appear in a source's light either.
+
+One lifetime per kind instead of one per source: search 60 minutes, page or detail 120 minutes, empty answer
+30 minutes, stated identifier 30 days, guessed identifier 7 days. Quota and rate limits are never stored — they
+change with every request (see `caching/01-the-answer-shelf.md`).
+

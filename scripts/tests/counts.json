@@ -2229,6 +2229,16 @@
       "suite": "endpoints",
       "checks": 2,
       "requirement": "F-M987"
+    },
+    "T609": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M988"
+    },
+    "T610": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M989"
     }
   }
 }

@@ -39,3 +39,6 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 **T601:** Der Dateiname der Ablage ist plattformunabhängig (F-M981), in `archivecache`. **7 Prüfungen**. Ein Schlüssel aus Buchstaben und Ziffern behält seinen Namen; ein Schlüssel mit Doppelpunkt wird geschrieben, der Doppelpunkt wird ersetzt, der bereinigte Name trägt einen Kurz-Hash, und derselbe Schlüssel findet seinen Eintrag wieder.
 
 **T602:** Jede Quelle fragt die Ablage vor dem Abruf (F-M980), in `sources`. **3 Prüfungen**. opensubtitles liest die Ablage und legt jeden Körper ab — die Frage steht vor `DownloadAsync`; moviesubtitles ebenso vor seinem Abruf; subf2m legt auch den Einzelabruf ab, die alte Grenze „nur mehr als eine Datei" ist gefallen.
+
+**T610:** Die geparste Antwort wird abgelegt, nicht die Seite (F-M989), in `endpoints`. **4 Prüfungen**. Der Dekorator umschließt die Download-Endpunkte, der Schlüssel trägt die Frage und die Parser-Fassung, die Fristen stehen je Art (Suche 60, leere Antwort 30), und Zustände wie das Kontingent kommen nicht in die Ablage.
+

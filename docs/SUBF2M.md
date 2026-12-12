@@ -151,3 +151,23 @@ F-M933 in `SPECIFICATION.md` §22 states the requirement; this paper is the read
 lives in `Jellyfin.Plugin.SubdlSync/Sources/Subf2m/` — `Subf2mClient.cs` (pages, parsing, download),
 `Subf2mEngine.cs` (the four jobs, the handle, the container choice, the cache), `Subf2mLanguages.cs` (the
 59-key table).
+
+## What is kept of this source (F-M989)
+
+Three different things, three homes, and the word *download* means only the first of them: a subtitle or a pack
+coming from subf2m.co to us, counted as the container and the subtitles inside it.
+
+- **The search answer** — the offers subf2m.co just listed, kept as the parsed list (`SubtitleHit`: identifier,
+  language, rip, release, whole season, hearing impaired, files in the container) in the answer shelf beside the
+  plugin database. One rule for every source: **60 minutes** with hits, **30 minutes** when the list was empty, and
+  the parser version is part of the key, so a corrected reader takes effect at once. The page itself is never
+  kept — it is 150–300 KB of menus, graphics, scripts and a session marker, while the answer is a few kilobytes.
+- **The file** — the bytes subf2m.co delivers, kept in the archive store under the key that names the file
+  (`/subtitles/searchbytitle?query=…` is a question and never a key). A subtitle that is not a ZIP is wrapped into a one-entry container
+  first. This is what makes a second episode of the same pack cost no request.
+- **Never kept** — the quota, the rate limit and anything else that changes with every request. Those are read
+  live, every time; a stored state is a number from yesterday, and a run would decide on it.
+
+The search itself (/subtitles/searchbytitle?query=…, then the title page and the subtitle list) runs only when the shelf has no answer. A hit costs no request, so it
+does not appear in the source's light either — those count what went out.
+

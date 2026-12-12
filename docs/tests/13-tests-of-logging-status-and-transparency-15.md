@@ -49,3 +49,5 @@
 **T607:** Statistik frisch gelesen und sofort geschrieben (F-M986), in `statefile`. **3 Prüfungen**. Lesen/Schreiben gehen an der Zeilenkopie vorbei, Zähler und Reset schieben sofort, und der Lauf protokolliert Zuwachs und neuen Stand.
 
 **T608:** F-M958 gilt auch für den laufenden Lauf (F-M987), in `endpoints`. **2 Prüfungen**. Die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs, und verworfen bleibt die Teilmenge der geladenen.
+
+**T609:** Ein Download ist der Abruf (F-M988), in `endpoints`. **3 Prüfungen**. Die Antwort aus dem Archiv-Cache zählt nicht, die Untertitel werden aus den Bytes gezählt, und die Begriffe stehen in `docs/TERMS.md`.

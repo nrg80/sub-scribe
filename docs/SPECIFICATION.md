@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.98.
+**Status:** Implementation — v12.4.2.99.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -42,7 +42,7 @@ states the rule, its constants, its ground and its test.**
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
 - [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 52 requirements
 - [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 93 requirements
-- [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 70 requirements
+- [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 71 requirements
 - [16. Non-Goals](specification/16-non-goals.md)
 - [17. Non-Functional Requirements](specification/17-non-functional-requirements.md) — 10 non-functional entries
 - [18. Acceptance Criteria](specification/18-acceptance-criteria.md) — 7 acceptance entries
@@ -52,7 +52,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](specification/21-adding-another-source-checklist-and-pitfalls.md) — pitfalls
  - [21.3 What stays off limits](specification/21-adding-another-source-checklist-and-pitfalls.md) — taboos
 
-- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 155 requirements
+- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 156 requirements
 - [20. References](specification/20-references.md) — 4 requirements
 
 

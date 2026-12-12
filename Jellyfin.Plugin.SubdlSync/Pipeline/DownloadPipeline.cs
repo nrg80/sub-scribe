@@ -239,7 +239,9 @@ public class DownloadRunSummary
     /// ausschliesst.
     /// </para>
     /// </summary>
-    public int StatisticDownloaded => Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle;
+    /// <summary>F-M988: <see cref="Downloaded"/> zaehlt seit dem 12.12.2026 JEDEN Abruf, verworfene
+    /// eingeschlossen — die Summe mit den Verwurf-Zaehlern wuerde sie doppelt zaehlen.</summary>
+    public int StatisticDownloaded => Downloaded;
 
     /// <summary>
     /// F-M987: die Verwurf-Zeile der Statistik — nur, was wirklich herunterkam (F-M848), also die
@@ -251,7 +253,7 @@ public class DownloadRunSummary
     /// F-M987: die Pack-Zeile der Statistik — behaltene plus verworfene Behälter, denn ein Behälter
     /// ist EIN Download (F-M958(b)).
     /// </summary>
-    public int StatisticSeasonPacks => SeasonPacksDownloaded + RejectedFetchedPacks;
+    public int StatisticSeasonPacks => SeasonPacksDownloaded;
 
     /// <summary>F-M939: die Aufschlüsselung als ein Satz für die Schlusszeile; leer heißt „keiner".</summary>
     /// <returns>Die Gründe, häufigster zuerst.</returns>
@@ -1115,6 +1117,13 @@ public sealed class DownloadPipeline : IDisposable
             .Where(engine => engine.Capabilities.UsesEngineEndpoint)
             .Select(engine => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.OsDownloadEndpoint(
                 engine, Api.Endpoints.Provenance.Provider(engine.Capabilities.Key) ?? default)));
+
+        // F-M989: jede Quelle, die hier steht, bekommt den Zwischenspeicher fuer die GEPARSTE
+        // Trefferliste — API-Quellen und HTML-Quellen mit einer Regel, ohne dass eine Engine davon
+        // weiss. Der Treffer entsteht vor dem Transport und zaehlt deshalb nicht als Abruf.
+        downloadEndpunkte = downloadEndpunkte
+            .Select(endpunkt => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.CachedDownloadEndpoint(endpunkt))
+            .ToList();
 
         _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
             downloadEndpunkte,
@@ -3638,6 +3647,10 @@ public sealed class DownloadPipeline : IDisposable
                             // letzten Antwort des Abrufs, weil die Wiederholung frische Bytes bringt.
                             hiBytes = PrepareFetchedBytes(hiBytes, lang, Path.GetFileName(mediaPath));
 
+                            // F-M988: was ueber die Quelle kam, zaehlt — auch wenn dieses Gate es
+                            // gleich verwirft, und nie, wenn der Archiv-Cache geantwortet hat.
+                            ZaehleAbruf(hiDl, hi, hiBytes, summary);
+
                             var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
                             bool hiStructureOk = hiStats != null
                                 && hiStats.Monotonic
@@ -3858,19 +3871,8 @@ public sealed class DownloadPipeline : IDisposable
                                         _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
                                         // F-M759: auch die HI-Fassung kann aus einem Archiv kommen — dann
                                         // zaehlt sie einen Season pack, keinen Untertitel.
-                                        if (IstSeasonPack(hi))
-                                        {
-                                            if (ZaehleSeasonPack(hi, true))
-                                            {
-                                                summary.SeasonPacksDownloaded++;
-                                                summary.SeasonPackSubs += Api.ArchiveDiskCache.CountSubtitleEntries(hiBytes);
-                                            }
-                                        }
-                                        else
-                                        {
-                                            summary.Downloaded++;
-                                            summary.DownloadedSubs += Api.ArchiveDiskCache.CountSubtitleEntries(hiBytes);
-                                        }
+                                        // F-M988: der Abruf ist oben gezaehlt (ZaehleAbruf), auch hier
+                                        // keine zweite Zaehlung am Ablegen.
                                         // F-M594: keine Pause mehr HIER — der Takt sitzt als Slot vor dem
                                         // naechsten Abruf (`WaitForTransferSlotAsync` in
                                         // `DownloadCandidateRawAsync`) und rechnet ab dem Ende des letzten
@@ -4281,6 +4283,11 @@ public sealed class DownloadPipeline : IDisposable
                         effectiveHi = packFile?.HearingImpaired ?? cand.HearingImpaired;
                     }
                 }
+
+                // F-M988: EIN Zaehler am Abruf, nicht am Ablegen. Er sieht beides richtig:
+                // den Cache (kein Abruf, kein Download) und das verworfene Gate-Ergebnis
+                // (Abruf bezahlt, Bytes da, Untertitel im Behaelter mitgekommen).
+                ZaehleAbruf(dl, cand, bytes, summary);
 
                 if (bytes == null || bytes.Length < 100)
                 {
@@ -4987,21 +4994,9 @@ public sealed class DownloadPipeline : IDisposable
                     {
                         summary.DownloadedWithoutSignificance++;
                     }
-                    else if (IstSeasonPack(cand))
-                    {
-                        if (ZaehleSeasonPack(cand, true))
-                        {
-                            summary.SeasonPacksDownloaded++;
-                            // F-M980: die Untertitel im abgelegten Archiv — aus den tatsaechlichen
-                            // Bytes gezaehlt, nicht aus der Trefferliste geraten.
-                            summary.SeasonPackSubs += Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
-                        }
-                    }
-                    else
-                    {
-                        summary.Downloaded++;
-                        summary.DownloadedSubs += Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
-                    }
+                    // F-M988: der Abruf wurde oben gezaehlt (ZaehleAbruf) — hier wird nichts mehr
+                    // gezaehlt. Sonst zaehlte ein geholzter und abgelegter Kandidat zweimal, und
+                    // das Ablegen hinge wieder am Erfolg.
 
                     // F-M594: derselbe Griff wie bei der HI-Fassung — der Takt ist der Slot vor dem
                     // naechsten Abruf, nicht eine Pause nach dem Ablegen.
@@ -7595,6 +7590,48 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>True when a season pack is to be counted.</returns>
     private bool ZaehleSeasonPack(SubtitleCandidate cand, bool erfolg)
         => _gezaehlteArchive.Add(ArchivKennung(cand)) && erfolg;
+
+    /// <summary>
+    /// F-M988: zaehlt EINEN Abruf — was ueber die Quelle kam, mit dem, was im Behaelter steckt.
+    /// <para>
+    /// Betreiber-Anweisung 12.12.2026: „5 staffelpacks mit insgesamt 32 subs — 5/32 runtergeladen,
+    /// tatsaechlich ueber sourcezugriff, nicht ueber cache". Damit gilt:
+    /// </para>
+    /// <para>
+    /// (a) Eine Antwort aus dem Archiv-Cache ist KEIN Download — sie hat keinen Abruf gekostet.
+    /// Bis hierher zaehlte sie mit, weil niemand <see cref="DownloadOutcome.ServedFromCache"/>
+    /// gelesen hat. (b) Gezaehlt wird der Abruf, nicht der Erfolg: faellt der Kandidat hinterher
+    /// durch ein Gate (Laufzeit, Inhalt bekannt), sind die Bytes trotzdem gekommen, und die
+    /// Untertitel im Behaelter sind mitgekommen. Genau deshalb stand vorher „4/0" — vier Behaelter
+    /// geholt, null Untertitel gezaehlt, weil der Zaehler am Ablegen hing und nicht am Abruf.
+    /// </para>
+    /// <para>
+    /// Ein Staffelpack zaehlt einmal je Archiv (<see cref="ZaehleSeasonPack"/>), seine Untertitel
+    /// aus den tatsaechlichen Bytes (<see cref="Api.ArchiveDiskCache.CountSubtitleEntries"/>).
+    /// </para>
+    /// </summary>
+    private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
+    {
+        if (dl.ServedFromCache || bytes == null || bytes.Length < 100)
+        {
+            return;
+        }
+
+        int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+        if (IstSeasonPack(cand))
+        {
+            if (ZaehleSeasonPack(cand, true))
+            {
+                summary.SeasonPacksDownloaded++;
+                summary.SeasonPackSubs += subs;
+            }
+
+            return;
+        }
+
+        summary.Downloaded++;
+        summary.DownloadedSubs += subs;
+    }
 
 
     /// <summary>

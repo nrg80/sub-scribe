@@ -78,12 +78,15 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
             {
                 // F-M963: die Titelsuche traegt die movieId je Staffel. Dreissig Minuten decken den
                 // Lauf; jede laengere Frist waere ein blinder Fleck fuer eine neue Staffel.
-                return ("subsource:title", TimeSpan.FromMinutes(30));
+                // F-M989: eine Frist je ART, nicht je Quelle — Suche 60 Minuten. Die frueheren 30
+                // waren gewachsen, nicht gemessen, und zwangen einen zweiten Lauf derselben Stunde
+                // zu einem vollen zweiten Abruf.
+                return ("subsource:title", TimeSpan.FromMinutes(60));
             }
 
             if (path.EndsWith("/subtitles", StringComparison.OrdinalIgnoreCase))
             {
-                return ("subsource:page", TimeSpan.FromMinutes(30));
+                return ("subsource:page", TimeSpan.FromMinutes(120)); // F-M989: Seite, nicht Suche
             }
 
             return null;
@@ -92,14 +95,14 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
         if (host.Equals("api.subdl.com", StringComparison.OrdinalIgnoreCase))
         {
             return path.EndsWith("/api/v1/subtitles", StringComparison.OrdinalIgnoreCase)
-                ? ("subdl:search", TimeSpan.FromHours(1))
+                ? ("subdl:search", TimeSpan.FromMinutes(60)) // F-M989: dieselbe Frist wie ueberall
                 : null;
         }
 
         if (host.Equals("api.opensubtitles.com", StringComparison.OrdinalIgnoreCase))
         {
             return path.EndsWith("/api/v1/subtitles", StringComparison.OrdinalIgnoreCase)
-                ? ("os:search", TimeSpan.FromHours(1))
+                ? ("os:search", TimeSpan.FromMinutes(60)) // F-M989
                 : null;
         }
 

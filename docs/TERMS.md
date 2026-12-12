@@ -31,6 +31,15 @@ and the German wording is retired; `SPECIFICATION.md`, `CONTRACTS.md`, `AUTOSYNC
 - **files area** — where files live on disk: media, saved subtitles, archives, backups and evidence.
   Retired: Ablage.
 
+## The two directions
+
+- **download** — a subtitle or a pack that comes from a source to us. Counted as the container and the
+  subtitles inside it (`5/32` is five packs holding thirty-two subtitles). Nothing else belongs to the word.
+  Retired: Heruntergeladenes.
+- **upload** — a subtitle or a pack that goes from us to a source. Counted the same way. Retired: Hochgeladenes.
+- **files/subs** — the pair that shows both numbers: containers first, the subtitles inside them second. A
+  single subtitle is a container of one; a pack of a whole season can read `1/32`.
+
 ## What we handle
 
 - **pack** — one container holding a whole season's subtitles for one language. Retired: Behälter.

@@ -1580,11 +1580,13 @@ internal static class Program
         var f958Delta = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
         // F-M987: die drei Zahlen stehen jetzt EINMAL am Lauf-Ergebnis; Zuwachs und laufende Anzeige
         // lesen sie dort. Der Test haelt die Regel, nicht den Ort des Ausdrucks.
-        Check("F-M958: ein Download ist der Abruf — verworfene Einzelsubs zaehlen mit",
-            f958Pipe.Contains("public int StatisticDownloaded => Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle", StringComparison.Ordinal)
+        Check("F-M958/F-M988: ein Download ist der Abruf — verworfen zaehlt mit, Cache nicht",
+            f958Pipe.Contains("private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (dl.ServedFromCache || bytes == null || bytes.Length < 100)", StringComparison.Ordinal)
             && f958Delta.Contains("download?.StatisticDownloaded ?? 0", StringComparison.Ordinal));
-        Check("F-M958: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
-            f958Pipe.Contains("public int StatisticSeasonPacks => SeasonPacksDownloaded + RejectedFetchedPacks", StringComparison.Ordinal)
+        Check("F-M958/F-M988: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
+            f958Pipe.Contains("if (ZaehleSeasonPack(cand, true))", StringComparison.Ordinal)
+            && f958Pipe.Contains("public int StatisticSeasonPacks => SeasonPacksDownloaded;", StringComparison.Ordinal)
             && f958Delta.Contains("download?.StatisticSeasonPacks ?? 0", StringComparison.Ordinal));
         Check("F-M958: was nie herunterkam, ist kein Download und kein Verwurf",
             f958Pipe.Contains("Reject(\"format-api\", _api.LastRejectedByFormat, fetched: false)", StringComparison.Ordinal)
@@ -1593,6 +1595,18 @@ internal static class Program
         Check("F-M958: die Verwurf-Zeile zeigt die Teilmenge, nicht die Summe aller Gruende",
             f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0", StringComparison.Ordinal)
             && f958Pipe.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal));
+
+        // ---- F-M988: Download und Upload heissen, was ueber die Leitung ging ------------------------
+        Check("F-M988: eine Antwort aus dem Archiv-Cache ist kein Download",
+            f958Pipe.Contains("dl.ServedFromCache", StringComparison.Ordinal)
+            && f958Pipe.Contains("// F-M988: EIN Zaehler am Abruf, nicht am Ablegen.", StringComparison.Ordinal));
+        Check("F-M988: die Untertitel im Behaelter werden aus den Bytes gezaehlt",
+            f958Pipe.Contains("int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);", StringComparison.Ordinal));
+        string terms988 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TERMS.md")).ConfigureAwait(false);
+        Check("F-M988: die Begriffe stehen im Glossar — download von der Quelle, upload zur Quelle",
+            terms988.Contains("- **download** — a subtitle or a pack that comes from a source to us", StringComparison.Ordinal)
+            && terms988.Contains("- **upload** — a subtitle or a pack that goes from us to a source", StringComparison.Ordinal)
+            && terms988.Contains("**files/subs**", StringComparison.Ordinal));
 
         var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
@@ -4671,8 +4685,29 @@ internal static class Program
             && !dl987.Contains("rejectedDownload: summary.RejectedCandidates", StringComparison.Ordinal));
         Check(
             "F-M987: verworfen ist die Teilmenge der geladenen (F-M958c), laufend wie gespeichert",
-            dl987.Contains("Downloaded + DownloadedWithoutSignificance + RejectedFetchedSingle", StringComparison.Ordinal)
-            && dl987.Contains("RejectedFetched;", StringComparison.Ordinal));
+            dl987.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticDownloaded => Downloaded;", StringComparison.Ordinal));
+
+        // ---- F-M989: abgelegt wird die geparste Antwort, nicht die Seite ---------------------------
+        string cached989 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "Endpoints", "CachedDownloadEndpoint.cs")).ConfigureAwait(false);
+        Check(
+            "F-M989: ein Dekorator um die Download-Endpunkte legt die Trefferliste ab",
+            cached989.Contains("public sealed class CachedDownloadEndpoint : IDownloadEndpoint", StringComparison.Ordinal)
+            && f958Pipe.Contains("new Api.Endpoints.CachedDownloadEndpoint(endpunkt)", StringComparison.Ordinal));
+        Check(
+            "F-M989: der Schluessel traegt die Frage und die Parser-Fassung",
+            cached989.Contains("query.ShowName?.Trim().ToUpperInvariant()", StringComparison.Ordinal)
+            && cached989.Contains("+ \"|v\" + AnswerVersion", StringComparison.Ordinal));
+        Check(
+            "F-M989: Suche 60 Minuten, leere Antwort 30 Minuten",
+            cached989.Contains("TimeSpan.FromMinutes(60)", StringComparison.Ordinal)
+            && cached989.Contains("TimeSpan.FromMinutes(30)", StringComparison.Ordinal)
+            && cached989.Contains("answer.Count == 0 ? MissLifetime : SearchLifetime", StringComparison.Ordinal));
+        Check(
+            "F-M989: Zustaende wie das Kontingent kommen nicht in die Ablage",
+            !cached989.Contains("quota", StringComparison.OrdinalIgnoreCase)
+            || cached989.Contains("Kontingent, Restabrufe, Rate-Grenzen", StringComparison.Ordinal));
 
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(

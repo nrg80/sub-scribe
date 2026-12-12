@@ -25,10 +25,28 @@ without the credential — SubDL and TMDb pass it as a parameter, subsource and 
 
 A fact lives by the kind of question: an identifier TMDb stated lives 365 days, one guessed from a title and a year
 30 days, anything else 180 days. An answer that found nothing lives 30 minutes, because a title or a subtitle that
-does not exist yet may exist soon. A raw answer lives one day after a TMDb search, three days otherwise, one hour
-one hour for a SubDL or OpenSubtitles search, and 30 minutes for both a subsource title lookup and a subsource page.
-The subsource title lookup is deliberately short: it carries one entry per season, so a long lifetime would hide
-a new season for as long as it lasts. Half an hour covers a whole run and hides a new season for no longer than that.
+does not exist yet may exist soon. A lifetime follows the KIND of question, not the source (F-M989): a search answer lives **60 minutes**, a page
+or detail answer **120 minutes**, an empty answer **30 minutes**, an identifier the source stated **30 days**, one
+we guessed **7 days**. The earlier values were grown rather than measured — 30 minutes for a subsource lookup,
+one hour for SubDL and OpenSubtitles, one and three days for TMDb — and the shortest of them forced a second run
+in the same hour to pay for the same question twice. The one exception that stays uneven is the empty answer: it
+must expire sooner than a hit, or "nothing found" outlives the upload it hides.
+
+### The parsed answer, and the page that carried it (F-M989)
+
+Two layers keep two different things. The handler keeps **raw answers** for addresses it knows; above it, a
+decorator around the download endpoints keeps the **parsed** answer — the offer list a search produced, for API
+sources and HTML sources alike, under the key of the question and the parser version. The second layer is the one
+that matters for the three sites without an interface: their search page is 150–300 KB of menus, graphics and a
+session marker, and its charset depends on the language, while the answer is a few kilobytes of `SubtitleHit`.
+Keeping the parse removes the charset question, the session question and the size question at once, and a
+corrected parser reaches every entry immediately because its version is part of the key.
+
+### State is not an answer
+
+Quota, remaining requests and rate limits are never stored. They change with every request, and a stored state is
+a number from yesterday that a run would then decide on. This is the same rule that the statistics row needed on
+12.12.2026: read the row, never a copy of it.
 
 ### What it will not store
 

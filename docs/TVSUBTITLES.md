@@ -254,3 +254,23 @@ of an English entry. It **creates nothing**; the creation is expressly not part 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M480, F-M481, F-M482, F-M485, F-M486, F-M487, F-M501, F-M502,
 F-M507, F-M516, F-M682, F-M685, F-M729, F-M730, F-M731, F-M734 and F-M735. Guarded by `tvsubtitles`, `endpoints`
 and `sources`.
+
+## What is kept of this source (F-M989)
+
+Three different things, three homes, and the word *download* means only the first of them: a subtitle or a pack
+coming from tvsubtitles.net to us, counted as the container and the subtitles inside it.
+
+- **The search answer** — the offers tvsubtitles.net just listed, kept as the parsed list (`SubtitleHit`: identifier,
+  language, rip, release, whole season, hearing impaired, files in the container) in the answer shelf beside the
+  plugin database. One rule for every source: **60 minutes** with hits, **30 minutes** when the list was empty, and
+  the parser version is part of the key, so a corrected reader takes effect at once. The page itself is never
+  kept — it is 150–300 KB of menus, graphics, scripts and a session marker, while the answer is a few kilobytes.
+- **The file** — the bytes tvsubtitles.net delivers, kept in the archive store under the key that names the file
+  (`/search2.php?qs=…` is a question and never a key). A subtitle that is not a ZIP is wrapped into a one-entry container
+  first. This is what makes a second episode of the same pack cost no request.
+- **Never kept** — the quota, the rate limit and anything else that changes with every request. Those are read
+  live, every time; a stored state is a number from yesterday, and a run would decide on it.
+
+The search itself (/search2.php?qs=…, then series and season pages) runs only when the shelf has no answer. A hit costs no request, so it
+does not appear in the source's light either — those count what went out.
+
