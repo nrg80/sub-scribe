@@ -97,11 +97,16 @@ With Auto-Sync on, a download counts as successful when the version passed signi
 
 ## Uploaded per source
 
-Two own timestamps, `ScribeUploadedAt` and `TvSubtitlesUploadedAt`, in `sidecars` and `embeds` since schema 12. A point in time instead of a switch, because "uploaded" without "when" answers half the question, and one row can carry both sources: in March to SubDL, in November to tvsubtitles. Only the timestamp of the source that really took the upload is set, and no timestamp is overwritten with an empty value. `IsUploadedTo` reads the timestamp first and the source's mark second, so a row with an id but without a timestamp from schema 11 still counts as uploaded.
+The receipt is a row in the mark matrix: `Kind = track` or `file`, one `SourceId`, and `UploadedAt` set (F-M670,
+F-M977). Filled means uploaded, empty means not, an id inside is a handle that may arrive later. The per-source
+columns `ScribeUploadedAt` and `TvSubtitlesUploadedAt` are gone; a row that carried them was folded into the
+matrix by the migration.
 
 ## No re-up, per source
 
-"Already uploaded" is read from the source's own mark, not from `Status=Uploaded`, which only says "uploaded somewhere": no re-up from SubDL to SubDL, none from tvst to tvst, and still no source blocks the other. `UploadGate.Decide(Schalter, Herkunft, hat-SubDL-ihn, hat-tvst-ihn)` falls in one place and is used in three: the collection step for embedded tracks, the collection step for loose subtitles and the upload itself. The log names the reason as `already-uploaded:subdl`, `already-uploaded:tvsubtitles`, `already-uploaded:subdl+tvsubtitles`, `cross-source` or `no-upload-source`. Old rows without their own mark count as uploaded for SubDL when `ScribeId` and `Status=Uploaded` are present, otherwise every old upload would go out a second time after the upgrade.
+"Already uploaded" is read from the source's own mark row, never from a shared `Status`. No re-up from SubDL to
+SubDL and none from tvst to tvst, while neither source blocks the other; `UploadGate.Decide` names the reason as
+`already-uploaded:<source>` or `cross-source`.
 
 ## Upload: both endpoints in a chain
 
@@ -113,7 +118,7 @@ The upload no longer chooses its target at the start but walks a chain: source A
 
 ## Checks
 
-Suite `scripts/tests/endpoints`, 28 checks, no network:
+Suite `scripts/tests/endpoints`, 714 checks, no network:
 
 ```bash
 DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 <dotnet>/dotnet run \
