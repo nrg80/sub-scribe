@@ -27,7 +27,7 @@ artifacts:
 changelog: >
   v12.4.2.96: a direction's worker row is now closed by the run that opened it — the Upload row could
        stand on "run" for hours after the run had finished and then read as a failure (F-M984). The
-       row "Season packs uploaded (files/subs)" now names the files and the subtitles inside them (F-M985).
+       rows "Single subtitles uploaded" and "Season packs uploaded (files/subs)" name what they count (F-M985).
   v12.4.2.95: the statistics are back — 12.4.2.94 added two counters without adding their columns to an
        existing store, so every statistics read failed (F-M982).
   v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of

@@ -591,7 +591,7 @@ def main():
     expected_prefix = [
         "Single subtitles downloaded (files/subs)",
         "Season packs downloaded (files/subs)",
-        "Subtitles uploaded",
+        "Single subtitles uploaded",
         "Season packs uploaded (files/subs)",
     ]
     check("the volume rows lead, download first",
@@ -3106,7 +3106,7 @@ def main():
     # Richtung steht die Pack-Zeile DIREKT unter der Untertitel-Zeile, und sie liest den eigenen Zaehler.
     _dl = page_src.find("'Single subtitles downloaded (files/subs)'")
     _dlp = page_src.find("'Season packs downloaded (files/subs)'")
-    _ul = page_src.find("'Subtitles uploaded'")
+    _ul = page_src.find("'Single subtitles uploaded'")
     _ulp = page_src.find("'Season packs uploaded (files/subs)'")
     _naechste = lambda a, b: page_src[a:b].count("['") <= 1 if (a > 0 and b > a) else False
     check("F-M759: Season packs downloaded steht direkt unter Subtitles downloaded",

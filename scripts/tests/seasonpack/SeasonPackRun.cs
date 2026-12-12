@@ -1590,8 +1590,11 @@ internal static class Program
               && coordinatorSrc.Contains(", 1);", StringComparison.Ordinal),
             "F-M759: der Behaelter zaehlt als Pack (zwei Versandstellen), die einzeln hochgeladene Folge als Untertitel",
             "zwei getrennte Zaehlwege im Koordinator");
-        Check(uploadSrc.Contains("label => { summary.SeasonPacksUploaded++; }", StringComparison.Ordinal),
-            "F-M759: der Upload-Lauf schliesst den Pack-Zaehler an",
+        // F-M985: das Lambda traegt jetzt auch die Zahl der Untertitel im Behaelter (files/subs) —
+        // der Zaehler fuer den Pack und der fuer seine Mitglieder werden an derselben Stelle gefuellt.
+        Check(uploadSrc.Contains("summary.SeasonPacksUploaded++;", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.SeasonPackSubsUploaded += count;", StringComparison.Ordinal),
+            "F-M759/F-M985: der Upload-Lauf schliesst den Pack-Zaehler an",
             "Lambda im UploadPipeline-Aufruf");
 
         // F-M763 (Bediener-Entscheidung 26.11.2026: "2. Fuer upload und download" — die Statistik zaehlt
