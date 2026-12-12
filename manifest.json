@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.93",
-        "changelog": "v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead\n       of the media hash, so uploaded episodes are seen again (F-M977).",
+        "version": "12.4.2.94",
+        "changelog": "v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of\n       requested again (F-M980). The two download rows show files and the subtitles inside them, e.g.\n       \"30/55\" (F-M982). A full reset now also clears the audio-fit store and the forgotten-title list.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.93-dev/Jellyfin.Plugin.SubdlSync_12.4.2.93.zip",
-        "checksum": "f1868048fa8b7cae93e04c6ee996105b",
-        "timestamp": "2026-12-11T19:01:44Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.94-dev/Jellyfin.Plugin.SubdlSync_12.4.2.94.zip",
+        "checksum": "cd51dd7dac86a2103208955566a0428a",
+        "timestamp": "2026-12-12T04:25:36Z"
       }
     ]
   }
