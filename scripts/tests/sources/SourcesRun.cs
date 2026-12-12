@@ -1849,9 +1849,12 @@ internal static class Program
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
             "F-M849: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
         string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
-        Check(ablageQuelle.Contains("Pipeline.LogUtil.Normal", StringComparison.Ordinal)
-              && ablageQuelle.Contains("(F-M849)", StringComparison.Ordinal),
-            "F-M849: die Ablage meldet Treffer und Ablage im normalen Log (sonst ist sie nicht nachweisbar)");
+        // F-M990 (Betreiber-Anweisung 12.12.2026: „aber Level Debug nur"): Treffer und Ablage werden
+        // gemeldet, aber auf `Detail` — an einem Tag mit 968 Treffern waere das Protokoll sonst unlesbar.
+        Check(ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
+              && ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
+              && ablageQuelle.Contains("(F-M990)", StringComparison.Ordinal),
+            "F-M849/F-M990: die Ablage meldet Treffer und Ablage — eine Zeile je Zugriff, auf Debug");
 
         Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
 
