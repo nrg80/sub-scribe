@@ -132,12 +132,10 @@ The per-file lines between these two are left out here; their own sections carry
 the two ways on purpose: `N fitted (X against the embedded subtitle, Y to audio)`. Two ways that produce the same
 result may never run into one counter, or the line would claim a provenance that is not true (F-M913).
 
-Since 12.12.2026 both download counters carry TWO numbers (F-M982): the FILES and the SUBTITLES inside them, written
-as `files/subs`. A single download can be a container with several `.srt` in it, so `30 files / 55 subtitles` is a
-correct and complete report — the older shape named only one number and left open which of the two it meant. The
-defect that used to stand here (`0 saved (5 as season pack)`: the left number counted files saved alone, the
-parenthetical counted every file of a packed season) is closed with the same change, because a pack now states
-its own file and subtitle count instead of bleeding into the left number.
+Since 12.12.2026 both download counters carry TWO numbers (F-M982): the FILES and the SUBTITLES inside them,
+written as `files/subs`. One download can be a container with several `.srt` in it. So `30 files / 55 subtitles`
+is a complete report, and the older shape left open which number it meant. The defect that used to stand here
+(`0 saved (5 as season pack)`) is closed with the same change: a pack now states its own file and subtitle count.
 
 A refused alignment names its cause in the worker's own line and never replaces a fitted value:
 

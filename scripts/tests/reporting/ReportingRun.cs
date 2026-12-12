@@ -222,11 +222,12 @@ internal static class ReportingRun
         // in `reference`. Die alten Marken-Spalten an `sidecars` gibt es nicht mehr — und keine
         // Nachzieh-Anweisung dafür.
         // F-M679: 24 — `badapple` traegt den Member im Schluessel.
-        Check(db.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+        // F-M982: 25 — die Statistik-Zeile traegt neben der Datei-Zahl die Untertitel-Zahl.
+        Check(db.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
               && db.Contains("CREATE TABLE IF NOT EXISTS file (", StringComparison.Ordinal)
               && db.Contains("+ \"FileId TEXT NOT NULL PRIMARY KEY, \"", StringComparison.Ordinal)
               && !db.Contains("ALTER TABLE sidecars ADD COLUMN TvSubtitlesUploadId", StringComparison.Ordinal),
-            "the schema version is bumped with the tables (24 carries the four entity levels, their readable ids, the three source tables and the member key of badapple)");
+            "the schema version is bumped with the tables (25 adds the subtitle counters beside the file counters)");
 
         string api = Read(plugin, "Api/ScribeApiClient.cs");
         Check(api.Contains("\"subtitlePage\"", StringComparison.Ordinal) && api.Contains("c.NId = page[(slash + 1)..]", StringComparison.Ordinal),
