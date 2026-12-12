@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.94",
-        "changelog": "v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of\n       requested again (F-M980). The two download rows show files and the subtitles inside them, e.g.\n       \"30/55\" (F-M982). A full reset now also clears the audio-fit store and the forgotten-title list.",
+        "version": "12.4.2.95",
+        "changelog": "v12.4.2.95: the statistics are back — 12.4.2.94 added two counters without adding their columns to an\n       existing store, so every statistics read failed (F-M982).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.94-dev/Jellyfin.Plugin.SubdlSync_12.4.2.94.zip",
-        "checksum": "cd51dd7dac86a2103208955566a0428a",
-        "timestamp": "2026-12-12T04:25:36Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.95-dev/Jellyfin.Plugin.SubdlSync_12.4.2.95.zip",
+        "checksum": "c8692ba4a69c159371144e1bd619aafd",
+        "timestamp": "2026-12-12T04:35:41Z"
       }
     ]
   }
