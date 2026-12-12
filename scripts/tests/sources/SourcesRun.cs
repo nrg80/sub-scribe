@@ -5380,6 +5380,29 @@ internal static class Program
                 "die vierte Quelle wird GEFRAGT: eine Anfrage an ihre Suche, mit dem Schlüssel aus ihrer Datei und ohne maschinenübersetzte Untertitel",
                 "Urls=" + string.Join(" | ", faenger.Urls));
 
+            // F-M996: nur eine Quelle liefert BEIDE HI-Seiten in einer Antwort. Dort darf der Schluessel
+            // das Merkmal tragen oder nicht, ohne dass zwei Abrufe entstehen — bei den anderen nicht.
+            var osFaehig996 = osRegistry.ByKey(OsEngine.SourceKey)!.Capabilities;
+            var subdlFaehig996 = osRegistry.ByKey(SubdlEngine.SourceKey)!.Capabilities;
+            var anfrage996 = new SourceSearchRequest
+            {
+                ImdbId = "tt0108399",
+                Name = "Test",
+                IsSeries = false,
+                Languages = new[] { "DEU" },
+                HearingImpaired = false,
+            };
+            string osOhne996 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(anfrage996, sweepsBothHiSides: true);
+            string osMit996 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(anfrage996, sweepsBothHiSides: false);
+            var ssFaehig996 = osRegistry.ByKey(SubsourceEngine.SourceKey)!.Capabilities;
+            var tvstFaehig996 = osRegistry.ByKey(TvstEngine.SourceKey)!.Capabilities;
+            Check(
+                osFaehig996.SearchSweepsBothHiSides && subdlFaehig996.SearchSweepsBothHiSides
+                && ssFaehig996.SearchSweepsBothHiSides && osOhne996 != osMit996,
+                "F-M996: os, subdl und ss fuehren beide HI-Seiten in EINER Antwort (Betreiberentscheidung), tvst trennt — der Schluessel folgt der Quelle",
+                "os=" + osFaehig996.SearchSweepsBothHiSides + " subdl=" + subdlFaehig996.SearchSweepsBothHiSides
+                + " ss=" + ssFaehig996.SearchSweepsBothHiSides + " tvst=" + tvstFaehig996.SearchSweepsBothHiSides);
+
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).
             int vorher = faenger.Urls.Count;

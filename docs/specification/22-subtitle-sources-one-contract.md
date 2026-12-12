@@ -420,3 +420,11 @@ Gemessen am 12.12.2026 vor dem Umbau: 504 Fragen in elf Minuten, davon 504 einde
 ### F-M995 — the tvsubtitles season page is kept, not just remembered
 
 **F-M995 [D]:** `/tvshow-<id>-<season>.html` ist ein Onepager über alle Folgen und alle Sprachen einer Staffel (am 12.12.2026 an `tvshow-4246-1.html` gelesen: je Folge Nummer, Titel, Anzahl und ein Link pro Sprache). Bis 12.4.2.104 hielt der Client diese Seite nur im Speicher. Seit 12.4.2.104 liegt sie in der Ablage: Bereich `page:tvst:season:1`, Schlüssel `<show>-<staffel>`, Frist 120 Minuten. Der nächste Lauf liest sie, statt sie erneut zu holen; `[Sub Scribe-Page] read hit`, `read miss` und `write` stehen auf Debug (F-M990).
+
+### F-M996 — one sweep for both HI sides, where the source allows it
+
+**F-M996 [D]:** Ob eine Antwort für beide Seiten des HI-Splits gilt, sagt die Quelle selbst: `SearchSweepsBothHiSides`. Die Hülle fragt dann ohne HI-Merkmal und siebt die bestellte Seite erst nach dem Lesen aus (`Narrow`); der Schlüssel trägt das Merkmal nicht mehr.
+
+Drei Quellen führen beide Seiten: **openSubtitles** fragt es gar nicht ab und markiert jeden Treffer; **subsource** liefert beide Sorten, die Engine warf bisher eine weg; **SubDL** antwortet ohne `hi` mit einer Mischung. Bei SubDL ist die Mischung **kleiner als die Vereinigung** (F-M241: 30 Treffer gegen 13 + 30) — Treffer, die nur auf einer Seite stehen, fehlen darin. Der Betreiber hat am 12.12.2026 entschieden, die Mischung so zu nehmen, wie die Quelle sie anbietet. **tvsubtitles** trennt im Abruf und bleibt beim getrennten Weg.
+
+Die Regel hängt an der Fähigkeit, nicht am Namen: eine vierte Quelle erbt nichts, was sie nicht erklärt hat.

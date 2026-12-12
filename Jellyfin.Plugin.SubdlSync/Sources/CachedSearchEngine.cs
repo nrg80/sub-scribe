@@ -43,6 +43,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly ILogger? _logger;
     private readonly string _scope;
     private readonly IReadOnlyList<string> _targets;
+    private readonly bool _sweepsHi;
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">Die Engine, deren Antworten abgelegt werden.</param>
@@ -63,6 +64,7 @@ public sealed class CachedSearchEngine : ISourceEngine
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         _scope = "answer:" + (inner.Capabilities.Key ?? "source") + ":" + AnswerVersion;
+        _sweepsHi = inner.Capabilities.SearchSweepsBothHiSides;
     }
 
     /// <inheritdoc />
@@ -80,7 +82,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <summary>F-M993: baut den Schlüssel aus der Frage — normalisiert, damit zwei gleiche Fragen ihn treffen.</summary>
     /// <param name="request">Die Suchfrage.</param>
     /// <returns>Der Schlüssel.</returns>
-    public static string KeyOf(SourceSearchRequest? request)
+    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false)
     {
         if (request is null)
         {
@@ -98,7 +100,9 @@ public sealed class CachedSearchEngine : ISourceEngine
          .Append(Norm(request.TmdbId)).Append('|')
          .Append(Norm(request.OsHash)).Append('|')
          .Append(Norm(request.MediaNumber)).Append('|')
-         .Append(request.HearingImpaired is null ? "-" : request.HearingImpaired.Value ? "hi" : "plain").Append('|')
+         .Append(sweepsBothHiSides
+             ? "-"
+             : request.HearingImpaired is null ? "-" : request.HearingImpaired.Value ? "hi" : "plain").Append('|')
          .Append(request.WantsPack ? "pack" : "single").Append('|')
          .Append(request.EarlyStop.ToString(CultureInfo.InvariantCulture));
         return b.ToString();
@@ -107,7 +111,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        string key = KeyOf(request);
+        string key = KeyOf(request, _sweepsHi);
 
         if (TryRead(key) is { } kept)
         {
@@ -122,9 +126,14 @@ public sealed class CachedSearchEngine : ISourceEngine
         // F-M994: gefragt wird BREIT — alle Zielsprachen des Laufs in einem Zug. Was der Aufrufer
         // davon haben will, wird erst nach dem Lesen ausgesiebt (Narrow). Ohne Zielsprachen in der
         // Konfiguration bleibt es bei der Anfrage, wie sie kommt.
-        SourceSearchRequest wide = _targets.Count == 0
-            ? request
-            : request with { Languages = _targets };
+        SourceSearchRequest wide = request with
+        {
+            Languages = _targets.Count == 0 ? request.Languages : _targets,
+
+            // F-M996: fuehrt die Quelle beide HI-Seiten in einer Antwort, wird sie ohne Merkmal gefragt —
+            // sonst schnitte sie die andere Seite schon im Abruf ab.
+            HearingImpaired = _sweepsHi ? null : request.HearingImpaired,
+        };
         SourceSearchAnswer answer = await _inner.SearchAsync(wide, ct).ConfigureAwait(false);
 
         // Ein Fehler ist keine Auskunft über den Bestand — er wird nicht abgelegt.
@@ -162,6 +171,12 @@ public sealed class CachedSearchEngine : ISourceEngine
         }
 
         IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
+
+        // F-M996: fuehrt die Quelle beide HI-Seiten in einer Antwort, siebt erst dieser Schritt sie aus.
+        if (_sweepsHi && request.HearingImpaired is { } hiSeite)
+        {
+            kandidaten = kandidaten.Where(k => k.HearingImpaired == hiSeite).ToList();
+        }
 
         var gewuenscht = (request.Languages ?? Array.Empty<string>())
             .Where(l => !string.IsNullOrWhiteSpace(l))

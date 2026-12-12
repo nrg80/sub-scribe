@@ -246,6 +246,11 @@ public sealed class SubsourceEngine : ISourceEngine
         // hearingImpaired ist ein Feld JEDES Eintrags (gemessen) — die Quelle trennt die Fassungen.
         CanHearingImpaired = true,
 
+        // F-M996: die Quelle fuehrt beide Sorten in ihrer Antwort; die Engine warf die ungewuenschte
+        // bisher selbst weg. Fragt sie ohne Merkmal (was die Huelle beim Sweep tut), gibt sie beide her —
+        // dann darf die Ablage eine Zeile fuer beide fuehren und der Ablauf beim Lesen aussieben.
+        SearchSweepsBothHiSides = true,
+
         // Keine Umrechnung: der Abruf nimmt keine Bildrate entgegen.
         CanConvertFramerate = false,
 

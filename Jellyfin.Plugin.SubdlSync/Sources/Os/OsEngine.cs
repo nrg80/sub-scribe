@@ -194,6 +194,10 @@ public sealed class OsEngine : ISourceEngine
         // hearing_impaired ist ein Feld der Suche UND ein Feld der Abgabe (gemessen).
         CanHearingImpaired = true,
 
+        // F-M996: die Suche nennt kein HI-Merkmal, sie liefert beide Seiten und markiert jeden Treffer
+        // (gemessen: `hearing_impaired` steht im Attribut des Eintrags, nicht in der Abfrage).
+        SearchSweepsBothHiSides = true,
+
         // F-M809: /download nimmt in_fps und out_fps entgegen und rechnet auf dem Server um
         // (dokumentiert in der OpenAPI-Datei; die Felder stehen dort seit dem ersten Abzug). Damit ist
         // ein Kandidat mit 25 fps fuer eine Datei mit 23,976 fps kein Ausschluss mehr, sondern ein

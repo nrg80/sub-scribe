@@ -332,7 +332,7 @@ internal static class Program
         Check("F-M664: in tvst steht die Staffel-ZIP vor dem Einzeleintrag der Folgenseite",
             tvstSource664.Contains("SeasonPackAsync(", StringComparison.Ordinal)
             && tvstSource664.IndexOf("SeasonPackAsync(", StringComparison.Ordinal)
-               < tvstSource664.IndexOf("EpisodePagesAsync(", StringComparison.Ordinal)
+               < tvstSource664.IndexOf("SeasonRowsAsync(", StringComparison.Ordinal)
             && tvstSource664.Contains("if (!regulaerGedeckt || !hiGedeckt)", StringComparison.Ordinal),
             "Staffel-ZIP vor der Folgenliste");
         Check("F-M664: die HI-Treffer von tvst gehen erst NACH beiden regulaeren Stufen weiter",
@@ -342,7 +342,7 @@ internal static class Program
             && tvstSource664.IndexOf("hits.AddRange(hiTreffer);", StringComparison.Ordinal)
                > tvstSource664.IndexOf("hiTreffer.Add(treffer);", StringComparison.Ordinal)
             && tvstSource664.IndexOf("hits.AddRange(hiTreffer);", StringComparison.Ordinal)
-               > tvstSource664.LastIndexOf("EpisodePagesAsync(", StringComparison.Ordinal),
+               > tvstSource664.LastIndexOf("SeasonRowsAsync(", StringComparison.Ordinal),
             "Stufe 3 wird am Ende angehaengt, nicht zwischen den Stufen gesammelt");
 
         // ---- 6. the tvsubtitles upload endpoint: dry run, and refusals -------------------------
@@ -4699,7 +4699,7 @@ internal static class Program
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached993.Contains("public static string KeyOf(SourceSearchRequest? request)", StringComparison.Ordinal)
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false)", StringComparison.Ordinal)
             && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
             && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
@@ -4710,7 +4710,7 @@ internal static class Program
         Check(
             "F-M993/F-M994: die Suche geht breit durch die Huelle, verengt wird nach dem Lesen",
             cached993.Contains("_inner.SearchAsync(wide, ct)", StringComparison.Ordinal)
-            && cached993.Contains("request with { Languages = _targets }", StringComparison.Ordinal)
+            && cached993.Contains("Languages = _targets.Count == 0 ? request.Languages : _targets,", StringComparison.Ordinal)
             && cached993.Contains("return Narrow(answer, request);", StringComparison.Ordinal)
             && cached993.Contains("=> _inner.FetchAsync(request, ct);", StringComparison.Ordinal));
 
@@ -6691,7 +6691,10 @@ internal static class Program
             {
                 "tvshow-512.html" => "tvshow-512.html",
                 "tvshow-512-2.html" => "tvshow-512-2.html",
-                _ when path.StartsWith("episode-", StringComparison.Ordinal) => "episode-31911.html",
+                // F-M995: die Staffelseite nennt je Folge ihre eigene Seite. Die Attrappe hat nur EINE
+                // davon (2x24 → 31911); jede andere Folge bekommt 404 — so wie eine Seite, die es nicht
+                // gibt. Vorher antwortete sie auf JEDE Folge mit derselben Seite.
+                "episode-31911.html" => "episode-31911.html",
                 _ when path.StartsWith("subtitle-", StringComparison.Ordinal) => "subtitle-page.html",
                 _ => null,
             };

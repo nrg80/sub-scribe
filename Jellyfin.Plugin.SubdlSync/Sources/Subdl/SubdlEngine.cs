@@ -288,6 +288,12 @@ public sealed class SubdlEngine : ISourceEngine
         ServesMovies = true,
         CanReport = true,
         CanHearingImpaired = true,
+
+        // F-M996 (Betreiberentscheidung 12.12.2026): ohne `hi` antwortet die API mit der MISCHUNG
+        // (gemessen: 30 Treffer, 11 normal + 19 HI; hi=0 allein gibt 13 und hi=1 allein 30). Die
+        // Vereinigung ist groesser als die Mischung — der Betreiber nimmt die Mischung, wie die Quelle
+        // sie anbietet, und laesst die Seite beim Lesen aussieben.
+        SearchSweepsBothHiSides = true,
         CanOfferSeasonPacks = true,
         CanCreateTitle = false,
         CanQuota = true,

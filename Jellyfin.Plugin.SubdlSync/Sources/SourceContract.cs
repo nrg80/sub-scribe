@@ -207,6 +207,15 @@ public sealed record SourceCapabilities
     /// Ablauf; eine vierte Quelle hätte sie geerbt, ohne dass jemand es merkt.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// Gets F-M996: liefert die Suche dieser Quelle BEIDE Seiten des HI-Splits in einer Antwort, ohne dass
+    /// der Abruf das Merkmal nennt? OpenSubtitles markiert jeden Treffer (`hearing_impaired` im Attribut),
+    /// fragt es aber nicht ab — dort ist eine Antwort für beide Seiten dieselbe Antwort, und die Ablage
+    /// darf eine Zeile für beide führen. SubDL, subsource und tvsubtitles trennen dagegen schon im
+    /// Abruf; dort bleibt das Merkmal Teil der Frage.
+    /// </summary>
+    public bool SearchSweepsBothHiSides { get; init; }
+
     public bool IsMainSearch { get; init; }
 
     /// <summary>
