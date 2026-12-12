@@ -5397,9 +5397,9 @@ internal static class Program
             var ssFaehig996 = osRegistry.ByKey(SubsourceEngine.SourceKey)!.Capabilities;
             var tvstFaehig996 = osRegistry.ByKey(TvstEngine.SourceKey)!.Capabilities;
             Check(
-                osFaehig996.SearchSweepsBothHiSides && subdlFaehig996.SearchSweepsBothHiSides
+                osFaehig996.SearchSweepsBothHiSides && !subdlFaehig996.SearchSweepsBothHiSides
                 && ssFaehig996.SearchSweepsBothHiSides && osOhne996 != osMit996,
-                "F-M996: os, subdl und ss fuehren beide HI-Seiten in EINER Antwort (Betreiberentscheidung), tvst trennt — der Schluessel folgt der Quelle",
+                "F-M996: os und ss fuehren beide HI-Seiten in EINER Antwort, subdl und tvst trennen — der Schluessel folgt der Quelle",
                 "os=" + osFaehig996.SearchSweepsBothHiSides + " subdl=" + subdlFaehig996.SearchSweepsBothHiSides
                 + " ss=" + ssFaehig996.SearchSweepsBothHiSides + " tvst=" + tvstFaehig996.SearchSweepsBothHiSides);
 

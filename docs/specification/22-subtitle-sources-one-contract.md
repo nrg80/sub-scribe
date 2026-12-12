@@ -425,6 +425,8 @@ Gemessen am 12.12.2026 vor dem Umbau: 504 Fragen in elf Minuten, davon 504 einde
 
 **F-M996 [D]:** Ob eine Antwort für beide Seiten des HI-Splits gilt, sagt die Quelle selbst: `SearchSweepsBothHiSides`. Die Hülle fragt dann ohne HI-Merkmal und siebt die bestellte Seite erst nach dem Lesen aus (`Narrow`); der Schlüssel trägt das Merkmal nicht mehr.
 
-Drei Quellen führen beide Seiten: **openSubtitles** fragt es gar nicht ab und markiert jeden Treffer; **subsource** liefert beide Sorten, die Engine warf bisher eine weg; **SubDL** antwortet ohne `hi` mit einer Mischung. Bei SubDL ist die Mischung **kleiner als die Vereinigung** (F-M241: 30 Treffer gegen 13 + 30) — Treffer, die nur auf einer Seite stehen, fehlen darin. Der Betreiber hat am 12.12.2026 entschieden, die Mischung so zu nehmen, wie die Quelle sie anbietet. **tvsubtitles** trennt im Abruf und bleibt beim getrennten Weg.
+So antworten **openSubtitles** (fragt HI gar nicht ab, markiert jeden Treffer) und **subsource** (liefert beide Sorten; ohne Merkmal fällt ihre eigene Siebung weg).
+
+**SubDL** führt das Merkmal weiter im Schlüssel, und zwar aus einem Grund, der gemessen ist. Ohne `hi` antwortet die API mit einer Mischung: über alle Sprachen und je Seite 10 Treffer, während `hi=0` und `hi=1` zusammen 20 haben — es fehlt die Hälfte. `hi=0&hi=1` in einem Aufruf ist kein Sweep, sondern wieder eine Seite (der letzte Parameter gewinnt); `hi=true` und `hi=false` werden ignoriert. Nach der Betreiberregel vom 12.12.2026 holt das Plugin die HI-Seite **nur, wenn die Anfrage sie ausdrücklich nennt** — kein zusätzlicher Abruf auf Verdacht. **tvsubtitles** trennt ebenfalls im Abruf.
 
 Die Regel hängt an der Fähigkeit, nicht am Namen: eine vierte Quelle erbt nichts, was sie nicht erklärt hat.
