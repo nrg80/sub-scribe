@@ -55,6 +55,12 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
+    /// <summary>F-M995: Ablage-Bereich der Staffelseite — eine Zeile je Serie und Staffel.</summary>
+    public const string SeasonScope = "page:tvst:season:1";
+
+    /// <summary>F-M995: die Staffelseite haelt zwei Stunden; neue Folgen erscheinen langsam.</summary>
+    private static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(120);
+
     /// <summary>
     /// F-M678: die Browser-Kennung, die dieses Modul auch in einer eigenen Sitzung mitschickt. Die
     /// Seite liefert ohne sie keine Formularseiten aus.
@@ -746,9 +752,33 @@ public sealed class TvSubtitlesClient
 
         if (string.IsNullOrEmpty(html))
         {
-            var url = string.Format(
-                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
-            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+            // F-M995: die Staffelseite ist der Onepager ueber ALLE Folgen und Sprachen einer Staffel
+            // (gemessen am 12.12.2026 an /tvshow-4246-1.html). Sie wird deshalb abgelegt und nicht nur
+            // im Speicher gehalten: der naechste Lauf liest sie aus der Ablage, statt sie erneut zu holen.
+            string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|" +
+                season.ToString(CultureInfo.InvariantCulture);
+            if (ApiSearchCache.TryGet(SeasonScope, seitenSchluessel, out string? abgelegt)
+                && !string.IsNullOrEmpty(abgelegt))
+            {
+                html = abgelegt;
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read hit {Scope} \"{Key}\" — {Bytes} B (F-M995)",
+                    SeasonScope, seitenSchluessel, html.Length);
+            }
+            else
+            {
+                var url = string.Format(
+                    CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
+                html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+                Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read miss {Scope} \"{Key}\" — asking the site (F-M995)",
+                    SeasonScope, seitenSchluessel);
+                if (!string.IsNullOrEmpty(html))
+                {
+                    ApiSearchCache.Put(SeasonScope, seitenSchluessel, html, SeasonPageLifetime);
+                    Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] write {Scope} \"{Key}\" — {Bytes} B, {Minutes} min (F-M995)",
+                        SeasonScope, seitenSchluessel, html.Length, (int)SeasonPageLifetime.TotalMinutes);
+                }
+            }
+
             lock (_seasonHtml)
             {
                 if (_seasonHtml.Count >= MemoLimit)
