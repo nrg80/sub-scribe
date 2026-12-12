@@ -4743,6 +4743,14 @@ internal static class Program
             handler991.Contains("tmdb:search", StringComparison.Ordinal)
             && handler991.Contains("tmdb:detail", StringComparison.Ordinal));
 
+        string reset992 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeReset.cs")).ConfigureAwait(false);
+        Check(
+            "F-M992: die Ablage laesst sich allein leeren — mit Bestaetigung und nur fuer Verwalter",
+            reset992.Contains("public IActionResult CacheReset([FromQuery] string confirm = \"\")", StringComparison.Ordinal)
+            && reset992.Contains("ApiSearchCache.Clear();", StringComparison.Ordinal)
+            && reset992.Contains("confirmation-missing", StringComparison.Ordinal));
+
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs")).ConfigureAwait(false);

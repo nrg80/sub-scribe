@@ -2247,7 +2247,7 @@
     },
     "T612": {
       "suite": "endpoints",
-      "checks": 2,
+      "checks": 3,
       "requirement": "F-M991"
     }
   }

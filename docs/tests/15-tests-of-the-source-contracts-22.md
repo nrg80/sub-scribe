@@ -42,5 +42,5 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T610:** Die geparste Antwort wird abgelegt, nicht die Seite (F-M989), in `endpoints`. **4 Prüfungen**. Der Dekorator umschließt die Download-Endpunkte, der Schlüssel trägt die Frage und die Parser-Fassung, die Fristen stehen je Art (Suche 60, leere Antwort 30), und Zustände wie das Kontingent kommen nicht in die Ablage.
 
-**T612:** Gecacht wird der geparste Abruf (F-M991), in `endpoints`. **2 Prüfungen**. Die drei Untertitel-Schnittstellen haben keine Roh-Regel mehr, und die geparste Antwort bleibt der Eintrag.
+**T612:** Gecacht wird der geparste Abruf (F-M991) und die Ablage lässt sich allein leeren (F-M992), in `endpoints`. **3 Prüfungen**. Die drei Untertitel-Schnittstellen haben keine Roh-Regel mehr, die geparste Antwort bleibt der Eintrag, und der Knopf `CacheReset` verlangt die Bestätigung.
 

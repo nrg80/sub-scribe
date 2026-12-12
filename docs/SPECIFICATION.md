@@ -41,7 +41,7 @@ states the rule, its constants, its ground and its test.**
 - [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 29 requirements
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
 - [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 52 requirements
-- [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 93 requirements
+- [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 94 requirements
 - [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 72 requirements
 - [16. Non-Goals](specification/16-non-goals.md)
 - [17. Non-Functional Requirements](specification/17-non-functional-requirements.md) — 10 non-functional entries
