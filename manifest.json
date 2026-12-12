@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.101",
-        "changelog": "v12.4.2.101: one rule for every source — what is kept is the parsed answer, HTML and JSON alike; the\n       raw body of a subtitle interface is no longer stored beside it (F-M991).",
+        "version": "12.4.2.102",
+        "changelog": "v12.4.2.102: the parsed answer is kept where the search is actually asked — around the engine, not\n       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the\n       journal as well, so the file shrinks with the rows (F-M990/F-M992).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.101-dev/Jellyfin.Plugin.SubdlSync_12.4.2.101.zip",
-        "checksum": "fac7f111b36edb292b6c3ff4eb558dc9",
-        "timestamp": "2026-12-12T06:03:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.102-dev/Jellyfin.Plugin.SubdlSync_12.4.2.102.zip",
+        "checksum": "526eb97198571b7b38cfe424ae36e1ba",
+        "timestamp": "2026-12-12T06:23:43Z"
       }
     ]
   }
