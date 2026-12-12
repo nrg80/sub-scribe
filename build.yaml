@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.96"
+version: "12.4.2.97"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.97: the statistics now read and write the stored row itself — the page could keep showing
+       zeros from an earlier day while the runs kept counting (F-M986).
   v12.4.2.96: a direction's worker row is now closed by the run that opened it — the Upload row could
        stand on "run" for hours after the run had finished and then read as a failure (F-M984). The
        rows "Single subtitles uploaded" and "Season packs uploaded (files/subs)" name what they count (F-M985).

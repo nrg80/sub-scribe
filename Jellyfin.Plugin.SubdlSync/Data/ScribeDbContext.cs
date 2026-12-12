@@ -2702,6 +2702,32 @@ public sealed class ScribeSet<TEntity>
         }
     }
 
+    /// <summary>
+    /// F-M986: reads ONE row straight from the file, without the area's row cache.
+    /// <para>
+    /// Gemessen am 12.12.2026: die Statistik-Zeile stand seit 11.12. 14:31 still, obwohl ein Reset um
+    /// 20:40 und ein Lauf um 03:20 mit 19 gespeicherten Untertiteln folgten. Der Grund lag im Lesen:
+    /// <see cref="Rows"/> laedt eine Area EINMAL je Kontext und haelt die Instanzen lebenslang; wer
+    /// die Zeile ausserhalb dieses Kontexts schreibt (zweiter Kontext, Neustart, ein Nachzieh-Lauf),
+    /// sieht hier weiter den alten Stand. Fuer die Statistik ist das falsch herum:
+    /// </para>
+    /// <para>
+    /// Sie wird von JEDEM Lauf genau einmal geschrieben und von der Seite dauernd gelesen — die Seite
+    /// darf nie eine Kopie von gestern zeigen. Diese Methode liefert eine unabhaengige Kopie aus der
+    /// Datei; wer sie aendert, gibt sie an <see cref="Upsert"/> weiter.
+    /// </para>
+    /// </summary>
+    /// <param name="id">Business key of the row.</param>
+    /// <returns>A detached copy, or null when the table holds no such row.</returns>
+    public TEntity? ReadFresh(string id)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().ToList()
+                .FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>The first row matching a predicate, or null.</summary>
     /// <param name="predicate">The condition.</param>
     /// <returns>The row, or null.</returns>

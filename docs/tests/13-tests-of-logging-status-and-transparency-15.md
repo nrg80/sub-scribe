@@ -45,3 +45,5 @@
 **T605:** Wer eine Richtungszeile öffnet, schließt sie auch (F-M984), in `endpoints`. **3 Prüfungen**. Der Lauf merkt sich das Öffnen; der Schließer schreibt auch ohne eigenen Ergebnis-Satz; der Merker fällt beim Schließen.
 
 **T606:** Auch die Upload-Pack-Zeile nennt files/subs (F-M985), in `statefile`. **2 Prüfungen**. Die Zeile trägt Datei- und Sub-Zahl, und die Seite rechnet sie als `files/subs`.
+
+**T607:** Statistik frisch gelesen und sofort geschrieben (F-M986), in `statefile`. **3 Prüfungen**. Lesen/Schreiben gehen an der Zeilenkopie vorbei, Zähler und Reset schieben sofort, und der Lauf protokolliert Zuwachs und neuen Stand.

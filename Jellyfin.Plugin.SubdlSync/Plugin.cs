@@ -154,12 +154,17 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
+        // F-M986 (Betreiber-Befund 12.12.2026: „Viele Nullen für gestern 14 Uhr"): frisch aus der
+        // Datei lesen. Der Zeilenspeicher der Area haelt seine Instanzen lebenslang, und die Statistik
+        // wird von jedem Lauf nur einmal geschrieben — die Seite las deshalb den Stand, den ein
+        // frueherer Kontext geladen hatte.
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status");
+        var row = db.StatusStats.ReadFresh("status");
         if (row == null)
         {
             row = new Data.StatusStatsEntity { Id = "status", SinceUtc = DateTime.UtcNow, Updated = DateTime.UtcNow };
             db.StatusStats.Upsert(row);
+            db.FlushPending();
         }
 
         return row;
@@ -203,8 +208,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
 
+        // F-M986: frisch lesen (nicht aus dem Zeilenspeicher) — sonst schreibt ein Lauf alte Summen
+        // plus seinen Zuwachs zurueck und loescht, was ein anderer Weg in der Zwischenzeit dazutat.
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status")
+        var row = db.StatusStats.ReadFresh("status")
             ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = DateTime.UtcNow };
         row.Uploaded += uploaded;
         row.Downloaded += downloaded;
@@ -230,6 +237,24 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
+
+        // F-M986: der Lauf schreibt die Statistik genau EINMAL. Bis hierher konnte der Schreibvorgang
+        // in einer offenen Sammelklammer liegen bleiben (RequestSave zaehlt dann nur) — und wenn die
+        // Klammer haengt oder der Prozess endet, war der Zuwachs weg, ohne Fehlermeldung. Das
+        // Protokoll nennt Zuwachs und neuen Stand, damit der naechste Lauf beweist, dass er ankommt.
+        db.FlushPending();
+        (_loggerFactory?.CreateLogger("SubDL-Stats") ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).LogInformation(
+            "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since}",
+            "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since:u}",
+            uploaded,
+            downloaded,
+            downloadedSubs,
+            downloaded,
+            seasonPackSubs,
+            seasonPacksDownloaded,
+            row.Uploaded,
+            row.Downloaded,
+            row.SinceUtc);
     }
 
     /// <summary>
@@ -278,7 +303,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     public Data.StatusStatsEntity ResetStatusStats()
     {
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status") ?? new Data.StatusStatsEntity { Id = "status" };
+        var row = db.StatusStats.ReadFresh("status") ?? new Data.StatusStatsEntity { Id = "status" };
         row.Uploaded = 0;
         row.Downloaded = 0;
         row.RejectedDownload = 0;
@@ -297,6 +322,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.SinceUtc = DateTime.UtcNow;
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
+        db.FlushPending(); // F-M986: der Reset muss in der Datei stehen, bevor die Seite ihn zeigt
         return row;
     }
 

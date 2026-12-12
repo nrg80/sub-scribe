@@ -2219,6 +2219,11 @@
       "suite": "statefile",
       "checks": 2,
       "requirement": "F-M985"
+    },
+    "T607": {
+      "suite": "statefile",
+      "checks": 3,
+      "requirement": "F-M986"
     }
   }
 }

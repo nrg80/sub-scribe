@@ -257,6 +257,18 @@ internal static class Program
                       .Contains("ADD COLUMN SeasonPackSubsUploaded INTEGER", StringComparison.Ordinal),
                 "F-M985: die Zahl steht im Modell UND im Nachzieh-Befehl fuer bestehende Dateien");
 
+            // ---- F-M986: die Statistik wird frisch gelesen und sofort geschrieben -----------------
+            Console.WriteLine("F-M986: the statistics are read fresh and written at once");
+            string plg986 = File.ReadAllText(Path.Combine(root, "Plugin.cs"));
+            Check(plg986.Contains("db.StatusStats.ReadFresh(\"status\")", StringComparison.Ordinal)
+                  && !plg986.Contains("db.StatusStats.FindById(\"status\")", StringComparison.Ordinal),
+                "F-M986: Lesen und Schreiben der Statistik gehen an der Zeilenkopie vorbei");
+            Check(plg986.Contains("db.FlushPending(); // F-M986", StringComparison.Ordinal)
+                  || (plg986.Split("FlushPending();").Length - 1) >= 2,
+                "F-M986: Zaehler und Reset schieben ihren Schreibvorgang sofort auf die Platte");
+            Check(plg986.Contains("statistics +{Up} up", StringComparison.Ordinal),
+                "F-M986: der Lauf nennt Zuwachs und neuen Stand im Protokoll");
+
             Console.WriteLine($"statefile: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;
         }
