@@ -63,6 +63,13 @@ public class RunSummary
     /// </summary>
     public int SeasonPackSubsUploaded { get; set; }
 
+    /// <summary>
+    /// F-M999 (Betreiber, 12.12.2026: „Und bei upload bitte genauso bilanzieren"): die Untertitel in
+    /// den EINZELNEN Abgaben. Dateien und Untertitel sind auch hier nicht dasselbe — ein Körper kann
+    /// HI und non-HI in einem ZIP tragen.
+    /// </summary>
+    public int UploadedSubs { get; set; }
+
     /// <summary>Gets or sets the number of failed uploads.</summary>
     public int Failed { get; set; }
 
@@ -581,7 +588,8 @@ public sealed class UploadPipeline : IPackFiller
             uploaded: summary.Uploaded,
             rejectedUpload: summary.Refused,
             seasonPacksUploaded: summary.SeasonPacksUploaded,
-            seasonPackSubsUploaded: summary.SeasonPackSubsUploaded); // F-M985
+            seasonPackSubsUploaded: summary.SeasonPackSubsUploaded, // F-M985
+            uploadedSubs: summary.UploadedSubs); // F-M999
     }
 
     public async Task<RunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
@@ -2776,6 +2784,11 @@ public sealed class UploadPipeline : IPackFiller
                     case { Ok: true }:
                         // F-M763: eine Zustellung je annehmender Quelle — nicht eine je Untertitel.
                         summary.Uploaded += System.Math.Max(1, result.AcceptedSources);
+                        // F-M999: die zweite Zahl — aus dem gesendeten Körper, nicht aus Annahmen. Ein
+                        // ZIP trägt seine Einträge, ein einfaches SRT genau einen.
+                        // Eine einzelne Abgabe ist eine Datei mit einem Untertitel — gezählt je
+                        // annehmender Quelle, genau wie die Datei selbst.
+                        summary.UploadedSubs += System.Math.Max(1, result.AcceptedSources);
                         ReportOutcome(item, ItemOutcome.Done);
                         itemUploadedThisRun = true;
                         dieseSpurHochgeladen = true; // F-M589: nur DIESE Spur hat uebertragen

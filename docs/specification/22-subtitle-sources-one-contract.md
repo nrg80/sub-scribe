@@ -470,3 +470,9 @@ The source now says how many subtitles its container held (`ContainerSubtitles` 
 So a pack of ten episodes counts once, with ten subtitles — not ten downloads, and not one subtitle.
 
 A “single” does not have to be one subtitle either. opensubtitles.com hands out a body that may carry the hearing-impaired and the plain version together — one file, two subtitles. The counter therefore reads the container on every answer, not only when the candidate is called a pack: a ZIP counts its subtitle entries, a plain body counts one. The pair in the panel is files and subtitles, and the two numbers part wherever a single fetch brought more than one subtitle — pack or not.
+
+### F-M999 — the upload side balances the same way
+
+Until now only the download direction carried a second number. “Single subtitles uploaded” was a single figure, and only the pack line had files and subtitles. The upload side now shows the same pair: files and subtitles.
+
+A single delivery is one file with one subtitle, counted once per accepting source. A season pack is one file with as many subtitles as it carries members, counted once per accepted container. Both numbers come from what was sent, not from what was copied into the pack.

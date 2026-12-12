@@ -197,13 +197,15 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         long downloadedSubs = 0,
         long seasonPackSubs = 0,
         IReadOnlyDictionary<string, int>? rejectedReasons = null,
-        long seasonPackSubsUploaded = 0)
+        long seasonPackSubsUploaded = 0,
+        long uploadedSubs = 0)
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
             && languageCodesAllocated == 0 && looseSubtitlesRenamed == 0 && brokenReported == 0
             && seasonPacksUploaded == 0 && seasonPacksDownloaded == 0 && fittedToSubtitle == 0
-            && downloadedSubs == 0 && seasonPackSubs == 0 && seasonPackSubsUploaded == 0)
+            && downloadedSubs == 0 && seasonPackSubs == 0 && seasonPackSubsUploaded == 0
+            && uploadedSubs == 0)
         {
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
@@ -227,6 +229,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.DownloadedSubs += downloadedSubs; // F-M980: files/subs
         row.SeasonPackSubs += seasonPackSubs; // F-M980: files/subs
         row.SeasonPackSubsUploaded += seasonPackSubsUploaded; // F-M985: files/subs (upload)
+        row.UploadedSubs += uploadedSubs; // F-M999: files/subs (upload)
         if (rejectedReasons is { Count: > 0 })
         {
             // F-M939: die Gründe zählen mit — als JSON neben der Summe, damit die Statistik die
@@ -318,6 +321,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.DownloadedSubs = 0; // F-M980
         row.SeasonPackSubs = 0; // F-M980
         row.SeasonPackSubsUploaded = 0; // F-M985
+        row.UploadedSubs = 0; // F-M999
         row.SinceUtc = DateTime.UtcNow;
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);

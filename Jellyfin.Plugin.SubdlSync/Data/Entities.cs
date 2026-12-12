@@ -723,6 +723,13 @@ public class StatusStatsEntity
     public long DownloadedSubs { get; set; }
 
     /// <summary>
+    /// F-M999: die zweite Zahl der Abgabe-Richtung (Betreiber, 12.12.2026: „Und bei upload bitte
+    /// genauso bilanzieren"). Wie in der Download-Richtung sind Dateien und Untertitel nicht dasselbe:
+    /// ein Staffelpack ist eine Datei mit vielen Untertiteln.
+    /// </summary>
+    public long UploadedSubs { get; set; }
+
+    /// <summary>
     /// F-M980: dasselbe fuer die Staffelpacks — Untertitel im abgelegten Archiv, nicht bediente
     /// Folgen.
     /// </summary>
