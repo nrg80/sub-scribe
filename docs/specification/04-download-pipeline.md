@@ -72,7 +72,7 @@ A dry run reports the HI pick from the HI pool; the real selection happens after
 
 **F-M47 [D]:** **Configurable refetch interval:** manual / daily / weekly / monthly. **Default: Weekly.** The per-file last-search stamp (the last-search stamp and the stored language list) protects already-downloaded languages and controls re-search. The unified cycle interval governs both directions; the per-direction refetch property is carried for XML compatibility only and read by no code path.
 
-**F-M661 [U] (superseded by F-M959):** **An empty answer buys a longer clock.** Bis 10.12.2026 verlängerte eine leere Antwort den Takt auf das Siebenfache (gedeckelt bei 30 Tagen) und hielt damit den ganzen Eintrag zurück. Die Messung, die dazu führte, bleibt gültig: mit täglichem Takt gingen **2.015 SubDL-Suchen je Lauf** auf **1.160 Ziele**, von denen **1.128** leer zurückkamen (`no candidates`). Der Merker ist mit F-M959 entfallen; die Spalte `LastSearchEmptyUtc` bleibt am Datensatz stehen und entscheidet nichts mehr.
+**F-M661 [U] (superseded by F-M959):** **An empty answer buys a longer clock.** Die Messung, die dazu führte, bleibt gültig: mit täglichem Takt gingen **2.015 SubDL-Suchen je Lauf** auf **1.160 Ziele**, von denen **1.128** leer zurückkamen (`no candidates`). Der Merker ist mit F-M959 entfallen; die Spalte `LastSearchEmptyUtc` bleibt am Datensatz stehen und entscheidet nichts mehr.
 
 **F-M215 [D]:** **A season or range pack is resolved to the episode it belongs to — never saved whole.** A pack must yield exactly one subtitle file per episode, chosen from the pack's own listing:
 
