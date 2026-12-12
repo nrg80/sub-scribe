@@ -42,15 +42,26 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly ISourceEngine _inner;
     private readonly ILogger? _logger;
     private readonly string _scope;
+    private readonly IReadOnlyList<string> _targets;
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">Die Engine, deren Antworten abgelegt werden.</param>
     /// <param name="logger">Für die Lese- und Schreibzeilen (Debug, F-M990).</param>
-    public CachedSearchEngine(ISourceEngine inner, ILogger? logger)
+    /// <param name="targetLanguages">
+    /// F-M994: die Zielsprachen des Laufs aus der Konfiguration. Sie werden EINMAL gefragt und die
+    /// Antwort für alle Sprachvarianten benutzt; welche Sprache der Aufrufer will, entscheidet erst
+    /// das Aussieben nach dem Lesen.
+    /// </param>
+    public CachedSearchEngine(ISourceEngine inner, ILogger? logger, IReadOnlyList<string>? targetLanguages = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         _inner = inner;
         _logger = logger;
+        _targets = (targetLanguages ?? Array.Empty<string>())
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => l.Trim().ToUpperInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         _scope = "answer:" + (inner.Capabilities.Key ?? "source") + ":" + AnswerVersion;
     }
 
@@ -76,12 +87,6 @@ public sealed class CachedSearchEngine : ISourceEngine
             return "empty";
         }
 
-        var sprachen = (request.Languages ?? Array.Empty<string>())
-            .Select(l => (l ?? string.Empty).Trim().ToLowerInvariant())
-            .Where(l => l.Length > 0)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(l => l, StringComparer.Ordinal);
-
         var b = new StringBuilder(160);
         b.Append(Norm(request.Name)).Append('|')
          .Append(Norm(request.OriginalName)).Append('|')
@@ -93,7 +98,6 @@ public sealed class CachedSearchEngine : ISourceEngine
          .Append(Norm(request.TmdbId)).Append('|')
          .Append(Norm(request.OsHash)).Append('|')
          .Append(Norm(request.MediaNumber)).Append('|')
-         .Append(string.Join(",", sprachen)).Append('|')
          .Append(request.HearingImpaired is null ? "-" : request.HearingImpaired.Value ? "hi" : "plain").Append('|')
          .Append(request.WantsPack ? "pack" : "single").Append('|')
          .Append(request.EarlyStop.ToString(CultureInfo.InvariantCulture));
@@ -115,7 +119,13 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (F-M993)", _scope, key);
 
-        SourceSearchAnswer answer = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
+        // F-M994: gefragt wird BREIT — alle Zielsprachen des Laufs in einem Zug. Was der Aufrufer
+        // davon haben will, wird erst nach dem Lesen ausgesiebt (Narrow). Ohne Zielsprachen in der
+        // Konfiguration bleibt es bei der Anfrage, wie sie kommt.
+        SourceSearchRequest wide = _targets.Count == 0
+            ? request
+            : request with { Languages = _targets };
+        SourceSearchAnswer answer = await _inner.SearchAsync(wide, ct).ConfigureAwait(false);
 
         // Ein Fehler ist keine Auskunft über den Bestand — er wird nicht abgelegt.
         if (answer.Fault is null)
@@ -134,7 +144,60 @@ public sealed class CachedSearchEngine : ISourceEngine
             }
         }
 
-        return answer;
+        return Narrow(answer, request);
+    }
+
+    /// <summary>
+    /// F-M994: siebt aus der breiten Antwort das heraus, was DIESER Aufrufer bestellt hat — Sprache
+    /// und Suchbreite. Die abgelegte Zeile bleibt die volle Liste.
+    /// </summary>
+    /// <param name="answer">Die Antwort der Quelle (breit).</param>
+    /// <param name="request">Die Anfrage des Aufrufers.</param>
+    /// <returns>Die verengte Antwort.</returns>
+    private SourceSearchAnswer Narrow(SourceSearchAnswer answer, SourceSearchRequest request)
+    {
+        if (answer.Fault is not null)
+        {
+            return answer;
+        }
+
+        IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
+
+        var gewuenscht = (request.Languages ?? Array.Empty<string>())
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => l.Trim().ToUpperInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+        if (gewuenscht.Count > 0)
+        {
+            Func<string?, string?>? fromSite = SourceLanguages.Voice(Capabilities.Key)?.FromSite;
+            var bleibt = new List<SourceCandidate>(kandidaten.Count);
+            foreach (var kandidat in kandidaten)
+            {
+                // Zuerst in der Schreibweise der Quelle übersetzen, sonst roh vergleichen: eine
+                // unbekannte Schreibweise darf den Kandidaten nicht stillschweigend verschlucken.
+                string? iso = null;
+                try
+                {
+                    iso = fromSite?.Invoke(kandidat.Language);
+                }
+                catch (Exception)
+                {
+                    iso = null;
+                }
+
+                string geprueft = (iso ?? kandidat.Language ?? string.Empty).Trim().ToUpperInvariant();
+                if (geprueft.Length == 0 || gewuenscht.Contains(geprueft))
+                {
+                    bleibt.Add(kandidat);
+                }
+            }
+
+            kandidaten = bleibt;
+        }
+
+        return ReferenceEquals(kandidaten, answer.Candidates)
+            ? answer
+            : new SourceSearchAnswer(kandidaten, answer.Fault);
     }
 
     /// <inheritdoc />

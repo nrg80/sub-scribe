@@ -4708,8 +4708,10 @@ internal static class Program
             && cached993.Contains("TimeSpan.FromMinutes(30)", StringComparison.Ordinal)
             && cached993.Contains("if (answer.Fault is null)", StringComparison.Ordinal));
         Check(
-            "F-M993: die Suche des Ablaufs geht durch die Huelle, der Abruf unveraendert an die Engine",
-            cached993.Contains("SourceSearchAnswer answer = await _inner.SearchAsync(request, ct)", StringComparison.Ordinal)
+            "F-M993/F-M994: die Suche geht breit durch die Huelle, verengt wird nach dem Lesen",
+            cached993.Contains("_inner.SearchAsync(wide, ct)", StringComparison.Ordinal)
+            && cached993.Contains("request with { Languages = _targets }", StringComparison.Ordinal)
+            && cached993.Contains("return Narrow(answer, request);", StringComparison.Ordinal)
             && cached993.Contains("=> _inner.FetchAsync(request, ct);", StringComparison.Ordinal));
 
         // ---- F-M990: jeder Cache-Zugriff protokolliert, aber nur auf Debug --------------------------

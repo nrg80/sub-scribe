@@ -5341,10 +5341,19 @@ internal static class Program
             });
 
             var faenger = new OsSuchFaenger();
+            var osKonfig = new PluginConfiguration();
+
+            // F-M994: gefragt wird BREIT — mit den Zielsprachen des Laufs, nicht mit der einen
+            // Sprache dieser Anfrage. Verengt wird erst nach dem Lesen.
+            string osZiele = string.Join(
+                ",",
+                (osKonfig.DownloadLanguages ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(l => l.ToLowerInvariant()));
             var osRegistry = SourceRegistry.Build(
                 new SourceEngineContext(
                     new HttpClient(faenger), NullLogger.Instance, TimeProvider.System, DataFolder: dir),
-                new PluginConfiguration());
+                osKonfig);
 
             var antwort = osRegistry.ByKey(OsEngine.SourceKey)!
                 .SearchAsync(
@@ -5365,7 +5374,7 @@ internal static class Program
                   && faenger.Urls.Count == 1
                   && faenger.Urls[0].StartsWith("https://api.opensubtitles.com/api/v1/subtitles?", StringComparison.Ordinal)
                   && faenger.Urls[0].Contains("imdb_id=0108399", StringComparison.Ordinal)
-                  && faenger.Urls[0].Contains("languages=de", StringComparison.Ordinal)
+                  && faenger.Urls[0].Contains("languages=" + osZiele, StringComparison.Ordinal)
                   && faenger.Urls[0].Contains("ai_translated=exclude", StringComparison.Ordinal)
                   && faenger.Schluessel.All(k => k == PruefSchluessel),
                 "die vierte Quelle wird GEFRAGT: eine Anfrage an ihre Suche, mit dem Schlüssel aus ihrer Datei und ohne maschinenübersetzte Untertitel",

@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.102.
+**Status:** Implementation — v12.4.2.103.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -52,7 +52,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](specification/21-adding-another-source-checklist-and-pitfalls.md) — pitfalls
  - [21.3 What stays off limits](specification/21-adding-another-source-checklist-and-pitfalls.md) — taboos
 
-- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 158 requirements
+- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 159 requirements
 - [20. References](specification/20-references.md) — 4 requirements
 
 
