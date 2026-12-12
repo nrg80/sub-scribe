@@ -72,39 +72,13 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
                 : ("tmdb:detail", TimeSpan.FromDays(3));
         }
 
-        if (host.Equals("api.subsource.net", StringComparison.OrdinalIgnoreCase))
-        {
-            if (path.Contains("/movies/search", StringComparison.OrdinalIgnoreCase))
-            {
-                // F-M963: die Titelsuche traegt die movieId je Staffel. Dreissig Minuten decken den
-                // Lauf; jede laengere Frist waere ein blinder Fleck fuer eine neue Staffel.
-                // F-M989: eine Frist je ART, nicht je Quelle — Suche 60 Minuten. Die frueheren 30
-                // waren gewachsen, nicht gemessen, und zwangen einen zweiten Lauf derselben Stunde
-                // zu einem vollen zweiten Abruf.
-                return ("subsource:title", TimeSpan.FromMinutes(60));
-            }
-
-            if (path.EndsWith("/subtitles", StringComparison.OrdinalIgnoreCase))
-            {
-                return ("subsource:page", TimeSpan.FromMinutes(120)); // F-M989: Seite, nicht Suche
-            }
-
-            return null;
-        }
-
-        if (host.Equals("api.subdl.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return path.EndsWith("/api/v1/subtitles", StringComparison.OrdinalIgnoreCase)
-                ? ("subdl:search", TimeSpan.FromMinutes(60)) // F-M989: dieselbe Frist wie ueberall
-                : null;
-        }
-
-        if (host.Equals("api.opensubtitles.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return path.EndsWith("/api/v1/subtitles", StringComparison.OrdinalIgnoreCase)
-                ? ("os:search", TimeSpan.FromMinutes(60)) // F-M989
-                : null;
-        }
+        // F-M991 (Betreiber-Entscheidung 12.12.2026: „Gecacht wird der geparste Abruf — html/api(json...)",
+        // „dann ist es einheitlich"): die drei Untertitel-Schnittstellen werden HIER nicht mehr abgelegt.
+        // Ihr Ergebnis liegt bereits geparst in derselben Ablage (CachedDownloadEndpoint, F-M989) — eine
+        // rohe JSON-Antwort daneben war eine zweite Kopie derselben Auskunft, mit eigener Frist, eigenem
+        // Schluessel und eigenem Alter. Eine Regel fuer alle: geparst wird abgelegt, roh nicht.
+        // Nur die Kennungs-Antworten von TMDb bleiben roh: sie werden nicht als Trefferliste gelesen,
+        // sondern als Fakt (Jahr, Laufzeit, Zuordnung) und tragen keine Titel-Suche.
 
         return null;
     }

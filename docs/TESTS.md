@@ -12,7 +12,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 ## Contents
 
 - [1. Tests of the seeder (§2)](tests/01-tests-of-the-seeder-2.md) — 5 tests
-- [2. Tests of the upload pipeline (§3)](tests/02-tests-of-the-upload-pipeline-3.md) — 28 tests
+- [2. Tests of the upload pipeline (§3)](tests/02-tests-of-the-upload-pipeline-3.md) — 29 tests
 - [3. Tests of the download pipeline (§4)](tests/03-tests-of-the-download-pipeline-4.md) — 67 tests
 - [4. Tests of upload postprocessing (§5)](tests/04-tests-of-upload-postprocessing-5.md) — 7 tests
 - [5. Tests of the database refresh (§6)](tests/05-tests-of-the-database-refresh-6.md) — 5 tests
@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](tests/15-tests-of-the-source-contracts-22.md) — 15 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](tests/16-tests-of-the-rules-from-the-test-bench-f-m927-f-m932-f-m941.md) — 202 tests
 
-**612 tests** in 16 chapters. The number is the identity: a test keeps its
+**613 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## How this catalogue is organised

@@ -2753,8 +2753,7 @@ internal static class Program
         Check("F-M555/F-M963: der Handler fasst nur Adressen mit Eintrag in der Richtlinie an, der Schluessel traegt keinen api_key",
             cacheHandler != null
             && cacheHandler.Contains("public static (string Scope, TimeSpan Ttl)? Policy(Uri? uri)", StringComparison.Ordinal)
-            && cacheHandler.Contains("api.subsource.net", StringComparison.Ordinal)
-            && cacheHandler.Contains("api.subdl.com", StringComparison.Ordinal)
+            && cacheHandler.Contains("api.themoviedb.org", StringComparison.Ordinal)
             && cacheHandler.Contains("part.StartsWith(\"api_key=\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
             && cacheHandler.Contains("private const string KeyPrefix = \"url:\";", StringComparison.Ordinal));
         Check("F-M555: er sitzt in BEIDEN HTTP-Ketten (sonst hilft er nur der Haelfte der Aufrufe)",
@@ -4730,6 +4729,20 @@ internal static class Program
             && fit990.Contains("read miss", StringComparison.Ordinal)
             && fit990.Contains("reset cleared the store", StringComparison.Ordinal));
 
+        // ---- F-M991: gecacht wird der geparste Abruf, HTML wie JSON -------------------------------
+        string handler991 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCacheHandler.cs")).ConfigureAwait(false);
+        Check(
+            "F-M991: die Untertitel-Schnittstellen haben keine Roh-Regel mehr",
+            !handler991.Contains("subdl:search", StringComparison.Ordinal)
+            && !handler991.Contains("os:search", StringComparison.Ordinal)
+            && !handler991.Contains("subsource:title", StringComparison.Ordinal)
+            && !handler991.Contains("subsource:page", StringComparison.Ordinal));
+        Check(
+            "F-M991: nur die Kennungs-Antworten von TMDb bleiben roh",
+            handler991.Contains("tmdb:search", StringComparison.Ordinal)
+            && handler991.Contains("tmdb:detail", StringComparison.Ordinal));
+
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeSchedulerCoordinator.cs")).ConfigureAwait(false);
@@ -5950,9 +5963,9 @@ internal static class Program
             Traegt805(quellen805["ScribeAdoptController.cs"], Schreiben805, "HttpPost(\"AdoptUploads\")]"),
             "AdoptUploads geprueft");
         Check(
-            "F-M805: resetting state, resetting one path and restoring a backup are administrator actions",
-            Zaehle805(quellen805["ScribeReset.cs"], Schreiben805) == 3,
-            "drei schreibende Aktionen gezaehlt");
+            "F-M805: reset, one path, restore and the shelf reset are administrator actions",
+            Zaehle805(quellen805["ScribeReset.cs"], Schreiben805) == 4, // F-M992: CacheReset dazu
+            "vier schreibende Aktionen gezaehlt");
         Check(
             "F-M805: listing the backups needs a signed-in user",
             Traegt805(quellen805["ScribeReset.cs"], Lesen805, "HttpGet]"),

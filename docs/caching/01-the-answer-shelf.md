@@ -17,8 +17,8 @@ seasons, because the source answers per season and the run asks per episode.
 
 The shelf keeps answers for four interfaces — TMDb, SubDL, OpenSubtitles and subsource.net — in one file beside the
 plugin database: `api-search-cache.sqlite`, one table `answer` with `Scope`, `Key`, `Body`, `Bytes`, `Hits`,
-`Written` and `TtlSeconds`. The scope names the source and the kind of question (`tmdb:search`, `subsource:page`,
-`subdl:search`, `fact:id-stated`); the key names the question. For an address the key is host, path and query
+`Written` and `TtlSeconds`. The scope names the source and the kind of question (`tmdb:search`, `answer:subdl:1`,
+`answer:tvsubtitles:1`, `fact:id-stated`); the key names the question. For an address the key is host, path and query
 without the credential — SubDL and TMDb pass it as a parameter, subsource and OpenSubtitles as a header.
 
 ### The lifetime is a column, not a constant
@@ -47,6 +47,14 @@ corrected parser reaches every entry immediately because its version is part of 
 Quota, remaining requests and rate limits are never stored. They change with every request, and a stored state is
 a number from yesterday that a run would then decide on. This is the same rule that the statistics row needed on
 12.12.2026: read the row, never a copy of it.
+
+### One rule since 12.12.2026: the parsed answer, not the response (F-M991)
+
+The shelf holds one kind of entry for the subtitle sources: the PARSED answer. A raw JSON body next to it was a
+second copy of the same fact, with its own lifetime, its own key and its own age, and the two could disagree.
+HTML and JSON are treated alike now — what is kept is the result after reading, never the response. Only the
+identifier answers of TMDb stay raw, because they are read as a fact (year, runtime, mapping) and carry no title
+search.
 
 ### What it will not store
 

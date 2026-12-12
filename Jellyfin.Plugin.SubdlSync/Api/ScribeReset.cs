@@ -337,6 +337,36 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
+    /// F-M992: leert die Antwort-Ablage allein — ohne Datenbank, ohne Datei-Cache.
+    /// <para>
+    /// Betreiber-Anweisung 12.12.2026: „Api-Cache-Datenbank für den Zweck im neuen Build am besten
+    /// einmal komplett löschen und neu generieren lassen." Der Umbau auf die geparste Antwort (F-M989,
+    /// F-M991) macht die alten rohen Zeilen wertlos: sie tragen den alten Schlüsselraum (Adresse statt
+    /// Frage), eine andere Frist und keine Parser-Fassung. Sie würden die neuen Einträge nur verdrängen,
+    /// bis der Deckel greift. Deshalb dieser eine Knopf: Tabelle leeren, Datei falten, Datei bleibt.
+    /// </para>
+    /// </summary>
+    /// <param name="confirm">Must be exactly "true".</param>
+    /// <returns>How many rows went.</returns>
+    [Authorize(Policy = "RequiresElevation")]
+    [HttpPost]
+    public IActionResult CacheReset([FromQuery] string confirm = "")
+    {
+        if (!string.Equals(confirm, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(new { ok = false, error = "confirmation-missing" });
+        }
+
+        var vorher = ApiSearchCache.Stats();
+        long rows = vorher.BodyRows + vorher.FactRows;
+        ApiSearchCache.Clear();
+        _logger.LogInformation(
+            "[Sub Scribe] answer shelf cleared on request — {Rows} row(s) removed, the file starts empty and grows again (F-M992)",
+            rows);
+        return Ok(new { ok = true, removed = rows });
+    }
+
+    /// <summary>
     /// Restores the database from a timestamped backup.
     /// </summary>
     /// <param name="confirm">Must be exactly "true".</param>

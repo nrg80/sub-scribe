@@ -40,3 +40,10 @@ One lifetime per kind instead of one per source: search 60 minutes, page or deta
 30 minutes, stated identifier 30 days, guessed identifier 7 days. Quota and rate limits are never stored — they
 change with every request (see `caching/01-the-answer-shelf.md`).
 
+## 2026-12-12 — one rule for HTML and JSON (F-M991)
+
+The shelf kept raw responses for SubDL, OpenSubtitles and subsource.net beside the parsed answers, which was the
+same fact twice: two lifetimes, two keys, two ages that could disagree. Since 12.12.2026 the raw body of a subtitle
+interface is no longer stored — the parsed answer is the entry, for HTML and JSON alike. Only TMDb's identifier
+answers stay raw, because they are read as a fact rather than as a list of offers.
+
