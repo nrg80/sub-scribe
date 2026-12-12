@@ -430,3 +430,13 @@ So antworten **openSubtitles** (fragt HI gar nicht ab, markiert jeden Treffer) u
 **SubDL** führt das Merkmal weiter im Schlüssel, und zwar aus einem Grund, der gemessen ist. Ohne `hi` antwortet die API mit einer Mischung: über alle Sprachen und je Seite 10 Treffer, während `hi=0` und `hi=1` zusammen 20 haben — es fehlt die Hälfte. `hi=0&hi=1` in einem Aufruf ist kein Sweep, sondern wieder eine Seite (der letzte Parameter gewinnt); `hi=true` und `hi=false` werden ignoriert. Nach der Betreiberregel vom 12.12.2026 holt das Plugin die HI-Seite **nur, wenn die Anfrage sie ausdrücklich nennt** — kein zusätzlicher Abruf auf Verdacht. **tvsubtitles** trennt ebenfalls im Abruf.
 
 Die Regel hängt an der Fähigkeit, nicht am Namen: eine vierte Quelle erbt nichts, was sie nicht erklärt hat.
+
+### F-M997 — the season question, and the two other cases the shelf has to catch
+
+**F-M997 [D]:** Three repeats used to miss the shelf every time: the same episode in another language, the HI side of a question already asked, and the next episode of the same season. The first two are covered by F-M994 and F-M996 wherever the source allows it. The third needs a different question.
+
+Capability `SearchTakesSeasonAlone` says whether the source accepts a season without an episode. Three sources do: **subdl** (`season_number` alone), **subsource.net** (one number per season on its season page) and **subf2m.co** (`-season-N`). **tvsubtitles** needs the episode in the fetch, and **moviesubtitles.org** has no series at all. Where the capability is set, the envelope drops the episode from the key. It also drops it from the request it sends, so the source is asked once for the whole season. The caller's episode is picked after reading: a candidate stays when it names that episode, names no episode (a season pack), or spans it as a range. The line `[Sub Scribe-Answer] season question … S<season>` marks the question in the log.
+
+Two consequences are worth stating, because they bound what this can save. A season question can return many more candidates than an episode question did. They are stored as one row, so the first episode of a season pays for the whole season. Every further episode of that season is served from the shelf. Nothing changes across runs: the row lives as long as any other search answer.
+
+**subf2m.co** also joins the HI sweep. Its page has no variant for the hearing impaired at all, so its answer is the same whichever side is asked; the flag was the only thing keeping two questions apart.

@@ -251,6 +251,10 @@ public sealed class SubsourceEngine : ISourceEngine
         // dann darf die Ablage eine Zeile fuer beide fuehren und der Ablauf beim Lesen aussieben.
         SearchSweepsBothHiSides = true,
 
+        // F-M997: die Staffelseite fuehrt EINE Nummer je Staffel; die Folge wird erst beim Lesen
+        // ausgewaehlt (die Engine siebt bei `Episode is > 0` selbst — hier bleibt sie aussen vor).
+        SearchTakesSeasonAlone = true,
+
         // Keine Umrechnung: der Abruf nimmt keine Bildrate entgegen.
         CanConvertFramerate = false,
 

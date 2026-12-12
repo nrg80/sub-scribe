@@ -78,6 +78,13 @@ public sealed class Subf2mEngine : ISourceEngine
         ServesMovies = true,
         // Die Seite führt keine eigene Variante für Hörgeschädigte; das Feld gibt es dort nicht.
         CanHearingImpaired = false,
+
+        // F-M997: seit die Seite HI gar nicht kennt, ist ihre Antwort für beide Seiten dieselbe —
+        // eine Frage bedient beide, der Schlüssel trägt das Merkmal nicht mehr.
+        SearchSweepsBothHiSides = true,
+
+        // F-M997: `-season-N` listet die ganze Staffel; die Folge wählt der Aufrufer beim Lesen.
+        SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
         // F-M654: der Staffel-Slot des UPLOADS bleibt aus — diese Quelle lädt nichts hoch, und ein
         // wahres Feld hier würde die anderen Quellen dauerhaft blockieren.

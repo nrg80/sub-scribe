@@ -5403,6 +5403,24 @@ internal static class Program
                 "os=" + osFaehig996.SearchSweepsBothHiSides + " subdl=" + subdlFaehig996.SearchSweepsBothHiSides
                 + " ss=" + ssFaehig996.SearchSweepsBothHiSides + " tvst=" + tvstFaehig996.SearchSweepsBothHiSides);
 
+            // F-M997: drei Faelle sollen aus dem Cache kommen — andere Sprache, HI-Seite, andere
+            // Folge derselben Staffel. Sprache und HI deckt der breite Abruf; die Folge deckt nur die
+            // Quelle ab, die die Staffel ALLEIN nimmt. Dort faellt die Folgennummer aus dem Schluessel.
+            var f2mFaehig997 = osRegistry.ByKey(Subf2mEngine.SourceKey)!.Capabilities;
+            var tvstFaehig997 = tvstFaehig996;
+            var folgeA997 = new SourceSearchRequest { Name = "Testserie", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" } };
+            var folgeB997 = folgeA997 with { Episode = 4 };
+            string schluesselA997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeA997 with { Episode = null }, sweepsBothHiSides: false);
+            string schluesselB997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeB997 with { Episode = null }, sweepsBothHiSides: false);
+            string mitFolge997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeA997, sweepsBothHiSides: false);
+            Check(
+                subdlFaehig996.SearchTakesSeasonAlone && ssFaehig996.SearchTakesSeasonAlone
+                && f2mFaehig997.SearchTakesSeasonAlone && !tvstFaehig997.SearchTakesSeasonAlone
+                && schluesselA997 == schluesselB997 && mitFolge997 != schluesselA997,
+                "F-M997: subdl, ss und f2m nehmen die Staffel allein — ohne Folge tragen zwei Folgen denselben Schluessel, tvst braucht die Folge",
+                "subdl=" + subdlFaehig996.SearchTakesSeasonAlone + " ss=" + ssFaehig996.SearchTakesSeasonAlone
+                + " f2m=" + f2mFaehig997.SearchTakesSeasonAlone + " tvst=" + tvstFaehig997.SearchTakesSeasonAlone);
+
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).
             int vorher = faenger.Urls.Count;

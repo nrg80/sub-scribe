@@ -44,6 +44,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly string _scope;
     private readonly IReadOnlyList<string> _targets;
     private readonly bool _sweepsHi;
+    private readonly bool _seasonAlone;
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">Die Engine, deren Antworten abgelegt werden.</param>
@@ -65,6 +66,7 @@ public sealed class CachedSearchEngine : ISourceEngine
             .ToArray();
         _scope = "answer:" + (inner.Capabilities.Key ?? "source") + ":" + AnswerVersion;
         _sweepsHi = inner.Capabilities.SearchSweepsBothHiSides;
+        _seasonAlone = inner.Capabilities.SearchTakesSeasonAlone;
     }
 
     /// <inheritdoc />
@@ -111,7 +113,13 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        string key = KeyOf(request, _sweepsHi);
+        // F-M997: nimmt die Quelle die Staffel allein, wird EINMAL je Staffel gefragt — die Folge
+        // traegt dann nicht im Schluessel, und die zweite Folge derselben Staffel trifft dieselbe
+        // Zeile. Welche Folge der Aufrufer will, entscheidet erst das Aussieben nach dem Lesen.
+        SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
+            ? request with { Episode = null }
+            : request;
+        string key = KeyOf(keyReq, _sweepsHi);
 
         if (TryRead(key) is { } kept)
         {
@@ -123,10 +131,18 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (F-M993)", _scope, key);
 
+        // F-M997: die Staffelfrage wird eigens protokolliert — sonst sähe man im Protokoll nicht,
+        // dass die Folge absichtlich fehlt und die Antwort für die ganze Staffel gilt.
+        if (!ReferenceEquals(keyReq, request))
+        {
+            LogUtil.Detail(_logger, "[Sub Scribe-Answer] season question {Scope} \"{Name}\" S{Season} — one answer for every episode, the caller's episode is picked after reading (F-M997)",
+                _scope, request.Name, request.Season);
+        }
+
         // F-M994: gefragt wird BREIT — alle Zielsprachen des Laufs in einem Zug. Was der Aufrufer
         // davon haben will, wird erst nach dem Lesen ausgesiebt (Narrow). Ohne Zielsprachen in der
         // Konfiguration bleibt es bei der Anfrage, wie sie kommt.
-        SourceSearchRequest wide = request with
+        SourceSearchRequest wide = keyReq with
         {
             Languages = _targets.Count == 0 ? request.Languages : _targets,
 
@@ -171,6 +187,18 @@ public sealed class CachedSearchEngine : ISourceEngine
         }
 
         IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
+
+        // F-M997: eine Staffelantwort traegt alle Folgen. Behalten wird, was zu DIESER Folge gehoert:
+        // der Eintrag nennt sie selbst, ist ein Staffelpack (Folge 0) oder deckt sie als Bereich ab.
+        if (_seasonAlone && request is { IsSeries: true, Episode: > 0 })
+        {
+            int folge = request.Episode.Value;
+            kandidaten = kandidaten
+                .Where(k => k.Episode == 0
+                    || k.Episode == folge
+                    || (k.EpisodeFrom > 0 && k.EpisodeEnd > 0 && k.EpisodeFrom <= folge && folge <= k.EpisodeEnd))
+                .ToList();
+        }
 
         // F-M996: fuehrt die Quelle beide HI-Seiten in einer Antwort, siebt erst dieser Schritt sie aus.
         if (_sweepsHi && request.HearingImpaired is { } hiSeite)

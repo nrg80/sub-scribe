@@ -288,6 +288,8 @@ public sealed class SubdlEngine : ISourceEngine
         ServesMovies = true,
         CanReport = true,
         CanHearingImpaired = true,
+        // F-M997: die API nimmt `season_number` ohne `episode_number` — eine Frage je Staffel.
+        SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
         CanCreateTitle = false,
         CanQuota = true,

@@ -216,6 +216,18 @@ public sealed record SourceCapabilities
     /// </summary>
     public bool SearchSweepsBothHiSides { get; init; }
 
+    /// <summary>
+    /// Gets F-M997: nimmt die Quelle die STAFFEL allein — also eine Frage ohne die Folge, deren
+    /// Antwort dann für alle Folgen dieser Staffel gilt? subdl (season_number), subsource.net (die
+    /// Staffelseite führt eine Nummer je Staffel) und subf2m.co (-season-N) können das; tvsubtitles
+    /// braucht die Folge im Abruf und lässt es deshalb aus.
+    /// <para>
+    /// Ist es wahr, fragt die Hülle einmal je Staffel und wählt die Folge erst beim Lesen aus. Der
+    /// Schlüssel trägt dann keine Folge, und die zweite Folge derselben Staffel trifft dieselbe Zeile.
+    /// </para>
+    /// </summary>
+    public bool SearchTakesSeasonAlone { get; init; }
+
     public bool IsMainSearch { get; init; }
 
     /// <summary>
