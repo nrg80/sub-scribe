@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.97",
-        "changelog": "v12.4.2.97: the statistics now read and write the stored row itself — the page could keep showing\n       zeros from an earlier day while the runs kept counting (F-M986).",
+        "version": "12.4.2.98",
+        "changelog": "v12.4.2.98: a run's live numbers follow the same rule as the stored ones — a downloaded candidate\n       that was thrown away counts as a download too, so the rejected line can no longer stand next to\n       a zero (F-M987).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.97-dev/Jellyfin.Plugin.SubdlSync_12.4.2.97.zip",
-        "checksum": "e25360608946c5123db325ee904083e5",
-        "timestamp": "2026-12-12T04:56:05Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.98-dev/Jellyfin.Plugin.SubdlSync_12.4.2.98.zip",
+        "checksum": "61e8870315404e60662f85a9234ae939",
+        "timestamp": "2026-12-12T05:12:52Z"
       }
     ]
   }
