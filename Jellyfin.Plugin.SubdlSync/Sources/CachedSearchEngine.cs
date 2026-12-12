@@ -126,7 +126,10 @@ public sealed class CachedSearchEngine : ISourceEngine
             // F-M990: Treffer werden protokolliert, aber nur im Debug-Modus des Plugins.
             LogUtil.Detail(_logger, "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} candidate(s), no request spent (F-M993)",
                 _scope, key, kept.Candidates.Count);
-            return kept;
+
+            // F-M997: auch eine Zeile aus der Ablage traegt die ganze Staffel — die Folge des
+            // Aufrufers wird genauso ausgesiebt wie bei einer frisch geholten Antwort.
+            return Narrow(kept, request);
         }
 
         LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (F-M993)", _scope, key);

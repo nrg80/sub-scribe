@@ -3501,6 +3501,49 @@ internal static class Program
     /// F-M685: eine Quelle, die NUR antwortet — für die Hülle und die Zähler. Sie tut nichts, sie sagt
     /// nur den Ausgang, den der Prüffall verlangt; kein Netz, keine Adresse, kein Zugang.
     /// </summary>
+    /// <summary>F-M997 trocken: eine Quelle, die Staffeln allein nimmt und mitschreibt, was gefragt wurde.</summary>
+    private sealed class AufzeichnerQuelle : ISourceEngine
+    {
+        /// <summary>Gets die Anfragen, die die Hülle durchgelassen hat.</summary>
+        public List<SourceSearchRequest> Anfragen { get; } = new();
+
+        /// <inheritdoc />
+        public SourceCapabilities Capabilities { get; } = new()
+        {
+            Key = "trockenquelle",
+            DisplayName = "Trockenquelle",
+            SearchTakesSeasonAlone = true,
+        };
+
+        /// <inheritdoc />
+        public IReadOnlyList<SourceField> Fields { get; } = Array.Empty<SourceField>();
+
+        /// <inheritdoc />
+        public Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+        {
+            Anfragen.Add(request);
+            var liste = new List<SourceCandidate>
+            {
+                new("g3", "DEU", false, "Trockenserie S02E03", false) { Season = 2, Episode = 3 },
+                new("g4", "DEU", false, "Trockenserie S02E04", false) { Season = 2, Episode = 4 },
+                new("pack", "DEU", false, "Trockenserie S02", true) { Season = 2, Episode = 0 },
+            };
+            return Task.FromResult(new SourceSearchAnswer(liste, null));
+        }
+
+        /// <inheritdoc />
+        public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("Trockenlauf")));
+
+        /// <inheritdoc />
+        public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+            => Task.FromResult(SourceSendAnswer.Failed("Trockenlauf"));
+
+        /// <inheritdoc />
+        public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+            => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
+    }
+
     private sealed class StarreQuelle : ISourceEngine
     {
         public const string Key = "pruefquelle";
@@ -5420,6 +5463,32 @@ internal static class Program
                 "F-M997: subdl, ss und f2m nehmen die Staffel allein — ohne Folge tragen zwei Folgen denselben Schluessel, tvst braucht die Folge",
                 "subdl=" + subdlFaehig996.SearchTakesSeasonAlone + " ss=" + ssFaehig996.SearchTakesSeasonAlone
                 + " f2m=" + f2mFaehig997.SearchTakesSeasonAlone + " tvst=" + tvstFaehig997.SearchTakesSeasonAlone);
+
+            // F-M997, trocken: der Aufruf selbst wird geprüft — kein Netz, kein Kontingent. Ein
+            // Aufzeichner steht hinter der Hülle und notiert, was die Engine wirklich zu sehen bekommt.
+            // Eigener Ordner je Lauf: eine liegen gebliebene Ablage aus dem vorigen Lauf würde die
+            // erste Frage schon bedienen und den Test stillschweigend entwerten.
+            string trockenOrdner997 = Path.Combine(Path.GetTempPath(), "subdl-sources-997-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(trockenOrdner997);
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
+            var aufzeichner997 = new AufzeichnerQuelle();
+            var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });
+            var folge3_997 = new SourceSearchRequest { Name = "Trockenserie", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" } };
+            var folge4_997 = folge3_997 with { Episode = 4 };
+            var antwort3_997 = gehuellt997.SearchAsync(folge3_997, CancellationToken.None).GetAwaiter().GetResult();
+            var antwort4_997 = gehuellt997.SearchAsync(folge4_997, CancellationToken.None).GetAwaiter().GetResult();
+            Check(
+                aufzeichner997.Anfragen.Count == 1
+                && aufzeichner997.Anfragen[0].Episode == null
+                && aufzeichner997.Anfragen[0].Season == 2
+                && antwort3_997.Candidates.Count == 2
+                && antwort3_997.Candidates.All(k => k.Episode == 3 || k.Episode == 0)
+                && antwort4_997.Candidates.Count == 2
+                && antwort4_997.Candidates.All(k => k.Episode == 4 || k.Episode == 0),
+                "F-M997 trocken: zwei Folgen einer Staffel kosten EINEN Abruf, die Engine sieht keine Folge, jede Antwort trägt nur ihre eigene Folge (plus Staffelpack)",
+                "Anfragen=" + aufzeichner997.Anfragen.Count + " Episode=" + (aufzeichner997.Anfragen.Count > 0 ? aufzeichner997.Anfragen[0].Episode?.ToString() ?? "null" : "—")
+                + " Treffer3=" + antwort3_997.Candidates.Count + " Treffer4=" + antwort4_997.Candidates.Count
+                + " Folgen4=" + string.Join(",", antwort4_997.Candidates.Select(k => k.Episode)));
 
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).
