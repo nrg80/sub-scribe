@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.98",
-        "changelog": "v12.4.2.98: a run's live numbers follow the same rule as the stored ones — a downloaded candidate\n       that was thrown away counts as a download too, so the rejected line can no longer stand next to\n       a zero (F-M987).",
+        "version": "12.4.2.100",
+        "changelog": "v12.4.2.100: every cache operation leaves one line — file, answer and audio-signature stores, read,\n       write and delete — at debug level only (F-M990).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.98-dev/Jellyfin.Plugin.SubdlSync_12.4.2.98.zip",
-        "checksum": "61e8870315404e60662f85a9234ae939",
-        "timestamp": "2026-12-12T05:12:52Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.100-dev/Jellyfin.Plugin.SubdlSync_12.4.2.100.zip",
+        "checksum": "8079f5d0f4a6af639cd6426c94c367ba",
+        "timestamp": "2026-12-12T05:58:37Z"
       }
     ]
   }
