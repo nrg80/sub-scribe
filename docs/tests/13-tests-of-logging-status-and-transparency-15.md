@@ -1,0 +1,40 @@
+## 13. Tests of logging, status and transparency (§15)
+
+**T26:** The counters live in the database, reset with it, and are adopted from the XML exactly once (F-M207)
+
+**T28:** A run that leaves on an exception tears its watchdog down (F-M209)
+
+**T34:** The reject counters, download and upload, persist, reset with the volume counters and render as numbers (F-M218). The type and year counters were withdrawn on and must NOT reappear in any carrier.
+
+**T40:** A `Normal` run counts exactly like a `Debug` run (F-M225)
+
+**T41:** Every plugin line carries its level marker at every setting (F-M226)
+
+**T62:** One message produces exactly one log line at every level (F-M245)
+
+**T65:** A dry run contributes nothing to any of the six counters (F-M247)
+
+**T72:** Every discarded candidate and stream is named with its reason (F-M255)
+
+**T80:** A media container rewrite is reported at `Normal`, the per-track detail at `Verbose` (F-M262)
+
+**T83:** The stored last-run rows survive a restart and are read from the database (F-M265)
+
+**T85:** The waiting row reports the cycle's fate in the right colour (F-M267/F-M268)
+
+**T86:** The refresh detail line names a rebuild fallback without turning the light red (F-M269)
+
+**T87:** The configuration page's structure and wiring hold without a host (F-M270–F-M273)
+
+**T96:** Every path that fetches and then discards a candidate increments the reject counter, the count reconciles with the day's spend (requests = saved + rejected), and both the download and the upload run line print it (F-M286)
+
+**T102:** An arrival cycle updates the Download, Upload and Seeder rows together. Each direction's row carries that cycle's fate: green on work done, yellow on a quota stop, red on a failure. A direction that is switched off is recorded grey/`disabled` rather than green. A scheduled cycle leaves the arrival path out of it entirely (F-M289)
+
+**T103:** With no library selected, a seed step leaves a grey `skipped`/"no libraries selected" seeder row, logs `No libraries selected — seeder not started`, holds no run lock and does not walk the library, neither on a scheduled run nor on an arrival (F-M290)
+
+**T106:** A Jellyfin restart during a run records `ok`/"restart" for the affected worker, not `cancelled`/"user stop". No stop marker exists, so neither the task catch nor the in-cycle path reports a user stop, and both directions keep their own fate. A real stop through the endpoint still records `cancelled`/"user stop" for the direction it names (F-M293)
+
+**T107:** Every worker holding a pending deferred fire shows a yellow `defer` lamp and its own line under the Workers list naming the worker, its stored cause and the moment the fire is due. The fire overrides `ok` AND `cancelled` — a direction with a pending fire is never shown as cancelled — while `failed` and `run` are left alone. The line is gated on the fire alone, so it survives a restart and disappears once the fire is consumed. The seeder never appears (F-M294)
+
+**T158:** Off and manual are named on the status line (F-M352).
+

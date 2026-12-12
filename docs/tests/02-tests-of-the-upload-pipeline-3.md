@@ -1,0 +1,58 @@
+## 2. Tests of the upload pipeline (§3)
+
+**T56:** loose subtitle names resolve through one reader, never through the language mapper (F-M239)
+
+**T68:** A bare episode marker makes the item a series (F-M249, part a)
+
+**T69:** The bare-marker guard rejects release-group suffixes, and the date rule needs text after the date (F-M249, parts a and b)
+
+**T70:** The parser's four new shapes hold, and the library diff is the acceptance (F-M249/F-M250)
+
+**T82:** A media file is rewritten at most once (F-M264)
+
+**T84:** The sweep removes observations but never a verdict (F-M266)
+
+**T166:** A complete season is packable, no matter how much of it sits in the queue (F-M394).
+
+**T167:** Filler material must be uploaded (F-M395).
+
+**T168:** No second pack with the same members, and dead pack rows drop out (F-M396).
+
+**T169:** An `.srt` of SubDL provenance kills the pack (F-M397).
+
+**T170:** Only the `packs` row substantiates a pack (F-M399).
+
+**T171:** The language row establishes the finding (F-M400).
+
+**T172:** "run dry" and one spelling for the mode (F-M401–F-M403).
+
+**T174:** Single upload first, then the season pack. And in the arrival no pack at all (F-M418, F-M420).
+
+**T286:** The cheap header exit (F-M576, F-M88c): the exit stands **before** the stream fetch, asks the mark per source (`IsCompleteFor(earlyHash, quelle, null)`) and `NewestCompletionStamp` delivers the most recent stamp for the loose subtitle question. **1 check** in `endpoints` (245 → 246).
+
+**T287:** The parking of an extraction failure (F-M577): the reason `extraction-failed` stands in the existing plugin database, and the park question (`ExtractRejectIsStale`) takes the track up again after seven days. The **existence check stands before** the writing of the rejection: a missing file is not parked. **2 checks** in `endpoints` (246 → 248).
+
+**T290:** A stored verdict closes the pair (F-M580): `PairIsDecided` asks for a `duplicate-content` verdict on the embedded **or** the loose subtitle row of the pair. The pair question asks this question **before** the source gate, and a stored ruling does not count the counter again. **2 checks** in `endpoints` (250 → 252).
+
+**T291:** The pair question checks only the evidence (F-M581): between `AnyUploadSourceStillWants` and the next member stands neither `QueuedForSource(` nor `SiteLanguage(`. `IrgendeineQuelleHat` exists as its own check piece, and the self-echo branch writes only with evidence: without evidence the line there reads "no source asks for this pair right now, no verdict written". **2 checks** in `endpoints` (252 → 254).
+
+**T292:** "Duplicate" applies per source (F-M582): `SettleDuplicateContent` sends the candidate without evidence to the chain (`DueForAnotherSource`) as long as one source may take it, and `PairIsDecided` closes only on known origin. **2 checks** in `endpoints` (254 → 256).
+
+**T294:** "Duplicate" applies per source in the pack builder (F-M584): `SpurIstGesperrt` asks the pair question per source on `duplicate-self-echo`, and the pack filler uses it instead of the source-neutral rejection. The header exit F-M541 applies only without an open pair. **2 checks** in `endpoints` (258 → 260).
+
+**T295:** Pack and single no longer exclude each other (F-M585): no `deletePublishedSubtitle` in the pack path, the member rows no longer get a pack id, and the single path skips no pack position. `CoveredByPack` reads the episode list of the `packs` row. **3 checks** in `endpoints` (260 → 263).
+
+**T296:** A source without this language does not count as open (F-M586): `NimmtSprache` as the only place for language × source, the filtering in `AnyUploadSourceStillWants` and `SettleDuplicateContent`, the reason `unsupported-language` and the closing in `PairIsDecided`. **3 checks** in `endpoints`.
+
+**T297:** Sources simultaneously instead of in sequence (F-M587): the chain collects the responsible sources (`zustaendig.Add`) and starts them via `Task.WhenAll` with 0–5 % offset (`versatzMs` from `TransferPauseMs`). It returns one failure per source instead of throwing it, and reads `mySubtitles` only with `maxPages: 1`. **3 checks** in `endpoints` (266 → 269).
+
+**T298:** The SubDL id once at the run end (F-M588): the upload remembers the track instead of resolving it immediately. `ResolveDeferredUploadIdsAsync` fetches **one** list call, enters the ids via `SetDeferredSubdlId`, uses each entry exactly once (creation-time order) and pulls the published list once for what was released. **3 checks** in `endpoints` (269 → 272).
+
+**T299:** The pause hangs on the track (F-M589): the flag is set per candidate, the file flag no longer carries a pause, and it stays at exactly one transfer pause in the path. **3 checks** in `endpoints` (272 → 275). The F-M547 check now asks the track flag.
+
+**T300:** Note immediately and timeout per source (F-M590): the mark is written immediately after the source's answer. A timeout without a set `ct` becomes a failure of that source instead of a run abort, and only three tracks without an answer from any source end the run. **3 checks** in `endpoints` (275 → 278).
+
+**T301:** Timeout per source also in the download (F-M591): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on, and only three items without an answer from any source end the run. **3 checks** in `endpoints` (278 → 281).
+
+**T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
+

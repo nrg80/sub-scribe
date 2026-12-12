@@ -110,6 +110,12 @@ def main():
     tests_doc = os.path.join(repo, TESTS)
     if os.path.exists(tests_doc):
         claims.update(read_claims(tests_doc))
+        # The catalogue is split into docs/tests/, one file per chapter; the index holds only the
+        # contents. Without this the claim set would be empty and every binding would look orphaned.
+        tests_dir = os.path.join(repo, "docs", "tests")
+        if os.path.isdir(tests_dir):
+            for name in sorted(f for f in os.listdir(tests_dir) if f.endswith(".md")):
+                claims.update(read_claims(os.path.join(tests_dir, name)))
     book = json.load(open(counts_path, encoding="utf-8"))
     bound = book.get("tests", {})
     suites = book.get("suites", {})
