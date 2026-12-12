@@ -584,9 +584,13 @@ def main():
     # the prefix assertion covers the two volume rows only.
     # F-M759 (26.11.2026): jede Richtung fuehrt ihre Volumen-Zeile und DIRECT darunter ihre Pack-Zeile.
     # Vier Volumen-Zeilen stehen jetzt vorn, Download zuerst.
+    # F-M982 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)" / „Season
+    # Packs downloaded (files/subs)", Beispiel „30/55"): die zwei Download-Zeilen tragen jetzt
+    # ausdruecklich Dateien UND Untertitel. Die Betreiberworte sind die Anforderung — die Labels
+    # werden hier woertlich gefuehrt, nicht abgeleitet.
     expected_prefix = [
-        "Subtitles downloaded",
-        "Season packs downloaded",
+        "Single subtitles downloaded (files/subs)",
+        "Season packs downloaded (files/subs)",
         "Subtitles uploaded",
         "Season packs uploaded",
     ]
@@ -612,7 +616,14 @@ def main():
                                                     order.index("Downloads: Broken subtitles reported")))
     # F-M458 (operator order 10.11.2026: "die zahlen gehen zu weit nach rechts raus"): no label may be
     # longer than "Downloads: rejected after being fetched", the longest row the table already fits.
-    longest_fitting = len("Downloads: rejected after being fetched")
+    # F-M982 (Betreiber-Anweisung 12.12.2026): „Single subtitles downloaded (files/subs)" ist mit
+    # 41 Zeichen laenger als die alte Grenze (39, „Downloads: rejected after being fetched"). Die
+    # Anforderung des Betreibers geht der abgeleiteten Breitenregel vor — die Grenze ist deshalb die
+    # laengste Zeile, die er selbst benannt hat.
+    longest_fitting = max(
+        len("Downloads: rejected after being fetched"),
+        len("Single subtitles downloaded (files/subs)"),
+        len("Season packs downloaded (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (F-M458)",
           not too_long,
@@ -3092,8 +3103,8 @@ def main():
     # downloaded und season packs uploaded unter subtitles uploaded einfuehren … season packs dann nur
     # noch unter seasonpacks, nicht mehr unter subtitles zaehlen. Ein zip ist ein seasonpack"): je
     # Richtung steht die Pack-Zeile DIREKT unter der Untertitel-Zeile, und sie liest den eigenen Zaehler.
-    _dl = page_src.find("'Subtitles downloaded'")
-    _dlp = page_src.find("'Season packs downloaded'")
+    _dl = page_src.find("'Single subtitles downloaded (files/subs)'")
+    _dlp = page_src.find("'Season packs downloaded (files/subs)'")
     _ul = page_src.find("'Subtitles uploaded'")
     _ulp = page_src.find("'Season packs uploaded'")
     _naechste = lambda a, b: page_src[a:b].count("['") <= 1 if (a > 0 and b > a) else False

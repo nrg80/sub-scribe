@@ -121,6 +121,11 @@
       "args": [
         "<root>"
       ]
+    },
+    "statefile": {
+      "args": [
+        "<root>"
+      ]
     }
   },
   "tests": {
@@ -2179,6 +2184,31 @@
       "checks": 4,
       "requirement": "F-M977",
       "title": "Quittung je Folge statt ueber den Medien-Hash"
+    },
+    "T600": {
+      "suite": "archivecache",
+      "checks": 9,
+      "requirement": "F-M980"
+    },
+    "T601": {
+      "suite": "archivecache",
+      "checks": 7,
+      "requirement": "F-M981"
+    },
+    "T602": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M980"
+    },
+    "T603": {
+      "suite": "statefile",
+      "checks": 4,
+      "requirement": "F-M982"
+    },
+    "T604": {
+      "suite": "statefile",
+      "checks": 3,
+      "requirement": "F-M983"
     }
   }
 }

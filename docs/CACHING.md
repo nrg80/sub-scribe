@@ -14,3 +14,16 @@ those of `TERMS.md`.
 
 The rules stand in the chapter files beside this one, one topic per file. This page names them and
 keeps the entry point stable; a rule has exactly one home.
+
+## 2026-12-12 — every download goes through the store (F-M980, F-M981)
+
+Until 12.12.2026 only containers were written, and two sources (opensubtitles.com, moviesubtitles.org) never
+touched the store at all. Now every fetched body is stored: a body that is not a ZIP is wrapped into a one-entry
+container first (`PutBody`/`WrapSingle`) and unwrapped again on the way out (`TryGetBody`). The key names the FILE
+(`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`), never a shared page — the
+archive keys of SubDL/tvsubtitles stay as they are. A hit costs neither a request nor a quota unit; the response
+carries `ServedFromCache` (F-M845).
+
+File names are made portable (F-M981): only letters, digits, `-`, `_` and `.` survive, everything else becomes `_`,
+and a short hash of the original key is appended when anything was replaced. A colon — Windows drive separator and
+alternate data stream, refused by many SMB shares — therefore never reaches the disk.

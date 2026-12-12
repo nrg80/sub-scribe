@@ -423,6 +423,45 @@ public static class AudioFitCache
     }
 
     /// <summary>
+    /// F-M983 (Betreiber-Auftrag 12.12.2026: „Lücken schließen"): löscht die Mess-Ablage ganz.
+    /// <para>
+    /// Der Database Refresh prunt nur ABGELAUFENE Zeilen (<see cref="PruneFile"/>); ein „Reset all"
+    /// ließ die Datei bis hierher stehen, obwohl es „alles vergessen" heißt — bis zu 128 MB Messungen
+    /// zu Dateien, die es im Bestand nicht mehr gibt. Die Datei geht mit ihren WAL-Seiten, weil eine
+    /// zurückbleibende <c>-wal</c> sonst auf die nächste Datei angewendet würde.
+    /// </para>
+    /// </summary>
+    /// <param name="dataFolder">Der Datenordner des Plugins.</param>
+    /// <returns>True, wenn eine Datei entfernt wurde.</returns>
+    public static bool Clear(string? dataFolder)
+    {
+        if (string.IsNullOrWhiteSpace(dataFolder))
+        {
+            return false;
+        }
+
+        string db = Path.Combine(dataFolder, "audio-fit.sqlite");
+        bool weg = false;
+        foreach (string path in new[] { db, db + "-wal", db + "-shm" })
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    weg = true;
+                }
+            }
+            catch (Exception)
+            {
+                // Eine gesperrte Datei ist kein Grund, den Reset zu verlieren.
+            }
+        }
+
+        return weg;
+    }
+
+    /// <summary>
     /// Öffnet die eigene Datenbank und stellt das Schema sicher.
     /// </summary>
     /// <param name="path">Pfad der Datenbank.</param>

@@ -134,6 +134,20 @@ public class DownloadRunSummary
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
 
+    /// <summary>
+    /// F-M980 (Betreiber-Anweisung 12.12.2026: „auch bei einzelsubs kann eine zip mehr als ein srt
+    /// tragen und die Dateianzahl und die Subanzahl so auseinander laufen"): die Zahl der Untertitel,
+    /// die in den abgelegten EINZELDATEIEN steckten. <see cref="Downloaded"/> zaehlt Dateien, dieser
+    /// Zaehler die Untertitel darin — die Statistik zeigt beide als „files/subs".
+    /// </summary>
+    public int DownloadedSubs { get; set; }
+
+    /// <summary>
+    /// F-M980: dasselbe fuer die Staffelpacks — die Zahl der Untertitel, die im abgelegten Archiv
+    /// steckten (nicht die Zahl der bedienten Folgen).
+    /// </summary>
+    public int SeasonPackSubs { get; set; }
+
 
     /// <summary>Gets or sets the count of items skipped by the skip filters (dir/file patterns).</summary>
     public int SkippedByFilter { get; set; }
@@ -1391,6 +1405,8 @@ public sealed class DownloadPipeline : IDisposable
                 downloaded: summary.Downloaded,
                 rejectedDownload: summary.RejectedCandidates,
                 seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
+                seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,
                 fittedToSubtitle: summary.FittedToSubtitle); // F-M928
             _packCover = null;
@@ -1402,6 +1418,8 @@ public sealed class DownloadPipeline : IDisposable
                 downloaded: summary.Downloaded,
                 rejectedDownload: summary.RejectedCandidates,
                 seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
+                seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,
                 fittedToSubtitle: summary.FittedToSubtitle); // F-M928
 
@@ -1532,9 +1550,11 @@ public sealed class DownloadPipeline : IDisposable
             wsMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({Packs} as season pack) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio) ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch ({Reasons}) | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({SavedSubs} subtitle(s) in them, files/subs) | {Packs} season pack file(s) ({PackSubs} subtitle(s) in them, files/subs) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio) ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch ({Reasons}) | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
+            summary.DownloadedSubs, // F-M980: files/subs
             summary.SeasonPacksDownloaded,
+            summary.SeasonPackSubs, // F-M980: files/subs
             summary.FittedToSubtitle + summary.FittedToAudio,
             summary.FittedToSubtitle,
             summary.FittedToAudio,
@@ -3817,11 +3837,13 @@ public sealed class DownloadPipeline : IDisposable
                                             if (ZaehleSeasonPack(hi, true))
                                             {
                                                 summary.SeasonPacksDownloaded++;
+                                                summary.SeasonPackSubs += Api.ArchiveDiskCache.CountSubtitleEntries(hiBytes);
                                             }
                                         }
                                         else
                                         {
                                             summary.Downloaded++;
+                                            summary.DownloadedSubs += Api.ArchiveDiskCache.CountSubtitleEntries(hiBytes);
                                         }
                                         // F-M594: keine Pause mehr HIER — der Takt sitzt als Slot vor dem
                                         // naechsten Abruf (`WaitForTransferSlotAsync` in
@@ -4944,11 +4966,15 @@ public sealed class DownloadPipeline : IDisposable
                         if (ZaehleSeasonPack(cand, true))
                         {
                             summary.SeasonPacksDownloaded++;
+                            // F-M980: die Untertitel im abgelegten Archiv — aus den tatsaechlichen
+                            // Bytes gezaehlt, nicht aus der Trefferliste geraten.
+                            summary.SeasonPackSubs += Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
                         }
                     }
                     else
                     {
                         summary.Downloaded++;
+                        summary.DownloadedSubs += Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
                     }
 
                     // F-M594: derselbe Griff wie bei der HI-Fassung — der Takt ist der Slot vor dem

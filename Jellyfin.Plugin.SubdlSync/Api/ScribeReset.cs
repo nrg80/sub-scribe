@@ -95,6 +95,11 @@ public class ScribeReset : ControllerBase
                 // next, so they go with it.
                 DeleteSideFiles(dbPath);
 
+                // F-M983: die Warteschlange des Verteilers ist laufender Zustand, kein Altbestand —
+                // sie wird geloescht, nicht umbenannt. `ReloadQueues` am Ende des Resets leert danach
+                // den Speicher, sodass Datei und Speicher denselben (leeren) Stand haben.
+                ClearQueueFile(dataDir);
+
                 // F-M181: keep only the most recent backup; delete older .bak-* files.
                 foreach (var old in System.IO.Directory.GetFiles(dataDir, Data.DbFiles.BackupPrefix + "*"))
                 {
@@ -124,6 +129,16 @@ public class ScribeReset : ControllerBase
                 // mitgeloescht.
                 ApiSearchCache.Clear();
 
+                // F-M983 (Betreiber-Auftrag 12.12.2026: „Lücken schließen"): die Mess-Ablage des
+                // Tonabgleichs lag bisher in KEINEM Reset — der Refresh prunte nur abgelaufene Zeilen,
+                // ein "Reset all" ließ bis zu 128 MB Messungen stehen. Sie geht jetzt mit.
+                bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
+
+                // F-M983: die Liste der aus der Bibliothek verschwundenen Einträge (purged-items.json)
+                // hing ebenfalls in keinem Weg — weder Reset noch Refresh. Nach "alles vergessen" darf
+                // sie nicht weiter behaupten, ein Titel sei endgültig weg.
+                int vergessen = ClearPurgedItems(dataDir);
+
 
                 Plugin.Instance.RecreateDbContext();
 
@@ -137,8 +152,8 @@ public class ScribeReset : ControllerBase
                 int gemeldet = ClearReportStore();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared.",
-                    purgedArchives, gemeldet);
+                    "[Sub Scribe] Reset \"all\": status counters zeroed with the database, {Count} cached archive(s) purged, {Reports} report job(s) cleared, audio fit store {Audio}, {Purged} forgotten purged item(s) (F-M983).",
+                    purgedArchives, gemeldet, audioFitWeg ? "deleted" : "absent", vergessen);
             }
             else if (scope.Equals("upload", StringComparison.OrdinalIgnoreCase))
             {
@@ -602,6 +617,49 @@ public class ScribeReset : ControllerBase
         }
     }
 
+    /// <summary>
+    /// F-M983: entfernt <c>purged-items.json</c> samt Zwischendatei und meldet, wie viele Einträge
+    /// vergessen wurden. Die Datei ist kein Altbestand, sondern laufender Zustand — deshalb steht sie
+    /// nicht in <see cref="GetLegacyStateFiles"/>, sondern wird hier gezielt gelöscht.
+    /// </summary>
+    /// <param name="dataDir">Der Datenordner des Plugins.</param>
+    /// <returns>Anzahl der vergessenen Einträge (0, wenn keine Datei lag).</returns>
+    private static int ClearPurgedItems(string dataDir)
+    {
+        string path = Path.Combine(dataDir, "purged-items.json");
+        int anzahl = 0;
+        try
+        {
+            if (System.IO.File.Exists(path))
+            {
+                string roh = System.IO.File.ReadAllText(path);
+                try
+                {
+                    var liste = System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(roh);
+                    anzahl = liste?.Count ?? 0;
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    anzahl = 0; // unlesbar ist auch vergessen
+                }
+
+                System.IO.File.Delete(path);
+            }
+
+            string tmp = path + ".tmp";
+            if (System.IO.File.Exists(tmp))
+            {
+                System.IO.File.Delete(tmp);
+            }
+        }
+        catch (Exception)
+        {
+            // Eine gesperrte Datei ist kein Grund, den Reset zu verlieren.
+        }
+
+        return anzahl;
+    }
+
     private static IReadOnlyList<string> GetLegacyStateFiles() => new[]
     {
         "content-hash-registry.json",
@@ -610,7 +668,40 @@ public class ScribeReset : ControllerBase
         "download-search-state.json",
         "download-search-meta.json",
         "id-not-found-state.json",
-        "qa-fail-state.json",
-        "cycle-queues.json"
+        "qa-fail-state.json"
+
+        // F-M983: "cycle-queues.json" steht NICHT mehr hier. Die Datei ist kein Altbestand, sondern
+        // laufender Zustand des Verteilers: sie wurde frueher umbenannt, waehrend der Verteiler sie
+        // weiter schrieb — danach lagen zwei Staende nebeneinander. Sie wird jetzt geloescht
+        // (ClearQueueFile), und `ReloadQueues` leert danach den Speicher.
     };
+
+    /// <summary>
+    /// F-M983: loescht die Warteschlangendatei des Verteilers, damit nach dem Reset beide Seiten —
+    /// Datei und Speicher — leer sind.
+    /// </summary>
+    /// <param name="dataDir">Der Datenordner des Plugins.</param>
+    /// <returns>True, wenn eine Datei entfernt wurde.</returns>
+    private static bool ClearQueueFile(string dataDir)
+    {
+        bool weg = false;
+        foreach (string name in new[] { "cycle-queues.json", "cycle-queues.json.tmp" })
+        {
+            try
+            {
+                string path = Path.Combine(dataDir, name);
+                if (System.IO.File.Exists(path))
+                {
+                    System.IO.File.Delete(path);
+                    weg = true;
+                }
+            }
+            catch (Exception)
+            {
+                // siehe oben: ein gesperrter Zustand darf den Reset nicht kippen
+            }
+        }
+
+        return weg;
+    }
 }

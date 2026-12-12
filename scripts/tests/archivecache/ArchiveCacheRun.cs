@@ -50,6 +50,24 @@ internal static class Program
     /// <summary>A body that passes the ZIP signature check the cache applies.</summary>
     private static byte[] Zip(int n) => new byte[] { 0x50, 0x4B, 3, 4 }.Concat(Bytes(n)).ToArray();
 
+    /// <summary>F-M980: ein echter Behaelter mit zwei Untertitel-Eintraegen.</summary>
+    private static byte[] ZweierZip()
+    {
+        using var ms = new System.IO.MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (string name in new[] { "a.srt", "b.srt" })
+            {
+                var e = zip.CreateEntry(name);
+                using var es = e.Open();
+                byte[] inhalt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\n" + name + "\r\n");
+                es.Write(inhalt, 0, inhalt.Length);
+            }
+        }
+
+        return ms.ToArray();
+    }
+
     private static int Main(string[] args)
     {
         var root = args.Length > 0 ? args[0] : ScribeRepoPaths.Root;
@@ -413,6 +431,53 @@ internal static class Program
         var stumm = new ArchiveDiskCache();
         stumm.Configure(kleinBasis, 7, 1);
         Check(stumm.Enabled, "F-M767: ohne Logger arbeitet die Ablage weiter, sie sagt nur nichts");
+
+        // ── 7. F-M980: ALLES wird abgelegt — auch eine einzelne SRT ────────────────
+        // Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs, was
+        // nicht gezippt ist wird gezippt. Alles was wir runterladen."
+        Console.WriteLine("7. F-M980: a plain body is wrapped and served again");
+        var alles = new ArchiveDiskCache();
+        alles.Configure(dir + "-alles", 14, 512);
+        byte[] einzelneSrt = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\nHallo\r\n");
+        Check(alles.PutBody("os-4711", einzelneSrt, "os-4711.srt"), "F-M980: eine einzelne SRT wird abgelegt");
+        Check(alles.TryGetBody("os-4711", out byte[]? wieder, out int subs1) && wieder != null,
+            "F-M980: und beim naechsten Mal aus der Ablage gelesen");
+        Check(wieder != null && wieder.SequenceEqual(einzelneSrt),
+            "F-M980: der Leser bekommt die Bytes zurueck, die die Quelle geschickt hat (Ein-Eintrag-Behälter wird entpackt)");
+        Check(subs1 == 1, "F-M980: eine einzelne Datei zaehlt als EIN Untertitel");
+        Check(ArchiveDiskCache.CountSubtitleEntries(einzelneSrt) == 1,
+            "F-M980: auch ohne Ablage zaehlt ein flacher Koerper als ein Untertitel");
+
+        // Ein Behaelter mit mehreren SRT: eine DATEI, mehrere SUBS.
+        byte[] zwei = ZweierZip();
+        Check(ArchiveDiskCache.CountSubtitleEntries(zwei) == 2,
+            "F-M980: ein Behaelter mit zwei SRT zaehlt als EINE Datei mit ZWEI Untertiteln (files/subs laufen auseinander)");
+        Check(alles.PutBody("msub-99", zwei, null), "F-M980: ein Behaelter wird unveraendert abgelegt");
+        Check(alles.TryGetBody("msub-99", out byte[]? beide, out int subs2) && beide != null && beide.Length == zwei.Length,
+            "F-M980: ein Mehrfach-Behälter kommt als Behälter zurueck (nicht entpackt)");
+        Check(subs2 == 2, "F-M980: und meldet seine zwei Untertitel");
+
+        // ── 8. F-M981: der Dateiname ist plattformunabhaengig ──────────────────────
+        Console.WriteLine("8. F-M981: portable file names");
+        var namen = new ArchiveDiskCache();
+        namen.Configure(dir + "-namen", 14, 512);
+        Check(namen.PutBody("os-1", einzelneSrt, "x.srt"), "F-M981: unbedenklicher Schluessel wird geschrieben");
+        string namenOrdner = namen.DirectoryPath ?? (dir + "-namen");
+        string[] dateien = System.IO.Directory.GetFiles(namenOrdner);
+        Check(dateien.Length == 1 && dateien[0].EndsWith("os-1.zip", StringComparison.Ordinal),
+            "F-M981: ein Schluessel aus Buchstaben und Ziffern behaelt seinen Namen");
+        Check(namen.PutBody("os:f:4711", einzelneSrt, "x.srt"),
+            "F-M981: ein Schluessel MIT Doppelpunkt wird ebenfalls abgelegt");
+        dateien = System.IO.Directory.GetFiles(namenOrdner);
+        string mitDoppelpunkt = dateien.FirstOrDefault(d => d.Contains("os_f_4711", StringComparison.Ordinal)) ?? string.Empty;
+        Check(mitDoppelpunkt.Length > 0,
+            "F-M981: der Doppelpunkt wird im Dateinamen ersetzt");
+        Check(!mitDoppelpunkt.Contains(':', StringComparison.Ordinal),
+            "F-M981: kein Doppelpunkt im Dateinamen — Windows und manche SMB-Freigaben lehnen ihn ab");
+        Check(mitDoppelpunkt.Contains('-', StringComparison.Ordinal) && mitDoppelpunkt.EndsWith(".zip", StringComparison.Ordinal),
+            "F-M981: der bereinigte Name traegt einen Kurz-Hash, damit zwei Schluessel nicht auf eine Datei fallen");
+        Check(namen.TryGetBody("os:f:4711", out byte[]? ueberPunkt, out _) && ueberPunkt != null,
+            "F-M981: derselbe Schluessel findet seinen Eintrag wieder (Lesen und Schreiben rechnen gleich)");
 
         Console.WriteLine(Failures.Count == 0
             ? $"archivecache: {_checks} checks, all green."

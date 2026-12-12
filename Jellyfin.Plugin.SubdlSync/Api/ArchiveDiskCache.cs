@@ -343,6 +343,194 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
+    /// F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
+    /// was nicht gezippt ist wird gezippt. Alles was wir runterladen"): stores ANY downloaded body.
+    /// <para>
+    /// A body that is not a ZIP is wrapped into a one-entry ZIP before it is written. That keeps the
+    /// directory a container store (the trim/expiry passes only look at <c>*.zip</c>) and makes a
+    /// single subtitle cacheable at all. The KEY must name the file itself, never a shared page —
+    /// otherwise two different subtitles would share one entry.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Key that names this one file.</param>
+    /// <param name="bytes">The body exactly as the source sent it.</param>
+    /// <param name="entryName">Name to give the wrapped entry (a plain SRT has no name of its own).</param>
+    /// <returns>Whether the body was written.</returns>
+    public bool PutBody(string? key, byte[]? bytes, string? entryName = null)
+    {
+        if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
+        {
+            Log(
+                "not stored \"{Key}\" — {Why} (F-M980)",
+                key ?? "(no key)",
+                !Enabled ? "the cache is off"
+                : string.IsNullOrEmpty(key) ? "no key"
+                : bytes == null ? "no body"
+                : "empty body");
+            return false;
+        }
+
+        byte[] body = LooksLikeZip(bytes) ? bytes : WrapSingle(entryName, bytes);
+        if (body.Length > MaxEntryBytes)
+        {
+            Log("not stored \"{Key}\" — {Bytes} B is above the per-archive ceiling of {Max} B (F-M980)", key, body.Length, MaxEntryBytes);
+            return false;
+        }
+
+        Put(key, body);
+        return true;
+    }
+
+    /// <summary>
+    /// F-M980: reads a body written by <see cref="PutBody"/>. A container that holds exactly ONE
+    /// subtitle is unwrapped again, so the caller gets back what the source had sent; a container
+    /// with several entries is handed over as a container, which is what the caller saw anyway.
+    /// </summary>
+    /// <param name="key">Key that names the file.</param>
+    /// <param name="bytes">The body (unwrapped when the store held a single file).</param>
+    /// <param name="subtitleCount">How many subtitles the stored body carries (1 for a plain file).</param>
+    /// <returns>Whether a live entry was found.</returns>
+    public bool TryGetBody(string? key, out byte[]? bytes, out int subtitleCount)
+    {
+        bytes = null;
+        subtitleCount = 0;
+        if (!TryGet(key, out byte[]? stored) || stored is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        subtitleCount = CountSubtitleEntries(stored);
+        bytes = UnwrapSingle(stored) ?? stored;
+        return bytes.Length > 0;
+    }
+
+    /// <summary>
+    /// F-M980: how many subtitles a downloaded body carries. A plain file carries exactly one; a ZIP
+    /// carries one per subtitle entry. Used for the statistics, which show FILES/SUBS — a single
+    /// download can be one file with three subtitles in it, so the two numbers may differ.
+    /// </summary>
+    /// <param name="body">The body as fetched or as read from the store.</param>
+    /// <returns>The number of subtitles in the body (0 for an empty body).</returns>
+    public static int CountSubtitleEntries(byte[]? body)
+    {
+        if (body == null || body.Length == 0)
+        {
+            return 0;
+        }
+
+        if (!LooksLikeZip(body))
+        {
+            return 1;
+        }
+
+        try
+        {
+            using var zip = new System.IO.Compression.ZipArchive(
+                new MemoryStream(body), System.IO.Compression.ZipArchiveMode.Read);
+            int n = 0;
+            foreach (var e in zip.Entries)
+            {
+                if (IsSubtitleName(e.Name))
+                {
+                    n++;
+                }
+            }
+
+            return n > 0 ? n : 1;
+        }
+        catch (Exception)
+        {
+            // An unreadable container must not make the run refuse a body it already paid for.
+            return 1;
+        }
+    }
+
+    /// <summary>F-M980: whether a body starts with the ZIP signature.</summary>
+    /// <param name="body">Candidate body.</param>
+    /// <returns>True for a ZIP (including an empty one).</returns>
+    public static bool LooksLikeZip(byte[]? body)
+        => body is { Length: > 4 } && body[0] == 'P' && body[1] == 'K';
+
+    /// <summary>F-M980: wraps a plain body into a one-entry ZIP.</summary>
+    /// <param name="entryName">Entry name; a default is used when empty.</param>
+    /// <param name="bytes">The plain body.</param>
+    /// <returns>The container bytes.</returns>
+    public static byte[] WrapSingle(string? entryName, byte[] bytes)
+    {
+        string name = string.IsNullOrWhiteSpace(entryName) ? "subtitle.srt" : Path.GetFileName(entryName.Trim());
+        if (name.Length == 0)
+        {
+            name = "subtitle.srt";
+        }
+
+        using var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.Optimal);
+            using var es = entry.Open();
+            es.Write(bytes, 0, bytes.Length);
+        }
+
+        return ms.ToArray();
+    }
+
+    /// <summary>F-M980: returns the only subtitle entry of a container, or null when it holds none or several.</summary>
+    /// <param name="body">A body that may be a ZIP.</param>
+    /// <returns>The single entry's bytes, or null.</returns>
+    private static byte[]? UnwrapSingle(byte[] body)
+    {
+        if (!LooksLikeZip(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var zip = new System.IO.Compression.ZipArchive(
+                new MemoryStream(body), System.IO.Compression.ZipArchiveMode.Read);
+            System.IO.Compression.ZipArchiveEntry? only = null;
+            foreach (var e in zip.Entries)
+            {
+                if (!IsSubtitleName(e.Name))
+                {
+                    continue;
+                }
+
+                if (only != null)
+                {
+                    return null; // several subtitles — the caller wants the container
+                }
+
+                only = e;
+            }
+
+            if (only == null)
+            {
+                return null;
+            }
+
+            using var es = only.Open();
+            using var ms = new MemoryStream();
+            es.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>F-M980: subtitle file extensions the counter recognises.</summary>
+    /// <param name="name">Entry name.</param>
+    /// <returns>True for a subtitle file.</returns>
+    private static bool IsSubtitleName(string name)
+        => name.EndsWith(".srt", StringComparison.OrdinalIgnoreCase)
+           || name.EndsWith(".ass", StringComparison.OrdinalIgnoreCase)
+           || name.EndsWith(".ssa", StringComparison.OrdinalIgnoreCase)
+           || name.EndsWith(".vtt", StringComparison.OrdinalIgnoreCase)
+           || name.EndsWith(".sub", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Drops expired archives and then the oldest ones until the ceiling is met. Called at run
     /// start, so a run never begins on a full volume.
     /// </summary>
@@ -457,7 +645,53 @@ public sealed class ArchiveDiskCache
         }
     }
 
-    private string PathFor(string key) => Path.Combine(_directory!, key + ".zip");
+    /// <summary>
+    /// F-M981 (Betreiberfrage 12.12.2026: „Der : im cachedateinamen Plattformunabhängig?"): the key is
+    /// turned into a file name that survives every file system this plugin can live on.
+    /// <para>
+    /// NOT portable, and therefore replaced: a colon (Windows drive separator / alternate data
+    /// stream, refused by many SMB shares), and the characters Windows reserves — <c>\ / : * ? " &lt; &gt; |</c>.
+    /// Letters, digits, <c>-</c>, <c>_</c> and <c>.</c> stay as they are, so every key written today
+    /// keeps its name. When anything was replaced, a short hash of the ORIGINAL key is appended: two
+    /// different keys must never end up in the same file.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Logical cache key.</param>
+    /// <returns>File name including the <c>.zip</c> suffix.</returns>
+    private string PathFor(string key)
+    {
+        string safe = SanitizeKey(key);
+        if (!string.Equals(safe, key, StringComparison.Ordinal))
+        {
+            safe = safe + "-" + ShortHash(key);
+        }
+
+        return Path.Combine(_directory!, safe + ".zip");
+    }
+
+    /// <summary>F-M981: replaces everything a file system may refuse with an underscore.</summary>
+    /// <param name="key">Logical cache key.</param>
+    /// <returns>The key reduced to portable characters.</returns>
+    private static string SanitizeKey(string key)
+    {
+        var sb = new System.Text.StringBuilder(key.Length);
+        foreach (char c in key)
+        {
+            bool ok = char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.';
+            sb.Append(ok ? c : '_');
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>F-M981: eight hex characters of the key, used to keep a sanitised name unique.</summary>
+    /// <param name="key">Logical cache key.</param>
+    /// <returns>The short hash.</returns>
+    private static string ShortHash(string key)
+    {
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key));
+        return Convert.ToHexString(hash, 0, 4).ToLowerInvariant();
+    }
 
     /// <summary>
     /// F-M942: Ablageort des Merkers „diese Staffel traegt fuer diese Sprache keine ZIP". Endung
@@ -466,7 +700,18 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Merker-Schluessel.</param>
     /// <returns>Full path of the marker file.</returns>
-    private string MissPathFor(string key) => Path.Combine(_directory!, key + ".miss");
+    private string MissPathFor(string key)
+    {
+        // F-M981: derselbe bereinigte Dateiname wie beim Archiv — ein Merker, den das Dateisystem
+        // ablehnt, waere ein Merker, den es nicht gibt.
+        string safe = SanitizeKey(key);
+        if (!string.Equals(safe, key, StringComparison.Ordinal))
+        {
+            safe = safe + "-" + ShortHash(key);
+        }
+
+        return Path.Combine(_directory!, safe + ".miss");
+    }
 
     /// <summary>
     /// F-M942: liest den Merker, wenn er noch gilt. Ein abgelaufener oder unlesbarer Merker wird

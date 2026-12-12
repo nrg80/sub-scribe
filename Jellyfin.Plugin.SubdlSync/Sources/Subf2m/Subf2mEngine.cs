@@ -350,7 +350,7 @@ public sealed class Subf2mEngine : ISourceEngine
         // F-M845: der gemeinsame Archiv-Cache gilt für jede Quelle, die Behälter anbietet. Ein
         // Einzelabruf gehört NICHT hinein — er gilt genau einer Folge.
         string cacheSchluessel = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
-        if (_context.ArchiveCache is { } cache && cache.TryGet(cacheSchluessel, out byte[]? ausCache)
+        if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
             && ausCache is { Length: > 0 })
         {
             (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
@@ -383,9 +383,12 @@ public sealed class Subf2mEngine : ISourceEngine
         // der nächsten Folge vorgesetzt (dieselbe Grenze wie im Leseteil oben). Ohne diese Zeile war der
         // Leseteil toter Code: gemessen 09.12.2026 stand im ganzen Subf2m-Ordner kein einziges `Put`,
         // also wurde das Staffel-ZIP für jede Folge erneut geladen.
-        if (archiv is { Length: > 0 } && imZip > 1 && _context.ArchiveCache is { } ablage)
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch der Einzelabruf wird
+        // abgelegt. Der Schluessel nennt Slug, Seitenkennung und Eintragsnummer, also genau diese
+        // Datei — die fruehere Grenze (nur Behälter) fällt damit; die Ablage packt Nicht-ZIPs selbst.
+        if (archiv is { Length: > 0 } && _context.ArchiveCache is { } ablage)
         {
-            ablage.Put(cacheSchluessel, archiv);
+            ablage.PutBody(cacheSchluessel, archiv, dateien.Count == 1 ? dateien[0].Name : null);
         }
 
         if (dateien.Count == 0)

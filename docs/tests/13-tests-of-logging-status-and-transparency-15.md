@@ -38,3 +38,6 @@
 
 **T158:** Off and manual are named on the status line (F-M352).
 
+**T603:** Die Download-Zeilen zeigen files/subs (F-M982), in `statefile`. **4 Prüfungen**. Die Statistik-Zeile trägt die Sub-Zahl neben der Datei-Zahl, der Lauf reicht beide weiter, die API liefert beide (auch live), und die Seite schreibt „Single subtitles downloaded (files/subs)" / „Season packs downloaded (files/subs)" und rechnet den Wert aus beiden Zahlen.
+
+**T604:** Ein Voll-Reset lässt keinen Bestand zurück (F-M983), in `statefile`. **3 Prüfungen**. Der Voll-Reset löscht die Mess-Ablage des Tonabgleichs, löscht `purged-items.json` und die Warteschlangendatei (statt sie umzubenennen), und die Ablage bietet dafür einen eigenen Löschweg — `PruneFile` räumt nur Abgelaufenes.

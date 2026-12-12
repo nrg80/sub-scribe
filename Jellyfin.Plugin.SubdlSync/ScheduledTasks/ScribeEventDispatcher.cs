@@ -1756,6 +1756,8 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.SeasonPacksUploaded,   // F-M759
                 delta.SeasonPacksDownloaded, // F-M759
                 delta.FittedToSubtitle,      // F-M928
+                delta.DownloadedSubs,        // F-M980: files/subs
+                delta.SeasonPackSubs,        // F-M980: files/subs
                 delta.RejectedReasons);      // F-M939
         }
         catch (Exception ex)

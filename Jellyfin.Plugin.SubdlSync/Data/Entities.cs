@@ -714,6 +714,20 @@ public class StatusStatsEntity
     /// </summary>
     public long SeasonPacksDownloaded { get; set; }
 
+    /// <summary>
+    /// F-M980 (Betreiber-Anweisung 12.12.2026: zwei Zeilen, die ausdruecklich files/subs zeigen):
+    /// die Zahl der UNTERTITEL, die in den abgelegten Einzeldateien steckten. Die Nachbarspalte zaehlt
+    /// die DATEIEN — ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die beiden
+    /// Zahlen auseinander und werden als „files/subs" angezeigt.
+    /// </summary>
+    public long DownloadedSubs { get; set; }
+
+    /// <summary>
+    /// F-M980: dasselbe fuer die Staffelpacks — Untertitel im abgelegten Archiv, nicht bediente
+    /// Folgen.
+    /// </summary>
+    public long SeasonPackSubs { get; set; }
+
 
     /// <summary>
     /// F-M286: candidates FETCHED and then thrown away, per direction — every reject path, not the QA

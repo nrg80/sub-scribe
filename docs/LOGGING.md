@@ -125,14 +125,19 @@ is Verbose.
 
 ```
 [N] download: started
-[N] download: finished — lock released. 11 saved (6 as season pack) | 10 fitted (10 against the embedded subtitle, 0 to audio) (120.5s) | 6 saved without significance | 39 archive hit(s) | processed 8/8 queued
+[N] download: finished — lock released. 11 saved (11 subtitle(s) in them, files/subs) | 6 season pack file(s) (78 subtitle(s) in them, files/subs) | 10 fitted (10 against the embedded subtitle, 0 to audio) (120.5s) | 6 saved without significance | 39 archive hit(s) | processed 8/8 queued
 ```
 
 The per-file lines between these two are left out here; their own sections carry them. The closing line separates
 the two ways on purpose: `N fitted (X against the embedded subtitle, Y to audio)`. Two ways that produce the same
-result may never run into one counter, or the line would claim a provenance that is not true (F-M913). One defect
-stands open as of 06.12.2026: the left number counts files saved alone, while the season-pack parenthetical counts
-every file of a packed season, so a run can read `0 saved (5 as season pack)`.
+result may never run into one counter, or the line would claim a provenance that is not true (F-M913).
+
+Since 12.12.2026 both download counters carry TWO numbers (F-M982): the FILES and the SUBTITLES inside them, written
+as `files/subs`. A single download can be a container with several `.srt` in it, so `30 files / 55 subtitles` is a
+correct and complete report — the older shape named only one number and left open which of the two it meant. The
+defect that used to stand here (`0 saved (5 as season pack)`: the left number counted files saved alone, the
+parenthetical counted every file of a packed season) is closed with the same change, because a pack now states
+its own file and subtitle count instead of bleeding into the left number.
 
 A refused alignment names its cause in the worker's own line and never replaces a fitted value:
 

@@ -198,6 +198,38 @@ internal static class Program
                   && sched.Contains("ParseInstant(fields, \"postprocessDefer\")", StringComparison.Ordinal),
                 "F-M445: the armed moment is persisted under the old field name and read back");
 
+            // ---- F-M982: die zwei Download-Zeilen zeigen files/subs --------------------------------
+            Console.WriteLine("F-M982: statistics show files/subs");
+            string ent982 = File.ReadAllText(Path.Combine(root, "Data", "Entities.cs"));
+            Check(ent982.Contains("public long DownloadedSubs { get; set; }", StringComparison.Ordinal)
+                  && ent982.Contains("public long SeasonPackSubs { get; set; }", StringComparison.Ordinal),
+                "F-M982: die Statistik-Zeile traegt die Sub-Zahl neben der Datei-Zahl");
+            string delta982 = File.ReadAllText(Path.Combine(root, "Pipeline", "StatusCounterDelta.cs"));
+            Check(delta982.Contains("downloadedSubs:", StringComparison.Ordinal)
+                  && delta982.Contains("seasonPackSubs:", StringComparison.Ordinal),
+                "F-M982: der Lauf reicht beide Zahlen an die Zeile weiter");
+            string ctrl982 = File.ReadAllText(Path.Combine(root, "Api", "ScribeStatusController.cs"));
+            Check(ctrl982.Contains("DownloadedSubs =", StringComparison.Ordinal)
+                  && ctrl982.Contains("SeasonPackSubs =", StringComparison.Ordinal),
+                "F-M982: die API liefert beide Zahlen (auch live waehrend eines Laufs)");
+            string page982 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
+            Check(page982.Contains("'Single subtitles downloaded (files/subs)'", StringComparison.Ordinal)
+                  && page982.Contains("'Season packs downloaded (files/subs)'", StringComparison.Ordinal)
+                  && page982.Contains("filesSubs(s.Downloaded, s.DownloadedSubs)", StringComparison.Ordinal),
+                "F-M982: die Seite zeigt files/subs und rechnet die Anzeige aus beiden Zahlen");
+
+            // ---- F-M983: kein Bestand bleibt beim Reset zurueck ------------------------------------
+            Console.WriteLine("F-M983: the reset leaves no store behind");
+            string reset983 = File.ReadAllText(Path.Combine(root, "Api", "ScribeReset.cs"));
+            Check(reset983.Contains("AudioFitCache.Clear(dataDir)", StringComparison.Ordinal),
+                "F-M983: der Voll-Reset loescht die Mess-Ablage des Tonabgleichs mit");
+            Check(reset983.Contains("ClearPurgedItems(dataDir)", StringComparison.Ordinal)
+                  && reset983.Contains("ClearQueueFile(dataDir)", StringComparison.Ordinal),
+                "F-M983: purged-items.json und die Warteschlange gehen mit — die eine geloescht, die andere nicht mehr umbenannt");
+            string audio983 = File.ReadAllText(Path.Combine(root, "Qa", "AudioFitCache.cs"));
+            Check(audio983.Contains("public static bool Clear(string? dataFolder)", StringComparison.Ordinal),
+                "F-M983: die Ablage bietet einen eigenen Loeschweg (PruneFile raeumt nur Abgelaufenes)");
+
             Console.WriteLine($"statefile: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;
         }

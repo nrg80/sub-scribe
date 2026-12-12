@@ -34,3 +34,8 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T396:** The language inquiry of the source (F-M735), in `sources`. **5 checks**: each of the three sources yields an inquiry and names its code for `DEU`. The two sites carry a supported-languages statement, the third carries **none** (`null`, not empty). A language that a site does not carry is denied, while the open source and an unknown key never deny. The return path delivers the plugin database's ISO identifier (`gr` → `GRE`, `cz` → `CZE`, `jp` → `JPN`). The unknown yields `null`. And in `Pipeline/` as well as `ScheduledTasks/` no file asks a client for its language chart any more.
 
+**T600:** Alles Heruntergeladene liegt in der gemeinsamen Ablage (F-M980), in `archivecache`. **9 Prüfungen**. Eine einzelne SRT wird abgelegt, beim nächsten Mal gelesen und kommt byte-gleich zurück; sie zählt als EIN Untertitel. Ein Behälter mit zwei SRT zählt als EINE Datei mit ZWEI Untertiteln; er wird unverändert abgelegt und als Behälter zurückgegeben. `CountSubtitleEntries` beantwortet beide Fälle auch ohne Ablage.
+
+**T601:** Der Dateiname der Ablage ist plattformunabhängig (F-M981), in `archivecache`. **7 Prüfungen**. Ein Schlüssel aus Buchstaben und Ziffern behält seinen Namen; ein Schlüssel mit Doppelpunkt wird geschrieben, der Doppelpunkt wird ersetzt, der bereinigte Name trägt einen Kurz-Hash, und derselbe Schlüssel findet seinen Eintrag wieder.
+
+**T602:** Jede Quelle fragt die Ablage vor dem Abruf (F-M980), in `sources`. **3 Prüfungen**. opensubtitles liest die Ablage und legt jeden Körper ab — die Frage steht vor `DownloadAsync`; moviesubtitles ebenso vor seinem Abruf; subf2m legt auch den Einzelabruf ab, die alte Grenze „nur mehr als eine Datei" ist gefallen.

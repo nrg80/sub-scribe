@@ -1870,13 +1870,34 @@ internal static class Program
 
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
-              && ss845.Contains("_ablage.TryGet(ablageSchluessel", StringComparison.Ordinal)
-              && ss845.Contains("_ablage.Put(ablageSchluessel", StringComparison.Ordinal),
-            "F-M845: die fuenfte Quelle legt ihre Behaelter in die gemeinsame Ablage und liest sie zuerst");
-        Check(ss845.Contains("IstBehaelter(zip)", StringComparison.Ordinal),
-            "F-M845: abgelegt wird nur ein Archiv (ZIP-Signatur), keine einzelne SRT");
+              && ss845.Contains("_ablage.TryGetBody(ablageSchluessel", StringComparison.Ordinal)
+              && ss845.Contains("_ablage?.PutBody(ablageSchluessel", StringComparison.Ordinal),
+            "F-M845/F-M980: die fuenfte Quelle legt ALLES in die gemeinsame Ablage (auch eine einzelne SRT) und liest sie zuerst");
+        Check(!ss845.Contains("IstBehaelter(zip))\n                {", StringComparison.Ordinal),
+            "F-M980: die alte Grenze (nur ein Archiv wird abgelegt) ist gefallen — der Schluessel nennt den Eintrag, nicht die Seite");
         Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
             "F-M845: die Antwort sagt, ob die Bytes aus der Ablage kamen");
+
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
+        // was nicht gezippt ist wird gezippt. Alles was wir runterladen"): JEDE Quelle fragt die
+        // gemeinsame Ablage VOR dem Abruf — ein Treffer kostet keinen Aufruf und keine Einheit.
+        string os980 = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
+        Check(os980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              && os980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal),
+            "F-M980: opensubtitles liest die Ablage und legt jeden Koerper ab");
+        Check(os980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              < os980.IndexOf("DownloadAsync(dateiId", StringComparison.Ordinal),
+            "F-M980: die Frage steht VOR dem Abruf — sonst waere der Treffer eine bezahlte Zeile");
+        string msub980 = File.ReadAllText(Path.Combine(sourcesDir, "Msub", "MsubEngine.cs"));
+        Check(msub980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              && msub980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal)
+              && msub980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+                 < msub980.IndexOf("_weg.FetchAsync(", StringComparison.Ordinal),
+            "F-M980: moviesubtitles fragt die Ablage ebenfalls zuerst und legt danach ab");
+        string sf980 = File.ReadAllText(Path.Combine(sourcesDir, "Subf2m", "Subf2mEngine.cs"));
+        Check(sf980.Contains("PutBody(cacheSchluessel", StringComparison.Ordinal)
+              && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
+            "F-M980: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
 
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 

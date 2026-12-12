@@ -274,6 +274,8 @@ public class ScribeStatusController : ControllerBase
         {
             Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
             Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
+            // F-M980: files/subs — der live laufende Lauf traegt seine Sub-Zahl schon mit.
+            DownloadedSubs = row.DownloadedSubs + (laufendAbruf * laufAbruf.DownloadedSubs),
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
             // F-M939: die Summe allein ließ die Frage „was waren die zwei?" offen — hier stehen die
             // Gründe daneben. Gelesen aus der Zeile; ein laufender Lauf trägt seine Gründe erst am Ende ein.
@@ -284,6 +286,7 @@ public class ScribeStatusController : ControllerBase
             BrokenReported = row.BrokenReported, // F-M455
             SeasonPacksUploaded = row.SeasonPacksUploaded + (laufendAbgabe * laufAbgabe.SeasonPacksUploaded), // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded + (laufendAbruf * laufAbruf.SeasonPacksDownloaded), // F-M759
+            SeasonPackSubs = row.SeasonPackSubs + (laufendAbruf * laufAbruf.SeasonPackSubs), // F-M980
             LanguageCodesAllocated = row.LanguageCodesAllocated,
             LooseSubtitlesRenamed = row.LooseSubtitlesRenamed,
             SinceUtc = row.SinceUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
@@ -546,6 +549,8 @@ public class ScribeStatusController : ControllerBase
             Downloaded = row.Downloaded,
             SeasonPacksUploaded = row.SeasonPacksUploaded, // F-M759
             SeasonPacksDownloaded = row.SeasonPacksDownloaded, // F-M759
+            DownloadedSubs = row.DownloadedSubs, // F-M980: files/subs
+            SeasonPackSubs = row.SeasonPackSubs, // F-M980: files/subs
             RejectedDownload = row.RejectedDownload,
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons), // F-M939
             RejectedUpload = row.RejectedUpload,

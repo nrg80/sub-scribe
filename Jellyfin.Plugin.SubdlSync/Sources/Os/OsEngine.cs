@@ -546,6 +546,28 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles … alles was wir runterladen"):
+        // erst die Ablage fragen. Ein Treffer kostet KEINEN Abruf — und damit auch keine Einheit des
+        // Tageskontingents. Der Schluessel nennt die Datei selbst (file_id), nicht die Seite: die
+        // Quelle liefert je Datei einen Koerper, und zwei Dateien duerfen sich nicht eine Zeile teilen.
+        string cacheKey = "os-" + dateiId;
+        if (_context.ArchiveCache is { } ablage
+            && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out int subsInAblage)
+            && ausAblage is { Length: > 0 })
+        {
+            _context.Trace?.Invoke(
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, {subsInAblage} subtitle(s), no request spent (F-M980)");
+            return new SourceFetchAnswer(
+                ausAblage,
+                "os-" + dateiId + ".srt",
+                satzId.Length > 0 ? satzId : dateiId,
+                SourceNeutral.ContentHash(ausAblage))
+            {
+                Status = 200,
+                ServedFromCache = true,
+            };
+        }
+
         try
         {
             // GEMESSEN: hier MUSS die Datei-Kennung stehen. Mit der Satz-Kennung antwortet die Quelle
@@ -572,6 +594,11 @@ public sealed class OsEngine : ISourceEngine
             string name = ticket.FileName.Length > 0
                 ? ticket.FileName
                 : "os-" + dateiId + ".srt";
+
+            // F-M980: der Koerper wandert in die Ablage — auch ein einzelnes SRT, das dafuer in
+            // einen Ein-Eintrag-Behälter gepackt wird. Beim naechsten Mal kostet dieselbe Datei
+            // weder Abruf noch Kontingent.
+            _context.ArchiveCache?.PutBody(cacheKey, bytes, name);
 
             return new SourceFetchAnswer(bytes, name, satzId.Length > 0 ? satzId : dateiId,
                 SourceNeutral.ContentHash(bytes))

@@ -47,6 +47,8 @@ public readonly struct StatusCounterDelta
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
         long fittedToSubtitle = 0,
+        long downloadedSubs = 0,
+        long seasonPackSubs = 0,
         IReadOnlyDictionary<string, int>? rejectedReasons = null)
     {
         Uploaded = uploaded;
@@ -59,6 +61,8 @@ public readonly struct StatusCounterDelta
         BrokenReported = brokenReported;
         SeasonPacksUploaded = seasonPacksUploaded;
         SeasonPacksDownloaded = seasonPacksDownloaded;
+        DownloadedSubs = downloadedSubs; // F-M980
+        SeasonPackSubs = seasonPackSubs; // F-M980
         FittedToSubtitle = fittedToSubtitle; // F-M928
         RejectedReasons = rejectedReasons ?? new Dictionary<string, int>(); // F-M939
     }
@@ -108,12 +112,19 @@ public readonly struct StatusCounterDelta
     /// </summary>
     public long SeasonPacksDownloaded { get; }
 
+    /// <summary>Gets F-M980: subtitles contained in the saved single files of this run.</summary>
+    public long DownloadedSubs { get; }
+
+    /// <summary>Gets F-M980: subtitles contained in the saved season archives of this run.</summary>
+    public long SeasonPackSubs { get; }
+
     /// <summary>Gets a value indicating whether this delta leaves the statistics row untouched.</summary>
     public bool IsEmpty
         => Uploaded == 0 && Downloaded == 0
            && RejectedDownload == 0 && RejectedUpload == 0 && FittedToAudio == 0 && FittedToSubtitle == 0
            && LanguageCodesAllocated == 0 && LooseSubtitlesRenamed == 0 && BrokenReported == 0
-           && SeasonPacksUploaded == 0 && SeasonPacksDownloaded == 0;
+           && SeasonPacksUploaded == 0 && SeasonPacksDownloaded == 0
+           && DownloadedSubs == 0 && SeasonPackSubs == 0;
 
     /// <summary>
     /// F-M247: builds the delta for one direction run, discarding everything a dry run produced.
@@ -158,6 +169,9 @@ public readonly struct StatusCounterDelta
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,
             seasonPacksDownloaded: downloadDry ? 0
                 : (download?.SeasonPacksDownloaded ?? 0) + (download?.RejectedFetchedPacks ?? 0),
+            // F-M980: die files/subs-Zahlen. Ein trockener Lauf hat nichts abgelegt, also 0.
+            downloadedSubs: downloadDry ? 0 : download?.DownloadedSubs ?? 0,
+            seasonPackSubs: downloadDry ? 0 : download?.SeasonPackSubs ?? 0,
             // F-M939: die Aufschlüsselung gehört zum Abruf; ein trockener Lauf trägt keine bei.
             rejectedReasons: downloadDry ? null : download?.RejectedByReason);
     }

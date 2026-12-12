@@ -145,7 +145,7 @@ public sealed class ScribeDbContext : IDisposable
     /// Beide Hälften laufen im selben Lauf (`IdModel`), hängen aber am BESTAND, nicht am Marker — ein
     /// Zwischenstand in einer Datei wird beim nächsten Start nachgeholt.
     /// </summary>
-    public const int CurrentSchemaVersion = 24;
+    public const int CurrentSchemaVersion = 25;
 
     /// <summary>
     /// F-M671/F-M672: die DDL der vier Entity-Tabellen. Sie steht hier, wo die anderen Tabellen

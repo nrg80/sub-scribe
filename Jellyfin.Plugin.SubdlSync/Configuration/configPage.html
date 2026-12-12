@@ -1432,11 +1432,20 @@
                             // the seeder renamed so its name carries the language. The last two rows are
                             // the only ones that are NOT a direction: they count FILES the run edited on
                             // disk, and the seeder serves both directions, so neither carries a prefix.
+                            // F-M980: „files/subs" — Dateien und die darin enthaltenen Untertitel.
+                            var filesSubs = function (files, subs) {
+                                return (files || 0) + '/' + (subs || 0);
+                            };
                             var rows = [
-                                ['Subtitles downloaded', s.Downloaded || 0, true],
+                                // F-M980 (Betreiber-Anweisung 12.12.2026): die zwei Download-Zeilen
+                                // zeigen DATEIEN und die darin enthaltenen UNTERTITEL als „files/subs".
+                                // Ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die
+                                // beiden Zahlen auseinander (Beispiel 30/55) — die fruehere Zeile zeigte
+                                // nur eine Zahl und liess die Frage offen, was sie zaehlt.
+                                ['Single subtitles downloaded (files/subs)', filesSubs(s.Downloaded, s.DownloadedSubs), true],
                                 // F-M759: Season packs stehen direkt unter ihrer Richtung — ein Zip ist
                                 // ein Season pack, und seine Folgen zaehlen nicht mehr als Untertitel.
-                                ['Season packs downloaded', s.SeasonPacksDownloaded || 0, true],
+                                ['Season packs downloaded (files/subs)', filesSubs(s.SeasonPacksDownloaded, s.SeasonPackSubs), true],
                                 ['Subtitles uploaded', s.Uploaded || 0, true],
                                 ['Season packs uploaded', s.SeasonPacksUploaded || 0, true],
                                 ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
