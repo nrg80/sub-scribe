@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.94"
+version: "12.4.2.95"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.95: the statistics are back — 12.4.2.94 added two counters without adding their columns to an
+       existing store, so every statistics read failed (F-M982).
   v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of
        requested again (F-M980). The two download rows show files and the subtitles inside them, e.g.
        "30/55" (F-M982). A full reset now also clears the audio-fit store and the forgotten-title list.

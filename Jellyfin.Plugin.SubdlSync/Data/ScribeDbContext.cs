@@ -1516,6 +1516,24 @@ public sealed class ScribeDbContext : IDisposable
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
+
+            // F-M982 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)"): die
+            // beiden Sub-Zahlen neben den Datei-Zahlen. Sie erreichen eine bestehende Datei additiv,
+            // wie die Zaehler von F-M759 — und genau dieser Fall war am 12.12.2026 der Defekt: die
+            // erste Fassung hob den Marker und vergass die Spalten, die frische Datei hatte sie aus dem
+            // Modell, die bestehende nicht, und die Statistik antwortete leer, weil jedes SELECT ueber
+            // das Modell an „no such column: DownloadedSubs" scheiterte.
+            if (!existing.Contains("DownloadedSubs"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN DownloadedSubs INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column DownloadedSubs added to status_stats.");
+            }
+
+            if (!existing.Contains("SeasonPackSubs"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubs INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubs added to status_stats.");
+            }
         }
         catch (Exception ex)
         {

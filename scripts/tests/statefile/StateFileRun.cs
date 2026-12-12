@@ -230,6 +230,22 @@ internal static class Program
             Check(audio983.Contains("public static bool Clear(string? dataFolder)", StringComparison.Ordinal),
                 "F-M983: die Ablage bietet einen eigenen Loeschweg (PruneFile raeumt nur Abgelaufenes)");
 
+            // ---- F-M982: jede Zahl der Statistik erreicht eine BESTEHENDE Datei -----------------
+            // Der Defekt vom 12.12.2026: die Spalten standen im Modell, aber nicht in der
+            // Nachzieh-Liste. Eine frische Datei hatte sie, die laufende nicht — und jedes SELECT
+            // ueber das Modell scheiterte an "no such column", die Statistik blieb leer.
+            Console.WriteLine("F-M982: every statistics column reaches an existing file");
+            // Eine frische Datei legt EF aus dem Modell an; in eine BESTEHENDE kommt eine neue Spalte
+            // ausschliesslich ueber die Nachzieh-Liste. Der Defekt vom 12.12.2026: die Spalten standen
+            // im Modell, aber nicht in der Liste — die laufende Datei kannte sie nicht, jedes SELECT
+            // scheiterte an "no such column", und die Statistik blieb leer.
+            string dbSrc = File.ReadAllText(Path.Combine(root, "Data", "ScribeDbContext.cs"));
+            Check(dbSrc.Contains("ADD COLUMN DownloadedSubs INTEGER", StringComparison.Ordinal)
+                  && dbSrc.Contains("ADD COLUMN SeasonPackSubs INTEGER", StringComparison.Ordinal),
+                "F-M982: beide Sub-Zahlen haben ihren Nachzieh-Befehl fuer bestehende Dateien");
+            Check(dbSrc.Contains("PRAGMA table_info(status_stats)", StringComparison.Ordinal),
+                "F-M982: der Nachzieh-Lauf fragt die vorhandenen Spalten vorher ab");
+
             Console.WriteLine($"statefile: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;
         }
