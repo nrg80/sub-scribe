@@ -461,10 +461,15 @@ public sealed class ScribeSeeder
                     // wuerden alte Namen befragt. Vorher fragte jede Quelle (bis zu drei) und jede
                     // Verzweigung in UploadTodoFor dieselben Verzeichnisse erneut — bis zu neun
                     // Durchläufe je Item, gemessen 209,8 s gegen 75,1 s bei 2 500 Items.
+                    long vorLoose = itemTakt.ElapsedMilliseconds;
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
+                    profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;
+                    long vorQuellen = itemTakt.ElapsedMilliseconds;
                     // F-M546: die Queue wird je Quelle gefuellt. Ein Item, das nur tvst noch braucht,
                     // steht danach nur in der tvst-Queue — SubDL und mst halten es nicht mehr offen.
                     var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose);
+                    profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
+                    profil.GateItems++;
                     if (todoQuellen.Count > 0)
                     {
                         var eintrag = Clone(qi);
@@ -1814,6 +1819,15 @@ public sealed class ScribeSeeder
 
         public long UploadGateMs { get; set; }
 
+        /// <summary>F-M1016: der Verzeichnisblick je Item (FindLooseSrts).</summary>
+        public long LooseMs { get; set; }
+
+        /// <summary>F-M1016: die Quellenpruefung je Item (UploadTodoSources).</summary>
+        public long QuellenMs { get; set; }
+
+        /// <summary>F-M1016: wie viele Items das Upload-Tor ueberhaupt betreten haben.</summary>
+        public int GateItems { get; set; }
+
         public int Items { get; set; }
 
         public int Seen { get; set; }
@@ -1825,7 +1839,7 @@ public sealed class ScribeSeeder
             double jeItem = Items == 0 ? 0 : (double)LoopMs / Items;
             LogUtil.Normal(
                 logger,
-                "[Sub Scribe-Seed] scan profile ({Direction}, F-M1011): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms",
+                "[Sub Scribe-Seed] scan profile ({Direction}, F-M1011): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Quellen} ms)",
                 direction,
                 EnumerateMs,
                 Items,
@@ -1835,7 +1849,10 @@ public sealed class ScribeSeeder
                 ObserveMs,
                 AllocMs,
                 DownloadGateMs,
-                UploadGateMs);
+                UploadGateMs,
+                GateItems,
+                LooseMs,
+                QuellenMs);
         }
     }
 }

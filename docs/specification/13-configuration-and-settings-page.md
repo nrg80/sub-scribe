@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1016 [G]:** **The upload gate names its two halves.** Measured 13.12.2026: the scan spent 228 s of 315 s in
+the upload gate for 2,696 items, while the same gate cost under a second that morning. The profile line now splits it into
+the folder look and the source question, each with a millisecond count, so the next measurement names the slow half
+instead of the whole block. No behaviour changes.
+
 **F-M1015 [G]:** **A detected language goes into the store, never into the media file.** Operator order 13.12.2026
 ("Lass das file unangetastet"). Until now the seeder wrote the detected language into the container, which rewrote the
 file, changed its hash and forced every registry row to move with it — measured on 16 episodes, each about four seconds

@@ -1649,6 +1649,12 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var seed1016 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1016: die Profilzeile trennt Ordnerblick und Quellenpruefung",
+            seed1016.Contains("folder {Loose} ms, sources {Quellen} ms", StringComparison.Ordinal)
+            && seed1016.Contains("profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;", StringComparison.Ordinal)
+            && seed1016.Contains("profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;", StringComparison.Ordinal), "");
+
         var gate1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/LanguageTagGate.cs"));
         var seed1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1015: der Seeder laesst die Datei unangetastet",
