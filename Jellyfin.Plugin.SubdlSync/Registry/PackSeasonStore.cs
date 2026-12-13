@@ -63,6 +63,9 @@ public static class PackSeasonStore
 
     private static ScribeSqliteContext? _db;
 
+    /// <summary>F-M1023: die Protokollausgabe fuer die Ruecklese-Zeile; wird beim Anhaengen gesetzt.</summary>
+    public static Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
+
     /// <summary>
     /// Attaches the store. Called once when the plugin builds its data context; without it the pack
     /// planning judges every season on every run, exactly as before.
@@ -360,11 +363,26 @@ public static class PackSeasonStore
                 }
 
                 db.SaveChanges();
+
+                // F-M1023: das Urteil wird zurueckgelesen. Bis heute stand im Log keine einzige Zeile,
+                // ob ein "kein Pack" ueberhaupt angekommen ist — und ohne diese Zeile ist ein
+                // Zustandsspeicher von einem stillen Fehlschlag nicht zu unterscheiden.
+                var zurueck = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
+                bool angekommen = zurueck != null
+                    && string.Equals(zurueck.Signature, signature, StringComparison.Ordinal)
+                    && string.Equals(zurueck.Verdict, verdict ?? string.Empty, StringComparison.Ordinal);
+                Pipeline.LogUtil.Detail(
+                    Logger,
+                    "[Sub Scribe] verdict {Id}: {Ergebnis} ({Sig})",
+                    id,
+                    angekommen ? "stored" : "NOT stored — the read-back found another value",
+                    signature);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Ein Urteil, das nicht gespeichert werden kann, kostet nur den nächsten Lauf — nie den Lauf.
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe] verdict {Id}: write failed — {Msg}", id, ex.Message);
         }
     }
 
