@@ -1649,6 +1649,12 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var seed1017 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1017: ein Registry-Zugriff je Scan, ein Hash je Folge",
+            seed1017.Contains("_scanRegistry ??= new Registry.ContentHashRegistry(db)", StringComparison.Ordinal)
+            && seed1017.Contains("knownHash ?? registry.GetMediaHash(mediaPath)", StringComparison.Ordinal)
+            && seed1017.Contains("UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge)", StringComparison.Ordinal), "");
+
         var seed1016 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1016: die Profilzeile trennt Ordnerblick und Quellenpruefung",
             seed1016.Contains("folder {Loose} ms, sources {Quellen} ms", StringComparison.Ordinal)

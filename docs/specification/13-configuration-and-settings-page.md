@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1017 [G]:** **One media hash per episode, one store handle per scan.** Measured 13.12.2026: the upload gate cost
+198 s for 1,626 episodes while the same gate had cost 0.8 s that morning. Cause: every source question built its own
+registry handle, and a fresh handle reads the file-hash table again — about four thousand times per scan. The scan now
+opens one handle and computes each episode's hash once, then passes it down. Nothing else changes: the same questions are
+asked, only not from a cold cache each time.
+
 **F-M1016 [G]:** **The upload gate names its two halves.** Measured 13.12.2026: the scan spent 228 s of 315 s in
 the upload gate for 2,696 items, while the same gate cost under a second that morning. The profile line now splits it into
 the folder look and the source question, each with a millisecond count, so the next measurement names the slow half

@@ -298,6 +298,7 @@ public sealed class ScribeSeeder
             // F-M1011 (Auftrag 13.12.2026: „inwieweit laesst sich der seeding-prozess optimieren"):
             // ein Leerlauf kostete 5:51 fuer „0 upload queued" — ohne Messung waere jede Optimierung
             // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
+            _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
             var profil = new ScanProfile();
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
@@ -467,7 +468,20 @@ public sealed class ScribeSeeder
                     long vorQuellen = itemTakt.ElapsedMilliseconds;
                     // F-M546: die Queue wird je Quelle gefuellt. Ein Item, das nur tvst noch braucht,
                     // steht danach nur in der tvst-Queue — SubDL und mst halten es nicht mehr offen.
-                    var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose);
+                    // F-M1017: EIN Hash je Folge, danach nur noch durchreichen.
+                    string? hashDerFolge = null;
+                    try
+                    {
+                        hashDerFolge = new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext)
+                            .GetMediaHash(mediaPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogUtil.Detail(_logger, "[Sub Scribe-Seed] media hash not readable for {File}: {Msg}",
+                            System.IO.Path.GetFileName(mediaPath), ex.Message);
+                    }
+
+                    var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
                     profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
                     profil.GateItems++;
                     if (todoQuellen.Count > 0)
@@ -795,7 +809,8 @@ public sealed class ScribeSeeder
         string mediaPath,
         Configuration.PluginConfiguration config,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null)
+        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        string? knownHash = null)
     {
         var offen = new List<Configuration.SubtitleProvider>();
         try
@@ -807,7 +822,7 @@ public sealed class ScribeSeeder
             bool? isSeries = MediaKindFor(item, mediaPath);
             foreach (var quelle in UploadSources(config, isSeries))
             {
-                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose))
+                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose, knownHash))
                 {
                     offen.Add(quelle);
                 }
@@ -957,12 +972,18 @@ public sealed class ScribeSeeder
         Configuration.PluginConfiguration config,
         Configuration.SubtitleProvider quelle,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null)
+        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        string? knownHash = null)
     {
         try
         {
             var db = Plugin.Instance!.SharedDbContext;
-            var registry = new Registry.ContentHashRegistry(db);
+
+            // F-M1017: EIN Registry (und damit EIN OshashCache) je Scan. Vorher baute jeder Aufruf
+            // sein eigenes, und jeder frische Cache hat die Tabelle der Datei-Hashes neu gelesen —
+            // bei ~4.000 Aufrufen je Scan ist das der Unterschied zwischen 198 s und unter einer
+            // Sekunde. Der Cache ist DB-gestuetzt, muss aber dieselbe Instanz sein, um zu wirken.
+            var registry = _scanRegistry ??= new Registry.ContentHashRegistry(db);
 
             var allSubs = (probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))?
                 .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
@@ -982,7 +1003,7 @@ public sealed class ScribeSeeder
                     return false;
                 }
 
-                string looseHash = registry.GetMediaHash(mediaPath);
+                string looseHash = knownHash ?? registry.GetMediaHash(mediaPath);
                 if (looseHash == null)
                 {
                     return true;
@@ -991,7 +1012,11 @@ public sealed class ScribeSeeder
                 return SidecarsNeedWork(looseOnly, looseHash, quelle);
             }
 
-            string? mediaHash = registry.GetMediaHash(mediaPath);
+            // F-M1017: der Medien-Hash wird EINMAL je Folge berechnet (Aufrufer) und hier nur
+            // uebergeben. Vorher holte sich JEDE Quelle einen eigenen ContentHashRegistry mit eigenem,
+            // leerem Oshash-Cache — und jede dieser Instanzen hat die Datei neu gelesen. Gemessen:
+            // 198 s fuer 1.626 Folgen; mit warmem Cache lag derselbe Scan bei 0,8 s.
+            string? mediaHash = knownHash ?? registry.GetMediaHash(mediaPath);
             if (mediaHash == null)
             {
                 return true;
@@ -1382,6 +1407,9 @@ public sealed class ScribeSeeder
     /// unveraendertes Verhalten an jeder Aufrufstelle.
     /// </para>
     /// </summary>
+    /// <summary>F-M1017: der eine Registry-Zugriff eines Scans (siehe UploadTodoFor).</summary>
+    private Registry.ContentHashRegistry? _scanRegistry;
+
     private sealed class StreamProbe
     {
         private readonly IMediaSourceManager _manager;
