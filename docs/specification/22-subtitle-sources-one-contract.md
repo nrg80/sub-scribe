@@ -508,3 +508,14 @@ The reason was a missing handover: the engine sets `ServedFromCache` on a shelf 
 `OutcomeOf` did not carry it into the outcome, so the counter never saw it. A cache hit now stays a
 cache hit all the way to the statistics, and a pack that served no episode does not count as a
 download.
+
+#### The same pack, counted five times
+
+The run of 13.12.2026 09:20 asked for one episode after another and each one bought the same season
+pack again. The log shows the price: `hit "v2-Yst7cnnRbP" — 163778 B, written 0.0 h ago` right before
+`pack counted "Agent.X.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-RUDR" — 10 subtitle(s)`. The body came off the
+disk, yet the counter saw a download.
+
+The flag was set in the client (`DownloadOutcome.ServedFromCache`) and dropped in the engine, which built
+its answer from the bytes alone. It travels again: a pack read from the shelf counts once, with the pack
+that was actually fetched.

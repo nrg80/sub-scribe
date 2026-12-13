@@ -557,6 +557,10 @@ public sealed class SubdlEngine : ISourceEngine
         return new SourceFetchAnswer(inhalt, name, nId, SourceNeutral.ContentHash(inhalt))
         {
             Status = outcome.Status,
+            // F-M998: lag das Archiv schon auf der Platte („v2-…", written 0.0 h ago), war das kein
+            // Abruf. Das Kennzeichen entsteht im Client und ging hier verloren — ein und dasselbe
+            // Staffelpack stand danach fünfmal als Download in der Statistik.
+            ServedFromCache = outcome.ServedFromCache,
         };
     }
 
