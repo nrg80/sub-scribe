@@ -1144,6 +1144,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (ShouldSkipRunForArrivalScope(scopedOnly, fresh.Count))
         {
             LogUtil.PerItem(config.LogMode, _logger, "[Sub Scribe-Dispatch] no arrivals queued for {Dir} — no run.", upload ? "upload" : "download");
+            NoteSilentDirectionRun(upload, fresh.Count);
             return true; // nothing new this round — direction ends
         }
 
@@ -1155,7 +1156,73 @@ public sealed class ScribeEventDispatcher : IDisposable
             var scopeIds = scopedOnly ? new System.Collections.Generic.HashSet<string>(fresh, System.StringComparer.OrdinalIgnoreCase) : null;
             await RunDirectionAsync(upload: upload, scopeIds: scopeIds, trigger: trigger).ConfigureAwait(false);
         }
+        else
+        {
+            // F-M1009 (Befund 13.12.2026, 17:00): ohne Eintrag lief gar keine Richtung — und damit
+            // schrieb auch niemand die Worker-Zeile. Sie behielt das alte „failed" vom Neustart,
+            // obwohl zwei Handlaeufe sauber „0 upload queued" gemeldet hatten. Ein Lauf, der gelaufen
+            // ist, schreibt sein Ergebnis, auch wenn es „nichts zu tun" heisst.
+            NoteSilentDirectionRun(upload, fresh.Count);
+        }
         return true;
+    }
+
+    /// <summary>
+    /// Writes a direction's worker row for a run that scanned but found nothing to hand over.
+    /// <para>
+    /// F-M1009: the row is the only place that says how a direction ended, so it may not keep an
+    /// older verdict. Nothing is written over a row that a NEWER run started.
+    /// </para>
+    /// </summary>
+    /// <param name="upload">Direction that ran without work.</param>
+    /// <param name="queued">How many items the seed put in that direction's queue.</param>
+    private void NoteSilentDirectionRun(bool upload, int queued)
+    {
+        var plugin = Plugin.Instance;
+        if (plugin == null)
+        {
+            return;
+        }
+
+        var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+        var name = upload ? "Upload" : "Download";
+        var gespeichert = plugin.WorkerRuns.Get(key);
+        if (gespeichert?.Started.HasValue == true && _cycleStartedUtc != default)
+        {
+            var fremderStart = gespeichert.Started.Value;
+            if (fremderStart.Kind == System.DateTimeKind.Local)
+            {
+                fremderStart = fremderStart.ToUniversalTime();
+            }
+            else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+            {
+                fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+            }
+
+            if (fremderStart > _cycleStartedUtc)
+            {
+                return;
+            }
+        }
+
+        var dryRun = upload ? plugin.Configuration.DryRun : plugin.Configuration.DownloadDryRun;
+        var detail = string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "{0} {1} queued",
+            queued,
+            upload ? "upload" : "download");
+        plugin.WorkerRuns.Start(key, name, dryRun: dryRun);
+        plugin.WorkerRuns.Finish(key, name, Registry.WorkerRunRegistry.Outcome.Ok, detail, dryRun);
+        if (upload)
+        {
+            _dirRowWrittenUp = true;
+            _dirStartedUp = false;
+        }
+        else
+        {
+            _dirRowWrittenDown = true;
+            _dirStartedDown = false;
+        }
     }
 
     /// <summary>
