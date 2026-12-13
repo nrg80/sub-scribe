@@ -262,7 +262,7 @@ public class ScribeDownloadTask : IScheduledTask
                         plugin,
                         endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
                         endeDetail ?? "run ended without an end of its own (F-M1025)");
-                    LogUtil.Normal(
+                    LogUtil.Detail(
                         _logger,
                         "[Sub Scribe-D] the download row was still open when this task ended — closed with the run's own result (F-M1025).");
                 }

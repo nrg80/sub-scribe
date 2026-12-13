@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1027 [G]:** **Both lamps close their own row.** Measured 14.12.2026: the dashboard showed Download and Upload red with
+"the row was still open at the next start — no end was recorded" although both runs had finished cleanly — the end was written
+nowhere. Each task now closes, in a `finally`, a row that is still `run` and was started by this very task, using the direction's
+own outcome; a newer run's row is never touched. Log line at debug level only.
+
 **F-M1026 [G]:** **A verdict that no longer applies names both signatures.** Measured 14.12.2026: every run stored about
 five hundred pack verdicts, and the next run reused none of them — with no line saying why. When a stored verdict is found
 and its signature differs from the current one, the log now carries `verdict lookup "<key>": row found, signature differs —
