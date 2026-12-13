@@ -303,9 +303,21 @@ public sealed class ScribeSeeder
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
 
+            int gesamt = itemListe.Count;
             foreach (var item in itemListe)
             {
                 profil.Items++;
+
+                // F-M1013: alle 250 Eintraege den Fortschritt in die laufende Zeile schreiben. Ein Scan
+                // ueber 2 649 Eintraege dauert sechs Minuten; ohne diese Zeile ist „running" von aussen
+                // nicht von einer haengenden Zeile zu unterscheiden.
+                if (profil.Items % 250 == 0)
+                {
+                    Plugin.Instance?.WorkerRuns.NoteProgress(
+                        Registry.WorkerRunRegistry.SeederKey,
+                        $"scanning {profil.Items} of {gesamt}");
+                }
+
                 var itemTakt = System.Diagnostics.Stopwatch.StartNew();
 
                 // F-M903 (measured 04.12.2026): a scan that was running when Jellyfin disposed the

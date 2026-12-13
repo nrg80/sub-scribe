@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1013 [G]:** **A long scan says how far it has got.** Measured 13.12.2026: a scan over 2,649 entries ran six
+minutes and the worker row said "running" the whole time — from outside that is indistinguishable from a stuck row. The
+seed row now carries `scanning 750 of 2649` and the like, written every 250 entries. Progress never restarts a run: the
+start time stays, and a finished row is not woken up again. The line is a report, not a change of behaviour.
+
 **F-M1012 [G]:** **A write waits for the gate, whoever starts it.** Measured 13.12.2026: the statistics route failed
 **11 times** with "A second operation was started on this context instance" while a run wrote — several registries call
 the context's `SaveChanges` without holding its gate. A database context serves one operation at a time, so every write

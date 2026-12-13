@@ -43,6 +43,21 @@ public static class Program
             {
                 var registry = new WorkerRunRegistry(db, null);
                 registry.Start("SubdlSyncUploadTask", "Upload", "running");
+                var startVorher = db.WorkerRuns.FindById("SubdlSyncUploadTask")?.Started;
+
+                // F-M1013: der Fortschritt schreibt IN die laufende Zeile und laesst Start/Ende in Ruhe.
+                registry.NoteProgress("SubdlSyncUploadTask", "scanning 750 of 2649");
+                using (var zwischen = new ScribeDbContext(dir, null))
+                {
+                    var laufend = zwischen.WorkerRuns.FindById("SubdlSyncUploadTask");
+                    Check("F-M1013: der Fortschritt steht in der laufenden Zeile",
+                        laufend != null && string.Equals(laufend.Detail, "scanning 750 of 2649", StringComparison.Ordinal),
+                        "Detail: " + (laufend?.Detail ?? "keine Zeile"));
+                    Check("F-M1013: der Fortschritt laesst den Startzeitpunkt unberuehrt",
+                        laufend?.Started == startVorher,
+                        "vorher " + startVorher?.ToString("O") + ", nachher " + laufend?.Started?.ToString("O"));
+                }
+
                 registry.Finish("SubdlSyncUploadTask", "Upload", WorkerRunRegistry.Outcome.Ok, "2 upload queued");
 
                 // ZWEITE Sitzung auf derselben Datei, waehrend die erste noch offen ist.
@@ -51,6 +66,15 @@ public static class Program
                 Check("F-M1008: das Laufende steht in der Datei",
                     zeile != null && string.Equals(zeile.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal),
                     "gelesen: " + (zeile?.Outcome ?? "keine Zeile"));
+                // Eine abgeschlossene Zeile darf der Fortschritt NICHT wiederbeleben.
+                registry.NoteProgress("SubdlSyncUploadTask", "scanning 1000 of 2649");
+                var nachher = db2.WorkerRuns.FindById("SubdlSyncUploadTask");
+                Check("F-M1013: ein Fortschritt weckt keine abgeschlossene Zeile",
+                    nachher != null
+                    && string.Equals(nachher.Outcome, WorkerRunRegistry.Outcome.Ok, StringComparison.Ordinal)
+                    && string.Equals(nachher.Detail, "2 upload queued", StringComparison.Ordinal),
+                    "Outcome " + (nachher?.Outcome ?? "-") + ", Detail " + (nachher?.Detail ?? "-"));
+
                 Check("F-M1008: der Endzeitpunkt steht in der Datei",
                     zeile?.Ended != null, "Ended: " + (zeile?.Ended?.ToString("O") ?? "leer"));
             }

@@ -139,6 +139,38 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
+    /// F-M1013 (Befund 13.12.2026: „der seeder laeuft so lange fuer 13 subs"): schreibt den Fortschritt
+    /// IN die laufende Zeile, ohne sie neu zu beginnen.
+    /// <para>
+    /// Anlass war nicht ein Fehler, sondern die Anzeige: ein Scan ueber 2 649 Eintraege dauert sechs
+    /// Minuten und die Zeile sagte in dieser Zeit nur „running". Von aussen ist das nicht von einer
+    /// haengenden Zeile zu unterscheiden. Startzeit, Ausgang und Ende bleiben unberuehrt — eine
+    /// abgeschlossene Zeile wird NICHT wiederbelebt.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Worker task key.</param>
+    /// <param name="detail">Short human-readable progress text.</param>
+    public void NoteProgress(string key, string detail)
+    {
+        try
+        {
+            var row = _db.WorkerRuns.FindById(key);
+            if (row == null || !string.Equals(row.Outcome, Outcome.Running, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            row.Detail = detail;
+            _db.WorkerRuns.Upsert(row);
+            _db.SaveNow();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning("[Sub Scribe] recording progress of worker {Key} failed: {Msg}", key, ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Marks a worker's run as finished.
     /// </summary>
     /// <param name="key">Worker task key.</param>
