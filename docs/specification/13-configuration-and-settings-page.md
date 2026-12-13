@@ -144,8 +144,8 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 longer hide behind a successful save.
 
 **F-M1007 [G]:** **An accepted upload writes its mark — with a time and the source's id, or it does not count as uploaded.**
-The success branch of a single delivery used to write only the track verdict, not the mark; `SourceStore.WriteTrackMark`
-drops a call that carries neither a closed-at time nor an id (`a mark without a close is not a mark`), so the position
+The success branch of a single delivery used to write only the track verdict, not the mark. `SourceStore.WriteTrackMark`
+drops a call that carries neither a closed-at time nor an id (`a mark without a close is not a mark`). The position then
 read as *uploaded* while the pair stayed open, and the next run offered the same subtitle again. Measured 13.12.2026:
 one film was delivered **209 times**, English, Spanish, French and Portuguese **18 times each**, over 21 languages. The
 success branch now passes the accepting source's timestamp and its id for every source (embedded and sidecar alike), so
