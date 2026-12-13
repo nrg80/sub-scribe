@@ -79,6 +79,19 @@ public static class Program
                 StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 && StatisticsLedger.Sum(db, "UploadedSubs") == 2 + 5,
                 $"Uploaded {StatisticsLedger.Sum(db, "Uploaded")} (erwartet 10), UploadedSubs {StatisticsLedger.Sum(db, "UploadedSubs")} (erwartet 7)");
 
+            // F-M1014 (Befund 13.12.2026, 18:34): zwei Laeufe im SELBEN Zyklus. Vorher trugen beide
+            // dieselbe Kennung ("cycle-<start>"), der zweite Satz fiel stillschweigend weg.
+            StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|1", "Uploaded", 40);
+            StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
+            Check("F-M1014: zwei Laeufe desselben Zyklus zaehlen beide",
+                StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
+                "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " (erwartet " + (3 + 7 + 40 + 28) + ")");
+
+            StatisticsLedger.Record(db, "cycle-2026-12-13T18:31:00Z|2", "Uploaded", 28);
+            Check("F-M1014: derselbe Lauf zweimal gemeldet zaehlt einmal",
+                StatisticsLedger.Sum(db, "Uploaded") == 3 + 7 + 40 + 28,
+                "Summe " + StatisticsLedger.Sum(db, "Uploaded") + " nach der Wiederholung");
+
             StatisticsLedger.Clear(db);
             Check("F-M1006: ein Reset leert das Journal",
                 StatisticsLedger.Sum(db, "Uploaded") == 0 && StatisticsLedger.Sum(db, "UploadedSubs") == 0,

@@ -1801,6 +1801,37 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <param name="config">Live configuration.</param>
     /// <param name="upSummary">The upload run's summary, or null.</param>
     /// <param name="downSummary">The download run's summary, or null.</param>
+    /// <summary>F-M1014: laufende Nummer der Statistikbuchung im aktuellen Zyklus.</summary>
+    private long _statusBookingSeq;
+
+    /// <summary>F-M1014: der Zyklus, zu dem <see cref="_statusBookingSeq"/> gehoert.</summary>
+    private DateTime _statusBookingCycle;
+
+    /// <summary>
+    /// F-M1014: Kennung EINER Statistikbuchung — Zyklus plus laufende Nummer, damit zwei Laeufe
+    /// desselben Zyklus' beide zaehlen.
+    /// </summary>
+    /// <returns>Kennung, oder null wenn kein Zyklus laeuft.</returns>
+    private string? NaechsteBuchung()
+    {
+        if (_cycleStartedUtc == default)
+        {
+            return null;
+        }
+
+        lock (_lock)
+        {
+            if (_statusBookingCycle != _cycleStartedUtc)
+            {
+                _statusBookingCycle = _cycleStartedUtc;
+                _statusBookingSeq = 0;
+            }
+
+            return "cycle-" + _cycleStartedUtc.ToString("O") + "|"
+                + (++_statusBookingSeq).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
     private void ApplyStatusCounters(
         PluginConfiguration config,
         Pipeline.RunSummary? upSummary,
@@ -1846,7 +1877,11 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.UploadedSubs, // F-M999: files/subs (upload, einzelne)
                 // F-M1006: derselbe Zyklus bucht seine Zahlen genau einmal — meldet er sie erneut
                 // (Wiederholung im selben Lauf), legt das Journal keine zweite Zeile an.
-                operationId: _cycleStartedUtc == default ? null : "cycle-" + _cycleStartedUtc.ToString("O"));
+                // F-M1014 (Befund 13.12.2026, 18:34): die Kennung war NUR der Zyklusstart. Der Nachlauf
+                // eines Zyklus meldet seine Zahlen unter derselben Kennung — der Primaerschluessel
+                // verwirft sie, die Summe bleibt stehen. Gemessen: 18:31 "40 uploaded" -> 40, 18:34
+                // "28 uploaded" -> weiterhin 40. Jetzt zaehlt die laufende Nummer der Buchung mit.
+                operationId: NaechsteBuchung());
         }
         catch (Exception ex)
         {

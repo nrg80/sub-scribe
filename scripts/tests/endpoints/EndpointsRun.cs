@@ -1649,6 +1649,12 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var disp1014 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        Check("F-M1014: die Buchungskennung traegt die laufende Nummer im Zyklus",
+            disp1014.Contains("private string? NaechsteBuchung()", StringComparison.Ordinal)
+            && disp1014.Contains("operationId: NaechsteBuchung());", StringComparison.Ordinal)
+            && disp1014.Contains("_statusBookingSeq", StringComparison.Ordinal), "");
+
         var reg1013 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
         var seed1013 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1013: der Scan meldet seinen Fortschritt in die laufende Zeile",

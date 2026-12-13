@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1014 [G]:** **Two runs of one cycle both count.** Measured 13.12.2026: a run reported 40 uploads and the total
+moved to 40; the follow-up of the same cycle reported 28 and the total stayed at 40 — the 28 were booked under the same
+identifier and the primary key dropped them. The identifier now carries the number of the booking inside the cycle, so a
+follow-up run gets its own line while a repeated report of the SAME run still counts once.
+
 **F-M1013 [G]:** **A long scan says how far it has got.** Measured 13.12.2026: a scan over 2,649 entries ran six
 minutes and the worker row said "running" the whole time — from outside that is indistinguishable from a stuck row. The
 seed row now carries `scanning 750 of 2649` and the like, written every 250 entries. Progress never restarts a run: the
