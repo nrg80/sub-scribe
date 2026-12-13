@@ -854,9 +854,33 @@ public sealed class ScribeEventDispatcher : IDisposable
         _stopCts = new CancellationTokenSource();
         // F-M402 (operator order 02.11.2026): the cycle line says whether this cycle runs dry — the
         // log has to answer "was that a dry run?" the same way the workers line does.
+        _cycleStartedUtc = System.DateTime.UtcNow; // F-M1006: Kennung dieses Zyklus fuer das Zaehler-Journal
         LogUtil.Normal(_logger, DrySuffix().Length == 0
             ? "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir})."
             : "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir}{Dry}).", trigger, initialDirection, DrySuffix());
+
+        // F-M1006: die Summenzeile mit dem Journal abgleichen. Weicht sie nach UNTEN ab, ist ein
+        // Schreibvorgang verloren gegangen — dann wird sie aus den Ereignissen nachgezogen und die
+        // Zeile nennt beide Zahlen. Steht sie hoeher, stammt der Rest aus der Zeit vor dem Journal;
+        // der wird nicht angefasst, sondern als solcher gemeldet.
+        try
+        {
+            var store = Jellyfin.Plugin.SubScribe.Plugin.Instance?.SharedDbContext;
+            var abweichungen = store == null
+                ? new System.Collections.Generic.Dictionary<string, (long Journal, long Zeile)>()
+                : Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.Rebuild(store!);
+            foreach (var paar in abweichungen)
+            {
+                Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.SetzeSpalte(store!, paar.Key, paar.Value.Journal);
+                LogUtil.Normal(_logger,
+                    "[Sub Scribe] statistics healed \"{Spalte}\" — the journal holds {Journal}, the row held {Zeile}; the row now follows the journal (F-M1006).",
+                    paar.Key, paar.Value.Journal, paar.Value.Zeile);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe] statistics heal skipped: {Msg}", ex.Message);
+        }
 
         CycleDirection dir;
         lock (_lock)
@@ -1760,7 +1784,10 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.SeasonPackSubs,        // F-M980: files/subs
                 delta.RejectedReasons,       // F-M939
                 delta.SeasonPackSubsUploaded, // F-M985: files/subs (upload)
-                delta.UploadedSubs); // F-M999: files/subs (upload, einzelne)
+                delta.UploadedSubs, // F-M999: files/subs (upload, einzelne)
+                // F-M1006: derselbe Zyklus bucht seine Zahlen genau einmal — meldet er sie erneut
+                // (Wiederholung im selben Lauf), legt das Journal keine zweite Zeile an.
+                operationId: _cycleStartedUtc == default ? null : "cycle-" + _cycleStartedUtc.ToString("O"));
         }
         catch (Exception ex)
         {
@@ -2003,6 +2030,9 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     // True when THIS cycle already wrote a direction's own row (start AND finish). The waiting
     // task and the arrival path then leave that row alone — see FinishDirectionRow.
+    /// <summary>F-M1006: Beginn des laufenden Zyklus — die Kennung, unter der seine Zahlen gebucht werden.</summary>
+    private System.DateTime _cycleStartedUtc;
+
     private bool _dirRowWrittenUp;
     private bool _dirRowWrittenDown;
 

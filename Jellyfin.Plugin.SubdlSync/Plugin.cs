@@ -198,7 +198,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         long seasonPackSubs = 0,
         IReadOnlyDictionary<string, int>? rejectedReasons = null,
         long seasonPackSubsUploaded = 0,
-        long uploadedSubs = 0)
+        long uploadedSubs = 0,
+        string? operationId = null)
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
@@ -231,6 +232,42 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         {
             // F-M939: die Gruende zaehlen mit — als JSON neben der Summe.
             gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
+        }
+
+        // F-M1006: Jedes Delta wird ZUERST als Ereignis gebucht. Meldet derselbe Vorgang seine Zahlen
+        // ein zweites Mal (Wiederholung, Neustart mitten im Schreiben), legt der Primaerschluessel
+        // keine zweite Zeile an — und die Summenzeile wird dann gar nicht erst angefasst.
+        string vorgang = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
+        var deltas = new (string Spalte, long Wert)[]
+        {
+            ("Uploaded", uploaded), ("Downloaded", downloaded),
+            ("RejectedDownload", rejectedDownload), ("RejectedUpload", rejectedUpload),
+            ("FittedToAudio", fittedToAudio), ("FittedToSubtitle", fittedToSubtitle),
+            ("LanguageCodesAllocated", languageCodesAllocated), ("LooseSubtitlesRenamed", looseSubtitlesRenamed),
+            ("BrokenReported", brokenReported), ("SeasonPacksUploaded", seasonPacksUploaded),
+            ("SeasonPacksDownloaded", seasonPacksDownloaded), ("DownloadedSubs", downloadedSubs),
+            ("SeasonPackSubs", seasonPackSubs), ("SeasonPackSubsUploaded", seasonPackSubsUploaded),
+            ("UploadedSubs", uploadedSubs)
+        };
+
+        var neuGebucht = false;
+        foreach (var (spalte, wert) in deltas)
+        {
+            if (wert != 0 && Pipeline.StatisticsLedger.Record(db, vorgang, spalte, wert))
+            {
+                neuGebucht = true;
+            }
+        }
+
+        if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
+        {
+            // Alles schon gebucht: dieser Lauf meldet sich ein zweites Mal. Die Summenzeile bleibt.
+            var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            replayLog.LogInformation(
+                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, the totals stay as they are",
+                vorgang);
+            return;
         }
 
         string fortschreiben =

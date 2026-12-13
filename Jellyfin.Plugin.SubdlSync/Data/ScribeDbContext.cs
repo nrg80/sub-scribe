@@ -384,6 +384,30 @@ public sealed class ScribeDbContext : IDisposable
     /// kennt sie nicht mehr.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// F-M1006: das Journal der gezaehlten Vorgaenge. Eine Zeile je (Vorgang, Spalte) — die Summenzeile
+    /// ist daraus jederzeit neu zu bauen, ein doppelt gemeldeter Lauf zaehlt durch den Primaerschluessel
+    /// genau einmal.
+    /// </summary>
+    public const string CountEventDdl =
+        "CREATE TABLE IF NOT EXISTS count_event ("
+        + "Id TEXT NOT NULL PRIMARY KEY, "
+        + "Kind TEXT NOT NULL DEFAULT '', "
+        + "Units INTEGER NOT NULL DEFAULT 0, "
+        + "CreatedAt TEXT NOT NULL DEFAULT '');";
+
+    private void EnsureCountEventTable()
+    {
+        try
+        {
+            _db.Database.ExecuteSqlRaw(CountEventDdl);
+        }
+        catch (System.Exception ex)
+        {
+            System.Console.Error.WriteLine("[Sub Scribe] count_event table could not be created: " + ex.Message);
+        }
+    }
+
     public const string SourceMatrixDdl =
         "CREATE TABLE IF NOT EXISTS source_matrix ("
         + "Id TEXT NOT NULL PRIMARY KEY, "
@@ -489,6 +513,7 @@ public sealed class ScribeDbContext : IDisposable
         EnsurePackSeasonsTable();
         EnsureSourceRefusalsTable();
         EnsureTitleFailuresTable();
+        EnsureCountEventTable();
         // F-M672: die drei Quellen-Tabellen (upload, reference, badapple) stehen ab Schema 23 dort, wo
         // die Marken-Matrix stand. Sie werden VOR dem Modell angelegt, weil der Kontext sie liest.
         SourceStore.EnsureTables(_db, logger);
@@ -1862,6 +1887,15 @@ public sealed class ScribeDbContext : IDisposable
     public int ExecuteSql(string sql, params object?[] args) => _db.ExecuteSql(sql, args);
 
     /// <summary>
+    /// F-M1006: eine Zahl direkt aus der Datei lesen (Summe des Journals). Dieselbe Sperre wie jedes
+    /// andere Schreiben, damit die Abfrage nicht zwischen zwei Anweisungen eines Laufs faellt.
+    /// </summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern, die eine Zahl liefert.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die Zahl, 0 wenn die Abfrage nichts liefert.</returns>
+    public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
+
+    /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -2289,6 +2323,23 @@ public sealed class ScribeSqliteContext : DbContext
         lock (Gate)
         {
             return Database.ExecuteSqlRaw(sql, args);
+        }
+    }
+
+    /// <summary>F-M1006: eine Zahl lesen — die Summe des Zaehler-Journals.</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die erste Zahl der ersten Zeile, 0 wenn es keine gibt.</returns>
+    public long ExecuteScalar(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            foreach (var wert in Database.SqlQueryRaw<long>(sql, args))
+            {
+                return wert;
+            }
+
+            return 0;
         }
     }
 

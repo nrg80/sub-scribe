@@ -1636,6 +1636,20 @@ internal static class Program
         Check("F-M1005: jeder Wert des Live-Schnappschusses wird aus dem Platz gefuellt", fehlend.Count == 0,
             string.Join(", ", fehlend));
 
+        // F-M1006: das Zaehler-Journal. Jedes Delta wird gebucht, die Summenzeile folgt dem Journal.
+        var ledgerDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatisticsLedger.cs"));
+        var dbDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1006: das Journal hat eine eigene Tabelle (count_event)", dbDatei.Contains("CREATE TABLE IF NOT EXISTS count_event"), "");
+        Check("F-M1006: ein Delta wird nur gebucht, wenn es neu ist (INSERT OR IGNORE)", ledgerDatei.Contains("INSERT OR IGNORE INTO count_event"), "");
+        var schreiberDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        int journalStelle = schreiberDatei.IndexOf("StatisticsLedger.Record", StringComparison.Ordinal);
+        int summenStelle = schreiberDatei.IndexOf("UPDATE status_stats SET", StringComparison.Ordinal);
+        Check("F-M1006: das Journal wird VOR der Summenzeile gebucht", journalStelle > 0 && summenStelle > journalStelle,
+            "Journal " + journalStelle + ", Summe " + summenStelle);
+        Check("F-M1006: eine Wiederholung schreibt die Summenzeile nicht erneut", schreiberDatei.Contains("statistics replay of operation"), "");
+        Check("F-M1006: der Zyklus ist die Kennung seiner Buchung", ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs")).Contains("\"cycle-\" + _cycleStartedUtc"), "");
+        Check("F-M1006: geheilt wird nur nach oben, alte Summen bleiben stehen", ledgerDatei.Contains("if (journal > gespeichert)"), "");
+
         var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
         Check("F-M1004: die Zeile wird per SQL fortgeschrieben statt ueber den Objektweg",
             statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal)
