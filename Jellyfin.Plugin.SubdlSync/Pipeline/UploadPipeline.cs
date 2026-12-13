@@ -1201,7 +1201,7 @@ public sealed class UploadPipeline : IPackFiller
         var phasen = SeasonPackCoordinator.PhaseStats();
         if (phasen != null)
         {
-            LogUtil.Normal(_logger, "[Sub Scribe] pack phase profile (F-M1022): {Phasen}", phasen);
+            LogUtil.Detail(_logger, "[Sub Scribe] pack phase profile (F-M1022): {Phasen}", phasen);
         }
 
         bool alleQuellenWeg = false; // F-M590: erst wenn jede Quelle streikt, endet der Lauf

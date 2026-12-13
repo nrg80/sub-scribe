@@ -89,7 +89,7 @@ public static class PipelineRunLock
                 if (File.Exists(path))
                 {
                     File.Delete(path);
-                    LogUtil.Normal(logger, "[Sub Scribe-Lock] Removed leftover block file at startup (no previous run can still be alive).");
+                    LogUtil.Detail(logger, "[Sub Scribe-Lock] Removed leftover block file at startup (no previous run can still be alive).");
                 }
 
                 _holder = null;

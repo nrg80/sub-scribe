@@ -278,7 +278,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                         .Select(m => m.Path!));
                     if (mediaRoots.Count == 0)
                     {
-                        LogUtil.Normal(_logger, "[Sub Scribe-Refresh] no stored media paths to verify — gone-file side skipped.");
+                        LogUtil.Detail(_logger, "[Sub Scribe-Refresh] no stored media paths to verify — gone-file side skipped.");
                     }
                     else if (!Registry.SubtitlePresence.RootsUsable(mediaRoots))
                     {
@@ -329,7 +329,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     var roots = registry.GetSidecarRoots();
                     if (roots.Count == 0)
                     {
-                        LogUtil.Normal(_logger, "[Sub Scribe-Refresh] no stored subtitle paths to verify — file side skipped.");
+                        LogUtil.Detail(_logger, "[Sub Scribe-Refresh] no stored subtitle paths to verify — file side skipped.");
                     }
                     else if (!Registry.SubtitlePresence.RootsUsable(roots))
                     {
@@ -380,7 +380,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     switch (outcome)
                     {
                         case Data.CompactOutcome.Compacted:
-                            LogUtil.Normal(_logger, "[Sub Scribe-Refresh] data file compacted: {Before} -> {After} bytes.", before, after);
+                            LogUtil.Detail(_logger, "[Sub Scribe-Refresh] data file compacted: {Before} -> {After} bytes.", before, after);
                             break;
 
                         case Data.CompactOutcome.Repaired:

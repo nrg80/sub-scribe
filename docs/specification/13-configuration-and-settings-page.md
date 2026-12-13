@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1028 [G]:** **Five run notes move to debug.** Audit of all 927 log calls (14.12.2026): nearly every line was already split
+correctly between per-item (`Detail`/`PerItem`) and run level (`Normal`). Five rare notes that still spoke at info were moved to
+debug: the empty-path notes of the database refresh, the compaction line, the pack-phase profile line (F-M1022) and the leftover
+lock file at startup. Genuine failures and user stops keep their louder level.
+
 **F-M1027 [G]:** **Both lamps close their own row.** Measured 14.12.2026: the dashboard showed Download and Upload red with
 "the row was still open at the next start — no end was recorded" although both runs had finished cleanly — the end was written
 nowhere. Each task now closes, in a `finally`, a row that is still `run` and was started by this very task, using the direction's
