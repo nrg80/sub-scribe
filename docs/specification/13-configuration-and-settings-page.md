@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1020 [G]:** **A track is looked up once per scan, and the source question is remembered.** The measurement of
+F-M1019 named the two costly questions: "are the positions done" (73 s) and "how many pairs are known" (38 s, 100 ms per
+call). Both asked the store row by row for facts about the same episode. Track lookups now go through the scan index, and
+the answer to "does this source have it" is remembered for the duration of one scan, cleared on every write.
+
 **F-M1019 [G]:** **The source question is timed in its three parts.** Two attempts to shorten the 145 s of the source
 question were guesses and both failed to show an effect (222 s before, 221 s after the track index). Instead of a third
 guess, the three questions — "is the episode complete", "are the positions done", "how many pairs are known" — now count
