@@ -1639,6 +1639,16 @@ internal static class Program
         // F-M1006: das Zaehler-Journal. Jedes Delta wird gebucht, die Summenzeile folgt dem Journal.
         var ledgerDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatisticsLedger.cs"));
         var dbDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        // F-M1007: der Erfolgszweig der Einzelabgabe muss seine Marke MIT Zeitpunkt und Kennung schreiben.
+        // Ohne beides laesst WriteTrackMark den Aufruf fallen, und der naechste Lauf sendet erneut.
+        var abgabeQuelle1007 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1007: der Erfolg schreibt Zeitpunkt und Kennung an die Marke",
+            abgabeQuelle1007.Contains("subdlUploadId: vonSubdl ? result.SourceId : null", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("subdlUploadedAt: vonSubdl ? angenommen : null", StringComparison.Ordinal), "");
+        Check("F-M1007: die Seitenwagen-Abgabe schreibt ihre Marke genauso",
+            abgabeQuelle1007.Contains("tvSubtitlesUploadedAt: vonTvst ? angenommen : null", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("osUploadedAt: vonOs ? angenommen : null", StringComparison.Ordinal), "");
+
         Check("F-M1006: das Journal hat eine eigene Tabelle (count_event)", dbDatei.Contains("CREATE TABLE IF NOT EXISTS count_event"), "");
         Check("F-M1006: ein Delta wird nur gebucht, wenn es neu ist (INSERT OR IGNORE)", ledgerDatei.Contains("INSERT OR IGNORE INTO count_event"), "");
         var schreiberDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));

@@ -2796,19 +2796,49 @@ public sealed class UploadPipeline : IPackFiller
                         ReportOutcome(item, ItemOutcome.Done);
                         itemUploadedThisRun = true;
                         dieseSpurHochgeladen = true; // F-M589: nur DIESE Spur hat uebertragen
+                        // F-M1007 (Betreiber-Befund 13.12.2026: „Ist how to rob a bank nicht längst
+                        // oben??"): HIER stand der Erfolg OHNE Marke. MarkEmbed/MarkSidecar bekamen nur
+                        // den Inhalt — ohne Zeitpunkt und ohne Kennung schreibt SourceStore.WriteTrackMark
+                        // nichts („eine Marke ohne Abschluss ist keine Marke", siehe die Vorpruefung dort).
+                        // Die Spurzeile sagte danach „uploaded", die Marke fehlte, und der naechste Lauf
+                        // bot dieselbe Spur wieder an. Gemessen: ein Film ging 209-mal raus, EN/ES/FR je
+                        // 18-mal. Jetzt schreibt der Erfolg seine Marke mit Zeitpunkt und Kennung.
+                        var angenommen = DateTime.UtcNow;
+                        var annehmende = result.Source;
+                        bool vonSubdl = annehmende == Configuration.SubtitleProvider.Subdl;
+                        bool vonTvst = annehmende == Configuration.SubtitleProvider.TvSubtitles;
+                        bool vonMsub = annehmende == Configuration.SubtitleProvider.MovieSubtitles;
+                        bool vonOs = annehmende == Configuration.SubtitleProvider.OpenSubtitles;
+
                         // A completed upload is the verdict itself — one row, no companion marker.
                         if (cand.IsLoose)
                         {
                             Registry.MarkAndFlush(() => Registry.MarkSidecar(
                                 ContentHashRegistry.ComputeHash(cand.Srt), mediaHash, cand.Lang, cand.HearingImpaired, cand.Forced,
                                 SubtitleStatus.Uploaded,
-                                fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath));
+                                fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath,
+                                subdlUploadId: vonSubdl ? result.SourceId : null,
+                                subdlUploadedAt: vonSubdl ? angenommen : null,
+                                tvSubtitlesUploadId: vonTvst ? result.SourceId : null,
+                                tvSubtitlesUploadedAt: vonTvst ? angenommen : null,
+                                moviesubtitlesUploadId: vonMsub ? result.SourceId : null,
+                                moviesubtitlesUploadedAt: vonMsub ? angenommen : null,
+                                osUploadId: vonOs ? result.SourceId : null,
+                                osUploadedAt: vonOs ? angenommen : null));
                         }
                         else
                         {
                             Registry.MarkAndFlush(() => Registry.MarkEmbed(
                                 mediaHash, cand.SubPos, cand.Lang, cand.HearingImpaired,
-                                SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(cand.Srt)));
+                                SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(cand.Srt),
+                                subdlUploadId: vonSubdl ? result.SourceId : null,
+                                subdlUploadedAt: vonSubdl ? angenommen : null,
+                                tvSubtitlesUploadId: vonTvst ? result.SourceId : null,
+                                tvSubtitlesUploadedAt: vonTvst ? angenommen : null,
+                                moviesubtitlesUploadId: vonMsub ? result.SourceId : null,
+                                moviesubtitlesUploadedAt: vonMsub ? angenommen : null,
+                                osUploadId: vonOs ? result.SourceId : null,
+                                osUploadedAt: vonOs ? angenommen : null));
                         }
 
                         // F-M550 (Operator-Frage 16.11.2026: „Wieso steht im log dass nach subdl
