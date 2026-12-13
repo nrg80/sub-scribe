@@ -143,6 +143,13 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1005 [G]:** **A live snapshot carries every number it holds, or it lies while the run is running.** Measured on
+13.12.2026 while an upload run was in flight: the page read `2/0` on the single-delivery row although the run had booked
+two single deliveries. The counter was set in the live slot and reached the statistics page, but `LiveRunProgress.Get`
+built its snapshot without `UploadedSubs` — the page added the snapshot's zero to the stored row. Every field of the
+snapshot is now taken from the slot, and the `endpoints` suite reads the class and fails when a field exists without a
+matching `slot.<name>` (checked against the file, not against a sample). Checked in `endpoints`.
+
 **F-M1000 [G]:** **The Statistics count fetches, and every fetch names what it carried.** Concept decision: each row
 reads `files/subs`. The first number is source requests the run actually spent; the second is the subtitle files those
 bodies carried. A body read from the cache on disk is neither — the log prints `written 24.2 h ago` for it, no request

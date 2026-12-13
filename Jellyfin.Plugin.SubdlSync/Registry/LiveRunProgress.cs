@@ -181,6 +181,10 @@ public static class LiveRunProgress
                 DownloadedSubs = slot.DownloadedSubs, // F-M980
                 SeasonPackSubs = slot.SeasonPackSubs, // F-M980
             SeasonPackSubsUploaded = slot.SeasonPackSubsUploaded, // F-M985
+                // F-M1005: F-M999 hat das Feld am Platz und in der Statistik verdrahtet, aber hier im
+                // Schnappschuss vergessen — die Seite addierte live "0" zur Abgabe-Zeile, waehrend des
+                // Laufs stand dort "2/0". Jedes Feld des Schnappschusses muss aus dem Platz kommen.
+                UploadedSubs = slot.UploadedSubs,
                 SeasonPacksUploaded = slot.SeasonPacksUploaded,
                 FittedToAudio = slot.FittedToAudio,
                 FittedToSubtitle = slot.FittedToSubtitle // F-M928

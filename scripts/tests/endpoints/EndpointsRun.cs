@@ -1624,6 +1624,18 @@ internal static class Program
             abgabeZaehlung.Contains("return (1, Math.Max(1, members));", StringComparison.Ordinal));
 
         // F-M1003: der Schreibvorgang wird gegengelesen.
+        // F-M1005: der Live-Schnappschuss muss JEDES Feld aus dem Platz fuellen. Fehlte eines (gemessen:
+        // UploadedSubs), zeigte die Seite waehrend des Laufs "2/0" — die Datei hatte die Zahl schon.
+        var liveDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/LiveRunProgress.cs"));
+        var schnappschuss = liveDatei.Substring(liveDatei.IndexOf("public sealed class LiveRunSnapshot", StringComparison.Ordinal));
+        schnappschuss = schnappschuss.Substring(0, schnappschuss.IndexOf("public double Percent", StringComparison.Ordinal));
+        var schnappFeld = System.Text.RegularExpressions.Regex.Matches(schnappschuss, @"public long (\w+) \{ get; init; \}");
+        var getMethode = liveDatei.Substring(liveDatei.IndexOf("public static LiveRunSnapshot Get(bool upload)", StringComparison.Ordinal));
+        getMethode = getMethode.Substring(0, getMethode.IndexOf("private static LiveRun Slot", StringComparison.Ordinal));
+        var fehlend = schnappFeld.Select(m => m.Groups[1].Value).Where(n => !getMethode.Contains("slot." + n, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Check("F-M1005: jeder Wert des Live-Schnappschusses wird aus dem Platz gefuellt", fehlend.Count == 0,
+            string.Join(", ", fehlend));
+
         var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
         Check("F-M1004: die Zeile wird per SQL fortgeschrieben statt ueber den Objektweg",
             statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal)
