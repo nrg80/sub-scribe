@@ -852,7 +852,10 @@ public sealed class UploadPipeline : IPackFiller
                     _config,
                     completeSeasons,
                     packable,
-                    (label, count) => { summary.Uploaded += count; },
+                    // F-M1001: ein angenommener Behälter ist KEINE Einzelabgabe. Bis 12.4.2.118 wanderte
+                    // seine Untertitelzahl in den Dateizähler der Einzel-Zeile — 21 Packs standen als
+                    // "21/0" bei den einzelnen Abgaben, während die Pack-Zeile leer blieb.
+                    (label, count) => { },
                     count => { summary.Failed += count; },
                     itemId => ItemResult?.Invoke(itemId, ItemOutcome.Done),
                     // F-M389: every member is fetched from the library by the filler, which runs the
