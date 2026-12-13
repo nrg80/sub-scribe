@@ -1642,26 +1642,27 @@ internal static class Program
         Check("F-M1006: das Journal hat eine eigene Tabelle (count_event)", dbDatei.Contains("CREATE TABLE IF NOT EXISTS count_event"), "");
         Check("F-M1006: ein Delta wird nur gebucht, wenn es neu ist (INSERT OR IGNORE)", ledgerDatei.Contains("INSERT OR IGNORE INTO count_event"), "");
         var schreiberDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
-        int journalStelle = schreiberDatei.IndexOf("INSERT OR IGNORE INTO count_event", StringComparison.Ordinal);
-        int summenStelle = schreiberDatei.IndexOf("UPDATE status_stats SET", StringComparison.Ordinal);
-        Check("F-M1006: das Journal wird VOR der Summenzeile gebucht", journalStelle > 0 && summenStelle > journalStelle,
-            "Journal " + journalStelle + ", Summe " + summenStelle);
-        Check("F-M1006: Journal und Summenzeile gehen in EINER Transaktion raus",
-            schreiberDatei.Contains("ExecuteSqlAtomically(schritte.ToArray())"), "");
-        Check("F-M1006: der Spaltenname der Heilung kommt nur aus der festen Liste",
+        Check("F-M1006: gebucht wird ohne Umweg ueber eine Summenzeile",
+            ledgerDatei.Contains("INSERT OR IGNORE INTO count_event", StringComparison.Ordinal)
+            && !schreiberDatei.Contains("UPDATE status_stats SET ", StringComparison.Ordinal), "");
+        Check("F-M1006: die Anzeige summiert das Journal statt eine Zeile zu lesen",
+            schreiberDatei.Contains("StatisticsLedger.Sum(db, \"Uploaded\")"), "");
+        Check("F-M1006: der alte Stand wird einmalig als Baseline uebernommen",
+            ledgerDatei.Contains("EnsureBaseline") && ledgerDatei.Contains("BaselineScope + \"|\""), "");
+        Check("F-M1006: ein Reset leert das Journal", schreiberDatei.Contains("StatisticsLedger.Clear(db)"), "");
+        Check("F-M1006: Spaltennamen kommen nur aus der festen Liste",
             ledgerDatei.Contains("Array.IndexOf(Columns, column) < 0"), "");
         Check("F-M1006: eine Wiederholung schreibt die Summenzeile nicht erneut", schreiberDatei.Contains("statistics replay of operation"), "");
         Check("F-M1006: der Zyklus ist die Kennung seiner Buchung", ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs")).Contains("\"cycle-\" + _cycleStartedUtc"), "");
-        Check("F-M1006: geheilt wird nur nach oben, alte Summen bleiben stehen", ledgerDatei.Contains("if (journal > gespeichert)"), "");
+        Check("F-M1006: die Zeile traegt nur noch den Startzeitpunkt", ledgerDatei.Contains("{0}, 'baseline', {1}"), "");
 
         var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
-        Check("F-M1004: die Zeile wird per SQL fortgeschrieben statt ueber den Objektweg",
-            statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal)
-            && statistikSchreiber.Contains("INSERT OR IGNORE INTO status_stats", StringComparison.Ordinal)
-            && !statistikSchreiber.Contains("db.StatusStats.Upsert(row);\n\n        // F-M986", StringComparison.Ordinal));
-        Check("F-M1003: die Statistik wird nach dem Schreiben gegengelesen",
-            statistikSchreiber.Contains("statistics write did NOT reach the file", StringComparison.Ordinal)
-            && statistikSchreiber.Contains("db.SaveNow();", StringComparison.Ordinal));
+        // F-M1006 (einfache Fassung): die Summenzeile wird nicht mehr fortgeschrieben — es gibt sie als
+        // Zaehler nicht mehr. F-M1003/F-M1004 sind damit erledigt, nicht vergessen: es gibt keinen
+        // zweiten Schreibvorgang, der gelingen kann, ohne die Zahl zu aendern.
+        Check("F-M1006: der Schreiber bucht Ereignisse statt eine Zeile fortzuschreiben",
+            statistikSchreiber.Contains("StatisticsLedger.Record(db, vorgang, spalte, wert)", StringComparison.Ordinal)
+            && !statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal));
         Check("F-M998: auch subdl reicht das Kennzeichen der Ablage weiter (sonst zaehlt dasselbe Pack je Folge)",
             subdlQuelle.Contains("ServedFromCache = outcome.ServedFromCache", StringComparison.Ordinal));
         Check("F-M998: das Kennzeichen der Ablage erreicht den Zaehler (sonst zaehlt ein Cache-Treffer als Download)",
@@ -2567,7 +2568,7 @@ internal static class Program
                 .Contains("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle", StringComparison.Ordinal));
         Check("F-M928: der Zaehler laeuft durch den einen Schreiber (Delta, Plugin, Live-Stand)",
             delta928.Contains("fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0", StringComparison.Ordinal)
-            && plugin928.Contains("FittedToSubtitle = FittedToSubtitle + {5}", StringComparison.Ordinal)
+            && plugin928.Contains("(\"FittedToSubtitle\", fittedToSubtitle)", StringComparison.Ordinal)
             && plugin928.Contains("row.FittedToSubtitle = 0;", StringComparison.Ordinal)
             && live928.Contains("slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle);", StringComparison.Ordinal)
             && pipe909.Contains("fittedToSubtitle: summary.FittedToSubtitle", StringComparison.Ordinal));

@@ -859,27 +859,19 @@ public sealed class ScribeEventDispatcher : IDisposable
             ? "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir})."
             : "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir}{Dry}).", trigger, initialDirection, DrySuffix());
 
-        // F-M1006: die Summenzeile mit dem Journal abgleichen. Weicht sie nach UNTEN ab, ist ein
-        // Schreibvorgang verloren gegangen — dann wird sie aus den Ereignissen nachgezogen und die
-        // Zeile nennt beide Zahlen. Steht sie hoeher, stammt der Rest aus der Zeit vor dem Journal;
-        // der wird nicht angefasst, sondern als solcher gemeldet.
+        // F-M1006: der Stand vor dem Journal wird EINMAL uebernommen, damit die alten Zahlen nicht
+        // verschwinden. Danach gibt es nichts mehr abzugleichen — die Anzeige summiert das Journal.
         try
         {
             var store = Jellyfin.Plugin.SubScribe.Plugin.Instance?.SharedDbContext;
-            var abweichungen = store == null
-                ? new System.Collections.Generic.Dictionary<string, (long Journal, long Zeile)>()
-                : Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.Rebuild(store!);
-            foreach (var paar in abweichungen)
+            if (store != null && Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.EnsureBaseline(store))
             {
-                Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.SetzeSpalte(store!, paar.Key, paar.Value.Journal);
-                LogUtil.Normal(_logger,
-                    "[Sub Scribe] statistics healed \"{Spalte}\" — the journal holds {Journal}, the row held {Zeile}; the row now follows the journal (F-M1006).",
-                    paar.Key, paar.Value.Journal, paar.Value.Zeile);
+                LogUtil.Normal(_logger, "[Sub Scribe] statistics baseline taken from the old totals row (F-M1006).");
             }
         }
         catch (System.Exception ex)
         {
-            LogUtil.Normal(_logger, "[Sub Scribe] statistics heal skipped: {Msg}", ex.Message);
+            LogUtil.Normal(_logger, "[Sub Scribe] statistics baseline skipped: {Msg}", ex.Message);
         }
 
         CycleDirection dir;

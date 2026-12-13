@@ -167,6 +167,25 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             db.FlushPending();
         }
 
+        // F-M1006 (einfache Fassung): die Zahlen kommen aus dem Journal, nicht aus der Zeile. Die Zeile
+        // traegt nur noch, seit wann gezaehlt wird; ihre Spalten sind die Uebernahme des alten Stands.
+        Pipeline.StatisticsLedger.EnsureBaseline(db);
+        row.Uploaded = Pipeline.StatisticsLedger.Sum(db, "Uploaded");
+        row.UploadedSubs = Pipeline.StatisticsLedger.Sum(db, "UploadedSubs");
+        row.SeasonPacksUploaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPacksUploaded");
+        row.SeasonPackSubsUploaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPackSubsUploaded");
+        row.Downloaded = Pipeline.StatisticsLedger.Sum(db, "Downloaded");
+        row.DownloadedSubs = Pipeline.StatisticsLedger.Sum(db, "DownloadedSubs");
+        row.SeasonPacksDownloaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPacksDownloaded");
+        row.SeasonPackSubs = Pipeline.StatisticsLedger.Sum(db, "SeasonPackSubs");
+        row.RejectedDownload = Pipeline.StatisticsLedger.Sum(db, "RejectedDownload");
+        row.RejectedUpload = Pipeline.StatisticsLedger.Sum(db, "RejectedUpload");
+        row.FittedToAudio = Pipeline.StatisticsLedger.Sum(db, "FittedToAudio");
+        row.FittedToSubtitle = Pipeline.StatisticsLedger.Sum(db, "FittedToSubtitle");
+        row.LanguageCodesAllocated = Pipeline.StatisticsLedger.Sum(db, "LanguageCodesAllocated");
+        row.LooseSubtitlesRenamed = Pipeline.StatisticsLedger.Sum(db, "LooseSubtitlesRenamed");
+        row.BrokenReported = Pipeline.StatisticsLedger.Sum(db, "BrokenReported");
+
         return row;
     }
 
@@ -250,53 +269,14 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("UploadedSubs", uploadedSubs)
         };
 
-        // F-M1006: Journal und Summenzeile gehen in EINER Transaktion raus. Zwischen beiden darf kein
-        // Absturz liegen — sonst steht das Ereignis da und die Zahl fehlt (Einwand der Zweitmeinung).
-        var schritte = new System.Collections.Generic.List<(string Sql, object?[] Args)>();
+        // F-M1006 (einfache Fassung): es gibt keine Summenzeile mehr, die fortgeschrieben werden
+        // muesste. Jedes Delta ist eine Zeile im Journal; die Auskunft ist die Summe darueber. Damit
+        // entfaellt der ganze Apparat aus Gegenlesen, Wiederholen und Heilen — es gibt nichts, was
+        // zwischen zwei Schritten auseinanderlaufen koennte.
+        bool neuGebucht = false;
         foreach (var (spalte, wert) in deltas)
         {
-            if (wert != 0)
-            {
-                schritte.Add((
-                    "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, {1}, {2}, {3});",
-                    new object?[] { vorgang + "|" + spalte, spalte, wert, jetzt }));
-            }
-        }
-
-        if (schritte.Count == 0 && !string.IsNullOrWhiteSpace(operationId))
-        {
-            // Alles schon gebucht: dieser Lauf meldet sich ein zweites Mal. Die Summenzeile bleibt.
-            var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
-                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-            replayLog.LogInformation(
-                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, the totals stay as they are",
-                vorgang);
-            return;
-        }
-
-        string fortschreiben =
-            "UPDATE status_stats SET "
-            + "Uploaded = Uploaded + {0}, Downloaded = Downloaded + {1}, "
-            + "RejectedDownload = RejectedDownload + {2}, RejectedUpload = RejectedUpload + {3}, "
-            + "FittedToAudio = FittedToAudio + {4}, FittedToSubtitle = FittedToSubtitle + {5}, "
-            + "LanguageCodesAllocated = LanguageCodesAllocated + {6}, LooseSubtitlesRenamed = LooseSubtitlesRenamed + {7}, "
-            + "BrokenReported = BrokenReported + {8}, SeasonPacksUploaded = SeasonPacksUploaded + {9}, "
-            + "SeasonPacksDownloaded = SeasonPacksDownloaded + {10}, DownloadedSubs = DownloadedSubs + {11}, "
-            + "SeasonPackSubs = SeasonPackSubs + {12}, SeasonPackSubsUploaded = SeasonPackSubsUploaded + {13}, "
-            + "UploadedSubs = UploadedSubs + {14}, Updated = {15}"
-            + (gruende == null ? string.Empty : ", RejectedReasons = {16}")
-            + " WHERE Id = 'status';";
-
-        object?[] werte = gruende == null
-            ? new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt }
-            : new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt, gruende };
-
-        schritte.Add((fortschreiben, werte));
-        var ergebnisse = db.ExecuteSqlAtomically(schritte.ToArray());
-        bool neuGebucht = false;
-        for (int i = 0; i < ergebnisse.Length - 1; i++)
-        {
-            if (ergebnisse[i] > 0)
+            if (Pipeline.StatisticsLedger.Record(db, vorgang, spalte, wert))
             {
                 neuGebucht = true;
             }
@@ -304,28 +284,16 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
         if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
         {
-            var replayLog2 = _loggerFactory?.CreateLogger("SubDL-Stats")
+            var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-            replayLog2.LogInformation(
-                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, the totals stay as they are",
+            replayLog.LogInformation(
+                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, nothing is counted twice",
                 vorgang);
         }
 
+        db.FlushPending();
         var row = db.StatusStats.ReadFresh("status")
             ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = jetzt, Updated = jetzt };
-
-        db.FlushPending();
-
-        // F-M1003 (Befund 13.12.2026): der Satz unter dieser Zeile meldete „now 21 up", die Zeile
-        // stand danach aber weiter auf 0 — gemerkt erst beim Neustart, als der Zuwachs weg war.
-        // Deshalb wird die geschriebene Summe GEGENGELESEN und ein verfehlter Schreibvorgang einmal
-        // sofort wiederholt; bleibt sie falsch, sagt das Protokoll es mit beiden Zahlen.
-        var geschrieben = db.StatusStats.ReadFresh("status");
-        if (geschrieben == null || geschrieben.Uploaded != row.Uploaded || geschrieben.Downloaded != row.Downloaded)
-        {
-            db.SaveNow();
-            geschrieben = db.StatusStats.ReadFresh("status");
-        }
 
         var statsLog = _loggerFactory?.CreateLogger("SubDL-Stats")
             ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
@@ -337,22 +305,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             downloaded,
             seasonPackSubs,
             seasonPacksDownloaded,
-            row.Uploaded,
-            row.Downloaded,
+            Pipeline.StatisticsLedger.Sum(db, "Uploaded"),
+            Pipeline.StatisticsLedger.Sum(db, "Downloaded"),
             row.SinceUtc);
-
-        bool haelt = geschrieben != null
-            && geschrieben.Uploaded == row.Uploaded
-            && geschrieben.Downloaded == row.Downloaded;
-        if (!haelt)
-        {
-            statsLog.LogError(
-                "[Sub Scribe] statistics write did NOT reach the file (F-M1003) — expected {Up} up / {Down} down, the stored row holds {RowUp} up / {RowDown} down",
-                row.Uploaded,
-                row.Downloaded,
-                geschrieben?.Uploaded ?? -1,
-                geschrieben?.Downloaded ?? -1);
-        }
     }
 
     /// <summary>
@@ -401,6 +356,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     public Data.StatusStatsEntity ResetStatusStats()
     {
         var db = SharedDbContext;
+        // F-M1006: das Journal IST der Zaehler — ein Reset muss es leeren, sonst summierte die Anzeige
+        // die alten Ereignisse weiter.
+        Pipeline.StatisticsLedger.Clear(db);
         var row = db.StatusStats.ReadFresh("status") ?? new Data.StatusStatsEntity { Id = "status" };
         row.Uploaded = 0;
         row.Downloaded = 0;

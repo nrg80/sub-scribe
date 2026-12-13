@@ -143,16 +143,14 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
-**F-M1006 [G]:** **A counter is booked once, and the totals can be rebuilt from what was booked.** Every delta the
-run reports is written first as a row in `count_event` — the id is `<operation>|<column>`, so the same run reporting
-its numbers twice adds nothing. Only when that insert actually happened does the writer touch the totals row
-`status_stats` (the `UPDATE … + n` statement from F-M1004); a run whose operation is already booked logs
-`statistics replay of operation "<id>" — already booked, the totals stay as they are`. The totals are therefore a
-derived view: at every cycle start the journal is compared with the row, and a row that stands BELOW the journal is
-pulled up from the events and logged as `statistics healed "<column>" — the journal holds N, the row held M`. A row
-that stands ABOVE the journal is left alone — those numbers predate the journal and cannot be recomputed without
-inventing them. The heal is therefore a one-way repair, not a reconciliation: it can restore a lost increment, it
-cannot detect an over-count. Checked in `endpoints`.
+**F-M1006 [G]:** **The counter is a journal, and the display is its sum.** Every delta a run reports is written as a
+row in `count_event`; the id is `<operation>|<column>`, so the same run reporting its numbers twice adds nothing and a
+repeat logs `statistics replay of operation "<id>" — already booked, nothing is counted twice`. There is no totals row
+to advance any more: the settings page reads `SUM(Units)` per column, which is why the defects of 13.12.2026 have no
+place to hide — a write cannot report success while a second copy stays behind, because there is no second copy. What
+was counted before the journal is taken over ONCE into the journal as `baseline` rows (from the old totals row, only
+when no baseline exists), so the history survives the switch without anyone maintaining it. A reset deletes the
+journal — it is the counter. Checked in `endpoints` and `gui-structure`.
 
 **F-M1005 [G]:** **A live snapshot carries every number it holds, or it lies while the run is running.** Measured on
 13.12.2026 while an upload run was in flight: the page read `2/0` on the single-delivery row although the run had booked
