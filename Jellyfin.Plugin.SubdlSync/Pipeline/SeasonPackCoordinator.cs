@@ -396,6 +396,14 @@ public sealed class SeasonPackCoordinator
     public string? LastRefusal { get; private set; }
 
     /// <summary>
+    /// F-M1010: wahr, wenn der Grund dieses Fehlschlags nichts mit der Sprache zu tun hat — eine Folge,
+    /// die gar nicht in der Bibliothek liegt, fehlt fuer JEDE Sprache gleich. Solche Urteile gehoeren an
+    /// die Staffel, nicht an das Paar: gemessen am 13.12.2026 standen 408 Paar-Urteile fuer 100 Staffeln,
+    /// und jede Sprache hat denselben fehlenden Film noch einmal gesucht.
+    /// </summary>
+    public bool LastRefusalIndependentOfLanguage { get; private set; }
+
+    /// <summary>
     /// F-M648: der Grund, aus dem das Paar ohne Behälter blieb, WENN er noch nicht auf der
     /// Normal-Stufe steht (etwa ein gespeichertes Urteil, das bisher nur auf Detail stand). Die
     /// Pipeline schreibt daraus ihre eine Zeile je Paar. Leer, wenn der Grund schon geschrieben wurde.
@@ -448,6 +456,7 @@ public sealed class SeasonPackCoordinator
         var key = (imdbId, season, lang, hi);
         LastRefusal = null;
         LastSkipReason = null;
+        LastRefusalIndependentOfLanguage = false;
         IReadOnlyList<string> quellen = sources is { Count: > 0 } ? sources : new[] { PackEntity.SubdlSource };
 
         if (_filler == null || !_complete.TryGetValue((imdbId, season), out var aired))
@@ -733,7 +742,8 @@ public sealed class SeasonPackCoordinator
                     _logger,
                     "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: episode {Episode} cannot join ({Reason}), and {State} (F-M600).",
                     imdbId, season, SeasonPack.LangTag(lang, hi), episode, vorabGrund, stateSentence);
-                Refuse(imdbId, season, lang, hi, $"episode {episode} cannot join ({vorabGrund})");
+                Refuse(imdbId, season, lang, hi, $"episode {episode} cannot join ({vorabGrund})",
+                    independentOfLanguage: _filler.LastCannotJoinIndependentOfLanguage);
                 return null;
             }
         }
@@ -873,9 +883,10 @@ public sealed class SeasonPackCoordinator
     /// <param name="lang">Sprache.</param>
     /// <param name="hi">HI-Variante.</param>
     /// <param name="reason">Warum kein Pack entsteht.</param>
-    private void Refuse(string imdbId, int season, string lang, bool hi, string reason)
+    private void Refuse(string imdbId, int season, string lang, bool hi, string reason, bool independentOfLanguage = false)
     {
         LastRefusal = reason;
+        LastRefusalIndependentOfLanguage = independentOfLanguage;
         string? signatur = SeasonSignature?.Invoke(imdbId, season);
         if (string.IsNullOrEmpty(signatur))
         {
@@ -892,6 +903,20 @@ public sealed class SeasonPackCoordinator
                 _logger,
                 "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: no pack ({Reason}); the verdict is stored with the files' signature (F-M611).",
                 imdbId, season, SeasonPack.LangTag(lang, hi), reason);
+
+            // F-M1010: ein sprachunabhaengiger Grund gilt fuer die GANZE Staffel. Er wird zusaetzlich an
+            // die Staffel geschrieben, damit der naechste Lauf sie im ersten Schritt fallen laesst (F-M604)
+            // statt je Sprache erneut dieselbe fehlende Folge zu suchen.
+            if (LastRefusalIndependentOfLanguage)
+            {
+                Registry.PackSeasonStore.Put(
+                    imdbId, season, Registry.PackSeasonStore.SeasonTag, signatur!,
+                    Registry.PackSeasonStore.NoPack, reason);
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe] season pack — {Imdb} S{Season}: the whole season is ruled out ({Reason}) — one verdict instead of one per language (F-M1010).",
+                    imdbId, season, reason);
+            }
         }
         catch (Exception ex)
         {

@@ -992,8 +992,24 @@ public sealed class UploadPipeline : IPackFiller
             // gebaut wurden, und der Zähler stand still.
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "packs");
 
+            // F-M1010: einmal je Staffel entschieden ist genug — ein sprachunabhaengiger Grund
+            // (fehlende Folge, Staffel ueber mehrere Releases) gilt fuer alle ihre Paare.
+            var staffelnAusgeschlossen = new HashSet<(string ImdbId, int Season)>();
+
             foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
             {
+                geplantProStaffel[(packImdb, packSeason)] =
+                    (geplantProStaffel.TryGetValue((packImdb, packSeason), out int schonGeplantSkip) ? schonGeplantSkip : 0) + 1;
+
+                if (staffelnAusgeschlossen.Contains((packImdb, packSeason)))
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: skipped, the season is already ruled out this run (F-M1010).",
+                        packImdb, packSeason, SeasonPack.LangTag(packLang, packHi));
+                    continue;
+                }
+
                 // F-M640: dieselbe Zaehlung fuer beide Quellen — eine Staffel mit einem Paar hat ihre
                 // Zeile, sie darf unten nicht zusaetzlich „nichts zu packen" melden.
                 geplantProStaffel[(packImdb, packSeason)] =
@@ -1016,6 +1032,11 @@ public sealed class UploadPipeline : IPackFiller
 
                 if (plan == null)
                 {
+                    if (packCoordinator.LastRefusalIndependentOfLanguage)
+                    {
+                        staffelnAusgeschlossen.Add((packImdb, packSeason));
+                    }
+
                     if (!string.IsNullOrEmpty(packCoordinator.LastSkipReason))
                     {
                         // F-M648: der Grund stand bisher nur auf Detail (gespeichertes Urteil). Er gehoert
@@ -5547,6 +5568,13 @@ public sealed class UploadPipeline : IPackFiller
             videoCodec);
 
     /// <summary>
+    /// F-M1010: true, wenn der letzte <see cref="EpisodeCannotJoin"/> aus einem Grund abgelehnt hat, der
+    /// fuer jede Sprache der Staffel gleich gilt (die Folge liegt nicht in der Bibliothek). Ein Urteil
+    /// ueber den TEXT oder ueber fehlende Spuren setzt das Flag NICHT.
+    /// </summary>
+    public bool LastCannotJoinIndependentOfLanguage { get; private set; }
+
+    /// <summary>
     /// F-M389 (operator order 02.11.2026): one missing episode of a pack, taken from the subtitle
     /// that is already uploaded for it.
     /// <para>
@@ -5628,6 +5656,7 @@ public sealed class UploadPipeline : IPackFiller
     public bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason)
     {
         reason = string.Empty;
+        LastCannotJoinIndependentOfLanguage = false;
 
         BaseItem? item = SeasonItems(imdbId, season).FirstOrDefault(candidate =>
         {
@@ -5640,7 +5669,11 @@ public sealed class UploadPipeline : IPackFiller
 
         if (item?.Path == null)
         {
+            // F-M1010: eine fehlende Folge fehlt fuer JEDE Sprache — das ist die einzige Stelle, die das
+            // hier typisiert feststellen kann. Die beiden anderen Gruende unten haengen an der Sprache
+            // und bleiben Paar-Urteile.
             reason = "the episode is not in the library";
+            LastCannotJoinIndependentOfLanguage = true;
             return true;
         }
 

@@ -99,6 +99,9 @@ internal static class Program
         /// <summary>F-M659: der Doppelgaenger extrahiert nichts, also ist sein Ausgang nie unklar.</summary>
         public bool LastFillInconclusive => false;
 
+        /// <summary>F-M1010: der Doppelgaenger kennt keine Bibliothek — sein Urteil gilt nur fuer das Paar.</summary>
+        public bool LastCannotJoinIndependentOfLanguage => false;
+
         /// <summary>F-M433: what the files of a season say they carry.</summary>
         public HashSet<(string Language, bool HearingImpaired)> InFiles { get; } = new()
         {

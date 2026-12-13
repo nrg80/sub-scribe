@@ -1644,6 +1644,17 @@ internal static class Program
         var abgabeQuelle1007 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         // F-M1008: die Richtungszeile schliesst sich auch dann, wenn ein anderer Pfad sie geoeffnet hat.
         var verteiler1008 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        var koord1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1010: nur sprachunabhaengige Gruende gelten fuer die ganze Staffel",
+            koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
+            && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
+            && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var pumpe1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1010: die uebrigen Paare der Staffel werden im selben Lauf uebersprungen",
+            pumpe1010.Contains("staffelnAusgeschlossen.Add((packImdb, packSeason))", StringComparison.Ordinal)
+            && pumpe1010.Contains("staffelnAusgeschlossen.Contains((packImdb, packSeason))", StringComparison.Ordinal)
+            && pumpe1010.Contains("LastRefusalIndependentOfLanguage", StringComparison.Ordinal), "");
+
         Check("F-M1009: auch ein Lauf ohne Eintraege schreibt seine Zeile",
             verteiler1008.Contains("NoteSilentDirectionRun(upload, fresh.Count)", StringComparison.Ordinal)
             && verteiler1008.Contains("private void NoteSilentDirectionRun(bool upload, int queued)", StringComparison.Ordinal), "");
@@ -1827,7 +1838,7 @@ internal static class Program
         var coord611 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("F-M611: der Fuellversuch schreibt sein Urteil mit der Signatur der Staffel",
             coord611.Contains("public Func<string, int, string>? SeasonSignature { get; set; }", StringComparison.Ordinal)
-            && coord611.Contains("private void Refuse(string imdbId, int season, string lang, bool hi, string reason)", StringComparison.Ordinal)
+            && coord611.Contains("private void Refuse(string imdbId, int season, string lang, bool hi, string reason, bool independentOfLanguage = false)", StringComparison.Ordinal)
             && coord611.Contains("SeasonPack.LangTag(lang, hi) + FillTagSuffix", StringComparison.Ordinal)
             && coord611.Contains("Registry.PackSeasonStore.NoPack, reason);", StringComparison.Ordinal));
         Check("F-M611: ein gespeichertes Urteil verhindert die naechste Extraktion, solange die Signatur gleich bleibt",
@@ -1835,7 +1846,7 @@ internal static class Program
             && coord611.Contains("LastSkipReason = $\"no pack ({altGrund}), the verdict is stored with the files' signature (F-M611)\"", StringComparison.Ordinal)
             && coord611.Contains("LastRefusal = null;", StringComparison.Ordinal));
         Check("F-M611: beide Abbruchwege (vor und nach der Extraktion) hinterlassen ein Urteil",
-            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\");", StringComparison.Ordinal)
+            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\",", StringComparison.Ordinal)
             && coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join\");", StringComparison.Ordinal)
             && coord611.Contains("Refuse(imdbId, season, lang, hi, \"the files do not carry this language in every aired episode\");", StringComparison.Ordinal));
         Check("F-M611: die Pipeline reicht die Signatur aus der Planung an den Koordinator",

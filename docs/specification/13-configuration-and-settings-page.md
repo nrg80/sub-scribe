@@ -143,6 +143,13 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1010 [G]:** **A reason that has nothing to do with the language is decided once per season.** Measured
+13.12.2026 in one upload run: **408 pair verdicts for 22 seasons**, 398 of them the same `episode 1 cannot join`, and
+every language of a season searched the same missing episode again. A reason that names the season or the library
+(`the episode is not in the library`, `split over N releases`) is now written to the season as well, and the remaining
+pairs of that season are skipped within the same run. A reason about the TEXT (`the text speaks …`, a quality gate) stays
+per pair — it can differ per language and must not condemn the season.
+
 **F-M1009 [G]:** **A run that ran writes its result, even when the result is "nothing to do".** The worker row is the
 only place that says how a direction ended, so an old verdict may not outlive the run that replaced it. Measured
 13.12.2026: two manual upload runs ended clean (`0 upload queued` at 16:26 and 16:42) and the row still read `failed`
