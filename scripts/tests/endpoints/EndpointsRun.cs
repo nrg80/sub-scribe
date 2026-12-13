@@ -1649,6 +1649,12 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var speicher1021 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExtractedTrackStore.cs"));
+        Check("F-M1021: der Text haengt am Inhalt, nicht an Groesse und Zeit",
+            speicher1021.Contains("public static string? ContentKeyFor(", StringComparison.Ordinal)
+            && speicher1021.Contains("public static string? SignatureOf(string? codec, string? title, bool forced, bool isDefault)", StringComparison.Ordinal)
+            && !speicher1021.Contains("stream.Language", StringComparison.Ordinal), "");
+
         var reg1020 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check("F-M1020: Spur ueber den Index und gemerkte Quellenfrage",
             reg1020.Contains("_uploadedMemo", StringComparison.Ordinal)

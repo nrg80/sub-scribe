@@ -90,6 +90,66 @@ public static class ExtractedTrackStore
         }
     }
 
+
+    /// <summary>
+    /// F-M1021 (Konzeptpapier "pack building without file access", Stufe 1): die inhaltliche Signatur
+    /// einer Untertitelspur. Sie enthaelt NUR, was den Text beschreibt — Codec, Titel, Forced, Default.
+    /// Das Sprachkennzeichen gehoert bewusst NICHT dazu: wird es nachtraeglich in den Container
+    /// geschrieben, aendert sich der Text nicht, und der abgelegte Text muss weiter gelten. Genau dieser
+    /// Fall liess am 13.12.2026 zwei Staffeln ein zweites Mal extrahieren.
+    /// </summary>
+    /// <param name="codec">Codec der Spur.</param>
+    /// <param name="title">Titel der Spur.</param>
+    /// <param name="forced">Forced-Kennzeichen.</param>
+    /// <param name="isDefault">Default-Kennzeichen.</param>
+    /// <returns>Die Signatur, oder null wenn nichts vorliegt.</returns>
+    public static string? SignatureOf(string? codec, string? title, bool forced, bool isDefault)
+    {
+        if (codec == null && title == null)
+        {
+            return null;
+        }
+
+        return string.Join(
+            "|",
+            codec ?? string.Empty,
+            (title ?? string.Empty).Trim(),
+            forced ? "1" : "0",
+            isDefault ? "1" : "0");
+    }
+
+    /// <summary>
+    /// F-M1021: der inhaltliche Schluessel einer Spur. Er traegt Item, Position und Signatur — keine
+    /// Groesse und keine Zeit. Ein Schreibvorgang in die Datei macht ihn damit nicht ungueltig.
+    /// </summary>
+    /// <param name="itemId">Kennung des Medieneintrags.</param>
+    /// <param name="position">Position der Spur.</param>
+    /// <param name="signature">Die Signatur aus <see cref="SignatureOf"/>.</param>
+    /// <returns>Der Schluessel, oder null.</returns>
+    public static string? ContentKeyFor(string? itemId, int position, string? signature)
+    {
+        if (string.IsNullOrWhiteSpace(itemId) || string.IsNullOrWhiteSpace(signature))
+        {
+            return null;
+        }
+
+        byte[] roh = Encoding.UTF8.GetBytes(signature);
+        byte[] hash;
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+        {
+            hash = sha.ComputeHash(roh);
+        }
+
+        return string.Concat(
+            KeyPrefix,
+            "c-",
+            Sanitize(itemId),
+            "-",
+            position.ToString(CultureInfo.InvariantCulture),
+            "-",
+            Convert.ToHexString(hash, 0, 6).ToLowerInvariant());
+    }
+
     /// <summary>
     /// Reads a stored track. The ZIP is unpacked in memory and nothing about it survives the call.
     /// </summary>
@@ -100,6 +160,44 @@ public static class ExtractedTrackStore
     /// <param name="text">The subtitle text when found.</param>
     /// <returns>True when a usable entry answered.</returns>
     public static bool TryGet(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, out string? text)
+        => TryGet(store, itemId, mediaPath, position, null, out text);
+
+    /// <summary>
+    /// F-M1021: liest eine Spur. Zuerst der genaue Schluessel (Groesse und Zeit passen), danach der
+    /// inhaltliche — der greift, wenn die Datei nur angefasst oder umgetaggt wurde.
+    /// </summary>
+    /// <param name="store">Der gemeinsame Speicher.</param>
+    /// <param name="itemId">Kennung des Medieneintrags.</param>
+    /// <param name="mediaPath">Pfad des Behaelters.</param>
+    /// <param name="position">Position der Spur.</param>
+    /// <param name="signature">Signatur der Spur, oder null.</param>
+    /// <param name="text">Der gefundene Text.</param>
+    /// <returns>True, wenn ein brauchbarer Eintrag antwortet.</returns>
+    public static bool TryGet(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, string? signature, out string? text)
+    {
+        if (TryGetExact(store, itemId, mediaPath, position, out text))
+        {
+            return true;
+        }
+
+        string? inhaltlich = ContentKeyFor(itemId, position, signature);
+        if (store == null || inhaltlich == null || !store.TryGet(inhaltlich, out byte[]? zwischen) || zwischen == null)
+        {
+            text = null;
+            return false;
+        }
+
+        text = Unpack(zwischen);
+        if (text == null)
+        {
+            store.Remove(inhaltlich, "unreadable");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryGetExact(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, out string? text)
     {
         text = null;
         string? key = KeyFor(itemId, mediaPath, position);
@@ -130,6 +228,20 @@ public static class ExtractedTrackStore
     /// <param name="text">The subtitle text, exactly as ffmpeg produced it.</param>
     /// <returns>True when it was written.</returns>
     public static bool Put(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, string? text)
+        => Put(store, itemId, mediaPath, position, null, text);
+
+    /// <summary>
+    /// F-M1021: legt eine Spur ab — unter dem genauen Schluessel UND unter dem inhaltlichen. Der
+    /// inhaltliche ueberlebt ein spaeteres Umtaggen der Datei.
+    /// </summary>
+    /// <param name="store">Der gemeinsame Speicher.</param>
+    /// <param name="itemId">Kennung des Medieneintrags.</param>
+    /// <param name="mediaPath">Pfad des Behaelters.</param>
+    /// <param name="position">Position der Spur.</param>
+    /// <param name="signature">Signatur der Spur, oder null.</param>
+    /// <param name="text">Der Untertiteltext.</param>
+    /// <returns>True, wenn geschrieben wurde.</returns>
+    public static bool Put(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, string? signature, string? text)
     {
         if (store == null || string.IsNullOrEmpty(text))
         {
@@ -142,7 +254,15 @@ public static class ExtractedTrackStore
             return false;
         }
 
-        store.Put(key, Pack(text));
+        byte[] koerper = Pack(text);
+        store.Put(key, koerper);
+
+        string? inhaltlich = ContentKeyFor(itemId, position, signature);
+        if (inhaltlich != null && inhaltlich != key)
+        {
+            store.Put(inhaltlich, koerper);
+        }
+
         return true;
     }
 

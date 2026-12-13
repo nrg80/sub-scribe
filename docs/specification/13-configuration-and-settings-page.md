@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1021 [G]:** **A stored track is found again after the container was written.** Stage 1 of the concept paper on pack
+building. Measured 13.12.2026: 26 extractions for two seasons whose texts had been stored an hour before. The key carried
+file size and file time, and writing a language tag into the container changes both. The store now keeps a second key
+built from item, position and the signature of the track — codec, title, forced, default. The language tag is deliberately
+not part of it: a tag write does not change the text. The exact key stays in place, so older entries keep answering.
+
 **F-M1020 [G]:** **A track is looked up once per scan, and the source question is remembered.** The measurement of
 F-M1019 named the two costly questions: "are the positions done" (73 s) and "how many pairs are known" (38 s, 100 ms per
 call). Both asked the store row by row for facts about the same episode. Track lookups now go through the scan index, and

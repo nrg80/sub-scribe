@@ -5855,6 +5855,11 @@ public sealed class UploadPipeline : IPackFiller
         // Dialogspuren der Datei in einem ffmpeg-Lauf geholt und sprachunabhängig abgelegt
         // (`WriteTrack`); jede weitere Sprache liest sie von der Platte.
         var alleSpuren = new List<int>();
+
+        // F-M1021 (Konzeptpapier "pack building without file access", Stufe 1): je Position die
+        // inhaltliche Signatur der Spur. Damit findet der Text auch nach einem Schreibvorgang in die
+        // Datei wieder — Groesse und Zeit spielen dann keine Rolle mehr.
+        var signaturJePosition = new Dictionary<int, string?>();
         try
         {
             // F-M658: dieselbe Liste wie im Einzelpfad — ohne die Beidateien, sonst verschiebt sich
@@ -5862,6 +5867,8 @@ public sealed class UploadPipeline : IPackFiller
             var spurenDesItems = ContainerSubtitleStreams(item);
             for (int i = 0; i < spurenDesItems.Count; i++)
             {
+                signaturJePosition[i] = Api.ExtractedTrackStore.SignatureOf(
+                    spurenDesItems[i].Codec, spurenDesItems[i].Title, spurenDesItems[i].IsForced, spurenDesItems[i].IsDefault);
                 if (!spurenDesItems[i].IsExternal
                     && Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream(spurenDesItems[i]))
                 {
@@ -5896,7 +5903,13 @@ public sealed class UploadPipeline : IPackFiller
             // F-M784: statt des Laufcaches (F-M441) jetzt der Bleibespeicher — dieselbe Spur wird beim
             // naechsten Lauf nicht wieder durch ffmpeg geholt. Der Schluessel traegt Groesse, letzte
             // Schreibzeit und Erzeugung des Behaelters, also ist eine ersetzte Datei ein Fehltreffer.
-            if (Api.ExtractedTrackStore.TryGet(_api.ArchiveDiskCache, item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture), mediaPath, position, out string? onDisk)
+            if (Api.ExtractedTrackStore.TryGet(
+                    _api.ArchiveDiskCache,
+                    item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                    mediaPath,
+                    position,
+                    signaturJePosition.TryGetValue(position, out string? signaturDerSpur) ? signaturDerSpur : null,
+                    out string? onDisk)
                 && !string.IsNullOrWhiteSpace(onDisk))
             {
                 cachedTexts[position] = onDisk;
@@ -5949,7 +5962,13 @@ public sealed class UploadPipeline : IPackFiller
                 cachedTexts[pair.Key] = pair.Value;
                 if (!string.IsNullOrWhiteSpace(pair.Value))
                 {
-                    Api.ExtractedTrackStore.Put(_api.ArchiveDiskCache, item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture), mediaPath, pair.Key, pair.Value);
+                    Api.ExtractedTrackStore.Put(
+                        _api.ArchiveDiskCache,
+                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                        mediaPath,
+                        pair.Key,
+                        signaturJePosition.TryGetValue(pair.Key, out string? signaturBeimAblegen) ? signaturBeimAblegen : null,
+                        pair.Value);
                 }
             }
 

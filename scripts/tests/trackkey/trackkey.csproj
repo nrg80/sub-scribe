@@ -1,0 +1,30 @@
+<!--
+  This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  F-M1021, Stufe 1 des Konzeptpapiers "pack building without file access": der Schluessel der
+  Textablage muss den Inhalt beschreiben, nicht die Datei. Geprueft wird das an einer echten Datei:
+  der genaue Schluessel MUSS sich aendern, wenn die Datei angefasst wird — der inhaltliche DARF es
+  nicht.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>trackkeyrun</AssemblyName>
+    <RootNamespace>TrackKeyRun</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CA1305;CA1307;CA1862</NoWarn>
+    <JellyfinDir Condition="'$(JellyfinDir)' == ''">/opt/data/jf-test/jellyfin</JellyfinDir>
+    <PluginDir Condition="'$(PluginDir)' == ''">$(ScribeRepoRoot)/Jellyfin.Plugin.SubdlSync/bin/Release/net10.0</PluginDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Jellyfin.Plugin.SubdlSync"><HintPath>$(PluginDir)/Jellyfin.Plugin.SubdlSync.dll</HintPath></Reference>
+    <Reference Include="MediaBrowser.Common"><HintPath>$(JellyfinDir)/MediaBrowser.Common.dll</HintPath></Reference>
+    <Reference Include="MediaBrowser.Controller"><HintPath>$(JellyfinDir)/MediaBrowser.Controller.dll</HintPath></Reference>
+    <Reference Include="MediaBrowser.Model"><HintPath>$(JellyfinDir)/MediaBrowser.Model.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(JellyfinDir)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

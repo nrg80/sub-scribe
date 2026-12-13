@@ -829,9 +829,13 @@ internal static class Program
             "F-M442: the skip messages carry the real state of the season, not a guess");
 
         // ── F-M441: der Fill arbeitet über Dateien im Lauf-Ordner, nicht über den Speicher ────────
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(_api.ArchiveDiskCache") ,
+        // F-M1021: der Aufruf traegt jetzt die Spursignatur und steht mehrzeilig — der Anker prueft
+        // deshalb den Aufruf selbst und die Signatur, nicht die alte Ein-Zeilen-Form.
+        Check(uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(")
+                && uploadSrc.Contains("signaturJePosition.TryGetValue(position"),
             "F-M784: the fill reads a track out of the shared store instead of extracting it again");
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.Put(_api.ArchiveDiskCache"),
+        Check(uploadSrc.Contains("Api.ExtractedTrackStore.Put(")
+                && uploadSrc.Contains("signaturJePosition.TryGetValue(pair.Key"),
             "F-M784: an extracted track is written to the shared store and survives the run");
         Check(!uploadSrc.Contains("_fillTextCache") && !uploadSrc.Contains("_ownTexts"),
             "F-M441: no in-memory text cache and no persistent store");
