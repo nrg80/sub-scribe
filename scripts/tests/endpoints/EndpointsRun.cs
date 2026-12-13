@@ -1649,6 +1649,15 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var seeder1011 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1011: der Scan nennt seine Stufen in einer Zeile",
+            seeder1011.Contains("scan profile ({Direction}, F-M1011)", StringComparison.Ordinal)
+            && seeder1011.Contains("private sealed class ScanProfile", StringComparison.Ordinal)
+            && seeder1011.Contains("profil.Log(_logger, dirLabel);", StringComparison.Ordinal), "");
+        Check("F-M1011: die Schleife laeuft ueber die EINMAL gelesene Liste",
+            seeder1011.Contains("var itemListe = _libraryManager.GetItemList(query);", StringComparison.Ordinal)
+            && seeder1011.Contains("foreach (var item in itemListe)", StringComparison.Ordinal), "");
+
         var pumpe1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M1010: die uebrigen Paare der Staffel werden im selben Lauf uebersprungen",
             pumpe1010.Contains("staffelnAusgeschlossen.Add((packImdb, packSeason))", StringComparison.Ordinal)

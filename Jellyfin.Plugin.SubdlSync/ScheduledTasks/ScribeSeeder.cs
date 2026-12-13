@@ -295,8 +295,19 @@ public sealed class ScribeSeeder
                 IsVirtualItem = false
             };
 
-            foreach (var item in _libraryManager.GetItemList(query))
+            // F-M1011 (Auftrag 13.12.2026: „inwieweit laesst sich der seeding-prozess optimieren"):
+            // ein Leerlauf kostete 5:51 fuer „0 upload queued" — ohne Messung waere jede Optimierung
+            // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
+            var profil = new ScanProfile();
+            var listeTakt = System.Diagnostics.Stopwatch.StartNew();
+            var itemListe = _libraryManager.GetItemList(query);
+            profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
+
+            foreach (var item in itemListe)
             {
+                profil.Items++;
+                var itemTakt = System.Diagnostics.Stopwatch.StartNew();
+
                 // F-M903 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
                 // plugin went on for the rest of the library, and from that moment on every item
                 // failed on the disposed service provider — 721 items in one minute, all of them
@@ -354,7 +365,9 @@ public sealed class ScribeSeeder
                 // selbst las) und das Tor (das bisher einen zweiten las); der Lauf liest danach die
                 // Zeilen aus der Ablage. Gemessen: vier Verzeichnis-Abfragen je Item, drei davon
                 // innerhalb von Sekunden doppelt.
+                long vorSidecar = itemTakt.ElapsedMilliseconds;
                 var sidecarListing = Registry.SidecarNaming.List(mediaPath);
+                profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // F-M257: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
@@ -362,11 +375,13 @@ public sealed class ScribeSeeder
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
                 // F-M259: the same for the loose .srt files beside the media.
+                long vorObserve = itemTakt.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
                 // F-M313: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
                 snapshot.LooseSubtitlesRenamed += ObserveSidecarFacts(mediaPath).Renamed;
+                profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
 
                 // F-M261 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
@@ -379,7 +394,9 @@ public sealed class ScribeSeeder
                 // F-M311: the return value is the number of codes WRITTEN (0 in a dry run or with
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
+                long vorAlloc = itemTakt.ElapsedMilliseconds;
                 snapshot.LanguageCodesAllocated += AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
+                profil.AllocMs += itemTakt.ElapsedMilliseconds - vorAlloc;
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
                 // extended 12.09.2026: targeted growth — each changed library JOINS
@@ -411,14 +428,20 @@ public sealed class ScribeSeeder
                 // SubDL-Konto noch darf; ist eine andere Quelle da, haelt es das Einreihen nicht auf.
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
-                if (dir != ScribeEventDispatcher.CycleDirection.UploadOnly
+                long vorDownTor = itemTakt.ElapsedMilliseconds;
+                bool downloadTodo = dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
-                    && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing))
+                    && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing);
+                profil.DownloadGateMs += itemTakt.ElapsedMilliseconds - vorDownTor;
+                if (downloadTodo)
                 {
                     snapshot.Download.Add(Clone(qi));
                 }
 
-                if (dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled)
+                long vorUpTor = itemTakt.ElapsedMilliseconds;
+                bool upGateGelaufen = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled;
+                profil.UploadTorStart = upGateGelaufen;
+                if (upGateGelaufen)
                 {
                     // F-M725: die lose Dateiliste EINMAL je Item — und nur hier, weil nur der
                     // Upload-Zweig sie braucht (ein reiner Download-Scan soll die Verzeichnisse nicht
@@ -450,6 +473,13 @@ public sealed class ScribeSeeder
                         }
                     }
                 }
+
+                if (upGateGelaufen)
+                {
+                    profil.UploadGateMs += itemTakt.ElapsedMilliseconds - vorUpTor;
+                }
+
+                profil.LoopMs += itemTakt.ElapsedMilliseconds;
             }
 
             // F-M111: LIFO + id-less partition (user decision 12.09.2026).
@@ -477,6 +507,7 @@ public sealed class ScribeSeeder
                         PerSourceSummary(snapshot))
                     : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} download queued", snapshot.Download.Count);
             LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan finished ({Direction}) — {Covered}", dirLabel, covered);
+            profil.Log(_logger, dirLabel);
         }
         catch (Exception ex)
         {
@@ -1743,4 +1774,50 @@ public sealed class ScribeSeeder
         Path = qi.Path,
         Name = qi.Name
     };
+
+    /// <summary>
+    /// F-M1011: die Stufen eines Scans, als Zahlen. Anlass: ein Leerlauf-Scan kostete am 13.12.2026
+    /// 5:51 fuer „0 upload queued" (1 159 Filme, 87 Serien, 1 490 Folgen) — ohne diese Zeile waere
+    /// jede Optimierung geraten.
+    /// </summary>
+    private sealed class ScanProfile
+    {
+        public long EnumerateMs { get; set; }
+
+        public long LoopMs { get; set; }
+
+        public long SidecarMs { get; set; }
+
+        public long ObserveMs { get; set; }
+
+        public long AllocMs { get; set; }
+
+        public long DownloadGateMs { get; set; }
+
+        public long UploadGateMs { get; set; }
+
+        public int Items { get; set; }
+
+        public int Seen { get; set; }
+
+        public bool UploadTorStart { get; set; }
+
+        public void Log(Microsoft.Extensions.Logging.ILogger logger, string direction)
+        {
+            double jeItem = Items == 0 ? 0 : (double)LoopMs / Items;
+            LogUtil.Normal(
+                logger,
+                "[Sub Scribe-Seed] scan profile ({Direction}, F-M1011): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms",
+                direction,
+                EnumerateMs,
+                Items,
+                LoopMs,
+                jeItem,
+                SidecarMs,
+                ObserveMs,
+                AllocMs,
+                DownloadGateMs,
+                UploadGateMs);
+        }
+    }
 }

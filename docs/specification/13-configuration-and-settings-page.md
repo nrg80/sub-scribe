@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1011 [G]:** **A scan says where its time went, in one line.** Measured 13.12.2026: an idle scan cost **5 min 51 s**
+and queued **nothing** (1,159 movies, 87 series, 1,490 episodes) — far too much to optimise by guesswork. Every scan now
+logs seven numbers: enumeration, items and total loop time with the per-item average, sidecar listing, sidecar
+observation, language codes, download gate, upload gate. Nothing in the run changes; the line exists so the next step is
+a measurement and not an opinion.
+
 **F-M1010 [G]:** **A reason that has nothing to do with the language is decided once per season.** Measured
 13.12.2026 in one upload run: **408 pair verdicts for 22 seasons**, 398 of them the same `episode 1 cannot join`, and
 every language of a season searched the same missing episode again. A reason that names the season or the library
