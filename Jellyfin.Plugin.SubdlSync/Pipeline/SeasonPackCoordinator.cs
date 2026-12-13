@@ -449,6 +449,42 @@ public sealed class SeasonPackCoordinator
     /// Der fertige Plan, oder null — dann nennt <see cref="LastRefusal"/> das gespeicherte Urteil und
     /// <see cref="LastSkipReason"/> den Grund, der noch nicht auf der Normal-Stufe steht.
     /// </returns>
+    // F-M1022 (Stufe 2 des Konzeptpapiers, erster Schritt): die Staffel-Phase messen, BEVOR ein
+    // Zustandsspeicher gebaut wird. Gemessen 13.12.2026: rund 1.300 Entscheidungen je Lauf, jede etwa
+    // 0,8 s — ohne Messung waere jeder Umbau geraten. Die Zaehler messen nur.
+    private static long _hasPackTicks, _hasPackN, _sprachTorTicks, _sprachTorN,
+        _vollTicks, _vollN, _gleichTicks, _gleichN, _fuellTicks, _fuellN;
+
+    /// <summary>F-M1022: setzt die Messung zurueck (Beginn eines Laufs).</summary>
+    public static void ResetPhaseStats()
+    {
+        _hasPackTicks = _hasPackN = _sprachTorTicks = _sprachTorN = 0;
+        _vollTicks = _vollN = _gleichTicks = _gleichN = _fuellTicks = _fuellN = 0;
+    }
+
+    /// <summary>F-M1022: eine ganze Entscheidung, wie sie der Lauf sieht.</summary>
+    /// <param name="ticks">Dauer in Ticks.</param>
+    public static void NoteFill(long ticks)
+    {
+        _fuellTicks += ticks;
+        _fuellN++;
+    }
+
+    /// <summary>F-M1022: die Messung als Text fuer die Abschlusszeile.</summary>
+    /// <returns>Zahlen, oder null wenn nichts gemessen wurde.</returns>
+    public static string? PhaseStats()
+    {
+        static long Ms(long ticks) => (long)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        if (_hasPackN + _vollN + _gleichN + _fuellN == 0)
+        {
+            return null;
+        }
+
+        return $"has-pack {_hasPackN}x {Ms(_hasPackTicks)} ms, language gate {_sprachTorN}x {Ms(_sprachTorTicks)} ms, "
+            + $"completeness {_vollN}x {Ms(_vollTicks)} ms, uniformity {_gleichN}x {Ms(_gleichTicks)} ms, "
+            + $"fill {_fuellN}x {Ms(_fuellTicks)} ms";
+    }
+
     public async Task<PackPlan?> FillAsync(
         string imdbId, int season, string lang, bool hi,
         IReadOnlyList<string>? sources, CancellationToken ct)
@@ -479,9 +515,12 @@ public sealed class SeasonPackCoordinator
         // und der Zettel DIESER Quelle wird zurueckgesetzt. Geloescht wird nichts: das Urteil faellt,
         // die Mitglieder-Zeile bleibt.
         string? fassungJetzt = SeasonSignature?.Invoke(imdbId, season);
+        long taktHasPack = System.Diagnostics.Stopwatch.GetTimestamp();
         var ohnePack = _registry != null
             ? quellen.Where(s => !_registry.HasPack(imdbId, season, lang, hi, s, fassungJetzt)).ToList()
             : quellen.ToList();
+        _hasPackTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktHasPack;
+        _hasPackN++;
 
         if (_registry != null)
         {
@@ -522,8 +561,11 @@ public sealed class SeasonPackCoordinator
         // Sprachen, die tvsubtitles nicht fuehrt (ID, BN, HR …), und tt32020831 neunmal je Sprache.
         // Kein Urteil schloss das Paar, weil nie etwas abgelehnt wurde — es blieb fuer immer offen.
         // Die Tafel der Quelle ist ein fester Wert; sie VOR dem Sammeln zu fragen kostet nichts.
+        long taktSprach = System.Diagnostics.Stopwatch.GetTimestamp();
         var sprachLos = ohnePack.Where(s => !Sources.SourceLanguages.NimmtSprache(s, lang)).ToList();
         var fehlt = ohnePack.Where(s => Sources.SourceLanguages.NimmtSprache(s, lang)).ToList();
+        _sprachTorTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktSprach;
+        _sprachTorN++;
 
         if (_registry != null)
         {
@@ -646,9 +688,12 @@ public sealed class SeasonPackCoordinator
         // no. The remaining episodes still go up — as singles, not as a pack.
         // F-M442: what counts is what is REALLY up — the skip messages used to say "nothing is re-sent —
         // it is already up" even for a season whose singles had never been uploaded.
+        long taktVoll = System.Diagnostics.Stopwatch.GetTimestamp();
         var upNow = _registry != null
             ? _registry.EpisodesWithLanguage(imdbId, season, lang, hi)
             : new List<int>();
+        _vollTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktVoll;
+        _vollN++;
         string stateSentence = upNow.Count >= aired.Count
             ? $"all {aired.Count} episode(s) are already up as singles, nothing is re-sent"
             : $"{upNow.Count} of {aired.Count} episode(s) are up, the remaining {aired.Count - upNow.Count} go up as singles after this pass";
@@ -695,6 +740,7 @@ public sealed class SeasonPackCoordinator
         // readable from the path and the stream list — the uniformity check runs BEFORE the first
         // extraction instead of after all of them. Measured 04.11.2026: a season with 7x 23,976 and
         // 3x 23,809 fps had every one of its ten files extracted and was refused afterwards.
+        long taktGleich = System.Diagnostics.Stopwatch.GetTimestamp();
         var spread = new List<(int Episode, string? Quality, string? Framerate)>(aired.Count);
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
@@ -707,6 +753,9 @@ public sealed class SeasonPackCoordinator
 
             spread.Add((episode, quality, framerate));
         }
+
+        _gleichTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktGleich;
+        _gleichN++;
 
         if (spread.Count == aired.Count)
         {

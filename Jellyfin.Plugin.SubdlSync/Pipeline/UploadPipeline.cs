@@ -996,6 +996,9 @@ public sealed class UploadPipeline : IPackFiller
             // (fehlende Folge, Staffel ueber mehrere Releases) gilt fuer alle ihre Paare.
             var staffelnAusgeschlossen = new HashSet<(string ImdbId, int Season)>();
 
+            // F-M1022: die Phase misst sich selbst, BEVOR Stufe 2 gebaut wird.
+            SeasonPackCoordinator.ResetPhaseStats();
+
             foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
             {
                 geplantProStaffel[(packImdb, packSeason)] =
@@ -1026,9 +1029,11 @@ public sealed class UploadPipeline : IPackFiller
                 // Vollstaendigkeit, Sprache, Folge N, Qualitaet/Bildrate und die Herkunft des Textes
                 // (F-M487) sind Inhaltsurteile und gelten beiden Quellen gemeinsam; HI und plain bleiben
                 // getrennt, weil das Paar eine Variante ist.
+                long taktEntscheidung = System.Diagnostics.Stopwatch.GetTimestamp();
                 var plan = await packCoordinator
                     .FillAsync(packImdb, packSeason, packLang, packHi, slotQuellen, runCt)
                     .ConfigureAwait(false);
+                SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung);
 
                 if (plan == null)
                 {
@@ -1191,6 +1196,13 @@ public sealed class UploadPipeline : IPackFiller
 
         long packFertigMs = laufTakt.ElapsedMilliseconds;
         LogUtil.Detail(_logger, "[Sub Scribe] LAUF upload — pack phase done after {Ms} ms (F-M598)", packFertigMs);
+
+        // F-M1022: wohin die Zeit der Entscheidungen ging — die Grundlage fuer Stufe 2.
+        var phasen = SeasonPackCoordinator.PhaseStats();
+        if (phasen != null)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe] pack phase profile (F-M1022): {Phasen}", phasen);
+        }
 
         bool alleQuellenWeg = false; // F-M590: erst wenn jede Quelle streikt, endet der Lauf
 

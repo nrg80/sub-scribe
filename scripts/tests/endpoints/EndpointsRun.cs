@@ -1649,6 +1649,13 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var koord1022 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1022: die Staffel-Phase misst ihre fuenf Teile",
+            koord1022.Contains("public static string? PhaseStats()", StringComparison.Ordinal)
+            && koord1022.Contains("public static void NoteFill(long ticks)", StringComparison.Ordinal)
+            && koord1022.Contains("_hasPackTicks +=", StringComparison.Ordinal)
+            && koord1022.Contains("_sprachTorTicks +=", StringComparison.Ordinal), "");
+
         var speicher1021 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExtractedTrackStore.cs"));
         Check("F-M1021: der Text haengt am Inhalt, nicht an Groesse und Zeit",
             speicher1021.Contains("public static string? ContentKeyFor(", StringComparison.Ordinal)
