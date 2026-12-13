@@ -6741,6 +6741,10 @@ public sealed class DownloadPipeline : IDisposable
                 Status = answer.Status == 0 ? 200 : answer.Status,
                 Bytes = answer.Bytes.Length,
                 Route = route,
+                // F-M998: eine Antwort aus der Ablage der Quelle ist KEIN Abruf und zählt nicht. Das
+                // Kennzeichen setzt die Engine („written 24.2 h ago"); hier ging es bisher verloren,
+                // und ein Pack aus der Ablage stand als Download in der Statistik.
+                ServedFromCache = answer.ServedFromCache,
                 Content = answer.Bytes,
                 // F-M998: trägt der Körper einen Behälter (ZIP), zählt er seine Einträge. Das gilt für
                 // JEDE Quelle — auch ein "einzelner" Abruf bei opensubtitles.com kann HI und non-HI in

@@ -1605,6 +1605,8 @@ internal static class Program
         // F-M998: der Abruf gibt die gewaehlte Folge zurueck, nicht das Archiv — deshalb fragt der
         // Zaehler zuerst die Quelle, dann die Mitgliederzahl ihrer Suche (tvst meldet sein Staffel-ZIP
         // so), dann die aufgelisteten Mitglieder, und erst zuletzt den Koerper selbst.
+        Check("F-M998: das Kennzeichen der Ablage erreicht den Zaehler (sonst zaehlt ein Cache-Treffer als Download)",
+            f958Pipe.Contains("ServedFromCache = answer.ServedFromCache", StringComparison.Ordinal));
         Check("F-M998: der Zaehler kennt Behaelterzahl, Mitgliederzahl und erst zuletzt den Koerper",
             f958Pipe.Contains("dl.ContainerSubtitles > 1", StringComparison.Ordinal)
             && f958Pipe.Contains("cand.ContainerFileCount > 0", StringComparison.Ordinal)

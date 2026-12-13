@@ -496,3 +496,15 @@ of the body is one even for a ten-episode pack, and that one was believed before
 The rule is now: a container count of one says nothing and yields to the member count the search
 knows. Only from two upwards does the source's number describe a container. The probe carries the case
 as its sixth form — source says one, search says ten, and ten wins.
+
+#### A pack from the shelf is not a download
+
+The first run after the counter change showed `1` and `23`: one season pack with twenty-three subtitles.
+The twenty-three are right — the log names the container twice (`the container holds 23 file(s)`, and
+the search said `files: 23`). The one is wrong: the archive was `written 24.2 h ago`, so the run answered
+from the shelf and spent no request, yet it counted as a download.
+
+The reason was a missing handover: the engine sets `ServedFromCache` on a shelf answer, but
+`OutcomeOf` did not carry it into the outcome, so the counter never saw it. A cache hit now stays a
+cache hit all the way to the statistics, and a pack that served no episode does not count as a
+download.
