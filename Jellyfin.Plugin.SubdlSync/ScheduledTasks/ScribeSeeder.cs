@@ -1542,98 +1542,6 @@ public sealed class ScribeSeeder
         => Plugin.Instance?.Configuration is { } c && (c.DryRun || c.DownloadDryRun);
 
     /// <summary>
-    /// Moves an unlabelled sidecar onto the name this plugin writes, once its language is known.
-    /// <para>
-    /// F-M278 (user decision 01.10.2026). Only ever called for a file whose name carried NO language
-    /// token — a file that already names its language is left alone, which is what the caller's
-    /// <c>wasUnlabeled</c> guard enforces.
-    /// </para>
-    /// <para>
-    /// The move is refused rather than forced when anything is not as expected: the target already
-    /// exists (another subtitle of that language is there — a rename must not destroy it), the target
-    /// name cannot be built, or the filesystem rejects the move. Every refusal leaves the file exactly
-    /// where it was and returns the original path, so the caller records the fact under a name that is
-    /// really on disk. A rename is a tidying step, never a precondition for recording.
-    /// </para>
-    /// </summary>
-    /// <param name="mediaPath">Media file the sidecar belongs to.</param>
-    /// <param name="loosePath">Current path of the unlabelled sidecar.</param>
-    /// <param name="lang">The language resolved from the file's text.</param>
-    /// <param name="forced">True when the sidecar name marks a forced track.</param>
-    /// <param name="renamed">F-M313: true when the file was really moved under a new name. False on
-    /// every refusal (target taken, unlistable directory, filesystem error, dry run) — the caller
-    /// counts only real moves, so the statistics line cannot claim a rename that did not happen.</param>
-    /// <returns>The path the file is at after this call — the new one, or the original on any refusal.</returns>
-    private string RenameSidecar(string mediaPath, string loosePath, string lang, bool forced, out bool renamed)
-    {
-        // F-M313: false on EVERY exit that is not a real move, set true only at the move below.
-        renamed = false;
-        try
-        {
-            string? dir = System.IO.Path.GetDirectoryName(loosePath);
-            if (string.IsNullOrEmpty(dir))
-            {
-                return loosePath;
-            }
-
-            // The names already taken, so a second file of the same language takes the next slot
-            // instead of landing on the first. Read fresh: earlier renames in this same loop have
-            // already changed what is on disk.
-            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (var existing in Directory.EnumerateFiles(dir, "*.srt"))
-                {
-                    taken.Add(System.IO.Path.GetFileName(existing));
-                }
-            }
-            catch
-            {
-                return loosePath; // cannot list the directory — do not guess at a free name
-            }
-
-            // F-M312 (defect fixed 07.10.2026): a dry run must not rename either. The container
-            // rewrite is suppressed by F-M263, but this rename had NO dry-run guard at all — the
-            // seeder contains not a single DryRun check, and the gate's switch only covers the
-            // container. So a dry run moved the user's files around while reporting that it writes
-            // nothing (F-M22). Detection still runs (the run's value is what it WOULD do), and the
-            // caller records the file under its CURRENT name — the name that is really on disk.
-            if (DryRunActive())
-            {
-                LogUtil.Normal(_logger,
-                    "[Sub Scribe-Seed] {Old} names no language — detected {Lang}; dry run: NOT renamed (F-M312).",
-                    System.IO.Path.GetFileName(loosePath), lang);
-                return loosePath;
-            }
-
-            string target = Registry.SidecarNaming.PlanTarget(mediaPath, lang, hearingImpaired: false, taken, forced);
-            string targetName = System.IO.Path.GetFileName(target);
-
-            if (System.IO.Path.GetFullPath(target).Equals(
-                    System.IO.Path.GetFullPath(loosePath), StringComparison.Ordinal))
-            {
-                return loosePath; // already carries the wanted name
-            }
-
-            File.Move(loosePath, target);
-
-            LogUtil.Normal(_logger,
-                "[Sub Scribe-Seed] {Old} names no language — detected {Lang}, renamed to {New}",
-                System.IO.Path.GetFileName(loosePath), lang, targetName);
-            renamed = true;
-            return target;
-        }
-        catch (Exception ex)
-        {
-            // A refused rename is not a failed observation: the file stays where it is and is
-            // recorded under its current name, which is true.
-            LogUtil.Detail(_logger, "[Sub Scribe-Seed] {File} could not be renamed: {Msg}",
-                System.IO.Path.GetFileName(loosePath), ex.Message);
-            return loosePath;
-        }
-    }
-
-    /// <summary>
     /// F-M259: writes the loose .srt files beside this media into the registry as OBSERVATIONS.
     /// <para>
     /// The sidecar area's only writers were the two pipelines, both behind their own switch — so a
@@ -1773,32 +1681,17 @@ public sealed class ScribeSeeder
                 string contentHash = knownHash ?? Registry.ContentHashRegistry.ComputeHash(content);
                 string factPath = loosePath;
 
-                // F-M278: now that the language is known, the file is moved to the name this plugin
-                // itself writes (<container>.<lang>[.sdh].srt), because the NAME is the only thing
-                // Jellyfin and every reader here can see. A taken combination gets the next free slot
-                // rather than an overwrite: two unlabelled files that both detect as EN are two
-                // subtitles, and tidying a name must never destroy one of them.
+                // F-M1024 (Bediener-Entscheidung 13.12.2026, „Umbenennen ganz lassen"): der Seeder
+                // fasst keine Datei mehr an. Bis hierher bekam eine lose <Film>.srt nach der
+                // Spracherkennung ein Sprachkuerzel in den Namen geschrieben — derselbe Umgang mit
+                // einer fremden Datei, den F-M1015 fuer den Container beendet hat. Die erkannte
+                // Sprache steht im Store; der Name bleibt, wie der Betreiber ihn angelegt hat.
                 if (wasUnlabeled)
                 {
-                    string before = loosePath;
-                    factPath = RenameSidecar(mediaPath, loosePath, resolvedLang!, looseForced, out bool renamed);
-                    if (renamed)
-                    {
-                        // F-M313: one per loose file whose NAME now carries the language. Counted on
-                        // the move itself, not on the attempt: a refusal leaves the file where it was
-                        // and must not appear in the statistics as work that was done.
-                        looseRenamed++;
-                    }
-
-                    // A rename leaves any existing row pointing at a name that no longer exists, and
-                    // the refresh task forgets a sidecar whose stored path is gone — it would destroy
-                    // the row of a file that is right there under a new name. Move the location, keep
-                    // the verdict. Called for BOTH cases: a row that exists (its status stands, so the
-                    // observe below returns early) and no row at all (nothing to move, no-op).
-                    if (!string.Equals(before, factPath, StringComparison.Ordinal))
-                    {
-                        registry.MoveSidecarLocation(contentHash, System.IO.Path.GetFileName(factPath), factPath);
-                    }
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-Seed] {File} names no language — detected {Lang}; the name is left as it is (F-M1024).",
+                        System.IO.Path.GetFileName(loosePath), resolvedLang);
                 }
 
                 if (registry.ObserveSidecar(contentHash, mediaHash, resolvedLang!, looseHi, looseForced,

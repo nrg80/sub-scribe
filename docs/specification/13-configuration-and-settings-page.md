@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1024 [G]:** **The seeder no longer writes in any file of the library.** Operator decision 13.12.2026 ("leave the
+renaming altogether"): a loose `<Film>.srt` used to be renamed to `<Film>.<lang>.srt` after the text language was
+detected — the same grip on a foreign file that F-M1015 ended for the container. The detected language is recorded in the
+store and the name stays exactly as the operator wrote it; the log says `detected <lang>; the name is left as it is`. With
+that, the seeding pass reads files and writes rows, nothing else.
+
 **F-M1023 [G]:** **A stored verdict says whether it arrived.** Measured 13.12.2026: the pack phase stored a "no pack"
 verdict for hundreds of pairs, and not one line in the log said whether the row was written — a silent failure and a
 healthy store read the same. Every store of a verdict now reads the row back and logs `verdict <key>: stored (<signature>)`

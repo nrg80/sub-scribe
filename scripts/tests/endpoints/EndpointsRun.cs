@@ -1649,6 +1649,12 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var seed1024 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1024: der Seeder benennt keine Beidatei mehr um",
+            seed1024.Contains("the name is left as it is (F-M1024)", StringComparison.Ordinal)
+            && !seed1024.Contains("private string RenameSidecar(", StringComparison.Ordinal)
+            && !seed1024.Contains("File.Move(loosePath", StringComparison.Ordinal), "");
+
         var speicher1023 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         Check("F-M1023: ein gespeichertes Urteil wird zurueckgelesen und gemeldet",
             speicher1023.Contains("NOT stored — the read-back found another value", StringComparison.Ordinal)
