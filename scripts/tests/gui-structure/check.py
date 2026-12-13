@@ -1020,16 +1020,20 @@ def main():
         check("the seeder has a dry-run predicate covering both directions",
               pred_start >= 0 and "DryRun" in pred_body and "DownloadDryRun" in pred_body,
               "DryRunActive must consult BOTH switches: %r" % pred_body[:70])
-        check("and the rename consults it BEFORE moving the file",
-              "if (DryRunActive())" in sdsrc
-              and sdsrc.index("if (DryRunActive())") < sdsrc.index("File.Move(loosePath, target)"),
-              "the dry-run guard must sit above the move")
+        # F-M1024 (Bediener 13.12.2026: "Umbenennen ganz lassen"): der Seeder benennt keine Beidatei
+        # mehr um — damit entfaellt die Umbenennung samt ihrer Trockenlauf-Sperre. Geprueft wird jetzt das
+        # Gegenteil: es gibt keinen Verschiebe-Aufruf mehr, dafuer die neue Zeile.
+        check("and the seeder no longer renames a sidecar at all (F-M1024)",
+              "File.Move(loosePath, target)" not in sdsrc
+              and "the name is left as it is (F-M1024)" in sdsrc,
+              "the rename must be gone, not merely guarded")
         # The counter must count the MOVE, not the attempt: driving it off the path comparison would
         # count a refusal whose target happened to differ, and off the call itself a dry run.
-        check("the rename counter is driven by the move, not the attempt",
-              "out bool renamed" in sdsrc and "renamed = true;" in sdsrc
-              and sdsrc.index("File.Move(loosePath, target)") < sdsrc.index("renamed = true;"),
-              "renamed must be set at the move")
+        # F-M1024: mit der Umbenennung entfaellt auch ihr Zaehler. Er bleibt als Feld bestehen und
+        # meldet ehrlich null — statt eines Fortschritts, den es nicht mehr gibt.
+        check("no rename counter can claim work any more (F-M1024)",
+              "renamed = true;" not in sdsrc and "out bool renamed" not in sdsrc,
+              "the rename counter must be gone together with the rename")
         check("the loose row counts renames, not registry rows",
               ".Renamed;" in sdsrc and "snapshot.LooseSubtitlesRenamed += ObserveSidecarFacts(mediaPath).Renamed;" in sdsrc,
               "the statistics row must read Renamed, not Rows")
