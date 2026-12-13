@@ -870,8 +870,11 @@ public sealed class UploadPipeline : IPackFiller
                     // nicht zusätzlich als Untertitel.
                     (label, count) =>
                     {
-                        summary.SeasonPacksUploaded++;
-                        summary.SeasonPackSubsUploaded += count;
+                        // F-M1002: ein Behaelter ist EINE Datei mit seinen Mitgliedern — dieselbe
+                        // Funktion wie beim Einzelposten, damit Pruefstand und Lauf nicht auseinander.
+                        var (packDateien, packUntertitel) = UploadCount.ForPack(count);
+                        summary.SeasonPacksUploaded += packDateien;
+                        summary.SeasonPackSubsUploaded += packUntertitel;
                     });
 
                 // F-M611: der Koordinator schreibt seine Urteile mit der Datei-Signatur der Staffel,
@@ -2786,12 +2789,10 @@ public sealed class UploadPipeline : IPackFiller
                 {
                     case { Ok: true }:
                         // F-M763: eine Zustellung je annehmender Quelle — nicht eine je Untertitel.
-                        summary.Uploaded += System.Math.Max(1, result.AcceptedSources);
-                        // F-M999: die zweite Zahl — aus dem gesendeten Körper, nicht aus Annahmen. Ein
-                        // ZIP trägt seine Einträge, ein einfaches SRT genau einen.
-                        // Eine einzelne Abgabe ist eine Datei mit einem Untertitel — gezählt je
-                        // annehmender Quelle, genau wie die Datei selbst.
-                        summary.UploadedSubs += System.Math.Max(1, result.AcceptedSources);
+                        // F-M1002: beide Zahlen kommen aus EINER Funktion, die auch der Pruefstand ruft.
+                        var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(result.AcceptedSources);
+                        summary.Uploaded += abgabeDateien;
+                        summary.UploadedSubs += abgabeUntertitel;
                         ReportOutcome(item, ItemOutcome.Done);
                         itemUploadedThisRun = true;
                         dieseSpurHochgeladen = true; // F-M589: nur DIESE Spur hat uebertragen

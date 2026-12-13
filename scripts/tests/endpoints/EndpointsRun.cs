@@ -1609,7 +1609,25 @@ internal static class Program
         var abgabeDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M1001: ein angenommener Behälter zaehlt nicht als Einzelabgabe",
             !abgabeDatei.Contains("(label, count) => { summary.Uploaded += count; }", StringComparison.Ordinal)
-            && abgabeDatei.Contains("summary.SeasonPackSubsUploaded += count", StringComparison.Ordinal));
+            && abgabeDatei.Contains("summary.SeasonPackSubsUploaded +=", StringComparison.Ordinal));
+
+        // F-M1002: Lauf und Pruefstand zaehlen ueber dieselbe Funktion.
+        var abgabeZaehlung = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadCount.cs"));
+        var statistikProbe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/StatsProbe.cs"));
+        Check("F-M1002: der Lauf bucht Einzel und Pack ueber UploadCount",
+            abgabeDatei.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+            && abgabeDatei.Contains("UploadCount.ForPack(", StringComparison.Ordinal));
+        Check("F-M1002: der Pruefstand ruft dieselbe Funktion fuer die Abgabe-Zeilen",
+            statistikProbe.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+            && statistikProbe.Contains("UploadCount.ForPack(", StringComparison.Ordinal));
+        Check("F-M1002: ein Pack ist EINE Datei mit seinen Mitgliedern",
+            abgabeZaehlung.Contains("return (1, Math.Max(1, members));", StringComparison.Ordinal));
+
+        // F-M1003: der Schreibvorgang wird gegengelesen.
+        var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1003: die Statistik wird nach dem Schreiben gegengelesen",
+            statistikSchreiber.Contains("statistics write did NOT reach the file", StringComparison.Ordinal)
+            && statistikSchreiber.Contains("db.SaveNow();", StringComparison.Ordinal));
         Check("F-M998: auch subdl reicht das Kennzeichen der Ablage weiter (sonst zaehlt dasselbe Pack je Folge)",
             subdlQuelle.Contains("ServedFromCache = outcome.ServedFromCache", StringComparison.Ordinal));
         Check("F-M998: das Kennzeichen der Ablage erreicht den Zaehler (sonst zaehlt ein Cache-Treffer als Download)",

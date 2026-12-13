@@ -125,6 +125,23 @@ public class StatsProbe : ControllerBase
                 Encoding.UTF8.GetBytes(Subtitle("episode"))),
             "a source that returns the unpacked episode says one; the search knows ten, and ten wins");
 
+        // F-M1002: die Upload-Seite im selben Aufruf. Bis hierher bewies der Pruefstand nur die
+        // Download-Zeilen, und die Abgabe-Seite fiel erst im Panel auf ("21/0").
+        void RowPaar(string name, (int Files, int Subs) erwartet, (int Files, int Subs) gezaehlt, string note)
+        {
+            bool pass = erwartet == gezaehlt;
+            allGood &= pass;
+            rows.Add(new { fixture = name, expectedFiles = erwartet.Files, actualFiles = gezaehlt.Files, expectedSubs = erwartet.Subs, actualSubs = gezaehlt.Subs, pass, note });
+            _logger.LogInformation(
+                "[Sub Scribe-Stats] probe \"{Fixture}\": expected {EF}/{ES} (files/subs), counted {AF}/{AS} — {Verdict} ({Note})",
+                name, erwartet.Files, erwartet.Subs, gezaehlt.Files, gezaehlt.Subs, pass ? "ok" : "WRONG", note);
+        }
+
+        RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
+        RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
+        RowPaar("upload-pack-ten", (1, 10), UploadCount.ForPack(10), "one accepted container with ten members: one file, ten subtitles");
+        RowPaar("upload-pack-empty", (1, 1), UploadCount.ForPack(0), "a container the source did not describe counts as one — never as zero");
+
         _logger.LogInformation(
             "[Sub Scribe-Stats] probe finished — {Verdict}, {Count} form(s) checked",
             allGood ? "every form counts as expected" : "AT LEAST ONE FORM COUNTS WRONG", rows.Count);

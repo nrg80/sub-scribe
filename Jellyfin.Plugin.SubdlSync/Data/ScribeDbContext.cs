@@ -1846,6 +1846,12 @@ public sealed class ScribeDbContext : IDisposable
     public void FlushPending() => _db.FlushPending();
 
     /// <summary>
+    /// F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt — der Weg fuer
+    /// jeden Aufrufer, der seine Zeile nach dem Schreiben gegenlesen will.
+    /// </summary>
+    public void SaveNow() => _db.SaveNow();
+
+    /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -2263,6 +2269,21 @@ public sealed class ScribeSqliteContext : DbContext
     /// comes from the FILE rather than the row cache: area row counts, footprint, checkpoint,
     /// compaction and disposal.
     /// </summary>
+    /// <summary>
+    /// F-M1003: schreibt SOFORT, auch wenn der Sammelschreiber nichts Offenes zaehlt.
+    /// <see cref="FlushPending"/> kehrt bei <c>_pendingWrites == 0</c> zurueck — wer nach einem
+    /// Schreibversuch die Zeile gegenlesen will, braucht einen Weg, der nicht an diesem Zaehler haengt.
+    /// </summary>
+    public void SaveNow()
+    {
+        lock (Gate)
+        {
+            _pendingWrites = 0;
+            SaveChanges();
+        }
+    }
+
+    /// <summary>Commits accumulated writes now.</summary>
     public void FlushPending()
     {
         // F-M952: SaveChanges gehört unter dasselbe Schloss wie Lesen und Schreiben. Ohne das konnte

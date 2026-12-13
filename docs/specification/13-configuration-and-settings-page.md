@@ -125,6 +125,17 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 
 **F-M760 [S]:** **The container's file count comes from the container.** Concept decision: every source fills one neutral number on the offer it makes — how many subtitle files the archive holds, or zero when the source does not say. SubDL counts the files it lists for the entry, tvsubtitles counts the season archive it has just read, and a source that carries no archives leaves the number alone. Nothing is read from a file name: SubDL wraps every delivery in a zip, so a name ending in `.zip` says nothing about how many episodes travelled inside. The statistics read that one number and nothing else, which is why the same rule holds for every source. Checked in `endpoints`.
 
+**F-M1002 [G]:** **One function counts an upload, and the probe calls it.** The upload rows read `files/subs` like
+the download rows, and the rule lives in `Pipeline/UploadCount`: a single delivery counts one file and one subtitle
+per accepting source, an accepted container counts one file and as many subtitles as it has members — never as zero
+when a source forgot to describe it. The run books through that function and `POST /Plugins/SubdlStats/Probe` calls
+the same one, so the probe proves the shipped rule instead of a copy. Checked in `endpoints`.
+
+**F-M1003 [G]:** **A statistics write is read back before it is believed.** The row is written, flushed, read fresh
+again; differs the stored total from the one just counted, the write is repeated at once, and if the file still does
+not carry it the log says so with both numbers (`statistics write did NOT reach the file (F-M1003)`). The occasion:
+the log announced `now 21 up` while the row stayed at zero, and a restart in between removed every trace of it.
+
 **F-M1000 [G]:** **The Statistics count fetches, and every fetch names what it carried.** Concept decision: each row
 reads `files/subs`. The first number is source requests the run actually spent; the second is the subtitle files those
 bodies carried. A body read from the cache on disk is neither — the log prints `written 24.2 h ago` for it, no request

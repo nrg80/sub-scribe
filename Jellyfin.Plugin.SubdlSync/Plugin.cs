@@ -246,7 +246,21 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // Klammer haengt oder der Prozess endet, war der Zuwachs weg, ohne Fehlermeldung. Das
         // Protokoll nennt Zuwachs und neuen Stand, damit der naechste Lauf beweist, dass er ankommt.
         db.FlushPending();
-        (_loggerFactory?.CreateLogger("SubDL-Stats") ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).LogInformation(
+
+        // F-M1003 (Befund 13.12.2026): der Satz unter dieser Zeile meldete „now 21 up", die Zeile
+        // stand danach aber weiter auf 0 — gemerkt erst beim Neustart, als der Zuwachs weg war.
+        // Deshalb wird die geschriebene Summe GEGENGELESEN und ein verfehlter Schreibvorgang einmal
+        // sofort wiederholt; bleibt sie falsch, sagt das Protokoll es mit beiden Zahlen.
+        var geschrieben = db.StatusStats.ReadFresh("status");
+        if (geschrieben == null || geschrieben.Uploaded != row.Uploaded || geschrieben.Downloaded != row.Downloaded)
+        {
+            db.SaveNow();
+            geschrieben = db.StatusStats.ReadFresh("status");
+        }
+
+        var statsLog = _loggerFactory?.CreateLogger("SubDL-Stats")
+            ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        statsLog.LogInformation(
             "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since}",
             uploaded,
             downloaded,
@@ -257,6 +271,19 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             row.Uploaded,
             row.Downloaded,
             row.SinceUtc);
+
+        bool haelt = geschrieben != null
+            && geschrieben.Uploaded == row.Uploaded
+            && geschrieben.Downloaded == row.Downloaded;
+        if (!haelt)
+        {
+            statsLog.LogError(
+                "[Sub Scribe] statistics write did NOT reach the file (F-M1003) — expected {Up} up / {Down} down, the stored row holds {RowUp} up / {RowDown} down",
+                row.Uploaded,
+                row.Downloaded,
+                geschrieben?.Uploaded ?? -1,
+                geschrieben?.Downloaded ?? -1);
+        }
     }
 
     /// <summary>

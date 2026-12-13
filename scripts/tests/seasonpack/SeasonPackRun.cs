@@ -1592,9 +1592,12 @@ internal static class Program
             "zwei getrennte Zaehlwege im Koordinator");
         // F-M985: das Lambda traegt jetzt auch die Zahl der Untertitel im Behaelter (files/subs) —
         // der Zaehler fuer den Pack und der fuer seine Mitglieder werden an derselben Stelle gefuellt.
-        Check(uploadSrc.Contains("summary.SeasonPacksUploaded++;", StringComparison.Ordinal)
-              && uploadSrc.Contains("summary.SeasonPackSubsUploaded += count;", StringComparison.Ordinal),
-            "F-M759/F-M985: der Upload-Lauf schliesst den Pack-Zaehler an",
+        // F-M1002: der Behaelter laeuft ueber UploadCount.ForPack — EINE Datei, so viele Untertitel wie
+        // Mitglieder. Die beiden Zaehler bekommen also je einen Wert aus derselben Funktion.
+        Check(uploadSrc.Contains("var (packDateien, packUntertitel) = UploadCount.ForPack(count);", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.SeasonPacksUploaded += packDateien;", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.SeasonPackSubsUploaded += packUntertitel;", StringComparison.Ordinal),
+            "F-M759/F-M985/F-M1002: der Upload-Lauf schliesst den Pack-Zaehler an",
             "Lambda im UploadPipeline-Aufruf");
 
         // F-M763 (Bediener-Entscheidung 26.11.2026: "2. Fuer upload und download" — die Statistik zaehlt
@@ -1606,9 +1609,10 @@ internal static class Program
             "F-M763: das Ergebnis traegt die Zahl der annehmenden Quellen (Vorgabe 1 fuer einen Einzelversand)");
         Check(uploadSrc.Contains("result.AcceptedSources = System.Math.Max(1, ergebnisse.Values.Count(e => e is { Ok: true }));", StringComparison.Ordinal),
             "F-M763: die Kette zaehlt, wie viele Quellen angenommen haben");
-        Check(uploadSrc.Contains("summary.Uploaded += System.Math.Max(1, result.AcceptedSources);", StringComparison.Ordinal)
+        Check(uploadSrc.Contains("var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(result.AcceptedSources);", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.Uploaded += abgabeDateien;", StringComparison.Ordinal)
               && !uploadSrc.Contains("summary.Uploaded++;", StringComparison.Ordinal),
-            "F-M763: der Lauf zaehlt je Quelle statt je Untertitel");
+            "F-M763/F-M1002: der Lauf zaehlt je Quelle statt je Untertitel");
 
         // F-M832 (gemessen 30.11.2026 im Lauf 16:13 der Pruefinstanz): die Signifikanz entscheidet, WIE
         // ein Fund zaehlt — nicht, OB er zaehlt —, und ein Behaelter bleibt ein Behaelter, auch wenn die
