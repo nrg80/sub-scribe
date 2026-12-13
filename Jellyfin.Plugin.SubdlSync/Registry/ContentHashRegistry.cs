@@ -1599,6 +1599,42 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="mediaHash">Parent media hash.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>Count of distinct pairs this source is done with.</returns>
+    /// <summary>
+    /// F-M1018: die Spuren einer Datei, einmal je Registry-Zugriff als Verzeichnis gebaut. Vorher
+    /// lief je Aufruf ein <c>Find</c> ueber ALLE Spuren (~35.000 Zeilen) — bei rund 16.000 Aufrufen
+    /// je Scan war das der Rest der 149 Sekunden in der Quellenpruefung.
+    /// </summary>
+    private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>? _tracksByHash;
+
+    private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>> TracksByHash()
+    {
+        var map = _tracksByHash;
+        if (map != null)
+        {
+            return map;
+        }
+
+        map = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var zeile in _db.Tracks.ReadOnlySnapshot())
+        {
+            if (string.IsNullOrEmpty(zeile.MediaHash))
+            {
+                continue;
+            }
+
+            if (!map.TryGetValue(zeile.MediaHash, out var liste))
+            {
+                liste = new System.Collections.Generic.List<TrackEntity>();
+                map[zeile.MediaHash] = liste;
+            }
+
+            liste.Add(zeile);
+        }
+
+        _tracksByHash = map;
+        return map;
+    }
+
     public int CountKnownPairsFor(string? mediaHash, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -1606,7 +1642,7 @@ public sealed class ContentHashRegistry : IDisposable
             return 0;
         }
 
-        return _db.Tracks.Find(x => x.MediaHash == mediaHash)
+        return (TracksByHash().TryGetValue(mediaHash, out var dateisSpuren) ? dateisSpuren : new System.Collections.Generic.List<TrackEntity>())
             .Where(x => x.Status == SubtitleStatus.Rejected
                 || IsUploadedTo(mediaHash, x.Language, x.HearingImpaired ?? false, provider))
             .Select(x => x.Language + "|" + x.HearingImpaired)

@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1018 [G]:** **The track table is indexed once per scan, not searched per question.** After F-M1017 the scan fell
+from 333 s to 222 s, and 149 s of the remainder sat in the source question. Cause: every lookup searched ALL track rows
+(~35,000) for one file — about sixteen thousand times per scan. Each scan now builds one index from a single read and
+answers from it.
+
 **F-M1017 [G]:** **One media hash per episode, one store handle per scan.** Measured 13.12.2026: the upload gate cost
 198 s for 1,626 episodes while the same gate had cost 0.8 s that morning. Cause: every source question built its own
 registry handle, and a fresh handle reads the file-hash table again — about four thousand times per scan. The scan now
