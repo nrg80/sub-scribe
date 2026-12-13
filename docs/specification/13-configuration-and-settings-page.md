@@ -143,6 +143,13 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1012 [G]:** **A write waits for the gate, whoever starts it.** Measured 13.12.2026: the statistics route failed
+**11 times** with "A second operation was started on this context instance" while a run wrote — several registries call
+the context's `SaveChanges` without holding its gate. A database context serves one operation at a time, so every write
+now takes the gate itself, and the one remaining direct set read takes it too. The regression test holds the gate in one
+thread and asserts a write waits, then runs 60 long writes against 600 reads; without the gate it reports **261
+exceptions**, with it none.
+
 **F-M1011 [G]:** **A scan says where its time went, in one line.** Measured 13.12.2026: an idle scan cost **5 min 51 s**
 and queued **nothing** (1,159 movies, 87 series, 1,490 episodes) — far too much to optimise by guesswork. Every scan now
 logs seven numbers: enumeration, items and total loop time with the per-item average, sidecar listing, sidecar

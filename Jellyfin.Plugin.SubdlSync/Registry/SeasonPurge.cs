@@ -93,7 +93,12 @@ public static class SeasonPurge
             // ---- Staffel-Ebene: Behaelter, Mitgliedschaft, Urteil ----------------------------
             var packs = db.PackRows.Where(p => p.ImdbId == id && p.Season == season).ToList();
             var packIds = packs.Select(p => p.PackId).ToList();
-            var mitglieder = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
+            // F-M1012: auch das LESEN eines Sets ist ein Vorgang auf dem Kontext und gehoert unter das Gate.
+            List<PackTrackEntity> mitglieder;
+            lock (db.Gate)
+            {
+                mitglieder = db.Set<PackTrackEntity>().Where(m => packIds.Contains(m.PackId)).ToList();
+            }
             string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
             var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
 

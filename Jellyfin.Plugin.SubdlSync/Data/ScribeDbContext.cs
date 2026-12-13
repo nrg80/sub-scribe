@@ -2108,6 +2108,20 @@ public sealed class ScribeSqliteContext : DbContext
     /// <inheritdoc />
     public override int SaveChanges()
     {
+        // F-M1012 (Befund 13.12.2026, 18:00): die Meldung „A second operation was started on this context
+        // instance" kam 11x auf /Plugins/SubdlSync/Stats zustande — die Anzeige las, waehrend ein Lauf
+        // schrieb. Der Grund war nicht die Anzeige: mehrere Registries rufen db.SaveChanges() ohne das
+        // Gate des Kontexts. Ein DbContext ist einspaennig; deshalb haelt JETZT jeder Schreibvorgang das
+        // Gate — auch der, den ein Aufrufer ohne Gate anstoesst. Monitor ist wiedereintrittsfaehig, ein
+        // bereits gehaltenes Gate (SaveNow, ScribeSet.Upsert) bleibt also folgenlos.
+        lock (Gate)
+        {
+            return SaveChangesGated();
+        }
+    }
+
+    private int SaveChangesGated()
+    {
         try
         {
             return base.SaveChanges();

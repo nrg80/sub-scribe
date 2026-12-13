@@ -1649,6 +1649,14 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var db1012 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1012: jeder Schreibvorgang haelt das Gate des Kontexts",
+            db1012.Contains("lock (Gate)\n        {\n            return SaveChangesGated();", StringComparison.Ordinal)
+            && db1012.Contains("private int SaveChangesGated()", StringComparison.Ordinal), "");
+        Check("F-M1012: der Regressionstest haelt das Gate und misst das Warten",
+            File.Exists(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs"))
+            && ReadText(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs")).Contains("ein Schreibvorgang wartet, solange ein anderer das Gate haelt", StringComparison.Ordinal), "");
+
         var seeder1011 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1011: der Scan nennt seine Stufen in einer Zeile",
             seeder1011.Contains("scan profile ({Direction}, F-M1011)", StringComparison.Ordinal)
