@@ -1642,6 +1642,15 @@ internal static class Program
         // F-M1007: der Erfolgszweig der Einzelabgabe muss seine Marke MIT Zeitpunkt und Kennung schreiben.
         // Ohne beides laesst WriteTrackMark den Aufruf fallen, und der naechste Lauf sendet erneut.
         var abgabeQuelle1007 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        // F-M1008: die Richtungszeile schliesst sich auch dann, wenn ein anderer Pfad sie geoeffnet hat.
+        var verteiler1008 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        Check("F-M1008: geschlossen wird nach dem GESPEICHERTEN Zustand, nicht nur nach der eigenen Merkung",
+            verteiler1008.Contains("var gespeichert = plugin.WorkerRuns.Get(schluessel);", StringComparison.Ordinal)
+            && verteiler1008.Contains("WorkerRunRegistry.Outcome.Running", StringComparison.Ordinal), "");
+        Check("F-M1008: der Startaufraeumer behauptet keinen Abbruch mehr",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"))
+                .Contains("no end was recorded", StringComparison.Ordinal), "");
+
         Check("F-M1007: der Erfolg schreibt Zeitpunkt und Kennung an die Marke",
             abgabeQuelle1007.Contains("subdlUploadId: vonSubdl ? result.SourceId : null", StringComparison.Ordinal)
             && abgabeQuelle1007.Contains("subdlUploadedAt: vonSubdl ? angenommen : null", StringComparison.Ordinal), "");

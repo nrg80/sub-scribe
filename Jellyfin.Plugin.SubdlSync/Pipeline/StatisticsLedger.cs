@@ -99,6 +99,12 @@ public static class StatisticsLedger
         return etwas;
     }
 
+    /// <summary>True, wenn das Journal ueberhaupt Ereignisse kennt.</summary>
+    /// <param name="db">Der Store.</param>
+    /// <returns>True bei mindestens einem gebuchten Ereignis.</returns>
+    public static bool HatEreignisse(ScribeDbContext db)
+        => db.ExecuteScalar("SELECT COUNT(*) AS Value FROM count_event;") > 0;
+
     /// <summary>Die Summe einer Spalte — Ereignisse plus einmalige Uebernahme des alten Stands.</summary>
     /// <param name="db">Der Store.</param>
     /// <param name="column">Spalte der Statistik.</param>

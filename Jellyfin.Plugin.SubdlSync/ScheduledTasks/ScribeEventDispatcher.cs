@@ -2129,7 +2129,19 @@ public sealed class ScribeEventDispatcher : IDisposable
         var (outcome, detail) = GetDirectionOutcome(upload);
         if (outcome == null && detail == null && !geoeffnet)
         {
-            return; // nothing happened in this direction — not this writer's row to claim
+            // F-M1008 (Befund 13.12.2026, 15:36): eine Zeile kann auch von einem ANDEREN Pfad geoeffnet
+            // worden sein — beim Handlauf über die Aufgabe, nicht über diesen Verteiler. Der alte
+            // Fruehausstieg liess sie dann stehen: der Lauf endete um 15:02 sauber („upload: finished",
+            // „cycle end"), die Zeile blieb auf „run", und der naechste Prozessstart schrieb
+            // „failed — process ended mid-run" darueber. Deshalb entscheidet jetzt der GESPEICHERTE
+            // Zustand, nicht nur die eigene Merkung dieses Verteilers.
+            var schluessel = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+            var gespeichert = plugin.WorkerRuns.Get(schluessel);
+            if (gespeichert == null
+                || !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
+            {
+                return; // nothing happened in this direction — not this writer's row to claim
+            }
         }
 
         // A run that finished with nothing special to report is GREEN with its own one-line result;

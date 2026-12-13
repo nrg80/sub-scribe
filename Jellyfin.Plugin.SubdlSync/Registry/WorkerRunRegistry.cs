@@ -125,6 +125,11 @@ public sealed class WorkerRunRegistry
             row.Detail = detail ?? "running";
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
+            // F-M1008 (Befund 13.12.2026, 15:36): ohne diesen Flush blieb die Zeile in der Datei auf
+            // „run" stehen, obwohl der Lauf normal endete. Beim naechsten Start las der Aufraeumer
+            // „offen" und schrieb „failed — process ended mid-run" darueber. Ein Etikett, das nur
+            // wegen einer nicht geschriebenen Zeile luegt, ist schlimmer als keines.
+            _db.SaveNow();
         }
         catch (Exception ex)
         {
@@ -174,6 +179,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
+            _db.SaveNow(); // F-M1008: das Ende muss in der Datei stehen, nicht nur im Kontext
         }
         catch (Exception ex)
         {
@@ -211,6 +217,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = false;
             _db.WorkerRuns.Upsert(row);
+            _db.SaveNow(); // F-M1008
         }
         catch (Exception ex)
         {
@@ -259,6 +266,9 @@ public sealed class WorkerRunRegistry
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
+                // F-M1008: der Aufraeumer weiss NICHT, ob der Lauf abbrach oder nur nicht abgehakt
+                // wurde. Er sagt deshalb, was er sieht — die Zeile war offen — und behauptet keinen
+                // Abbruch.
                 row.Detail = reason;
                 _db.WorkerRuns.Upsert(row);
             }

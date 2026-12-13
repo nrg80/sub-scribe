@@ -143,6 +143,14 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1008 [G]:** **A worker row is closed by the run that ended, whoever opened it — and a row found open is not called
+a failure it never was.** Two paths open the row: the dispatcher's own cycle and the manual run that goes through the
+task. The dispatcher closed only what it had opened itself, so a manual run that finished clean left the row on `run`;
+the next process start then wrote `failed — process ended mid-run` over a run that had ended forty minutes earlier with
+`upload: finished` and `cycle end`. The row is now closed from the stored state (if it still says `run`, this run closes
+it), and the startup closer says what it can see — `the row was still open at the next start — no end was recorded` —
+instead of claiming an abort. Checked in `workerruns` on a real store and in `endpoints`.
+
 **F-M1007 [G]:** **An accepted upload writes its mark — with a time and the source's id, or it does not count as uploaded.**
 The success branch of a single delivery used to write only the track verdict, not the mark. `SourceStore.WriteTrackMark`
 drops a call that carries neither a closed-at time nor an id (`a mark without a close is not a mark`). The position then

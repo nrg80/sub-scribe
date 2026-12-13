@@ -63,7 +63,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         try
         {
             int beendet = WorkerRuns.CloseOpenRunsOnStartup(
-                "process ended mid-run (closed at the next start)");
+                // F-M1008: ehrlicher Wortlaut. „process ended mid-run" behauptete einen Abbruch, den
+                // der Aufraeumer nicht sehen kann — am 13.12. stand das an einem Lauf, der um 15:02
+                // fertig war und nur nicht abgehakt wurde.
+                "the row was still open at the next start — no end was recorded");
             if (beendet > 0)
             {
                 Pipeline.LogUtil.Normal(
@@ -167,9 +170,18 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             db.FlushPending();
         }
 
-        // F-M1006 (einfache Fassung): die Zahlen kommen aus dem Journal, nicht aus der Zeile. Die Zeile
-        // traegt nur noch, seit wann gezaehlt wird; ihre Spalten sind die Uebernahme des alten Stands.
+        // F-M1007a (Befund 13.12.2026, 13:54): HIER stand die Uebernahme NACH dem Zeilenaufbau, und die
+        // Auskunft kam allein aus dem Journal. Auf prod war das Journal leer, die alte Zeile wurde beim
+        // ersten Lesen neu angelegt — und die Anzeige stand danach auf 0, obwohl 167/167 gespeichert
+        // waren. Eine Null, die aus einem leeren Journal folgt, ist keine Auskunft. Deshalb: erst die
+        // Uebernahme, dann die Summe — und wenn das Journal gar nichts kennt, bleibt die Zeile die
+        // Auskunft, so wie vorher.
         Pipeline.StatisticsLedger.EnsureBaseline(db);
+        if (!Pipeline.StatisticsLedger.HatEreignisse(db))
+        {
+            return row;
+        }
+
         row.Uploaded = Pipeline.StatisticsLedger.Sum(db, "Uploaded");
         row.UploadedSubs = Pipeline.StatisticsLedger.Sum(db, "UploadedSubs");
         row.SeasonPacksUploaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPacksUploaded");
