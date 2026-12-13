@@ -1852,6 +1852,16 @@ public sealed class ScribeDbContext : IDisposable
     public void SaveNow() => _db.SaveNow();
 
     /// <summary>
+    /// F-M1004: fuehrt eine Anweisung sofort und ohne Entity-Tracking aus. Gemessen am 13.12.2026:
+    /// der Weg ueber <c>Upsert</c> + <c>SaveChanges</c> meldete Erfolg, waehrend die Zeile in der Datei
+    /// unveraendert blieb — mit dem direkten SQL ist der Schreibvorgang das, was ausgefuehrt wurde.
+    /// </summary>
+    /// <param name="sql">Anweisung mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Zahl der betroffenen Zeilen.</returns>
+    public int ExecuteSql(string sql, params object?[] args) => _db.ExecuteSql(sql, args);
+
+    /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -2274,6 +2284,15 @@ public sealed class ScribeSqliteContext : DbContext
     /// <see cref="FlushPending"/> kehrt bei <c>_pendingWrites == 0</c> zurueck — wer nach einem
     /// Schreibversuch die Zeile gegenlesen will, braucht einen Weg, der nicht an diesem Zaehler haengt.
     /// </summary>
+    public int ExecuteSql(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            return Database.ExecuteSqlRaw(sql, args);
+        }
+    }
+
+    /// <summary>F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt.</summary>
     public void SaveNow()
     {
         lock (Gate)

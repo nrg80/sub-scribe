@@ -136,6 +136,13 @@ again; differs the stored total from the one just counted, the write is repeated
 not carry it the log says so with both numbers (`statistics write did NOT reach the file (F-M1003)`). The occasion:
 the log announced `now 21 up` while the row stayed at zero, and a restart in between removed every trace of it.
 
+**F-M1004 [G]:** **The statistics row is advanced by one statement, not by an object.** Measured on 13.12.2026 at
+12:12:31: the run logged `statistics +24 up … -> now 24 up` and the read-back said `the stored row holds 0 up` — the
+write through the entity layer reported success and left the file untouched, with no exception before or after. The
+row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHERE Id = 'status'`, created with
+`INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
+longer hide behind a successful save.
+
 **F-M1000 [G]:** **The Statistics count fetches, and every fetch names what it carried.** Concept decision: each row
 reads `files/subs`. The first number is source requests the run actually spent; the second is the subtitle files those
 bodies carried. A body read from the cache on disk is neither — the log prints `written 24.2 h ago` for it, no request

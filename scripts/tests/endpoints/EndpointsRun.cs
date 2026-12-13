@@ -1625,6 +1625,10 @@ internal static class Program
 
         // F-M1003: der Schreibvorgang wird gegengelesen.
         var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1004: die Zeile wird per SQL fortgeschrieben statt ueber den Objektweg",
+            statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal)
+            && statistikSchreiber.Contains("INSERT OR IGNORE INTO status_stats", StringComparison.Ordinal)
+            && !statistikSchreiber.Contains("db.StatusStats.Upsert(row);\n\n        // F-M986", StringComparison.Ordinal));
         Check("F-M1003: die Statistik wird nach dem Schreiben gegengelesen",
             statistikSchreiber.Contains("statistics write did NOT reach the file", StringComparison.Ordinal)
             && statistikSchreiber.Contains("db.SaveNow();", StringComparison.Ordinal));
@@ -2533,7 +2537,7 @@ internal static class Program
                 .Contains("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle", StringComparison.Ordinal));
         Check("F-M928: der Zaehler laeuft durch den einen Schreiber (Delta, Plugin, Live-Stand)",
             delta928.Contains("fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0", StringComparison.Ordinal)
-            && plugin928.Contains("row.FittedToSubtitle += fittedToSubtitle;", StringComparison.Ordinal)
+            && plugin928.Contains("FittedToSubtitle = FittedToSubtitle + {5}", StringComparison.Ordinal)
             && plugin928.Contains("row.FittedToSubtitle = 0;", StringComparison.Ordinal)
             && live928.Contains("slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle);", StringComparison.Ordinal)
             && pipe909.Contains("fittedToSubtitle: summary.FittedToSubtitle", StringComparison.Ordinal));

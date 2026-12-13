@@ -210,41 +210,51 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
 
-        // F-M986: frisch lesen (nicht aus dem Zeilenspeicher) — sonst schreibt ein Lauf alte Summen
-        // plus seinen Zuwachs zurueck und loescht, was ein anderer Weg in der Zwischenzeit dazutat.
+        // F-M1004 (Befund 13.12.2026, 12:12:31): der Weg ueber Upsert + SaveChanges meldete Erfolg
+        // ("-> now 24 up"), die Zeile in der Datei blieb aber auf 0 stehen — gegengelesen mit F-M1003,
+        // ohne Fehlerzeile davor und ohne Ausnahme danach. Deshalb wird die Zeile jetzt DIREKT per SQL
+        // fortgeschrieben: der Zuwachs ist die Anweisung, die ausgefuehrt wurde, und das Gegenlesen
+        // danach ist die Probe darauf.
         var db = SharedDbContext;
-        var row = db.StatusStats.ReadFresh("status")
-            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = DateTime.UtcNow };
-        row.Uploaded += uploaded;
-        row.Downloaded += downloaded;
-        row.RejectedDownload += rejectedDownload;
-        row.RejectedUpload += rejectedUpload;
-        row.FittedToAudio += fittedToAudio; // F-M308
-        row.FittedToSubtitle += fittedToSubtitle; // F-M928
-        row.LanguageCodesAllocated += languageCodesAllocated; // F-M311
-        row.LooseSubtitlesRenamed += looseSubtitlesRenamed; // F-M313
-        row.BrokenReported += brokenReported; // F-M455
-        row.SeasonPacksUploaded += seasonPacksUploaded; // F-M759
-        row.SeasonPacksDownloaded += seasonPacksDownloaded; // F-M759
-        row.DownloadedSubs += downloadedSubs; // F-M980: files/subs
-        row.SeasonPackSubs += seasonPackSubs; // F-M980: files/subs
-        row.SeasonPackSubsUploaded += seasonPackSubsUploaded; // F-M985: files/subs (upload)
-        row.UploadedSubs += uploadedSubs; // F-M999: files/subs (upload)
-        if (rejectedReasons is { Count: > 0 })
+        var jetzt = DateTime.UtcNow;
+        var vorher = db.StatusStats.ReadFresh("status");
+        if (vorher == null)
         {
-            // F-M939: die Gründe zählen mit — als JSON neben der Summe, damit die Statistik die
-            // Frage „was waren die zwei?" selbst beantwortet.
-            var stand = MergeRejectedReasons(row.RejectedReasons, rejectedReasons);
-            row.RejectedReasons = System.Text.Json.JsonSerializer.Serialize(stand);
+            db.ExecuteSql(
+                "INSERT OR IGNORE INTO status_stats (Id, SinceUtc, Updated, RejectedReasons) VALUES ('status', {0}, {1}, '');",
+                jetzt,
+                jetzt);
         }
 
-        row.Updated = DateTime.UtcNow;
-        db.StatusStats.Upsert(row);
+        string? gruende = null;
+        if (rejectedReasons is { Count: > 0 })
+        {
+            // F-M939: die Gruende zaehlen mit — als JSON neben der Summe.
+            gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
+        }
 
-        // F-M986: der Lauf schreibt die Statistik genau EINMAL. Bis hierher konnte der Schreibvorgang
-        // in einer offenen Sammelklammer liegen bleiben (RequestSave zaehlt dann nur) — und wenn die
-        // Klammer haengt oder der Prozess endet, war der Zuwachs weg, ohne Fehlermeldung. Das
-        // Protokoll nennt Zuwachs und neuen Stand, damit der naechste Lauf beweist, dass er ankommt.
+        string fortschreiben =
+            "UPDATE status_stats SET "
+            + "Uploaded = Uploaded + {0}, Downloaded = Downloaded + {1}, "
+            + "RejectedDownload = RejectedDownload + {2}, RejectedUpload = RejectedUpload + {3}, "
+            + "FittedToAudio = FittedToAudio + {4}, FittedToSubtitle = FittedToSubtitle + {5}, "
+            + "LanguageCodesAllocated = LanguageCodesAllocated + {6}, LooseSubtitlesRenamed = LooseSubtitlesRenamed + {7}, "
+            + "BrokenReported = BrokenReported + {8}, SeasonPacksUploaded = SeasonPacksUploaded + {9}, "
+            + "SeasonPacksDownloaded = SeasonPacksDownloaded + {10}, DownloadedSubs = DownloadedSubs + {11}, "
+            + "SeasonPackSubs = SeasonPackSubs + {12}, SeasonPackSubsUploaded = SeasonPackSubsUploaded + {13}, "
+            + "UploadedSubs = UploadedSubs + {14}, Updated = {15}"
+            + (gruende == null ? string.Empty : ", RejectedReasons = {16}")
+            + " WHERE Id = 'status';";
+
+        object?[] werte = gruende == null
+            ? new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt }
+            : new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt, gruende };
+
+        db.ExecuteSql(fortschreiben, werte);
+
+        var row = db.StatusStats.ReadFresh("status")
+            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = jetzt, Updated = jetzt };
+
         db.FlushPending();
 
         // F-M1003 (Befund 13.12.2026): der Satz unter dieser Zeile meldete „now 21 up", die Zeile

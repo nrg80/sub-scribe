@@ -770,7 +770,9 @@ def main():
             # (there is no field whose name equals its parameter), and comparing field names to
             # parameter names reports a complete guard as broken.
             add = plugin[plugin.index("public void AddStatusCounters("):]
-            add = add[:add.index("db.StatusStats.Upsert(row);")]
+            # F-M1004: der Schreiber endet nicht mehr an einem Upsert, sondern an der SQL-Zeile; die
+            # F-M1003-Fehlerzeile steht als letzte Anweisung der Methode und schliesst den Rumpf ab.
+            add = add[:add.index("statistics write did NOT reach the file")]
             sig = add[:add.index(")")]
             params = re.findall(r"long (\w+)(?: = 0)?", sig)
             guard = add[add.index("if ("):add.index("return; // nothing happened")]
@@ -779,7 +781,7 @@ def main():
                   "missing from the guard: %s" % ", ".join(not_guarded))
             # And every parameter must actually reach a column: a parameter the guard checks but
             # the writer never stores silently accepts work and reports nothing.
-            body_after = add[add.index("row.Uploaded"):]
+            body_after = add[add.index("UPDATE status_stats SET"):]
             unwritten = sorted(p for p in params
                                if p not in body_after and p not in ("uploaded", "downloaded"))
             check("every counter parameter is written to the row", not unwritten,

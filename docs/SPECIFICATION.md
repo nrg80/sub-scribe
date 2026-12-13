@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.120.
+**Status:** Implementation — v12.4.2.121.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -40,7 +40,7 @@ states the rule, its constants, its ground and its test.**
 - [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 45 requirements
 - [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 29 requirements
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
-- [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 55 requirements
+- [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 56 requirements
 - [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 94 requirements
 - [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 72 requirements
 - [16. Non-Goals](specification/16-non-goals.md)
