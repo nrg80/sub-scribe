@@ -519,3 +519,13 @@ disk, yet the counter saw a download.
 The flag was set in the client (`DownloadOutcome.ServedFromCache`) and dropped in the engine, which built
 its answer from the bytes alone. It travels again: a pack read from the shelf counts once, with the pack
 that was actually fetched.
+
+#### A season ZIP off the shelf is not a download either
+
+The run of 13.12.2026 09:59 counted one season pack with fourteen subtitles. The fourteen are right — the
+site's season ZIP carries fourteen `.srt` entries. The one is not: the log shows
+`hit "tvst.141.2.de" — 309743 B, written 0.0 h ago` before the count, so the ZIP came off the disk and no
+request was spent.
+
+The client now names it: `LastSeasonArchiveFromCache` is set where the shelf answers, and the engine hands
+it to its answer. A season pack counts once, with the fetch that brought it.

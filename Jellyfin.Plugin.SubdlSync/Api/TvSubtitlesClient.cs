@@ -1563,6 +1563,13 @@ public sealed class TvSubtitlesClient
     public bool LastSeasonArchiveMissingOnSite { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether die zuletzt gelesene Staffel-ZIP aus der Ablage kam statt aus
+    /// einem Abruf (F-M998). Ein Treffer kostet weder Anfrage noch Kontingent und zaehlt deshalb nicht
+    /// als Download — die Engine reicht das Kennzeichen an ihr Ergebnis weiter.
+    /// </summary>
+    public bool LastSeasonArchiveFromCache { get; private set; }
+
+    /// <summary>
     /// F-M943: die Sprachkuerzel, die die Staffelseite JE FOLGE als Verweis fuehrt
     /// (<c>episode-77929-en.html</c>, <c>subtitle-512-8-de.html</c>). Die Uebersicht ist damit die
     /// Auskunft darueber, welche Sprachen diese Staffel ueberhaupt traegt.
@@ -1686,6 +1693,7 @@ public sealed class TvSubtitlesClient
         // Staffel, Sprache. Welche Quelle geliefert hat, steht im Praefix, nicht im Verzeichnis.
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
+        LastSeasonArchiveFromCache = false;
         try
         {
             if (_archives is not null
@@ -1695,6 +1703,7 @@ public sealed class TvSubtitlesClient
                 // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus. Und ein alter
                 // Merker hat sich damit erledigt (F-M942).
                 VergissSeasonMiss(schluessel);
+                LastSeasonArchiveFromCache = true;
                 return gespeichert;
             }
 

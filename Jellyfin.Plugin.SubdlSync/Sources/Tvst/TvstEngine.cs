@@ -358,6 +358,10 @@ public sealed class TvstEngine : ISourceEngine
                 SourceNeutral.ContentHash(payload.Content))
             {
                 Status = _client.LastStatus,
+                // F-M998: lag die Staffel-ZIP schon auf der Platte („written 0.0 h ago"), war dieser
+                // Griff kein Abruf. Ohne das Kennzeichen stand dieselbe Staffel je Folge erneut als
+                // Download in der Statistik.
+                ServedFromCache = _client.LastSeasonArchiveFromCache,
             };
         }
         catch (OperationCanceledException)

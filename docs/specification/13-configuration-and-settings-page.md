@@ -125,6 +125,15 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 
 **F-M760 [S]:** **The container's file count comes from the container.** Concept decision: every source fills one neutral number on the offer it makes — how many subtitle files the archive holds, or zero when the source does not say. SubDL counts the files it lists for the entry, tvsubtitles counts the season archive it has just read, and a source that carries no archives leaves the number alone. Nothing is read from a file name: SubDL wraps every delivery in a zip, so a name ending in `.zip` says nothing about how many episodes travelled inside. The statistics read that one number and nothing else, which is why the same rule holds for every source. Checked in `endpoints`.
 
+**F-M1000 [G]:** **The Statistics count fetches, and every fetch names what it carried.** Concept decision: each row
+reads `files/subs`. The first number is source requests the run actually spent; the second is the subtitle files those
+bodies carried. A body read from the cache on disk is neither — the log prints `written 24.2 h ago` for it, no request
+went out, and the counters stay where they were. A container counts as one file and as many subtitles as it holds: the
+number comes from the source's own listing or from the search that offered it, never from a file name. A single body
+that carries a hearing-impaired and a plain subtitle counts one file and two subtitles. The upload rows balance the same
+way, one accepted container per accepting source. The count is proved on the running server by
+`POST /Plugins/SubdlStats/Probe?confirm=true`, which asks the same function the pipeline asks. Checked in `endpoints`.
+
 **F-M761 [S]:** **A release group stands behind a technical word, never behind an episode title.** Concept decision: a season pack carries one release, so the group is read from the file name — but only where the name states one. Behind a dash the group counts only when the whole segment in front of it is a technical token, which is the same rule the dot and space branches already follow. A segment that ends on an episode tag can never be followed by a group: `Sample Show - S04E01 - Episode Title.mkv` ends in a title. Nothing is invented where a name names nothing; those episodes share the unknown group, and a season that is unknown throughout still becomes one pack. A stored pack verdict is not invalidated by a rule change; the operator clears it for the season in the expert view, so the moment a verdict is set aside stays visible. Checked in `seasonpack`.
 
 **F-M762 [S]:** **Whether a source has a follow-up pass is a capability of that source.** Concept decision: the run asks each source whether its uploads need a postprocessing pass and arms the appointment from that answer, so the pipeline names no source. SubDL is the one source that says yes today — it hands out a handle while uploading and needs the pass for the entry id; a second such source would be wired by its engine alone. Checked in `packretry`.
