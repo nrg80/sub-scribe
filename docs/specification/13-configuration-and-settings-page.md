@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1015 [G]:** **A detected language goes into the store, never into the media file.** Operator order 13.12.2026
+("Lass das file unangetastet"). Until now the seeder wrote the detected language into the container, which rewrote the
+file, changed its hash and forced every registry row to move with it — measured on 16 episodes, each about four seconds
+of ffmpeg. Detection still runs, but the write is switched off and nothing touches the file: no rewrite, no new identity,
+no row migration. A later run reads the language from the store.
+
 **F-M1014 [G]:** **Two runs of one cycle both count.** Measured 13.12.2026: a run reported 40 uploads and the total
 moved to 40; the follow-up of the same cycle reported 28 and the total stayed at 40 — the 28 were booked under the same
 identifier and the primary key dropped them. The identifier now carries the number of the booking inside the cycle, so a

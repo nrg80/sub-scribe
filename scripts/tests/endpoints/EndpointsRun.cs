@@ -1649,6 +1649,17 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var gate1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/LanguageTagGate.cs"));
+        var seed1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1015: der Seeder laesst die Datei unangetastet",
+            seed1015.Contains("writeToContainer: false", StringComparison.Ordinal)
+            && gate1015.Contains("!writeToContainer || !WriteEnabled", StringComparison.Ordinal), "");
+        Check("F-M1015: die Schreibroutine steht hinter der Ausstiegsstelle",
+            gate1015.IndexOf("!writeToContainer", StringComparison.Ordinal)
+            < gate1015.IndexOf("FfmpegTools.WriteLanguageTagsAsync", StringComparison.Ordinal), "");
+        Check("F-M1015: die erkannte Sprache wird im Store notiert",
+            seed1015.Contains("registry.ObserveEmbed(newHash, subPos, lang, hi);", StringComparison.Ordinal), "");
+
         var disp1014 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
         Check("F-M1014: die Buchungskennung traegt die laufende Nummer im Zyklus",
             disp1014.Contains("private string? NaechsteBuchung()", StringComparison.Ordinal)

@@ -1282,11 +1282,16 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
+            // F-M1015: NUR erkennen, NICHTS in die Datei schreiben. Die Anweisung vom 13.12.2026 ist
+            // eindeutig („Lass das file unangetastet"): ein Kennzeichen im Container macht aus einer
+            // 55652-Byte-Datei eine andere, aendert ihren Hash und zwingt danach jeden Store-Umzug mit.
+            // Die Sprache ist im Store genauso gut aufgehoben — und der Hash bleibt stabil.
             var resolved = gate.RunAsync(
-                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
+                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None,
+                    writeToContainer: false)
                 .GetAwaiter().GetResult();
 
-            if (resolved.Written == 0)
+            if (resolved.Tracks.Count == 0)
             {
                 return 0;
             }
@@ -1311,6 +1316,12 @@ public sealed class ScribeSeeder
             // rest of this scan. Writing the gate's own verdict is the only way the queue decision
             // below sees the corrected language (the same reason DownloadPipeline keeps
             // _resolvedByPosition alongside its own observation pass).
+            // F-M1015: erst die normale Beobachtung, DANN das Ergebnis der Erkennung. Vorher stand es
+            // umgekehrt, und weil Jellyfin seine Stream-Liste innerhalb eines Scans zwischenspeichert,
+            // konnte der zweite Durchgang die eben notierte Sprache wieder als „unbekannt" ueberschreiben.
+            // Die erkannte Sprache ist die bessere Auskunft und muss zuletzt stehen.
+            ObserveEmbeddedFacts(item, mediaPath, probe);
+
             string? newHash = resolved.NewHash ?? registry.GetMediaHash(mediaPath);
             if (!string.IsNullOrEmpty(newHash))
             {
@@ -1320,11 +1331,6 @@ public sealed class ScribeSeeder
                     registry.ObserveEmbed(newHash, subPos, lang, hi);
                 }
             }
-
-            // The remaining tracks of the file (the ones whose tag was already readable) are still
-            // recorded by the normal pass. Derselbe Stream-Blick wie oben (F-M725): Jellyfin liefert
-            // innerhalb eines Scans dieselbe gecachte Liste, ein zweiter Aufruf brachte nie etwas Neues.
-            ObserveEmbeddedFacts(item, mediaPath, probe);
 
             // F-M311 (user decision 07.10.2026): the statistics line counts FILES, not codes — so a
             // file that got three tags counts once, not three times. Which is the question the line

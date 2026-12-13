@@ -164,7 +164,8 @@ public sealed class LanguageTagGate
         string mediaPath,
         IEnumerable<MediaStream>? streams,
         string ffmpegPath,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool writeToContainer = true)
     {
         var tracks = new List<(int SubPos, string Lang, bool HearingImpaired)>();
         var wanted = new Dictionary<int, string>();
@@ -407,7 +408,11 @@ public sealed class LanguageTagGate
                 System.IO.Path.GetFileName(mediaPath), pos, detected, text.Length);
         }
 
-        if (wanted.Count == 0 || !WriteEnabled || DryRunActive)
+        // F-M1015 (Anweisung 13.12.2026: „Lass das file unangetastet"): der Aufrufer kann das
+        // Schreiben abwaehlen. Dann bleibt die Datei Byte fuer Byte wie sie war, ihr Hash aendert
+        // sich nicht, und es gibt keine Identitaet umzuziehen — die erkannte Sprache geht nur in
+        // den Store. Das Zurueckkehren hier ist derselbe Weg, den ein Dry-Run schon nimmt.
+        if (wanted.Count == 0 || !writeToContainer || !WriteEnabled || DryRunActive)
         {
             return new LanguageResolution(tracks, wanted, untagged, written);
         }
