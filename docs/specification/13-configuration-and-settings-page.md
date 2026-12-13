@@ -150,7 +150,8 @@ to advance any more: the settings page reads `SUM(Units)` per column, which is w
 place to hide — a write cannot report success while a second copy stays behind, because there is no second copy. What
 was counted before the journal is taken over ONCE into the journal as `baseline` rows (from the old totals row, only
 when no baseline exists), so the history survives the switch without anyone maintaining it. A reset deletes the
-journal — it is the counter. Checked in `endpoints` and `gui-structure`.
+journal — it is the counter. The journal is booked per operation in ONE transaction, so a crash cannot leave half a run
+counted. Checked in `countjournal` (real SQLite: repeat, baseline, reset), `endpoints` and `gui-structure`.
 
 **F-M1005 [G]:** **A live snapshot carries every number it holds, or it lies while the run is running.** Measured on
 13.12.2026 while an upload run was in flight: the page read `2/0` on the single-delivery row although the run had booked

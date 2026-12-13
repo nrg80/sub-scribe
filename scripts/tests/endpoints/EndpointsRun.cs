@@ -1648,7 +1648,7 @@ internal static class Program
         Check("F-M1006: die Anzeige summiert das Journal statt eine Zeile zu lesen",
             schreiberDatei.Contains("StatisticsLedger.Sum(db, \"Uploaded\")"), "");
         Check("F-M1006: der alte Stand wird einmalig als Baseline uebernommen",
-            ledgerDatei.Contains("EnsureBaseline") && ledgerDatei.Contains("BaselineScope + \"|\""), "");
+            ledgerDatei.Contains("EnsureBaseline") && ledgerDatei.Contains("BaselineScope + \"|\"") && ledgerDatei.Contains("RecordAll"), "");
         Check("F-M1006: ein Reset leert das Journal", schreiberDatei.Contains("StatisticsLedger.Clear(db)"), "");
         Check("F-M1006: Spaltennamen kommen nur aus der festen Liste",
             ledgerDatei.Contains("Array.IndexOf(Columns, column) < 0"), "");
@@ -1661,7 +1661,7 @@ internal static class Program
         // Zaehler nicht mehr. F-M1003/F-M1004 sind damit erledigt, nicht vergessen: es gibt keinen
         // zweiten Schreibvorgang, der gelingen kann, ohne die Zahl zu aendern.
         Check("F-M1006: der Schreiber bucht Ereignisse statt eine Zeile fortzuschreiben",
-            statistikSchreiber.Contains("StatisticsLedger.Record(db, vorgang, spalte, wert)", StringComparison.Ordinal)
+            statistikSchreiber.Contains("StatisticsLedger.RecordAll(db, vorgang, deltas)", StringComparison.Ordinal)
             && !statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal));
         Check("F-M998: auch subdl reicht das Kennzeichen der Ablage weiter (sonst zaehlt dasselbe Pack je Folge)",
             subdlQuelle.Contains("ServedFromCache = outcome.ServedFromCache", StringComparison.Ordinal));

@@ -401,6 +401,7 @@ public sealed class ScribeDbContext : IDisposable
         try
         {
             _db.Database.ExecuteSqlRaw(CountEventDdl);
+            _db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_count_event_Kind ON count_event (Kind);");
         }
         catch (System.Exception ex)
         {
@@ -1895,6 +1896,13 @@ public sealed class ScribeDbContext : IDisposable
     /// <returns>Die Zahl, 0 wenn die Abfrage nichts liefert.</returns>
     public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
 
+    /// <summary>F-M1006: mehrere Textwerte einer Abfrage (Spaltenliste des Prueflaufs).</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die erste Spalte aller Zeilen als Text.</returns>
+    public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
+        => _db.ExecuteStringList(sql, args);
+
     /// <summary>
     /// F-M1006: mehrere Anweisungen als EINE Buchung. Zwischen dem Journal-Eintrag und der Summenzeile
     /// darf kein Absturz passieren — sonst steht das Ereignis da und die Zahl fehlt (die zweite
@@ -2333,6 +2341,18 @@ public sealed class ScribeSqliteContext : DbContext
         lock (Gate)
         {
             return Database.ExecuteSqlRaw(sql, args);
+        }
+    }
+
+    /// <summary>F-M1006: die erste Spalte aller Zeilen als Text.</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Liste der Textwerte.</returns>
+    public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            return Database.SqlQueryRaw<string>(sql, args).ToList();
         }
     }
 

@@ -273,14 +273,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // muesste. Jedes Delta ist eine Zeile im Journal; die Auskunft ist die Summe darueber. Damit
         // entfaellt der ganze Apparat aus Gegenlesen, Wiederholen und Heilen — es gibt nichts, was
         // zwischen zwei Schritten auseinanderlaufen koennte.
-        bool neuGebucht = false;
-        foreach (var (spalte, wert) in deltas)
-        {
-            if (Pipeline.StatisticsLedger.Record(db, vorgang, spalte, wert))
-            {
-                neuGebucht = true;
-            }
-        }
+        bool neuGebucht = Pipeline.StatisticsLedger.RecordAll(db, vorgang, deltas);
 
         if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
         {
