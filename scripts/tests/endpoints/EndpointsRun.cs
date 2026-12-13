@@ -1644,6 +1644,10 @@ internal static class Program
         var abgabeQuelle1007 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         // F-M1008: die Richtungszeile schliesst sich auch dann, wenn ein anderer Pfad sie geoeffnet hat.
         var verteiler1008 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        Check("F-M1009: eine geschlossene alte Zeile wird vom naechsten Lauf ueberschrieben",
+            verteiler1008.Contains("F-M1009", StringComparison.Ordinal)
+            && verteiler1008.Contains("a newer run owns the row", StringComparison.Ordinal), "");
+
         Check("F-M1008: geschlossen wird nach dem GESPEICHERTEN Zustand, nicht nur nach der eigenen Merkung",
             verteiler1008.Contains("var gespeichert = plugin.WorkerRuns.Get(schluessel);", StringComparison.Ordinal)
             && verteiler1008.Contains("WorkerRunRegistry.Outcome.Running", StringComparison.Ordinal), "");

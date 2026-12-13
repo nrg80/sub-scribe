@@ -2137,10 +2137,31 @@ public sealed class ScribeEventDispatcher : IDisposable
             // Zustand, nicht nur die eigene Merkung dieses Verteilers.
             var schluessel = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
             var gespeichert = plugin.WorkerRuns.Get(schluessel);
-            if (gespeichert == null
-                || !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
+            if (gespeichert != null
+                && !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
             {
-                return; // nothing happened in this direction — not this writer's row to claim
+                // F-M1009 (Befund 13.12.2026, 16:42): die Zeile trug noch das alte „failed" vom Neustart.
+                // Zwei Handlaeufe endeten danach sauber mit „0 upload queued" (16:26, 16:42) — und die
+                // Zeile blieb unveraendert stehen, weil der Fruehausstieg nur OFFENE Zeilen uebernahm.
+                // Ein Lauf, der gelaufen ist, schreibt sein Ergebnis, auch wenn es „nichts zu tun" heisst.
+                // Nur eine Zeile, die NACH diesem Zyklusstart begann, gehoert einem anderen Lauf.
+                if (gespeichert.Started.HasValue && _cycleStartedUtc != default)
+                {
+                    var fremderStart = gespeichert.Started.Value;
+                    if (fremderStart.Kind == System.DateTimeKind.Local)
+                    {
+                        fremderStart = fremderStart.ToUniversalTime();
+                    }
+                    else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+                    {
+                        fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                    }
+
+                    if (fremderStart > _cycleStartedUtc)
+                    {
+                        return; // a newer run owns the row — this one must not write over it
+                    }
+                }
             }
         }
 

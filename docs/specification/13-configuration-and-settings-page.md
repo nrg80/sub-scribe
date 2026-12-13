@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1009 [G]:** **A run that ran writes its result, even when the result is "nothing to do".** The worker row is the
+only place that says how a direction ended, so an old verdict may not outlive the run that replaced it. Measured
+13.12.2026: two manual upload runs ended clean (`0 upload queued` at 16:26 and 16:42) and the row still read `failed`
+with the end of the restart at 14:36 — the writer only took over rows that were still open, and this one was closed.
+The row is now written by every run of that direction; only a row that a NEWER run started keeps its owner.
+
 **F-M1008 [G]:** **A worker row is closed by the run that ended, whoever opened it — and a row found open is not called
 a failure it never was.** Two paths open the row: the dispatcher's own cycle and the manual run that goes through the
 task. The dispatcher closed only what it had opened itself, so a manual run that finished clean left the row on `run`;
