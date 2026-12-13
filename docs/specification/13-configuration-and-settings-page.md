@@ -157,8 +157,10 @@ drops a call that carries neither a closed-at time nor an id (`a mark without a 
 read as *uploaded* while the pair stayed open, and the next run offered the same subtitle again. Measured 13.12.2026:
 one film was delivered **209 times**, English, Spanish, French and Portuguese **18 times each**, over 21 languages. The
 success branch now passes the accepting source's timestamp and its id for every source (embedded and sidecar alike), so
-the mark closes under the same key the reader asks for: `(media hash, position, language, HI, source)`. Checked in
-`uploadmark` on a real store and in `endpoints`.
+the mark closes under the same key the reader asks for: `(media hash, position, language, HI, source)`. Measured
+13.12.2026 on jf-test with 12.4.2.124: the first run delivered one subtitle (`#C65fO#exz`, 15:55:52) and the counter
+moved `20 -> 21` files and `1 -> 2` subtitles; the second run on the same file ended with `scan finished (upload) —
+0 upload queued`. Checked in `uploadmark` on a real store and in `endpoints`.
 
 **F-M1006 [G]:** **The counter is a journal, and the display is its sum.** Every delta a run reports is written as a
 row in `count_event`; the id is `<operation>|<column>`, so the same run reporting its numbers twice adds nothing and a
@@ -166,7 +168,9 @@ repeat logs `statistics replay of operation "<id>" — already booked, nothing i
 to advance any more: the settings page reads `SUM(Units)` per column, which is why the defects of 13.12.2026 have no
 place to hide — a write cannot report success while a second copy stays behind, because there is no second copy. What
 was counted before the journal is taken over ONCE into the journal as `baseline` rows (from the old totals row, only
-when no baseline exists), so the history survives the switch without anyone maintaining it. A reset deletes the
+when no baseline exists), so the history survives the switch without anyone maintaining it. A store whose journal holds
+no event at all keeps its old totals row as the answer. The deploy of 12.4.2.123 read an empty journal, built the row,
+and replaced `167/167` with `0/0`. A display must never turn *I know nothing yet* into *nothing ever happened*. A reset deletes the
 journal — it is the counter. The journal is booked per operation in ONE transaction, so a crash cannot leave half a run
 counted. Checked in `countjournal` (real SQLite: repeat, baseline, reset), `endpoints` and `gui-structure`.
 
