@@ -1885,7 +1885,7 @@ public sealed class ScribeSeeder
             var fragen = Registry.ContentHashRegistry.GateStats();
             if (fragen != null)
             {
-                LogUtil.Detail(_logger, "[Sub Scribe-Seed] gate questions (F-M1019): {Fragen}", fragen);
+                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (F-M1019): {Fragen}", fragen);
             }
         }
     }
