@@ -1602,6 +1602,13 @@ internal static class Program
             && f958Pipe.Contains("// F-M988: EIN Zaehler am Abruf, nicht am Ablegen.", StringComparison.Ordinal));
         Check("F-M988: die Untertitel im Behaelter werden aus den Bytes gezaehlt",
             f958Pipe.Contains("Api.ArchiveDiskCache.CountSubtitleEntries(bytes)", StringComparison.Ordinal));
+        // F-M998: der Abruf gibt die gewaehlte Folge zurueck, nicht das Archiv — deshalb fragt der
+        // Zaehler zuerst die Quelle, dann die Mitgliederzahl ihrer Suche (tvst meldet sein Staffel-ZIP
+        // so), dann die aufgelisteten Mitglieder, und erst zuletzt den Koerper selbst.
+        Check("F-M998: der Zaehler kennt Behaelterzahl, Mitgliederzahl und erst zuletzt den Koerper",
+            f958Pipe.Contains("dl.ContainerSubtitles > 0", StringComparison.Ordinal)
+            && f958Pipe.Contains("cand.ContainerFileCount > 0", StringComparison.Ordinal)
+            && f958Pipe.Contains("cand.UnpackFiles.Count > 0", StringComparison.Ordinal));
         string terms988 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TERMS.md")).ConfigureAwait(false);
         Check("F-M988: die Begriffe stehen im Glossar — download von der Quelle, upload zur Quelle",
             terms988.Contains("- **download** — a subtitle or a pack that comes from a source to us", StringComparison.Ordinal)

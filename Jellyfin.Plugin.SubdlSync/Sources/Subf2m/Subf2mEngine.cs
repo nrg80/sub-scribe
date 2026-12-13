@@ -193,11 +193,13 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // F-M937: der NAME führt die Suche, die IMDb-Kennung ist der Rückfall. Gemessen am 09.12.2026
-        // löst die Seite eine Kennung NICHT auf: `query=tt0133093` (The Matrix) lieferte fremde Titel
-        // — ein Musikvideo (`dj-felli-fel-…-boomerang`), ein Lied, zwei Serien —, während
-        // "The Matrix 1999" die richtige Seite nannte. Die falsche Kennung ist damit auch der Grund,
-        // warum ein Musikvideo-Untertitel als Kandidat für einen Spielfilm auftauchte.
+        // F-M938: gesucht wird NUR mit der IMDb-Kennung, nie mit dem Titel (Betreiber-Anweisung
+        // 09.12.2026: „Wir machen keine titelsuche bei f2m."). „Matrix" nennt zehn fremde Titel, und
+        // „Matrix 1999" trifft neben der richtigen Seite auch eine Fortsetzung mit ähnlichem Jahr —
+        // das Laufzeittor trennt die beiden nicht. Der Name ordnet danach nur die gefundenen Seiten
+        // (F-M937 d), er filtert nicht. Bei einer Serie ist die Kennung die der Serie: die Seite
+        // liefert die Staffelseite, die Folge wählt `PasstZurFolge` lokal aus — eine Frage je Staffel,
+        // nicht je Folge.
         IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
         if (begriffe.Count == 0)
         {

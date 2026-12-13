@@ -476,3 +476,13 @@ A “single” does not have to be one subtitle either. opensubtitles.com hands 
 Until now only the download direction carried a second number. “Single subtitles uploaded” was a single figure, and only the pack line had files and subtitles. The upload side now shows the same pair: files and subtitles.
 
 A single delivery is one file with one subtitle, counted once per accepting source. A season pack is one file with as many subtitles as it carries members, counted once per accepted container. Both numbers come from what was sent, not from what was copied into the pack.
+
+#### The counting has a test bench on the server
+
+The counter was wrong twice, and both times the mistake only showed in a panel number hours later. So the counting logic now has a probe that runs on the server itself: `POST /Plugins/SubdlStats/Probe?confirm=true`. It builds five containers in memory and sends them through the very function the run uses
+(`DownloadPipeline.SubtitleCountOf`). The five forms cover what the runs actually deliver. A season
+pack whose fetch returns one episode must count 10. A single body counts 1. A body carrying the
+hearing-impaired and the plain version counts 2. A season archive whose member count only the search
+knows counts 8. A container whose count the source reported itself counts 10.
+
+The probe downloads nothing, writes nothing, and answers with `ok` only when all five forms count as expected. It exists because a test against a copy of the rule would not prove the statistic.

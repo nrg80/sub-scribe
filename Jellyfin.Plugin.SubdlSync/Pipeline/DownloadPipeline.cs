@@ -7614,6 +7614,44 @@ public sealed class DownloadPipeline : IDisposable
     /// aus den tatsaechlichen Bytes (<see cref="Api.ArchiveDiskCache.CountSubtitleEntries"/>).
     /// </para>
     /// </summary>
+    /// <summary>
+    /// F-M998: die Zahl der Untertitel, die EIN Abruf gebracht hat. Öffentlich, damit der Probe-Endpunkt
+    /// (<see cref="Api.StatsProbe"/>) genau die Funktion prüft, die im Lauf zählt — ein Test gegen eine
+    /// Kopie der Regel würde die Statistik nicht beweisen.
+    /// <para>
+    /// Reihenfolge: was die Quelle beim Abruf über den Behälter gesagt hat; sonst die Mitgliederzahl aus
+    /// ihrer Suche; sonst die gelisteten Mitglieder; sonst der Körper selbst.
+    /// </para>
+    /// </summary>
+    /// <param name="dl">Der Abruf, dessen Behälterzahl geprüft wird.</param>
+    /// <param name="cand">Der Kandidat, dessen Mitgliederzahl gilt.</param>
+    /// <param name="bytes">Der gelieferte Körper.</param>
+    /// <returns>Die Zahl der Untertitel in diesem einen Abruf (mindestens 1).</returns>
+    public static int SubtitleCountOf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes)
+    {
+        if (bytes == null || bytes.Length == 0)
+        {
+            return 0;
+        }
+
+        if (dl.ContainerSubtitles > 0)
+        {
+            return dl.ContainerSubtitles;
+        }
+
+        if (cand.ContainerFileCount > 0)
+        {
+            return cand.ContainerFileCount;
+        }
+
+        if (cand.UnpackFiles.Count > 0)
+        {
+            return cand.UnpackFiles.Count;
+        }
+
+        return Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+    }
+
     private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
     {
         if (dl.ServedFromCache || bytes == null || bytes.Length < 100)
@@ -7623,15 +7661,20 @@ public sealed class DownloadPipeline : IDisposable
 
         // F-M998: der Abruf liefert die gewählte Folge, nicht den Behälter. Die Quelle nennt die Zahl
         // der Untertitel im Behälter mit; fehlt sie, zählt der Körper selbst.
-        // Reihenfolge: die Zahl, die die Quelle über den Behälter genannt hat; sonst die Mitglieder, die
-        // ihre Suche aufgelistet hat (jede Quelle führt sie bei einem Pack); sonst der Körper selbst.
-        int subs = dl.ContainerSubtitles > 0
-            ? dl.ContainerSubtitles
-            : cand.UnpackFiles.Count > 0
-                ? cand.UnpackFiles.Count
-                : Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+        // Reihenfolge: die Zahl, die die Quelle beim Abruf über den Behälter genannt hat; sonst die
+        // Mitgliederzahl aus ihrer Suche (`ContainerFileCount`, so meldet tvst sein Staffel-ZIP); sonst
+        // die aufgelisteten Mitglieder; sonst der Körper selbst. Ohne die zweite Stufe zählte ein
+        // Staffel-ZIP als eine Datei, weil der Abruf die gewählte Folge zurückgibt und nicht das Archiv.
+        int subs = SubtitleCountOf(dl, cand, bytes);
         if (IstSeasonPack(cand))
         {
+            // F-M998: die Zeile nennt jede Quelle der Zahl — sonst ist am Log nicht zu erkennen, WARUM
+            // ein Staffelpack als eine Datei zählt.
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] pack counted \"{Release}\" — {N} subtitle(s) (source {S}, members {M}, body {B})",
+                cand.ReleaseName, subs, dl.ContainerSubtitles, cand.ContainerFileCount != 0 ? cand.ContainerFileCount : cand.UnpackFiles.Count,
+                Api.ArchiveDiskCache.CountSubtitleEntries(bytes));
+
             if (ZaehleSeasonPack(cand, true))
             {
                 summary.SeasonPacksDownloaded++;

@@ -5480,6 +5480,38 @@ internal static class Program
                 "F-M998: ein Staffelpack meldet die Zahl seiner Untertitel mit, eine Einzeldatei meldet keine",
                 "Behälter=" + behaelter998.ContainerSubtitles + " einzeln=" + einzeln998.ContainerSubtitles);
 
+            // F-M998: der Probe-Endpunkt auf prod ruft dieselbe Funktion. Hier wird sie mit echten ZIPs
+            // geprueft — ein Staffelpack (Abruf liefert EINE Folge), eine Einzeldatei, ein Koerper mit
+            // HI und non-HI, und ein Behaelter, dessen Mitgliederzahl nur die Suche kennt.
+            static byte[] Zip998(int n, string muster)
+            {
+                using var puffer = new System.IO.MemoryStream();
+                using (var archiv = new System.IO.Compression.ZipArchive(puffer, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    for (int i = 1; i <= n; i++)
+                    {
+                        using var schreiber = new System.IO.StreamWriter(archiv.CreateEntry(muster.Replace("{n:00}", i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)).Open(), System.Text.Encoding.UTF8);
+                        schreiber.Write("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+                    }
+                }
+
+                return puffer.ToArray();
+            }
+
+            var staffel998 = Zip998(10, "S01E{n:00}.srt");
+            var folge998 = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+            var versuch998 = new Jellyfin.Plugin.SubScribe.Api.DownloadOutcome { Status = 200, Route = "probe", Content = folge998 };
+            int staffelZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "PACK.S01", FullSeason = true }, staffel998);
+            int einzelZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "FILM" }, folge998);
+            int paarZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "FILM.HI" }, Zip998(2, "film.{n:00}.srt"));
+            int tvstZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true, ContainerFileCount = 8 }, Zip998(8, "Episode.{n:00}.srt"));
+            int quelleZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(
+                versuch998 with { ContainerSubtitles = 10 }, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true }, staffel998);
+            Check(
+                staffelZahl == 10 && einzelZahl == 1 && paarZahl == 2 && tvstZahl == 8 && quelleZahl == 10,
+                "F-M998: der Zaehler liest Behälter, Mitgliederzahl, Koerper — Staffel=10, einzeln=1, HI-Paar=2, tvst=8, Quelle=10",
+                "Staffel=" + staffelZahl + " einzeln=" + einzelZahl + " Paar=" + paarZahl + " tvst=" + tvstZahl + " Quelle=" + quelleZahl);
+
             Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
             var aufzeichner997 = new AufzeichnerQuelle();
             var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });
