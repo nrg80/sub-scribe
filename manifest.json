@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.140",
-        "changelog": "v12.4.2.140: the parsed answer is kept where the search is actually asked — around the engine, not\n       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the\n       journal as well, so the file shrinks with the rows (F-M990/F-M992).",
+        "version": "12.4.2.142",
+        "changelog": "v12.4.2.142: the parsed answer is kept where the search is actually asked — around the engine, not\n       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the\n       journal as well, so the file shrinks with the rows (F-M990/F-M992).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.140-dev/Jellyfin.Plugin.SubdlSync_12.4.2.140.zip",
-        "checksum": "31aafad2f7786c1565938c337d3d29ed",
-        "timestamp": "2026-12-13T22:40:05Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.142-dev/Jellyfin.Plugin.SubdlSync_12.4.2.142.zip",
+        "checksum": "c093833f106773e57df39c155a107dcb",
+        "timestamp": "2026-12-13T23:14:18Z"
       }
     ]
   }
