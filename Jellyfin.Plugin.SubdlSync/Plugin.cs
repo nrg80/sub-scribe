@@ -250,16 +250,20 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("UploadedSubs", uploadedSubs)
         };
 
-        var neuGebucht = false;
+        // F-M1006: Journal und Summenzeile gehen in EINER Transaktion raus. Zwischen beiden darf kein
+        // Absturz liegen — sonst steht das Ereignis da und die Zahl fehlt (Einwand der Zweitmeinung).
+        var schritte = new System.Collections.Generic.List<(string Sql, object?[] Args)>();
         foreach (var (spalte, wert) in deltas)
         {
-            if (wert != 0 && Pipeline.StatisticsLedger.Record(db, vorgang, spalte, wert))
+            if (wert != 0)
             {
-                neuGebucht = true;
+                schritte.Add((
+                    "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, {1}, {2}, {3});",
+                    new object?[] { vorgang + "|" + spalte, spalte, wert, jetzt }));
             }
         }
 
-        if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
+        if (schritte.Count == 0 && !string.IsNullOrWhiteSpace(operationId))
         {
             // Alles schon gebucht: dieser Lauf meldet sich ein zweites Mal. Die Summenzeile bleibt.
             var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
@@ -287,7 +291,25 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ? new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt }
             : new object?[] { uploaded, downloaded, rejectedDownload, rejectedUpload, fittedToAudio, fittedToSubtitle, languageCodesAllocated, looseSubtitlesRenamed, brokenReported, seasonPacksUploaded, seasonPacksDownloaded, downloadedSubs, seasonPackSubs, seasonPackSubsUploaded, uploadedSubs, jetzt, gruende };
 
-        db.ExecuteSql(fortschreiben, werte);
+        schritte.Add((fortschreiben, werte));
+        var ergebnisse = db.ExecuteSqlAtomically(schritte.ToArray());
+        bool neuGebucht = false;
+        for (int i = 0; i < ergebnisse.Length - 1; i++)
+        {
+            if (ergebnisse[i] > 0)
+            {
+                neuGebucht = true;
+            }
+        }
+
+        if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
+        {
+            var replayLog2 = _loggerFactory?.CreateLogger("SubDL-Stats")
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            replayLog2.LogInformation(
+                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, the totals stay as they are",
+                vorgang);
+        }
 
         var row = db.StatusStats.ReadFresh("status")
             ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = jetzt, Updated = jetzt };

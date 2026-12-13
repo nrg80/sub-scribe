@@ -150,8 +150,9 @@ its numbers twice adds nothing. Only when that insert actually happened does the
 `statistics replay of operation "<id>" — already booked, the totals stay as they are`. The totals are therefore a
 derived view: at every cycle start the journal is compared with the row, and a row that stands BELOW the journal is
 pulled up from the events and logged as `statistics healed "<column>" — the journal holds N, the row held M`. A row
-that stands ABOVE the journal is left alone and reported only — those numbers predate the journal and cannot be
-recomputed without inventing them. Checked in `endpoints`.
+that stands ABOVE the journal is left alone — those numbers predate the journal and cannot be recomputed without
+inventing them. The heal is therefore a one-way repair, not a reconciliation: it can restore a lost increment, it
+cannot detect an over-count. Checked in `endpoints`.
 
 **F-M1005 [G]:** **A live snapshot carries every number it holds, or it lies while the run is running.** Measured on
 13.12.2026 while an upload run was in flight: the page read `2/0` on the single-delivery row although the run had booked

@@ -1642,10 +1642,14 @@ internal static class Program
         Check("F-M1006: das Journal hat eine eigene Tabelle (count_event)", dbDatei.Contains("CREATE TABLE IF NOT EXISTS count_event"), "");
         Check("F-M1006: ein Delta wird nur gebucht, wenn es neu ist (INSERT OR IGNORE)", ledgerDatei.Contains("INSERT OR IGNORE INTO count_event"), "");
         var schreiberDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
-        int journalStelle = schreiberDatei.IndexOf("StatisticsLedger.Record", StringComparison.Ordinal);
+        int journalStelle = schreiberDatei.IndexOf("INSERT OR IGNORE INTO count_event", StringComparison.Ordinal);
         int summenStelle = schreiberDatei.IndexOf("UPDATE status_stats SET", StringComparison.Ordinal);
         Check("F-M1006: das Journal wird VOR der Summenzeile gebucht", journalStelle > 0 && summenStelle > journalStelle,
             "Journal " + journalStelle + ", Summe " + summenStelle);
+        Check("F-M1006: Journal und Summenzeile gehen in EINER Transaktion raus",
+            schreiberDatei.Contains("ExecuteSqlAtomically(schritte.ToArray())"), "");
+        Check("F-M1006: der Spaltenname der Heilung kommt nur aus der festen Liste",
+            ledgerDatei.Contains("Array.IndexOf(Columns, column) < 0"), "");
         Check("F-M1006: eine Wiederholung schreibt die Summenzeile nicht erneut", schreiberDatei.Contains("statistics replay of operation"), "");
         Check("F-M1006: der Zyklus ist die Kennung seiner Buchung", ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs")).Contains("\"cycle-\" + _cycleStartedUtc"), "");
         Check("F-M1006: geheilt wird nur nach oben, alte Summen bleiben stehen", ledgerDatei.Contains("if (journal > gespeichert)"), "");

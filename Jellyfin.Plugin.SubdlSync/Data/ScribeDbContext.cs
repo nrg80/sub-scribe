@@ -1896,6 +1896,16 @@ public sealed class ScribeDbContext : IDisposable
     public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
 
     /// <summary>
+    /// F-M1006: mehrere Anweisungen als EINE Buchung. Zwischen dem Journal-Eintrag und der Summenzeile
+    /// darf kein Absturz passieren — sonst steht das Ereignis da und die Zahl fehlt (die zweite
+    /// Meinung zu F-M1006 hat genau diese Luecke benannt).
+    /// </summary>
+    /// <param name="schritte">Anweisungen mit ihren Werten, in dieser Reihenfolge.</param>
+    /// <returns>Die Zahl der betroffenen Zeilen je Anweisung.</returns>
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
+        => _db.ExecuteSqlAtomically(schritte);
+
+    /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -2323,6 +2333,25 @@ public sealed class ScribeSqliteContext : DbContext
         lock (Gate)
         {
             return Database.ExecuteSqlRaw(sql, args);
+        }
+    }
+
+    /// <summary>F-M1006: mehrere Anweisungen in EINER Transaktion — Journal und Summenzeile zusammen.</summary>
+    /// <param name="schritte">Anweisungen mit ihren Werten.</param>
+    /// <returns>Betroffene Zeilen je Anweisung.</returns>
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
+    {
+        lock (Gate)
+        {
+            using var transaktion = Database.BeginTransaction();
+            var ergebnisse = new System.Collections.Generic.List<int>(schritte.Length);
+            foreach (var (sql, args) in schritte)
+            {
+                ergebnisse.Add(Database.ExecuteSqlRaw(sql, args));
+            }
+
+            transaktion.Commit();
+            return ergebnisse.ToArray();
         }
     }
 

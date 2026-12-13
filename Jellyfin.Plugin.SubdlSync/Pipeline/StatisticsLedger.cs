@@ -63,10 +63,19 @@ public static class StatisticsLedger
     /// <param name="column">Spalte der Statistik.</param>
     /// <param name="wert">Der neue Stand.</param>
     public static void SetzeSpalte(ScribeDbContext db, string column, long wert)
-        => db.ExecuteSql(
+    {
+        // F-M1006: der Spaltenname wird in die Anweisung eingesetzt — deshalb darf er NUR aus der
+        // festen Liste kommen. Ein Name von aussen waere eine Einschleusung, kein Tippfehler.
+        if (System.Array.IndexOf(Columns, column) < 0)
+        {
+            return;
+        }
+
+        db.ExecuteSql(
             "UPDATE status_stats SET " + column + " = {0}, Updated = {1} WHERE Id = 'status';",
             wert,
             DateTime.UtcNow);
+    }
 
     /// <summary>Die Summe einer Spalte aus dem Journal, 0 wenn noch nichts gebucht wurde.</summary>
     /// <param name="db">Der Store.</param>
