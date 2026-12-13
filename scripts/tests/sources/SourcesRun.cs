@@ -5507,6 +5507,17 @@ internal static class Program
             int tvstZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true, ContainerFileCount = 8 }, Zip998(8, "Episode.{n:00}.srt"));
             int quelleZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(
                 versuch998 with { ContainerSubtitles = 10 }, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true }, staffel998);
+            // Befund aus dem Lauf 13.12. 08:49: die Quelle meldete 1 (sie lieferte die entpackte Folge),
+            // die Suche kannte 10 Mitglieder. Die 1 darf die 10 nicht verdecken.
+            int einsGegenZehn998 = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(
+                versuch998 with { ContainerSubtitles = 1 },
+                new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S02", FullSeason = true, ContainerFileCount = 10 },
+                folge998);
+            Check(
+                einsGegenZehn998 == 10,
+                "F-M998: eine 1 aus der Quelle verdeckt die Mitgliederzahl aus der Suche nicht (1 + 10 => 10)",
+                "gezaehlt=" + einsGegenZehn998);
+
             Check(
                 staffelZahl == 10 && einzelZahl == 1 && paarZahl == 2 && tvstZahl == 8 && quelleZahl == 10,
                 "F-M998: der Zaehler liest Behälter, Mitgliederzahl, Koerper — Staffel=10, einzeln=1, HI-Paar=2, tvst=8, Quelle=10",

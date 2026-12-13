@@ -115,6 +115,16 @@ public class StatsProbe : ControllerBase
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", ContainerSubtitles = 10, Content = Encoding.UTF8.GetBytes(Subtitle("episode")) }, new SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true }, season),
             "the source reported ten subtitles in the container it came from");
 
+        // 6) Der Befund aus dem Lauf 13.12. 08:49: die Quelle sagte 1, die Suche kannte zehn.
+        Row(
+            "source-says-one-search-says-ten",
+            10,
+            DownloadPipeline.SubtitleCountOf(
+                new DownloadOutcome { Status = 200, Route = "probe", ContainerSubtitles = 1, Content = Encoding.UTF8.GetBytes(Subtitle("episode")) },
+                new SubtitleCandidate { ReleaseName = "SHOW.S02", FullSeason = true, ContainerFileCount = 10 },
+                Encoding.UTF8.GetBytes(Subtitle("episode"))),
+            "a source that returns the unpacked episode says one; the search knows ten, and ten wins");
+
         _logger.LogInformation(
             "[Sub Scribe-Stats] probe finished — {Verdict}, {Count} form(s) checked",
             allGood ? "every form counts as expected" : "AT LEAST ONE FORM COUNTS WRONG", rows.Count);

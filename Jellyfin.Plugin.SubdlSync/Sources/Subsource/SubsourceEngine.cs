@@ -824,7 +824,14 @@ public sealed class SubsourceEngine : ISourceEngine
 
             // F-M998: der Behälter trägt mehr als die eine gewählte Folge — die Zahl gehört an die
             // Antwort, sonst zählt die Statistik ein Staffelpack als eine Datei.
+            // Eine 1 ist keine Aussage: liefert der Abruf die entpackte Einzeldatei (der Normalfall bei
+            // subsource), zählt der Körper genau einen Eintrag, obwohl die Suche zehn Mitglieder kennt.
+            // Erst ab zwei Einträgen ist der Körper wirklich ein Behälter (F-M998).
             int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+            if (imBehaelter <= 1)
+            {
+                imBehaelter = 0;
+            }
 
             return new SourceFetchAnswer(
                 inhalt, gewaehlt.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(inhalt))

@@ -486,3 +486,13 @@ hearing-impaired and the plain version counts 2. A season archive whose member c
 knows counts 8. A container whose count the source reported itself counts 10.
 
 The probe downloads nothing, writes nothing, and answers with `ok` only when all five forms count as expected. It exists because a test against a copy of the rule would not prove the statistic.
+
+#### A one is not a statement
+
+The log line from the run of 13.12.2026 08:49 named the fault: `pack counted "MobLand - 2x03 …" — 1
+subtitle(s) (source 1, members 10, body 1)`. subsource returns the unpacked episode, so its own count
+of the body is one even for a ten-episode pack, and that one was believed before the search.
+
+The rule is now: a container count of one says nothing and yields to the member count the search
+knows. Only from two upwards does the source's number describe a container. The probe carries the case
+as its sixth form — source says one, search says ten, and ten wins.

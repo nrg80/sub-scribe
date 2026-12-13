@@ -7634,7 +7634,11 @@ public sealed class DownloadPipeline : IDisposable
             return 0;
         }
 
-        if (dl.ContainerSubtitles > 0)
+        // F-M998 (Befund aus dem Lauf 13.12. 08:49): eine Zahl von 1 sagt NICHTS. Die Quelle meldet
+        // 1, wenn der Abruf schon die entpackte Einzeldatei lieferte — bei einem Staffelpack mit zehn
+        // Folgen stand dann "1" da, obwohl die Suche zehn Mitglieder kannte. Erst ab 2 ist die Zahl
+        // eine Aussage über den Behälter; darunter fällt die Entscheidung weiter auf die Suche.
+        if (dl.ContainerSubtitles > 1)
         {
             return dl.ContainerSubtitles;
         }
