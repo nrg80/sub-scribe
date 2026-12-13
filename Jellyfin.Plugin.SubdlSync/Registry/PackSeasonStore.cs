@@ -189,7 +189,13 @@ public static class PackSeasonStore
 
         if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))
         {
-            // F-M604: die Mitglieder haben sich geändert — neuer Versuch, ein Pack zu bilden.
+            // F-M1026: DIE Zeile, die seit Wochen fehlt. Das Urteil ist da, aber seine Signatur trifft
+            // nicht mehr — hier stehen beide Fassungen nebeneinander, damit der Unterschied benannt
+            // werden kann statt geraten.
+            Pipeline.LogUtil.Detail(
+                Logger,
+                "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (F-M1026)",
+                KeyOf(imdbId, season, langTag), signature, currentSignature);
             return false;
         }
 
