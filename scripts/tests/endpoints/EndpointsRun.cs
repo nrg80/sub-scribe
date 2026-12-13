@@ -1649,6 +1649,13 @@ internal static class Program
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
             && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
             && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var reg1019 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1019: die drei Fragen messen sich selbst",
+            reg1019.Contains("public static string? GateStats()", StringComparison.Ordinal)
+            && reg1019.Contains("_completeTicks +=", StringComparison.Ordinal)
+            && reg1019.Contains("_terminalTicks +=", StringComparison.Ordinal)
+            && reg1019.Contains("_pairsTicks +=", StringComparison.Ordinal), "");
+
         var reg1018 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check("F-M1018: die Spurentabelle wird einmal je Zugriff indiziert",
             reg1018.Contains("TracksByHash()", StringComparison.Ordinal)

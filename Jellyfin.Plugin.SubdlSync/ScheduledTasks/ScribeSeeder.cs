@@ -299,6 +299,7 @@ public sealed class ScribeSeeder
             // ein Leerlauf kostete 5:51 fuer „0 upload queued" — ohne Messung waere jede Optimierung
             // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
             _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
+            Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
             var profil = new ScanProfile();
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
@@ -1881,6 +1882,11 @@ public sealed class ScribeSeeder
                 GateItems,
                 LooseMs,
                 QuellenMs);
+            var fragen = Registry.ContentHashRegistry.GateStats();
+            if (fragen != null)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe-Seed] gate questions (F-M1019): {Fragen}", fragen);
+            }
         }
     }
 }

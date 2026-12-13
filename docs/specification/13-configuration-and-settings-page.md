@@ -143,6 +143,11 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1019 [G]:** **The source question is timed in its three parts.** Two attempts to shorten the 145 s of the source
+question were guesses and both failed to show an effect (222 s before, 221 s after the track index). Instead of a third
+guess, the three questions — "is the episode complete", "are the positions done", "how many pairs are known" — now count
+their own time and calls in the scan log, and the profile names the one that costs the seconds.
+
 **F-M1018 [G]:** **The track table is indexed once per scan, not searched per question.** After F-M1017 the scan fell
 from 333 s to 222 s, and 149 s of the remainder sat in the source question. Cause: every lookup searched ALL track rows
 (~35,000) for one file — about sixteen thousand times per scan. Each scan now builds one index from a single read and

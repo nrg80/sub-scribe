@@ -1318,7 +1318,22 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="positions">Stream positions to check.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>True when all positions are terminal FOR THIS SOURCE.</returns>
+    /// <summary>F-M1019: die Frage, ob die Positionen erledigt sind.</summary>
     public bool ArePositionsTerminalFor(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return ArePositionsTerminalForGemessen(mediaHash, positions, provider);
+        }
+        finally
+        {
+            _terminalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _terminalN++;
+        }
+    }
+
+    private bool ArePositionsTerminalForGemessen(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -1635,7 +1650,22 @@ public sealed class ContentHashRegistry : IDisposable
         return map;
     }
 
+    /// <summary>F-M1019: die Frage, wie viele Paare bekannt sind.</summary>
     public int CountKnownPairsFor(string? mediaHash, SubtitleProvider provider)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return CountKnownPairsForGemessen(mediaHash, provider);
+        }
+        finally
+        {
+            _pairsTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _pairsN++;
+        }
+    }
+
+    private int CountKnownPairsForGemessen(string? mediaHash, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -3288,7 +3318,47 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="provider">Die Quelle, für die gefragt wird.</param>
     /// <param name="signature">Die aktuelle Spursignatur der Datei; leer = nur der Stempel zählt.</param>
     /// <returns>Wahr, wenn diese Quelle nichts mehr zu tun hat.</returns>
+    /// <summary>F-M1019: die Frage, ob die Folge vollstaendig ist.</summary>
+    // F-M1019: Selbstmessung der drei Fragen der Quellenpruefung. Nach F-M1017/F-M1018 blieben 145 s
+    // in diesem Block, ohne dass eine der drei als Ursache belegt war. Die Wrapper unten messen NUR
+    // (Ticks je Frage und Aufrufzahl); sie aendern kein Verhalten.
+    private static long _completeTicks, _completeN, _terminalTicks, _terminalN, _pairsTicks, _pairsN;
+
+    /// <summary>F-M1019: setzt die Selbstmessung zurueck (Beginn eines Scans).</summary>
+    public static void ResetGateStats()
+    {
+        _completeTicks = _completeN = _terminalTicks = _terminalN = _pairsTicks = _pairsN = 0;
+    }
+
+    /// <summary>F-M1019: die Selbstmessung als Text fuer die Profilzeile.</summary>
+    /// <returns>Zahlen, oder null wenn nichts gemessen wurde.</returns>
+    public static string? GateStats()
+    {
+        static long Ms(long ticks) => (long)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        if (_completeN + _terminalN + _pairsN == 0)
+        {
+            return null;
+        }
+
+        return $"complete {_completeN}x {Ms(_completeTicks)} ms, terminal {_terminalN}x {Ms(_terminalTicks)} ms, "
+            + $"pairs {_pairsN}x {Ms(_pairsTicks)} ms";
+    }
+
     public bool IsCompleteFor(string? mediaHash, SubtitleProvider provider, string? signature)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return IsCompleteForGemessen(mediaHash, provider, signature);
+        }
+        finally
+        {
+            _completeTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _completeN++;
+        }
+    }
+
+    private bool IsCompleteForGemessen(string? mediaHash, SubtitleProvider provider, string? signature)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
