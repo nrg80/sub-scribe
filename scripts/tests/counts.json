@@ -2272,6 +2272,12 @@
       "checks": 3,
       "requirement": "F-M1031",
       "title": "Eine Volumen-Zeile je Richtung"
+    },
+    "T617": {
+      "suite": "subf2m",
+      "checks": 2,
+      "requirement": "F-M1032",
+      "title": "Eine entpackende Quelle nennt die Eintraege ihres Behaelters"
     }
   }
 }

@@ -379,6 +379,9 @@ public sealed class Subf2mEngine : ISourceEngine
                 {
                     Status = 200,
                     ServedFromCache = true,
+                    // F-M1032: der Behälter, aus dem gelesen wurde, nennt seine Einträge — sonst
+                    // weiß der Zähler von einem Staffel-ZIP mit 23 Folgen nichts.
+                    ContainerSubtitles = imZipGecacht,
                 };
             }
         }
@@ -424,6 +427,11 @@ public sealed class Subf2mEngine : ISourceEngine
             SourceNeutral.ContentHash(gewaehlt.Bytes))
         {
             Status = status,
+            // F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"):
+            // subf2m öffnet das Staffel-ZIP und liefert EINE Folge daraus. Der Körper sagt über den
+            // Behälter damit nichts — diese Zahl ist die Messung. Gemessen 14.12.2026: ein
+            // Staffel-ZIP mit 23 Einträgen, das als eine Datei mit einem Untertitel gezählt wurde.
+            ContainerSubtitles = imZip,
         };
     }
 

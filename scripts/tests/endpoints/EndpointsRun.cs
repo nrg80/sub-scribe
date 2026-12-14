@@ -1844,13 +1844,22 @@ internal static class Program
         // F-M1029 (Betreiber, 14.12.2026: „Immer reinschauen, immer zaaehlen bitte"): der Koerper wird
         // IMMER geoeffnet und gezaehlt; die Quellenangabe ist nur der Rueckfall, wenn er kein lesbares
         // Archiv ist. Vorher entschied die Quelle, OB gezaehlt wird.
-        int koerperZuerst = f958Pipe.IndexOf("int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);", StringComparison.Ordinal);
+        int koerperZuerst = f958Pipe.IndexOf("int imKoerper = Api.ArchiveDiskCache.LooksLikeZip(bytes)", StringComparison.Ordinal);
         int packZweig = f958Pipe.IndexOf("if (IstSeasonPack(cand))", StringComparison.Ordinal);
-        Check("F-M1029: der Koerper wird vor der Pack-Frage geoeffnet und gezaehlt",
+        Check("F-M1029: ein gelieferter Behaelter wird geoeffnet, ein Einzelkoerper zaehlt die Quelle",
             koerperZuerst > 0 && packZweig > koerperZuerst
-            && f958Pipe.Contains("if (subs <= 0)", StringComparison.Ordinal)
+            && f958Pipe.Contains("imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes)", StringComparison.Ordinal)
             && !f958Pipe.Contains("int subs = SubtitleCountOf(dl, cand, bytes);", StringComparison.Ordinal),
-            "CountSubtitleEntries vor IstSeasonPack, SubtitleCountOf nur als Rueckfall");
+            "LooksLikeZip entscheidet, wer die Zahl liefert — vor der Pack-Frage");
+
+        // F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"): eine
+        // Engine, die den Behaelter oeffnet und EINE Folge liefert, nennt seine Eintraege. Ohne die
+        // Zahl sieht der Zaehler nur eine Datei mit einem Untertitel.
+        var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
+        Check("F-M1032: die entpackende Engine meldet die Eintraege ihres Behaelters",
+            subf2mEngine.Contains("ContainerSubtitles = imZip,", StringComparison.Ordinal)
+            && subf2mEngine.Contains("ContainerSubtitles = imZipGecacht,", StringComparison.Ordinal),
+            "Netz und Ablage nennen dieselbe Zahl");
         string terms988 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TERMS.md")).ConfigureAwait(false);
         Check("F-M988: die Begriffe stehen im Glossar — download von der Quelle, upload zur Quelle",
             terms988.Contains("- **download** — a subtitle or a pack that comes from a source to us", StringComparison.Ordinal)

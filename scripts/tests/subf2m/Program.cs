@@ -261,6 +261,12 @@ SourceFetchAnswer ersteFolge = await engineMitAblage
 Check(ersteFolge.HasBytes && !ersteFolge.ServedFromCache && attrappe.Anfragen == 1,
     "F-M933 (l): der erste Abruf holt den Behälter vom Netz",
     "Anfragen=" + attrappe.Anfragen);
+// F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"): die Engine
+// liefert EINE Folge, ihre Antwort muss aber den Behälter nennen — sonst zählt der Lauf das
+// Staffel-ZIP als eine Datei mit einem Untertitel.
+Check(ersteFolge.ContainerSubtitles == 2,
+    "F-M1032: die Engine nennt die Einträge des Behälters, den sie geöffnet hat",
+    "container=" + ersteFolge.ContainerSubtitles);
 Check(ablage.TryGet("subf2m-show-english-4242.zip", out byte[]? gelegt) && gelegt is { Length: > 0 },
     "F-M933 (l): nach dem ersten Abruf liegt das ZIP in der gemeinsamen Ablage");
 
@@ -270,6 +276,9 @@ SourceFetchAnswer zweiteFolge = await engineMitAblage
 Check(zweiteFolge.HasBytes && zweiteFolge.ServedFromCache && attrappe.Anfragen == 1,
     "F-M933 (l): die zweite Folge kommt aus der Ablage, ohne neue Anfrage",
     "Anfragen=" + attrappe.Anfragen + " ausAblage=" + zweiteFolge.ServedFromCache);
+Check(zweiteFolge.ContainerSubtitles == 2,
+    "F-M1032: auch der Weg aus der Ablage nennt die Einträge des Behälters",
+    "container=" + zweiteFolge.ContainerSubtitles);
 
 try
 {

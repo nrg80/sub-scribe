@@ -7673,17 +7673,22 @@ public sealed class DownloadPipeline : IDisposable
         // Mitgliederzahl aus ihrer Suche (`ContainerFileCount`, so meldet tvst sein Staffel-ZIP); sonst
         // die aufgelisteten Mitglieder; sonst der Körper selbst. Ohne die zweite Stufe zählte ein
         // Staffel-ZIP als eine Datei, weil der Abruf die gewählte Folge zurückgibt und nicht das Archiv.
-        // F-M1029 (Betreiber, 14.12.2026: "Immer reinschauen, immer zaehlen bitte"): das Archiv wird
-        // IMMER geoeffnet und gezaehlt — unabhaengig davon, was die Quelle ueber ihren Behaelter behauptet
-        // und unabhaengig davon, ob daraus ein Pack wird. Die Quellenangabe ist nur noch Rueckfall, wenn
-        // der Koerper selbst kein lesbares ZIP ist. Vorher entschied die Quelle, ob gezaehlt wird.
-        int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
-        if (subs <= 0)
+        // F-M1029 (Betreiber, 14.12.2026: "Immer reinschauen, immer zaehlen bitte"): ein gelieferter
+        // BEHAELTER wird immer geoeffnet und gezaehlt — unabhaengig davon, was die Quelle ueber ihn
+        // behauptet. Ein Koerper, der KEIN Archiv ist, sagt ueber den Behaelter dagegen nichts: die
+        // Engine hat dann die gewuenschte Folge entpackt und liefert eine Datei (gemessen 14.12.2026:
+        // subf2m lag ein Staffel-ZIP mit 23 Eintraegen vor, der Koerper war eine Folge). Fuer diesen
+        // Fall gilt die Zahl der Quelle (F-M998) — sonst zaehlte jedes Staffelpack als eine Datei mit
+        // einem Untertitel, und die Zeile laese "380/380".
+        int imKoerper = Api.ArchiveDiskCache.LooksLikeZip(bytes)
+            ? Api.ArchiveDiskCache.CountSubtitleEntries(bytes)
+            : 0;
+        int subs = imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes);
+        if (imKoerper == 0)
         {
             LogUtil.Detail(_config.LogMode, _logger,
-                "[Sub Scribe-D] no archive listing for \"{Release}\" — falling back to the source's figure ({N})",
-                cand.ReleaseName, SubtitleCountOf(dl, cand, bytes));
-            subs = SubtitleCountOf(dl, cand, bytes);
+                "[Sub Scribe-D] body is one file, not a container \"{Release}\" — counting the source's figure ({N})",
+                cand.ReleaseName, subs);
         }
 
         if (IstSeasonPack(cand))
