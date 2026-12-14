@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.144",
-        "changelog": "v12.4.2.144: the parsed answer is kept where the search is actually asked — around the engine, not\n       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the\n       journal as well, so the file shrinks with the rows (F-M990/F-M992).",
+        "version": "12.4.2.145",
+        "changelog": "v12.4.2.145: the body of every fetch is opened and counted before anything decides — a source's own\n       figure is only the fallback for a body that is not an archive (F-M1029). The upload side counts what\n       actually goes out: a finished container is opened and its entries counted, and a source that builds\n       its own container from the members counts those (F-M1030). The statistics carry ONE row per\n       direction, files and subtitles together (F-M1031).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.144-dev/Jellyfin.Plugin.SubdlSync_12.4.2.144.zip",
-        "checksum": "a02113cc815a88382e7d3d77db8fcb5b",
-        "timestamp": "2026-12-13T23:39:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.145-dev/Jellyfin.Plugin.SubdlSync_12.4.2.145.zip",
+        "checksum": "dce9994dec589a018113ff66b4962ec3",
+        "timestamp": "2026-12-14T08:35:52Z"
       }
     ]
   }
