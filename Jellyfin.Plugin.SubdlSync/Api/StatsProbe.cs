@@ -139,8 +139,29 @@ public class StatsProbe : ControllerBase
 
         RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
         RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
-        RowPaar("upload-pack-ten", (1, 10), UploadCount.ForPack(10), "one accepted container with ten members: one file, ten subtitles");
-        RowPaar("upload-pack-empty", (1, 1), UploadCount.ForPack(0), "a container the source did not describe counts as one — never as zero");
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): gezaehlt wird der
+        // abgegebene Koerper. Ein Einzelkoerper mit HI und Klartext ist ZWEI Untertitel, nicht einer.
+        RowPaar(
+            "upload-single-hi-and-plain",
+            (1, 2),
+            UploadCount.ForSingle(1, Zip(2, "Episode.{n:00}.srt")),
+            "one delivery whose body carries hearing impaired and plain: two subtitles from one file");
+        RowPaar(
+            "upload-pack-zip-ten",
+            (1, 10),
+            UploadCount.ForDeliveredContainer(Zip(10, "Episode.{n:00}.srt"), 10),
+            "the container that goes out is opened and its ten subtitle entries are counted");
+        RowPaar(
+            "upload-pack-members-only",
+            (1, 6),
+            UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 6),
+            "a source that builds its own container from the members: the six files with content are its entries");
+        RowPaar(
+            "upload-pack-empty",
+            (1, 1),
+            UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 0),
+            "a container nobody described counts as one — never as zero");
+        RowPaar("upload-pack-members-fallback", (1, 8), UploadCount.ForPack(8), "a caller that only knows the member count books one file with those members");
 
         _logger.LogInformation(
             "[Sub Scribe-Stats] probe finished — {Verdict}, {Count} form(s) checked",

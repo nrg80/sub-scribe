@@ -588,15 +588,15 @@ def main():
     # Packs downloaded (files/subs)", Beispiel „30/55"): die zwei Download-Zeilen tragen jetzt
     # ausdruecklich Dateien UND Untertitel. Die Betreiberworte sind die Anforderung — die Labels
     # werden hier woertlich gefuehrt, nicht abgeleitet.
+    # F-M1030: seit dem 14.12.2026 fuehrt jede Richtung EINE Volumen-Zeile; die frueheren vier
+    # Zeilen (Einzel und Pack getrennt) lasen wie zwei Messungen derselben Groesse.
     expected_prefix = [
-        "Single subtitles downloaded (files/subs)",
-        "Season packs downloaded (files/subs)",
-        "Single subtitles uploaded (files/subs)",
-        "Season packs uploaded (files/subs)",
+        "Subtitles downloaded (files/subs)",
+        "Subtitles uploaded (files/subs)",
     ]
     check("the volume rows lead, download first",
-          order[:4] == expected_prefix,
-          "got: %s" % " | ".join(order[:4]))
+          order[:2] == expected_prefix,
+          "got: %s" % " | ".join(order[:2]))
     dl = [i for i, o in enumerate(order) if o.startswith("Downloads")]
     up = [i for i, o in enumerate(order) if o.startswith("Uploads")]
     check("the remaining rows are grouped by direction, downloads before uploads",
@@ -607,8 +607,9 @@ def main():
     # within the width of the longest row that already fits. Eight rows now, each exactly once.
     # F-M928: elf Zeilen — der Auto-Sync hat seit F-M913 zwei Messarten und steht deshalb zweimal
     # in der Tabelle (Text und Ton).
+    # F-M1030: neun Zeilen — zwei Volumen-Zeilen statt vier, der Rest unveraendert.
     check("every quality row is present exactly once",
-          len(order) == 11 and len(set(order)) == 11,
+          len(order) == 9 and len(set(order)) == 9,
           "%d row(s): %s" % (len(order), order))
     check("the reported-to-SubDL row sits directly under Auto-Sync (F-M455)",
           order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync (audio)") + 1,
@@ -622,9 +623,7 @@ def main():
     # laengste Zeile, die er selbst benannt hat.
     longest_fitting = max(
         len("Downloads: rejected after being fetched"),
-        len("Single subtitles downloaded (files/subs)"),
-        len("Season packs downloaded (files/subs)"),
-        len("Season packs uploaded (files/subs)"))
+        len("Subtitles downloaded (files/subs)"))
     too_long = [o for o in order if len(o) > longest_fitting]
     check("no statistics label is longer than the longest row the table already fits (F-M458)",
           not too_long,
@@ -3114,19 +3113,25 @@ def main():
     # downloaded und season packs uploaded unter subtitles uploaded einfuehren … season packs dann nur
     # noch unter seasonpacks, nicht mehr unter subtitles zaehlen. Ein zip ist ein seasonpack"): je
     # Richtung steht die Pack-Zeile DIREKT unter der Untertitel-Zeile, und sie liest den eigenen Zaehler.
-    _dl = page_src.find("'Single subtitles downloaded (files/subs)'")
-    _dlp = page_src.find("'Season packs downloaded (files/subs)'")
-    _ul = page_src.find("'Single subtitles uploaded (files/subs)'")
-    _ulp = page_src.find("'Season packs uploaded (files/subs)'")
-    _naechste = lambda a, b: page_src[a:b].count("['") <= 1 if (a > 0 and b > a) else False
-    check("F-M759: Season packs downloaded steht direkt unter Subtitles downloaded",
-          _dl > 0 and _dlp > _dl and _naechste(_dl, _dlp)
-          and 's.SeasonPacksDownloaded' in page_src[_dl:_dlp + 200],
-          "Pack-Zeile direkt unter der Untertitel-Zeile der Download-Richtung")
-    check("F-M759: Season packs uploaded steht direkt unter Subtitles uploaded",
-          _ul > 0 and _ulp > _ul and _naechste(_ul, _ulp)
-          and 's.SeasonPacksUploaded' in page_src[_ul:_ulp + 200],
-          "Pack-Zeile direkt unter der Untertitel-Zeile der Upload-Richtung")
+    # F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die frueheren vier Zeilen
+    # sind zu einer je Richtung geworden. Geprueft wird jetzt das Gegenteil — es gibt keine eigene
+    # Pack-Zeile mehr, und die eine Zeile je Richtung traegt BEIDE Herkuenfte.
+    _dl = page_src.find("'Subtitles downloaded (files/subs)'")
+    _ul = page_src.find("'Subtitles uploaded (files/subs)'")
+    check("F-M1030: keine eigene Pack-Zeile mehr in der Statistik",
+          page_src.find("'Season packs downloaded (files/subs)'") < 0
+          and page_src.find("'Season packs uploaded (files/subs)'") < 0,
+          "die vier Volumen-Zeilen sind zwei geworden")
+    check("F-M1030: die Download-Zeile traegt Einzel und Pack",
+          _dl > 0
+          and 's.Downloaded||0)+(s.SeasonPacksDownloaded||0)' in page_src[_dl:_dl + 400]
+          and 's.DownloadedSubs||0)+(s.SeasonPackSubs||0)' in page_src[_dl:_dl + 400],
+          "eine Zeile, zwei Herkuenfte")
+    check("F-M1030: die Upload-Zeile traegt Einzel und Pack",
+          _ul > 0
+          and 's.Uploaded||0)+(s.SeasonPacksUploaded||0)' in page_src[_ul:_ul + 400]
+          and 's.UploadedSubs||0)+(s.SeasonPackSubsUploaded||0)' in page_src[_ul:_ul + 400],
+          "eine Zeile, zwei Herkuenfte")
 
     # F-M758 (Betreiberanweisung 25.11.2026, woertlich: "Der reset statistics button kann dann
     # eigentlich genauso gestaltet werden wie der regreh starus button"): der Reset-Knopf traegt den

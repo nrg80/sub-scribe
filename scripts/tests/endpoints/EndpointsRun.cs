@@ -1623,6 +1623,42 @@ internal static class Program
         Check("F-M1002: ein Pack ist EINE Datei mit seinen Mitgliedern",
             abgabeZaehlung.Contains("return (1, Math.Max(1, members));", StringComparison.Ordinal));
 
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die Zahl kommt aus dem
+        // Behaelter, der rausgeht. Drei Formen mit echten Zahlen — ein Zip mit zehn Eintraegen, ein
+        // Auftrag ohne Koerper (die Quelle baut ihren Zip aus den Mitgliedern) und ein leerer Behaelter.
+        static byte[] Behaelter(int eintraege)
+        {
+            using var puffer = new MemoryStream();
+            using (var archiv = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                for (int n = 1; n <= eintraege; n++)
+                {
+                    using var schreiber = new StreamWriter(archiv.CreateEntry($"Episode.{n:00}.srt").Open(), System.Text.Encoding.UTF8);
+                    schreiber.Write("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+                }
+            }
+
+            return puffer.ToArray();
+        }
+
+        Check("F-M1030: ein abgegebener Zip wird geoeffnet und seine Eintraege gezaehlt",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Behaelter(10), 10) == (1, 10),
+            "zehn Eintraege in einem Behaelter, gezaehlt statt angenommen");
+        Check("F-M1030: baut die Quelle ihren Zip aus den Mitgliedern, zaehlen die Mitglieder mit Inhalt",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 6) == (1, 6)
+            && Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 0) == (1, 1),
+            "ohne Koerper zaehlen die Mitglieder; ein leerer Behaelter ist nie null");
+        Check("F-M1030: ein Einzelkoerper mit zwei Fassungen ist zwei Untertitel",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForSingle(1, Behaelter(2)) == (1, 2)
+            && Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForSingle(1, System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n")) == (1, 1),
+            "HI und Klartext in einem Koerper (2) gegen ein einzelnes SRT (1)");
+        var koordinatorDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1030: der Koordinator zaehlt den Behaelter, den er sendet",
+            koordinatorDatei.Contains("UploadCount.ForDeliveredContainer(", StringComparison.Ordinal)
+            && koordinatorDatei.Contains("vorbereitet.Request.Bytes,", StringComparison.Ordinal)
+            && !koordinatorDatei.Contains("_countPackUploaded($\"{key.ImdbId} S{key.Season} [{key.Lang}]\", ordered.Count)", StringComparison.Ordinal),
+            "die Zahl kommt nicht mehr aus ordered.Count");
+
         // F-M1003: der Schreibvorgang wird gegengelesen.
         // F-M1005: der Live-Schnappschuss muss JEDES Feld aus dem Platz fuellen. Fehlte eines (gemessen:
         // UploadedSubs), zeigte die Seite waehrend des Laufs "2/0" — die Datei hatte die Zahl schon.
@@ -1804,6 +1840,17 @@ internal static class Program
             f958Pipe.Contains("dl.ContainerSubtitles > 1", StringComparison.Ordinal)
             && f958Pipe.Contains("cand.ContainerFileCount > 0", StringComparison.Ordinal)
             && f958Pipe.Contains("cand.UnpackFiles.Count > 0", StringComparison.Ordinal));
+
+        // F-M1029 (Betreiber, 14.12.2026: „Immer reinschauen, immer zaaehlen bitte"): der Koerper wird
+        // IMMER geoeffnet und gezaehlt; die Quellenangabe ist nur der Rueckfall, wenn er kein lesbares
+        // Archiv ist. Vorher entschied die Quelle, OB gezaehlt wird.
+        int koerperZuerst = f958Pipe.IndexOf("int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);", StringComparison.Ordinal);
+        int packZweig = f958Pipe.IndexOf("if (IstSeasonPack(cand))", StringComparison.Ordinal);
+        Check("F-M1029: der Koerper wird vor der Pack-Frage geoeffnet und gezaehlt",
+            koerperZuerst > 0 && packZweig > koerperZuerst
+            && f958Pipe.Contains("if (subs <= 0)", StringComparison.Ordinal)
+            && !f958Pipe.Contains("int subs = SubtitleCountOf(dl, cand, bytes);", StringComparison.Ordinal),
+            "CountSubtitleEntries vor IstSeasonPack, SubtitleCountOf nur als Rueckfall");
         string terms988 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TERMS.md")).ConfigureAwait(false);
         Check("F-M988: die Begriffe stehen im Glossar — download von der Quelle, upload zur Quelle",
             terms988.Contains("- **download** — a subtitle or a pack that comes from a source to us", StringComparison.Ordinal)

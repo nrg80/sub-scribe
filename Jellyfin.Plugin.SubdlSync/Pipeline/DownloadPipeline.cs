@@ -7673,7 +7673,19 @@ public sealed class DownloadPipeline : IDisposable
         // Mitgliederzahl aus ihrer Suche (`ContainerFileCount`, so meldet tvst sein Staffel-ZIP); sonst
         // die aufgelisteten Mitglieder; sonst der Körper selbst. Ohne die zweite Stufe zählte ein
         // Staffel-ZIP als eine Datei, weil der Abruf die gewählte Folge zurückgibt und nicht das Archiv.
-        int subs = SubtitleCountOf(dl, cand, bytes);
+        // F-M1029 (Betreiber, 14.12.2026: "Immer reinschauen, immer zaehlen bitte"): das Archiv wird
+        // IMMER geoeffnet und gezaehlt — unabhaengig davon, was die Quelle ueber ihren Behaelter behauptet
+        // und unabhaengig davon, ob daraus ein Pack wird. Die Quellenangabe ist nur noch Rueckfall, wenn
+        // der Koerper selbst kein lesbares ZIP ist. Vorher entschied die Quelle, ob gezaehlt wird.
+        int subs = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+        if (subs <= 0)
+        {
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] no archive listing for \"{Release}\" — falling back to the source's figure ({N})",
+                cand.ReleaseName, SubtitleCountOf(dl, cand, bytes));
+            subs = SubtitleCountOf(dl, cand, bytes);
+        }
+
         if (IstSeasonPack(cand))
         {
             // F-M998: die Zeile nennt jede Quelle der Zahl — sonst ist am Log nicht zu erkennen, WARUM
@@ -7694,6 +7706,12 @@ public sealed class DownloadPipeline : IDisposable
 
         summary.Downloaded++;
         summary.DownloadedSubs += subs;
+
+        // F-M1030: auch der Einzelabruf nennt seine Zahl — sonst ist am Log nicht zu erkennen, WARUM
+        // eine Zeile zwei Untertitel zaehlt, und der naechste Leser ist wieder beim Raten.
+        LogUtil.Detail(_config.LogMode, _logger,
+            "[Sub Scribe-D] single counted \"{Release}\" — {N} subtitle(s) (body {B}, source {S})",
+            cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes));
     }
 
 

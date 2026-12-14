@@ -213,10 +213,13 @@ internal static class Program
                   && ctrl982.Contains("SeasonPackSubs =", StringComparison.Ordinal),
                 "F-M982: die API liefert beide Zahlen (auch live waehrend eines Laufs)");
             string page982 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
-            Check(page982.Contains("'Single subtitles downloaded (files/subs)'", StringComparison.Ordinal)
-                  && page982.Contains("'Season packs downloaded (files/subs)'", StringComparison.Ordinal)
-                  && page982.Contains("filesSubs(s.Downloaded, s.DownloadedSubs)", StringComparison.Ordinal),
-                "F-M982: die Seite zeigt files/subs und rechnet die Anzeige aus beiden Zahlen");
+            // F-M1030: die vier Volumen-Zeilen sind zu EINER je Richtung geworden — die Pack-Zaehler
+            // gehen in dieselbe Zeile ein, statt eine zweite Zeile mit derselben Groesse zu fuellen.
+            Check(page982.Contains("'Subtitles downloaded (files/subs)'", StringComparison.Ordinal)
+                  && page982.Contains("(s.Downloaded||0)+(s.SeasonPacksDownloaded||0)", StringComparison.Ordinal)
+                  && page982.Contains("(s.DownloadedSubs||0)+(s.SeasonPackSubs||0)", StringComparison.Ordinal)
+                  && !page982.Contains("'Season packs downloaded (files/subs)'", StringComparison.Ordinal),
+                "F-M982/F-M1030: die Seite zeigt files/subs, Pack und Einzel in einer Zeile");
 
             // ---- F-M983: kein Bestand bleibt beim Reset zurueck ------------------------------------
             Console.WriteLine("F-M983: the reset leaves no store behind");
@@ -249,8 +252,10 @@ internal static class Program
             // ---- F-M985: die Upload-Pack-Zeile nennt files/subs -----------------------------------
             Console.WriteLine("F-M985: the upload pack row names files and subs");
             string page985 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
-            Check(page985.Contains("['Season packs uploaded (files/subs)', filesSubs(s.SeasonPacksUploaded, s.SeasonPackSubsUploaded), true]", StringComparison.Ordinal),
-                "F-M985: die Zeile traegt Datei- und Sub-Zahl der hochgeladenen Behaelter");
+            Check(page985.Contains("(s.SeasonPacksUploaded||0)", StringComparison.Ordinal)
+                  && page985.Contains("(s.SeasonPackSubsUploaded||0)", StringComparison.Ordinal)
+                  && page985.Contains("'Subtitles uploaded (files/subs)'", StringComparison.Ordinal),
+                "F-M985/F-M1030: die Upload-Zeile traegt Datei- und Sub-Zahl der Behaelter mit");
             string ent985 = File.ReadAllText(Path.Combine(root, "Data", "Entities.cs"));
             Check(ent985.Contains("public long SeasonPackSubsUploaded { get; set; }", StringComparison.Ordinal)
                   && File.ReadAllText(Path.Combine(root, "Data", "ScribeDbContext.cs"))

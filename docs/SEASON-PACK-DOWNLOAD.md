@@ -37,8 +37,9 @@ significance*, with it as *Season packs downloaded* (one archive counts once, F-
 for a plain single. An archive is recognised from the engine's own `FullSeason` flag, not only from a
 member count — subsource.net names `files: null` on a season archive that holds twenty episodes.
 
-One archive counts once, under *Season packs downloaded*; the further episodes that come out of it
-count nothing. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
+One archive counts once, in the pack bucket; the further episodes that come out of it count nothing.
+Since F-M1031 the panel carries one row per direction, so that bucket reaches the operator inside
+*Subtitles downloaded (files/subs)* instead of a row of its own. The archive itself stays in the cache, which [CACHING.md](CACHING.md)
 describes.
 
 The closing line names both pots as `N saved (M as season pack)`. A run that wrote only episodes out of

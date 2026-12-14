@@ -2254,6 +2254,24 @@
       "suite": "endpoints",
       "checks": 4,
       "requirement": "F-M993"
+    },
+    "T614": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1029",
+      "title": "Der Koerper jedes Abrufs wird geoeffnet und gezaehlt"
+    },
+    "T615": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1030",
+      "title": "Was abgegeben wird, entscheidet die Zahl"
+    },
+    "T616": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1031",
+      "title": "Eine Volumen-Zeile je Richtung"
     }
   }
 }

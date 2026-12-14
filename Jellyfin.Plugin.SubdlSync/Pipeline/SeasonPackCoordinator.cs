@@ -695,7 +695,7 @@ public sealed class SeasonPackCoordinator
         _vollTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktVoll;
         _vollN++;
         string stateSentence = upNow.Count >= aired.Count
-            ? $"all {aired.Count} episode(s) are already up as singles, nothing is re-sent"
+            ? $"all {aired.Count} episode(s) up as singles (status only, not a reason — F-M585)"
             : $"{upNow.Count} of {aired.Count} episode(s) are up, the remaining {aired.Count - upNow.Count} go up as singles after this pass";
 
         if (_registry != null)
@@ -1111,6 +1111,23 @@ public sealed class SeasonPackCoordinator
             return new PackSend(source, PackSendOutcome.Skipped, vorbereitet.Refusal ?? "no request");
         }
 
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die Zahl der
+        // Untertitel kommt aus dem Behaelter, der WIRKLICH rausgeht — nicht aus `ordered.Count`.
+        // Der Plan weiss, wie viele Folgen er einsammeln wollte; gezaehlt wird, was das Archiv
+        // traegt. Ein fertig gebauter Zip (tvst) wird dafuer geoeffnet; baut die Quelle ihren
+        // Behaelter selbst aus den Mitgliedsdateien (SubDL), sind die Mitglieder mit Inhalt
+        // seine Eintraege. Beide Faelle stehen in EINER Funktion (`UploadCount`), damit Lauf und
+        // Pruefstand nicht auseinanderlaufen.
+        var (_, behaelterUntertitel) = UploadCount.ForDeliveredContainer(
+            vorbereitet.Request.Bytes,
+            vorbereitet.Request.Members.Count(m => m.Bytes is { Length: > 0 }));
+        LogUtil.Detail(
+            _config.LogMode,
+            _logger,
+            "[Sub Scribe-D] container counted \"{Imdb} S{Season} [{Lang}]\" — {Subs} subtitle(s) (source {Source}, members {Members}, body {Body} B)",
+            key.ImdbId, key.Season, SeasonPack.LangTag(key.Lang, key.Hi), behaelterUntertitel, source,
+            vorbereitet.Request.Members.Count, vorbereitet.Request.Bytes.Length);
+
         // F-M646: der Behaelter nennt sich, BEVOR er rausgeht — gebaut, wie viele Folgen, unter welchem
         // Namen. Die Zeile nach dem Versand steht im Erfolgsfall weiter unten.
         if (engine.Capabilities.TakesPrebuiltPack)
@@ -1358,11 +1375,11 @@ public sealed class SeasonPackCoordinator
             // Folgen NICHT mehr als Untertitel — sonst beschrieben zwei Zeilen dieselbe Lieferung.
             if (_countPackUploaded != null)
             {
-                _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
+                _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", behaelterUntertitel);
             }
             else
             {
-                _countUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
+                _countUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", behaelterUntertitel);
             }
 
             // F-M646: die zweite Meldung des Behälters — nach dem Versand, mit Namen und Folgen.
@@ -1438,11 +1455,11 @@ public sealed class SeasonPackCoordinator
         // F-M759: derselbe Griff wie oben — ein angenommener Behälter ist ein Season pack.
         if (_countPackUploaded != null)
         {
-            _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
+            _countPackUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", behaelterUntertitel);
         }
         else
         {
-            _countUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", ordered.Count);
+            _countUploaded($"{key.ImdbId} S{key.Season} [{key.Lang}]", behaelterUntertitel);
         }
 
         LogUtil.Normal(
@@ -1881,10 +1898,14 @@ public sealed class SeasonPackCoordinator
         {
             ct.ThrowIfCancellationRequested();
             var neutral = SeasonPack.NeutralFileName(true, c.ImdbId, c.Season, c.Episode, c.Lang, ContentHashRegistry.ComputeHash(c.Srt), c.HearingImpaired);
+            // F-M1030: der Koerper, der rausgeht, ist die Quelle der Zahl — nicht die Annahme "ein
+            // Untertitel je Folge". Ein SRT ist einer; kaeme ein Behaelter mit zwei Fassungen, zaehlt
+            // er zwei. Dieselbe Zaehlung wie beim Behaelter und beim Download.
+            byte[] einzelKoerper = System.Text.Encoding.UTF8.GetBytes(c.Srt);
             Sources.SourceSendAnswer antwort = await engine.SendAsync(
                 new Sources.SourceSendRequest
                 {
-                    Bytes = System.Text.Encoding.UTF8.GetBytes(c.Srt),
+                    Bytes = einzelKoerper,
                     FileName = neutral,
                     Language = c.Lang,
                     HearingImpaired = c.HearingImpaired,
@@ -1910,7 +1931,7 @@ public sealed class SeasonPackCoordinator
                     candidate.MediaHash, candidate.SubPos, candidate.Lang, candidate.HearingImpaired,
                     SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(candidate.Srt),
                     forced: candidate.Forced));
-                _countUploaded($"{c.ImdbId} S{c.Season} [{c.Lang}]", 1);
+                _countUploaded($"{c.ImdbId} S{c.Season} [{c.Lang}]", UploadCount.SubtitlesIn(einzelKoerper));
                 _reportDone(c.ItemId);
                 LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] UPLOADED {File} [{Lang}]", neutral, c.Lang);
                 continue;

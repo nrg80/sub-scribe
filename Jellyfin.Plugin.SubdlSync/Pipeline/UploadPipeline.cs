@@ -2823,7 +2823,11 @@ public sealed class UploadPipeline : IPackFiller
                     case { Ok: true }:
                         // F-M763: eine Zustellung je annehmender Quelle — nicht eine je Untertitel.
                         // F-M1002: beide Zahlen kommen aus EINER Funktion, die auch der Pruefstand ruft.
-                        var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(result.AcceptedSources);
+                        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): der
+                        // abgegebene Koerper zaehlt, nicht die Annahme "ein Untertitel je Quelle". Ein
+                        // SRT ist einer; ein Behaelter mit zwei Fassungen (HI und Klartext) sind zwei.
+                        var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(
+                            result.AcceptedSources, System.Text.Encoding.UTF8.GetBytes(cand.Srt));
                         summary.Uploaded += abgabeDateien;
                         summary.UploadedSubs += abgabeUntertitel;
                         ReportOutcome(item, ItemOutcome.Done);

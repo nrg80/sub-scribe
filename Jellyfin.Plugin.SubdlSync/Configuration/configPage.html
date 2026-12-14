@@ -1442,17 +1442,14 @@
                                 // Ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die
                                 // beiden Zahlen auseinander (Beispiel 30/55) — die fruehere Zeile zeigte
                                 // nur eine Zahl und liess die Frage offen, was sie zaehlt.
-                                ['Single subtitles downloaded (files/subs)', filesSubs(s.Downloaded, s.DownloadedSubs), true],
-                                // F-M759: Season packs stehen direkt unter ihrer Richtung — ein Zip ist
-                                // ein Season pack, und seine Folgen zaehlen nicht mehr als Untertitel.
-                                ['Season packs downloaded (files/subs)', filesSubs(s.SeasonPacksDownloaded, s.SeasonPackSubs), true],
+                                // F-M1030: EINE Zeile je Richtung. Ein Behaelter ist eine Datei, seine
+                                // Folgen sind die Untertitel darin — Pack und Einzel sind keine zwei
+                                // Messungen derselben Groesse, sondern zwei Herkuenfte derselben Summe.
+                                // Deshalb stehen die Pack-Zaehler hier addiert und nicht als eigene Zeile.
+                                ['Subtitles downloaded (files/subs)', filesSubs((s.Downloaded||0)+(s.SeasonPacksDownloaded||0), (s.DownloadedSubs||0)+(s.SeasonPackSubs||0)), true],
                                 // F-M999 (Betreiber, 12.12.2026: „Und bei upload bitte genauso bilanzieren"):
                                 // Dateien/Untertitel wie in der Download-Richtung.
-                                ['Single subtitles uploaded (files/subs)', filesSubs(s.Uploaded, s.UploadedSubs), true],
-                                // F-M985 (Betreiber-Anweisung 12.12.2026: „Season packs uploaded
-                                // (files/subs)"): der hochgeladene Behaelter nennt seine Dateien und die
-                                // Untertitel darin, wie seine Schwester in der Download-Richtung.
-                                ['Season packs uploaded (files/subs)', filesSubs(s.SeasonPacksUploaded, s.SeasonPackSubsUploaded), true],
+                                ['Subtitles uploaded (files/subs)', filesSubs((s.Uploaded||0)+(s.SeasonPacksUploaded||0), (s.UploadedSubs||0)+(s.SeasonPackSubsUploaded||0)), true],
                                 ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
                                 // F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der
                                 // Statistik... Zählt das die textsyncs mit?"): ZWEI Zeilen, weil der

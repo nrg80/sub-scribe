@@ -137,6 +137,17 @@ written as `files/subs`. One download can be a container with several `.srt` in 
 is a complete report, and the older shape left open which number it meant. The defect that used to stand here
 (`0 saved (5 as season pack)`) is closed with the same change: a pack now states its own file and subtitle count.
 
+Every counted unit names its number on debug level, so a figure in the panel can be traced to the body it came
+from (F-M1029/F-M1030). A downloaded pack says `pack counted "<release>" — N subtitle(s) (source S, members M,
+body B)`, a downloaded single says `single counted "<release>" — N subtitle(s) (body B, source S)`, and an
+uploaded container says `container counted "<Imdb> S<Season> [<Lang>]" — N subtitle(s) (source S, members M,
+body B)`. `body` is what the body itself yielded; `source`/`members` is what the source claimed. Where the two
+disagree, the body won.
+
+Since 14.12.2026 the statistics panel carries ONE row per direction (F-M1031): `Subtitles downloaded
+(files/subs)` and `Subtitles uploaded (files/subs)`, each summing singles and containers. The four former rows
+(single and pack per direction) are gone; the pack counters behind them still exist in the data file.
+
 A refused alignment names its cause in the worker's own line and never replaces a fitted value:
 
 ```

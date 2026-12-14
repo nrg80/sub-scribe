@@ -1592,10 +1592,11 @@ internal static class Program
 
         // Der Behaelter-Weg im Koordinator und der Einzel-Weg muessen getrennt bleiben: nur der
         // angenommene Behaelter zaehlt als Pack, eine einzeln hochgeladene Folge bleibt ein Untertitel.
+        // F-M1030: die einzeln hochgeladene Folge zaehlt ihren eigenen Koerper, nicht die Annahme "1".
         Check(coordinatorSrc.Contains("_countPackUploaded(", StringComparison.Ordinal)
               && coordinatorSrc.Split("_countPackUploaded(").Length == 3
-              && coordinatorSrc.Contains(", 1);", StringComparison.Ordinal),
-            "F-M759: der Behaelter zaehlt als Pack (zwei Versandstellen), die einzeln hochgeladene Folge als Untertitel",
+              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(einzelKoerper)", StringComparison.Ordinal),
+            "F-M759/F-M1030: der Behaelter zaehlt als Pack (zwei Versandstellen), die einzeln hochgeladene Folge nach ihrem Koerper",
             "zwei getrennte Zaehlwege im Koordinator");
         // F-M985: das Lambda traegt jetzt auch die Zahl der Untertitel im Behaelter (files/subs) —
         // der Zaehler fuer den Pack und der fuer seine Mitglieder werden an derselben Stelle gefuellt.
@@ -1607,6 +1608,15 @@ internal static class Program
             "F-M759/F-M985/F-M1002: der Upload-Lauf schliesst den Pack-Zaehler an",
             "Lambda im UploadPipeline-Aufruf");
 
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): der Koordinator zaehlt
+        // den Behaelter, der rausgeht — nicht die Mitgliederzahl des Plans.
+        Check(coordinatorSrc.Contains("UploadCount.ForDeliveredContainer(", StringComparison.Ordinal)
+              && coordinatorSrc.Contains("vorbereitet.Request.Bytes,", StringComparison.Ordinal)
+              && coordinatorSrc.Contains("behaelterUntertitel", StringComparison.Ordinal)
+              && !coordinatorSrc.Contains("_countPackUploaded($\"{key.ImdbId} S{key.Season} [{key.Lang}]\", ordered.Count)", StringComparison.Ordinal),
+            "F-M1030: die Pack-Zahl kommt aus dem abgegebenen Behaelter, nicht aus ordered.Count",
+            "eine Zaehlung fuer beide Versandstellen");
+
         // F-M763 (Bediener-Entscheidung 26.11.2026: "2. Fuer upload und download" — die Statistik zaehlt
         // je Quelle): ein Durchlauf mit zwei annehmenden Quellen ist ZWEI Zustellungen. Bis hierher zaehlte
         // der Aufrufer eine, egal wie viele Quellen den Text bekamen (am 26.11.2026: 42 Untertitel, 70
@@ -1616,7 +1626,8 @@ internal static class Program
             "F-M763: das Ergebnis traegt die Zahl der annehmenden Quellen (Vorgabe 1 fuer einen Einzelversand)");
         Check(uploadSrc.Contains("result.AcceptedSources = System.Math.Max(1, ergebnisse.Values.Count(e => e is { Ok: true }));", StringComparison.Ordinal),
             "F-M763: die Kette zaehlt, wie viele Quellen angenommen haben");
-        Check(uploadSrc.Contains("var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(result.AcceptedSources);", StringComparison.Ordinal)
+        Check(uploadSrc.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+              && uploadSrc.Contains("result.AcceptedSources, System.Text.Encoding.UTF8.GetBytes(cand.Srt));", StringComparison.Ordinal)
               && uploadSrc.Contains("summary.Uploaded += abgabeDateien;", StringComparison.Ordinal)
               && !uploadSrc.Contains("summary.Uploaded++;", StringComparison.Ordinal),
             "F-M763/F-M1002: der Lauf zaehlt je Quelle statt je Untertitel");

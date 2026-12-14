@@ -54,3 +54,8 @@
 
 **T611:** Jeder Cache-Zugriff protokolliert auf Debug (F-M990), in `endpoints`. **3 Prüfungen**. Datei-Cache und Antwort-Ablage lesen/schreiben/entfernen mit eigener Zeile, der Klang-Speicher ebenso, und keine dieser Zeilen steht auf `Normal`.
 
+**T614:** Der Koerper jedes Abrufs wird geoeffnet und gezaehlt (F-M1029), in `endpoints`. **1 Pruefung**. Die Zaehlung steht vor der Frage, ob der Abruf ein Staffelpack ist; `CountSubtitleEntries` laeuft immer, und `SubtitleCountOf` bleibt ausschliesslich der Rueckfall fuer einen Koerper ohne lesbares Archiv.
+
+**T615:** Was abgegeben wird, entscheidet die Zahl (F-M1030), in `endpoints`. **4 Pruefungen**. Ein abgegebener Zip mit zehn Eintraegen zaehlt zehn Untertitel, ein Auftrag ohne Koerper zaehlt seine Mitglieder mit Inhalt (und nie null), ein Einzelkoerper mit zwei Fassungen zaehlt zwei gegen eins beim einzelnen SRT, und der Koordinator ruft die Funktion statt `ordered.Count` zu buchen.
+
+**T616:** Die Statistik fuehrt eine Volumen-Zeile je Richtung (F-M1031), in `gui-structure`. **3 Pruefungen**. Es gibt keine eigene Pack-Zeile mehr in der Seite, und die Download- wie die Upload-Zeile tragen Einzel und Behaelter in Datei- und Untertitelzahl.
