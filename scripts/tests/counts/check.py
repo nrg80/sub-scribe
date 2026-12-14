@@ -149,6 +149,7 @@ def main():
         print("   (Suiten nicht ausgeführt: --no-run)")
     else:
         ausgelassen = []
+        zu_fahren = []
         for name in sorted(per_suite):
             if name not in suites:
                 continue
@@ -161,7 +162,27 @@ def main():
                 # still checked above; the run is reported as skipped, never as green.
                 print("   %-14s Lauf übersprungen  (%s)" % (name, suites[name]["skip_run"]))
                 continue
-            rc, total, out = run_suite(repo, name, suites[name])
+            zu_fahren.append(name)
+
+        # Die Suiten laufen NEBENeinander (Betreiber 14.12.2026: "Es dauert immer noch lange der
+        # deploy"): gemessen 229 s nacheinander für die volle Runde, und der Release-Lauf besteht
+        # fast nur daraus. Jede Suite bekommt ihr eigenes temporaeres Verzeichnis
+        # (`tempfile.mkdtemp` je Aufruf) und laeuft gegen dieselbe gebaute DLL — nichts teilt sich
+        # einen Zustand, nur die vier Kerne des Pi. Die Ausgabe bleibt in fester Reihenfolge, damit
+        # ein Nebenlauf nie als anderer Lauf gelesen wird. COUNTS_JOBS=1 stellt den alten Lauf her.
+        laeufe = {}
+        jobs = max(1, int(os.environ.get("COUNTS_JOBS", "4")))
+        if jobs == 1 or len(zu_fahren) <= 1:
+            for name in zu_fahren:
+                laeufe[name] = run_suite(repo, name, suites[name])
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                for name, lauf in zip(zu_fahren, pool.map(lambda n: run_suite(repo, n, suites[n]), zu_fahren)):
+                    laeufe[name] = lauf
+
+        for name in zu_fahren:
+            rc, total, out = laeufe[name]
             want = sum(n for _, n in per_suite[name])
             check("%s läuft grün" % name, rc == 0,
                   "exit %d: %s" % (rc, "\n".join(out.strip().split("\n")[-3:])[:200]))
