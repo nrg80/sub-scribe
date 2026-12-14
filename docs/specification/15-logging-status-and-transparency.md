@@ -56,17 +56,11 @@ The run's DONE line reports what the alignment cost: `N fitted to audio (Xs)`. S
 
 **F-M309 [B1]:** **The audio fit is logged on two levels: WHETHER at Normal, WHAT AGAINST at Verbose.** At Normal, in the lines F-M24d prescribes: the run START line names the switch — `audio fit=on|off`. The run DONE line carries the counter — `N fitted to audio` (F-M286). At Verbose, the per-file detail to REPRODUCE a fit: `fit reads audio track {Pos} of {N} ({Reason}); subtitle {Release}` — the track actually READ, gated on the fit switch. Verdict lines: `auto-sync corrected …` / `not applied: …` at Verbose (F-M24a), one branch each; there is no `ffmpeg not available` branch, a missing ffmpeg reported once per run at Warning. See F-M24a, F-M286, F-M307.
 
-**F-M314 [D]:** **The loose subtitle rename is gated by the SAME switch as the pack write — `Allocate missing language codes` — and not through resolving undetermined language codes.** Default changes ON→OFF, because `Allocate missing language codes` is off by default (F-M261). The gate only gates: the file is left as it is, the 2 KB floor and the "no confident verdict" exit unchanged.
+**F-M314 [D]:** **The loose subtitle rename is gated by the SAME switch as the pack write — `Allocate missing language codes` — and not through resolving undetermined language codes.** Default changes ON→OFF, because `Allocate missing language codes` is off by default (F-M261). The gate only gates: the file is left as it is, the 2 KB floor and the "no confident verdict" exit unchanged. Seit F-M1024 gibt es keine Umbenennung mehr; der Schalter gated nur noch die ERKENNUNG der Sprache, die im Store landet.
 
-**F-M313 [B1]:** **The statistics row counts the LOOSE subtitle files the seeder renamed so their name carries the language, in its own row.**
+**F-M313 [B1] — zurückgezogen (F-M1035):** **Die Statistikzeile der lose umbenannten Untertitel entfällt.** F-M278 schrieb einer unbenannten Beidatei ein Sprachkürzel in den Namen, F-M314 hing das an `Allocate missing language codes`, F-M312 verlangte dafür einen Trockenlauf-Schutz. Mit F-M1024 (13.12.2026, „Umbenennen ganz lassen") fasst der Seeder keine Datei mehr an: die erkannte Sprache steht im Store, der Name bleibt, wie der Betreiber ihn angelegt hat. Der Zähler konnte damit nur noch null melden. Betreiber-Anweisung 14.12.2026 („Ja. Ohne deploy"): Zeile, Zähler, Feld, Datenbankspalte im Journal und der Kanal des Verteilers entfallen; die Anzeige führt acht Zeilen. Die Anforderung bleibt als Geschichte stehen, damit die Nummer nicht neu vergeben wird. Gemessen in T123.
 
-F-M278 renames an unlabelled loose subtitle to the shape this plugin writes. That is work on a file the operator owns, and it was visible only in the log. It gets its own row — `Loose subtitles: language codes added` — rather than sharing the pack row, because it is a different act on a different kind of file. A media container gets a language tag **inside**, a loose `.srt` gets a new **name**. One number for both could be read as either.
-
-**No direction prefix**, for exactly the reason the pack row has none: the seeder serves both directions.
-
-Counted on the MOVE, not on the attempt. Every refusal — the target name taken, a directory that cannot be listed, a filesystem error — leaves the file where it was and must not appear in the statistics as work that was done.
-
-**F-M312 [B1]:** **A dry run does not rename either.**
+**F-M312 [B1]:** **A dry run does not rename either.** (Die Umbenennung selbst ist mit F-M1024 entfallen; die Regel bleibt als Geschichte stehen.)
 
 The media container rewrite was already suppressed by F-M263, but this rename had **no dry-run guard at all**: the seeder contained not a single dry-run check, and the gate's switch covers the pack only. So a dry run moved the user's files around while its documentation promises it "writes nothing" (F-M22). The seeder now has one predicate for the whole class — the dry-run check, true when **either** direction has a dry run armed — because the seeder belongs to no direction. Tying it to one switch would let the other dry run edit the library. Detection still runs: the value of a dry run is answering what it WOULD do. The file is then recorded under its CURRENT name, the one really on disk.
 
@@ -80,7 +74,7 @@ The seeder's allocation pass (F-M261) rewrites media containers; it is work the 
 
 Counted only when the write actually happened: a dry run `stand`s the write down (F-M263), the switch `Allocate missing language codes` is off by default, and an undecidable detector writes nothing (F-M261) — all three leave the counter at 0. See F-M261, F-M308.
 
-**Placement:** the row sits with the upload rows, directly under `Uploads: stopped before sending`. The two rows that carry NO direction (F-M311/F-M313) stay the last two — asserted in T123. A new row reads naturally as "append at the end", and only the grouping is lost when it goes there.
+**Placement:** the row sits with the upload rows, directly under `Uploads: stopped before sending`. The row that carries NO direction (F-M311) stays the last one — asserted in T123. A new row reads naturally as "append at the end", and only the grouping is lost when it goes there.
 
 The column reaches an EXISTING plugin database: the schema is created only for a new file, so a new column arrives through an explicit `ALTER TABLE` guarded by `PRAGMA table_info`. The schema version is deliberately not bumped — the row grows by addition, an older build ignores the extra column, and a bump would stop the previous build from writing for nothing. See F-M30, F-M308, F-M311.
 

@@ -33,11 +33,11 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M313: what one sidecar observation pass produced. Two numbers, deliberately not one.
+/// What one sidecar observation pass produced. F-M1024: the pass no longer renames anything, so the
+/// number of renamed files is gone with the act.
 /// </summary>
 /// <param name="Rows">Registry rows created or changed.</param>
-/// <param name="Renamed">Loose files renamed so their name carries the detected language (F-M278).</param>
-public readonly record struct SidecarObservation(int Rows, int Renamed);
+public readonly record struct SidecarObservation(int Rows);
 
 /// <summary>Result of one seeder pass: fresh candidate lists per direction.</summary>
 public sealed class SeedSnapshot
@@ -61,14 +61,6 @@ public sealed class SeedSnapshot
     /// the dispatcher — the seeder has no other channel to the row.
     /// </summary>
     public int LanguageCodesAllocated { get; set; }
-
-    /// <summary>
-    /// F-M313: LOOSE subtitle files this scan renamed so their name carries the detected language
-    /// (F-M278). Kept apart from <see cref="LanguageCodesAllocated"/> because it is a different act
-    /// on a different kind of file — a container gets a tag INSIDE, a loose .srt gets a new NAME —
-    /// and a reader seeing one number must be able to tell which happened.
-    /// </summary>
-    public int LooseSubtitlesRenamed { get; set; }
 }
 
 /// <summary>One queue entry (shared by seeder and dispatcher).</summary>
@@ -394,7 +386,7 @@ public sealed class ScribeSeeder
                 // F-M313: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
-                snapshot.LooseSubtitlesRenamed += ObserveSidecarFacts(mediaPath).Renamed;
+                _ = ObserveSidecarFacts(mediaPath); // F-M1024: nichts wird mehr umbenannt, also nichts zu zaehlen
                 profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
 
                 // F-M261 (user decision 30.09.2026): allocate missing language codes BEFORE the
@@ -1557,10 +1549,7 @@ public sealed class ScribeSeeder
     /// </para>
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
-    /// <returns>Number of rows created or changed, and — via <see cref="SidecarObservation.Renamed"/>
-    /// — how many loose files were renamed so their name carries the language (F-M313). Two numbers
-    /// because they are not the same: a file can be renamed while its row already exists (nothing
-    /// written), and a file can be recorded without any rename (its name was already correct).</returns>
+    /// <returns>Number of rows created or changed (F-M1024: nothing is renamed any more).</returns>
     private SidecarObservation ObserveSidecarFacts(
         string mediaPath,
         IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
@@ -1570,25 +1559,20 @@ public sealed class ScribeSeeder
             var db = Plugin.Instance?.SharedDbContext;
             if (db == null)
             {
-                return new SidecarObservation(0, 0);
+                return new SidecarObservation(0);
             }
 
             var registry = new Registry.ContentHashRegistry(db);
             string? mediaHash = registry.GetMediaHash(mediaPath);
             if (string.IsNullOrEmpty(mediaHash))
             {
-                return new SidecarObservation(0, 0);
+                return new SidecarObservation(0);
             }
 
             int written = 0;
             // F-M725 (gemessen 24.11.2026): die Zeilen der Seitenwagen EINMAL holen, damit die
             // Stempel-Frage unten nicht je Datei eine Abfrage kostet.
             var knownSidecars = registry.GetSidecars(mediaHash);
-            // F-M313: loose files renamed in this call, separate from `written` (which counts registry
-            // rows). Both are needed and they are NOT the same number: a file can be renamed while its
-            // row already exists (nothing written), or be recorded with no rename at all (its name was
-            // already correct). One counter for both would be true in neither case.
-            int looseRenamed = 0;
             // F-M239/F-M259: the shared name reader (SidecarNaming.List), NOT the seeder's own
             // FindLooseSrts below — that copy returns bare paths and carries no language or HI
             // marker, so it cannot answer the question this method records. Reading a name here with
@@ -1701,13 +1685,13 @@ public sealed class ScribeSeeder
                 }
             }
 
-            return new SidecarObservation(written, looseRenamed);
+            return new SidecarObservation(written);
         }
         catch (Exception ex)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] sidecar facts not recorded for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
-            return new SidecarObservation(0, 0);
+            return new SidecarObservation(0);
         }
     }
 

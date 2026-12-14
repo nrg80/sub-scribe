@@ -198,11 +198,6 @@ public sealed class ScribeEventDispatcher : IDisposable
     // then ends WITHOUT a run (no arrivals, empty queue) would lose its number if this were
     // assigned rather than added.
     private int _pendingLanguageCodesAllocated;
-
-    // F-M313: loose subtitle files a scan RENAMED so their name carries the language (F-M278).
-    // Same channel and same rule as the counter above: accumulated across scans, consumed once by
-    // the statistics writer. Kept separate because it is a different act on a different file kind.
-    private int _pendingLooseSubtitlesRenamed;
     // Rev.3: the ITEM IDS the last seed added (per direction) — the
     // final sweep run processes ONLY these, never the retry-queued leftovers
     // of the earlier run in the same cycle.
@@ -1841,16 +1836,13 @@ public sealed class ScribeEventDispatcher : IDisposable
         // direction of the same cycle cannot report them a second time.
         long langAllocated = _pendingLanguageCodesAllocated;
         _pendingLanguageCodesAllocated = 0;
-        long looseRenamed = _pendingLooseSubtitlesRenamed;
-        _pendingLooseSubtitlesRenamed = 0;
-
         // F-M247 (user decision 28.09.2026: "Dryrun geht nie in die Statistik"): the dry-run
         // filter lives in StatusCounterDelta.From, not here — this method stays a plain
         // write, and the rule sits in one testable place. A dry run does real work (search,
         // ranking, id test, QA) and so fills its summary, but it writes nothing to SubDL or
         // to disk; counting it reported subtitles nobody ever wrote. Live 28.09.2026: 771 of
         // the 858 "downloaded" entries came from one afternoon of dry runs.
-        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated, looseRenamed);
+        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated);
         if (delta.IsEmpty)
         {
             return;
@@ -1865,7 +1857,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.RejectedUpload,
                 delta.FittedToAudio,
                 delta.LanguageCodesAllocated,
-                delta.LooseSubtitlesRenamed,
                 delta.BrokenReported, // F-M455: broken subtitles filed with SubDL and accepted
                 delta.SeasonPacksUploaded,   // F-M759
                 delta.SeasonPacksDownloaded, // F-M759
@@ -2610,7 +2601,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // run consumes it. Double counting is impossible: the counter is cleared exactly
                 // once, by the writer, and only a scan adds to it.
                 _pendingLanguageCodesAllocated += snapshot.LanguageCodesAllocated;
-                _pendingLooseSubtitlesRenamed += snapshot.LooseSubtitlesRenamed;
                 // Accumulate the leg, then report the cycle's running total — see SeederQueuedDetail.
                 // The gate mirrors the scan's own: a leg only counts the direction it was asked for,
                 // because the foreign queue is left structurally empty by that gate.

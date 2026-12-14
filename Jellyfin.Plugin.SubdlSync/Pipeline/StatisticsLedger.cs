@@ -28,7 +28,7 @@ public static class StatisticsLedger
         "Uploaded", "UploadedSubs", "SeasonPacksUploaded", "SeasonPackSubsUploaded",
         "Downloaded", "DownloadedSubs", "SeasonPacksDownloaded", "SeasonPackSubs",
         "RejectedDownload", "RejectedUpload", "FittedToAudio", "FittedToSubtitle",
-        "LanguageCodesAllocated", "LooseSubtitlesRenamed", "BrokenReported"
+        "LanguageCodesAllocated", "BrokenReported"
     };
 
     private const string BaselineScope = "baseline";

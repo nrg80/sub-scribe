@@ -607,9 +607,10 @@ def main():
     # within the width of the longest row that already fits. Eight rows now, each exactly once.
     # F-M928: elf Zeilen — der Auto-Sync hat seit F-M913 zwei Messarten und steht deshalb zweimal
     # in der Tabelle (Text und Ton).
-    # F-M1030: neun Zeilen — zwei Volumen-Zeilen statt vier, der Rest unveraendert.
+    # F-M1030: zwei Volumen-Zeilen statt vier. F-M1035: die Zeile der losen Umbenennungen entfaellt
+    # mit der Umbenennung selbst (F-M1024) — acht Zeilen.
     check("every quality row is present exactly once",
-          len(order) == 9 and len(set(order)) == 9,
+          len(order) == 8 and len(set(order)) == 8,
           "%d row(s): %s" % (len(order), order))
     check("the reported-to-SubDL row sits directly under Auto-Sync (F-M455)",
           order.index("Downloads: Broken subtitles reported") == order.index("Downloads: Auto-Sync (audio)") + 1,
@@ -647,6 +648,11 @@ def main():
     # and confirmed RED for the page AND for the API field separately (a page-only check passed the
     # planted API field, which is why this reads all four sources).
     withdrawn = {
+        # F-M1035 (Betreiber 14.12.2026: "Ja. Ohne deploy"): die Zeile der losen Umbenennungen faellt
+        # samt Zaehler und Feld weg — die Umbenennung selbst ist mit F-M1024 entfallen, also konnte der
+        # Zaehler nur noch null melden.
+        "loose-language": ("Loose subtitles: language codes added", "LooseSubtitlesRenamed",
+                           "LooseSubtitlesRenamed", "looseSubtitlesRenamed", "_pendingLooseSubtitlesRenamed"),
         "type": ("movie/series", "TypeCorrectedByFileName", "TypeCorrected", "typeCorrected"),
         "year": ("without the year", "TmdbYearFilterMisses", "TmdbYearMisses", "tmdbYearMisses"),
     }
@@ -654,6 +660,12 @@ def main():
     src_plg = os.path.abspath(os.path.join(os.path.dirname(path), "..", "Plugin.cs"))
     src_api = os.path.abspath(os.path.join(os.path.dirname(path), "..", "Api", "ScribeStatusController.cs"))
     carriers = {"page": html}
+    src_seed = os.path.abspath(os.path.join(os.path.dirname(path), "..", "ScheduledTasks", "ScribeSeeder.cs"))
+    src_disp = os.path.abspath(os.path.join(os.path.dirname(path), "..", "ScheduledTasks", "ScribeEventDispatcher.cs"))
+    src_delta = os.path.abspath(os.path.join(os.path.dirname(path), "..", "Pipeline", "StatusCounterDelta.cs"))
+    for name, src_path in (("seeder", src_seed), ("dispatcher", src_disp), ("delta", src_delta)):
+        if os.path.exists(src_path):
+            carriers[name] = open(src_path, encoding="utf-8").read()
     if os.path.exists(src_ent):
         carriers["entity"] = open(src_ent, encoding="utf-8").read()
     if os.path.exists(src_plg):
@@ -667,15 +679,12 @@ def main():
         check("the withdrawn %s counter is gone from every carrier" % label,
               not rows_left and not live,
               "row(s) %s / still wired in %s" % (rows_left, live))
-    # F-M311/F-M313: the last two rows are the only ones that are NOT a direction — they count FILES
-    # the seeder edited on disk, and the seeder serves both directions. A direction prefix on either
-    # would claim a scope the count does not have. Asserted because both sit among prefixed rows and
-    # "Downloads:" is the tempting thing to write.
+    # F-M311: the language-code row is the only one that is NOT a direction — it counts FILES the
+    # seeder edited on disk, and the seeder serves both directions. A direction prefix would claim a
+    # scope the count does not have. Asserted because it sits among prefixed rows and "Downloads:" is
+    # the tempting thing to write.
     check("the language-code row carries no direction prefix",
           "Media files: language codes added" in order,
-          "row missing or renamed: %s" % order)
-    check("the loose-subtitle row carries no direction prefix either",
-          "Loose subtitles: language codes added" in order,
           "row missing or renamed: %s" % order)
     # F-M218 (user decision 07.10.2026): the upload row must NOT say "after being fetched" — the
     # upload direction fetches nothing, every increment sits on a skip path ahead of the API call.
@@ -715,9 +724,9 @@ def main():
           and "#StatsTable .subdl-stat-value" in html,
           "the value column is not sized for six digits")
 
-    check("the two language-code rows read the fields the API sends",
-          "LanguageCodesAllocated" in html and "LooseSubtitlesRenamed" in html,
-          "a row reads a field name the API does not publish")
+    check("the language-code row reads the field the API sends",
+          "LanguageCodesAllocated" in html,
+          "the row reads a field name the API does not publish")
 
     # Every row must name a field the plugin API actually returns.
     api_src = os.path.join(os.path.dirname(path), "..", "Api", "ScribeStatusController.cs")
@@ -1033,9 +1042,9 @@ def main():
         check("no rename counter can claim work any more (F-M1024)",
               "renamed = true;" not in sdsrc and "out bool renamed" not in sdsrc,
               "the rename counter must be gone together with the rename")
-        check("the loose row counts renames, not registry rows",
-              ".Renamed;" in sdsrc and "snapshot.LooseSubtitlesRenamed += ObserveSidecarFacts(mediaPath).Renamed;" in sdsrc,
-              "the statistics row must read Renamed, not Rows")
+        check("the rename counter is gone together with its row (F-M1035)",
+              "LooseSubtitlesRenamed" not in sdsrc and ".Renamed;" not in sdsrc,
+              "the seeder still carries a counter nobody reads")
     else:
         check("ScribeSeeder.cs reachable for the dry-run check", False, sd)
 
@@ -1061,14 +1070,15 @@ def main():
               sdsrc2.count("config?.AllocateMissingLanguageCodes != true") >= 2,
               "container and rename must consult the same switch")
 
-    # ---- 6f. F-M313: the second seeder counter follows the same accumulate-and-consume rule ----
+    # ---- 6f. F-M1035: der Kanal des entfallenen Zaehlers bleibt nicht als Leitung stehen ----
+    # Ein Feld, das niemand mehr liest, ist die Haelfte einer Ruecknahme (F-M218). Geprueft wird der
+    # Dispatcher, weil er den Zaehler frueher uebernahm und an den Schreiber reichte.
     if os.path.exists(disp):
         dsrc2 = open(disp, encoding="utf-8").read()
-        check("the loose-subtitle count accumulates across scans",
-              "_pendingLooseSubtitlesRenamed += snapshot.LooseSubtitlesRenamed;" in dsrc2)
-        check("and is consumed exactly once",
-              dsrc2.count("_pendingLooseSubtitlesRenamed = 0;") == 1
-              and dsrc2.count("_pendingLooseSubtitlesRenamed += ") == 1)
+        check("the withdrawn counter left no channel behind (F-M1035)",
+              "_pendingLooseSubtitlesRenamed" not in dsrc2
+              and "delta.LooseSubtitlesRenamed" not in dsrc2,
+              "the dispatcher still carries the withdrawn counter")
 
     # ---- 7. The embedded script must parse ----
     blocks = re.findall(r"<script>(.*?)</script>", html, re.S)

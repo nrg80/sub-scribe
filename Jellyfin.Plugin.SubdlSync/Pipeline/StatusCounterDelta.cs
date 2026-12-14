@@ -42,7 +42,6 @@ public readonly struct StatusCounterDelta
         long rejectedUpload,
         long fittedToAudio,
         long languageCodesAllocated,
-        long looseSubtitlesRenamed,
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
@@ -59,7 +58,6 @@ public readonly struct StatusCounterDelta
         RejectedUpload = rejectedUpload;
         FittedToAudio = fittedToAudio;
         LanguageCodesAllocated = languageCodesAllocated;
-        LooseSubtitlesRenamed = looseSubtitlesRenamed;
         BrokenReported = brokenReported;
         SeasonPacksUploaded = seasonPacksUploaded;
         SeasonPacksDownloaded = seasonPacksDownloaded;
@@ -98,9 +96,6 @@ public readonly struct StatusCounterDelta
     /// <summary>Gets the F-M311 media files whose language codes were written into their container.</summary>
     public long LanguageCodesAllocated { get; }
 
-    /// <summary>Gets the F-M313 loose subtitle files renamed so their name carries the language.</summary>
-    public long LooseSubtitlesRenamed { get; }
-
     /// <summary>Gets the F-M455 broken subtitles this run reported to SubDL and the portal accepted.</summary>
     public long BrokenReported { get; }
 
@@ -132,7 +127,7 @@ public readonly struct StatusCounterDelta
     public bool IsEmpty
         => Uploaded == 0 && Downloaded == 0
            && RejectedDownload == 0 && RejectedUpload == 0 && FittedToAudio == 0 && FittedToSubtitle == 0
-           && LanguageCodesAllocated == 0 && LooseSubtitlesRenamed == 0 && BrokenReported == 0
+           && LanguageCodesAllocated == 0 && BrokenReported == 0
            && SeasonPacksUploaded == 0 && SeasonPacksDownloaded == 0
            && DownloadedSubs == 0 && SeasonPackSubs == 0;
 
@@ -150,7 +145,7 @@ public readonly struct StatusCounterDelta
     /// passed through untouched. Zero already when a dry run or the switch stood the write down, so
     /// no dry-run filter is needed here: the count cannot exist in a run that wrote nothing.</param>
     /// <returns>The counters to add to the statistics row.</returns>
-    public static StatusCounterDelta From(RunSummary? upload, DownloadRunSummary? download, long languageCodesAllocated = 0, long looseSubtitlesRenamed = 0)
+    public static StatusCounterDelta From(RunSummary? upload, DownloadRunSummary? download, long languageCodesAllocated = 0)
     {
         bool uploadDry = upload?.IsDryRun == true;
         bool downloadDry = download?.IsDryRun == true;
@@ -171,7 +166,6 @@ public readonly struct StatusCounterDelta
             fittedToAudio: downloadDry ? 0 : download?.FittedToAudio ?? 0,
             fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0, // F-M928
             languageCodesAllocated: languageCodesAllocated,
-            looseSubtitlesRenamed: looseSubtitlesRenamed,
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,
             // F-M759: ein trockener Lauf liefert nichts, also zaehlt er auch keine Packs.
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,

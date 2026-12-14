@@ -195,7 +195,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.FittedToAudio = Pipeline.StatisticsLedger.Sum(db, "FittedToAudio");
         row.FittedToSubtitle = Pipeline.StatisticsLedger.Sum(db, "FittedToSubtitle");
         row.LanguageCodesAllocated = Pipeline.StatisticsLedger.Sum(db, "LanguageCodesAllocated");
-        row.LooseSubtitlesRenamed = Pipeline.StatisticsLedger.Sum(db, "LooseSubtitlesRenamed");
         row.BrokenReported = Pipeline.StatisticsLedger.Sum(db, "BrokenReported");
 
         return row;
@@ -211,7 +210,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <param name="rejectedUpload">F-M286: upload candidates discarded from the upload.</param>
     /// <param name="fittedToAudio">F-M308: downloaded subtitles fitted to their audio track.</param>
     /// <param name="languageCodesAllocated">F-M311: media files whose language codes were written into their container.</param>
-    /// <param name="looseSubtitlesRenamed">F-M313: loose subtitle files renamed so their name carries the language.</param>
     /// <param name="brokenReported">F-M455: broken subtitles this run reported to SubDL, accepted by the portal.</param>
     public void AddStatusCounters(
         long uploaded,
@@ -220,7 +218,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         long rejectedUpload = 0,
         long fittedToAudio = 0,
         long languageCodesAllocated = 0,
-        long looseSubtitlesRenamed = 0,
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
@@ -234,7 +231,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
-            && languageCodesAllocated == 0 && looseSubtitlesRenamed == 0 && brokenReported == 0
+            && languageCodesAllocated == 0 && brokenReported == 0
             && seasonPacksUploaded == 0 && seasonPacksDownloaded == 0 && fittedToSubtitle == 0
             && downloadedSubs == 0 && seasonPackSubs == 0 && seasonPackSubsUploaded == 0
             && uploadedSubs == 0)
@@ -274,7 +271,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("Uploaded", uploaded), ("Downloaded", downloaded),
             ("RejectedDownload", rejectedDownload), ("RejectedUpload", rejectedUpload),
             ("FittedToAudio", fittedToAudio), ("FittedToSubtitle", fittedToSubtitle),
-            ("LanguageCodesAllocated", languageCodesAllocated), ("LooseSubtitlesRenamed", looseSubtitlesRenamed),
+            ("LanguageCodesAllocated", languageCodesAllocated),
             ("BrokenReported", brokenReported), ("SeasonPacksUploaded", seasonPacksUploaded),
             ("SeasonPacksDownloaded", seasonPacksDownloaded), ("DownloadedSubs", downloadedSubs),
             ("SeasonPackSubs", seasonPackSubs), ("SeasonPackSubsUploaded", seasonPackSubsUploaded),
@@ -373,7 +370,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.FittedToAudio = 0; // F-M308
         row.FittedToSubtitle = 0; // F-M928
         row.LanguageCodesAllocated = 0; // F-M311
-        row.LooseSubtitlesRenamed = 0; // F-M313
         row.BrokenReported = 0; // F-M455
         row.SeasonPacksUploaded = 0; // F-M759
         row.SeasonPacksDownloaded = 0; // F-M759
