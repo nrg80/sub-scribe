@@ -2278,6 +2278,12 @@
       "checks": 2,
       "requirement": "F-M1032",
       "title": "Eine entpackende Quelle nennt die Eintraege ihres Behaelters"
+    },
+    "T618": {
+      "suite": "subf2m",
+      "checks": 2,
+      "requirement": "F-M1033",
+      "title": "Ein geholter Behaelter ohne passende Folge zaehlt"
     }
   }
 }

@@ -48,3 +48,5 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T617:** Eine entpackende Quelle nennt die Eintraege ihres Behaelters (F-M1032), in `subf2m`. **2 Pruefungen**. Ein Netz-Attrappen liefert ein Staffel-ZIP mit zwei Folgen; der erste Abruf meldet zwei Eintraege, und derselbe Wert kommt aus dem Weg ueber die gemeinsame Ablage.
 
+**T618:** Ein geholter Behaelter ohne passende Folge zaehlt (F-M1033), in `subf2m`. **2 Pruefungen**. Ein frisch geladenes Staffel-ZIP ohne die gewuenschte Folge meldet sich als Behaelter mit zwei Eintraegen und ohne Fehler; derselbe Fall kommt danach aus der Ablage, ohne zweite Anfrage.
+

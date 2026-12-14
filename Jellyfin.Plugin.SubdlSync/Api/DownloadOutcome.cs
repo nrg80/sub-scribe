@@ -49,6 +49,13 @@ public sealed record DownloadOutcome
     /// </summary>
     public int ContainerSubtitles { get; init; }
 
+    /// <summary>
+    /// F-M1033: der Behälter kam, aber keine Folge daraus. Der Abruf ist damit bezahlt und zählt
+    /// als eine Datei mit seinen Untertiteln — die Folge selbst kam nicht, der nächste Kandidat
+    /// bekommt seine Chance.
+    /// </summary>
+    public bool ContainerOnly { get; init; }
+
     /// <summary>True when the attempt delivered something usable.</summary>
     public bool HasContent => Content is { Length: > 0 };
 

@@ -1582,7 +1582,7 @@ internal static class Program
         // lesen sie dort. Der Test haelt die Regel, nicht den Ort des Ausdrucks.
         Check("F-M958/F-M988: ein Download ist der Abruf — verworfen zaehlt mit, Cache nicht",
             f958Pipe.Contains("private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)", StringComparison.Ordinal)
-            && f958Pipe.Contains("if (dl.ServedFromCache || bytes == null || bytes.Length < 100)", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (dl.ServedFromCache || (!behaelterOhneFolge && (bytes == null || bytes.Length < 100)))", StringComparison.Ordinal)
             && f958Delta.Contains("download?.StatisticDownloaded ?? 0", StringComparison.Ordinal));
         Check("F-M958/F-M988: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
             f958Pipe.Contains("if (ZaehleSeasonPack(cand, true))", StringComparison.Ordinal)
@@ -1844,8 +1844,8 @@ internal static class Program
         // F-M1029 (Betreiber, 14.12.2026: „Immer reinschauen, immer zaaehlen bitte"): der Koerper wird
         // IMMER geoeffnet und gezaehlt; die Quellenangabe ist nur der Rueckfall, wenn er kein lesbares
         // Archiv ist. Vorher entschied die Quelle, OB gezaehlt wird.
-        int koerperZuerst = f958Pipe.IndexOf("int imKoerper = Api.ArchiveDiskCache.LooksLikeZip(bytes)", StringComparison.Ordinal);
-        int packZweig = f958Pipe.IndexOf("if (IstSeasonPack(cand))", StringComparison.Ordinal);
+        int koerperZuerst = f958Pipe.IndexOf("Api.ArchiveDiskCache.LooksLikeZip(bytes)", StringComparison.Ordinal);
+        int packZweig = f958Pipe.IndexOf("if (behaelterOhneFolge || IstSeasonPack(cand))", StringComparison.Ordinal);
         Check("F-M1029: ein gelieferter Behaelter wird geoeffnet, ein Einzelkoerper zaehlt die Quelle",
             koerperZuerst > 0 && packZweig > koerperZuerst
             && f958Pipe.Contains("imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes)", StringComparison.Ordinal)
@@ -1856,6 +1856,14 @@ internal static class Program
         // Engine, die den Behaelter oeffnet und EINE Folge liefert, nennt seine Eintraege. Ohne die
         // Zahl sieht der Zaehler nur eine Datei mit einem Untertitel.
         var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
+        // F-M1033: ein geholter Behaelter ohne passende Folge zaehlt und verschwindet nicht.
+        var outSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/DownloadOutcome.cs"));
+        Check("F-M1033: ein geholter Behaelter zaehlt auch ohne passende Folge",
+            f958Pipe.Contains("if (answer.ContainerOnly)", StringComparison.Ordinal)
+            && f958Pipe.Contains("bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (behaelterOhneFolge || IstSeasonPack(cand))", StringComparison.Ordinal)
+            && outSrc.Contains("public bool ContainerOnly { get; init; }", StringComparison.Ordinal),
+            "OutcomeOf traegt den Behaelter, ZaehleAbruf bucht ihn, der Lauf macht weiter");
         Check("F-M1032: die entpackende Engine meldet die Eintraege ihres Behaelters",
             subf2mEngine.Contains("ContainerSubtitles = imZip,", StringComparison.Ordinal)
             && subf2mEngine.Contains("ContainerSubtitles = imZipGecacht,", StringComparison.Ordinal),

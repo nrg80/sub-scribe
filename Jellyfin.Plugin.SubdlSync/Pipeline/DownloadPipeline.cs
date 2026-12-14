@@ -4287,6 +4287,18 @@ public sealed class DownloadPipeline : IDisposable
                 // (Abruf bezahlt, Bytes da, Untertitel im Behaelter mitgekommen).
                 ZaehleAbruf(dl, cand, bytes, summary);
 
+                // F-M1033: der Behälter kam, aber keine Folge daraus — gezählt ist er, und der
+                // nächste Kandidat bekommt seine Chance. Kein Reject: der Abruf hat etwas geliefert.
+                if (dl.ContainerOnly)
+                {
+                    LogUtil.PerItem(
+                        _config.LogMode,
+                        _logger,
+                        "[Sub Scribe-D] {File} [{Lang}] — container fetched {Release}: {N} subtitle(s), no episode for this item ({Route}) (F-M1033)",
+                        Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.ContainerSubtitles, dl.Route);
+                    continue;
+                }
+
                 if (bytes == null || bytes.Length < 100)
                 {
                     // F-M844 (Betreiberansage 30.11.2026): ein Kandidat, den die Quelle nicht
@@ -6734,6 +6746,22 @@ public sealed class DownloadPipeline : IDisposable
     private static DownloadOutcome OutcomeOf(Sources.SourceFetchAnswer answer, string route)
     {
         ArgumentNullException.ThrowIfNull(answer);
+
+        // F-M1033: der Behälter wurde geholt, aber keine Folge daraus. Das ist ein bezahlter Abruf —
+        // er wird gezählt, und der Lauf macht mit dem nächsten Kandidaten weiter.
+        if (answer.ContainerOnly)
+        {
+            return new DownloadOutcome
+            {
+                Status = answer.Status == 0 ? 200 : answer.Status,
+                Bytes = 0,
+                Route = route,
+                ServedFromCache = answer.ServedFromCache,
+                ContainerOnly = true,
+                ContainerSubtitles = answer.ContainerSubtitles,
+            };
+        }
+
         if (answer.HasBytes)
         {
             return new DownloadOutcome
@@ -7662,7 +7690,13 @@ public sealed class DownloadPipeline : IDisposable
 
     private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
     {
-        if (dl.ServedFromCache || bytes == null || bytes.Length < 100)
+        // F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): ein geholter Behälter
+        // zählt, auch wenn keine Folge daraus kam. Gemessen 14.12.2026: 46 Staffel-ZIPs geladen, alle
+        // mit „none matches episode 0" abgewiesen — bezahlt, abgelegt, und keine einzige Zahl in der
+        // Statistik. Der Ablage-Treffer bleibt ausgenommen (F-M988): er hat nichts gekostet.
+        bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;
+
+        if (dl.ServedFromCache || (!behaelterOhneFolge && (bytes == null || bytes.Length < 100)))
         {
             return;
         }
@@ -7680,10 +7714,12 @@ public sealed class DownloadPipeline : IDisposable
         // subf2m lag ein Staffel-ZIP mit 23 Eintraegen vor, der Koerper war eine Folge). Fuer diesen
         // Fall gilt die Zahl der Quelle (F-M998) — sonst zaehlte jedes Staffelpack als eine Datei mit
         // einem Untertitel, und die Zeile laese "380/380".
-        int imKoerper = Api.ArchiveDiskCache.LooksLikeZip(bytes)
+        int imKoerper = bytes is { Length: > 0 } && Api.ArchiveDiskCache.LooksLikeZip(bytes)
             ? Api.ArchiveDiskCache.CountSubtitleEntries(bytes)
             : 0;
-        int subs = imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes);
+        int subs = behaelterOhneFolge
+            ? dl.ContainerSubtitles
+            : (imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes));
         if (imKoerper == 0)
         {
             LogUtil.Detail(_config.LogMode, _logger,
@@ -7691,7 +7727,7 @@ public sealed class DownloadPipeline : IDisposable
                 cand.ReleaseName, subs);
         }
 
-        if (IstSeasonPack(cand))
+        if (behaelterOhneFolge || IstSeasonPack(cand))
         {
             // F-M998: die Zeile nennt jede Quelle der Zahl — sonst ist am Log nicht zu erkennen, WARUM
             // ein Staffelpack als eine Datei zählt.

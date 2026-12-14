@@ -363,6 +363,20 @@ public sealed class Subf2mEngine : ISourceEngine
             && ausCache is { Length: > 0 })
         {
             (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
+            if (WaehleDatei(gecacht, folge, request.MemberName) is null && imZipGecacht > 1)
+            {
+                // F-M1033: das ZIP liegt schon in der Ablage und trägt die Folge nicht — eine neue
+                // Anfrage brächte dasselbe Archiv. Der Behälter ist geholt (und beim ersten Mal
+                // gezählt), die Folge kommt aus einem anderen Kandidaten.
+                return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
+                {
+                    Status = 200,
+                    ServedFromCache = true,
+                    ContainerOnly = true,
+                    ContainerSubtitles = imZipGecacht,
+                };
+            }
+
             if (WaehleDatei(gecacht, folge, request.MemberName) is { } dateiAusCache)
             {
                 if (imZipGecacht > 1)
@@ -414,10 +428,20 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mDatei? gewaehlt = WaehleDatei(dateien, folge, request.MemberName);
         if (gewaehlt is null)
         {
-            // Der Behälter ist da, aber die gewünschte Folge nicht darin.
-            return SourceFetchAnswer.Because(SourceFaultInfo.NotFound(
-                "the download holds " + dateien.Count.ToString(CultureInfo.InvariantCulture)
-                + " file(s) and none matches episode " + folge.ToString(CultureInfo.InvariantCulture)));
+            // F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): der Behälter ist
+            // GEHOLT — er hat Quota gekostet und liegt in der Ablage. Er zählt als eine Datei mit
+            // seinen Einträgen, auch wenn die gewünschte Folge nicht darin war. Bis 12.4.2.146 stand
+            // hier nur ein Fehler, und der Abruf verschwand spurlos aus der Statistik (gemessen:
+            // 46 ZIPs, 515 solche Zeilen, SeasonPacks 0).
+            _context.Trace?.Invoke(
+                $"[Sub Scribe-Cache] container fetched \"{cacheSchluessel}\" — {imZip} file(s), "
+                + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (F-M1033)");
+            return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
+            {
+                Status = status,
+                ContainerOnly = true,
+                ContainerSubtitles = imZip,
+            };
         }
 
         return new SourceFetchAnswer(

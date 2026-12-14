@@ -668,6 +668,15 @@ public sealed record SourceFetchAnswer(
     public int ContainerSubtitles { get; init; }
 
     /// <summary>
+    /// F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): der Behälter wurde
+    /// GEHOLT, aber keine Folge daraus — die Quelle hat das Staffel-ZIP geladen und keine Datei
+    /// gewählt. <see cref="Bytes"/> ist dann leer, und der Lauf zählt den Behälter trotzdem:
+    /// eine Datei mit <see cref="ContainerSubtitles"/> Untertiteln. Der nächste Kandidat darf es
+    /// weiter versuchen; das ist kein Reject, weil der Abruf bezahlt wurde.
+    /// </summary>
+    public bool ContainerOnly { get; init; }
+
+    /// <summary>
     /// F-M686: eine echte leere Antwort der Quelle — ein 200, das nichts trug. Sie ist von „kein
     /// Abruf" (Status 0) und von einer Absage zu unterscheiden; der Ablauf wiederholt genau diesen
     /// Fall (F-M455).

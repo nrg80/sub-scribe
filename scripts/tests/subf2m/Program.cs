@@ -280,6 +280,40 @@ Check(zweiteFolge.ContainerSubtitles == 2,
     "F-M1032: auch der Weg aus der Ablage nennt die Einträge des Behälters",
     "container=" + zweiteFolge.ContainerSubtitles);
 
+// F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): ein geholter Behälter zählt
+// als EINE Datei mit seinen Einträgen, auch wenn die gewünschte Folge nicht darin war. Zwei Wege:
+// frisch vom Netz und aus der Ablage — beide melden den Behälter, keiner verschwindet.
+var frischeAblage = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache();
+string frischesVerzeichnis = Path.Combine(Path.GetTempPath(), "subf2m-t618-" + Guid.NewGuid().ToString("N"));
+frischeAblage.Configure(frischesVerzeichnis, 1, 4);
+var zweiteAttrappe = new ZipAttrappe(zipMitZweiFolgen);
+var ctxFrisch = new SourceEngineContext(
+    new HttpClient(zweiteAttrappe), NullLogger.Instance, TimeProvider.System, ArchiveCache: frischeAblage);
+var engineFrisch = new Subf2mEngine(new Subf2mClient(ctxFrisch.Http), ctxFrisch, seasonPacks: false);
+SourceFetchAnswer ohneFolge = await engineFrisch
+    .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 9)), CancellationToken.None)
+    .ConfigureAwait(false);
+Check(ohneFolge.ContainerOnly && ohneFolge.ContainerSubtitles == 2 && !ohneFolge.ServedFromCache
+      && ohneFolge.Fault is null && zweiteAttrappe.Anfragen == 1,
+    "F-M1033: ein frisch geholter Behälter ohne passende Folge meldet sich als Behälter",
+    "container=" + ohneFolge.ContainerSubtitles + " Anfragen=" + zweiteAttrappe.Anfragen);
+SourceFetchAnswer ohneFolgeAusAblage = await engineFrisch
+    .FetchAsync(new SourceFetchRequest(Subf2mEngine.Griff("show", "english", "4242", 9)), CancellationToken.None)
+    .ConfigureAwait(false);
+Check(ohneFolgeAusAblage.ContainerOnly && ohneFolgeAusAblage.ContainerSubtitles == 2
+      && ohneFolgeAusAblage.ServedFromCache && zweiteAttrappe.Anfragen == 1,
+    "F-M1033: derselbe Behälter kommt aus der Ablage, ohne zweite Anfrage",
+    "Anfragen=" + zweiteAttrappe.Anfragen);
+
+try
+{
+    Directory.Delete(frischesVerzeichnis, recursive: true);
+}
+catch (IOException)
+{
+    // Aufräumen ist Beiwerk — die Prüfungen stehen oben.
+}
+
 try
 {
     Directory.Delete(ablageVerzeichnis, recursive: true);

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.146"
+version: "12.4.2.147"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.147: a container that was fetched counts even when no episode came out of it (F-M1033) —
+       measured 14.12.2026: 46 season zips fetched, every one refused with "none matches episode 0",
+       and not one number in the statistics. The next candidate still delivers the episode; the archive
+       is one file with its subtitles, booked once.
   v12.4.2.146: a source that unpacks the container now names its entries (F-M1032) — subf2m.co opened a
        season zip with 23 episodes and the fetch still counted one file with one subtitle, so the panel read
        380/380 instead of 380 files with hundreds of subtitles. A body that is a single file says nothing
