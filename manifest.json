@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.148",
-        "changelog": "v12.4.2.148: every counting line names the sender too — pack/single/container-fetched end on\n       \"from <Provider>\", so the log shows which source contributed what (F-M1034).",
+        "version": "12.4.2.150",
+        "changelog": "v12.4.2.150: an abort from inside a run is no longer reported as a stop — a request timeout says\n       so, with its reason, and keeps the partial result (F-M1036, measured 14.12.2026: 73 s of silence\n       then \"cancelled — 0 uploaded\" with no stop marker and no restart).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.148-dev/Jellyfin.Plugin.SubdlSync_12.4.2.148.zip",
-        "checksum": "7adb98bd77b29bd9c62841a719be6e91",
-        "timestamp": "2026-12-14T14:43:24Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.150-dev/Jellyfin.Plugin.SubdlSync_12.4.2.150.zip",
+        "checksum": "e11f7da0a171797fb62a7bc1dae35102",
+        "timestamp": "2026-12-14T18:30:49Z"
       }
     ]
   }
