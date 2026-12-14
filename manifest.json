@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.145",
-        "changelog": "v12.4.2.145: the body of every fetch is opened and counted before anything decides — a source's own\n       figure is only the fallback for a body that is not an archive (F-M1029). The upload side counts what\n       actually goes out: a finished container is opened and its entries counted, and a source that builds\n       its own container from the members counts those (F-M1030). The statistics carry ONE row per\n       direction, files and subtitles together (F-M1031).",
+        "version": "12.4.2.146",
+        "changelog": "v12.4.2.146: a source that unpacks the container now names its entries (F-M1032) — subf2m.co opened a\n       season zip with 23 episodes and the fetch still counted one file with one subtitle, so the panel read\n       380/380 instead of 380 files with hundreds of subtitles. A body that is a single file says nothing\n       about the container and the source's figure counts (F-M1029).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.145-dev/Jellyfin.Plugin.SubdlSync_12.4.2.145.zip",
-        "checksum": "dce9994dec589a018113ff66b4962ec3",
-        "timestamp": "2026-12-14T08:35:52Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.146-dev/Jellyfin.Plugin.SubdlSync_12.4.2.146.zip",
+        "checksum": "0ee2ca698cf9b8dad0aa9c86a5e1bb51",
+        "timestamp": "2026-12-14T10:19:26Z"
       }
     ]
   }
