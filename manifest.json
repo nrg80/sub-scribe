@@ -12,9 +12,9 @@
         "version": "12.4.2.151",
         "changelog": "v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and\n       why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said\n       nothing, because the refresh built its sweeper without a logger).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.151-dev/Jellyfin.Plugin.SubdlSync_12.4.2.151.zip",
-        "checksum": "2ab3c974251d8c76a922d5a9f88d56a5",
-        "timestamp": "2026-12-14T19:12:08Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.151/Jellyfin.Plugin.SubdlSync_12.4.2.151.zip",
+        "checksum": "616c74bb33da7d0f97bc7fa8164ce054",
+        "timestamp": "2026-12-14T19:25:59Z"
       }
     ]
   }
