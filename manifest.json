@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.147",
-        "changelog": "v12.4.2.147: a container that was fetched counts even when no episode came out of it (F-M1033) —\n       measured 14.12.2026: 46 season zips fetched, every one refused with \"none matches episode 0\",\n       and not one number in the statistics. The next candidate still delivers the episode; the archive\n       is one file with its subtitles, booked once.",
+        "version": "12.4.2.148",
+        "changelog": "v12.4.2.148: every counting line names the sender too — pack/single/container-fetched end on\n       \"from <Provider>\", so the log shows which source contributed what (F-M1034).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.147-dev/Jellyfin.Plugin.SubdlSync_12.4.2.147.zip",
-        "checksum": "59767d90e9c39c24cae0874cd79bfdda",
-        "timestamp": "2026-12-14T12:04:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.148-dev/Jellyfin.Plugin.SubdlSync_12.4.2.148.zip",
+        "checksum": "7adb98bd77b29bd9c62841a719be6e91",
+        "timestamp": "2026-12-14T14:43:24Z"
       }
     ]
   }
