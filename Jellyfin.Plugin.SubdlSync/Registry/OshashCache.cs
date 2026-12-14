@@ -123,6 +123,11 @@ public sealed class OshashCache
     {
         if (libraryRoots == null || libraryRoots.Count == 0)
         {
+            // F-M1037: der Aufraeumer sagte bisher nur ueber seine Rueckgabe, was er tat — und der
+            // Aufrufer schreibt diese Zahl in eine Zeile, die man uebersieht. Jetzt steht im Debug-Log,
+            // warum NICHTS geschah: ohne Wurzel gaebe es nichts zu pruefen, und ein stiller Nullwert
+            // sieht aus wie ein leerer Cache (Betreiber 14.12.2026: "Wieso ist der oshash cache leer?").
+            LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash prune skipped — no library root to verify against");
             return 0;
         }
 
@@ -130,6 +135,7 @@ public sealed class OshashCache
         {
             if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
             {
+                LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash prune skipped — root {Root} is not readable", root);
                 return 0;
             }
 
@@ -138,8 +144,9 @@ public sealed class OshashCache
                 using var e = Directory.EnumerateFileSystemEntries(root).GetEnumerator();
                 e.MoveNext();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash prune skipped — root {Root} did not list ({Reason})", root, ex.Message);
                 return 0;
             }
         }
@@ -154,6 +161,12 @@ public sealed class OshashCache
             _db.Oshashes.Delete(p);
         }
 
+        // F-M1037: eine Zahl, an der man den Bestand ablesen kann — vorher stand nirgends, wie viele
+        // Saetze der Cache haelt, also war "der Cache ist leer" nicht widerlegbar.
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-DB] oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified",
+            dead.Count, _db.Oshashes.FindAll().Count(), libraryRoots.Count);
         return dead.Count;
     }
 

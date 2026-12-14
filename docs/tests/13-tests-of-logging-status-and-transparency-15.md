@@ -64,3 +64,5 @@
 
 **T620:** Ein Abbruch von innen ist kein Nutzer-Stopp (F-M1036), in `endpoints`. **2 Pruefungen**. Upload und Download greifen nur bei wirklich abgebrochenem Nutzer-Token, melden sonst den Grund und setzen `TimedOut` statt `StopRequested`.
 
+**T621:** Der oshash-Aufraeumer nennt seinen Bestand (F-M1037), in `endpoints`. **2 Pruefungen**. Die Debug-Zeilen fuer Bestand und Grund sind vorhanden, und der Refresh gibt dem Aufraeumer seinen Logger mit.
+

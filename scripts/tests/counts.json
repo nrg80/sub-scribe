@@ -2296,6 +2296,12 @@
       "checks": 2,
       "requirement": "F-M1036",
       "title": "Ein Abbruch von innen ist kein Nutzer-Stopp"
+    },
+    "T621": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1037",
+      "title": "Der oshash-Aufraeumer nennt seinen Bestand"
     }
   }
 }

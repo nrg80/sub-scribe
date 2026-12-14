@@ -1858,6 +1858,16 @@ internal static class Program
         var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
         // F-M1033: ein geholter Behaelter ohne passende Folge zaehlt und verschwindet nicht.
         var outSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/DownloadOutcome.cs"));
+        var oshashSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"));
+        Check("F-M1037: der oshash-Aufraeumer nennt seinen Bestand",
+            oshashSrc.Contains("oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified", StringComparison.Ordinal)
+            && oshashSrc.Contains("oshash prune skipped — no library root to verify against", StringComparison.Ordinal)
+            && oshashSrc.Contains("oshash prune skipped — root {Root}", StringComparison.Ordinal),
+            "Debug-Zeilen in OshashCache");
+        var refreshSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check("F-M1037: der Refresh gibt dem Aufraeumer einen Logger",
+            refreshSrc.Contains("new Registry.OshashCache(db, _logger)", StringComparison.Ordinal),
+            "sonst schweigt der Aufraeumer ueber 1.691 Saetze");
         Check("F-M1036: ein Abbruch von innen ist kein Nutzer-Stopp",
             f958Pipe.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && f958Pipe.Contains("not a stop, the run token was untouched", StringComparison.Ordinal)

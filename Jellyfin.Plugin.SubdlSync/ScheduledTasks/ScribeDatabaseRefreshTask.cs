@@ -300,7 +300,9 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 progress.Report(50);
 
                 // ---- Phase 3: oshash cache paths ----
-                var oshash = new Registry.OshashCache(db);
+                // F-M1037 (Betreiber 14.12.2026: "Debug level bitte"): der Aufraeumer lief ohne Logger und
+                // schwieg deshalb ueber seinen Bestand — 1.691 Saetze waren da, das Log sagte nichts.
+                var oshash = new Registry.OshashCache(db, _logger);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
                 // F-M895 (Betreiber-Entscheidung 03.12.2026): der Aufraeumer der Pack-Zeilen ist weg.

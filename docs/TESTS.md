@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](tests/15-tests-of-the-source-contracts-22.md) — 20 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](tests/16-tests-of-the-rules-from-the-test-bench-f-m927-f-m932-f-m941.md) — 202 tests
 
-**620 tests** in 16 chapters. The number is the identity: a test keeps its
+**621 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## How this catalogue is organised
