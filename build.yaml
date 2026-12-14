@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.149"
+version: "12.4.2.150"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.150: an abort from inside a run is no longer reported as a stop — a request timeout says
+       so, with its reason, and keeps the partial result (F-M1036, measured 14.12.2026: 73 s of silence
+       then "cancelled — 0 uploaded" with no stop marker and no restart).
   v12.4.2.149: the statistics row "Loose subtitles: language codes added" is gone, together with its
        counter, entity field, ledger column and dispatcher channel — the seeder stopped renaming with
        F-M1024, so the number could only ever read zero (operator: "Ja. Ohne deploy", F-M1035).

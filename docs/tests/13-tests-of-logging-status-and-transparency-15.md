@@ -62,3 +62,5 @@
 
 **T619:** Jede Zaehlzeile nennt den Absender (F-M1034), in `endpoints`. **1 Pruefung**. `pack counted`, `single counted` und `container fetched` tragen `from <Provider>`.
 
+**T620:** Ein Abbruch von innen ist kein Nutzer-Stopp (F-M1036), in `endpoints`. **2 Pruefungen**. Upload und Download greifen nur bei wirklich abgebrochenem Nutzer-Token, melden sonst den Grund und setzen `TimedOut` statt `StopRequested`.
+

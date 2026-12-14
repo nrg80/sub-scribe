@@ -1858,6 +1858,17 @@ internal static class Program
         var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
         // F-M1033: ein geholter Behaelter ohne passende Folge zaehlt und verschwindet nicht.
         var outSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/DownloadOutcome.cs"));
+        Check("F-M1036: ein Abbruch von innen ist kein Nutzer-Stopp",
+            f958Pipe.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && f958Pipe.Contains("not a stop, the run token was untouched", StringComparison.Ordinal)
+            && f958Pipe.Contains("summary.TimedOut = true;", StringComparison.Ordinal),
+            "der Upload unterscheidet Nutzer-Stopp und Timeout");
+        var dlSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1036: dieselbe Unterscheidung im Download",
+            dlSrc.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && dlSrc.Contains("not a stop, the run token was untouched", StringComparison.Ordinal)
+            && dlSrc.Contains("public bool TimedOut { get; set; }", StringComparison.Ordinal),
+            "der Download meldet einen Timeout ebenfalls als solchen");
         Check("F-M1034: jede Zaehlzeile nennt den Absender",
             f958Pipe.Contains("(source {S}, members {M}, body {B}, from {P})", StringComparison.Ordinal)
             && f958Pipe.Contains("(body {B}, source {S}, from {P})", StringComparison.Ordinal)

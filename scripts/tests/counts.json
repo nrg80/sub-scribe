@@ -2290,6 +2290,12 @@
       "checks": 1,
       "requirement": "F-M1034",
       "title": "Jede Zaehlzeile nennt den Absender"
+    },
+    "T620": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1036",
+      "title": "Ein Abbruch von innen ist kein Nutzer-Stopp"
     }
   }
 }

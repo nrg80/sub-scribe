@@ -153,6 +153,13 @@ public class RunSummary
     /// </summary>
     public bool StopRequested { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the run ended because something inside it was
+    /// cancelled — a request that ran into its timeout, or the watchdog (F-M1036). Deliberately NOT
+    /// <see cref="StopRequested"/>: nobody pressed stop, so the cycle must not be treated as one.
+    /// </summary>
+    public bool TimedOut { get; set; }
+
 }
 
 /// <summary>
@@ -3128,7 +3135,7 @@ public sealed class UploadPipeline : IPackFiller
 
         return summary;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // F-M23: a run cancelled from outside (user stop marker, Jellyfin restart, task
             // cancel) used to propagate out of RunAsync, so the caller never saw a summary
@@ -3138,6 +3145,22 @@ public sealed class UploadPipeline : IPackFiller
             // StopRequested/the stop marker and aborts the cycle.
             LogUtil.Normal(_logger, "[Sub Scribe] upload: cancelled — keeping the partial result. {N} uploaded", summary.Uploaded);
             summary.StopRequested = true;
+            return summary;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // F-M1036 (gemessen 14.12.2026, Lauf 19:07–19:13): ein Abbruch von INNEN ist kein
+            // Nutzer-Stopp. Bisher fing dieser Block jedes OperationCanceledException und meldete
+            // „cancelled", obwohl niemand gestoppt hatte — kein Stop-Marker, kein Neustart, nur eine
+            // Anfrage, die in ihre Frist lief (60 s je Versuch + Wartezeit = die beobachteten 73 s).
+            // Der Retry-Handler sagt es selbst: „A slow server therefore looked like the user pressing
+            // stop." Jetzt wird unterschieden: der Nutzer-Token entscheidet. Ist er unberuehrt, bleibt
+            // die Teilsumme stehen, die Zeile nennt den Grund, und der Lauf gilt nicht als Stopp.
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] upload: aborted from inside the run — not a stop, the run token was untouched ({Reason}). Keeping the partial result. {N} uploaded",
+                ex.Message, summary.Uploaded);
+            summary.TimedOut = true;
             return summary;
         }
         finally

@@ -316,6 +316,13 @@ public class DownloadRunSummary
     /// </summary>
     public bool StopRequested { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the run ended because something inside it was
+    /// cancelled — a request that ran into its timeout, or the watchdog (F-M1036). Deliberately NOT
+    /// <see cref="StopRequested"/>: nobody pressed stop.
+    /// </summary>
+    public bool TimedOut { get; set; }
+
     // Id sanity-check / backfill counters (one aggregate line at run end).
     /// <summary>Searches where results[0] ids were compared against the searched ids.</summary>
     public int IdChecks { get; set; }
@@ -1612,13 +1619,23 @@ public sealed class DownloadPipeline : IDisposable
             _api.ArchiveDiskCache.Hits);
         return summary;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // F-M23: same as the upload pipeline — a run cancelled from outside (user stop,
             // restart, task cancel) must not discard the downloads it already completed.
             // Return the partial summary; the caller still sees the cancel via StopRequested.
             LogUtil.Normal(_logger, "[Sub Scribe-D] download: cancelled — keeping the partial result. {N} saved", summary.Downloaded);
             summary.StopRequested = true;
+            return summary;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // F-M1036: dieselbe Unterscheidung wie im Upload — ein Abbruch von innen ist kein Stopp.
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-D] download: aborted from inside the run — not a stop, the run token was untouched ({Reason}). Keeping the partial result. {N} saved",
+                ex.Message, summary.Downloaded);
+            summary.TimedOut = true;
             return summary;
         }
         finally
