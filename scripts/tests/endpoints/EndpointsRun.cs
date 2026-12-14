@@ -1858,6 +1858,12 @@ internal static class Program
         var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
         // F-M1033: ein geholter Behaelter ohne passende Folge zaehlt und verschwindet nicht.
         var outSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/DownloadOutcome.cs"));
+        Check("F-M1034: jede Zaehlzeile nennt den Absender",
+            f958Pipe.Contains("(source {S}, members {M}, body {B}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains("(body {B}, source {S}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains("({Route}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains(", cand.Provider);", StringComparison.Ordinal),
+            "pack, single und Behaelter ohne Folge nennen die Quelle");
         Check("F-M1033: ein geholter Behaelter zaehlt auch ohne passende Folge",
             f958Pipe.Contains("if (answer.ContainerOnly)", StringComparison.Ordinal)
             && f958Pipe.Contains("bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;", StringComparison.Ordinal)

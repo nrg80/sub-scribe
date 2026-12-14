@@ -59,3 +59,6 @@
 **T615:** Was abgegeben wird, entscheidet die Zahl (F-M1030), in `endpoints`. **4 Pruefungen**. Ein abgegebener Zip mit zehn Eintraegen zaehlt zehn Untertitel, ein Auftrag ohne Koerper zaehlt seine Mitglieder mit Inhalt (und nie null), ein Einzelkoerper mit zwei Fassungen zaehlt zwei gegen eins beim einzelnen SRT, und der Koordinator ruft die Funktion statt `ordered.Count` zu buchen.
 
 **T616:** Die Statistik fuehrt eine Volumen-Zeile je Richtung (F-M1031), in `gui-structure`. **3 Pruefungen**. Es gibt keine eigene Pack-Zeile mehr in der Seite, und die Download- wie die Upload-Zeile tragen Einzel und Behaelter in Datei- und Untertitelzahl.
+
+**T619:** Jede Zaehlzeile nennt den Absender (F-M1034), in `endpoints`. **1 Pruefung**. `pack counted`, `single counted` und `container fetched` tragen `from <Provider>`.
+

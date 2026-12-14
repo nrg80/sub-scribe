@@ -2284,6 +2284,12 @@
       "checks": 2,
       "requirement": "F-M1033",
       "title": "Ein geholter Behaelter ohne passende Folge zaehlt"
+    },
+    "T619": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1034",
+      "title": "Jede Zaehlzeile nennt den Absender"
     }
   }
 }

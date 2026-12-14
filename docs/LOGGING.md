@@ -139,7 +139,7 @@ is a complete report, and the older shape left open which number it meant. The d
 
 Every counted unit names its number on debug level, so a figure in the panel can be traced to the body it came
 from (F-M1029/F-M1030). A downloaded pack says `pack counted "<release>" — N subtitle(s) (source S, members M,
-body B)`, a downloaded single says `single counted "<release>" — N subtitle(s) (body B, source S)`, and an
+body B, from <Provider>)`, a downloaded single says `single counted "<release>" — N subtitle(s) (body B, source S, from <Provider>)`, and an
 uploaded container says `container counted "<Imdb> S<Season> [<Lang>]" — N subtitle(s) (source S, members M,
 body B)`. `body` is what the body itself yielded; `source`/`members` is what the source claimed. Where the two
 disagree, the body won.

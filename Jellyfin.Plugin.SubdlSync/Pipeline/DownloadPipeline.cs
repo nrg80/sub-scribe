@@ -4294,8 +4294,8 @@ public sealed class DownloadPipeline : IDisposable
                     LogUtil.PerItem(
                         _config.LogMode,
                         _logger,
-                        "[Sub Scribe-D] {File} [{Lang}] — container fetched {Release}: {N} subtitle(s), no episode for this item ({Route}) (F-M1033)",
-                        Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.ContainerSubtitles, dl.Route);
+                        "[Sub Scribe-D] {File} [{Lang}] — container fetched {Release}: {N} subtitle(s), no episode for this item ({Route}, from {P}) (F-M1033)",
+                        Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.ContainerSubtitles, dl.Route, cand.Provider);
                     continue;
                 }
 
@@ -7732,9 +7732,9 @@ public sealed class DownloadPipeline : IDisposable
             // F-M998: die Zeile nennt jede Quelle der Zahl — sonst ist am Log nicht zu erkennen, WARUM
             // ein Staffelpack als eine Datei zählt.
             LogUtil.Detail(_config.LogMode, _logger,
-                "[Sub Scribe-D] pack counted \"{Release}\" — {N} subtitle(s) (source {S}, members {M}, body {B})",
+                "[Sub Scribe-D] pack counted \"{Release}\" — {N} subtitle(s) (source {S}, members {M}, body {B}, from {P})",
                 cand.ReleaseName, subs, dl.ContainerSubtitles, cand.ContainerFileCount != 0 ? cand.ContainerFileCount : cand.UnpackFiles.Count,
-                Api.ArchiveDiskCache.CountSubtitleEntries(bytes));
+                Api.ArchiveDiskCache.CountSubtitleEntries(bytes), cand.Provider);
 
             if (ZaehleSeasonPack(cand, true))
             {
@@ -7751,8 +7751,8 @@ public sealed class DownloadPipeline : IDisposable
         // F-M1030: auch der Einzelabruf nennt seine Zahl — sonst ist am Log nicht zu erkennen, WARUM
         // eine Zeile zwei Untertitel zaehlt, und der naechste Leser ist wieder beim Raten.
         LogUtil.Detail(_config.LogMode, _logger,
-            "[Sub Scribe-D] single counted \"{Release}\" — {N} subtitle(s) (body {B}, source {S})",
-            cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes));
+            "[Sub Scribe-D] single counted \"{Release}\" — {N} subtitle(s) (body {B}, source {S}, from {P})",
+            cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes), cand.Provider);
     }
 
 
