@@ -332,7 +332,7 @@ internal static class Program
         Check("F-M664: in tvst steht die Staffel-ZIP vor dem Einzeleintrag der Folgenseite",
             tvstSource664.Contains("SeasonPackAsync(", StringComparison.Ordinal)
             && tvstSource664.IndexOf("SeasonPackAsync(", StringComparison.Ordinal)
-               < tvstSource664.IndexOf("EpisodePagesAsync(", StringComparison.Ordinal)
+               < tvstSource664.IndexOf("SeasonRowsAsync(", StringComparison.Ordinal)
             && tvstSource664.Contains("if (!regulaerGedeckt || !hiGedeckt)", StringComparison.Ordinal),
             "Staffel-ZIP vor der Folgenliste");
         Check("F-M664: die HI-Treffer von tvst gehen erst NACH beiden regulaeren Stufen weiter",
@@ -342,7 +342,7 @@ internal static class Program
             && tvstSource664.IndexOf("hits.AddRange(hiTreffer);", StringComparison.Ordinal)
                > tvstSource664.IndexOf("hiTreffer.Add(treffer);", StringComparison.Ordinal)
             && tvstSource664.IndexOf("hits.AddRange(hiTreffer);", StringComparison.Ordinal)
-               > tvstSource664.LastIndexOf("EpisodePagesAsync(", StringComparison.Ordinal),
+               > tvstSource664.LastIndexOf("SeasonRowsAsync(", StringComparison.Ordinal),
             "Stufe 3 wird am Ende angehaengt, nicht zwischen den Stufen gesammelt");
 
         // ---- 6. the tvsubtitles upload endpoint: dry run, and refusals -------------------------
@@ -549,7 +549,7 @@ internal static class Program
             // F-M670: 21 — die Alt-Tabelle `source_marks` und die Id-Spalte `SubdlId` sind entfallen.
             // F-M671: 22 — die eigenen Kennungen der vier Ebenen.
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
-                .Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal));
+                .Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal));
 
         // ---- 10. eigene Kennzeichen je Quelle und Richtung (F-M488) ---------------------------
         var entities = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
@@ -565,7 +565,7 @@ internal static class Program
             // F-M668: Statt neun Spalten je Tabelle trägt die Gridfilm die Quelle im WERT — Schema 19
             // zieht die zwei Felder der Gridfilm nach und legt die Altspalten nieder.
             // F-M671: der Marker steht auf 22.
-            dbc.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && dbc.Contains("+ \"UploadedId TEXT NULL, \"", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void EnsureBadAppleColumns(", StringComparison.Ordinal)
@@ -682,7 +682,7 @@ internal static class Program
             // Zeile, statt einer Spalte je Quelle an jeder Untertitel-Zeile.
             entities.Contains("public DateTime? UploadedAt { get; set; }", StringComparison.Ordinal)
             && !entities.Contains("public DateTime? SubdlUploadedAt { get; set; }", StringComparison.Ordinal)
-            && dbc.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            && dbc.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && dbc.Contains("\"UploadedAt TEXT NULL, \"", StringComparison.Ordinal));
         Check("the timestamp is set for the source that took the upload, never for another",
             uploadSource.Contains("subdlUploadedAt: subdlMarke.At", StringComparison.Ordinal)
@@ -1218,7 +1218,7 @@ internal static class Program
         Check("F-M557: der Zugeh-Stempel steht JE QUELLE auf der Medienzeile (Schema 16)",
             // F-M668: der Stempel ist eine `file`-Zeile je (Medium, Quelle); die vier Medien-Spalten
             // gibt es nicht mehr, und die Signatur steht als `Fingerprint` daneben.
-            db557.Contains("CurrentSchemaVersion = 24", StringComparison.Ordinal)
+            db557.Contains("CurrentSchemaVersion = 25", StringComparison.Ordinal)
             && !db557.Contains("ADD COLUMN CompleteSubdl TEXT NULL", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"))
                 .Contains("public static void WriteFileMark(", StringComparison.Ordinal)
@@ -1578,17 +1578,328 @@ internal static class Program
 
         var f958Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f958Delta = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatusCounterDelta.cs"));
-        Check("F-M958: ein Download ist der Abruf — verworfene Einzelsubs zaehlen mit",
-            f958Delta.Contains("+ (download?.RejectedFetchedSingle ?? 0)", StringComparison.Ordinal)
-            && f958Delta.Contains("+ (download?.DownloadedWithoutSignificance ?? 0)", StringComparison.Ordinal));
-        Check("F-M958: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
-            f958Delta.Contains("+ (download?.RejectedFetchedPacks ?? 0)", StringComparison.Ordinal));
+        // F-M987: die drei Zahlen stehen jetzt EINMAL am Lauf-Ergebnis; Zuwachs und laufende Anzeige
+        // lesen sie dort. Der Test haelt die Regel, nicht den Ort des Ausdrucks.
+        Check("F-M958/F-M988: ein Download ist der Abruf — verworfen zaehlt mit, Cache nicht",
+            f958Pipe.Contains("private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (dl.ServedFromCache || (!behaelterOhneFolge && (bytes == null || bytes.Length < 100)))", StringComparison.Ordinal)
+            && f958Delta.Contains("download?.StatisticDownloaded ?? 0", StringComparison.Ordinal));
+        Check("F-M958/F-M988: ein Staffelpack ist ein Download, auch wenn er verworfen wird",
+            f958Pipe.Contains("if (ZaehleSeasonPack(cand, true))", StringComparison.Ordinal)
+            && f958Pipe.Contains("public int StatisticSeasonPacks => SeasonPacksDownloaded;", StringComparison.Ordinal)
+            && f958Delta.Contains("download?.StatisticSeasonPacks ?? 0", StringComparison.Ordinal));
         Check("F-M958: was nie herunterkam, ist kein Download und kein Verwurf",
             f958Pipe.Contains("Reject(\"format-api\", _api.LastRejectedByFormat, fetched: false)", StringComparison.Ordinal)
             && f958Pipe.Contains("Reject(\"format-tvst\", _tvstFormatRejected, fetched: false)", StringComparison.Ordinal)
             && f958Pipe.Contains("RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks", StringComparison.Ordinal));
         Check("F-M958: die Verwurf-Zeile zeigt die Teilmenge, nicht die Summe aller Gruende",
-            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.RejectedFetched ?? 0", StringComparison.Ordinal));
+            f958Delta.Contains("rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0", StringComparison.Ordinal)
+            && f958Pipe.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal));
+
+        // ---- F-M988: Download und Upload heissen, was ueber die Leitung ging ------------------------
+        Check("F-M988: eine Antwort aus dem Archiv-Cache ist kein Download",
+            f958Pipe.Contains("dl.ServedFromCache", StringComparison.Ordinal)
+            && f958Pipe.Contains("// F-M988: EIN Zaehler am Abruf, nicht am Ablegen.", StringComparison.Ordinal));
+        Check("F-M988: die Untertitel im Behaelter werden aus den Bytes gezaehlt",
+            f958Pipe.Contains("Api.ArchiveDiskCache.CountSubtitleEntries(bytes)", StringComparison.Ordinal));
+        // F-M998: der Abruf gibt die gewaehlte Folge zurueck, nicht das Archiv — deshalb fragt der
+        // Zaehler zuerst die Quelle, dann die Mitgliederzahl ihrer Suche (tvst meldet sein Staffel-ZIP
+        // so), dann die aufgelisteten Mitglieder, und erst zuletzt den Koerper selbst.
+        var subdlQuelle = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        var abgabeDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1001: ein angenommener Behälter zaehlt nicht als Einzelabgabe",
+            !abgabeDatei.Contains("(label, count) => { summary.Uploaded += count; }", StringComparison.Ordinal)
+            && abgabeDatei.Contains("summary.SeasonPackSubsUploaded +=", StringComparison.Ordinal));
+
+        // F-M1002: Lauf und Pruefstand zaehlen ueber dieselbe Funktion.
+        var abgabeZaehlung = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadCount.cs"));
+        var statistikProbe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/StatsProbe.cs"));
+        Check("F-M1002: der Lauf bucht Einzel und Pack ueber UploadCount",
+            abgabeDatei.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+            && abgabeDatei.Contains("UploadCount.ForPack(", StringComparison.Ordinal));
+        Check("F-M1002: der Pruefstand ruft dieselbe Funktion fuer die Abgabe-Zeilen",
+            statistikProbe.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+            && statistikProbe.Contains("UploadCount.ForPack(", StringComparison.Ordinal));
+        Check("F-M1002: ein Pack ist EINE Datei mit seinen Mitgliedern",
+            abgabeZaehlung.Contains("return (1, Math.Max(1, members));", StringComparison.Ordinal));
+
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): die Zahl kommt aus dem
+        // Behaelter, der rausgeht. Drei Formen mit echten Zahlen — ein Zip mit zehn Eintraegen, ein
+        // Auftrag ohne Koerper (die Quelle baut ihren Zip aus den Mitgliedern) und ein leerer Behaelter.
+        static byte[] Behaelter(int eintraege)
+        {
+            using var puffer = new MemoryStream();
+            using (var archiv = new ZipArchive(puffer, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                for (int n = 1; n <= eintraege; n++)
+                {
+                    using var schreiber = new StreamWriter(archiv.CreateEntry($"Episode.{n:00}.srt").Open(), System.Text.Encoding.UTF8);
+                    schreiber.Write("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+                }
+            }
+
+            return puffer.ToArray();
+        }
+
+        Check("F-M1030: ein abgegebener Zip wird geoeffnet und seine Eintraege gezaehlt",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Behaelter(10), 10) == (1, 10),
+            "zehn Eintraege in einem Behaelter, gezaehlt statt angenommen");
+        Check("F-M1030: baut die Quelle ihren Zip aus den Mitgliedern, zaehlen die Mitglieder mit Inhalt",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 6) == (1, 6)
+            && Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForDeliveredContainer(Array.Empty<byte>(), 0) == (1, 1),
+            "ohne Koerper zaehlen die Mitglieder; ein leerer Behaelter ist nie null");
+        Check("F-M1030: ein Einzelkoerper mit zwei Fassungen ist zwei Untertitel",
+            Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForSingle(1, Behaelter(2)) == (1, 2)
+            && Jellyfin.Plugin.SubScribe.Pipeline.UploadCount.ForSingle(1, System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n")) == (1, 1),
+            "HI und Klartext in einem Koerper (2) gegen ein einzelnes SRT (1)");
+        var koordinatorDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1030: der Koordinator zaehlt den Behaelter, den er sendet",
+            koordinatorDatei.Contains("UploadCount.ForDeliveredContainer(", StringComparison.Ordinal)
+            && koordinatorDatei.Contains("vorbereitet.Request.Bytes,", StringComparison.Ordinal)
+            && !koordinatorDatei.Contains("_countPackUploaded($\"{key.ImdbId} S{key.Season} [{key.Lang}]\", ordered.Count)", StringComparison.Ordinal),
+            "die Zahl kommt nicht mehr aus ordered.Count");
+
+        // F-M1003: der Schreibvorgang wird gegengelesen.
+        // F-M1005: der Live-Schnappschuss muss JEDES Feld aus dem Platz fuellen. Fehlte eines (gemessen:
+        // UploadedSubs), zeigte die Seite waehrend des Laufs "2/0" — die Datei hatte die Zahl schon.
+        var liveDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/LiveRunProgress.cs"));
+        var schnappschuss = liveDatei.Substring(liveDatei.IndexOf("public sealed class LiveRunSnapshot", StringComparison.Ordinal));
+        schnappschuss = schnappschuss.Substring(0, schnappschuss.IndexOf("public double Percent", StringComparison.Ordinal));
+        var schnappFeld = System.Text.RegularExpressions.Regex.Matches(schnappschuss, @"public long (\w+) \{ get; init; \}");
+        var getMethode = liveDatei.Substring(liveDatei.IndexOf("public static LiveRunSnapshot Get(bool upload)", StringComparison.Ordinal));
+        getMethode = getMethode.Substring(0, getMethode.IndexOf("private static LiveRun Slot", StringComparison.Ordinal));
+        var fehlend = schnappFeld.Select(m => m.Groups[1].Value).Where(n => !getMethode.Contains("slot." + n, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Check("F-M1005: jeder Wert des Live-Schnappschusses wird aus dem Platz gefuellt", fehlend.Count == 0,
+            string.Join(", ", fehlend));
+
+        // F-M1006: das Zaehler-Journal. Jedes Delta wird gebucht, die Summenzeile folgt dem Journal.
+        var ledgerDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/StatisticsLedger.cs"));
+        var dbDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        // F-M1007: der Erfolgszweig der Einzelabgabe muss seine Marke MIT Zeitpunkt und Kennung schreiben.
+        // Ohne beides laesst WriteTrackMark den Aufruf fallen, und der naechste Lauf sendet erneut.
+        var abgabeQuelle1007 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        // F-M1008: die Richtungszeile schliesst sich auch dann, wenn ein anderer Pfad sie geoeffnet hat.
+        var verteiler1008 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        var koord1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1010: nur sprachunabhaengige Gruende gelten fuer die ganze Staffel",
+            koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
+            && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
+            && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+        var seed1024 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1024: der Seeder benennt keine Beidatei mehr um",
+            seed1024.Contains("the name is left as it is (F-M1024)", StringComparison.Ordinal)
+            && !seed1024.Contains("private string RenameSidecar(", StringComparison.Ordinal)
+            && !seed1024.Contains("File.Move(loosePath", StringComparison.Ordinal), "");
+
+        var speicher1023 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        Check("F-M1023: ein gespeichertes Urteil wird zurueckgelesen und gemeldet",
+            speicher1023.Contains("NOT stored — the read-back found another value", StringComparison.Ordinal)
+            && speicher1023.Contains("verdict {Id}: {Ergebnis} ({Sig})", StringComparison.Ordinal), "");
+
+        var koord1022 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1022: die Staffel-Phase misst ihre fuenf Teile",
+            koord1022.Contains("public static string? PhaseStats()", StringComparison.Ordinal)
+            && koord1022.Contains("public static void NoteFill(long ticks)", StringComparison.Ordinal)
+            && koord1022.Contains("_hasPackTicks +=", StringComparison.Ordinal)
+            && koord1022.Contains("_sprachTorTicks +=", StringComparison.Ordinal), "");
+
+        var speicher1021 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExtractedTrackStore.cs"));
+        Check("F-M1021: der Text haengt am Inhalt, nicht an Groesse und Zeit",
+            speicher1021.Contains("public static string? ContentKeyFor(", StringComparison.Ordinal)
+            && speicher1021.Contains("public static string? SignatureOf(string? codec, string? title, bool forced, bool isDefault)", StringComparison.Ordinal)
+            && !speicher1021.Contains("stream.Language", StringComparison.Ordinal), "");
+
+        var reg1020 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1020: Spur ueber den Index und gemerkte Quellenfrage",
+            reg1020.Contains("_uploadedMemo", StringComparison.Ordinal)
+            && reg1020.Contains("spuren.Find(x => x.SubPos == subPos)", StringComparison.Ordinal)
+            && reg1020.Contains("private void InvalidateCaches()", StringComparison.Ordinal), "");
+
+        var reg1019 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1019: die drei Fragen messen sich selbst",
+            reg1019.Contains("public static string? GateStats()", StringComparison.Ordinal)
+            && reg1019.Contains("_completeTicks +=", StringComparison.Ordinal)
+            && reg1019.Contains("_terminalTicks +=", StringComparison.Ordinal)
+            && reg1019.Contains("_pairsTicks +=", StringComparison.Ordinal), "");
+
+        var reg1018 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1018: die Spurentabelle wird einmal je Zugriff indiziert",
+            reg1018.Contains("TracksByHash()", StringComparison.Ordinal)
+            && reg1018.Contains("private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>> TracksByHash()", StringComparison.Ordinal), "");
+
+        var seed1017 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1017: ein Registry-Zugriff je Scan, ein Hash je Folge",
+            seed1017.Contains("_scanRegistry ??= new Registry.ContentHashRegistry(db)", StringComparison.Ordinal)
+            && seed1017.Contains("knownHash ?? registry.GetMediaHash(mediaPath)", StringComparison.Ordinal)
+            && seed1017.Contains("UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge)", StringComparison.Ordinal), "");
+
+        var seed1016 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1016: die Profilzeile trennt Ordnerblick und Quellenpruefung",
+            seed1016.Contains("folder {Loose} ms, sources {Quellen} ms", StringComparison.Ordinal)
+            && seed1016.Contains("profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;", StringComparison.Ordinal)
+            && seed1016.Contains("profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;", StringComparison.Ordinal), "");
+
+        var gate1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/LanguageTagGate.cs"));
+        var seed1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1015: der Seeder laesst die Datei unangetastet",
+            seed1015.Contains("writeToContainer: false", StringComparison.Ordinal)
+            && gate1015.Contains("!writeToContainer || !WriteEnabled", StringComparison.Ordinal), "");
+        Check("F-M1015: die Schreibroutine steht hinter der Ausstiegsstelle",
+            gate1015.IndexOf("!writeToContainer", StringComparison.Ordinal)
+            < gate1015.IndexOf("FfmpegTools.WriteLanguageTagsAsync", StringComparison.Ordinal), "");
+        Check("F-M1015: die erkannte Sprache wird im Store notiert",
+            seed1015.Contains("registry.ObserveEmbed(newHash, subPos, lang, hi);", StringComparison.Ordinal), "");
+
+        var disp1014 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
+        Check("F-M1014: die Buchungskennung traegt die laufende Nummer im Zyklus",
+            disp1014.Contains("private string? NaechsteBuchung()", StringComparison.Ordinal)
+            && disp1014.Contains("operationId: NaechsteBuchung());", StringComparison.Ordinal)
+            && disp1014.Contains("_statusBookingSeq", StringComparison.Ordinal), "");
+
+        var reg1013 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
+        var seed1013 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1013: der Scan meldet seinen Fortschritt in die laufende Zeile",
+            reg1013.Contains("public void NoteProgress(string key, string detail)", StringComparison.Ordinal)
+            && reg1013.Contains("!string.Equals(row.Outcome, Outcome.Running", StringComparison.Ordinal)
+            && seed1013.Contains("scanning {profil.Items} of {gesamt}", StringComparison.Ordinal), "");
+
+        var db1012 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1012: jeder Schreibvorgang haelt das Gate des Kontexts",
+            db1012.Contains("lock (Gate)\n        {\n            return SaveChangesGated();", StringComparison.Ordinal)
+            && db1012.Contains("private int SaveChangesGated()", StringComparison.Ordinal), "");
+        Check("F-M1012: der Regressionstest haelt das Gate und misst das Warten",
+            File.Exists(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs"))
+            && ReadText(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs")).Contains("ein Schreibvorgang wartet, solange ein anderer das Gate haelt", StringComparison.Ordinal), "");
+
+        var seeder1011 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1011: der Scan nennt seine Stufen in einer Zeile",
+            seeder1011.Contains("scan profile ({Direction}, F-M1011)", StringComparison.Ordinal)
+            && seeder1011.Contains("private sealed class ScanProfile", StringComparison.Ordinal)
+            && seeder1011.Contains("profil.Log(_logger, dirLabel);", StringComparison.Ordinal), "");
+        Check("F-M1011: die Schleife laeuft ueber die EINMAL gelesene Liste",
+            seeder1011.Contains("var itemListe = _libraryManager.GetItemList(query);", StringComparison.Ordinal)
+            && seeder1011.Contains("foreach (var item in itemListe)", StringComparison.Ordinal), "");
+
+        var pumpe1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1010: die uebrigen Paare der Staffel werden im selben Lauf uebersprungen",
+            pumpe1010.Contains("staffelnAusgeschlossen.Add((packImdb, packSeason))", StringComparison.Ordinal)
+            && pumpe1010.Contains("staffelnAusgeschlossen.Contains((packImdb, packSeason))", StringComparison.Ordinal)
+            && pumpe1010.Contains("LastRefusalIndependentOfLanguage", StringComparison.Ordinal), "");
+
+        Check("F-M1009: auch ein Lauf ohne Eintraege schreibt seine Zeile",
+            verteiler1008.Contains("NoteSilentDirectionRun(upload, fresh.Count)", StringComparison.Ordinal)
+            && verteiler1008.Contains("private void NoteSilentDirectionRun(bool upload, int queued)", StringComparison.Ordinal), "");
+
+        Check("F-M1009: eine geschlossene alte Zeile wird vom naechsten Lauf ueberschrieben",
+            verteiler1008.Contains("F-M1009", StringComparison.Ordinal)
+            && verteiler1008.Contains("a newer run owns the row", StringComparison.Ordinal), "");
+
+        Check("F-M1008: geschlossen wird nach dem GESPEICHERTEN Zustand, nicht nur nach der eigenen Merkung",
+            verteiler1008.Contains("var gespeichert = plugin.WorkerRuns.Get(schluessel);", StringComparison.Ordinal)
+            && verteiler1008.Contains("WorkerRunRegistry.Outcome.Running", StringComparison.Ordinal), "");
+        Check("F-M1008: der Startaufraeumer behauptet keinen Abbruch mehr",
+            ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"))
+                .Contains("no end was recorded", StringComparison.Ordinal), "");
+
+        Check("F-M1007: der Erfolg schreibt Zeitpunkt und Kennung an die Marke",
+            abgabeQuelle1007.Contains("subdlUploadId: vonSubdl ? result.SourceId : null", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("subdlUploadedAt: vonSubdl ? angenommen : null", StringComparison.Ordinal), "");
+        Check("F-M1007: die Seitenwagen-Abgabe schreibt ihre Marke genauso",
+            abgabeQuelle1007.Contains("tvSubtitlesUploadedAt: vonTvst ? angenommen : null", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("osUploadedAt: vonOs ? angenommen : null", StringComparison.Ordinal), "");
+
+        Check("F-M1006: das Journal hat eine eigene Tabelle (count_event)", dbDatei.Contains("CREATE TABLE IF NOT EXISTS count_event"), "");
+        Check("F-M1006: ein Delta wird nur gebucht, wenn es neu ist (INSERT OR IGNORE)", ledgerDatei.Contains("INSERT OR IGNORE INTO count_event"), "");
+        var schreiberDatei = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1006: gebucht wird ohne Umweg ueber eine Summenzeile",
+            ledgerDatei.Contains("INSERT OR IGNORE INTO count_event", StringComparison.Ordinal)
+            && !schreiberDatei.Contains("UPDATE status_stats SET ", StringComparison.Ordinal), "");
+        Check("F-M1006: die Anzeige summiert das Journal statt eine Zeile zu lesen",
+            schreiberDatei.Contains("StatisticsLedger.Sum(db, \"Uploaded\")"), "");
+        Check("F-M1006: der alte Stand wird einmalig als Baseline uebernommen",
+            ledgerDatei.Contains("EnsureBaseline") && ledgerDatei.Contains("BaselineScope + \"|\"") && ledgerDatei.Contains("RecordAll"), "");
+        Check("F-M1006: ein Reset leert das Journal", schreiberDatei.Contains("StatisticsLedger.Clear(db)"), "");
+        Check("F-M1006: Spaltennamen kommen nur aus der festen Liste",
+            ledgerDatei.Contains("Array.IndexOf(Columns, column) < 0"), "");
+        Check("F-M1006: eine Wiederholung schreibt die Summenzeile nicht erneut", schreiberDatei.Contains("statistics replay of operation"), "");
+        Check("F-M1006: der Zyklus ist die Kennung seiner Buchung", ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs")).Contains("\"cycle-\" + _cycleStartedUtc"), "");
+        Check("F-M1006: die Zeile traegt nur noch den Startzeitpunkt", ledgerDatei.Contains("{0}, 'baseline', {1}"), "");
+
+        var statistikSchreiber = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        // F-M1006 (einfache Fassung): die Summenzeile wird nicht mehr fortgeschrieben — es gibt sie als
+        // Zaehler nicht mehr. F-M1003/F-M1004 sind damit erledigt, nicht vergessen: es gibt keinen
+        // zweiten Schreibvorgang, der gelingen kann, ohne die Zahl zu aendern.
+        Check("F-M1006: der Schreiber bucht Ereignisse statt eine Zeile fortzuschreiben",
+            statistikSchreiber.Contains("StatisticsLedger.RecordAll(db, vorgang, deltas)", StringComparison.Ordinal)
+            && !statistikSchreiber.Contains("UPDATE status_stats SET ", StringComparison.Ordinal));
+        Check("F-M998: auch subdl reicht das Kennzeichen der Ablage weiter (sonst zaehlt dasselbe Pack je Folge)",
+            subdlQuelle.Contains("ServedFromCache = outcome.ServedFromCache", StringComparison.Ordinal));
+        Check("F-M998: das Kennzeichen der Ablage erreicht den Zaehler (sonst zaehlt ein Cache-Treffer als Download)",
+            f958Pipe.Contains("ServedFromCache = answer.ServedFromCache", StringComparison.Ordinal));
+        Check("F-M998: der Zaehler kennt Behaelterzahl, Mitgliederzahl und erst zuletzt den Koerper",
+            f958Pipe.Contains("dl.ContainerSubtitles > 1", StringComparison.Ordinal)
+            && f958Pipe.Contains("cand.ContainerFileCount > 0", StringComparison.Ordinal)
+            && f958Pipe.Contains("cand.UnpackFiles.Count > 0", StringComparison.Ordinal));
+
+        // F-M1029 (Betreiber, 14.12.2026: „Immer reinschauen, immer zaaehlen bitte"): der Koerper wird
+        // IMMER geoeffnet und gezaehlt; die Quellenangabe ist nur der Rueckfall, wenn er kein lesbares
+        // Archiv ist. Vorher entschied die Quelle, OB gezaehlt wird.
+        int koerperZuerst = f958Pipe.IndexOf("Api.ArchiveDiskCache.LooksLikeZip(bytes)", StringComparison.Ordinal);
+        int packZweig = f958Pipe.IndexOf("if (behaelterOhneFolge || IstSeasonPack(cand))", StringComparison.Ordinal);
+        Check("F-M1029: ein gelieferter Behaelter wird geoeffnet, ein Einzelkoerper zaehlt die Quelle",
+            koerperZuerst > 0 && packZweig > koerperZuerst
+            && f958Pipe.Contains("imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes)", StringComparison.Ordinal)
+            && !f958Pipe.Contains("int subs = SubtitleCountOf(dl, cand, bytes);", StringComparison.Ordinal),
+            "LooksLikeZip entscheidet, wer die Zahl liefert — vor der Pack-Frage");
+
+        // F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"): eine
+        // Engine, die den Behaelter oeffnet und EINE Folge liefert, nennt seine Eintraege. Ohne die
+        // Zahl sieht der Zaehler nur eine Datei mit einem Untertitel.
+        var subf2mEngine = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mEngine.cs"));
+        // F-M1033: ein geholter Behaelter ohne passende Folge zaehlt und verschwindet nicht.
+        var outSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/DownloadOutcome.cs"));
+        var oshashSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"));
+        Check("F-M1037: der oshash-Aufraeumer nennt seinen Bestand",
+            oshashSrc.Contains("oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified", StringComparison.Ordinal)
+            && oshashSrc.Contains("oshash prune skipped — no library root to verify against", StringComparison.Ordinal)
+            && oshashSrc.Contains("oshash prune skipped — root {Root}", StringComparison.Ordinal),
+            "Debug-Zeilen in OshashCache");
+        var refreshSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check("F-M1037: der Refresh gibt dem Aufraeumer einen Logger",
+            refreshSrc.Contains("new Registry.OshashCache(db, _logger)", StringComparison.Ordinal),
+            "sonst schweigt der Aufraeumer ueber 1.691 Saetze");
+        Check("F-M1036: ein Abbruch von innen ist kein Nutzer-Stopp",
+            f958Pipe.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && f958Pipe.Contains("not a stop, the run token was untouched", StringComparison.Ordinal)
+            && f958Pipe.Contains("summary.TimedOut = true;", StringComparison.Ordinal),
+            "der Upload unterscheidet Nutzer-Stopp und Timeout");
+        var dlSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1036: dieselbe Unterscheidung im Download",
+            dlSrc.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && dlSrc.Contains("not a stop, the run token was untouched", StringComparison.Ordinal)
+            && dlSrc.Contains("public bool TimedOut { get; set; }", StringComparison.Ordinal),
+            "der Download meldet einen Timeout ebenfalls als solchen");
+        Check("F-M1034: jede Zaehlzeile nennt den Absender",
+            f958Pipe.Contains("(source {S}, members {M}, body {B}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains("(body {B}, source {S}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains("({Route}, from {P})", StringComparison.Ordinal)
+            && f958Pipe.Contains(", cand.Provider);", StringComparison.Ordinal),
+            "pack, single und Behaelter ohne Folge nennen die Quelle");
+        Check("F-M1033: ein geholter Behaelter zaehlt auch ohne passende Folge",
+            f958Pipe.Contains("if (answer.ContainerOnly)", StringComparison.Ordinal)
+            && f958Pipe.Contains("bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;", StringComparison.Ordinal)
+            && f958Pipe.Contains("if (behaelterOhneFolge || IstSeasonPack(cand))", StringComparison.Ordinal)
+            && outSrc.Contains("public bool ContainerOnly { get; init; }", StringComparison.Ordinal),
+            "OutcomeOf traegt den Behaelter, ZaehleAbruf bucht ihn, der Lauf macht weiter");
+        Check("F-M1032: die entpackende Engine meldet die Eintraege ihres Behaelters",
+            subf2mEngine.Contains("ContainerSubtitles = imZip,", StringComparison.Ordinal)
+            && subf2mEngine.Contains("ContainerSubtitles = imZipGecacht,", StringComparison.Ordinal),
+            "Netz und Ablage nennen dieselbe Zahl");
+        string terms988 = await File.ReadAllTextAsync(Path.Combine(root, "docs", "TERMS.md")).ConfigureAwait(false);
+        Check("F-M988: die Begriffe stehen im Glossar — download von der Quelle, upload zur Quelle",
+            terms988.Contains("- **download** — a subtitle or a pack that comes from a source to us", StringComparison.Ordinal)
+            && terms988.Contains("- **upload** — a subtitle or a pack that goes from us to a source", StringComparison.Ordinal)
+            && terms988.Contains("**files/subs**", StringComparison.Ordinal));
 
         var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
@@ -1713,7 +2024,7 @@ internal static class Program
         var coord611 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("F-M611: der Fuellversuch schreibt sein Urteil mit der Signatur der Staffel",
             coord611.Contains("public Func<string, int, string>? SeasonSignature { get; set; }", StringComparison.Ordinal)
-            && coord611.Contains("private void Refuse(string imdbId, int season, string lang, bool hi, string reason)", StringComparison.Ordinal)
+            && coord611.Contains("private void Refuse(string imdbId, int season, string lang, bool hi, string reason, bool independentOfLanguage = false)", StringComparison.Ordinal)
             && coord611.Contains("SeasonPack.LangTag(lang, hi) + FillTagSuffix", StringComparison.Ordinal)
             && coord611.Contains("Registry.PackSeasonStore.NoPack, reason);", StringComparison.Ordinal));
         Check("F-M611: ein gespeichertes Urteil verhindert die naechste Extraktion, solange die Signatur gleich bleibt",
@@ -1721,7 +2032,7 @@ internal static class Program
             && coord611.Contains("LastSkipReason = $\"no pack ({altGrund}), the verdict is stored with the files' signature (F-M611)\"", StringComparison.Ordinal)
             && coord611.Contains("LastRefusal = null;", StringComparison.Ordinal));
         Check("F-M611: beide Abbruchwege (vor und nach der Extraktion) hinterlassen ein Urteil",
-            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\");", StringComparison.Ordinal)
+            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\",", StringComparison.Ordinal)
             && coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join\");", StringComparison.Ordinal)
             && coord611.Contains("Refuse(imdbId, season, lang, hi, \"the files do not carry this language in every aired episode\");", StringComparison.Ordinal));
         Check("F-M611: die Pipeline reicht die Signatur aus der Planung an den Koordinator",
@@ -2402,7 +2713,8 @@ internal static class Program
         // --- F-M910: ein Behälter zaehlt als gespeichert und loest den Refresh aus -----------------
         var pipe909 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M910: die Schlusszeile nennt die Behälter neben den Einzeldateien",
-            pipe909.Contains("\" ({Packs} as season pack) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio)", StringComparison.Ordinal)
+            // F-M982: die Pack-Zeile nennt ihre Dateien UND deren Untertitel (files/subs).
+            pipe909.Contains("{Packs} season pack file(s) ({PackSubs} subtitle(s) in them, files/subs) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio)", StringComparison.Ordinal)
             && pipe909.Contains("summary.SeasonPacksDownloaded,", StringComparison.Ordinal));
         Check("F-M910: der Bibliotheks-Refresh zaehlt gespeicherte Behälter mit",
             pipe909.Contains("summary.Downloaded + summary.SeasonPacksDownloaded <= 0", StringComparison.Ordinal));
@@ -2480,7 +2792,7 @@ internal static class Program
                 .Contains("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle", StringComparison.Ordinal));
         Check("F-M928: der Zaehler laeuft durch den einen Schreiber (Delta, Plugin, Live-Stand)",
             delta928.Contains("fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0", StringComparison.Ordinal)
-            && plugin928.Contains("row.FittedToSubtitle += fittedToSubtitle;", StringComparison.Ordinal)
+            && plugin928.Contains("(\"FittedToSubtitle\", fittedToSubtitle)", StringComparison.Ordinal)
             && plugin928.Contains("row.FittedToSubtitle = 0;", StringComparison.Ordinal)
             && live928.Contains("slot.FittedToSubtitle = Math.Max(0, fittedToSubtitle);", StringComparison.Ordinal)
             && pipe909.Contains("fittedToSubtitle: summary.FittedToSubtitle", StringComparison.Ordinal));
@@ -2734,8 +3046,7 @@ internal static class Program
         Check("F-M555/F-M963: der Handler fasst nur Adressen mit Eintrag in der Richtlinie an, der Schluessel traegt keinen api_key",
             cacheHandler != null
             && cacheHandler.Contains("public static (string Scope, TimeSpan Ttl)? Policy(Uri? uri)", StringComparison.Ordinal)
-            && cacheHandler.Contains("api.subsource.net", StringComparison.Ordinal)
-            && cacheHandler.Contains("api.subdl.com", StringComparison.Ordinal)
+            && cacheHandler.Contains("api.themoviedb.org", StringComparison.Ordinal)
             && cacheHandler.Contains("part.StartsWith(\"api_key=\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
             && cacheHandler.Contains("private const string KeyPrefix = \"url:\";", StringComparison.Ordinal));
         Check("F-M555: er sitzt in BEIDEN HTTP-Ketten (sonst hilft er nur der Haelfte der Aufrufe)",
@@ -3444,7 +3755,7 @@ internal static class Program
                     && nachher?.TvstShowId == "512"
                     // F-M507: der Marker ist inzwischen 14 — die Datei wird auf den Stand DIESES Builds
                     // gehoben, und der Bestand muss das aushalten.
-                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 24,
+                    && legacyDb.Meta.FindById("db")?.SchemaVersion == 25,
                     "bestand=" + (bestand?.ImdbId ?? "-") + "/" + (bestand?.TmdbId ?? "-")
                     + "/tvst=" + (vorherTvst ?? "<null>")
                     + " nachher=" + (nachher?.TvstShowId ?? "-")
@@ -3820,7 +4131,7 @@ internal static class Program
                     && filmAuf.Status == MsubMovieStatus.Found
                     && gespeichert == "102"
                     && zweiteRunde.Status == MsubMovieStatus.Stored
-                    && msubStore.Meta.FindById("db")?.SchemaVersion == 24,
+                    && msubStore.Meta.FindById("db")?.SchemaVersion == 25,
                     "id=" + (gespeichert ?? "<null>") + " status=" + filmAuf.Status + "/" + zweiteRunde.Status
                     + " marker=" + msubStore.Meta.FindById("db")?.SchemaVersion);
             }
@@ -3905,7 +4216,7 @@ internal static class Program
                 && alteTabellen == 0
                 // F-M670: der Marker steht auf 21 (Alt-Tabelle und Id-Spalte sind entfallen).
                 // F-M671: 22 — die eigenen Kennungen.
-                && marker == 24
+                && marker == 25
                 && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                     .Contains("\"RefusalSignature TEXT NULL, \"", StringComparison.Ordinal),
                 "file=" + string.Join(",", medienSpalten.Where(x => x.StartsWith("Msub", StringComparison.Ordinal)))
@@ -3926,7 +4237,7 @@ internal static class Program
                 // Nachzieh-Listen; die Gridfilm führt die Quelle als Wert, und der Quellenname ist derselbe
                 // wie in der API (eine Schreibweise, zwei Schichten).
                 // F-M671: der Marker steht auf 22; die Nummer am Medium steht in der DDL der Datei.
-                dbSource.Contains("public const int CurrentSchemaVersion = 24;", StringComparison.Ordinal)
+                dbSource.Contains("public const int CurrentSchemaVersion = 25;", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE sidecars ADD COLUMN MoviesubtitlesDownloadId", StringComparison.Ordinal)
                 && !dbSource.Contains("ALTER TABLE embeds ADD COLUMN MoviesubtitlesUploadedAt", StringComparison.Ordinal)
                 && dbSource.Contains("+ \"MsubMovieId TEXT NULL, \"", StringComparison.Ordinal)
@@ -4634,6 +4945,110 @@ internal static class Program
             && pluginDatei.Contains("(F-M621)", StringComparison.Ordinal)
             && pluginDatei.IndexOf("ClearOnStartup", StringComparison.Ordinal)
                 < pluginDatei.IndexOf("CloseOpenRunsOnStartup(", StringComparison.Ordinal));
+
+        // ---- F-M984: wer die Richtungszeile oeffnet, schliesst sie auch -------------------------------
+        // Gemessen auf prod am 12.12.2026: die Upload-Zeile stand von 20:08 bis 05:29 auf "run", obwohl
+        // der Lauf um 20:16 mit "upload: finished" endete — der Prozessstart schrieb dann "process
+        // ended mid-run" darueber, und der Betreiber las einen Fehlschlag, der keiner war.
+        string dispatcher984 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "ScheduledTasks", "ScribeEventDispatcher.cs")).ConfigureAwait(false);
+        Check(
+            "F-M984: der Lauf merkt sich, dass er die Richtungszeile geoeffnet hat",
+            dispatcher984.Contains("NoteDirectionRowOpened(", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedUp", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedDown", StringComparison.Ordinal));
+        Check(
+            "F-M984: ein geoeffneter Lauf schliesst seine Zeile auch ohne eigenen Ergebnis-Satz",
+            dispatcher984.Contains("if (outcome == null && detail == null && !geoeffnet)", StringComparison.Ordinal)
+            && dispatcher984.Contains("run ended without a summary of its own", StringComparison.Ordinal));
+        Check(
+            "F-M984: der Merker faellt beim Schliessen, nicht beim Oeffnen",
+            dispatcher984.Contains("_dirStartedUp = false;", StringComparison.Ordinal)
+            && dispatcher984.Contains("_dirStartedDown = false;", StringComparison.Ordinal));
+
+        // ---- F-M987: F-M958 gilt auch fuer den laufenden Lauf ----------------------------------------
+        string dl987 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs")).ConfigureAwait(false);
+        Check(
+            "F-M987: die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs",
+            dl987.Contains("public int StatisticDownloaded =>", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticRejected =>", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticSeasonPacks =>", StringComparison.Ordinal)
+            && !dl987.Contains("rejectedDownload: summary.RejectedCandidates", StringComparison.Ordinal));
+        Check(
+            "F-M987: verworfen ist die Teilmenge der geladenen (F-M958c), laufend wie gespeichert",
+            dl987.Contains("public int StatisticRejected => RejectedFetched;", StringComparison.Ordinal)
+            && dl987.Contains("public int StatisticDownloaded => Downloaded;", StringComparison.Ordinal));
+
+        // ---- F-M989/F-M993: abgelegt wird die geparste Antwort, nicht die Seite ---------------------
+        string cached993 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "CachedSearchEngine.cs")).ConfigureAwait(false);
+        string registry993 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Sources", "SourceRegistry.cs")).ConfigureAwait(false);
+        Check(
+            "F-M993: die Huelle sitzt um die Engine, nicht um den Download-Endpunkt",
+            cached993.Contains("public sealed class CachedSearchEngine : ISourceEngine", StringComparison.Ordinal)
+            && registry993.Contains("Seal(new CachedSearchEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
+            && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
+        Check(
+            "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)", StringComparison.Ordinal)
+            && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
+            && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
+        Check(
+            "F-M993: Suche 60 Minuten, leere Antwort 30 Minuten, ein Fehler wird nicht abgelegt",
+            cached993.Contains("TimeSpan.FromMinutes(60)", StringComparison.Ordinal)
+            && cached993.Contains("TimeSpan.FromMinutes(30)", StringComparison.Ordinal)
+            && cached993.Contains("if (answer.Fault is null)", StringComparison.Ordinal));
+        Check(
+            "F-M993/F-M994: die Suche geht breit durch die Huelle, verengt wird nach dem Lesen",
+            cached993.Contains("_inner.SearchAsync(wide, ct)", StringComparison.Ordinal)
+            && cached993.Contains("Languages = _targets.Count == 0 ? request.Languages : _targets,", StringComparison.Ordinal)
+            && cached993.Contains("return Narrow(answer, request);", StringComparison.Ordinal)
+            && cached993.Contains("=> _inner.FetchAsync(request, ct);", StringComparison.Ordinal));
+
+        // ---- F-M990: jeder Cache-Zugriff protokolliert, aber nur auf Debug --------------------------
+        string arch990 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ArchiveDiskCache.cs")).ConfigureAwait(false);
+        string fit990 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Qa", "AudioFitCache.cs")).ConfigureAwait(false);
+        Check(
+            "F-M990: der Datei-Cache protokolliert Lesen und Schreiben auf Debug, nicht auf Normal",
+            arch990.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
+            && arch990.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
+            && !arch990.Contains("LogUtil.Normal(_logger, \"[Sub Scribe-Cache] hit", StringComparison.Ordinal));
+        Check(
+            "F-M990: die Ablage der geparsten Antwort protokolliert Lesen, Fehltreffer und Schreiben",
+            cached993.Contains("[Sub Scribe-Answer] read hit", StringComparison.Ordinal)
+            && cached993.Contains("[Sub Scribe-Answer] read miss", StringComparison.Ordinal)
+            && cached993.Contains("[Sub Scribe-Answer] write", StringComparison.Ordinal));
+        Check(
+            "F-M990: der Klang-Speicher protokolliert Lesen, Schreiben und Loeschen",
+            fit990.Contains("read hit", StringComparison.Ordinal)
+            && fit990.Contains("read miss", StringComparison.Ordinal)
+            && fit990.Contains("reset cleared the store", StringComparison.Ordinal));
+
+        // ---- F-M991: gecacht wird der geparste Abruf, HTML wie JSON -------------------------------
+        string handler991 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCacheHandler.cs")).ConfigureAwait(false);
+        Check(
+            "F-M991: die Untertitel-Schnittstellen haben keine Roh-Regel mehr",
+            !handler991.Contains("subdl:search", StringComparison.Ordinal)
+            && !handler991.Contains("os:search", StringComparison.Ordinal)
+            && !handler991.Contains("subsource:title", StringComparison.Ordinal)
+            && !handler991.Contains("subsource:page", StringComparison.Ordinal));
+        Check(
+            "F-M991: nur die Kennungs-Antworten von TMDb bleiben roh",
+            handler991.Contains("tmdb:search", StringComparison.Ordinal)
+            && handler991.Contains("tmdb:detail", StringComparison.Ordinal));
+
+        string reset992 = await File.ReadAllTextAsync(
+            Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeReset.cs")).ConfigureAwait(false);
+        Check(
+            "F-M992: die Ablage laesst sich allein leeren — mit Bestaetigung und nur fuer Verwalter",
+            reset992.Contains("public IActionResult CacheReset([FromQuery] string confirm = \"\")", StringComparison.Ordinal)
+            && reset992.Contains("ApiSearchCache.Clear();", StringComparison.Ordinal)
+            && reset992.Contains("confirmation-missing", StringComparison.Ordinal));
 
         // ---- F-M623: der aufgeschobene Zyklus bekommt eine eigene Zeile ------------------------------
         string coordDatei = await File.ReadAllTextAsync(
@@ -5855,9 +6270,9 @@ internal static class Program
             Traegt805(quellen805["ScribeAdoptController.cs"], Schreiben805, "HttpPost(\"AdoptUploads\")]"),
             "AdoptUploads geprueft");
         Check(
-            "F-M805: resetting state, resetting one path and restoring a backup are administrator actions",
-            Zaehle805(quellen805["ScribeReset.cs"], Schreiben805) == 3,
-            "drei schreibende Aktionen gezaehlt");
+            "F-M805: reset, one path, restore and the shelf reset are administrator actions",
+            Zaehle805(quellen805["ScribeReset.cs"], Schreiben805) == 4, // F-M992: CacheReset dazu
+            "vier schreibende Aktionen gezaehlt");
         Check(
             "F-M805: listing the backups needs a signed-in user",
             Traegt805(quellen805["ScribeReset.cs"], Lesen805, "HttpGet]"),
@@ -6569,7 +6984,10 @@ internal static class Program
             {
                 "tvshow-512.html" => "tvshow-512.html",
                 "tvshow-512-2.html" => "tvshow-512-2.html",
-                _ when path.StartsWith("episode-", StringComparison.Ordinal) => "episode-31911.html",
+                // F-M995: die Staffelseite nennt je Folge ihre eigene Seite. Die Attrappe hat nur EINE
+                // davon (2x24 → 31911); jede andere Folge bekommt 404 — so wie eine Seite, die es nicht
+                // gibt. Vorher antwortete sie auf JEDE Folge mit derselben Seite.
+                "episode-31911.html" => "episode-31911.html",
                 _ when path.StartsWith("subtitle-", StringComparison.Ordinal) => "subtitle-page.html",
                 _ => null,
             };

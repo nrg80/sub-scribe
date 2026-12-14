@@ -33,11 +33,11 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 
 /// <summary>
-/// F-M313: what one sidecar observation pass produced. Two numbers, deliberately not one.
+/// What one sidecar observation pass produced. F-M1024: the pass no longer renames anything, so the
+/// number of renamed files is gone with the act.
 /// </summary>
 /// <param name="Rows">Registry rows created or changed.</param>
-/// <param name="Renamed">Loose files renamed so their name carries the detected language (F-M278).</param>
-public readonly record struct SidecarObservation(int Rows, int Renamed);
+public readonly record struct SidecarObservation(int Rows);
 
 /// <summary>Result of one seeder pass: fresh candidate lists per direction.</summary>
 public sealed class SeedSnapshot
@@ -61,14 +61,6 @@ public sealed class SeedSnapshot
     /// the dispatcher — the seeder has no other channel to the row.
     /// </summary>
     public int LanguageCodesAllocated { get; set; }
-
-    /// <summary>
-    /// F-M313: LOOSE subtitle files this scan renamed so their name carries the detected language
-    /// (F-M278). Kept apart from <see cref="LanguageCodesAllocated"/> because it is a different act
-    /// on a different kind of file — a container gets a tag INSIDE, a loose .srt gets a new NAME —
-    /// and a reader seeing one number must be able to tell which happened.
-    /// </summary>
-    public int LooseSubtitlesRenamed { get; set; }
 }
 
 /// <summary>One queue entry (shared by seeder and dispatcher).</summary>
@@ -295,8 +287,33 @@ public sealed class ScribeSeeder
                 IsVirtualItem = false
             };
 
-            foreach (var item in _libraryManager.GetItemList(query))
+            // F-M1011 (Auftrag 13.12.2026: „inwieweit laesst sich der seeding-prozess optimieren"):
+            // ein Leerlauf kostete 5:51 fuer „0 upload queued" — ohne Messung waere jede Optimierung
+            // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
+            _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
+            Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
+            var profil = new ScanProfile();
+            var listeTakt = System.Diagnostics.Stopwatch.StartNew();
+            var itemListe = _libraryManager.GetItemList(query);
+            profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
+
+            int gesamt = itemListe.Count;
+            foreach (var item in itemListe)
             {
+                profil.Items++;
+
+                // F-M1013: alle 250 Eintraege den Fortschritt in die laufende Zeile schreiben. Ein Scan
+                // ueber 2 649 Eintraege dauert sechs Minuten; ohne diese Zeile ist „running" von aussen
+                // nicht von einer haengenden Zeile zu unterscheiden.
+                if (profil.Items % 250 == 0)
+                {
+                    Plugin.Instance?.WorkerRuns.NoteProgress(
+                        Registry.WorkerRunRegistry.SeederKey,
+                        $"scanning {profil.Items} of {gesamt}");
+                }
+
+                var itemTakt = System.Diagnostics.Stopwatch.StartNew();
+
                 // F-M903 (measured 04.12.2026): a scan that was running when Jellyfin disposed the
                 // plugin went on for the rest of the library, and from that moment on every item
                 // failed on the disposed service provider — 721 items in one minute, all of them
@@ -354,7 +371,9 @@ public sealed class ScribeSeeder
                 // selbst las) und das Tor (das bisher einen zweiten las); der Lauf liest danach die
                 // Zeilen aus der Ablage. Gemessen: vier Verzeichnis-Abfragen je Item, drei davon
                 // innerhalb von Sekunden doppelt.
+                long vorSidecar = itemTakt.ElapsedMilliseconds;
                 var sidecarListing = Registry.SidecarNaming.List(mediaPath);
+                profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // F-M257: record what the container CARRIES before deciding anything about it.
                 // The embedded area's only writer was the upload pipeline, so with the shipped
@@ -362,11 +381,13 @@ public sealed class ScribeSeeder
                 // "absent" forever for tracks that were right there. The scan already walks every
                 // item and the streams are cheap here; the write is idempotent after the first pass.
                 // F-M259: the same for the loose .srt files beside the media.
+                long vorObserve = itemTakt.ElapsedMilliseconds;
                 ObserveSidecarFacts(mediaPath, sidecarListing);
                 // F-M313: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
-                snapshot.LooseSubtitlesRenamed += ObserveSidecarFacts(mediaPath).Renamed;
+                _ = ObserveSidecarFacts(mediaPath); // F-M1024: nichts wird mehr umbenannt, also nichts zu zaehlen
+                profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
 
                 // F-M261 (user decision 30.09.2026): allocate missing language codes BEFORE the
                 // queue decision. This is a seeder job and not a pipeline job, and the order is the
@@ -379,7 +400,9 @@ public sealed class ScribeSeeder
                 // F-M311: the return value is the number of codes WRITTEN (0 in a dry run or with
                 // the switch off), and it goes on the snapshot because only the dispatcher may
                 // write the statistics row.
+                long vorAlloc = itemTakt.ElapsedMilliseconds;
                 snapshot.LanguageCodesAllocated += AllocateMissingLanguageCodes(mediaPath, item, itemStreams);
+                profil.AllocMs += itemTakt.ElapsedMilliseconds - vorAlloc;
 
                 // Event path: only the changed libraries (user decision 12.09.2026,
                 // extended 12.09.2026: targeted growth — each changed library JOINS
@@ -411,14 +434,20 @@ public sealed class ScribeSeeder
                 // SubDL-Konto noch darf; ist eine andere Quelle da, haelt es das Einreihen nicht auf.
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
-                if (dir != ScribeEventDispatcher.CycleDirection.UploadOnly
+                long vorDownTor = itemTakt.ElapsedMilliseconds;
+                bool downloadTodo = dir != ScribeEventDispatcher.CycleDirection.UploadOnly
                     && downloadQueueable
-                    && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing))
+                    && IsDownloadTodo(item, mediaPath, config, itemStreams, sidecarListing);
+                profil.DownloadGateMs += itemTakt.ElapsedMilliseconds - vorDownTor;
+                if (downloadTodo)
                 {
                     snapshot.Download.Add(Clone(qi));
                 }
 
-                if (dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled)
+                long vorUpTor = itemTakt.ElapsedMilliseconds;
+                bool upGateGelaufen = dir != ScribeEventDispatcher.CycleDirection.DownloadOnly && config.AnyUploadEnabled;
+                profil.UploadTorStart = upGateGelaufen;
+                if (upGateGelaufen)
                 {
                     // F-M725: die lose Dateiliste EINMAL je Item — und nur hier, weil nur der
                     // Upload-Zweig sie braucht (ein reiner Download-Scan soll die Verzeichnisse nicht
@@ -426,10 +455,28 @@ public sealed class ScribeSeeder
                     // wuerden alte Namen befragt. Vorher fragte jede Quelle (bis zu drei) und jede
                     // Verzweigung in UploadTodoFor dieselben Verzeichnisse erneut — bis zu neun
                     // Durchläufe je Item, gemessen 209,8 s gegen 75,1 s bei 2 500 Items.
+                    long vorLoose = itemTakt.ElapsedMilliseconds;
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
+                    profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;
+                    long vorQuellen = itemTakt.ElapsedMilliseconds;
                     // F-M546: die Queue wird je Quelle gefuellt. Ein Item, das nur tvst noch braucht,
                     // steht danach nur in der tvst-Queue — SubDL und mst halten es nicht mehr offen.
-                    var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose);
+                    // F-M1017: EIN Hash je Folge, danach nur noch durchreichen.
+                    string? hashDerFolge = null;
+                    try
+                    {
+                        hashDerFolge = new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext)
+                            .GetMediaHash(mediaPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogUtil.Detail(_logger, "[Sub Scribe-Seed] media hash not readable for {File}: {Msg}",
+                            System.IO.Path.GetFileName(mediaPath), ex.Message);
+                    }
+
+                    var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
+                    profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
+                    profil.GateItems++;
                     if (todoQuellen.Count > 0)
                     {
                         var eintrag = Clone(qi);
@@ -450,6 +497,13 @@ public sealed class ScribeSeeder
                         }
                     }
                 }
+
+                if (upGateGelaufen)
+                {
+                    profil.UploadGateMs += itemTakt.ElapsedMilliseconds - vorUpTor;
+                }
+
+                profil.LoopMs += itemTakt.ElapsedMilliseconds;
             }
 
             // F-M111: LIFO + id-less partition (user decision 12.09.2026).
@@ -477,6 +531,7 @@ public sealed class ScribeSeeder
                         PerSourceSummary(snapshot))
                     : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} download queued", snapshot.Download.Count);
             LogUtil.Normal(_logger, "[Sub Scribe-Seed] scan finished ({Direction}) — {Covered}", dirLabel, covered);
+            profil.Log(_logger, dirLabel);
         }
         catch (Exception ex)
         {
@@ -747,7 +802,8 @@ public sealed class ScribeSeeder
         string mediaPath,
         Configuration.PluginConfiguration config,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null)
+        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        string? knownHash = null)
     {
         var offen = new List<Configuration.SubtitleProvider>();
         try
@@ -759,7 +815,7 @@ public sealed class ScribeSeeder
             bool? isSeries = MediaKindFor(item, mediaPath);
             foreach (var quelle in UploadSources(config, isSeries))
             {
-                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose))
+                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose, knownHash))
                 {
                     offen.Add(quelle);
                 }
@@ -909,12 +965,18 @@ public sealed class ScribeSeeder
         Configuration.PluginConfiguration config,
         Configuration.SubtitleProvider quelle,
         StreamProbe? probe = null,
-        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null)
+        List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
+        string? knownHash = null)
     {
         try
         {
             var db = Plugin.Instance!.SharedDbContext;
-            var registry = new Registry.ContentHashRegistry(db);
+
+            // F-M1017: EIN Registry (und damit EIN OshashCache) je Scan. Vorher baute jeder Aufruf
+            // sein eigenes, und jeder frische Cache hat die Tabelle der Datei-Hashes neu gelesen —
+            // bei ~4.000 Aufrufen je Scan ist das der Unterschied zwischen 198 s und unter einer
+            // Sekunde. Der Cache ist DB-gestuetzt, muss aber dieselbe Instanz sein, um zu wirken.
+            var registry = _scanRegistry ??= new Registry.ContentHashRegistry(db);
 
             var allSubs = (probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))?
                 .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
@@ -934,7 +996,7 @@ public sealed class ScribeSeeder
                     return false;
                 }
 
-                string looseHash = registry.GetMediaHash(mediaPath);
+                string looseHash = knownHash ?? registry.GetMediaHash(mediaPath);
                 if (looseHash == null)
                 {
                     return true;
@@ -943,7 +1005,11 @@ public sealed class ScribeSeeder
                 return SidecarsNeedWork(looseOnly, looseHash, quelle);
             }
 
-            string? mediaHash = registry.GetMediaHash(mediaPath);
+            // F-M1017: der Medien-Hash wird EINMAL je Folge berechnet (Aufrufer) und hier nur
+            // uebergeben. Vorher holte sich JEDE Quelle einen eigenen ContentHashRegistry mit eigenem,
+            // leerem Oshash-Cache — und jede dieser Instanzen hat die Datei neu gelesen. Gemessen:
+            // 198 s fuer 1.626 Folgen; mit warmem Cache lag derselbe Scan bei 0,8 s.
+            string? mediaHash = knownHash ?? registry.GetMediaHash(mediaPath);
             if (mediaHash == null)
             {
                 return true;
@@ -1239,11 +1305,16 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
+            // F-M1015: NUR erkennen, NICHTS in die Datei schreiben. Die Anweisung vom 13.12.2026 ist
+            // eindeutig („Lass das file unangetastet"): ein Kennzeichen im Container macht aus einer
+            // 55652-Byte-Datei eine andere, aendert ihren Hash und zwingt danach jeden Store-Umzug mit.
+            // Die Sprache ist im Store genauso gut aufgehoben — und der Hash bleibt stabil.
             var resolved = gate.RunAsync(
-                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
+                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None,
+                    writeToContainer: false)
                 .GetAwaiter().GetResult();
 
-            if (resolved.Written == 0)
+            if (resolved.Tracks.Count == 0)
             {
                 return 0;
             }
@@ -1268,6 +1339,12 @@ public sealed class ScribeSeeder
             // rest of this scan. Writing the gate's own verdict is the only way the queue decision
             // below sees the corrected language (the same reason DownloadPipeline keeps
             // _resolvedByPosition alongside its own observation pass).
+            // F-M1015: erst die normale Beobachtung, DANN das Ergebnis der Erkennung. Vorher stand es
+            // umgekehrt, und weil Jellyfin seine Stream-Liste innerhalb eines Scans zwischenspeichert,
+            // konnte der zweite Durchgang die eben notierte Sprache wieder als „unbekannt" ueberschreiben.
+            // Die erkannte Sprache ist die bessere Auskunft und muss zuletzt stehen.
+            ObserveEmbeddedFacts(item, mediaPath, probe);
+
             string? newHash = resolved.NewHash ?? registry.GetMediaHash(mediaPath);
             if (!string.IsNullOrEmpty(newHash))
             {
@@ -1277,11 +1354,6 @@ public sealed class ScribeSeeder
                     registry.ObserveEmbed(newHash, subPos, lang, hi);
                 }
             }
-
-            // The remaining tracks of the file (the ones whose tag was already readable) are still
-            // recorded by the normal pass. Derselbe Stream-Blick wie oben (F-M725): Jellyfin liefert
-            // innerhalb eines Scans dieselbe gecachte Liste, ein zweiter Aufruf brachte nie etwas Neues.
-            ObserveEmbeddedFacts(item, mediaPath, probe);
 
             // F-M311 (user decision 07.10.2026): the statistics line counts FILES, not codes — so a
             // file that got three tags counts once, not three times. Which is the question the line
@@ -1328,6 +1400,9 @@ public sealed class ScribeSeeder
     /// unveraendertes Verhalten an jeder Aufrufstelle.
     /// </para>
     /// </summary>
+    /// <summary>F-M1017: der eine Registry-Zugriff eines Scans (siehe UploadTodoFor).</summary>
+    private Registry.ContentHashRegistry? _scanRegistry;
+
     private sealed class StreamProbe
     {
         private readonly IMediaSourceManager _manager;
@@ -1459,98 +1534,6 @@ public sealed class ScribeSeeder
         => Plugin.Instance?.Configuration is { } c && (c.DryRun || c.DownloadDryRun);
 
     /// <summary>
-    /// Moves an unlabelled sidecar onto the name this plugin writes, once its language is known.
-    /// <para>
-    /// F-M278 (user decision 01.10.2026). Only ever called for a file whose name carried NO language
-    /// token — a file that already names its language is left alone, which is what the caller's
-    /// <c>wasUnlabeled</c> guard enforces.
-    /// </para>
-    /// <para>
-    /// The move is refused rather than forced when anything is not as expected: the target already
-    /// exists (another subtitle of that language is there — a rename must not destroy it), the target
-    /// name cannot be built, or the filesystem rejects the move. Every refusal leaves the file exactly
-    /// where it was and returns the original path, so the caller records the fact under a name that is
-    /// really on disk. A rename is a tidying step, never a precondition for recording.
-    /// </para>
-    /// </summary>
-    /// <param name="mediaPath">Media file the sidecar belongs to.</param>
-    /// <param name="loosePath">Current path of the unlabelled sidecar.</param>
-    /// <param name="lang">The language resolved from the file's text.</param>
-    /// <param name="forced">True when the sidecar name marks a forced track.</param>
-    /// <param name="renamed">F-M313: true when the file was really moved under a new name. False on
-    /// every refusal (target taken, unlistable directory, filesystem error, dry run) — the caller
-    /// counts only real moves, so the statistics line cannot claim a rename that did not happen.</param>
-    /// <returns>The path the file is at after this call — the new one, or the original on any refusal.</returns>
-    private string RenameSidecar(string mediaPath, string loosePath, string lang, bool forced, out bool renamed)
-    {
-        // F-M313: false on EVERY exit that is not a real move, set true only at the move below.
-        renamed = false;
-        try
-        {
-            string? dir = System.IO.Path.GetDirectoryName(loosePath);
-            if (string.IsNullOrEmpty(dir))
-            {
-                return loosePath;
-            }
-
-            // The names already taken, so a second file of the same language takes the next slot
-            // instead of landing on the first. Read fresh: earlier renames in this same loop have
-            // already changed what is on disk.
-            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (var existing in Directory.EnumerateFiles(dir, "*.srt"))
-                {
-                    taken.Add(System.IO.Path.GetFileName(existing));
-                }
-            }
-            catch
-            {
-                return loosePath; // cannot list the directory — do not guess at a free name
-            }
-
-            // F-M312 (defect fixed 07.10.2026): a dry run must not rename either. The container
-            // rewrite is suppressed by F-M263, but this rename had NO dry-run guard at all — the
-            // seeder contains not a single DryRun check, and the gate's switch only covers the
-            // container. So a dry run moved the user's files around while reporting that it writes
-            // nothing (F-M22). Detection still runs (the run's value is what it WOULD do), and the
-            // caller records the file under its CURRENT name — the name that is really on disk.
-            if (DryRunActive())
-            {
-                LogUtil.Normal(_logger,
-                    "[Sub Scribe-Seed] {Old} names no language — detected {Lang}; dry run: NOT renamed (F-M312).",
-                    System.IO.Path.GetFileName(loosePath), lang);
-                return loosePath;
-            }
-
-            string target = Registry.SidecarNaming.PlanTarget(mediaPath, lang, hearingImpaired: false, taken, forced);
-            string targetName = System.IO.Path.GetFileName(target);
-
-            if (System.IO.Path.GetFullPath(target).Equals(
-                    System.IO.Path.GetFullPath(loosePath), StringComparison.Ordinal))
-            {
-                return loosePath; // already carries the wanted name
-            }
-
-            File.Move(loosePath, target);
-
-            LogUtil.Normal(_logger,
-                "[Sub Scribe-Seed] {Old} names no language — detected {Lang}, renamed to {New}",
-                System.IO.Path.GetFileName(loosePath), lang, targetName);
-            renamed = true;
-            return target;
-        }
-        catch (Exception ex)
-        {
-            // A refused rename is not a failed observation: the file stays where it is and is
-            // recorded under its current name, which is true.
-            LogUtil.Detail(_logger, "[Sub Scribe-Seed] {File} could not be renamed: {Msg}",
-                System.IO.Path.GetFileName(loosePath), ex.Message);
-            return loosePath;
-        }
-    }
-
-    /// <summary>
     /// F-M259: writes the loose .srt files beside this media into the registry as OBSERVATIONS.
     /// <para>
     /// The sidecar area's only writers were the two pipelines, both behind their own switch — so a
@@ -1566,10 +1549,7 @@ public sealed class ScribeSeeder
     /// </para>
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
-    /// <returns>Number of rows created or changed, and — via <see cref="SidecarObservation.Renamed"/>
-    /// — how many loose files were renamed so their name carries the language (F-M313). Two numbers
-    /// because they are not the same: a file can be renamed while its row already exists (nothing
-    /// written), and a file can be recorded without any rename (its name was already correct).</returns>
+    /// <returns>Number of rows created or changed (F-M1024: nothing is renamed any more).</returns>
     private SidecarObservation ObserveSidecarFacts(
         string mediaPath,
         IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing = null)
@@ -1579,25 +1559,20 @@ public sealed class ScribeSeeder
             var db = Plugin.Instance?.SharedDbContext;
             if (db == null)
             {
-                return new SidecarObservation(0, 0);
+                return new SidecarObservation(0);
             }
 
             var registry = new Registry.ContentHashRegistry(db);
             string? mediaHash = registry.GetMediaHash(mediaPath);
             if (string.IsNullOrEmpty(mediaHash))
             {
-                return new SidecarObservation(0, 0);
+                return new SidecarObservation(0);
             }
 
             int written = 0;
             // F-M725 (gemessen 24.11.2026): die Zeilen der Seitenwagen EINMAL holen, damit die
             // Stempel-Frage unten nicht je Datei eine Abfrage kostet.
             var knownSidecars = registry.GetSidecars(mediaHash);
-            // F-M313: loose files renamed in this call, separate from `written` (which counts registry
-            // rows). Both are needed and they are NOT the same number: a file can be renamed while its
-            // row already exists (nothing written), or be recorded with no rename at all (its name was
-            // already correct). One counter for both would be true in neither case.
-            int looseRenamed = 0;
             // F-M239/F-M259: the shared name reader (SidecarNaming.List), NOT the seeder's own
             // FindLooseSrts below — that copy returns bare paths and carries no language or HI
             // marker, so it cannot answer the question this method records. Reading a name here with
@@ -1690,32 +1665,17 @@ public sealed class ScribeSeeder
                 string contentHash = knownHash ?? Registry.ContentHashRegistry.ComputeHash(content);
                 string factPath = loosePath;
 
-                // F-M278: now that the language is known, the file is moved to the name this plugin
-                // itself writes (<container>.<lang>[.sdh].srt), because the NAME is the only thing
-                // Jellyfin and every reader here can see. A taken combination gets the next free slot
-                // rather than an overwrite: two unlabelled files that both detect as EN are two
-                // subtitles, and tidying a name must never destroy one of them.
+                // F-M1024 (Bediener-Entscheidung 13.12.2026, „Umbenennen ganz lassen"): der Seeder
+                // fasst keine Datei mehr an. Bis hierher bekam eine lose <Film>.srt nach der
+                // Spracherkennung ein Sprachkuerzel in den Namen geschrieben — derselbe Umgang mit
+                // einer fremden Datei, den F-M1015 fuer den Container beendet hat. Die erkannte
+                // Sprache steht im Store; der Name bleibt, wie der Betreiber ihn angelegt hat.
                 if (wasUnlabeled)
                 {
-                    string before = loosePath;
-                    factPath = RenameSidecar(mediaPath, loosePath, resolvedLang!, looseForced, out bool renamed);
-                    if (renamed)
-                    {
-                        // F-M313: one per loose file whose NAME now carries the language. Counted on
-                        // the move itself, not on the attempt: a refusal leaves the file where it was
-                        // and must not appear in the statistics as work that was done.
-                        looseRenamed++;
-                    }
-
-                    // A rename leaves any existing row pointing at a name that no longer exists, and
-                    // the refresh task forgets a sidecar whose stored path is gone — it would destroy
-                    // the row of a file that is right there under a new name. Move the location, keep
-                    // the verdict. Called for BOTH cases: a row that exists (its status stands, so the
-                    // observe below returns early) and no row at all (nothing to move, no-op).
-                    if (!string.Equals(before, factPath, StringComparison.Ordinal))
-                    {
-                        registry.MoveSidecarLocation(contentHash, System.IO.Path.GetFileName(factPath), factPath);
-                    }
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-Seed] {File} names no language — detected {Lang}; the name is left as it is (F-M1024).",
+                        System.IO.Path.GetFileName(loosePath), resolvedLang);
                 }
 
                 if (registry.ObserveSidecar(contentHash, mediaHash, resolvedLang!, looseHi, looseForced,
@@ -1725,13 +1685,13 @@ public sealed class ScribeSeeder
                 }
             }
 
-            return new SidecarObservation(written, looseRenamed);
+            return new SidecarObservation(written);
         }
         catch (Exception ex)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-Seed] sidecar facts not recorded for {File}: {Msg}",
                 System.IO.Path.GetFileName(mediaPath), ex.Message);
-            return new SidecarObservation(0, 0);
+            return new SidecarObservation(0);
         }
     }
 
@@ -1743,4 +1703,67 @@ public sealed class ScribeSeeder
         Path = qi.Path,
         Name = qi.Name
     };
+
+    /// <summary>
+    /// F-M1011: die Stufen eines Scans, als Zahlen. Anlass: ein Leerlauf-Scan kostete am 13.12.2026
+    /// 5:51 fuer „0 upload queued" (1 159 Filme, 87 Serien, 1 490 Folgen) — ohne diese Zeile waere
+    /// jede Optimierung geraten.
+    /// </summary>
+    private sealed class ScanProfile
+    {
+        public long EnumerateMs { get; set; }
+
+        public long LoopMs { get; set; }
+
+        public long SidecarMs { get; set; }
+
+        public long ObserveMs { get; set; }
+
+        public long AllocMs { get; set; }
+
+        public long DownloadGateMs { get; set; }
+
+        public long UploadGateMs { get; set; }
+
+        /// <summary>F-M1016: der Verzeichnisblick je Item (FindLooseSrts).</summary>
+        public long LooseMs { get; set; }
+
+        /// <summary>F-M1016: die Quellenpruefung je Item (UploadTodoSources).</summary>
+        public long QuellenMs { get; set; }
+
+        /// <summary>F-M1016: wie viele Items das Upload-Tor ueberhaupt betreten haben.</summary>
+        public int GateItems { get; set; }
+
+        public int Items { get; set; }
+
+        public int Seen { get; set; }
+
+        public bool UploadTorStart { get; set; }
+
+        public void Log(Microsoft.Extensions.Logging.ILogger logger, string direction)
+        {
+            double jeItem = Items == 0 ? 0 : (double)LoopMs / Items;
+            LogUtil.Normal(
+                logger,
+                "[Sub Scribe-Seed] scan profile ({Direction}, F-M1011): enumerate {Enumerate} ms, {Items} item(s) in {Loop} ms ({PerItem:0} ms each) — sidecar {Sidecar} ms, observe {Observe} ms, language codes {Alloc} ms, download gate {Down} ms, upload gate {Up} ms (of {GateItems} item(s): folder {Loose} ms, sources {Quellen} ms)",
+                direction,
+                EnumerateMs,
+                Items,
+                LoopMs,
+                jeItem,
+                SidecarMs,
+                ObserveMs,
+                AllocMs,
+                DownloadGateMs,
+                UploadGateMs,
+                GateItems,
+                LooseMs,
+                QuellenMs);
+            var fragen = Registry.ContentHashRegistry.GateStats();
+            if (fragen != null)
+            {
+                LogUtil.Detail(logger, "[Sub Scribe-Seed] gate questions (F-M1019): {Fragen}", fragen);
+            }
+        }
+    }
 }

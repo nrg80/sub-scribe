@@ -1849,9 +1849,12 @@ internal static class Program
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
             "F-M849: keine pack-faehige Quelle ohne Ablage — " + string.Join(", ", packQuellen));
         string ablageQuelle = File.ReadAllText(Path.Combine(plugin, "Api", "ArchiveDiskCache.cs"));
-        Check(ablageQuelle.Contains("Pipeline.LogUtil.Normal", StringComparison.Ordinal)
-              && ablageQuelle.Contains("(F-M849)", StringComparison.Ordinal),
-            "F-M849: die Ablage meldet Treffer und Ablage im normalen Log (sonst ist sie nicht nachweisbar)");
+        // F-M990 (Betreiber-Anweisung 12.12.2026: „aber Level Debug nur"): Treffer und Ablage werden
+        // gemeldet, aber auf `Detail` — an einem Tag mit 968 Treffern waere das Protokoll sonst unlesbar.
+        Check(ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] read hit", StringComparison.Ordinal)
+              && ablageQuelle.Contains("LogUtil.Detail(_mode, _logger, \"[Sub Scribe-Cache] write", StringComparison.Ordinal)
+              && ablageQuelle.Contains("(F-M990)", StringComparison.Ordinal),
+            "F-M849/F-M990: die Ablage meldet Treffer und Ablage — eine Zeile je Zugriff, auf Debug");
 
         Console.WriteLine("(x) Eine Quelle ohne Abruf-Kontingent wird gar nicht erst gesucht (F-M847)");
 
@@ -1870,13 +1873,34 @@ internal static class Program
 
         string ss845 = File.ReadAllText(Path.Combine(sourcesDir, "Subsource", "SubsourceEngine.cs"));
         Check(ss845.Contains("context.ArchiveCache", StringComparison.Ordinal)
-              && ss845.Contains("_ablage.TryGet(ablageSchluessel", StringComparison.Ordinal)
-              && ss845.Contains("_ablage.Put(ablageSchluessel", StringComparison.Ordinal),
-            "F-M845: die fuenfte Quelle legt ihre Behaelter in die gemeinsame Ablage und liest sie zuerst");
-        Check(ss845.Contains("IstBehaelter(zip)", StringComparison.Ordinal),
-            "F-M845: abgelegt wird nur ein Archiv (ZIP-Signatur), keine einzelne SRT");
+              && ss845.Contains("_ablage.TryGetBody(ablageSchluessel", StringComparison.Ordinal)
+              && ss845.Contains("_ablage?.PutBody(ablageSchluessel", StringComparison.Ordinal),
+            "F-M845/F-M980: die fuenfte Quelle legt ALLES in die gemeinsame Ablage (auch eine einzelne SRT) und liest sie zuerst");
+        Check(!ss845.Contains("IstBehaelter(zip))\n                {", StringComparison.Ordinal),
+            "F-M980: die alte Grenze (nur ein Archiv wird abgelegt) ist gefallen — der Schluessel nennt den Eintrag, nicht die Seite");
         Check(vertrag844.Contains("public bool ServedFromCache", StringComparison.Ordinal),
             "F-M845: die Antwort sagt, ob die Bytes aus der Ablage kamen");
+
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
+        // was nicht gezippt ist wird gezippt. Alles was wir runterladen"): JEDE Quelle fragt die
+        // gemeinsame Ablage VOR dem Abruf — ein Treffer kostet keinen Aufruf und keine Einheit.
+        string os980 = File.ReadAllText(Path.Combine(sourcesDir, "Os", "OsEngine.cs"));
+        Check(os980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              && os980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal),
+            "F-M980: opensubtitles liest die Ablage und legt jeden Koerper ab");
+        Check(os980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              < os980.IndexOf("DownloadAsync(dateiId", StringComparison.Ordinal),
+            "F-M980: die Frage steht VOR dem Abruf — sonst waere der Treffer eine bezahlte Zeile");
+        string msub980 = File.ReadAllText(Path.Combine(sourcesDir, "Msub", "MsubEngine.cs"));
+        Check(msub980.Contains("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+              && msub980.Contains("ArchiveCache?.PutBody(cacheKey", StringComparison.Ordinal)
+              && msub980.IndexOf("ablage.TryGetBody(cacheKey", StringComparison.Ordinal)
+                 < msub980.IndexOf("_weg.FetchAsync(", StringComparison.Ordinal),
+            "F-M980: moviesubtitles fragt die Ablage ebenfalls zuerst und legt danach ab");
+        string sf980 = File.ReadAllText(Path.Combine(sourcesDir, "Subf2m", "Subf2mEngine.cs"));
+        Check(sf980.Contains("PutBody(cacheSchluessel", StringComparison.Ordinal)
+              && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
+            "F-M980: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
 
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 
@@ -3477,6 +3501,49 @@ internal static class Program
     /// F-M685: eine Quelle, die NUR antwortet — für die Hülle und die Zähler. Sie tut nichts, sie sagt
     /// nur den Ausgang, den der Prüffall verlangt; kein Netz, keine Adresse, kein Zugang.
     /// </summary>
+    /// <summary>F-M997 trocken: eine Quelle, die Staffeln allein nimmt und mitschreibt, was gefragt wurde.</summary>
+    private sealed class AufzeichnerQuelle : ISourceEngine
+    {
+        /// <summary>Gets die Anfragen, die die Hülle durchgelassen hat.</summary>
+        public List<SourceSearchRequest> Anfragen { get; } = new();
+
+        /// <inheritdoc />
+        public SourceCapabilities Capabilities { get; } = new()
+        {
+            Key = "trockenquelle",
+            DisplayName = "Trockenquelle",
+            SearchTakesSeasonAlone = true,
+        };
+
+        /// <inheritdoc />
+        public IReadOnlyList<SourceField> Fields { get; } = Array.Empty<SourceField>();
+
+        /// <inheritdoc />
+        public Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+        {
+            Anfragen.Add(request);
+            var liste = new List<SourceCandidate>
+            {
+                new("g3", "DEU", false, "Trockenserie S02E03", false) { Season = 2, Episode = 3 },
+                new("g4", "DEU", false, "Trockenserie S02E04", false) { Season = 2, Episode = 4 },
+                new("pack", "DEU", false, "Trockenserie S02", true) { Season = 2, Episode = 0 },
+            };
+            return Task.FromResult(new SourceSearchAnswer(liste, null));
+        }
+
+        /// <inheritdoc />
+        public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("Trockenlauf")));
+
+        /// <inheritdoc />
+        public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+            => Task.FromResult(SourceSendAnswer.Failed("Trockenlauf"));
+
+        /// <inheritdoc />
+        public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+            => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
+    }
+
     private sealed class StarreQuelle : ISourceEngine
     {
         public const string Key = "pruefquelle";
@@ -5317,10 +5384,19 @@ internal static class Program
             });
 
             var faenger = new OsSuchFaenger();
+            var osKonfig = new PluginConfiguration();
+
+            // F-M994: gefragt wird BREIT — mit den Zielsprachen des Laufs, nicht mit der einen
+            // Sprache dieser Anfrage. Verengt wird erst nach dem Lesen.
+            string osZiele = string.Join(
+                ",",
+                (osKonfig.DownloadLanguages ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(l => l.ToLowerInvariant()));
             var osRegistry = SourceRegistry.Build(
                 new SourceEngineContext(
                     new HttpClient(faenger), NullLogger.Instance, TimeProvider.System, DataFolder: dir),
-                new PluginConfiguration());
+                osKonfig);
 
             var antwort = osRegistry.ByKey(OsEngine.SourceKey)!
                 .SearchAsync(
@@ -5341,11 +5417,136 @@ internal static class Program
                   && faenger.Urls.Count == 1
                   && faenger.Urls[0].StartsWith("https://api.opensubtitles.com/api/v1/subtitles?", StringComparison.Ordinal)
                   && faenger.Urls[0].Contains("imdb_id=0108399", StringComparison.Ordinal)
-                  && faenger.Urls[0].Contains("languages=de", StringComparison.Ordinal)
+                  && faenger.Urls[0].Contains("languages=" + osZiele, StringComparison.Ordinal)
                   && faenger.Urls[0].Contains("ai_translated=exclude", StringComparison.Ordinal)
                   && faenger.Schluessel.All(k => k == PruefSchluessel),
                 "die vierte Quelle wird GEFRAGT: eine Anfrage an ihre Suche, mit dem Schlüssel aus ihrer Datei und ohne maschinenübersetzte Untertitel",
                 "Urls=" + string.Join(" | ", faenger.Urls));
+
+            // F-M996: nur eine Quelle liefert BEIDE HI-Seiten in einer Antwort. Dort darf der Schluessel
+            // das Merkmal tragen oder nicht, ohne dass zwei Abrufe entstehen — bei den anderen nicht.
+            var osFaehig996 = osRegistry.ByKey(OsEngine.SourceKey)!.Capabilities;
+            var subdlFaehig996 = osRegistry.ByKey(SubdlEngine.SourceKey)!.Capabilities;
+            var anfrage996 = new SourceSearchRequest
+            {
+                ImdbId = "tt0108399",
+                Name = "Test",
+                IsSeries = false,
+                Languages = new[] { "DEU" },
+                HearingImpaired = false,
+            };
+            string osOhne996 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(anfrage996, sweepsBothHiSides: true);
+            string osMit996 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(anfrage996, sweepsBothHiSides: false);
+            var ssFaehig996 = osRegistry.ByKey(SubsourceEngine.SourceKey)!.Capabilities;
+            var tvstFaehig996 = osRegistry.ByKey(TvstEngine.SourceKey)!.Capabilities;
+            Check(
+                osFaehig996.SearchSweepsBothHiSides && !subdlFaehig996.SearchSweepsBothHiSides
+                && ssFaehig996.SearchSweepsBothHiSides && osOhne996 != osMit996,
+                "F-M996: os und ss fuehren beide HI-Seiten in EINER Antwort, subdl und tvst trennen — der Schluessel folgt der Quelle",
+                "os=" + osFaehig996.SearchSweepsBothHiSides + " subdl=" + subdlFaehig996.SearchSweepsBothHiSides
+                + " ss=" + ssFaehig996.SearchSweepsBothHiSides + " tvst=" + tvstFaehig996.SearchSweepsBothHiSides);
+
+            // F-M997: drei Faelle sollen aus dem Cache kommen — andere Sprache, HI-Seite, andere
+            // Folge derselben Staffel. Sprache und HI deckt der breite Abruf; die Folge deckt nur die
+            // Quelle ab, die die Staffel ALLEIN nimmt. Dort faellt die Folgennummer aus dem Schluessel.
+            var f2mFaehig997 = osRegistry.ByKey(Subf2mEngine.SourceKey)!.Capabilities;
+            var tvstFaehig997 = tvstFaehig996;
+            var folgeA997 = new SourceSearchRequest { Name = "Testserie", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" } };
+            var folgeB997 = folgeA997 with { Episode = 4 };
+            string schluesselA997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeA997 with { Episode = null }, sweepsBothHiSides: false);
+            string schluesselB997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeB997 with { Episode = null }, sweepsBothHiSides: false);
+            string mitFolge997 = Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(folgeA997, sweepsBothHiSides: false);
+            Check(
+                subdlFaehig996.SearchTakesSeasonAlone && ssFaehig996.SearchTakesSeasonAlone
+                && f2mFaehig997.SearchTakesSeasonAlone && !tvstFaehig997.SearchTakesSeasonAlone
+                && schluesselA997 == schluesselB997 && mitFolge997 != schluesselA997,
+                "F-M997: subdl, ss und f2m nehmen die Staffel allein — ohne Folge tragen zwei Folgen denselben Schluessel, tvst braucht die Folge",
+                "subdl=" + subdlFaehig996.SearchTakesSeasonAlone + " ss=" + ssFaehig996.SearchTakesSeasonAlone
+                + " f2m=" + f2mFaehig997.SearchTakesSeasonAlone + " tvst=" + tvstFaehig997.SearchTakesSeasonAlone);
+
+            // F-M997, trocken: der Aufruf selbst wird geprüft — kein Netz, kein Kontingent. Ein
+            // Aufzeichner steht hinter der Hülle und notiert, was die Engine wirklich zu sehen bekommt.
+            // Eigener Ordner je Lauf: eine liegen gebliebene Ablage aus dem vorigen Lauf würde die
+            // erste Frage schon bedienen und den Test stillschweigend entwerten.
+            string trockenOrdner997 = Path.Combine(Path.GetTempPath(), "subdl-sources-997-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(trockenOrdner997);
+            // F-M998: ein Behälter meldet seine Untertitel mit — sonst zählt die Statistik ihn als eine Datei.
+            var behaelter998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
+                new byte[] { 1, 2, 3 }, "folge3.srt", "1", "h") { Status = 200, ContainerSubtitles = 10 };
+            var einzeln998 = new Jellyfin.Plugin.SubScribe.Sources.SourceFetchAnswer(
+                new byte[] { 1 }, "a.srt", "1", "h") { Status = 200 };
+            Check(
+                behaelter998.ContainerSubtitles == 10 && einzeln998.ContainerSubtitles == 0,
+                "F-M998: ein Staffelpack meldet die Zahl seiner Untertitel mit, eine Einzeldatei meldet keine",
+                "Behälter=" + behaelter998.ContainerSubtitles + " einzeln=" + einzeln998.ContainerSubtitles);
+
+            // F-M998: der Probe-Endpunkt auf prod ruft dieselbe Funktion. Hier wird sie mit echten ZIPs
+            // geprueft — ein Staffelpack (Abruf liefert EINE Folge), eine Einzeldatei, ein Koerper mit
+            // HI und non-HI, und ein Behaelter, dessen Mitgliederzahl nur die Suche kennt.
+            static byte[] Zip998(int n, string muster)
+            {
+                using var puffer = new System.IO.MemoryStream();
+                using (var archiv = new System.IO.Compression.ZipArchive(puffer, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    for (int i = 1; i <= n; i++)
+                    {
+                        using var schreiber = new System.IO.StreamWriter(archiv.CreateEntry(muster.Replace("{n:00}", i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)).Open(), System.Text.Encoding.UTF8);
+                        schreiber.Write("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+                    }
+                }
+
+                return puffer.ToArray();
+            }
+
+            var staffel998 = Zip998(10, "S01E{n:00}.srt");
+            var folge998 = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:03,000\r\nZeile\r\n\r\n");
+            var versuch998 = new Jellyfin.Plugin.SubScribe.Api.DownloadOutcome { Status = 200, Route = "probe", Content = folge998 };
+            int staffelZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "PACK.S01", FullSeason = true }, staffel998);
+            int einzelZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "FILM" }, folge998);
+            int paarZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "FILM.HI" }, Zip998(2, "film.{n:00}.srt"));
+            int tvstZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(versuch998, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true, ContainerFileCount = 8 }, Zip998(8, "Episode.{n:00}.srt"));
+            int quelleZahl = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(
+                versuch998 with { ContainerSubtitles = 10 }, new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true }, staffel998);
+            // Befund aus dem Lauf 13.12. 08:49: die Quelle meldete 1 (sie lieferte die entpackte Folge),
+            // die Suche kannte 10 Mitglieder. Die 1 darf die 10 nicht verdecken.
+            int einsGegenZehn998 = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SubtitleCountOf(
+                versuch998 with { ContainerSubtitles = 1 },
+                new Jellyfin.Plugin.SubScribe.Api.SubtitleCandidate { ReleaseName = "SHOW.S02", FullSeason = true, ContainerFileCount = 10 },
+                folge998);
+            Check(
+                einsGegenZehn998 == 10,
+                "F-M998: eine 1 aus der Quelle verdeckt die Mitgliederzahl aus der Suche nicht (1 + 10 => 10)",
+                "gezaehlt=" + einsGegenZehn998);
+
+            Check(
+                staffelZahl == 10 && einzelZahl == 1 && paarZahl == 2 && tvstZahl == 8 && quelleZahl == 10,
+                "F-M998: der Zaehler liest Behälter, Mitgliederzahl, Koerper — Staffel=10, einzeln=1, HI-Paar=2, tvst=8, Quelle=10",
+                "Staffel=" + staffelZahl + " einzeln=" + einzelZahl + " Paar=" + paarZahl + " tvst=" + tvstZahl + " Quelle=" + quelleZahl);
+
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(trockenOrdner997, null, LogLevelMode.Debug);
+            var aufzeichner997 = new AufzeichnerQuelle();
+            var gehuellt997 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(aufzeichner997, null, new[] { "DEU" });
+            // Der ablaufende Lauf reicht den DATEINAMEN als Namen durch ("…S02E03…"). Genau daran
+            // scheiterte die Staffelzeile im echten Lauf: ohne Weglassen des Namens trug jede Folge
+            // einen eigenen Schluessel. Die Kennung vertritt den Titel.
+            var folge3_997 = new SourceSearchRequest { Name = "Trockenserie.S02E03.1080p.mkv", OriginalName = "Trockenserie.S02E03.1080p.mkv", ImdbId = "tt1234567", IsSeries = true, Season = 2, Episode = 3, Languages = new[] { "DEU" }, OsHash = "hash-der-folge-3" };
+            // Eigener Datei-Hash: genau der Fall aus dem Lauf — ohne das Weglassen des Hashes truege
+            // jede Folge einen eigenen Schluessel und die Staffelzeile wuerde nie getroffen.
+            var folge4_997 = folge3_997 with { Name = "Trockenserie.S02E04.1080p.mkv", OriginalName = "Trockenserie.S02E04.1080p.mkv", Episode = 4, OsHash = "hash-der-folge-4" };
+            var antwort3_997 = gehuellt997.SearchAsync(folge3_997, CancellationToken.None).GetAwaiter().GetResult();
+            var antwort4_997 = gehuellt997.SearchAsync(folge4_997, CancellationToken.None).GetAwaiter().GetResult();
+            Check(
+                aufzeichner997.Anfragen.Count == 1
+                && aufzeichner997.Anfragen[0].Episode == null
+                && aufzeichner997.Anfragen[0].Season == 2
+                && antwort3_997.Candidates.Count == 2
+                && antwort3_997.Candidates.All(k => k.Episode == 3 || k.Episode == 0)
+                && antwort4_997.Candidates.Count == 2
+                && antwort4_997.Candidates.All(k => k.Episode == 4 || k.Episode == 0),
+                "F-M997 trocken: zwei Folgen einer Staffel kosten EINEN Abruf, die Engine sieht keine Folge, jede Antwort trägt nur ihre eigene Folge (plus Staffelpack)",
+                "Anfragen=" + aufzeichner997.Anfragen.Count + " Episode=" + (aufzeichner997.Anfragen.Count > 0 ? aufzeichner997.Anfragen[0].Episode?.ToString() ?? "null" : "—")
+                + " Treffer3=" + antwort3_997.Candidates.Count + " Treffer4=" + antwort4_997.Candidates.Count
+                + " Folgen4=" + string.Join(",", antwort4_997.Candidates.Select(k => k.Episode)));
 
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).

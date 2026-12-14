@@ -401,3 +401,131 @@ Checked in `anchorgate` (22 checks: an open anchor holds the refetch, the reason
 
 **(k)** Die Engine meldet `UsesEngineEndpoint = true`. Ohne diese Fähigkeit steht sie in der Registry, leuchtet grün und zeigt ihre Schalter — der Lauf fragt sie aber **nie**, weil seine Frage-Reihenfolge auf `EndpointFor(key) is { Wired: true }` filtert und der Endpunkt-Katalog nur die Engines aufnimmt, die diese Fähigkeit melden. Gemessen 09.12.2026 im prod-Lauf 03:40–03:48: subsource 48 Anfragen, subdl 49, tvst 47, os 85, **subf2m 0** — der einzige Weg, das zu sehen, sind die Zähler unter `GET Plugins/SubdlSync/Sources` (`Counters`), weil Engine und Client selbst nichts schreiben. Gemessen in T564 und am Testkorpus von 345 Dateien.
 
+**F-M980 [U]:** **Alles, was heruntergeladen wird, liegt in der gemeinsamen Ablage — auch eine einzelne SRT.** Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs, was nicht gezippt ist wird gezippt. Alles was wir runterladen." Gemessen am 12.12.2026 im Quelltext: abgelegt wurden nur Behälter, und opensubtitles.com sowie moviesubtitles.org benutzten die Ablage überhaupt nicht — jeder Abruf dieser beiden kostete neu, auch über Läufe hinweg. Es gilt: **(a)** Jede Quelle fragt die Ablage **vor** dem Abruf; ein Treffer kostet keinen Aufruf und keine Einheit des Kontingents und trägt `ServedFromCache` (F-M845). **(b)** Der Schlüssel nennt die **Datei**, nicht die Seite: `os-<file_id>`, `msub-<Eintrag>`, `subsource-<Eintrag>`, `subf2m-<slug>-<seite>-<Eintrag>`, `ArchiveKey.FromUrl` für Behälter. Ein geteilter Seitenschlüssel würde zwei Untertitel in dieselbe Zeile legen. **(c)** Ein Körper, der kein ZIP ist, wird vor dem Ablegen in einen Ein-Eintrag-Behälter gepackt (`ArchiveDiskCache.WrapSingle`) und beim Lesen wieder entpackt (`TryGetBody`); ein Behälter mit mehreren Einträgen kommt als Behälter zurück. **(d)** Die harte Grenze von 16 MB je Eintrag und die TTL aus der Einstellung gelten unverändert. Gemessen in T600 und T602.
+
+**F-M981 [U]:** **Der Dateiname eines Ablage-Eintrags ist plattformunabhängig.** Betreiberfrage 12.12.2026: „Der `:` im cachedateinamen Plattformunabhängig?" Antwort: nein — ein Doppelpunkt trennt unter Windows das Laufwerk und leitet einen alternativen Datenstrom ein, und viele SMB-Freigaben weisen solche Namen ab; dasselbe gilt für `\ / : * ? " < > |`. Es gilt: **(a)** Erlaubt bleiben Buchstaben, Ziffern, `-`, `_` und `.`; alles andere wird durch `_` ersetzt. **(b)** Wurde dabei etwas ersetzt, hängt ein Kurz-Hash des **ursprünglichen** Schlüssels am Namen (`-` plus acht Hexzeichen) — zwei verschiedene Schlüssel dürfen nie in derselben Datei landen. **(c)** Lesen und Schreiben rechnen gleich; der Merker einer Staffel (`*.miss`) folgt derselben Regel. **(d)** Schlüssel, die heute schon nur erlaubte Zeichen tragen, behalten ihren Namen. Gemessen in T601.
+
+**F-M989 [U]:** **Was abgelegt wird, ist die geparste Antwort — nicht die Seite.** Betreiber-Entscheidung 12.12.2026 („lässt sich nicht die parsebare Nettoantwort ohne Grafiken cachen?"): Ein Dekorator um die Download-Endpunkte legt die **Trefferliste** einer Suche ab (`SubtitleHit`), für API- und HTML-Quellen mit einer Regel; die Seite selbst wird nie gespeichert. Das nimmt dem HTML-Weg drei Fragen auf einmal — Zeichensatz, Sitzungsmarke, Größe (150–300 KB Seite gegen wenige KB Antwort). **(a)** Der Schlüssel nennt die **Frage** (Titel, Jahr, Staffel, Folge, Sprache, bekannte Kennungen) und die **Parser-Fassung**; ein korrigierter Leser greift sofort statt nach Ablauf. **(b)** Eine Frist je **Art**, nicht je Quelle: Suche 60 Minuten, Seite/Detail 120 Minuten, leere Antwort 30 Minuten, genannte Kennung 30 Tage, geratene 7 Tage. **(c)** Zustände (Kontingent, Restabrufe, Rate-Grenzen) werden **nie** abgelegt — sie ändern sich mit jedem Abruf und werden immer frisch gelesen. **(d)** Ein Treffer entsteht vor dem Transport und zählt deshalb nicht als Abruf; die Lichter einer Quelle zeigen nur, was rausging. **(e)** Für jede NEUE Quelle gilt: Dateien in den Datei-Cache, geparste Suchantworten in den API-Cache — API oder HTML ist dabei unerheblich. Eine Quelle, die keines von beiden füllt, ist nur verdrahtet, nicht integriert (siehe `ENGINE-INTEGRATION.md` und §21.1a). Gemessen in T610.
+
+**F-M991 [U]:** **Gecacht wird der geparste Abruf — HTML und JSON gleich.** Betreiber-Entscheidung 12.12.2026: „Wenn wir das API-Ergebnis auch parsen, brauchen wir auch da nur das Ergebnis zu cachen. Dann ist es einheitlich." Die rohe Antwort der drei Untertitel-Schnittstellen lag neben der geparsten Trefferliste, also dieselbe Auskunft zweimal, mit eigener Frist, eigenem Schlüssel und eigenem Alter — und die beiden konnten auseinanderlaufen. Seit dem 12.12.2026 gilt: **(a)** Der rohe Körper einer Untertitel-Schnittstelle wird nicht mehr abgelegt. **(b)** Die geparste Antwort ist der Eintrag, für HTML wie für JSON. **(c)** Roh bleiben nur die Kennungs-Antworten von TMDb. Sie werden als Fakt gelesen (Jahr, Laufzeit, Zuordnung) und tragen keine Titelsuche. Gemessen in T612.
+
+**F-M993 [U]:** **Die Antwort-Ablage sitzt um die Engine, nicht um den Download-Endpunkt.** Gemessen am 12.12.2026 um 07:13 im echten Lauf: 1.770 Datei-Cache-Zeilen, **null** Zeilen in der Antwort-Ablage. Der Dekorator aus F-M989 hing an `IDownloadEndpoint.SearchAsync`; der Ablauf sucht aber über `engine.SearchAsync` (`DownloadPipeline.cs:6475`), und die Suchmethode des Dekorators rief niemand außer er selbst. Jetzt gilt: **(a)** `Sources.CachedSearchEngine` umschließt `ISourceEngine`. Innen steht der geprüfte Quellen-Zugang, außen der Richtungsschalter (`SwitchedEngine`). **(b)** Der Schlüssel kommt aus der Frage und der Parser-Fassung `search:1`. Er trägt Name, Originalname, Jahr, Serie, Staffel, Folge, IMDb, TMDb, OS-Hash, Mediennummer, die sortierten Sprachen, HI, Pack und Suchbreite. **(c)** Die Fristen bleiben: Suche 60 Minuten, leere Antwort 30. **(d)** Eine Antwort mit Fehler wird **nicht** abgelegt. „Die Quelle hat nicht geantwortet" ist keine Auskunft über ihren Bestand und darf den nächsten Lauf nicht abschneiden. **(e)** Eine unlesbare Zeile gilt nicht als Treffer und wird beim nächsten Schreiben ersetzt. **(f)** Der Dekorator um die Endpunkte ist entfallen. Gemessen in T613.
+
+### F-M994 — the question to the source, not the question of the run
+
+**F-M994 [D]:** Bis 12.4.2.103 stand die Zielsprache im Schlüssel der Antwort-Ablage. Damit war jede Sprachvariante eine eigene Zeile, und die Quelle wurde für dieselbe Folge mehrfach gefragt. Seit 12.4.2.103 fragt die Hülle `CachedSearchEngine` **breit**. Sie bekommt die Zielsprachen des Laufs beim Bau mit; `SourceRegistry` reicht sie aus der Konfiguration durch. Sie schickt sie als **eine** Anfrage an die Engine und legt die Antwort unter einem Schlüssel ab, der die Sprachen **nicht** mehr trägt. Was der Aufrufer bestellt, siebt `Narrow` nach dem Lesen aus — übersetzt über die Sprachauskunft der Quelle (`SourceLanguages.Voice(...).FromSite`), mit rohem Vergleich als Rückfall, damit eine unbekannte Schreibweise keinen Kandidaten stillschweigend verschluckt.
+
+Gemessen am 12.12.2026 vor dem Umbau: 504 Fragen in elf Minuten, davon 504 eindeutig — keine Dopplung, also kein Treffer. Nach dem Umbau trifft eine Frage mit einer Teilmenge der Sprachen die Antwort der breiteren Frage. Die Suchbreite bleibt im Schlüssel: sie begrenzt, wie tief die Engine blättert, und eine flach geholte Antwort ist für eine tiefere Frage zu dünn.
+
+### F-M995 — the tvsubtitles season page is kept, not just remembered
+
+**F-M995 [D]:** `/tvshow-<id>-<season>.html` ist ein Onepager über alle Folgen und alle Sprachen einer Staffel (am 12.12.2026 an `tvshow-4246-1.html` gelesen: je Folge Nummer, Titel, Anzahl und ein Link pro Sprache). Bis 12.4.2.104 hielt der Client diese Seite nur im Speicher. Seit 12.4.2.104 liegt sie in der Ablage: Bereich `page:tvst:season:1`, Schlüssel `<show>-<staffel>`, Frist 120 Minuten. Der nächste Lauf liest sie, statt sie erneut zu holen; `[Sub Scribe-Page] read hit`, `read miss` und `write` stehen auf Debug (F-M990).
+
+### F-M996 — one sweep for both HI sides, where the source allows it
+
+**F-M996 [D]:** Ob eine Antwort für beide Seiten des HI-Splits gilt, sagt die Quelle selbst: `SearchSweepsBothHiSides`. Die Hülle fragt dann ohne HI-Merkmal und siebt die bestellte Seite erst nach dem Lesen aus (`Narrow`); der Schlüssel trägt das Merkmal nicht mehr.
+
+So antworten **openSubtitles** (fragt HI gar nicht ab, markiert jeden Treffer) und **subsource** (liefert beide Sorten; ohne Merkmal fällt ihre eigene Siebung weg).
+
+**SubDL** führt das Merkmal weiter im Schlüssel, und zwar aus einem Grund, der gemessen ist. Ohne `hi` antwortet die API mit einer Mischung: über alle Sprachen und je Seite 10 Treffer, während `hi=0` und `hi=1` zusammen 20 haben — es fehlt die Hälfte. `hi=0&hi=1` in einem Aufruf ist kein Sweep, sondern wieder eine Seite (der letzte Parameter gewinnt); `hi=true` und `hi=false` werden ignoriert. Nach der Betreiberregel vom 12.12.2026 holt das Plugin die HI-Seite **nur, wenn die Anfrage sie ausdrücklich nennt** — kein zusätzlicher Abruf auf Verdacht. **subf2m.co** führt seit 12.4.2.107 ebenfalls beide Seiten in einer Antwort: die Seite hat gar keine Variante für Hörgeschädigte, die Antwort ist also dieselbe, welche Seite auch gefragt wird — das Merkmal hielt nur zwei Fragen auseinander. **tvsubtitles** trennt im Abruf.
+
+Die Regel hängt an der Fähigkeit, nicht am Namen: eine vierte Quelle erbt nichts, was sie nicht erklärt hat.
+
+### F-M997 — the season question, and the two other cases the shelf has to catch
+
+**F-M997 [D]:** Three repeats used to miss the shelf every time: the same episode in another language, the HI side of a question already asked, and the next episode of the same season. The first two are covered by F-M994 and F-M996 wherever the source allows it. The third needs a different question.
+
+Capability `SearchTakesSeasonAlone` says whether the source accepts a season without an episode. Three sources do: **subdl** (`season_number` alone), **subsource.net** (one number per season on its season page) and **subf2m.co** (`-season-N`). **tvsubtitles** needs the episode in the fetch, and **moviesubtitles.org** has no series at all. Where the capability is set, the envelope drops the episode from the key. It also drops it from the request it sends, so the source is asked once for the whole season. The caller's episode is picked after reading: a candidate stays when it names that episode, names no episode (a season pack), or spans it as a range. The line `[Sub Scribe-Answer] season question … S<season>` marks the question in the log.
+
+Two consequences are worth stating, because they bound what this can save. A season question can return many more candidates than an episode question did. They are stored as one row, so the first episode of a season pays for the whole season. Every further episode of that season is served from the shelf. Nothing changes across runs: the row lives as long as any other search answer.
+
+A dry test guards the call itself, without network and without spending a search: one recording source stands behind the envelope and notes what the engine is really asked. Two episodes of one season must cost exactly one search, the engine must see the request without an episode, and each answer must carry only the episode it belongs to plus the season pack. That test caught a real fault on its first run: a row read back from the shelf was handed to the caller unfiltered, so the second episode received the whole season. The episode sieve now runs on the shelf path as well.
+
+The file hash travels with every question, and it belongs to one single file. Left in place, two episodes of a season would have carried two different keys and the season row would never have been hit — the saving would have been zero in a real run, whatever the dry test said. The hash therefore leaves the question together with the episode, which is only allowed for sources that do not search by hash anyway. **opensubtitles** does: its hash is the sharpest key it has, so it keeps asking per file and stays out of the season question.
+
+### Die Regeln in einer Übersicht (Stand 12.4.2.109)
+
+Was eine Quelle in **einer** Frage beantworten kann, hängt an drei Fähigkeiten. Sie stehen im Vertrag, nicht im Ablauf — eine neue Quelle erbt nur, was sie selbst erklärt.
+
+**Mehrere Sprachen in einer Frage** — alle sechs Quellen. Die Hülle schickt die Zielsprachen des Laufs als eine Anfrage (`F-M994`); der Schlüssel trägt keine Sprache mehr. Welche Sprache der Aufrufer will, siebt `Narrow` nach dem Lesen aus. Ausnahme tvsubtitles: dort ist die Sprache Teil der Adresse, die Seite wird also je Sprache geholt.
+
+**Beide HI-Seiten in einer Antwort** (`SearchSweepsBothHiSides`, `F-M996`) — subsource.net, opensubtitles.com und subf2m.co. subdl.com trennt die Seiten serverseitig und liefert ohne Merkmal nur eine Mischung; tvsubtitles trennt im Abruf. Bei beiden bleibt das Merkmal im Schlüssel.
+
+**Die Staffel ohne die Folge** (`SearchTakesSeasonAlone`, `F-M997`) — subdl.com, subsource.net und subf2m.co. tvsubtitles braucht die Folge im Abruf, moviesubtitles.org führt keine Serien.
+
+**Was die Ablage je Frage behält:** die geparste Antwort, nie die Seite (`F-M989`, `F-M991`). Der Schlüssel trägt Name, Originalname, Jahr, Serie, Staffel, Kennungen, Pack und Suchbreite — die Folge und der Datei-Hash nur, wo die Quelle sie zum Suchen braucht. Eine Fehlerantwort wird nie abgelegt.
+
+**Die Fristen:** Suche 60 Minuten, leere Antwort 30 Minuten, Seite 120 Minuten, genannte Kennung 30 Tage, geratene 7 Tage, Fakt 180 Tage. Dazu der Deckel (128 MB, `Trim()` am wöchentlichen Anker) und der Handweg `POST /Plugins/SubdlReset/CacheReset?confirm=true` (`F-M992`).
+
+**Was ausdrücklich nicht abgedeckt ist:** derselbe Titel in einem späteren Lauf. Die Ablage lebt 60 Minuten, die Läufe liegen weiter auseinander — gemessen am 12.12.2026: 593 Fragen an einem Tag, 576 verschiedene, 14 Treffer. Der Gewinn entsteht innerhalb eines Laufs oder einer Staffel, nicht zwischen Läufen.
+
+The first run on 12.4.2.109 showed the gap: subsource and subf2m served 91 % and 87 % of their season questions from the shelf, subdl served none. Its key still carried the media file name — `mobland.s02e03.bonzo.goes.to.bitburg…mkv` — so every episode of a season produced its own key. In a season question the name now leaves the key as well, but only when an identifier (IMDb or TMDb) stands for the title; without one the name stays, because it is the only thing telling two titles apart. The dry test sends two differently named episodes of the same season and still expects one search.
+
+### F-M998 — what the counter shows is a download, and a pack carries many subtitles
+
+The panel shows two pairs, files and subtitles. They only differ where a single fetch brings more than one subtitle: the season pack. Until now the second number repeated the first — “19 in 19 pack(s)” — because the fetch hands the pipeline the one episode it asked for, and the pack around it was gone by then.
+
+The source now says how many subtitles its container held (`ContainerSubtitles` on the fetch answer), and the counter prefers that number. Where a source stays silent, the members its search listed are used, and only then the body itself. Every number still comes from a fetch: a row served by the archive shelf never counts (`F-M988`), and an episode unpacked out of a pack fetched minutes earlier is a shelf hit, no matter how many files it wrote.
+
+So a pack of ten episodes counts once, with ten subtitles — not ten downloads, and not one subtitle.
+
+A “single” does not have to be one subtitle either. opensubtitles.com hands out a body that may carry the hearing-impaired and the plain version together — one file, two subtitles. The counter therefore reads the container on every answer, not only when the candidate is called a pack: a ZIP counts its subtitle entries, a plain body counts one. The pair in the panel is files and subtitles, and the two numbers part wherever a single fetch brought more than one subtitle — pack or not.
+
+### F-M999 — the upload side balances the same way
+
+Until now only the download direction carried a second number. “Single subtitles uploaded” was a single figure, and only the pack line had files and subtitles. The upload side now shows the same pair: files and subtitles.
+
+A single delivery is one file with one subtitle, counted once per accepting source. A season pack is one file with as many subtitles as it carries members, counted once per accepted container. Both numbers come from what was sent, not from what was copied into the pack.
+
+#### The counting has a test bench on the server
+
+The counter was wrong twice, and both times the mistake only showed in a panel number hours later. So the counting logic now has a probe that runs on the server itself: `POST /Plugins/SubdlStats/Probe?confirm=true`. It builds five containers in memory and sends them through the very function the run uses
+(`DownloadPipeline.SubtitleCountOf`). The five forms cover what the runs actually deliver. A season
+pack whose fetch returns one episode must count 10. A single body counts 1. A body carrying the
+hearing-impaired and the plain version counts 2. A season archive whose member count only the search
+knows counts 8. A container whose count the source reported itself counts 10.
+
+The probe downloads nothing, writes nothing, and answers with `ok` only when all five forms count as expected. It exists because a test against a copy of the rule would not prove the statistic.
+
+#### A one is not a statement
+
+The log line from the run of 13.12.2026 08:49 named the fault: `pack counted "MobLand - 2x03 …" — 1
+subtitle(s) (source 1, members 10, body 1)`. subsource returns the unpacked episode, so its own count
+of the body is one even for a ten-episode pack, and that one was believed before the search.
+
+The rule is now: a container count of one says nothing and yields to the member count the search
+knows. Only from two upwards does the source's number describe a container. The probe carries the case
+as its sixth form — source says one, search says ten, and ten wins.
+
+#### A pack from the shelf is not a download
+
+The first run after the counter change showed `1` and `23`: one season pack with twenty-three subtitles.
+The twenty-three are right — the log names the container twice (`the container holds 23 file(s)`, and
+the search said `files: 23`). The one is wrong: the archive was `written 24.2 h ago`, so the run answered
+from the shelf and spent no request, yet it counted as a download.
+
+The reason was a missing handover: the engine sets `ServedFromCache` on a shelf answer, but
+`OutcomeOf` did not carry it into the outcome, so the counter never saw it. A cache hit now stays a
+cache hit all the way to the statistics, and a pack that served no episode does not count as a
+download.
+
+#### The same pack, counted five times
+
+The run of 13.12.2026 09:20 asked for one episode after another and each one bought the same season
+pack again. The log shows the price: `hit "v2-Yst7cnnRbP" — 163778 B, written 0.0 h ago` right before
+`pack counted "Agent.X.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-RUDR" — 10 subtitle(s)`. The body came off the
+disk, yet the counter saw a download.
+
+The flag was set in the client (`DownloadOutcome.ServedFromCache`) and dropped in the engine, which built
+its answer from the bytes alone. It travels again: a pack read from the shelf counts once, with the pack
+that was actually fetched.
+
+#### A season ZIP off the shelf is not a download either
+
+The run of 13.12.2026 09:59 counted one season pack with fourteen subtitles. The fourteen are right — the
+site's season ZIP carries fourteen `.srt` entries. The one is not: the log shows
+`hit "tvst.141.2.de" — 309743 B, written 0.0 h ago` before the count, so the ZIP came off the disk and no
+request was spent.
+
+The client now names it: `LastSeasonArchiveFromCache` is set where the shelf answers, and the engine hands
+it to its answer. A season pack counts once, with the fetch that brought it.

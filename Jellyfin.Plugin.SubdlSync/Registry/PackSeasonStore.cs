@@ -63,6 +63,9 @@ public static class PackSeasonStore
 
     private static ScribeSqliteContext? _db;
 
+    /// <summary>F-M1023: die Protokollausgabe fuer die Ruecklese-Zeile; wird beim Anhaengen gesetzt.</summary>
+    public static Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
+
     /// <summary>
     /// Attaches the store. Called once when the plugin builds its data context; without it the pack
     /// planning judges every season on every run, exactly as before.
@@ -186,7 +189,13 @@ public static class PackSeasonStore
 
         if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))
         {
-            // F-M604: die Mitglieder haben sich geändert — neuer Versuch, ein Pack zu bilden.
+            // F-M1026: DIE Zeile, die seit Wochen fehlt. Das Urteil ist da, aber seine Signatur trifft
+            // nicht mehr — hier stehen beide Fassungen nebeneinander, damit der Unterschied benannt
+            // werden kann statt geraten.
+            Pipeline.LogUtil.Detail(
+                Logger,
+                "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (F-M1026)",
+                KeyOf(imdbId, season, langTag), signature, currentSignature);
             return false;
         }
 
@@ -360,11 +369,26 @@ public static class PackSeasonStore
                 }
 
                 db.SaveChanges();
+
+                // F-M1023: das Urteil wird zurueckgelesen. Bis heute stand im Log keine einzige Zeile,
+                // ob ein "kein Pack" ueberhaupt angekommen ist — und ohne diese Zeile ist ein
+                // Zustandsspeicher von einem stillen Fehlschlag nicht zu unterscheiden.
+                var zurueck = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
+                bool angekommen = zurueck != null
+                    && string.Equals(zurueck.Signature, signature, StringComparison.Ordinal)
+                    && string.Equals(zurueck.Verdict, verdict ?? string.Empty, StringComparison.Ordinal);
+                Pipeline.LogUtil.Detail(
+                    Logger,
+                    "[Sub Scribe] verdict {Id}: {Ergebnis} ({Sig})",
+                    id,
+                    angekommen ? "stored" : "NOT stored — the read-back found another value",
+                    signature);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Ein Urteil, das nicht gespeichert werden kann, kostet nur den nächsten Lauf — nie den Lauf.
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe] verdict {Id}: write failed — {Msg}", id, ex.Message);
         }
     }
 

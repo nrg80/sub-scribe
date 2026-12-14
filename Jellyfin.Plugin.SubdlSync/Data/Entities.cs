@@ -714,6 +714,33 @@ public class StatusStatsEntity
     /// </summary>
     public long SeasonPacksDownloaded { get; set; }
 
+    /// <summary>
+    /// F-M980 (Betreiber-Anweisung 12.12.2026: zwei Zeilen, die ausdruecklich files/subs zeigen):
+    /// die Zahl der UNTERTITEL, die in den abgelegten Einzeldateien steckten. Die Nachbarspalte zaehlt
+    /// die DATEIEN — ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die beiden
+    /// Zahlen auseinander und werden als „files/subs" angezeigt.
+    /// </summary>
+    public long DownloadedSubs { get; set; }
+
+    /// <summary>
+    /// F-M999: die zweite Zahl der Abgabe-Richtung (Betreiber, 12.12.2026: „Und bei upload bitte
+    /// genauso bilanzieren"). Wie in der Download-Richtung sind Dateien und Untertitel nicht dasselbe:
+    /// ein Staffelpack ist eine Datei mit vielen Untertiteln.
+    /// </summary>
+    public long UploadedSubs { get; set; }
+
+    /// <summary>
+    /// F-M980: dasselbe fuer die Staffelpacks — Untertitel im abgelegten Archiv, nicht bediente
+    /// Folgen.
+    /// </summary>
+    public long SeasonPackSubs { get; set; }
+
+    /// <summary>
+    /// F-M985: die Untertitel IN den hochgeladenen Behältern — die zweite Zahl der Zeile
+    /// „Season packs uploaded (files/subs)".
+    /// </summary>
+    public long SeasonPackSubsUploaded { get; set; }
+
 
     /// <summary>
     /// F-M286: candidates FETCHED and then thrown away, per direction — every reject path, not the QA
@@ -779,15 +806,6 @@ public class StatusStatsEntity
     /// library, never that the library itself was rewritten.
     /// </summary>
     public long LanguageCodesAllocated { get; set; }
-
-    /// <summary>
-    /// F-M313: LOOSE subtitle files renamed so their NAME carries the detected language (F-M278). A
-    /// separate counter from the one above because it is a different act on a different kind of file:
-    /// a container gets a language tag INSIDE, a loose .srt gets a new name. Counted only on a real
-    /// move — a refusal (target taken, unlistable directory, filesystem error) and a dry run leave
-    /// both the file and the counter untouched.
-    /// </summary>
-    public long LooseSubtitlesRenamed { get; set; }
 
     /// <summary>Start of the counting period; set by "Reset statistics", null before first use.</summary>
     public DateTime? SinceUtc { get; set; }

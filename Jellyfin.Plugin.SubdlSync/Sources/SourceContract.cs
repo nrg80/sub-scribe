@@ -207,6 +207,27 @@ public sealed record SourceCapabilities
     /// Ablauf; eine vierte Quelle hätte sie geerbt, ohne dass jemand es merkt.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// Gets F-M996: liefert die Suche dieser Quelle BEIDE Seiten des HI-Splits in einer Antwort, ohne dass
+    /// der Abruf das Merkmal nennt? OpenSubtitles markiert jeden Treffer (`hearing_impaired` im Attribut),
+    /// fragt es aber nicht ab — dort ist eine Antwort für beide Seiten dieselbe Antwort, und die Ablage
+    /// darf eine Zeile für beide führen. SubDL, subsource und tvsubtitles trennen dagegen schon im
+    /// Abruf; dort bleibt das Merkmal Teil der Frage.
+    /// </summary>
+    public bool SearchSweepsBothHiSides { get; init; }
+
+    /// <summary>
+    /// Gets F-M997: nimmt die Quelle die STAFFEL allein — also eine Frage ohne die Folge, deren
+    /// Antwort dann für alle Folgen dieser Staffel gilt? subdl (season_number), subsource.net (die
+    /// Staffelseite führt eine Nummer je Staffel) und subf2m.co (-season-N) können das; tvsubtitles
+    /// braucht die Folge im Abruf und lässt es deshalb aus.
+    /// <para>
+    /// Ist es wahr, fragt die Hülle einmal je Staffel und wählt die Folge erst beim Lesen aus. Der
+    /// Schlüssel trägt dann keine Folge, und die zweite Folge derselben Staffel trifft dieselbe Zeile.
+    /// </para>
+    /// </summary>
+    public bool SearchTakesSeasonAlone { get; init; }
+
     public bool IsMainSearch { get; init; }
 
     /// <summary>
@@ -637,6 +658,23 @@ public sealed record SourceFetchAnswer(
     /// nötig war. Der Lauf weist das in der Zusammenfassung als Cache-Treffer aus.
     /// </summary>
     public bool ServedFromCache { get; init; }
+
+    /// <summary>
+    /// F-M998 (Betreiber, 12.12.2026: „Downloaded files / total number if files in the subs"): wie
+    /// viele Untertitel im gelieferten BEHÄLTER lagen. Der Abruf gibt nur die gewählte Folge zurück —
+    /// ein Staffelpack mit zehn Folgen meldete deshalb bisher EINE Datei. 0 heißt: kein Behälter,
+    /// die Bytes sind die Untertiteldatei selbst.
+    /// </summary>
+    public int ContainerSubtitles { get; init; }
+
+    /// <summary>
+    /// F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): der Behälter wurde
+    /// GEHOLT, aber keine Folge daraus — die Quelle hat das Staffel-ZIP geladen und keine Datei
+    /// gewählt. <see cref="Bytes"/> ist dann leer, und der Lauf zählt den Behälter trotzdem:
+    /// eine Datei mit <see cref="ContainerSubtitles"/> Untertiteln. Der nächste Kandidat darf es
+    /// weiter versuchen; das ist kein Reject, weil der Abruf bezahlt wurde.
+    /// </summary>
+    public bool ContainerOnly { get; init; }
 
     /// <summary>
     /// F-M686: eine echte leere Antwort der Quelle — ein 200, das nichts trug. Sie ist von „kein

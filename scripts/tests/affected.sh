@@ -80,8 +80,14 @@ for f in "${FILES[@]}"; do
             add endpoints; add reporting ;;
         Jellyfin.Plugin.SubdlSync/ScheduledTasks/*)
             add endpoints; add sources ;;
-        Jellyfin.Plugin.SubdlSync/*.csproj|build.yaml)
-            : ;;
+        Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs)
+            add endpoints; add reporting; add statefile ;;
+        Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs)
+            add endpoints; add reporting; add gui-structure ;;
+        Jellyfin.Plugin.SubdlSync/Plugin.cs)
+            add endpoints; add reporting ;;
+        Jellyfin.Plugin.SubdlSync/*.csproj|build.yaml|manifest.json)
+            : ;;   # Version und Release-Artefakt: kein Pruefgegenstand
         scripts/*.sh|scripts/*.py|scripts/tests/affected.sh)
             : ;;   # Werkzeug: kein Pruefgegenstand
         *)

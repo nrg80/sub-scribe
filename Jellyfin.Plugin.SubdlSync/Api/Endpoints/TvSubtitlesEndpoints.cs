@@ -207,27 +207,31 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                 return hits;
             }
 
-            var pages = await _client.EpisodePagesAsync(showId.Value, query.Season, cancellationToken)
+            // F-M995: die Staffelseite nennt je Folge die Folgenseite UND die Sprachen, die es gibt.
+            // Damit entfaellt das Blaettern durch alle Folgenseiten nur, um ihre Ueberschrift zu lesen
+            // (F-M543) — und eine Folge, die die gesuchte Sprache nicht fuehrt, wird gar nicht erst
+            // geholt.
+            var zeilen = await _client.SeasonRowsAsync(showId.Value, query.Season, cancellationToken)
                 .ConfigureAwait(false);
 
-            foreach (var page in pages)
+            foreach (var zeile in zeilen)
             {
-                var (season, episode) = await _client.EpisodeLabelAsync(page, cancellationToken).ConfigureAwait(false);
-
-                // F-M533: eine Staffel/Folge-Angabe ausserhalb der Werte, die das Formular kennt, ist ein
-                // Falscheintrag der Seite — melden und die Seite ueberspringen, nicht raten.
-                if (await TvstMetadataChecks.EmitAsync(
-                        _client, TvstMetadataChecks.CheckEpisodeLabel(season, episode), null, null, cancellationToken)
-                        .ConfigureAwait(false))
-                {
-                    LastRejectedByFormat++;
-                    continue;
-                }
-
-                if (season != query.Season || episode != query.Episode)
+                if (zeile.Season != query.Season || zeile.Episode != query.Episode)
                 {
                     continue;
                 }
+
+                if (zeile.Languages.Count > 0
+                    && !zeile.Languages.Contains(language, StringComparer.Ordinal))
+                {
+                    Pipeline.LogUtil.Detail(
+                        _client.Logger,
+                        "[Sub Scribe-Page] skip {Show}-{Season} episode {Episode}: the season page lists {Have}, not {Want} (F-M995)",
+                        showId.Value, query.Season, query.Episode, string.Join(",", zeile.Languages), language);
+                    continue;
+                }
+
+                int page = zeile.PageId;
 
                 var entries = await _client.EntriesAsync(page, cancellationToken).ConfigureAwait(false);
                 foreach (var e in entries)

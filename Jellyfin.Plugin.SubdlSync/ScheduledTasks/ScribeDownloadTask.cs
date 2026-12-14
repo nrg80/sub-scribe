@@ -10,6 +10,7 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -133,6 +134,9 @@ public class ScribeDownloadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
+        // F-M1025: der Beginn dieser Aufgabe, damit ein spaeterer Abschluss nur die Zeile schliesst,
+        // die dieser Lauf selbst angelegt hat.
+        DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-download", scope);
         if (!started)
         {
@@ -232,6 +236,40 @@ public class ScribeDownloadTask : IScheduledTask
                 // F-M366: the restart cut this task before any download run began, so "ok / restart"
                 // claimed a run that never happened. Log only.
                 LogUtil.Normal(_logger, "[Sub Scribe-D] jellyfin restart before any download run — no worker row (F-M366).");
+            }
+        }
+        finally
+        {
+            // F-M1025 (Bediener 14.12.2026: „Ja. Wie upload bitte"): dieselbe Zusicherung, die der
+            // Upload mit F-M1013 bekommen hat. Endet diese Aufgabe, waehrend ihre Zeile noch auf
+            // „run" steht, wird sie hier mit dem Ergebnis des Laufs geschlossen. Gemessen am
+            // 13.12.2026: der Download lief um 22:32:07 sauber zu Ende („download: finished — lock
+            // released"), die Ampel zeigte aber „failed" mit „the row was still open at the next
+            // start — no end was recorded", weil niemand das Ende an DIESE Zeile geschrieben hatte.
+            try
+            {
+                var zeile = plugin.WorkerRuns.List()
+                    .FirstOrDefault(r => string.Equals(
+                        r.Id, Registry.WorkerRunRegistry.DownloadWorkerKey, StringComparison.Ordinal));
+                bool nochOffen = zeile != null
+                    && string.Equals(zeile.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
+                    && zeile.Started.HasValue
+                    && zeile.Started.Value >= startUtc;
+                if (nochOffen)
+                {
+                    var (endeAusgang, endeDetail) = dispatcher.GetDirectionOutcome(upload: false);
+                    RecordWorker(
+                        plugin,
+                        endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
+                        endeDetail ?? "run ended without an end of its own (F-M1025)");
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-D] the download row was still open when this task ended — closed with the run's own result (F-M1025).");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe-D] closing an open download row failed: {Msg}", ex.Message);
             }
         }
     }

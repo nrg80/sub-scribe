@@ -1432,13 +1432,24 @@
                             // the seeder renamed so its name carries the language. The last two rows are
                             // the only ones that are NOT a direction: they count FILES the run edited on
                             // disk, and the seeder serves both directions, so neither carries a prefix.
+                            // F-M980: „files/subs" — Dateien und die darin enthaltenen Untertitel.
+                            var filesSubs = function (files, subs) {
+                                return (files || 0) + '/' + (subs || 0);
+                            };
                             var rows = [
-                                ['Subtitles downloaded', s.Downloaded || 0, true],
-                                // F-M759: Season packs stehen direkt unter ihrer Richtung — ein Zip ist
-                                // ein Season pack, und seine Folgen zaehlen nicht mehr als Untertitel.
-                                ['Season packs downloaded', s.SeasonPacksDownloaded || 0, true],
-                                ['Subtitles uploaded', s.Uploaded || 0, true],
-                                ['Season packs uploaded', s.SeasonPacksUploaded || 0, true],
+                                // F-M980 (Betreiber-Anweisung 12.12.2026): die zwei Download-Zeilen
+                                // zeigen DATEIEN und die darin enthaltenen UNTERTITEL als „files/subs".
+                                // Ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die
+                                // beiden Zahlen auseinander (Beispiel 30/55) — die fruehere Zeile zeigte
+                                // nur eine Zahl und liess die Frage offen, was sie zaehlt.
+                                // F-M1030: EINE Zeile je Richtung. Ein Behaelter ist eine Datei, seine
+                                // Folgen sind die Untertitel darin — Pack und Einzel sind keine zwei
+                                // Messungen derselben Groesse, sondern zwei Herkuenfte derselben Summe.
+                                // Deshalb stehen die Pack-Zaehler hier addiert und nicht als eigene Zeile.
+                                ['Subtitles downloaded (files/subs)', filesSubs((s.Downloaded||0)+(s.SeasonPacksDownloaded||0), (s.DownloadedSubs||0)+(s.SeasonPackSubs||0)), true],
+                                // F-M999 (Betreiber, 12.12.2026: „Und bei upload bitte genauso bilanzieren"):
+                                // Dateien/Untertitel wie in der Download-Richtung.
+                                ['Subtitles uploaded (files/subs)', filesSubs((s.Uploaded||0)+(s.SeasonPacksUploaded||0), (s.UploadedSubs||0)+(s.SeasonPackSubsUploaded||0)), true],
                                 ['Downloads: rejected after being fetched', s.RejectedDownload || 0],
                                 // F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der
                                 // Statistik... Zählt das die textsyncs mit?"): ZWEI Zeilen, weil der
@@ -1457,8 +1468,7 @@
                                 // at 36 characters it still stays under the longest label the table carries.
                                 ['Downloads: Broken subtitles reported', s.BrokenReported || 0],
                                 ['Uploads: QA fails not sent', s.RejectedUpload || 0],
-                                ['Media files: language codes added', s.LanguageCodesAllocated || 0],
-                                ['Loose subtitles: language codes added', s.LooseSubtitlesRenamed || 0]
+                                ['Media files: language codes added', s.LanguageCodesAllocated || 0]
                             ];
                             el.innerHTML = '';
                             rows.forEach(function (r) {

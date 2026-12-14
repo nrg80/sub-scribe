@@ -44,6 +44,12 @@ public interface IPackFiller
     bool LastFillInconclusive { get; }
 
     /// <summary>
+    /// F-M1010: true, wenn der letzte <see cref="EpisodeCannotJoin"/> aus einem Grund abgelehnt hat, der
+    /// fuer jede Sprache der Staffel gleich gilt (die Folge liegt nicht in der Bibliothek).
+    /// </summary>
+    bool LastCannotJoinIndependentOfLanguage { get; }
+
+    /// <summary>
     /// F-M442 (operator 04.11.2026): the source facts of an aired episode — quality and frame rate,
     /// read WITHOUT extracting anything. The coordinator asks them before the first fill, so a season
     /// of mixed sources is refused without pulling a single text out of a container.

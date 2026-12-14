@@ -288,6 +288,8 @@ public sealed class SubdlEngine : ISourceEngine
         ServesMovies = true,
         CanReport = true,
         CanHearingImpaired = true,
+        // F-M997: die API nimmt `season_number` ohne `episode_number` — eine Frage je Staffel.
+        SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
         CanCreateTitle = false,
         CanQuota = true,
@@ -346,6 +348,10 @@ public sealed class SubdlEngine : ISourceEngine
         }
 
         var sprachen = SourceNeutral.MapLanguages(request.Languages, LanguageMapper.MapToSubdl);
+        // F-M996 (Betreiberregel 12.12.2026): die HI-Seite wird NUR geholt, wenn die Anfrage sie
+        // ausdruecklich nennt. Ohne Merkmal bleibt es bei einem Abruf mit der Mischung, wie die Quelle
+        // sie anbietet; `hi=1` und `hi=0` gehen je einzeln hinaus. Deshalb fuehrt subdl das Merkmal
+        // weiter im Schluessel — `SearchSweepsBothHiSides` bleibt hier aus.
         List<SubtitleCandidate>? gefunden;
         try
         {
@@ -551,6 +557,10 @@ public sealed class SubdlEngine : ISourceEngine
         return new SourceFetchAnswer(inhalt, name, nId, SourceNeutral.ContentHash(inhalt))
         {
             Status = outcome.Status,
+            // F-M998: lag das Archiv schon auf der Platte („v2-…", written 0.0 h ago), war das kein
+            // Abruf. Das Kennzeichen entsteht im Client und ging hier verloren — ein und dasselbe
+            // Staffelpack stand danach fünfmal als Download in der Statistik.
+            ServedFromCache = outcome.ServedFromCache,
         };
     }
 

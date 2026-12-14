@@ -55,6 +55,12 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
+    /// <summary>F-M995: Ablage-Bereich der Staffelseite — eine Zeile je Serie und Staffel.</summary>
+    public const string SeasonScope = "page:tvst:season:1";
+
+    /// <summary>F-M995: die Staffelseite haelt zwei Stunden; neue Folgen erscheinen langsam.</summary>
+    private static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(120);
+
     /// <summary>
     /// F-M678: die Browser-Kennung, die dieses Modul auch in einer eigenen Sitzung mitschickt. Die
     /// Seite liefert ohne sie keine Formularseiten aus.
@@ -746,9 +752,7 @@ public sealed class TvSubtitlesClient
 
         if (string.IsNullOrEmpty(html))
         {
-            var url = string.Format(
-                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
-            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+            html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
             lock (_seasonHtml)
             {
                 if (_seasonHtml.Count >= MemoLimit)
@@ -822,6 +826,144 @@ public sealed class TvSubtitlesClient
     /// </summary>
     /// <param name="html">The page source.</param>
     /// <returns>Page ids in page order, deduplicated.</returns>
+    /// <summary>
+    /// F-M995: eine Zeile der Staffelseite — Folge, Folgenseite, Anzahl und die Sprachen, die es gibt.
+    /// </summary>
+    /// <param name="PageId">Die Kennung der Folgenseite.</param>
+    /// <param name="Season">Die Staffel, wie die Seite sie schreibt.</param>
+    /// <param name="Episode">Die Folge, wie die Seite sie schreibt.</param>
+    /// <param name="Amount">Die Anzahl, die die Seite nennt.</param>
+    /// <param name="Languages">Die Sprachen der Fahnen (leer heißt: keine).</param>
+    public sealed record SeasonRow(
+        int PageId, int Season, int Episode, int Amount, IReadOnlyList<string> Languages);
+
+    /// <summary>
+    /// F-M995: liest die Staffelseite Zeile für Zeile. Gemessen am 12.12.2026 an
+    /// <c>/tvshow-4246-1.html</c>: je Folge eine Tabellenzeile mit <c>1x08</c>, einem Link auf
+    /// <c>episode-87819.html</c>, einer Anzahl und je Sprache einer Fahne
+    /// (<c>images/flags/en.gif</c>); <c>blank.gif</c> ist der leere Platz und zählt nicht.
+    /// </summary>
+    /// <param name="html">Die Staffelseite.</param>
+    /// <returns>Die Zeilen in der Reihenfolge der Seite.</returns>
+    public static IReadOnlyList<SeasonRow> ParseSeasonRows(string html)
+    {
+        var zeilen = new List<SeasonRow>();
+        if (string.IsNullOrEmpty(html))
+        {
+            return zeilen;
+        }
+
+        foreach (Match zeile in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.CultureInvariant))
+        {
+            string rumpf = zeile.Groups[1].Value;
+            var seite = Regex.Match(rumpf, "episode-(\\d+)\\.html", RegexOptions.CultureInvariant);
+            var nummer = Regex.Match(rumpf, ">(\\d+)x(\\d+)<", RegexOptions.CultureInvariant);
+            if (!seite.Success || !nummer.Success)
+            {
+                continue;
+            }
+
+            if (!int.TryParse(seite.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seiteId)
+                || !int.TryParse(nummer.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int staffel)
+                || !int.TryParse(nummer.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int folge))
+            {
+                continue;
+            }
+
+            var anzahl = Regex.Match(rumpf, "<td>(\\d+)</td>", RegexOptions.CultureInvariant);
+            int menge = anzahl.Success
+                && int.TryParse(anzahl.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gelesen)
+                ? gelesen
+                : 0;
+
+            var sprachen = new List<string>();
+            foreach (Match fahne in Regex.Matches(rumpf, "images/flags/([a-z]{2})\\.gif", RegexOptions.CultureInvariant))
+            {
+                string code = fahne.Groups[1].Value;
+                if (!string.Equals(code, "blank", StringComparison.Ordinal) && !sprachen.Contains(code, StringComparer.Ordinal))
+                {
+                    sprachen.Add(code);
+                }
+            }
+
+            zeilen.Add(new SeasonRow(seiteId, staffel, folge, menge, sprachen));
+        }
+
+        return zeilen;
+    }
+
+    /// <summary>
+    /// F-M995: die Staffelseite selbst — erst aus der Ablage, sonst von der Seite. Sie ist der
+    /// Onepager ueber alle Folgen und Sprachen einer Staffel (gemessen am 12.12.2026 an
+    /// <c>/tvshow-4246-1.html</c>) und wird deshalb abgelegt, nicht nur erinnert.
+    /// </summary>
+    /// <param name="showId">Die Serie.</param>
+    /// <param name="season">Die Staffel.</param>
+    /// <param name="cancellationToken">Abbruch.</param>
+    /// <returns>Die Seite als Text (leer, wenn sie nicht kommt).</returns>
+    public async Task<string> SeasonHtmlAsync(int showId, int season, CancellationToken cancellationToken = default)
+    {
+        // F-M943: beide Leser (Sprachauskunft und Folgenliste) teilen EINEN Abruf je Lauf.
+        lock (_seasonHtml)
+        {
+            if (_seasonHtml.TryGetValue((showId, season), out string? erinnert) && !string.IsNullOrEmpty(erinnert))
+            {
+                return erinnert;
+            }
+        }
+
+        string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|" +
+            season.ToString(CultureInfo.InvariantCulture);
+        if (ApiSearchCache.TryGet(SeasonScope, seitenSchluessel, out string? abgelegt)
+            && !string.IsNullOrEmpty(abgelegt))
+        {
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read hit {Scope} \"{Key}\" — {Bytes} B (F-M995)",
+                SeasonScope, seitenSchluessel, abgelegt.Length);
+            return abgelegt;
+        }
+
+        string url = string.Format(
+            CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
+        string html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read miss {Scope} \"{Key}\" — asking the site (F-M995)",
+            SeasonScope, seitenSchluessel);
+        if (!string.IsNullOrEmpty(html))
+        {
+            ApiSearchCache.Put(SeasonScope, seitenSchluessel, html, SeasonPageLifetime);
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] write {Scope} \"{Key}\" — {Bytes} B, {Minutes} min (F-M995)",
+                SeasonScope, seitenSchluessel, html.Length, (int)SeasonPageLifetime.TotalMinutes);
+        }
+
+        if (!string.IsNullOrEmpty(html))
+        {
+            lock (_seasonHtml)
+            {
+                if (_seasonHtml.Count >= MemoLimit)
+                {
+                    _seasonHtml.Clear();
+                }
+
+                _seasonHtml[(showId, season)] = html;
+            }
+        }
+
+        return html;
+    }
+
+    /// <summary>
+    /// F-M995: die Zeilen der Staffelseite — aus der Ablage, sonst von der Seite.
+    /// </summary>
+    /// <param name="showId">Die Serie.</param>
+    /// <param name="season">Die Staffel.</param>
+    /// <param name="cancellationToken">Abbruch.</param>
+    /// <returns>Die Zeilen.</returns>
+    public async Task<IReadOnlyList<SeasonRow>> SeasonRowsAsync(
+        int showId, int season, CancellationToken cancellationToken = default)
+    {
+        string html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
+        return ParseSeasonRows(html);
+    }
+
     public static IReadOnlyList<int> ParseEpisodePages(string html)
     {
         var seen = new HashSet<int>();
@@ -923,9 +1065,21 @@ public sealed class TvSubtitlesClient
     public async Task<IReadOnlyList<TvSubtitlesEntry>> EntriesAsync(
         int pageId, CancellationToken cancellationToken = default)
     {
-        var html = await GetStringAsync(
-            string.Format(CultureInfo.InvariantCulture, "{0}/episode-{1}.html", BaseUrl, pageId), null, cancellationToken)
-            .ConfigureAwait(false);
+        string url = string.Format(CultureInfo.InvariantCulture, "{0}/episode-{1}.html", BaseUrl, pageId);
+
+        // F-M995: die Staffelseite kann eine Folgenseite nennen, die es nicht mehr gibt. Das ist ein
+        // Ergebnis („diese Folge fuehrt nichts") und kein Ausfall — 404 heisst leer, alles andere wirft.
+        string html;
+        try
+        {
+            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] gone {Url} — the season page names a page the site no longer has (F-M995)", url);
+            return Array.Empty<TvSubtitlesEntry>();
+        }
+
         return ParseEntries(html);
     }
 
@@ -1409,6 +1563,13 @@ public sealed class TvSubtitlesClient
     public bool LastSeasonArchiveMissingOnSite { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether die zuletzt gelesene Staffel-ZIP aus der Ablage kam statt aus
+    /// einem Abruf (F-M998). Ein Treffer kostet weder Anfrage noch Kontingent und zaehlt deshalb nicht
+    /// als Download — die Engine reicht das Kennzeichen an ihr Ergebnis weiter.
+    /// </summary>
+    public bool LastSeasonArchiveFromCache { get; private set; }
+
+    /// <summary>
     /// F-M943: die Sprachkuerzel, die die Staffelseite JE FOLGE als Verweis fuehrt
     /// (<c>episode-77929-en.html</c>, <c>subtitle-512-8-de.html</c>). Die Uebersicht ist damit die
     /// Auskunft darueber, welche Sprachen diese Staffel ueberhaupt traegt.
@@ -1532,6 +1693,7 @@ public sealed class TvSubtitlesClient
         // Staffel, Sprache. Welche Quelle geliefert hat, steht im Praefix, nicht im Verzeichnis.
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
+        LastSeasonArchiveFromCache = false;
         try
         {
             if (_archives is not null
@@ -1541,6 +1703,7 @@ public sealed class TvSubtitlesClient
                 // Treffer: die Bytes kommen von der Platte, es geht KEINE Anfrage raus. Und ein alter
                 // Merker hat sich damit erledigt (F-M942).
                 VergissSeasonMiss(schluessel);
+                LastSeasonArchiveFromCache = true;
                 return gespeichert;
             }
 

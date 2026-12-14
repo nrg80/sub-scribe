@@ -198,11 +198,6 @@ public sealed class ScribeEventDispatcher : IDisposable
     // then ends WITHOUT a run (no arrivals, empty queue) would lose its number if this were
     // assigned rather than added.
     private int _pendingLanguageCodesAllocated;
-
-    // F-M313: loose subtitle files a scan RENAMED so their name carries the language (F-M278).
-    // Same channel and same rule as the counter above: accumulated across scans, consumed once by
-    // the statistics writer. Kept separate because it is a different act on a different file kind.
-    private int _pendingLooseSubtitlesRenamed;
     // Rev.3: the ITEM IDS the last seed added (per direction) — the
     // final sweep run processes ONLY these, never the retry-queued leftovers
     // of the earlier run in the same cycle.
@@ -854,9 +849,25 @@ public sealed class ScribeEventDispatcher : IDisposable
         _stopCts = new CancellationTokenSource();
         // F-M402 (operator order 02.11.2026): the cycle line says whether this cycle runs dry — the
         // log has to answer "was that a dry run?" the same way the workers line does.
+        _cycleStartedUtc = System.DateTime.UtcNow; // F-M1006: Kennung dieses Zyklus fuer das Zaehler-Journal
         LogUtil.Normal(_logger, DrySuffix().Length == 0
             ? "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir})."
             : "[Sub Scribe-Dispatch] cycle start ({Trigger}, dir {Dir}{Dry}).", trigger, initialDirection, DrySuffix());
+
+        // F-M1006: der Stand vor dem Journal wird EINMAL uebernommen, damit die alten Zahlen nicht
+        // verschwinden. Danach gibt es nichts mehr abzugleichen — die Anzeige summiert das Journal.
+        try
+        {
+            var store = Jellyfin.Plugin.SubScribe.Plugin.Instance?.SharedDbContext;
+            if (store != null && Jellyfin.Plugin.SubScribe.Pipeline.StatisticsLedger.EnsureBaseline(store))
+            {
+                LogUtil.Normal(_logger, "[Sub Scribe] statistics baseline taken from the old totals row (F-M1006).");
+            }
+        }
+        catch (System.Exception ex)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe] statistics baseline skipped: {Msg}", ex.Message);
+        }
 
         CycleDirection dir;
         lock (_lock)
@@ -1128,6 +1139,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (ShouldSkipRunForArrivalScope(scopedOnly, fresh.Count))
         {
             LogUtil.PerItem(config.LogMode, _logger, "[Sub Scribe-Dispatch] no arrivals queued for {Dir} — no run.", upload ? "upload" : "download");
+            NoteSilentDirectionRun(upload, fresh.Count);
             return true; // nothing new this round — direction ends
         }
 
@@ -1139,7 +1151,73 @@ public sealed class ScribeEventDispatcher : IDisposable
             var scopeIds = scopedOnly ? new System.Collections.Generic.HashSet<string>(fresh, System.StringComparer.OrdinalIgnoreCase) : null;
             await RunDirectionAsync(upload: upload, scopeIds: scopeIds, trigger: trigger).ConfigureAwait(false);
         }
+        else
+        {
+            // F-M1009 (Befund 13.12.2026, 17:00): ohne Eintrag lief gar keine Richtung — und damit
+            // schrieb auch niemand die Worker-Zeile. Sie behielt das alte „failed" vom Neustart,
+            // obwohl zwei Handlaeufe sauber „0 upload queued" gemeldet hatten. Ein Lauf, der gelaufen
+            // ist, schreibt sein Ergebnis, auch wenn es „nichts zu tun" heisst.
+            NoteSilentDirectionRun(upload, fresh.Count);
+        }
         return true;
+    }
+
+    /// <summary>
+    /// Writes a direction's worker row for a run that scanned but found nothing to hand over.
+    /// <para>
+    /// F-M1009: the row is the only place that says how a direction ended, so it may not keep an
+    /// older verdict. Nothing is written over a row that a NEWER run started.
+    /// </para>
+    /// </summary>
+    /// <param name="upload">Direction that ran without work.</param>
+    /// <param name="queued">How many items the seed put in that direction's queue.</param>
+    private void NoteSilentDirectionRun(bool upload, int queued)
+    {
+        var plugin = Plugin.Instance;
+        if (plugin == null)
+        {
+            return;
+        }
+
+        var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+        var name = upload ? "Upload" : "Download";
+        var gespeichert = plugin.WorkerRuns.Get(key);
+        if (gespeichert?.Started.HasValue == true && _cycleStartedUtc != default)
+        {
+            var fremderStart = gespeichert.Started.Value;
+            if (fremderStart.Kind == System.DateTimeKind.Local)
+            {
+                fremderStart = fremderStart.ToUniversalTime();
+            }
+            else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+            {
+                fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+            }
+
+            if (fremderStart > _cycleStartedUtc)
+            {
+                return;
+            }
+        }
+
+        var dryRun = upload ? plugin.Configuration.DryRun : plugin.Configuration.DownloadDryRun;
+        var detail = string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "{0} {1} queued",
+            queued,
+            upload ? "upload" : "download");
+        plugin.WorkerRuns.Start(key, name, dryRun: dryRun);
+        plugin.WorkerRuns.Finish(key, name, Registry.WorkerRunRegistry.Outcome.Ok, detail, dryRun);
+        if (upload)
+        {
+            _dirRowWrittenUp = true;
+            _dirStartedUp = false;
+        }
+        else
+        {
+            _dirRowWrittenDown = true;
+            _dirStartedDown = false;
+        }
     }
 
     /// <summary>
@@ -1718,6 +1796,37 @@ public sealed class ScribeEventDispatcher : IDisposable
     /// <param name="config">Live configuration.</param>
     /// <param name="upSummary">The upload run's summary, or null.</param>
     /// <param name="downSummary">The download run's summary, or null.</param>
+    /// <summary>F-M1014: laufende Nummer der Statistikbuchung im aktuellen Zyklus.</summary>
+    private long _statusBookingSeq;
+
+    /// <summary>F-M1014: der Zyklus, zu dem <see cref="_statusBookingSeq"/> gehoert.</summary>
+    private DateTime _statusBookingCycle;
+
+    /// <summary>
+    /// F-M1014: Kennung EINER Statistikbuchung — Zyklus plus laufende Nummer, damit zwei Laeufe
+    /// desselben Zyklus' beide zaehlen.
+    /// </summary>
+    /// <returns>Kennung, oder null wenn kein Zyklus laeuft.</returns>
+    private string? NaechsteBuchung()
+    {
+        if (_cycleStartedUtc == default)
+        {
+            return null;
+        }
+
+        lock (_lock)
+        {
+            if (_statusBookingCycle != _cycleStartedUtc)
+            {
+                _statusBookingCycle = _cycleStartedUtc;
+                _statusBookingSeq = 0;
+            }
+
+            return "cycle-" + _cycleStartedUtc.ToString("O") + "|"
+                + (++_statusBookingSeq).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
     private void ApplyStatusCounters(
         PluginConfiguration config,
         Pipeline.RunSummary? upSummary,
@@ -1727,16 +1836,13 @@ public sealed class ScribeEventDispatcher : IDisposable
         // direction of the same cycle cannot report them a second time.
         long langAllocated = _pendingLanguageCodesAllocated;
         _pendingLanguageCodesAllocated = 0;
-        long looseRenamed = _pendingLooseSubtitlesRenamed;
-        _pendingLooseSubtitlesRenamed = 0;
-
         // F-M247 (user decision 28.09.2026: "Dryrun geht nie in die Statistik"): the dry-run
         // filter lives in StatusCounterDelta.From, not here — this method stays a plain
         // write, and the rule sits in one testable place. A dry run does real work (search,
         // ranking, id test, QA) and so fills its summary, but it writes nothing to SubDL or
         // to disk; counting it reported subtitles nobody ever wrote. Live 28.09.2026: 771 of
         // the 858 "downloaded" entries came from one afternoon of dry runs.
-        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated, looseRenamed);
+        var delta = Pipeline.StatusCounterDelta.From(upSummary, downSummary, langAllocated);
         if (delta.IsEmpty)
         {
             return;
@@ -1751,12 +1857,22 @@ public sealed class ScribeEventDispatcher : IDisposable
                 delta.RejectedUpload,
                 delta.FittedToAudio,
                 delta.LanguageCodesAllocated,
-                delta.LooseSubtitlesRenamed,
                 delta.BrokenReported, // F-M455: broken subtitles filed with SubDL and accepted
                 delta.SeasonPacksUploaded,   // F-M759
                 delta.SeasonPacksDownloaded, // F-M759
                 delta.FittedToSubtitle,      // F-M928
-                delta.RejectedReasons);      // F-M939
+                delta.DownloadedSubs,        // F-M980: files/subs
+                delta.SeasonPackSubs,        // F-M980: files/subs
+                delta.RejectedReasons,       // F-M939
+                delta.SeasonPackSubsUploaded, // F-M985: files/subs (upload)
+                delta.UploadedSubs, // F-M999: files/subs (upload, einzelne)
+                // F-M1006: derselbe Zyklus bucht seine Zahlen genau einmal — meldet er sie erneut
+                // (Wiederholung im selben Lauf), legt das Journal keine zweite Zeile an.
+                // F-M1014 (Befund 13.12.2026, 18:34): die Kennung war NUR der Zyklusstart. Der Nachlauf
+                // eines Zyklus meldet seine Zahlen unter derselben Kennung — der Primaerschluessel
+                // verwirft sie, die Summe bleibt stehen. Gemessen: 18:31 "40 uploaded" -> 40, 18:34
+                // "28 uploaded" -> weiterhin 40. Jetzt zaehlt die laufende Nummer der Buchung mit.
+                operationId: NaechsteBuchung());
         }
         catch (Exception ex)
         {
@@ -1999,8 +2115,20 @@ public sealed class ScribeEventDispatcher : IDisposable
 
     // True when THIS cycle already wrote a direction's own row (start AND finish). The waiting
     // task and the arrival path then leave that row alone — see FinishDirectionRow.
+    /// <summary>F-M1006: Beginn des laufenden Zyklus — die Kennung, unter der seine Zahlen gebucht werden.</summary>
+    private System.DateTime _cycleStartedUtc;
+
     private bool _dirRowWrittenUp;
     private bool _dirRowWrittenDown;
+
+    // F-M984 (Betreiber-Auftrag 12.12.2026: „dann kann keine „läuft noch"-Zeile über Stunden stehen
+    // bleiben"): welche Richtungszeile hat DIESER Lauf geoeffnet? Bisher schloss FinishDirectionRow
+    // nur, wenn ein Ergebnis oder ein Detail vorlag — ein Lauf, der normal endete, aber keinen Satz
+    // setzte, liess seine Zeile auf „run" stehen, bis der naechste Prozessstart sie als Fehlschlag
+    // eintrug. Gemessen auf prod: Start 20:08:52, geschlossen erst 05:29 beim Neustart, obwohl der
+    // Lauf um 20:16 mit „upload: finished" endete. Wer die Zeile oeffnet, schliesst sie auch.
+    private bool _dirStartedUp;
+    private bool _dirStartedDown;
 
     // The current cycle's seeder accounting, one entry per leg. See PrepareCycleState for why.
     private int _seedLegsScanned;
@@ -2049,6 +2177,24 @@ public sealed class ScribeEventDispatcher : IDisposable
     public bool DirectionRowWritten(bool upload) => upload ? _dirRowWrittenUp : _dirRowWrittenDown;
 
     /// <summary>
+    /// F-M984: merkt sich, dass dieser Lauf die Richtungszeile geoeffnet hat. Der Schliesser
+    /// (<see cref="FinishDirectionRow"/>) schliesst sie dann auch ohne eigenen Ergebnis-Satz —
+    /// sonst bleibt sie auf „run" stehen, bis ein Prozessstart sie faelschlich als Fehlschlag eintraegt.
+    /// </summary>
+    /// <param name="upload">Richtung, deren Zeile geoeffnet wurde.</param>
+    internal void NoteDirectionRowOpened(bool upload)
+    {
+        if (upload)
+        {
+            _dirStartedUp = true;
+        }
+        else
+        {
+            _dirStartedDown = true;
+        }
+    }
+
+    /// <summary>
     /// Writes a direction's row from ITS OWN result, start to finish — the row states what this
     /// direction did and nothing else.
     /// <para>
@@ -2068,26 +2214,66 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
+        // F-M984: hat DIESER Lauf die Zeile geoeffnet, wird sie hier auch geschlossen — notfalls mit
+        // einem neutralen Satz. Der alte Fruehausstieg liess genau den Fall stehen, in dem der Lauf
+        // normal endete, aber keinen eigenen Satz setzte: die Zeile blieb auf „run", und der naechste
+        // Prozessstart schrieb „process ended mid-run" darueber, obwohl nichts abgebrochen war.
+        bool geoeffnet = upload ? _dirStartedUp : _dirStartedDown;
         var (outcome, detail) = GetDirectionOutcome(upload);
-        if (outcome == null && detail == null)
+        if (outcome == null && detail == null && !geoeffnet)
         {
-            return; // nothing happened in this direction — not this writer's row to claim
+            // F-M1008 (Befund 13.12.2026, 15:36): eine Zeile kann auch von einem ANDEREN Pfad geoeffnet
+            // worden sein — beim Handlauf über die Aufgabe, nicht über diesen Verteiler. Der alte
+            // Fruehausstieg liess sie dann stehen: der Lauf endete um 15:02 sauber („upload: finished",
+            // „cycle end"), die Zeile blieb auf „run", und der naechste Prozessstart schrieb
+            // „failed — process ended mid-run" darueber. Deshalb entscheidet jetzt der GESPEICHERTE
+            // Zustand, nicht nur die eigene Merkung dieses Verteilers.
+            var schluessel = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
+            var gespeichert = plugin.WorkerRuns.Get(schluessel);
+            if (gespeichert != null
+                && !string.Equals(gespeichert.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal))
+            {
+                // F-M1009 (Befund 13.12.2026, 16:42): die Zeile trug noch das alte „failed" vom Neustart.
+                // Zwei Handlaeufe endeten danach sauber mit „0 upload queued" (16:26, 16:42) — und die
+                // Zeile blieb unveraendert stehen, weil der Fruehausstieg nur OFFENE Zeilen uebernahm.
+                // Ein Lauf, der gelaufen ist, schreibt sein Ergebnis, auch wenn es „nichts zu tun" heisst.
+                // Nur eine Zeile, die NACH diesem Zyklusstart begann, gehoert einem anderen Lauf.
+                if (gespeichert.Started.HasValue && _cycleStartedUtc != default)
+                {
+                    var fremderStart = gespeichert.Started.Value;
+                    if (fremderStart.Kind == System.DateTimeKind.Local)
+                    {
+                        fremderStart = fremderStart.ToUniversalTime();
+                    }
+                    else if (fremderStart.Kind == System.DateTimeKind.Unspecified)
+                    {
+                        fremderStart = System.DateTime.SpecifyKind(fremderStart, System.DateTimeKind.Utc);
+                    }
+
+                    if (fremderStart > _cycleStartedUtc)
+                    {
+                        return; // a newer run owns the row — this one must not write over it
+                    }
+                }
+            }
         }
 
         // A run that finished with nothing special to report is GREEN with its own one-line result;
         // a quota stop, a user stop or a failure keeps its own stronger word.
         var word = outcome ?? Registry.WorkerRunRegistry.Outcome.Ok;
-        var text = detail ?? "cycle finished";
+        var text = detail ?? "run ended without a summary of its own";
         var dryRun = upload ? plugin.Configuration.DryRun : plugin.Configuration.DownloadDryRun;
         if (upload)
         {
             plugin.WorkerRuns.Finish(Registry.WorkerRunRegistry.UploadWorkerKey, "Upload", word, text, dryRun);
             _dirRowWrittenUp = true;
+            _dirStartedUp = false;
         }
         else
         {
             plugin.WorkerRuns.Finish(Registry.WorkerRunRegistry.DownloadWorkerKey, "Download", word, text, dryRun);
             _dirRowWrittenDown = true;
+            _dirStartedDown = false;
         }
     }
 
@@ -2113,10 +2299,12 @@ public sealed class ScribeEventDispatcher : IDisposable
         if (upload)
         {
             runs.Start(Registry.WorkerRunRegistry.UploadWorkerKey, "Upload");
+            ScribeEventDispatcher.Instance?.NoteDirectionRowOpened(upload: true);
         }
         else
         {
             runs.Start(Registry.WorkerRunRegistry.DownloadWorkerKey, "Download");
+            ScribeEventDispatcher.Instance?.NoteDirectionRowOpened(upload: false);
         }
     }
 
@@ -2413,7 +2601,6 @@ public sealed class ScribeEventDispatcher : IDisposable
                 // run consumes it. Double counting is impossible: the counter is cleared exactly
                 // once, by the writer, and only a scan adds to it.
                 _pendingLanguageCodesAllocated += snapshot.LanguageCodesAllocated;
-                _pendingLooseSubtitlesRenamed += snapshot.LooseSubtitlesRenamed;
                 // Accumulate the leg, then report the cycle's running total — see SeederQueuedDetail.
                 // The gate mirrors the scan's own: a leg only counts the direction it was asked for,
                 // because the foreign queue is left structurally empty by that gate.

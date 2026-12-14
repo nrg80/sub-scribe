@@ -335,6 +335,26 @@ public sealed class MsubEngine : ISourceEngine
 
         try
         {
+            // F-M980: erst die Ablage fragen — ein Treffer kostet keinen Abruf. Schluessel nennt die
+            // Eintragsnummer der Filmseite, also genau diese eine Datei.
+            string cacheKey = "msub-" + kennung;
+            if (_context.ArchiveCache is { } ablage
+                && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out _)
+                && ausAblage is { Length: > 0 })
+            {
+                _context.Trace?.Invoke(
+                    $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, no request spent (F-M980)");
+                return new SourceFetchAnswer(
+                    ausAblage,
+                    "msub-" + kennung + ".srt",
+                    kennung,
+                    SourceNeutral.ContentHash(ausAblage))
+                {
+                    Status = 200,
+                    ServedFromCache = true,
+                };
+            }
+
             // F-M686: derselbe Holweg wie bisher — die Filmseite braucht die Eintragsnummer, nicht die
             // Filmnummer.
             Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
@@ -354,6 +374,9 @@ public sealed class MsubEngine : ISourceEngine
             {
                 return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("the download delivered nothing"));
             }
+
+            // F-M980: der Koerper wandert in die Ablage (einzelnes SRT wird dafuer gepackt).
+            _context.ArchiveCache?.PutBody(cacheKey, payload.Content, payload.FileName);
 
             return new SourceFetchAnswer(
                 payload.Content,

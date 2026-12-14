@@ -10,6 +10,7 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -113,6 +114,9 @@ public class ScribeUploadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
+        // F-M1027: der Beginn dieser Aufgabe, damit ein spaeterer Abschluss nur die Zeile schliesst,
+        // die dieser Lauf selbst angelegt hat.
+        DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-upload", scope);
         if (!started)
         {
@@ -193,6 +197,37 @@ public class ScribeUploadTask : IScheduledTask
             {
                 // F-M366: restart before any upload run — no row for work that did not happen.
                 LogUtil.Normal(_logger, "[Sub Scribe] jellyfin restart before any upload run — no worker row (F-M366).");
+            }
+        }
+        finally
+        {
+            // F-M1027 (Bediener 14.12.2026: „Jetzt ist upload und download kaputt"): dieselbe Zusicherung
+            // fuer die Upload-Zeile. Endet diese Aufgabe, waehrend ihre Zeile noch auf „run" steht, wird
+            // sie mit dem Ergebnis des Laufs geschlossen — sonst faerbt der naechste Neustart sie rot,
+            // obwohl der Lauf fertig wurde.
+            try
+            {
+                var zeile = plugin.WorkerRuns.List()
+                    .FirstOrDefault(r => string.Equals(
+                        r.Id, Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal));
+                if (zeile != null
+                    && string.Equals(zeile.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal)
+                    && zeile.Started.HasValue
+                    && zeile.Started.Value >= startUtc)
+                {
+                    var (endeAusgang, endeDetail) = dispatcher.GetDirectionOutcome(upload: true);
+                    RecordWorker(
+                        plugin,
+                        endeAusgang ?? Registry.WorkerRunRegistry.Outcome.Ok,
+                        endeDetail ?? "run ended without an end of its own (F-M1027)");
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] the upload row was still open when this task ended — closed with the run's own result (F-M1027).");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe] closing an open upload row failed: {Msg}", ex.Message);
             }
         }
     }

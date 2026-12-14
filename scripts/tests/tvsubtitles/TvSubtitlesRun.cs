@@ -1332,7 +1332,9 @@ internal static class Program
             + ", Staffelseite " + fm943EnHandler.SeasonPages);
         Check("F-M943: beide Leser teilen EINEN Abruf der Staffelseite, und die Invalidierung raeumt beide",
             tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
-            && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2
+            // F-M995: der dritte Leser ist die Zeilenauskunft (SeasonHtmlAsync) — alle drei haengen am
+            // selben Merker, also bleibt es bei EINEM Abruf je Staffel und Lauf.
+            && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 3
             && tvstClient.Contains("_seasonHtml.Remove((showId, season))", StringComparison.Ordinal)
             && tvstClient.Contains("_seasonLanguages.Clear();", StringComparison.Ordinal),
             "gemeinsamer HTML-Merker, zwei Leser, beide Aufraeumwege");
@@ -1512,18 +1514,25 @@ internal static class Program
                 // F-M943: die Staffelseite fuehrt JE FOLGE die Sprachen, die es gibt —
                 // `episode-9001-en.html` neben `episode-9001.html`. Die Uebersicht ist damit die
                 // Auskunft darueber, welche Sprachen diese Staffel traegt.
-                string sprachen = string.Concat(SeasonOverviewLanguages);
-                return Html("<html><body>" + string.Concat(EpisodesOnPages
+                // F-M995: die echte Staffelseite fuehrt je Folge eine Tabellenzeile mit der Nummer
+                // (`2x01`), der Folgenseite, der Anzahl und einer Fahne je Sprache — am 12.12.2026 an
+                // `/tvshow-4246-1.html` abgelesen. Die Attrappe bildet genau diese Gestalt nach, damit
+                // der Parser an ihr geprueft wird und nicht an einer vereinfachten.
+                return Html("<html><body><table>" + string.Concat(EpisodesOnPages
                     .OrderBy(n => n)
                     .Select(n =>
                     {
                         string pid = (9000 + n).ToString(CultureInfo.InvariantCulture);
+                        string nummer = n.ToString("00", CultureInfo.InvariantCulture);
                         string jeSprache = string.Concat(SeasonOverviewLanguages.Select(
                             sp => "<a href=\"episode-" + pid + "-" + sp + ".html\"><img src=\"images/flags/"
-                                + sp + ".gif\"></a>"));
-                        return "<a href=\"/episode-" + pid + ".html\">E" + n.ToString(CultureInfo.InvariantCulture)
-                            + "</a>" + jeSprache;
-                    })) + "</body></html>");
+                                + sp + ".gif\" width=\"18\" height=\"12\"></a>&nbsp;"));
+                        return "<tr align=\"middle\" bgcolor=\"#ffffff\"><td>2x" + nummer + "</td>"
+                            + "<td align=left><a href=\"episode-" + pid + ".html\"><b>E"
+                            + n.ToString(CultureInfo.InvariantCulture) + "</b></a></td>"
+                            + "<td>" + jeSprache.Length.ToString(CultureInfo.InvariantCulture) + "</td>"
+                            + "<td><nobr>" + jeSprache + "</nobr></td></tr>";
+                    })) + "</table></body></html>");
             }
 
             if (name.StartsWith("episode-", StringComparison.Ordinal))

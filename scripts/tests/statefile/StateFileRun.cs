@@ -198,6 +198,82 @@ internal static class Program
                   && sched.Contains("ParseInstant(fields, \"postprocessDefer\")", StringComparison.Ordinal),
                 "F-M445: the armed moment is persisted under the old field name and read back");
 
+            // ---- F-M982: die zwei Download-Zeilen zeigen files/subs --------------------------------
+            Console.WriteLine("F-M982: statistics show files/subs");
+            string ent982 = File.ReadAllText(Path.Combine(root, "Data", "Entities.cs"));
+            Check(ent982.Contains("public long DownloadedSubs { get; set; }", StringComparison.Ordinal)
+                  && ent982.Contains("public long SeasonPackSubs { get; set; }", StringComparison.Ordinal),
+                "F-M982: die Statistik-Zeile traegt die Sub-Zahl neben der Datei-Zahl");
+            string delta982 = File.ReadAllText(Path.Combine(root, "Pipeline", "StatusCounterDelta.cs"));
+            Check(delta982.Contains("downloadedSubs:", StringComparison.Ordinal)
+                  && delta982.Contains("seasonPackSubs:", StringComparison.Ordinal),
+                "F-M982: der Lauf reicht beide Zahlen an die Zeile weiter");
+            string ctrl982 = File.ReadAllText(Path.Combine(root, "Api", "ScribeStatusController.cs"));
+            Check(ctrl982.Contains("DownloadedSubs =", StringComparison.Ordinal)
+                  && ctrl982.Contains("SeasonPackSubs =", StringComparison.Ordinal),
+                "F-M982: die API liefert beide Zahlen (auch live waehrend eines Laufs)");
+            string page982 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
+            // F-M1030: die vier Volumen-Zeilen sind zu EINER je Richtung geworden — die Pack-Zaehler
+            // gehen in dieselbe Zeile ein, statt eine zweite Zeile mit derselben Groesse zu fuellen.
+            Check(page982.Contains("'Subtitles downloaded (files/subs)'", StringComparison.Ordinal)
+                  && page982.Contains("(s.Downloaded||0)+(s.SeasonPacksDownloaded||0)", StringComparison.Ordinal)
+                  && page982.Contains("(s.DownloadedSubs||0)+(s.SeasonPackSubs||0)", StringComparison.Ordinal)
+                  && !page982.Contains("'Season packs downloaded (files/subs)'", StringComparison.Ordinal),
+                "F-M982/F-M1030: die Seite zeigt files/subs, Pack und Einzel in einer Zeile");
+
+            // ---- F-M983: kein Bestand bleibt beim Reset zurueck ------------------------------------
+            Console.WriteLine("F-M983: the reset leaves no store behind");
+            string reset983 = File.ReadAllText(Path.Combine(root, "Api", "ScribeReset.cs"));
+            Check(reset983.Contains("AudioFitCache.Clear(dataDir)", StringComparison.Ordinal),
+                "F-M983: der Voll-Reset loescht die Mess-Ablage des Tonabgleichs mit");
+            Check(reset983.Contains("ClearPurgedItems(dataDir)", StringComparison.Ordinal)
+                  && reset983.Contains("ClearQueueFile(dataDir)", StringComparison.Ordinal),
+                "F-M983: purged-items.json und die Warteschlange gehen mit — die eine geloescht, die andere nicht mehr umbenannt");
+            string audio983 = File.ReadAllText(Path.Combine(root, "Qa", "AudioFitCache.cs"));
+            Check(audio983.Contains("public static bool Clear(string? dataFolder)", StringComparison.Ordinal),
+                "F-M983: die Ablage bietet einen eigenen Loeschweg (PruneFile raeumt nur Abgelaufenes)");
+
+            // ---- F-M982: jede Zahl der Statistik erreicht eine BESTEHENDE Datei -----------------
+            // Der Defekt vom 12.12.2026: die Spalten standen im Modell, aber nicht in der
+            // Nachzieh-Liste. Eine frische Datei hatte sie, die laufende nicht — und jedes SELECT
+            // ueber das Modell scheiterte an "no such column", die Statistik blieb leer.
+            Console.WriteLine("F-M982: every statistics column reaches an existing file");
+            // Eine frische Datei legt EF aus dem Modell an; in eine BESTEHENDE kommt eine neue Spalte
+            // ausschliesslich ueber die Nachzieh-Liste. Der Defekt vom 12.12.2026: die Spalten standen
+            // im Modell, aber nicht in der Liste — die laufende Datei kannte sie nicht, jedes SELECT
+            // scheiterte an "no such column", und die Statistik blieb leer.
+            string dbSrc = File.ReadAllText(Path.Combine(root, "Data", "ScribeDbContext.cs"));
+            Check(dbSrc.Contains("ADD COLUMN DownloadedSubs INTEGER", StringComparison.Ordinal)
+                  && dbSrc.Contains("ADD COLUMN SeasonPackSubs INTEGER", StringComparison.Ordinal),
+                "F-M982: beide Sub-Zahlen haben ihren Nachzieh-Befehl fuer bestehende Dateien");
+            Check(dbSrc.Contains("PRAGMA table_info(status_stats)", StringComparison.Ordinal),
+                "F-M982: der Nachzieh-Lauf fragt die vorhandenen Spalten vorher ab");
+
+            // ---- F-M985: die Upload-Pack-Zeile nennt files/subs -----------------------------------
+            Console.WriteLine("F-M985: the upload pack row names files and subs");
+            string page985 = File.ReadAllText(Path.Combine(root, "Configuration", "configPage.html"));
+            Check(page985.Contains("(s.SeasonPacksUploaded||0)", StringComparison.Ordinal)
+                  && page985.Contains("(s.SeasonPackSubsUploaded||0)", StringComparison.Ordinal)
+                  && page985.Contains("'Subtitles uploaded (files/subs)'", StringComparison.Ordinal),
+                "F-M985/F-M1030: die Upload-Zeile traegt Datei- und Sub-Zahl der Behaelter mit");
+            string ent985 = File.ReadAllText(Path.Combine(root, "Data", "Entities.cs"));
+            Check(ent985.Contains("public long SeasonPackSubsUploaded { get; set; }", StringComparison.Ordinal)
+                  && File.ReadAllText(Path.Combine(root, "Data", "ScribeDbContext.cs"))
+                      .Contains("ADD COLUMN SeasonPackSubsUploaded INTEGER", StringComparison.Ordinal),
+                "F-M985: die Zahl steht im Modell UND im Nachzieh-Befehl fuer bestehende Dateien");
+
+            // ---- F-M986: die Statistik wird frisch gelesen und sofort geschrieben -----------------
+            Console.WriteLine("F-M986: the statistics are read fresh and written at once");
+            string plg986 = File.ReadAllText(Path.Combine(root, "Plugin.cs"));
+            Check(plg986.Contains("db.StatusStats.ReadFresh(\"status\")", StringComparison.Ordinal)
+                  && !plg986.Contains("db.StatusStats.FindById(\"status\")", StringComparison.Ordinal),
+                "F-M986: Lesen und Schreiben der Statistik gehen an der Zeilenkopie vorbei");
+            Check(plg986.Contains("db.FlushPending(); // F-M986", StringComparison.Ordinal)
+                  || (plg986.Split("FlushPending();").Length - 1) >= 2,
+                "F-M986: Zaehler und Reset schieben ihren Schreibvorgang sofort auf die Platte");
+            Check(plg986.Contains("statistics +{Up} up", StringComparison.Ordinal),
+                "F-M986: der Lauf nennt Zuwachs und neuen Stand im Protokoll");
+
             Console.WriteLine($"statefile: {_checks} checks, {(_failed == 0 ? "all green" : _failed + " failed")}.");
             return _failed == 0 ? 0 : 1;
         }

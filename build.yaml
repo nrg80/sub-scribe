@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.93"
+version: "12.4.2.151"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,53 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and
+       why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said
+       nothing, because the refresh built its sweeper without a logger).
+  v12.4.2.150: an abort from inside a run is no longer reported as a stop — a request timeout says
+       so, with its reason, and keeps the partial result (F-M1036, measured 14.12.2026: 73 s of silence
+       then "cancelled — 0 uploaded" with no stop marker and no restart).
+  v12.4.2.149: the statistics row "Loose subtitles: language codes added" is gone, together with its
+       counter, entity field, ledger column and dispatcher channel — the seeder stopped renaming with
+       F-M1024, so the number could only ever read zero (operator: "Ja. Ohne deploy", F-M1035).
+  v12.4.2.148: every counting line names the sender too — pack/single/container-fetched end on
+       "from <Provider>", so the log shows which source contributed what (F-M1034).
+  v12.4.2.147: a container that was fetched counts even when no episode came out of it (F-M1033) —
+       measured 14.12.2026: 46 season zips fetched, every one refused with "none matches episode 0",
+       and not one number in the statistics. The next candidate still delivers the episode; the archive
+       is one file with its subtitles, booked once.
+  v12.4.2.146: a source that unpacks the container now names its entries (F-M1032) — subf2m.co opened a
+       season zip with 23 episodes and the fetch still counted one file with one subtitle, so the panel read
+       380/380 instead of 380 files with hundreds of subtitles. A body that is a single file says nothing
+       about the container and the source's figure counts (F-M1029).
+  v12.4.2.145: the body of every fetch is opened and counted before anything decides — a source's own
+       figure is only the fallback for a body that is not an archive (F-M1029). The upload side counts what
+       actually goes out: a finished container is opened and its entries counted, and a source that builds
+       its own container from the members counts those (F-M1030). The statistics carry ONE row per
+       direction, files and subtitles together (F-M1031).
+  v12.4.2.144: the parsed answer is kept where the search is actually asked — around the engine, not
+       around the download endpoint that never saw a search (F-M993). The shelf reset now truncates the
+       journal as well, so the file shrinks with the rows (F-M990/F-M992).
+  v12.4.2.101: one rule for every source — what is kept is the parsed answer, HTML and JSON alike; the
+       raw body of a subtitle interface is no longer stored beside it (F-M991).
+  v12.4.2.100: every cache operation leaves one line — file, answer and audio-signature stores, read,
+       write and delete — at debug level only (F-M990).
+  v12.4.2.99: a download is the fetch — answers from the archive cache no longer count, and the
+       subtitles inside a container are counted from the bytes that arrived, so a season pack reads
+       as one file with its subtitles instead of a zero (F-M988).
+  v12.4.2.98: a run's live numbers follow the same rule as the stored ones — a downloaded candidate
+       that was thrown away counts as a download too, so the rejected line can no longer stand next to
+       a zero (F-M987).
+  v12.4.2.97: the statistics now read and write the stored row itself — the page could keep showing
+       zeros from an earlier day while the runs kept counting (F-M986).
+  v12.4.2.96: a direction's worker row is now closed by the run that opened it — the Upload row could
+       stand on "run" for hours after the run had finished and then read as a failure (F-M984). The
+       rows "Single subtitles uploaded" and "Season packs uploaded (files/subs)" name what they count (F-M985).
+  v12.4.2.95: the statistics are back — 12.4.2.94 added two counters without adding their columns to an
+       existing store, so every statistics read failed (F-M982).
+  v12.4.2.94: every download passes the file cache — a subtitle already fetched is reused instead of
+       requested again (F-M980). The two download rows show files and the subtitles inside them, e.g.
+       "30/55" (F-M982). A full reset now also clears the audio-fit store and the forgotten-title list.
   v12.4.2.93: the pack plan reads an episode's upload receipts by series/season/episode instead
        of the media hash, so uploaded episodes are seen again (F-M977).
   v12.4.2.92: a pack counts as uploaded when its upload field is filled — the numeric id arrives

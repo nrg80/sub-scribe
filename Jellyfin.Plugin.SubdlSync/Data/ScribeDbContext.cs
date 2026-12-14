@@ -145,7 +145,7 @@ public sealed class ScribeDbContext : IDisposable
     /// Beide Hälften laufen im selben Lauf (`IdModel`), hängen aber am BESTAND, nicht am Marker — ein
     /// Zwischenstand in einer Datei wird beim nächsten Start nachgeholt.
     /// </summary>
-    public const int CurrentSchemaVersion = 24;
+    public const int CurrentSchemaVersion = 25;
 
     /// <summary>
     /// F-M671/F-M672: die DDL der vier Entity-Tabellen. Sie steht hier, wo die anderen Tabellen
@@ -384,6 +384,31 @@ public sealed class ScribeDbContext : IDisposable
     /// kennt sie nicht mehr.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// F-M1006: das Journal der gezaehlten Vorgaenge. Eine Zeile je (Vorgang, Spalte) — die Summenzeile
+    /// ist daraus jederzeit neu zu bauen, ein doppelt gemeldeter Lauf zaehlt durch den Primaerschluessel
+    /// genau einmal.
+    /// </summary>
+    public const string CountEventDdl =
+        "CREATE TABLE IF NOT EXISTS count_event ("
+        + "Id TEXT NOT NULL PRIMARY KEY, "
+        + "Kind TEXT NOT NULL DEFAULT '', "
+        + "Units INTEGER NOT NULL DEFAULT 0, "
+        + "CreatedAt TEXT NOT NULL DEFAULT '');";
+
+    private void EnsureCountEventTable()
+    {
+        try
+        {
+            _db.Database.ExecuteSqlRaw(CountEventDdl);
+            _db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_count_event_Kind ON count_event (Kind);");
+        }
+        catch (System.Exception ex)
+        {
+            System.Console.Error.WriteLine("[Sub Scribe] count_event table could not be created: " + ex.Message);
+        }
+    }
+
     public const string SourceMatrixDdl =
         "CREATE TABLE IF NOT EXISTS source_matrix ("
         + "Id TEXT NOT NULL PRIMARY KEY, "
@@ -489,6 +514,7 @@ public sealed class ScribeDbContext : IDisposable
         EnsurePackSeasonsTable();
         EnsureSourceRefusalsTable();
         EnsureTitleFailuresTable();
+        EnsureCountEventTable();
         // F-M672: die drei Quellen-Tabellen (upload, reference, badapple) stehen ab Schema 23 dort, wo
         // die Marken-Matrix stand. Sie werden VOR dem Modell angelegt, weil der Kontext sie liest.
         SourceStore.EnsureTables(_db, logger);
@@ -1516,6 +1542,38 @@ public sealed class ScribeDbContext : IDisposable
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
+
+            // F-M982 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)"): die
+            // beiden Sub-Zahlen neben den Datei-Zahlen. Sie erreichen eine bestehende Datei additiv,
+            // wie die Zaehler von F-M759 — und genau dieser Fall war am 12.12.2026 der Defekt: die
+            // erste Fassung hob den Marker und vergass die Spalten, die frische Datei hatte sie aus dem
+            // Modell, die bestehende nicht, und die Statistik antwortete leer, weil jedes SELECT ueber
+            // das Modell an „no such column: DownloadedSubs" scheiterte.
+            if (!existing.Contains("DownloadedSubs"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN DownloadedSubs INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column DownloadedSubs added to status_stats.");
+            }
+
+            if (!existing.Contains("SeasonPackSubs"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubs INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubs added to status_stats.");
+            }
+
+            // F-M985: dieselbe zweite Zahl fuer die Upload-Richtung („Season packs uploaded (files/subs)").
+            if (!existing.Contains("SeasonPackSubsUploaded"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubsUploaded INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubsUploaded added to status_stats.");
+            }
+
+            // F-M999: die Subs der EINZELNEN Abgaben — dieselbe zweite Zahl wie in der Download-Richtung.
+            if (!existing.Contains("UploadedSubs"))
+            {
+                _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN UploadedSubs INTEGER NOT NULL DEFAULT 0;");
+                LogUtil.Normal(_logger, "[Sub Scribe] data file: column UploadedSubs added to status_stats.");
+            }
         }
         catch (Exception ex)
         {
@@ -1814,6 +1872,48 @@ public sealed class ScribeDbContext : IDisposable
     public void FlushPending() => _db.FlushPending();
 
     /// <summary>
+    /// F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt — der Weg fuer
+    /// jeden Aufrufer, der seine Zeile nach dem Schreiben gegenlesen will.
+    /// </summary>
+    public void SaveNow() => _db.SaveNow();
+
+    /// <summary>
+    /// F-M1004: fuehrt eine Anweisung sofort und ohne Entity-Tracking aus. Gemessen am 13.12.2026:
+    /// der Weg ueber <c>Upsert</c> + <c>SaveChanges</c> meldete Erfolg, waehrend die Zeile in der Datei
+    /// unveraendert blieb — mit dem direkten SQL ist der Schreibvorgang das, was ausgefuehrt wurde.
+    /// </summary>
+    /// <param name="sql">Anweisung mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Zahl der betroffenen Zeilen.</returns>
+    public int ExecuteSql(string sql, params object?[] args) => _db.ExecuteSql(sql, args);
+
+    /// <summary>
+    /// F-M1006: eine Zahl direkt aus der Datei lesen (Summe des Journals). Dieselbe Sperre wie jedes
+    /// andere Schreiben, damit die Abfrage nicht zwischen zwei Anweisungen eines Laufs faellt.
+    /// </summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern, die eine Zahl liefert.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die Zahl, 0 wenn die Abfrage nichts liefert.</returns>
+    public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
+
+    /// <summary>F-M1006: mehrere Textwerte einer Abfrage (Spaltenliste des Prueflaufs).</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die erste Spalte aller Zeilen als Text.</returns>
+    public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
+        => _db.ExecuteStringList(sql, args);
+
+    /// <summary>
+    /// F-M1006: mehrere Anweisungen als EINE Buchung. Zwischen dem Journal-Eintrag und der Summenzeile
+    /// darf kein Absturz passieren — sonst steht das Ereignis da und die Zahl fehlt (die zweite
+    /// Meinung zu F-M1006 hat genau diese Luecke benannt).
+    /// </summary>
+    /// <param name="schritte">Anweisungen mit ihren Werten, in dieser Reihenfolge.</param>
+    /// <returns>Die Zahl der betroffenen Zeilen je Anweisung.</returns>
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
+        => _db.ExecuteSqlAtomically(schritte);
+
+    /// <summary>
     /// Replace aliases for a media record by hash. Creates the record if absent.
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -2007,6 +2107,20 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     /// <inheritdoc />
     public override int SaveChanges()
+    {
+        // F-M1012 (Befund 13.12.2026, 18:00): die Meldung „A second operation was started on this context
+        // instance" kam 11x auf /Plugins/SubdlSync/Stats zustande — die Anzeige las, waehrend ein Lauf
+        // schrieb. Der Grund war nicht die Anzeige: mehrere Registries rufen db.SaveChanges() ohne das
+        // Gate des Kontexts. Ein DbContext ist einspaennig; deshalb haelt JETZT jeder Schreibvorgang das
+        // Gate — auch der, den ein Aufrufer ohne Gate anstoesst. Monitor ist wiedereintrittsfaehig, ein
+        // bereits gehaltenes Gate (SaveNow, ScribeSet.Upsert) bleibt also folgenlos.
+        lock (Gate)
+        {
+            return SaveChangesGated();
+        }
+    }
+
+    private int SaveChangesGated()
     {
         try
         {
@@ -2231,6 +2345,78 @@ public sealed class ScribeSqliteContext : DbContext
     /// comes from the FILE rather than the row cache: area row counts, footprint, checkpoint,
     /// compaction and disposal.
     /// </summary>
+    /// <summary>
+    /// F-M1003: schreibt SOFORT, auch wenn der Sammelschreiber nichts Offenes zaehlt.
+    /// <see cref="FlushPending"/> kehrt bei <c>_pendingWrites == 0</c> zurueck — wer nach einem
+    /// Schreibversuch die Zeile gegenlesen will, braucht einen Weg, der nicht an diesem Zaehler haengt.
+    /// </summary>
+    public int ExecuteSql(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            return Database.ExecuteSqlRaw(sql, args);
+        }
+    }
+
+    /// <summary>F-M1006: die erste Spalte aller Zeilen als Text.</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Liste der Textwerte.</returns>
+    public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            return Database.SqlQueryRaw<string>(sql, args).ToList();
+        }
+    }
+
+    /// <summary>F-M1006: mehrere Anweisungen in EINER Transaktion — Journal und Summenzeile zusammen.</summary>
+    /// <param name="schritte">Anweisungen mit ihren Werten.</param>
+    /// <returns>Betroffene Zeilen je Anweisung.</returns>
+    public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
+    {
+        lock (Gate)
+        {
+            using var transaktion = Database.BeginTransaction();
+            var ergebnisse = new System.Collections.Generic.List<int>(schritte.Length);
+            foreach (var (sql, args) in schritte)
+            {
+                ergebnisse.Add(Database.ExecuteSqlRaw(sql, args));
+            }
+
+            transaktion.Commit();
+            return ergebnisse.ToArray();
+        }
+    }
+
+    /// <summary>F-M1006: eine Zahl lesen — die Summe des Zaehler-Journals.</summary>
+    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
+    /// <param name="args">Werte fuer die Platzhalter.</param>
+    /// <returns>Die erste Zahl der ersten Zeile, 0 wenn es keine gibt.</returns>
+    public long ExecuteScalar(string sql, params object?[] args)
+    {
+        lock (Gate)
+        {
+            foreach (var wert in Database.SqlQueryRaw<long>(sql, args))
+            {
+                return wert;
+            }
+
+            return 0;
+        }
+    }
+
+    /// <summary>F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt.</summary>
+    public void SaveNow()
+    {
+        lock (Gate)
+        {
+            _pendingWrites = 0;
+            SaveChanges();
+        }
+    }
+
+    /// <summary>Commits accumulated writes now.</summary>
     public void FlushPending()
     {
         // F-M952: SaveChanges gehört unter dasselbe Schloss wie Lesen und Schreiben. Ohne das konnte
@@ -2674,6 +2860,32 @@ public sealed class ScribeSet<TEntity>
         lock (_db.Gate)
         {
             return Rows().FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>
+    /// F-M986: reads ONE row straight from the file, without the area's row cache.
+    /// <para>
+    /// Gemessen am 12.12.2026: die Statistik-Zeile stand seit 11.12. 14:31 still, obwohl ein Reset um
+    /// 20:40 und ein Lauf um 03:20 mit 19 gespeicherten Untertiteln folgten. Der Grund lag im Lesen:
+    /// <see cref="Rows"/> laedt eine Area EINMAL je Kontext und haelt die Instanzen lebenslang; wer
+    /// die Zeile ausserhalb dieses Kontexts schreibt (zweiter Kontext, Neustart, ein Nachzieh-Lauf),
+    /// sieht hier weiter den alten Stand. Fuer die Statistik ist das falsch herum:
+    /// </para>
+    /// <para>
+    /// Sie wird von JEDEM Lauf genau einmal geschrieben und von der Seite dauernd gelesen — die Seite
+    /// darf nie eine Kopie von gestern zeigen. Diese Methode liefert eine unabhaengige Kopie aus der
+    /// Datei; wer sie aendert, gibt sie an <see cref="Upsert"/> weiter.
+    /// </para>
+    /// </summary>
+    /// <param name="id">Business key of the row.</param>
+    /// <returns>A detached copy, or null when the table holds no such row.</returns>
+    public TEntity? ReadFresh(string id)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().ToList()
+                .FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
         }
     }
 

@@ -63,7 +63,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         try
         {
             int beendet = WorkerRuns.CloseOpenRunsOnStartup(
-                "process ended mid-run (closed at the next start)");
+                // F-M1008: ehrlicher Wortlaut. „process ended mid-run" behauptete einen Abbruch, den
+                // der Aufraeumer nicht sehen kann — am 13.12. stand das an einem Lauf, der um 15:02
+                // fertig war und nur nicht abgehakt wurde.
+                "the row was still open at the next start — no end was recorded");
             if (beendet > 0)
             {
                 Pipeline.LogUtil.Normal(
@@ -154,13 +157,45 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
+        // F-M986 (Betreiber-Befund 12.12.2026: „Viele Nullen für gestern 14 Uhr"): frisch aus der
+        // Datei lesen. Der Zeilenspeicher der Area haelt seine Instanzen lebenslang, und die Statistik
+        // wird von jedem Lauf nur einmal geschrieben — die Seite las deshalb den Stand, den ein
+        // frueherer Kontext geladen hatte.
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status");
+        var row = db.StatusStats.ReadFresh("status");
         if (row == null)
         {
             row = new Data.StatusStatsEntity { Id = "status", SinceUtc = DateTime.UtcNow, Updated = DateTime.UtcNow };
             db.StatusStats.Upsert(row);
+            db.FlushPending();
         }
+
+        // F-M1007a (Befund 13.12.2026, 13:54): HIER stand die Uebernahme NACH dem Zeilenaufbau, und die
+        // Auskunft kam allein aus dem Journal. Auf prod war das Journal leer, die alte Zeile wurde beim
+        // ersten Lesen neu angelegt — und die Anzeige stand danach auf 0, obwohl 167/167 gespeichert
+        // waren. Eine Null, die aus einem leeren Journal folgt, ist keine Auskunft. Deshalb: erst die
+        // Uebernahme, dann die Summe — und wenn das Journal gar nichts kennt, bleibt die Zeile die
+        // Auskunft, so wie vorher.
+        Pipeline.StatisticsLedger.EnsureBaseline(db);
+        if (!Pipeline.StatisticsLedger.HatEreignisse(db))
+        {
+            return row;
+        }
+
+        row.Uploaded = Pipeline.StatisticsLedger.Sum(db, "Uploaded");
+        row.UploadedSubs = Pipeline.StatisticsLedger.Sum(db, "UploadedSubs");
+        row.SeasonPacksUploaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPacksUploaded");
+        row.SeasonPackSubsUploaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPackSubsUploaded");
+        row.Downloaded = Pipeline.StatisticsLedger.Sum(db, "Downloaded");
+        row.DownloadedSubs = Pipeline.StatisticsLedger.Sum(db, "DownloadedSubs");
+        row.SeasonPacksDownloaded = Pipeline.StatisticsLedger.Sum(db, "SeasonPacksDownloaded");
+        row.SeasonPackSubs = Pipeline.StatisticsLedger.Sum(db, "SeasonPackSubs");
+        row.RejectedDownload = Pipeline.StatisticsLedger.Sum(db, "RejectedDownload");
+        row.RejectedUpload = Pipeline.StatisticsLedger.Sum(db, "RejectedUpload");
+        row.FittedToAudio = Pipeline.StatisticsLedger.Sum(db, "FittedToAudio");
+        row.FittedToSubtitle = Pipeline.StatisticsLedger.Sum(db, "FittedToSubtitle");
+        row.LanguageCodesAllocated = Pipeline.StatisticsLedger.Sum(db, "LanguageCodesAllocated");
+        row.BrokenReported = Pipeline.StatisticsLedger.Sum(db, "BrokenReported");
 
         return row;
     }
@@ -175,7 +210,6 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <param name="rejectedUpload">F-M286: upload candidates discarded from the upload.</param>
     /// <param name="fittedToAudio">F-M308: downloaded subtitles fitted to their audio track.</param>
     /// <param name="languageCodesAllocated">F-M311: media files whose language codes were written into their container.</param>
-    /// <param name="looseSubtitlesRenamed">F-M313: loose subtitle files renamed so their name carries the language.</param>
     /// <param name="brokenReported">F-M455: broken subtitles this run reported to SubDL, accepted by the portal.</param>
     public void AddStatusCounters(
         long uploaded,
@@ -184,45 +218,98 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         long rejectedUpload = 0,
         long fittedToAudio = 0,
         long languageCodesAllocated = 0,
-        long looseSubtitlesRenamed = 0,
         long brokenReported = 0,
         long seasonPacksUploaded = 0,
         long seasonPacksDownloaded = 0,
         long fittedToSubtitle = 0,
-        IReadOnlyDictionary<string, int>? rejectedReasons = null)
+        long downloadedSubs = 0,
+        long seasonPackSubs = 0,
+        IReadOnlyDictionary<string, int>? rejectedReasons = null,
+        long seasonPackSubsUploaded = 0,
+        long uploadedSubs = 0,
+        string? operationId = null)
     {
         if (uploaded == 0 && downloaded == 0
             && rejectedDownload == 0 && rejectedUpload == 0 && fittedToAudio == 0
-            && languageCodesAllocated == 0 && looseSubtitlesRenamed == 0 && brokenReported == 0
-            && seasonPacksUploaded == 0 && seasonPacksDownloaded == 0 && fittedToSubtitle == 0)
+            && languageCodesAllocated == 0 && brokenReported == 0
+            && seasonPacksUploaded == 0 && seasonPacksDownloaded == 0 && fittedToSubtitle == 0
+            && downloadedSubs == 0 && seasonPackSubs == 0 && seasonPackSubsUploaded == 0
+            && uploadedSubs == 0)
         {
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
 
+        // F-M1004 (Befund 13.12.2026, 12:12:31): der Weg ueber Upsert + SaveChanges meldete Erfolg
+        // ("-> now 24 up"), die Zeile in der Datei blieb aber auf 0 stehen — gegengelesen mit F-M1003,
+        // ohne Fehlerzeile davor und ohne Ausnahme danach. Deshalb wird die Zeile jetzt DIREKT per SQL
+        // fortgeschrieben: der Zuwachs ist die Anweisung, die ausgefuehrt wurde, und das Gegenlesen
+        // danach ist die Probe darauf.
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status")
-            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = DateTime.UtcNow };
-        row.Uploaded += uploaded;
-        row.Downloaded += downloaded;
-        row.RejectedDownload += rejectedDownload;
-        row.RejectedUpload += rejectedUpload;
-        row.FittedToAudio += fittedToAudio; // F-M308
-        row.FittedToSubtitle += fittedToSubtitle; // F-M928
-        row.LanguageCodesAllocated += languageCodesAllocated; // F-M311
-        row.LooseSubtitlesRenamed += looseSubtitlesRenamed; // F-M313
-        row.BrokenReported += brokenReported; // F-M455
-        row.SeasonPacksUploaded += seasonPacksUploaded; // F-M759
-        row.SeasonPacksDownloaded += seasonPacksDownloaded; // F-M759
-        if (rejectedReasons is { Count: > 0 })
+        var jetzt = DateTime.UtcNow;
+        var vorher = db.StatusStats.ReadFresh("status");
+        if (vorher == null)
         {
-            // F-M939: die Gründe zählen mit — als JSON neben der Summe, damit die Statistik die
-            // Frage „was waren die zwei?" selbst beantwortet.
-            var stand = MergeRejectedReasons(row.RejectedReasons, rejectedReasons);
-            row.RejectedReasons = System.Text.Json.JsonSerializer.Serialize(stand);
+            db.ExecuteSql(
+                "INSERT OR IGNORE INTO status_stats (Id, SinceUtc, Updated, RejectedReasons) VALUES ('status', {0}, {1}, '');",
+                jetzt,
+                jetzt);
         }
 
-        row.Updated = DateTime.UtcNow;
-        db.StatusStats.Upsert(row);
+        string? gruende = null;
+        if (rejectedReasons is { Count: > 0 })
+        {
+            // F-M939: die Gruende zaehlen mit — als JSON neben der Summe.
+            gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
+        }
+
+        // F-M1006: Jedes Delta wird ZUERST als Ereignis gebucht. Meldet derselbe Vorgang seine Zahlen
+        // ein zweites Mal (Wiederholung, Neustart mitten im Schreiben), legt der Primaerschluessel
+        // keine zweite Zeile an — und die Summenzeile wird dann gar nicht erst angefasst.
+        string vorgang = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
+        var deltas = new (string Spalte, long Wert)[]
+        {
+            ("Uploaded", uploaded), ("Downloaded", downloaded),
+            ("RejectedDownload", rejectedDownload), ("RejectedUpload", rejectedUpload),
+            ("FittedToAudio", fittedToAudio), ("FittedToSubtitle", fittedToSubtitle),
+            ("LanguageCodesAllocated", languageCodesAllocated),
+            ("BrokenReported", brokenReported), ("SeasonPacksUploaded", seasonPacksUploaded),
+            ("SeasonPacksDownloaded", seasonPacksDownloaded), ("DownloadedSubs", downloadedSubs),
+            ("SeasonPackSubs", seasonPackSubs), ("SeasonPackSubsUploaded", seasonPackSubsUploaded),
+            ("UploadedSubs", uploadedSubs)
+        };
+
+        // F-M1006 (einfache Fassung): es gibt keine Summenzeile mehr, die fortgeschrieben werden
+        // muesste. Jedes Delta ist eine Zeile im Journal; die Auskunft ist die Summe darueber. Damit
+        // entfaellt der ganze Apparat aus Gegenlesen, Wiederholen und Heilen — es gibt nichts, was
+        // zwischen zwei Schritten auseinanderlaufen koennte.
+        bool neuGebucht = Pipeline.StatisticsLedger.RecordAll(db, vorgang, deltas);
+
+        if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
+        {
+            var replayLog = _loggerFactory?.CreateLogger("SubDL-Stats")
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            replayLog.LogInformation(
+                "[Sub Scribe] statistics replay of operation \"{Vorgang}\" — already booked, nothing is counted twice",
+                vorgang);
+        }
+
+        db.FlushPending();
+        var row = db.StatusStats.ReadFresh("status")
+            ?? new Data.StatusStatsEntity { Id = "status", SinceUtc = jetzt, Updated = jetzt };
+
+        var statsLog = _loggerFactory?.CreateLogger("SubDL-Stats")
+            ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        statsLog.LogInformation(
+            "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since}",
+            uploaded,
+            downloaded,
+            downloadedSubs,
+            downloaded,
+            seasonPackSubs,
+            seasonPacksDownloaded,
+            Pipeline.StatisticsLedger.Sum(db, "Uploaded"),
+            Pipeline.StatisticsLedger.Sum(db, "Downloaded"),
+            row.SinceUtc);
     }
 
     /// <summary>
@@ -271,7 +358,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     public Data.StatusStatsEntity ResetStatusStats()
     {
         var db = SharedDbContext;
-        var row = db.StatusStats.FindById("status") ?? new Data.StatusStatsEntity { Id = "status" };
+        // F-M1006: das Journal IST der Zaehler — ein Reset muss es leeren, sonst summierte die Anzeige
+        // die alten Ereignisse weiter.
+        Pipeline.StatisticsLedger.Clear(db);
+        var row = db.StatusStats.ReadFresh("status") ?? new Data.StatusStatsEntity { Id = "status" };
         row.Uploaded = 0;
         row.Downloaded = 0;
         row.RejectedDownload = 0;
@@ -280,13 +370,17 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.FittedToAudio = 0; // F-M308
         row.FittedToSubtitle = 0; // F-M928
         row.LanguageCodesAllocated = 0; // F-M311
-        row.LooseSubtitlesRenamed = 0; // F-M313
         row.BrokenReported = 0; // F-M455
         row.SeasonPacksUploaded = 0; // F-M759
         row.SeasonPacksDownloaded = 0; // F-M759
+        row.DownloadedSubs = 0; // F-M980
+        row.SeasonPackSubs = 0; // F-M980
+        row.SeasonPackSubsUploaded = 0; // F-M985
+        row.UploadedSubs = 0; // F-M999
         row.SinceUtc = DateTime.UtcNow;
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
+        db.FlushPending(); // F-M986: der Reset muss in der Datei stehen, bevor die Seite ihn zeigt
         return row;
     }
 
@@ -572,6 +666,9 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     {
         // F-M772: die eine Ablage fuer alle Antworten von TMDb — eigene Datei, zwei Decken, Fristen nach Art.
         Api.ApiSearchCache.Attach(dataFolder, logger, logMode);
+        // F-M990: der Klang-Speicher bekommt dasselbe Protokoll — Lese-, Schreib- und Loeschzugriffe,
+        // aber nur auf Debug (ein Lauf liest die Huellkurve je Datei).
+        Qa.AudioFitCache.Attach(logger);
 
         // F-M542: die Fragen des Resolvers sind Tatsachen und liegen in derselben Ablage.
         Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(db);
@@ -581,6 +678,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
         // F-M604: so do the pack verdicts, with the signature of the members they were made for.
         Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Attach(db);
+        Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Logger = logger;
         Jellyfin.Plugin.SubScribe.Registry.SeasonPurge.Attach(db);
 
         // F-M605: and the refusals the sources have already given for a track.

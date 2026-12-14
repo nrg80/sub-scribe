@@ -99,6 +99,9 @@ internal static class Program
         /// <summary>F-M659: der Doppelgaenger extrahiert nichts, also ist sein Ausgang nie unklar.</summary>
         public bool LastFillInconclusive => false;
 
+        /// <summary>F-M1010: der Doppelgaenger kennt keine Bibliothek — sein Urteil gilt nur fuer das Paar.</summary>
+        public bool LastCannotJoinIndependentOfLanguage => false;
+
         /// <summary>F-M433: what the files of a season say they carry.</summary>
         public HashSet<(string Language, bool HearingImpaired)> InFiles { get; } = new()
         {
@@ -826,9 +829,13 @@ internal static class Program
             "F-M442: the skip messages carry the real state of the season, not a guess");
 
         // ── F-M441: der Fill arbeitet über Dateien im Lauf-Ordner, nicht über den Speicher ────────
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(_api.ArchiveDiskCache") ,
+        // F-M1021: der Aufruf traegt jetzt die Spursignatur und steht mehrzeilig — der Anker prueft
+        // deshalb den Aufruf selbst und die Signatur, nicht die alte Ein-Zeilen-Form.
+        Check(uploadSrc.Contains("Api.ExtractedTrackStore.TryGet(")
+                && uploadSrc.Contains("signaturJePosition.TryGetValue(position"),
             "F-M784: the fill reads a track out of the shared store instead of extracting it again");
-        Check(uploadSrc.Contains("Api.ExtractedTrackStore.Put(_api.ArchiveDiskCache"),
+        Check(uploadSrc.Contains("Api.ExtractedTrackStore.Put(")
+                && uploadSrc.Contains("signaturJePosition.TryGetValue(pair.Key"),
             "F-M784: an extracted track is written to the shared store and survives the run");
         Check(!uploadSrc.Contains("_fillTextCache") && !uploadSrc.Contains("_ownTexts"),
             "F-M441: no in-memory text cache and no persistent store");
@@ -1585,14 +1592,30 @@ internal static class Program
 
         // Der Behaelter-Weg im Koordinator und der Einzel-Weg muessen getrennt bleiben: nur der
         // angenommene Behaelter zaehlt als Pack, eine einzeln hochgeladene Folge bleibt ein Untertitel.
+        // F-M1030: die einzeln hochgeladene Folge zaehlt ihren eigenen Koerper, nicht die Annahme "1".
         Check(coordinatorSrc.Contains("_countPackUploaded(", StringComparison.Ordinal)
               && coordinatorSrc.Split("_countPackUploaded(").Length == 3
-              && coordinatorSrc.Contains(", 1);", StringComparison.Ordinal),
-            "F-M759: der Behaelter zaehlt als Pack (zwei Versandstellen), die einzeln hochgeladene Folge als Untertitel",
+              && coordinatorSrc.Contains("UploadCount.SubtitlesIn(einzelKoerper)", StringComparison.Ordinal),
+            "F-M759/F-M1030: der Behaelter zaehlt als Pack (zwei Versandstellen), die einzeln hochgeladene Folge nach ihrem Koerper",
             "zwei getrennte Zaehlwege im Koordinator");
-        Check(uploadSrc.Contains("label => { summary.SeasonPacksUploaded++; }", StringComparison.Ordinal),
-            "F-M759: der Upload-Lauf schliesst den Pack-Zaehler an",
+        // F-M985: das Lambda traegt jetzt auch die Zahl der Untertitel im Behaelter (files/subs) —
+        // der Zaehler fuer den Pack und der fuer seine Mitglieder werden an derselben Stelle gefuellt.
+        // F-M1002: der Behaelter laeuft ueber UploadCount.ForPack — EINE Datei, so viele Untertitel wie
+        // Mitglieder. Die beiden Zaehler bekommen also je einen Wert aus derselben Funktion.
+        Check(uploadSrc.Contains("var (packDateien, packUntertitel) = UploadCount.ForPack(count);", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.SeasonPacksUploaded += packDateien;", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.SeasonPackSubsUploaded += packUntertitel;", StringComparison.Ordinal),
+            "F-M759/F-M985/F-M1002: der Upload-Lauf schliesst den Pack-Zaehler an",
             "Lambda im UploadPipeline-Aufruf");
+
+        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): der Koordinator zaehlt
+        // den Behaelter, der rausgeht — nicht die Mitgliederzahl des Plans.
+        Check(coordinatorSrc.Contains("UploadCount.ForDeliveredContainer(", StringComparison.Ordinal)
+              && coordinatorSrc.Contains("vorbereitet.Request.Bytes,", StringComparison.Ordinal)
+              && coordinatorSrc.Contains("behaelterUntertitel", StringComparison.Ordinal)
+              && !coordinatorSrc.Contains("_countPackUploaded($\"{key.ImdbId} S{key.Season} [{key.Lang}]\", ordered.Count)", StringComparison.Ordinal),
+            "F-M1030: die Pack-Zahl kommt aus dem abgegebenen Behaelter, nicht aus ordered.Count",
+            "eine Zaehlung fuer beide Versandstellen");
 
         // F-M763 (Bediener-Entscheidung 26.11.2026: "2. Fuer upload und download" — die Statistik zaehlt
         // je Quelle): ein Durchlauf mit zwei annehmenden Quellen ist ZWEI Zustellungen. Bis hierher zaehlte
@@ -1603,9 +1626,11 @@ internal static class Program
             "F-M763: das Ergebnis traegt die Zahl der annehmenden Quellen (Vorgabe 1 fuer einen Einzelversand)");
         Check(uploadSrc.Contains("result.AcceptedSources = System.Math.Max(1, ergebnisse.Values.Count(e => e is { Ok: true }));", StringComparison.Ordinal),
             "F-M763: die Kette zaehlt, wie viele Quellen angenommen haben");
-        Check(uploadSrc.Contains("summary.Uploaded += System.Math.Max(1, result.AcceptedSources);", StringComparison.Ordinal)
+        Check(uploadSrc.Contains("UploadCount.ForSingle(", StringComparison.Ordinal)
+              && uploadSrc.Contains("result.AcceptedSources, System.Text.Encoding.UTF8.GetBytes(cand.Srt));", StringComparison.Ordinal)
+              && uploadSrc.Contains("summary.Uploaded += abgabeDateien;", StringComparison.Ordinal)
               && !uploadSrc.Contains("summary.Uploaded++;", StringComparison.Ordinal),
-            "F-M763: der Lauf zaehlt je Quelle statt je Untertitel");
+            "F-M763/F-M1002: der Lauf zaehlt je Quelle statt je Untertitel");
 
         // F-M832 (gemessen 30.11.2026 im Lauf 16:13 der Pruefinstanz): die Signifikanz entscheidet, WIE
         // ein Fund zaehlt — nicht, OB er zaehlt —, und ein Behaelter bleibt ein Behaelter, auch wenn die

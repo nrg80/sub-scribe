@@ -134,6 +134,20 @@ public class DownloadRunSummary
     /// <summary>Gets or sets the count of items skipped for id-less (hard IMDB match).</summary>
     public int SkippedNoId { get; set; }
 
+    /// <summary>
+    /// F-M980 (Betreiber-Anweisung 12.12.2026: „auch bei einzelsubs kann eine zip mehr als ein srt
+    /// tragen und die Dateianzahl und die Subanzahl so auseinander laufen"): die Zahl der Untertitel,
+    /// die in den abgelegten EINZELDATEIEN steckten. <see cref="Downloaded"/> zaehlt Dateien, dieser
+    /// Zaehler die Untertitel darin — die Statistik zeigt beide als „files/subs".
+    /// </summary>
+    public int DownloadedSubs { get; set; }
+
+    /// <summary>
+    /// F-M980: dasselbe fuer die Staffelpacks — die Zahl der Untertitel, die im abgelegten Archiv
+    /// steckten (nicht die Zahl der bedienten Folgen).
+    /// </summary>
+    public int SeasonPackSubs { get; set; }
+
 
     /// <summary>Gets or sets the count of items skipped by the skip filters (dir/file patterns).</summary>
     public int SkippedByFilter { get; set; }
@@ -213,6 +227,34 @@ public class DownloadRunSummary
     /// </summary>
     public int RejectedFetched => RejectedFetchedSingle + RejectedFetchedPacks;
 
+    /// <summary>
+    /// F-M987: die Zahl, die die Statistik als „geladen" führt — EINE Quelle fuer Laufende und
+    /// abgeschlossene Anzeige.
+    /// <para>
+    /// F-M958 sagt seit dem 10.12.2026: ein Download ist der Abruf, nicht die Ablage; die
+    /// Verwurf-Zeile ist eine TEILMENGE der Download-Zähler. Der gespeicherte Zuwachs hielt sich
+    /// daran, der laufende Stand nicht — der reichte nur <see cref="Downloaded"/> weiter (die
+    /// abgelegten) und daneben <see cref="RejectedCandidates"/> (auch nie Abgerufenes). Auf der
+    /// Seite stand dann „0 geladen / 3 verworfen", also genau der Widerspruch, den F-M958(c)
+    /// ausschliesst.
+    /// </para>
+    /// </summary>
+    /// <summary>F-M988: <see cref="Downloaded"/> zaehlt seit dem 12.12.2026 JEDEN Abruf, verworfene
+    /// eingeschlossen — die Summe mit den Verwurf-Zaehlern wuerde sie doppelt zaehlen.</summary>
+    public int StatisticDownloaded => Downloaded;
+
+    /// <summary>
+    /// F-M987: die Verwurf-Zeile der Statistik — nur, was wirklich herunterkam (F-M848), also die
+    /// Teilmenge zu <see cref="StatisticDownloaded"/>.
+    /// </summary>
+    public int StatisticRejected => RejectedFetched;
+
+    /// <summary>
+    /// F-M987: die Pack-Zeile der Statistik — behaltene plus verworfene Behälter, denn ein Behälter
+    /// ist EIN Download (F-M958(b)).
+    /// </summary>
+    public int StatisticSeasonPacks => SeasonPacksDownloaded;
+
     /// <summary>F-M939: die Aufschlüsselung als ein Satz für die Schlusszeile; leer heißt „keiner".</summary>
     /// <returns>Die Gründe, häufigster zuerst.</returns>
     public string RejectReasonText()
@@ -273,6 +315,13 @@ public class DownloadRunSummary
     /// User pressed the stop button during this run.
     /// </summary>
     public bool StopRequested { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the run ended because something inside it was
+    /// cancelled — a request that ran into its timeout, or the watchdog (F-M1036). Deliberately NOT
+    /// <see cref="StopRequested"/>: nobody pressed stop.
+    /// </summary>
+    public bool TimedOut { get; set; }
 
     // Id sanity-check / backfill counters (one aggregate line at run end).
     /// <summary>Searches where results[0] ids were compared against the searched ids.</summary>
@@ -1076,6 +1125,11 @@ public sealed class DownloadPipeline : IDisposable
             .Select(engine => (Api.Endpoints.IDownloadEndpoint)new Api.Endpoints.OsDownloadEndpoint(
                 engine, Api.Endpoints.Provenance.Provider(engine.Capabilities.Key) ?? default)));
 
+        // F-M993: der Zwischenspeicher fuer die GEPARSTE Suchantwort sitzt nicht mehr hier. Gemessen am
+        // 12.12.2026 lief die Suche ueber `engine.SearchAsync` und erreichte diesen Dekorator nie —
+        // 1.770 Datei-Cache-Zeilen, null Zeilen in der Ablage. Er steht jetzt um die Engine
+        // (`Sources.CachedSearchEngine`, F-M993).
+
         _endpoints = new Api.Endpoints.SubtitleEndpointCatalog(
             downloadEndpunkte,
             new[] { (Api.Endpoints.IUploadEndpoint)new Api.Endpoints.ScribeUploadEndpoint(api) });
@@ -1388,9 +1442,11 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx - 1,
-                downloaded: summary.Downloaded,
-                rejectedDownload: summary.RejectedCandidates,
-                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloaded: summary.StatisticDownloaded,          // F-M987: F-M958 gilt auch laufend
+                rejectedDownload: summary.StatisticRejected,      // F-M987: nur Abgerufenes
+                seasonPacksDownloaded: summary.StatisticSeasonPacks, // F-M987
+                downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
+                seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,
                 fittedToSubtitle: summary.FittedToSubtitle); // F-M928
             _packCover = null;
@@ -1399,9 +1455,11 @@ public sealed class DownloadPipeline : IDisposable
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Sync(
                 upload: false,
                 done: idx,
-                downloaded: summary.Downloaded,
-                rejectedDownload: summary.RejectedCandidates,
-                seasonPacksDownloaded: summary.SeasonPacksDownloaded,
+                downloaded: summary.StatisticDownloaded,          // F-M987: F-M958 gilt auch laufend
+                rejectedDownload: summary.StatisticRejected,      // F-M987: nur Abgerufenes
+                seasonPacksDownloaded: summary.StatisticSeasonPacks, // F-M987
+                downloadedSubs: summary.DownloadedSubs, // F-M980: files/subs
+                seasonPackSubs: summary.SeasonPackSubs, // F-M980: files/subs
                 fittedToAudio: summary.FittedToAudio,
                 fittedToSubtitle: summary.FittedToSubtitle); // F-M928
 
@@ -1532,9 +1590,11 @@ public sealed class DownloadPipeline : IDisposable
             wsMb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
 
         LogUtil.Normal(_logger, 
-            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({Packs} as season pack) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio) ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch ({Reasons}) | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
+            "[Sub Scribe-D] download: finished — lock released. {Saved} " + savedLabel + " ({SavedSubs} subtitle(s) in them, files/subs) | {Packs} season pack file(s) ({PackSubs} subtitle(s) in them, files/subs) | {Fitted} fitted ({FitSub} against the embedded subtitle, {FitAudio} to audio) ({FitSec}s) | {NotSignificant} saved without significance | {Rejected} rejected after fetch ({Reasons}) | {NoCand} no candidates | {Ai} AI uploader filtered | {Reported} reported ({ReportsDeferred} deferred) | {NotAvail} lang not available | {Skipped} skipped ({NotDue} not due, {Filtered} filtered, {NoId} no id, {NothingMissing} nothing open) | {Open} open file(s) seen | {Failed} failed | processed {Done}/{Queued} queued | {CacheHits} archive hit(s)",
             summary.Downloaded,
+            summary.DownloadedSubs, // F-M980: files/subs
             summary.SeasonPacksDownloaded,
+            summary.SeasonPackSubs, // F-M980: files/subs
             summary.FittedToSubtitle + summary.FittedToAudio,
             summary.FittedToSubtitle,
             summary.FittedToAudio,
@@ -1559,13 +1619,23 @@ public sealed class DownloadPipeline : IDisposable
             _api.ArchiveDiskCache.Hits);
         return summary;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // F-M23: same as the upload pipeline — a run cancelled from outside (user stop,
             // restart, task cancel) must not discard the downloads it already completed.
             // Return the partial summary; the caller still sees the cancel via StopRequested.
             LogUtil.Normal(_logger, "[Sub Scribe-D] download: cancelled — keeping the partial result. {N} saved", summary.Downloaded);
             summary.StopRequested = true;
+            return summary;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // F-M1036: dieselbe Unterscheidung wie im Upload — ein Abbruch von innen ist kein Stopp.
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-D] download: aborted from inside the run — not a stop, the run token was untouched ({Reason}). Keeping the partial result. {N} saved",
+                ex.Message, summary.Downloaded);
+            summary.TimedOut = true;
             return summary;
         }
         finally
@@ -3592,6 +3662,10 @@ public sealed class DownloadPipeline : IDisposable
                             // letzten Antwort des Abrufs, weil die Wiederholung frische Bytes bringt.
                             hiBytes = PrepareFetchedBytes(hiBytes, lang, Path.GetFileName(mediaPath));
 
+                            // F-M988: was ueber die Quelle kam, zaehlt — auch wenn dieses Gate es
+                            // gleich verwirft, und nie, wenn der Archiv-Cache geantwortet hat.
+                            ZaehleAbruf(hiDl, hi, hiBytes, summary);
+
                             var hiStats = hiBytes != null && hiBytes.Length >= 100 ? Qa.QaGates.ParseSrt(DecodeSrt(hiBytes, lang)) : null;
                             bool hiStructureOk = hiStats != null
                                 && hiStats.Monotonic
@@ -3812,17 +3886,8 @@ public sealed class DownloadPipeline : IDisposable
                                         _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
                                         // F-M759: auch die HI-Fassung kann aus einem Archiv kommen — dann
                                         // zaehlt sie einen Season pack, keinen Untertitel.
-                                        if (IstSeasonPack(hi))
-                                        {
-                                            if (ZaehleSeasonPack(hi, true))
-                                            {
-                                                summary.SeasonPacksDownloaded++;
-                                            }
-                                        }
-                                        else
-                                        {
-                                            summary.Downloaded++;
-                                        }
+                                        // F-M988: der Abruf ist oben gezaehlt (ZaehleAbruf), auch hier
+                                        // keine zweite Zaehlung am Ablegen.
                                         // F-M594: keine Pause mehr HIER — der Takt sitzt als Slot vor dem
                                         // naechsten Abruf (`WaitForTransferSlotAsync` in
                                         // `DownloadCandidateRawAsync`) und rechnet ab dem Ende des letzten
@@ -4232,6 +4297,23 @@ public sealed class DownloadPipeline : IDisposable
                         dl = attempt.Outcome;
                         effectiveHi = packFile?.HearingImpaired ?? cand.HearingImpaired;
                     }
+                }
+
+                // F-M988: EIN Zaehler am Abruf, nicht am Ablegen. Er sieht beides richtig:
+                // den Cache (kein Abruf, kein Download) und das verworfene Gate-Ergebnis
+                // (Abruf bezahlt, Bytes da, Untertitel im Behaelter mitgekommen).
+                ZaehleAbruf(dl, cand, bytes, summary);
+
+                // F-M1033: der Behälter kam, aber keine Folge daraus — gezählt ist er, und der
+                // nächste Kandidat bekommt seine Chance. Kein Reject: der Abruf hat etwas geliefert.
+                if (dl.ContainerOnly)
+                {
+                    LogUtil.PerItem(
+                        _config.LogMode,
+                        _logger,
+                        "[Sub Scribe-D] {File} [{Lang}] — container fetched {Release}: {N} subtitle(s), no episode for this item ({Route}, from {P}) (F-M1033)",
+                        Path.GetFileName(mediaPath), lang, cand.ReleaseName, dl.ContainerSubtitles, dl.Route, cand.Provider);
+                    continue;
                 }
 
                 if (bytes == null || bytes.Length < 100)
@@ -4939,17 +5021,9 @@ public sealed class DownloadPipeline : IDisposable
                     {
                         summary.DownloadedWithoutSignificance++;
                     }
-                    else if (IstSeasonPack(cand))
-                    {
-                        if (ZaehleSeasonPack(cand, true))
-                        {
-                            summary.SeasonPacksDownloaded++;
-                        }
-                    }
-                    else
-                    {
-                        summary.Downloaded++;
-                    }
+                    // F-M988: der Abruf wurde oben gezaehlt (ZaehleAbruf) — hier wird nichts mehr
+                    // gezaehlt. Sonst zaehlte ein geholzter und abgelegter Kandidat zweimal, und
+                    // das Ablegen hinge wieder am Erfolg.
 
                     // F-M594: derselbe Griff wie bei der HI-Fassung — der Takt ist der Slot vor dem
                     // naechsten Abruf, nicht eine Pause nach dem Ablegen.
@@ -6689,6 +6763,22 @@ public sealed class DownloadPipeline : IDisposable
     private static DownloadOutcome OutcomeOf(Sources.SourceFetchAnswer answer, string route)
     {
         ArgumentNullException.ThrowIfNull(answer);
+
+        // F-M1033: der Behälter wurde geholt, aber keine Folge daraus. Das ist ein bezahlter Abruf —
+        // er wird gezählt, und der Lauf macht mit dem nächsten Kandidaten weiter.
+        if (answer.ContainerOnly)
+        {
+            return new DownloadOutcome
+            {
+                Status = answer.Status == 0 ? 200 : answer.Status,
+                Bytes = 0,
+                Route = route,
+                ServedFromCache = answer.ServedFromCache,
+                ContainerOnly = true,
+                ContainerSubtitles = answer.ContainerSubtitles,
+            };
+        }
+
         if (answer.HasBytes)
         {
             return new DownloadOutcome
@@ -6696,7 +6786,17 @@ public sealed class DownloadPipeline : IDisposable
                 Status = answer.Status == 0 ? 200 : answer.Status,
                 Bytes = answer.Bytes.Length,
                 Route = route,
+                // F-M998: eine Antwort aus der Ablage der Quelle ist KEIN Abruf und zählt nicht. Das
+                // Kennzeichen setzt die Engine („written 24.2 h ago"); hier ging es bisher verloren,
+                // und ein Pack aus der Ablage stand als Download in der Statistik.
+                ServedFromCache = answer.ServedFromCache,
                 Content = answer.Bytes,
+                // F-M998: trägt der Körper einen Behälter (ZIP), zählt er seine Einträge. Das gilt für
+                // JEDE Quelle — auch ein "einzelner" Abruf bei opensubtitles.com kann HI und non-HI in
+                // einem ZIP tragen: eine Datei, zwei Untertitel.
+                ContainerSubtitles = answer.ContainerSubtitles > 0
+                    ? answer.ContainerSubtitles
+                    : Api.ArchiveDiskCache.CountSubtitleEntries(answer.Bytes),
                 Member = string.IsNullOrWhiteSpace(answer.FileName) ? null : answer.FileName,
             };
         }
@@ -7543,6 +7643,134 @@ public sealed class DownloadPipeline : IDisposable
     /// <returns>True when a season pack is to be counted.</returns>
     private bool ZaehleSeasonPack(SubtitleCandidate cand, bool erfolg)
         => _gezaehlteArchive.Add(ArchivKennung(cand)) && erfolg;
+
+    /// <summary>
+    /// F-M988: zaehlt EINEN Abruf — was ueber die Quelle kam, mit dem, was im Behaelter steckt.
+    /// <para>
+    /// Betreiber-Anweisung 12.12.2026: „5 staffelpacks mit insgesamt 32 subs — 5/32 runtergeladen,
+    /// tatsaechlich ueber sourcezugriff, nicht ueber cache". Damit gilt:
+    /// </para>
+    /// <para>
+    /// (a) Eine Antwort aus dem Archiv-Cache ist KEIN Download — sie hat keinen Abruf gekostet.
+    /// Bis hierher zaehlte sie mit, weil niemand <see cref="DownloadOutcome.ServedFromCache"/>
+    /// gelesen hat. (b) Gezaehlt wird der Abruf, nicht der Erfolg: faellt der Kandidat hinterher
+    /// durch ein Gate (Laufzeit, Inhalt bekannt), sind die Bytes trotzdem gekommen, und die
+    /// Untertitel im Behaelter sind mitgekommen. Genau deshalb stand vorher „4/0" — vier Behaelter
+    /// geholt, null Untertitel gezaehlt, weil der Zaehler am Ablegen hing und nicht am Abruf.
+    /// </para>
+    /// <para>
+    /// Ein Staffelpack zaehlt einmal je Archiv (<see cref="ZaehleSeasonPack"/>), seine Untertitel
+    /// aus den tatsaechlichen Bytes (<see cref="Api.ArchiveDiskCache.CountSubtitleEntries"/>).
+    /// </para>
+    /// </summary>
+    /// <summary>
+    /// F-M998: die Zahl der Untertitel, die EIN Abruf gebracht hat. Öffentlich, damit der Probe-Endpunkt
+    /// (<see cref="Api.StatsProbe"/>) genau die Funktion prüft, die im Lauf zählt — ein Test gegen eine
+    /// Kopie der Regel würde die Statistik nicht beweisen.
+    /// <para>
+    /// Reihenfolge: was die Quelle beim Abruf über den Behälter gesagt hat; sonst die Mitgliederzahl aus
+    /// ihrer Suche; sonst die gelisteten Mitglieder; sonst der Körper selbst.
+    /// </para>
+    /// </summary>
+    /// <param name="dl">Der Abruf, dessen Behälterzahl geprüft wird.</param>
+    /// <param name="cand">Der Kandidat, dessen Mitgliederzahl gilt.</param>
+    /// <param name="bytes">Der gelieferte Körper.</param>
+    /// <returns>Die Zahl der Untertitel in diesem einen Abruf (mindestens 1).</returns>
+    public static int SubtitleCountOf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes)
+    {
+        if (bytes == null || bytes.Length == 0)
+        {
+            return 0;
+        }
+
+        // F-M998 (Befund aus dem Lauf 13.12. 08:49): eine Zahl von 1 sagt NICHTS. Die Quelle meldet
+        // 1, wenn der Abruf schon die entpackte Einzeldatei lieferte — bei einem Staffelpack mit zehn
+        // Folgen stand dann "1" da, obwohl die Suche zehn Mitglieder kannte. Erst ab 2 ist die Zahl
+        // eine Aussage über den Behälter; darunter fällt die Entscheidung weiter auf die Suche.
+        if (dl.ContainerSubtitles > 1)
+        {
+            return dl.ContainerSubtitles;
+        }
+
+        if (cand.ContainerFileCount > 0)
+        {
+            return cand.ContainerFileCount;
+        }
+
+        if (cand.UnpackFiles.Count > 0)
+        {
+            return cand.UnpackFiles.Count;
+        }
+
+        return Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+    }
+
+    private void ZaehleAbruf(DownloadOutcome dl, SubtitleCandidate cand, byte[]? bytes, DownloadRunSummary summary)
+    {
+        // F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): ein geholter Behälter
+        // zählt, auch wenn keine Folge daraus kam. Gemessen 14.12.2026: 46 Staffel-ZIPs geladen, alle
+        // mit „none matches episode 0" abgewiesen — bezahlt, abgelegt, und keine einzige Zahl in der
+        // Statistik. Der Ablage-Treffer bleibt ausgenommen (F-M988): er hat nichts gekostet.
+        bool behaelterOhneFolge = dl.ContainerOnly && dl.ContainerSubtitles > 1;
+
+        if (dl.ServedFromCache || (!behaelterOhneFolge && (bytes == null || bytes.Length < 100)))
+        {
+            return;
+        }
+
+        // F-M998: der Abruf liefert die gewählte Folge, nicht den Behälter. Die Quelle nennt die Zahl
+        // der Untertitel im Behälter mit; fehlt sie, zählt der Körper selbst.
+        // Reihenfolge: die Zahl, die die Quelle beim Abruf über den Behälter genannt hat; sonst die
+        // Mitgliederzahl aus ihrer Suche (`ContainerFileCount`, so meldet tvst sein Staffel-ZIP); sonst
+        // die aufgelisteten Mitglieder; sonst der Körper selbst. Ohne die zweite Stufe zählte ein
+        // Staffel-ZIP als eine Datei, weil der Abruf die gewählte Folge zurückgibt und nicht das Archiv.
+        // F-M1029 (Betreiber, 14.12.2026: "Immer reinschauen, immer zaehlen bitte"): ein gelieferter
+        // BEHAELTER wird immer geoeffnet und gezaehlt — unabhaengig davon, was die Quelle ueber ihn
+        // behauptet. Ein Koerper, der KEIN Archiv ist, sagt ueber den Behaelter dagegen nichts: die
+        // Engine hat dann die gewuenschte Folge entpackt und liefert eine Datei (gemessen 14.12.2026:
+        // subf2m lag ein Staffel-ZIP mit 23 Eintraegen vor, der Koerper war eine Folge). Fuer diesen
+        // Fall gilt die Zahl der Quelle (F-M998) — sonst zaehlte jedes Staffelpack als eine Datei mit
+        // einem Untertitel, und die Zeile laese "380/380".
+        int imKoerper = bytes is { Length: > 0 } && Api.ArchiveDiskCache.LooksLikeZip(bytes)
+            ? Api.ArchiveDiskCache.CountSubtitleEntries(bytes)
+            : 0;
+        int subs = behaelterOhneFolge
+            ? dl.ContainerSubtitles
+            : (imKoerper > 0 ? imKoerper : SubtitleCountOf(dl, cand, bytes));
+        if (imKoerper == 0)
+        {
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] body is one file, not a container \"{Release}\" — counting the source's figure ({N})",
+                cand.ReleaseName, subs);
+        }
+
+        if (behaelterOhneFolge || IstSeasonPack(cand))
+        {
+            // F-M998: die Zeile nennt jede Quelle der Zahl — sonst ist am Log nicht zu erkennen, WARUM
+            // ein Staffelpack als eine Datei zählt.
+            LogUtil.Detail(_config.LogMode, _logger,
+                "[Sub Scribe-D] pack counted \"{Release}\" — {N} subtitle(s) (source {S}, members {M}, body {B}, from {P})",
+                cand.ReleaseName, subs, dl.ContainerSubtitles, cand.ContainerFileCount != 0 ? cand.ContainerFileCount : cand.UnpackFiles.Count,
+                Api.ArchiveDiskCache.CountSubtitleEntries(bytes), cand.Provider);
+
+            if (ZaehleSeasonPack(cand, true))
+            {
+                summary.SeasonPacksDownloaded++;
+                summary.SeasonPackSubs += subs;
+            }
+
+            return;
+        }
+
+        summary.Downloaded++;
+        summary.DownloadedSubs += subs;
+
+        // F-M1030: auch der Einzelabruf nennt seine Zahl — sonst ist am Log nicht zu erkennen, WARUM
+        // eine Zeile zwei Untertitel zaehlt, und der naechste Leser ist wieder beim Raten.
+        LogUtil.Detail(_config.LogMode, _logger,
+            "[Sub Scribe-D] single counted \"{Release}\" — {N} subtitle(s) (body {B}, source {S}, from {P})",
+            cand.ReleaseName, subs, Api.ArchiveDiskCache.CountSubtitleEntries(bytes), SubtitleCountOf(dl, cand, bytes), cand.Provider);
+    }
 
 
     /// <summary>

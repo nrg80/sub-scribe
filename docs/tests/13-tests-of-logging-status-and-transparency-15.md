@@ -38,3 +38,31 @@
 
 **T158:** Off and manual are named on the status line (F-M352).
 
+**T603:** Die Download-Zeilen zeigen files/subs (F-M982), in `statefile`. **4 Prüfungen**. Die Statistik-Zeile trägt die Sub-Zahl neben der Datei-Zahl, der Lauf reicht beide weiter, die API liefert beide (auch live), und die Seite schreibt „Single subtitles downloaded (files/subs)" / „Season packs downloaded (files/subs)" und rechnet den Wert aus beiden Zahlen.
+
+**T604:** Ein Voll-Reset lässt keinen Bestand zurück (F-M983), in `statefile`. **3 Prüfungen**. Der Voll-Reset löscht die Mess-Ablage des Tonabgleichs, löscht `purged-items.json` und die Warteschlangendatei (statt sie umzubenennen), und die Ablage bietet dafür einen eigenen Löschweg — `PruneFile` räumt nur Abgelaufenes.
+
+**T605:** Wer eine Richtungszeile öffnet, schließt sie auch (F-M984), in `endpoints`. **3 Prüfungen**. Der Lauf merkt sich das Öffnen; der Schließer schreibt auch ohne eigenen Ergebnis-Satz; der Merker fällt beim Schließen.
+
+**T606:** Auch die Upload-Pack-Zeile nennt files/subs (F-M985), in `statefile`. **2 Prüfungen**. Die Zeile trägt Datei- und Sub-Zahl, und die Seite rechnet sie als `files/subs`.
+
+**T607:** Statistik frisch gelesen und sofort geschrieben (F-M986), in `statefile`. **3 Prüfungen**. Lesen/Schreiben gehen an der Zeilenkopie vorbei, Zähler und Reset schieben sofort, und der Lauf protokolliert Zuwachs und neuen Stand.
+
+**T608:** F-M958 gilt auch für den laufenden Lauf (F-M987), in `endpoints`. **2 Prüfungen**. Die laufende Anzeige liest dieselben Statistik-Zahlen wie der gespeicherte Zuwachs, und verworfen bleibt die Teilmenge der geladenen.
+
+**T609:** Ein Download ist der Abruf (F-M988), in `endpoints`. **3 Prüfungen**. Die Antwort aus dem Archiv-Cache zählt nicht, die Untertitel werden aus den Bytes gezählt, und die Begriffe stehen in `docs/TERMS.md`.
+
+**T611:** Jeder Cache-Zugriff protokolliert auf Debug (F-M990), in `endpoints`. **3 Prüfungen**. Datei-Cache und Antwort-Ablage lesen/schreiben/entfernen mit eigener Zeile, der Klang-Speicher ebenso, und keine dieser Zeilen steht auf `Normal`.
+
+**T614:** Ein gelieferter Behaelter wird geoeffnet, ein Einzelkoerper zaehlt die Quelle (F-M1029), in `endpoints`. **1 Pruefung**. Die Zaehlung steht vor der Frage, ob der Abruf ein Staffelpack ist; `LooksLikeZip` entscheidet, ob der Koerper oder die Quellenangabe die Zahl liefert.
+
+**T615:** Was abgegeben wird, entscheidet die Zahl (F-M1030), in `endpoints`. **4 Pruefungen**. Ein abgegebener Zip mit zehn Eintraegen zaehlt zehn Untertitel, ein Auftrag ohne Koerper zaehlt seine Mitglieder mit Inhalt (und nie null), ein Einzelkoerper mit zwei Fassungen zaehlt zwei gegen eins beim einzelnen SRT, und der Koordinator ruft die Funktion statt `ordered.Count` zu buchen.
+
+**T616:** Die Statistik fuehrt eine Volumen-Zeile je Richtung (F-M1031), in `gui-structure`. **3 Pruefungen**. Es gibt keine eigene Pack-Zeile mehr in der Seite, und die Download- wie die Upload-Zeile tragen Einzel und Behaelter in Datei- und Untertitelzahl.
+
+**T619:** Jede Zaehlzeile nennt den Absender (F-M1034), in `endpoints`. **1 Pruefung**. `pack counted`, `single counted` und `container fetched` tragen `from <Provider>`.
+
+**T620:** Ein Abbruch von innen ist kein Nutzer-Stopp (F-M1036), in `endpoints`. **2 Pruefungen**. Upload und Download greifen nur bei wirklich abgebrochenem Nutzer-Token, melden sonst den Grund und setzen `TimedOut` statt `StopRequested`.
+
+**T621:** Der oshash-Aufraeumer nennt seinen Bestand (F-M1037), in `endpoints`. **2 Pruefungen**. Die Debug-Zeilen fuer Bestand und Grund sind vorhanden, und der Refresh gibt dem Aufraeumer seinen Logger mit.
+

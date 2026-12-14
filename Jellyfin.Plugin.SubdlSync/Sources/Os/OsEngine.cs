@@ -194,6 +194,10 @@ public sealed class OsEngine : ISourceEngine
         // hearing_impaired ist ein Feld der Suche UND ein Feld der Abgabe (gemessen).
         CanHearingImpaired = true,
 
+        // F-M996: die Suche nennt kein HI-Merkmal, sie liefert beide Seiten und markiert jeden Treffer
+        // (gemessen: `hearing_impaired` steht im Attribut des Eintrags, nicht in der Abfrage).
+        SearchSweepsBothHiSides = true,
+
         // F-M809: /download nimmt in_fps und out_fps entgegen und rechnet auf dem Server um
         // (dokumentiert in der OpenAPI-Datei; die Felder stehen dort seit dem ersten Abzug). Damit ist
         // ein Kandidat mit 25 fps fuer eine Datei mit 23,976 fps kein Ausschluss mehr, sondern ein
@@ -546,6 +550,28 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles … alles was wir runterladen"):
+        // erst die Ablage fragen. Ein Treffer kostet KEINEN Abruf — und damit auch keine Einheit des
+        // Tageskontingents. Der Schluessel nennt die Datei selbst (file_id), nicht die Seite: die
+        // Quelle liefert je Datei einen Koerper, und zwei Dateien duerfen sich nicht eine Zeile teilen.
+        string cacheKey = "os-" + dateiId;
+        if (_context.ArchiveCache is { } ablage
+            && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out int subsInAblage)
+            && ausAblage is { Length: > 0 })
+        {
+            _context.Trace?.Invoke(
+                $"[Sub Scribe-Cache] hit \"{cacheKey}\" — {ausAblage.Length} B, {subsInAblage} subtitle(s), no request spent (F-M980)");
+            return new SourceFetchAnswer(
+                ausAblage,
+                "os-" + dateiId + ".srt",
+                satzId.Length > 0 ? satzId : dateiId,
+                SourceNeutral.ContentHash(ausAblage))
+            {
+                Status = 200,
+                ServedFromCache = true,
+            };
+        }
+
         try
         {
             // GEMESSEN: hier MUSS die Datei-Kennung stehen. Mit der Satz-Kennung antwortet die Quelle
@@ -572,6 +598,11 @@ public sealed class OsEngine : ISourceEngine
             string name = ticket.FileName.Length > 0
                 ? ticket.FileName
                 : "os-" + dateiId + ".srt";
+
+            // F-M980: der Koerper wandert in die Ablage — auch ein einzelnes SRT, das dafuer in
+            // einen Ein-Eintrag-Behälter gepackt wird. Beim naechsten Mal kostet dieselbe Datei
+            // weder Abruf noch Kontingent.
+            _context.ArchiveCache?.PutBody(cacheKey, bytes, name);
 
             return new SourceFetchAnswer(bytes, name, satzId.Length > 0 ? satzId : dateiId,
                 SourceNeutral.ContentHash(bytes))

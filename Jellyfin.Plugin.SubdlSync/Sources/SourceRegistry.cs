@@ -247,18 +247,27 @@ public sealed class SourceRegistry
         // dieses Laufs (eigene Datei, dann Alt-Wert) und die Frage „liegt vor, was diese Quelle braucht"
         // in die Fähigkeiten. Der Ablauf liest danach `Capabilities.DownloadEnabled`, nicht die
         // Konfiguration.
+        // F-M994: die Zielsprachen des Laufs. Die Huelle fragt sie EINMAL bei der Quelle und siebt
+        // danach fuer jede Anfrage das heraus, was bestellt ist — so trifft eine Frage mit weniger
+        // Sprachen die Antwort der breiteren Frage.
+        var ziele = (config.DownloadLanguages ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.ToUpperInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
         var gehoert = new ISourceEngine[]
         {
             // F-M833: die Reihenfolge, in der gefragt wird, ist die Sitzreihe — subsource.net steht auf
             // dem dritten Platz. Diese Liste ist die zweite Trägerin derselben Aussage: die SITZE sagen,
             // was eine Quelle ist, hier steht, in welcher Folge die Engines gebaut werden. Der Prüflauf
             // vergleicht beide Listen, damit sie nicht auseinanderlaufen (T476).
-            Seal(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(msub, context.Logger, config.LogMode), config),
-            Seal(new AuditedSourceEngine(os, context.Logger, config.LogMode), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
         };
 
         // F-M729: die Konto-Pflege steht neben den vier Auftraegen. Heute kann sie nur SubDL —
@@ -433,6 +442,10 @@ public sealed class SourceRegistry
     private static ISourceEngine Seal(ISourceEngine inner, PluginConfiguration config)
         => new SwitchedEngine(inner, config);
 
+    // F-M993: die Antwort-Ablage sitzt INNEN (CachedSearchEngine um die Engine), der Schalter AUSSEN
+    // (SwitchedEngine). So fragt der Ablauf wie bisher `SearchAsync` — und bekommt entweder die
+    // abgelegte Antwort oder die der Quelle.
+
     /// <summary>
     /// F-M769: die Hülle, die den Richtungsschalter der Quelle (eigene Datei, dann Alt-Wert) und ihre
     /// Einsatzbereitschaft in die Fähigkeiten schreibt. Alles andere reicht sie unverändert durch.
@@ -519,6 +532,10 @@ public sealed class SourceRegistry
                 SwitchedEngine s => s.Inner,
                 _ => e,
             })
+            // F-M993: die Antwort-Ablage ist eine weitere Huelle — ohne diesen Schritt saehe
+            // Engine<T>() durch sie hindurch ins Leere (gemessen am 12.12.2026: NullReferenceException
+            // im sources-Lauf bei der ersten Zeile, die eine konkrete Engine erwartet).
+            .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
             .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
             .OfType<T>()
             .FirstOrDefault();

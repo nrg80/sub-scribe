@@ -125,11 +125,48 @@ public sealed class WorkerRunRegistry
             row.Detail = detail ?? "running";
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
+            // F-M1008 (Befund 13.12.2026, 15:36): ohne diesen Flush blieb die Zeile in der Datei auf
+            // „run" stehen, obwohl der Lauf normal endete. Beim naechsten Start las der Aufraeumer
+            // „offen" und schrieb „failed — process ended mid-run" darueber. Ein Etikett, das nur
+            // wegen einer nicht geschriebenen Zeile luegt, ist schlimmer als keines.
+            _db.SaveNow();
         }
         catch (Exception ex)
         {
             // Recording a run must never break the run itself.
             _logger?.LogWarning("[Sub Scribe] recording the start of worker {Key} failed: {Msg}", key, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// F-M1013 (Befund 13.12.2026: „der seeder laeuft so lange fuer 13 subs"): schreibt den Fortschritt
+    /// IN die laufende Zeile, ohne sie neu zu beginnen.
+    /// <para>
+    /// Anlass war nicht ein Fehler, sondern die Anzeige: ein Scan ueber 2 649 Eintraege dauert sechs
+    /// Minuten und die Zeile sagte in dieser Zeit nur „running". Von aussen ist das nicht von einer
+    /// haengenden Zeile zu unterscheiden. Startzeit, Ausgang und Ende bleiben unberuehrt — eine
+    /// abgeschlossene Zeile wird NICHT wiederbelebt.
+    /// </para>
+    /// </summary>
+    /// <param name="key">Worker task key.</param>
+    /// <param name="detail">Short human-readable progress text.</param>
+    public void NoteProgress(string key, string detail)
+    {
+        try
+        {
+            var row = _db.WorkerRuns.FindById(key);
+            if (row == null || !string.Equals(row.Outcome, Outcome.Running, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            row.Detail = detail;
+            _db.WorkerRuns.Upsert(row);
+            _db.SaveNow();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning("[Sub Scribe] recording progress of worker {Key} failed: {Msg}", key, ex.Message);
         }
     }
 
@@ -174,6 +211,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
+            _db.SaveNow(); // F-M1008: das Ende muss in der Datei stehen, nicht nur im Kontext
         }
         catch (Exception ex)
         {
@@ -211,6 +249,7 @@ public sealed class WorkerRunRegistry
             row.Detail = detail;
             row.DryRun = false;
             _db.WorkerRuns.Upsert(row);
+            _db.SaveNow(); // F-M1008
         }
         catch (Exception ex)
         {
@@ -259,6 +298,9 @@ public sealed class WorkerRunRegistry
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
+                // F-M1008: der Aufraeumer weiss NICHT, ob der Lauf abbrach oder nur nicht abgehakt
+                // wurde. Er sagt deshalb, was er sieht — die Zeile war offen — und behauptet keinen
+                // Abbruch.
                 row.Detail = reason;
                 _db.WorkerRuns.Upsert(row);
             }

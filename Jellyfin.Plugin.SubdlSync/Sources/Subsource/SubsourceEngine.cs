@@ -246,6 +246,15 @@ public sealed class SubsourceEngine : ISourceEngine
         // hearingImpaired ist ein Feld JEDES Eintrags (gemessen) — die Quelle trennt die Fassungen.
         CanHearingImpaired = true,
 
+        // F-M996: die Quelle fuehrt beide Sorten in ihrer Antwort; die Engine warf die ungewuenschte
+        // bisher selbst weg. Fragt sie ohne Merkmal (was die Huelle beim Sweep tut), gibt sie beide her —
+        // dann darf die Ablage eine Zeile fuer beide fuehren und der Ablauf beim Lesen aussieben.
+        SearchSweepsBothHiSides = true,
+
+        // F-M997: die Staffelseite fuehrt EINE Nummer je Staffel; die Folge wird erst beim Lesen
+        // ausgewaehlt (die Engine siebt bei `Episode is > 0` selbst — hier bleibt sie aussen vor).
+        SearchTakesSeasonAlone = true,
+
         // Keine Umrechnung: der Abruf nimmt keine Bildrate entgegen.
         CanConvertFramerate = false,
 
@@ -701,7 +710,7 @@ public sealed class SubsourceEngine : ISourceEngine
         string ablageSchluessel = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
         bool ausDerAblage = false;
         byte[]? zip = null;
-        if (_ablage is { Enabled: true } && _ablage.TryGet(ablageSchluessel, out byte[]? abgelegt) && abgelegt is { Length: > 0 })
+        if (_ablage is { Enabled: true } && _ablage.TryGetBody(ablageSchluessel, out byte[]? abgelegt, out _) && abgelegt is { Length: > 0 })
         {
             zip = abgelegt;
             ausDerAblage = true;
@@ -719,12 +728,10 @@ public sealed class SubsourceEngine : ISourceEngine
 
                 zip = datei.Bytes;
 
-                // Abgelegt wird nur ein echter Behälter (ZIP). Eine einzelne SRT ist billig und
-                // ohnehin folgenspezifisch — sie in die Ablage zu legen, würde nur Platz kosten.
-                if (_ablage is { Enabled: true } && IstBehaelter(zip))
-                {
-                    _ablage.Put(ablageSchluessel, zip);
-                }
+                // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch ein einzelnes
+                // SRT wird abgelegt — der Schluessel nennt die Eintragsnummer, also genau diese Datei,
+                // und die Ablage packt den Koerper in einen Ein-Eintrag-Behälter.
+                _ablage?.PutBody(ablageSchluessel, zip, request.MemberName);
             }
 
             SourceFetchAnswer antwort = Unpack(zip, id, gewuenscht, behaelter, request.MemberName);
@@ -815,10 +822,22 @@ public sealed class SubsourceEngine : ISourceEngine
                     "the chosen file is empty")) with { Status = 200 };
             }
 
+            // F-M998: der Behälter trägt mehr als die eine gewählte Folge — die Zahl gehört an die
+            // Antwort, sonst zählt die Statistik ein Staffelpack als eine Datei.
+            // Eine 1 ist keine Aussage: liefert der Abruf die entpackte Einzeldatei (der Normalfall bei
+            // subsource), zählt der Körper genau einen Eintrag, obwohl die Suche zehn Mitglieder kennt.
+            // Erst ab zwei Einträgen ist der Körper wirklich ein Behälter (F-M998).
+            int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
+            if (imBehaelter <= 1)
+            {
+                imBehaelter = 0;
+            }
+
             return new SourceFetchAnswer(
                 inhalt, gewaehlt.Name, id.ToString(CultureInfo.InvariantCulture), SourceNeutral.ContentHash(inhalt))
             {
                 Status = 200,
+                ContainerSubtitles = imBehaelter,
             };
         }
         catch (InvalidDataException ex)

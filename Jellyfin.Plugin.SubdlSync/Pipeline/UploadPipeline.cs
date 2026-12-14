@@ -56,6 +56,20 @@ public class RunSummary
     /// </summary>
     public int SeasonPacksUploaded { get; set; }
 
+    /// <summary>
+    /// F-M985 (Betreiber-Anweisung 12.12.2026: „Season packs uploaded (files/subs)"): die Zahl der
+    /// Untertitel IN den hochgeladenen Behältern. Die Zeile nennt damit Dateien und Subs wie ihre
+    /// Schwester in der Download-Richtung, statt nur eine der beiden Zahlen zu zeigen.
+    /// </summary>
+    public int SeasonPackSubsUploaded { get; set; }
+
+    /// <summary>
+    /// F-M999 (Betreiber, 12.12.2026: „Und bei upload bitte genauso bilanzieren"): die Untertitel in
+    /// den EINZELNEN Abgaben. Dateien und Untertitel sind auch hier nicht dasselbe — ein Körper kann
+    /// HI und non-HI in einem ZIP tragen.
+    /// </summary>
+    public int UploadedSubs { get; set; }
+
     /// <summary>Gets or sets the number of failed uploads.</summary>
     public int Failed { get; set; }
 
@@ -138,6 +152,13 @@ public class RunSummary
     /// User pressed the stop button during this run.
     /// </summary>
     public bool StopRequested { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the run ended because something inside it was
+    /// cancelled — a request that ran into its timeout, or the watchdog (F-M1036). Deliberately NOT
+    /// <see cref="StopRequested"/>: nobody pressed stop, so the cycle must not be treated as one.
+    /// </summary>
+    public bool TimedOut { get; set; }
 
 }
 
@@ -573,7 +594,9 @@ public sealed class UploadPipeline : IPackFiller
             done: idx,
             uploaded: summary.Uploaded,
             rejectedUpload: summary.Refused,
-            seasonPacksUploaded: summary.SeasonPacksUploaded);
+            seasonPacksUploaded: summary.SeasonPacksUploaded,
+            seasonPackSubsUploaded: summary.SeasonPackSubsUploaded, // F-M985
+            uploadedSubs: summary.UploadedSubs); // F-M999
     }
 
     public async Task<RunSummary> RunAsync(IProgress<double> progress, CancellationToken ct)
@@ -836,7 +859,10 @@ public sealed class UploadPipeline : IPackFiller
                     _config,
                     completeSeasons,
                     packable,
-                    (label, count) => { summary.Uploaded += count; },
+                    // F-M1001: ein angenommener Behälter ist KEINE Einzelabgabe. Bis 12.4.2.118 wanderte
+                    // seine Untertitelzahl in den Dateizähler der Einzel-Zeile — 21 Packs standen als
+                    // "21/0" bei den einzelnen Abgaben, während die Pack-Zeile leer blieb.
+                    (label, count) => { },
                     count => { summary.Failed += count; },
                     itemId => ItemResult?.Invoke(itemId, ItemOutcome.Done),
                     // F-M389: every member is fetched from the library by the filler, which runs the
@@ -849,7 +875,14 @@ public sealed class UploadPipeline : IPackFiller
                     _sources,
                     // F-M759: der angenommene Behälter zählt als Season pack; seine Folgen zählen
                     // nicht zusätzlich als Untertitel.
-                    label => { summary.SeasonPacksUploaded++; });
+                    (label, count) =>
+                    {
+                        // F-M1002: ein Behaelter ist EINE Datei mit seinen Mitgliedern — dieselbe
+                        // Funktion wie beim Einzelposten, damit Pruefstand und Lauf nicht auseinander.
+                        var (packDateien, packUntertitel) = UploadCount.ForPack(count);
+                        summary.SeasonPacksUploaded += packDateien;
+                        summary.SeasonPackSubsUploaded += packUntertitel;
+                    });
 
                 // F-M611: der Koordinator schreibt seine Urteile mit der Datei-Signatur der Staffel,
                 // die die Planung gerade berechnet hat (Luftzahl + Groesse + Speicherdatum je Folge).
@@ -966,8 +999,27 @@ public sealed class UploadPipeline : IPackFiller
             // gebaut wurden, und der Zähler stand still.
             Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.SetPhase(upload: true, "packs");
 
+            // F-M1010: einmal je Staffel entschieden ist genug — ein sprachunabhaengiger Grund
+            // (fehlende Folge, Staffel ueber mehrere Releases) gilt fuer alle ihre Paare.
+            var staffelnAusgeschlossen = new HashSet<(string ImdbId, int Season)>();
+
+            // F-M1022: die Phase misst sich selbst, BEVOR Stufe 2 gebaut wird.
+            SeasonPackCoordinator.ResetPhaseStats();
+
             foreach (var (packImdb, packSeason, packLang, packHi) in packPaare)
             {
+                geplantProStaffel[(packImdb, packSeason)] =
+                    (geplantProStaffel.TryGetValue((packImdb, packSeason), out int schonGeplantSkip) ? schonGeplantSkip : 0) + 1;
+
+                if (staffelnAusgeschlossen.Contains((packImdb, packSeason)))
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe] season pack — {Imdb} S{Season} [{Lang}]: skipped, the season is already ruled out this run (F-M1010).",
+                        packImdb, packSeason, SeasonPack.LangTag(packLang, packHi));
+                    continue;
+                }
+
                 // F-M640: dieselbe Zaehlung fuer beide Quellen — eine Staffel mit einem Paar hat ihre
                 // Zeile, sie darf unten nicht zusaetzlich „nichts zu packen" melden.
                 geplantProStaffel[(packImdb, packSeason)] =
@@ -984,12 +1036,19 @@ public sealed class UploadPipeline : IPackFiller
                 // Vollstaendigkeit, Sprache, Folge N, Qualitaet/Bildrate und die Herkunft des Textes
                 // (F-M487) sind Inhaltsurteile und gelten beiden Quellen gemeinsam; HI und plain bleiben
                 // getrennt, weil das Paar eine Variante ist.
+                long taktEntscheidung = System.Diagnostics.Stopwatch.GetTimestamp();
                 var plan = await packCoordinator
                     .FillAsync(packImdb, packSeason, packLang, packHi, slotQuellen, runCt)
                     .ConfigureAwait(false);
+                SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung);
 
                 if (plan == null)
                 {
+                    if (packCoordinator.LastRefusalIndependentOfLanguage)
+                    {
+                        staffelnAusgeschlossen.Add((packImdb, packSeason));
+                    }
+
                     if (!string.IsNullOrEmpty(packCoordinator.LastSkipReason))
                     {
                         // F-M648: der Grund stand bisher nur auf Detail (gespeichertes Urteil). Er gehoert
@@ -1144,6 +1203,13 @@ public sealed class UploadPipeline : IPackFiller
 
         long packFertigMs = laufTakt.ElapsedMilliseconds;
         LogUtil.Detail(_logger, "[Sub Scribe] LAUF upload — pack phase done after {Ms} ms (F-M598)", packFertigMs);
+
+        // F-M1022: wohin die Zeit der Entscheidungen ging — die Grundlage fuer Stufe 2.
+        var phasen = SeasonPackCoordinator.PhaseStats();
+        if (phasen != null)
+        {
+            LogUtil.Detail(_logger, "[Sub Scribe] pack phase profile (F-M1022): {Phasen}", phasen);
+        }
 
         bool alleQuellenWeg = false; // F-M590: erst wenn jede Quelle streikt, endet der Lauf
 
@@ -2763,23 +2829,60 @@ public sealed class UploadPipeline : IPackFiller
                 {
                     case { Ok: true }:
                         // F-M763: eine Zustellung je annehmender Quelle — nicht eine je Untertitel.
-                        summary.Uploaded += System.Math.Max(1, result.AcceptedSources);
+                        // F-M1002: beide Zahlen kommen aus EINER Funktion, die auch der Pruefstand ruft.
+                        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): der
+                        // abgegebene Koerper zaehlt, nicht die Annahme "ein Untertitel je Quelle". Ein
+                        // SRT ist einer; ein Behaelter mit zwei Fassungen (HI und Klartext) sind zwei.
+                        var (abgabeDateien, abgabeUntertitel) = UploadCount.ForSingle(
+                            result.AcceptedSources, System.Text.Encoding.UTF8.GetBytes(cand.Srt));
+                        summary.Uploaded += abgabeDateien;
+                        summary.UploadedSubs += abgabeUntertitel;
                         ReportOutcome(item, ItemOutcome.Done);
                         itemUploadedThisRun = true;
                         dieseSpurHochgeladen = true; // F-M589: nur DIESE Spur hat uebertragen
+                        // F-M1007 (Betreiber-Befund 13.12.2026: „Ist how to rob a bank nicht längst
+                        // oben??"): HIER stand der Erfolg OHNE Marke. MarkEmbed/MarkSidecar bekamen nur
+                        // den Inhalt — ohne Zeitpunkt und ohne Kennung schreibt SourceStore.WriteTrackMark
+                        // nichts („eine Marke ohne Abschluss ist keine Marke", siehe die Vorpruefung dort).
+                        // Die Spurzeile sagte danach „uploaded", die Marke fehlte, und der naechste Lauf
+                        // bot dieselbe Spur wieder an. Gemessen: ein Film ging 209-mal raus, EN/ES/FR je
+                        // 18-mal. Jetzt schreibt der Erfolg seine Marke mit Zeitpunkt und Kennung.
+                        var angenommen = DateTime.UtcNow;
+                        var annehmende = result.Source;
+                        bool vonSubdl = annehmende == Configuration.SubtitleProvider.Subdl;
+                        bool vonTvst = annehmende == Configuration.SubtitleProvider.TvSubtitles;
+                        bool vonMsub = annehmende == Configuration.SubtitleProvider.MovieSubtitles;
+                        bool vonOs = annehmende == Configuration.SubtitleProvider.OpenSubtitles;
+
                         // A completed upload is the verdict itself — one row, no companion marker.
                         if (cand.IsLoose)
                         {
                             Registry.MarkAndFlush(() => Registry.MarkSidecar(
                                 ContentHashRegistry.ComputeHash(cand.Srt), mediaHash, cand.Lang, cand.HearingImpaired, cand.Forced,
                                 SubtitleStatus.Uploaded,
-                                fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath));
+                                fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath,
+                                subdlUploadId: vonSubdl ? result.SourceId : null,
+                                subdlUploadedAt: vonSubdl ? angenommen : null,
+                                tvSubtitlesUploadId: vonTvst ? result.SourceId : null,
+                                tvSubtitlesUploadedAt: vonTvst ? angenommen : null,
+                                moviesubtitlesUploadId: vonMsub ? result.SourceId : null,
+                                moviesubtitlesUploadedAt: vonMsub ? angenommen : null,
+                                osUploadId: vonOs ? result.SourceId : null,
+                                osUploadedAt: vonOs ? angenommen : null));
                         }
                         else
                         {
                             Registry.MarkAndFlush(() => Registry.MarkEmbed(
                                 mediaHash, cand.SubPos, cand.Lang, cand.HearingImpaired,
-                                SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(cand.Srt)));
+                                SubtitleStatus.Uploaded, contentHash: ContentHashRegistry.ComputeHash(cand.Srt),
+                                subdlUploadId: vonSubdl ? result.SourceId : null,
+                                subdlUploadedAt: vonSubdl ? angenommen : null,
+                                tvSubtitlesUploadId: vonTvst ? result.SourceId : null,
+                                tvSubtitlesUploadedAt: vonTvst ? angenommen : null,
+                                moviesubtitlesUploadId: vonMsub ? result.SourceId : null,
+                                moviesubtitlesUploadedAt: vonMsub ? angenommen : null,
+                                osUploadId: vonOs ? result.SourceId : null,
+                                osUploadedAt: vonOs ? angenommen : null));
                         }
 
                         // F-M550 (Operator-Frage 16.11.2026: „Wieso steht im log dass nach subdl
@@ -3032,7 +3135,7 @@ public sealed class UploadPipeline : IPackFiller
 
         return summary;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // F-M23: a run cancelled from outside (user stop marker, Jellyfin restart, task
             // cancel) used to propagate out of RunAsync, so the caller never saw a summary
@@ -3042,6 +3145,22 @@ public sealed class UploadPipeline : IPackFiller
             // StopRequested/the stop marker and aborts the cycle.
             LogUtil.Normal(_logger, "[Sub Scribe] upload: cancelled — keeping the partial result. {N} uploaded", summary.Uploaded);
             summary.StopRequested = true;
+            return summary;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // F-M1036 (gemessen 14.12.2026, Lauf 19:07–19:13): ein Abbruch von INNEN ist kein
+            // Nutzer-Stopp. Bisher fing dieser Block jedes OperationCanceledException und meldete
+            // „cancelled", obwohl niemand gestoppt hatte — kein Stop-Marker, kein Neustart, nur eine
+            // Anfrage, die in ihre Frist lief (60 s je Versuch + Wartezeit = die beobachteten 73 s).
+            // Der Retry-Handler sagt es selbst: „A slow server therefore looked like the user pressing
+            // stop." Jetzt wird unterschieden: der Nutzer-Token entscheidet. Ist er unberuehrt, bleibt
+            // die Teilsumme stehen, die Zeile nennt den Grund, und der Lauf gilt nicht als Stopp.
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] upload: aborted from inside the run — not a stop, the run token was untouched ({Reason}). Keeping the partial result. {N} uploaded",
+                ex.Message, summary.Uploaded);
+            summary.TimedOut = true;
             return summary;
         }
         finally
@@ -5488,6 +5607,13 @@ public sealed class UploadPipeline : IPackFiller
             videoCodec);
 
     /// <summary>
+    /// F-M1010: true, wenn der letzte <see cref="EpisodeCannotJoin"/> aus einem Grund abgelehnt hat, der
+    /// fuer jede Sprache der Staffel gleich gilt (die Folge liegt nicht in der Bibliothek). Ein Urteil
+    /// ueber den TEXT oder ueber fehlende Spuren setzt das Flag NICHT.
+    /// </summary>
+    public bool LastCannotJoinIndependentOfLanguage { get; private set; }
+
+    /// <summary>
     /// F-M389 (operator order 02.11.2026): one missing episode of a pack, taken from the subtitle
     /// that is already uploaded for it.
     /// <para>
@@ -5569,6 +5695,7 @@ public sealed class UploadPipeline : IPackFiller
     public bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason)
     {
         reason = string.Empty;
+        LastCannotJoinIndependentOfLanguage = false;
 
         BaseItem? item = SeasonItems(imdbId, season).FirstOrDefault(candidate =>
         {
@@ -5581,7 +5708,11 @@ public sealed class UploadPipeline : IPackFiller
 
         if (item?.Path == null)
         {
+            // F-M1010: eine fehlende Folge fehlt fuer JEDE Sprache — das ist die einzige Stelle, die das
+            // hier typisiert feststellen kann. Die beiden anderen Gruende unten haengen an der Sprache
+            // und bleiben Paar-Urteile.
             reason = "the episode is not in the library";
+            LastCannotJoinIndependentOfLanguage = true;
             return true;
         }
 
@@ -5763,6 +5894,11 @@ public sealed class UploadPipeline : IPackFiller
         // Dialogspuren der Datei in einem ffmpeg-Lauf geholt und sprachunabhängig abgelegt
         // (`WriteTrack`); jede weitere Sprache liest sie von der Platte.
         var alleSpuren = new List<int>();
+
+        // F-M1021 (Konzeptpapier "pack building without file access", Stufe 1): je Position die
+        // inhaltliche Signatur der Spur. Damit findet der Text auch nach einem Schreibvorgang in die
+        // Datei wieder — Groesse und Zeit spielen dann keine Rolle mehr.
+        var signaturJePosition = new Dictionary<int, string?>();
         try
         {
             // F-M658: dieselbe Liste wie im Einzelpfad — ohne die Beidateien, sonst verschiebt sich
@@ -5770,6 +5906,8 @@ public sealed class UploadPipeline : IPackFiller
             var spurenDesItems = ContainerSubtitleStreams(item);
             for (int i = 0; i < spurenDesItems.Count; i++)
             {
+                signaturJePosition[i] = Api.ExtractedTrackStore.SignatureOf(
+                    spurenDesItems[i].Codec, spurenDesItems[i].Title, spurenDesItems[i].IsForced, spurenDesItems[i].IsDefault);
                 if (!spurenDesItems[i].IsExternal
                     && Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream(spurenDesItems[i]))
                 {
@@ -5804,7 +5942,13 @@ public sealed class UploadPipeline : IPackFiller
             // F-M784: statt des Laufcaches (F-M441) jetzt der Bleibespeicher — dieselbe Spur wird beim
             // naechsten Lauf nicht wieder durch ffmpeg geholt. Der Schluessel traegt Groesse, letzte
             // Schreibzeit und Erzeugung des Behaelters, also ist eine ersetzte Datei ein Fehltreffer.
-            if (Api.ExtractedTrackStore.TryGet(_api.ArchiveDiskCache, item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture), mediaPath, position, out string? onDisk)
+            if (Api.ExtractedTrackStore.TryGet(
+                    _api.ArchiveDiskCache,
+                    item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                    mediaPath,
+                    position,
+                    signaturJePosition.TryGetValue(position, out string? signaturDerSpur) ? signaturDerSpur : null,
+                    out string? onDisk)
                 && !string.IsNullOrWhiteSpace(onDisk))
             {
                 cachedTexts[position] = onDisk;
@@ -5857,7 +6001,13 @@ public sealed class UploadPipeline : IPackFiller
                 cachedTexts[pair.Key] = pair.Value;
                 if (!string.IsNullOrWhiteSpace(pair.Value))
                 {
-                    Api.ExtractedTrackStore.Put(_api.ArchiveDiskCache, item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture), mediaPath, pair.Key, pair.Value);
+                    Api.ExtractedTrackStore.Put(
+                        _api.ArchiveDiskCache,
+                        item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                        mediaPath,
+                        pair.Key,
+                        signaturJePosition.TryGetValue(pair.Key, out string? signaturBeimAblegen) ? signaturBeimAblegen : null,
+                        pair.Value);
                 }
             }
 

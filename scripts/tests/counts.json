@@ -121,6 +121,11 @@
       "args": [
         "<root>"
       ]
+    },
+    "statefile": {
+      "args": [
+        "<root>"
+      ]
     }
   },
   "tests": {
@@ -2179,6 +2184,124 @@
       "checks": 4,
       "requirement": "F-M977",
       "title": "Quittung je Folge statt ueber den Medien-Hash"
+    },
+    "T600": {
+      "suite": "archivecache",
+      "checks": 9,
+      "requirement": "F-M980"
+    },
+    "T601": {
+      "suite": "archivecache",
+      "checks": 7,
+      "requirement": "F-M981"
+    },
+    "T602": {
+      "suite": "sources",
+      "checks": 3,
+      "requirement": "F-M980"
+    },
+    "T603": {
+      "suite": "statefile",
+      "checks": 4,
+      "requirement": "F-M982"
+    },
+    "T604": {
+      "suite": "statefile",
+      "checks": 3,
+      "requirement": "F-M983"
+    },
+    "T605": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M984"
+    },
+    "T606": {
+      "suite": "statefile",
+      "checks": 2,
+      "requirement": "F-M985"
+    },
+    "T607": {
+      "suite": "statefile",
+      "checks": 3,
+      "requirement": "F-M986"
+    },
+    "T608": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M987"
+    },
+    "T609": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M988"
+    },
+    "T610": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M989"
+    },
+    "T611": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M990"
+    },
+    "T612": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M991"
+    },
+    "T613": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M993"
+    },
+    "T614": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1029",
+      "title": "Der Koerper jedes Abrufs wird geoeffnet und gezaehlt"
+    },
+    "T615": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1030",
+      "title": "Was abgegeben wird, entscheidet die Zahl"
+    },
+    "T616": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1031",
+      "title": "Eine Volumen-Zeile je Richtung"
+    },
+    "T617": {
+      "suite": "subf2m",
+      "checks": 2,
+      "requirement": "F-M1032",
+      "title": "Eine entpackende Quelle nennt die Eintraege ihres Behaelters"
+    },
+    "T618": {
+      "suite": "subf2m",
+      "checks": 2,
+      "requirement": "F-M1033",
+      "title": "Ein geholter Behaelter ohne passende Folge zaehlt"
+    },
+    "T619": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1034",
+      "title": "Jede Zaehlzeile nennt den Absender"
+    },
+    "T620": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1036",
+      "title": "Ein Abbruch von innen ist kein Nutzer-Stopp"
+    },
+    "T621": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1037",
+      "title": "Der oshash-Aufraeumer nennt seinen Bestand"
     }
   }
 }

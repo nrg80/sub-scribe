@@ -125,6 +125,180 @@ the rule rather than a reason (F-M745). Checked in `gui-structure`.
 
 **F-M760 [S]:** **The container's file count comes from the container.** Concept decision: every source fills one neutral number on the offer it makes — how many subtitle files the archive holds, or zero when the source does not say. SubDL counts the files it lists for the entry, tvsubtitles counts the season archive it has just read, and a source that carries no archives leaves the number alone. Nothing is read from a file name: SubDL wraps every delivery in a zip, so a name ending in `.zip` says nothing about how many episodes travelled inside. The statistics read that one number and nothing else, which is why the same rule holds for every source. Checked in `endpoints`.
 
+**F-M1002 [G]:** **One function counts an upload, and the probe calls it.** The upload rows read `files/subs` like
+the download rows, and the rule lives in `Pipeline/UploadCount`: a single delivery counts one file and one subtitle
+per accepting source, an accepted container counts one file and as many subtitles as it has members — never as zero
+when a source forgot to describe it. The run books through that function and `POST /Plugins/SubdlStats/Probe` calls
+the same one, so the probe proves the shipped rule instead of a copy. Checked in `endpoints`.
+
+**F-M1003 [G]:** **A statistics write is read back before it is believed.** The row is written, flushed, read fresh
+again; differs the stored total from the one just counted, the write is repeated at once, and if the file still does
+not carry it the log says so with both numbers (`statistics write did NOT reach the file (F-M1003)`). The occasion:
+the log announced `now 21 up` while the row stayed at zero, and a restart in between removed every trace of it.
+
+**F-M1004 [G]:** **The statistics row is advanced by one statement, not by an object.** Measured on 13.12.2026 at
+12:12:31: the run logged `statistics +24 up … -> now 24 up` and the read-back said `the stored row holds 0 up` — the
+write through the entity layer reported success and left the file untouched, with no exception before or after. The
+row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHERE Id = 'status'`, created with
+`INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
+longer hide behind a successful save.
+
+**F-M1028 [G]:** **Five run notes move to debug.** Audit of all 927 log calls (14.12.2026): nearly every line was already split
+correctly between per-item (`Detail`/`PerItem`) and run level (`Normal`). Five rare notes that still spoke at info were moved to
+debug: the empty-path notes of the database refresh, the compaction line, the pack-phase profile line (F-M1022) and the leftover
+lock file at startup. Genuine failures and user stops keep their louder level.
+
+**F-M1027 [G]:** **Both lamps close their own row.** Measured 14.12.2026: the dashboard showed Download and Upload red with
+"the row was still open at the next start — no end was recorded" although both runs had finished cleanly — the end was written
+nowhere. Each task now closes, in a `finally`, a row that is still `run` and was started by this very task, using the direction's
+own outcome; a newer run's row is never touched. Log line at debug level only.
+
+**F-M1026 [G]:** **A verdict that no longer applies names both signatures.** Measured 14.12.2026: every run stored about
+five hundred pack verdicts, and the next run reused none of them — with no line saying why. When a stored verdict is found
+and its signature differs from the current one, the log now carries `verdict lookup "<key>": row found, signature differs —
+stored "<old>" / now "<new>"`, so the part that drifts (the aired list, the files' size and time, or the number of stored
+tracks) is named instead of guessed.
+
+**F-M1024 [G]:** **The seeder no longer writes in any file of the library.** Operator decision 13.12.2026 ("leave the
+renaming altogether"): a loose `<Film>.srt` used to be renamed to `<Film>.<lang>.srt` after the text language was
+detected — the same grip on a foreign file that F-M1015 ended for the container. The detected language is recorded in the
+store and the name stays exactly as the operator wrote it; the log says `detected <lang>; the name is left as it is`. With
+that, the seeding pass reads files and writes rows, nothing else.
+
+**F-M1023 [G]:** **A stored verdict says whether it arrived.** Measured 13.12.2026: the pack phase stored a "no pack"
+verdict for hundreds of pairs, and not one line in the log said whether the row was written — a silent failure and a
+healthy store read the same. Every store of a verdict now reads the row back and logs `verdict <key>: stored (<signature>)`
+or `verdict <key>: NOT stored — the read-back found another value`; a write that throws logs its message instead of
+vanishing.
+
+**F-M1022 [G]:** **The pack phase names where its time goes.** Stage 2 of the concept paper starts with a measurement, not
+a rewrite: roughly 1,300 decisions per run at about 0.8 s each, and no evidence which part of one decision costs it. Each
+decision now times its five parts — the pack question, the source language gate, completeness, uniformity, and the whole
+fill — and the run writes one profile line. Nothing is changed in the decisions themselves.
+
+**F-M1021 [G]:** **A stored track is found again after the container was written.** Stage 1 of the concept paper on pack
+building. Measured 13.12.2026: 26 extractions for two seasons whose texts had been stored an hour before. The key carried
+file size and file time, and writing a language tag into the container changes both. The store now keeps a second key
+built from item, position and the signature of the track — codec, title, forced, default. The language tag is deliberately
+not part of it: a tag write does not change the text. The exact key stays in place, so older entries keep answering.
+
+**F-M1020 [G]:** **A track is looked up once per scan, and the source question is remembered.** The measurement of
+F-M1019 named the two costly questions: "are the positions done" (73 s) and "how many pairs are known" (38 s, 100 ms per
+call). Both asked the store row by row for facts about the same episode. Track lookups now go through the scan index, and
+the answer to "does this source have it" is remembered for the duration of one scan, cleared on every write.
+
+**F-M1019 [G]:** **The source question is timed in its three parts.** Two attempts to shorten the 145 s of the source
+question were guesses and both failed to show an effect (222 s before, 221 s after the track index). Instead of a third
+guess, the three questions — "is the episode complete", "are the positions done", "how many pairs are known" — now count
+their own time and calls in the scan log, and the profile names the one that costs the seconds.
+
+**F-M1018 [G]:** **The track table is indexed once per scan, not searched per question.** After F-M1017 the scan fell
+from 333 s to 222 s, and 149 s of the remainder sat in the source question. Cause: every lookup searched ALL track rows
+(~35,000) for one file — about sixteen thousand times per scan. Each scan now builds one index from a single read and
+answers from it.
+
+**F-M1017 [G]:** **One media hash per episode, one store handle per scan.** Measured 13.12.2026: the upload gate cost
+198 s for 1,626 episodes while the same gate had cost 0.8 s that morning. Cause: every source question built its own
+registry handle, and a fresh handle reads the file-hash table again — about four thousand times per scan. The scan now
+opens one handle and computes each episode's hash once, then passes it down. Nothing else changes: the same questions are
+asked, only not from a cold cache each time.
+
+**F-M1016 [G]:** **The upload gate names its two halves.** Measured 13.12.2026: the scan spent 228 s of 315 s in
+the upload gate for 2,696 items, while the same gate cost under a second that morning. The profile line now splits it into
+the folder look and the source question, each with a millisecond count, so the next measurement names the slow half
+instead of the whole block. No behaviour changes.
+
+**F-M1015 [G]:** **A detected language goes into the store, never into the media file.** Operator order 13.12.2026
+("Lass das file unangetastet"). Until now the seeder wrote the detected language into the container, which rewrote the
+file, changed its hash and forced every registry row to move with it — measured on 16 episodes, each about four seconds
+of ffmpeg. Detection still runs, but the write is switched off and nothing touches the file: no rewrite, no new identity,
+no row migration. A later run reads the language from the store.
+
+**F-M1014 [G]:** **Two runs of one cycle both count.** Measured 13.12.2026: a run reported 40 uploads and the total
+moved to 40; the follow-up of the same cycle reported 28 and the total stayed at 40 — the 28 were booked under the same
+identifier and the primary key dropped them. The identifier now carries the number of the booking inside the cycle, so a
+follow-up run gets its own line while a repeated report of the SAME run still counts once.
+
+**F-M1013 [G]:** **A long scan says how far it has got.** Measured 13.12.2026: a scan over 2,649 entries ran six
+minutes and the worker row said "running" the whole time — from outside that is indistinguishable from a stuck row. The
+seed row now carries `scanning 750 of 2649` and the like, written every 250 entries. Progress never restarts a run: the
+start time stays, and a finished row is not woken up again. The line is a report, not a change of behaviour.
+
+**F-M1012 [G]:** **A write waits for the gate, whoever starts it.** Measured 13.12.2026: the statistics route failed
+**11 times** with "A second operation was started on this context instance" while a run wrote — several registries call
+the context's `SaveChanges` without holding its gate. A database context serves one operation at a time, so every write
+now takes the gate itself, and the one remaining direct set read takes it too. The regression test holds the gate in one
+thread and asserts a write waits, then runs 60 long writes against 600 reads; without the gate it reports **261
+exceptions**, with it none.
+
+**F-M1011 [G]:** **A scan says where its time went, in one line.** Measured 13.12.2026: an idle scan cost **5 min 51 s**
+and queued **nothing** (1,159 movies, 87 series, 1,490 episodes) — far too much to optimise by guesswork. Every scan now
+logs seven numbers: enumeration, items and total loop time with the per-item average, sidecar listing, sidecar
+observation, language codes, download gate, upload gate. Nothing in the run changes; the line exists so the next step is
+a measurement and not an opinion.
+
+**F-M1010 [G]:** **A reason that has nothing to do with the language is decided once per season.** Measured
+13.12.2026 in one upload run: **408 pair verdicts for 22 seasons**, 398 of them the same `episode 1 cannot join`, and
+every language of a season searched the same missing episode again. A reason that names the season or the library
+(`the episode is not in the library`, `split over N releases`) is now written to the season as well, and the remaining
+pairs of that season are skipped within the same run. A reason about the TEXT (`the text speaks …`, a quality gate) stays
+per pair — it can differ per language and must not condemn the season.
+
+**F-M1009 [G]:** **A run that ran writes its result, even when the result is "nothing to do".** The worker row is the
+only place that says how a direction ended, so an old verdict may not outlive the run that replaced it. Measured
+13.12.2026: two manual upload runs ended clean (`0 upload queued` at 16:26 and 16:42) and the row still read `failed`
+with the end of the restart at 14:36 — the writer only took over rows that were still open, and this one was closed.
+The row is now written by every run of that direction, including a run that scanned and queued nothing. That case
+never reached the writer at all: with an empty queue no direction ran, so nobody wrote, and the old `failed` survived
+the clean runs at 17:00. Only a row that a NEWER run started keeps its owner.
+
+**F-M1008 [G]:** **A worker row is closed by the run that ended, whoever opened it — and a row found open is not called
+a failure it never was.** Two paths open the row: the dispatcher's own cycle and the manual run that goes through the
+task. The dispatcher closed only what it had opened itself, so a manual run that finished clean left the row on `run`;
+the next process start then wrote `failed — process ended mid-run` over a run that had ended forty minutes earlier with
+`upload: finished` and `cycle end`. The row is now closed from the stored state (if it still says `run`, this run closes
+it), and the startup closer says what it can see — `the row was still open at the next start — no end was recorded` —
+instead of claiming an abort. Checked in `workerruns` on a real store and in `endpoints`.
+
+**F-M1007 [G]:** **An accepted upload writes its mark — with a time and the source's id, or it does not count as uploaded.**
+The success branch of a single delivery used to write only the track verdict, not the mark. `SourceStore.WriteTrackMark`
+drops a call that carries neither a closed-at time nor an id (`a mark without a close is not a mark`). The position then
+read as *uploaded* while the pair stayed open, and the next run offered the same subtitle again. Measured 13.12.2026:
+one film was delivered **209 times**, English, Spanish, French and Portuguese **18 times each**, over 21 languages. The
+success branch now passes the accepting source's timestamp and its id for every source (embedded and sidecar alike), so
+the mark closes under the same key the reader asks for: `(media hash, position, language, HI, source)`. Measured
+13.12.2026 on jf-test with 12.4.2.124: the first run delivered one subtitle (`#C65fO#exz`, 15:55:52) and the counter
+moved `20 -> 21` files and `1 -> 2` subtitles; the second run on the same file ended with `scan finished (upload) —
+0 upload queued`. Checked in `uploadmark` on a real store and in `endpoints`.
+
+**F-M1006 [G]:** **The counter is a journal, and the display is its sum.** Every delta a run reports is written as a
+row in `count_event`; the id is `<operation>|<column>`, so the same run reporting its numbers twice adds nothing and a
+repeat logs `statistics replay of operation "<id>" — already booked, nothing is counted twice`. There is no totals row
+to advance any more: the settings page reads `SUM(Units)` per column, which is why the defects of 13.12.2026 have no
+place to hide — a write cannot report success while a second copy stays behind, because there is no second copy. What
+was counted before the journal is taken over ONCE into the journal as `baseline` rows (from the old totals row, only
+when no baseline exists), so the history survives the switch without anyone maintaining it. A store whose journal holds
+no event at all keeps its old totals row as the answer. The deploy of 12.4.2.123 read an empty journal, built the row,
+and replaced `167/167` with `0/0`. A display must never turn *I know nothing yet* into *nothing ever happened*. A reset deletes the
+journal — it is the counter. The journal is booked per operation in ONE transaction, so a crash cannot leave half a run
+counted. Checked in `countjournal` (real SQLite: repeat, baseline, reset), `endpoints` and `gui-structure`.
+
+**F-M1005 [G]:** **A live snapshot carries every number it holds, or it lies while the run is running.** Measured on
+13.12.2026 while an upload run was in flight: the page read `2/0` on the single-delivery row although the run had booked
+two single deliveries. The counter was set in the live slot and reached the statistics page, but `LiveRunProgress.Get`
+built its snapshot without `UploadedSubs` — the page added the snapshot's zero to the stored row. Every field of the
+snapshot is now taken from the slot, and the `endpoints` suite reads the class and fails when a field exists without a
+matching `slot.<name>` (checked against the file, not against a sample). Checked in `endpoints`.
+
+**F-M1000 [G]:** **The Statistics count fetches, and every fetch names what it carried.** Concept decision: each row
+reads `files/subs`. The first number is source requests the run actually spent; the second is the subtitle files those
+bodies carried. A body read from the cache on disk is neither — the log prints `written 24.2 h ago` for it, no request
+went out, and the counters stay where they were. A container counts as one file and as many subtitles as it holds: the
+number comes from the source's own listing or from the search that offered it, never from a file name. A single body
+that carries a hearing-impaired and a plain subtitle counts one file and two subtitles. The upload rows balance the same
+way, one accepted container per accepting source. The count is proved on the running server by
+`POST /Plugins/SubdlStats/Probe?confirm=true`, which asks the same function the pipeline asks. Checked in `endpoints`.
+
 **F-M761 [S]:** **A release group stands behind a technical word, never behind an episode title.** Concept decision: a season pack carries one release, so the group is read from the file name — but only where the name states one. Behind a dash the group counts only when the whole segment in front of it is a technical token, which is the same rule the dot and space branches already follow. A segment that ends on an episode tag can never be followed by a group: `Sample Show - S04E01 - Episode Title.mkv` ends in a title. Nothing is invented where a name names nothing; those episodes share the unknown group, and a season that is unknown throughout still becomes one pack. A stored pack verdict is not invalidated by a rule change; the operator clears it for the season in the expert view, so the moment a verdict is set aside stays visible. Checked in `seasonpack`.
 
 **F-M762 [S]:** **Whether a source has a follow-up pass is a capability of that source.** Concept decision: the run asks each source whether its uploads need a postprocessing pass and arms the appointment from that answer, so the pipeline names no source. SubDL is the one source that says yes today — it hands out a handle while uploading and needs the pass for the entry id; a second such source would be wired by its engine alone. Checked in `packretry`.

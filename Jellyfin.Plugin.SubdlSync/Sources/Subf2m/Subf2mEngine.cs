@@ -78,6 +78,13 @@ public sealed class Subf2mEngine : ISourceEngine
         ServesMovies = true,
         // Die Seite führt keine eigene Variante für Hörgeschädigte; das Feld gibt es dort nicht.
         CanHearingImpaired = false,
+
+        // F-M997: seit die Seite HI gar nicht kennt, ist ihre Antwort für beide Seiten dieselbe —
+        // eine Frage bedient beide, der Schlüssel trägt das Merkmal nicht mehr.
+        SearchSweepsBothHiSides = true,
+
+        // F-M997: `-season-N` listet die ganze Staffel; die Folge wählt der Aufrufer beim Lesen.
+        SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
         // F-M654: der Staffel-Slot des UPLOADS bleibt aus — diese Quelle lädt nichts hoch, und ein
         // wahres Feld hier würde die anderen Quellen dauerhaft blockieren.
@@ -186,11 +193,13 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // F-M937: der NAME führt die Suche, die IMDb-Kennung ist der Rückfall. Gemessen am 09.12.2026
-        // löst die Seite eine Kennung NICHT auf: `query=tt0133093` (The Matrix) lieferte fremde Titel
-        // — ein Musikvideo (`dj-felli-fel-…-boomerang`), ein Lied, zwei Serien —, während
-        // "The Matrix 1999" die richtige Seite nannte. Die falsche Kennung ist damit auch der Grund,
-        // warum ein Musikvideo-Untertitel als Kandidat für einen Spielfilm auftauchte.
+        // F-M938: gesucht wird NUR mit der IMDb-Kennung, nie mit dem Titel (Betreiber-Anweisung
+        // 09.12.2026: „Wir machen keine titelsuche bei f2m."). „Matrix" nennt zehn fremde Titel, und
+        // „Matrix 1999" trifft neben der richtigen Seite auch eine Fortsetzung mit ähnlichem Jahr —
+        // das Laufzeittor trennt die beiden nicht. Der Name ordnet danach nur die gefundenen Seiten
+        // (F-M937 d), er filtert nicht. Bei einer Serie ist die Kennung die der Serie: die Seite
+        // liefert die Staffelseite, die Folge wählt `PasstZurFolge` lokal aus — eine Frage je Staffel,
+        // nicht je Folge.
         IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
         if (begriffe.Count == 0)
         {
@@ -350,10 +359,24 @@ public sealed class Subf2mEngine : ISourceEngine
         // F-M845: der gemeinsame Archiv-Cache gilt für jede Quelle, die Behälter anbietet. Ein
         // Einzelabruf gehört NICHT hinein — er gilt genau einer Folge.
         string cacheSchluessel = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
-        if (_context.ArchiveCache is { } cache && cache.TryGet(cacheSchluessel, out byte[]? ausCache)
+        if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
             && ausCache is { Length: > 0 })
         {
             (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
+            if (WaehleDatei(gecacht, folge, request.MemberName) is null && imZipGecacht > 1)
+            {
+                // F-M1033: das ZIP liegt schon in der Ablage und trägt die Folge nicht — eine neue
+                // Anfrage brächte dasselbe Archiv. Der Behälter ist geholt (und beim ersten Mal
+                // gezählt), die Folge kommt aus einem anderen Kandidaten.
+                return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
+                {
+                    Status = 200,
+                    ServedFromCache = true,
+                    ContainerOnly = true,
+                    ContainerSubtitles = imZipGecacht,
+                };
+            }
+
             if (WaehleDatei(gecacht, folge, request.MemberName) is { } dateiAusCache)
             {
                 if (imZipGecacht > 1)
@@ -370,6 +393,9 @@ public sealed class Subf2mEngine : ISourceEngine
                 {
                     Status = 200,
                     ServedFromCache = true,
+                    // F-M1032: der Behälter, aus dem gelesen wurde, nennt seine Einträge — sonst
+                    // weiß der Zähler von einem Staffel-ZIP mit 23 Folgen nichts.
+                    ContainerSubtitles = imZipGecacht,
                 };
             }
         }
@@ -383,9 +409,12 @@ public sealed class Subf2mEngine : ISourceEngine
         // der nächsten Folge vorgesetzt (dieselbe Grenze wie im Leseteil oben). Ohne diese Zeile war der
         // Leseteil toter Code: gemessen 09.12.2026 stand im ganzen Subf2m-Ordner kein einziges `Put`,
         // also wurde das Staffel-ZIP für jede Folge erneut geladen.
-        if (archiv is { Length: > 0 } && imZip > 1 && _context.ArchiveCache is { } ablage)
+        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch der Einzelabruf wird
+        // abgelegt. Der Schluessel nennt Slug, Seitenkennung und Eintragsnummer, also genau diese
+        // Datei — die fruehere Grenze (nur Behälter) fällt damit; die Ablage packt Nicht-ZIPs selbst.
+        if (archiv is { Length: > 0 } && _context.ArchiveCache is { } ablage)
         {
-            ablage.Put(cacheSchluessel, archiv);
+            ablage.PutBody(cacheSchluessel, archiv, dateien.Count == 1 ? dateien[0].Name : null);
         }
 
         if (dateien.Count == 0)
@@ -399,10 +428,20 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mDatei? gewaehlt = WaehleDatei(dateien, folge, request.MemberName);
         if (gewaehlt is null)
         {
-            // Der Behälter ist da, aber die gewünschte Folge nicht darin.
-            return SourceFetchAnswer.Because(SourceFaultInfo.NotFound(
-                "the download holds " + dateien.Count.ToString(CultureInfo.InvariantCulture)
-                + " file(s) and none matches episode " + folge.ToString(CultureInfo.InvariantCulture)));
+            // F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): der Behälter ist
+            // GEHOLT — er hat Quota gekostet und liegt in der Ablage. Er zählt als eine Datei mit
+            // seinen Einträgen, auch wenn die gewünschte Folge nicht darin war. Bis 12.4.2.146 stand
+            // hier nur ein Fehler, und der Abruf verschwand spurlos aus der Statistik (gemessen:
+            // 46 ZIPs, 515 solche Zeilen, SeasonPacks 0).
+            _context.Trace?.Invoke(
+                $"[Sub Scribe-Cache] container fetched \"{cacheSchluessel}\" — {imZip} file(s), "
+                + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (F-M1033)");
+            return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
+            {
+                Status = status,
+                ContainerOnly = true,
+                ContainerSubtitles = imZip,
+            };
         }
 
         return new SourceFetchAnswer(
@@ -412,6 +451,11 @@ public sealed class Subf2mEngine : ISourceEngine
             SourceNeutral.ContentHash(gewaehlt.Bytes))
         {
             Status = status,
+            // F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"):
+            // subf2m öffnet das Staffel-ZIP und liefert EINE Folge daraus. Der Körper sagt über den
+            // Behälter damit nichts — diese Zahl ist die Messung. Gemessen 14.12.2026: ein
+            // Staffel-ZIP mit 23 Einträgen, das als eine Datei mit einem Untertitel gezählt wurde.
+            ContainerSubtitles = imZip,
         };
     }
 

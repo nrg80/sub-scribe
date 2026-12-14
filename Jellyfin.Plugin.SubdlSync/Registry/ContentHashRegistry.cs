@@ -606,6 +606,7 @@ public sealed class ContentHashRegistry : IDisposable
             {
                 spur.MediaHash = newHash;
                 _db.Tracks.Upsert(spur);
+        InvalidateCaches();
                 moved++;
             }
 
@@ -713,6 +714,7 @@ public sealed class ContentHashRegistry : IDisposable
             }
 
             _db.Tracks.Upsert(kopie);
+        InvalidateCaches();
             zielSpuren.Add(kopie);
         }
 
@@ -891,16 +893,20 @@ public sealed class ContentHashRegistry : IDisposable
         // dieser Zeile — wer die Marke vorher schreibt, schreibt sie an eine Spur, die es noch nicht
         // gibt, und sie fällt stillschweigend aus.
         _db.Tracks.Upsert(existing);
+        InvalidateCaches();
 
         var media = _db.Files.FindById(mediaHash);
         // F-M669: die Marke trägt die POSITION dieser Spur. Zwei Spuren derselben Sprache sind zwei
         // Marken; die Position ist die des Aufrufers, nicht eine aus der Zeile abgeleitete.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subdl, language, hearingImpaired, subPos,
             subdlUploadedAt, subdlDownloadId, subdlUploadId);
+        InvalidateCaches();
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.TvSubtitles, language, hearingImpaired, subPos,
             tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
+        InvalidateCaches();
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired, subPos,
             moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        InvalidateCaches();
         // F-M824 (Betreiber-Anweisung 30.11.2026: „Wenn zu hochgeladen muss auch fuer os mark ein uploaded
         // mark rein damit er beim naechsten Mal nicht das gleiche macht"): die vierte Quelle bekommt ihre
         // Marke wie die drei Altquellen — der Speicher fuehrt Marken je QUELLE (`MarkSources`), die Marke
@@ -909,9 +915,11 @@ public sealed class ContentHashRegistry : IDisposable
         // ging erneut raus.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
             osUploadedAt, null, osUploadId);
+        InvalidateCaches();
         // F-M838: die Marke der fuenften Quelle im Einbettungs-Zweig — dieselbe Luecke wie im Seitenwagen-Zweig.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired, subPos,
             null, ssDownloadId, null);
+        InvalidateCaches();
 
         RefreshMediaAggregates(mediaHash);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} {Status} {Lang}", mediaHash, subPos, status, language);
@@ -989,6 +997,7 @@ public sealed class ContentHashRegistry : IDisposable
         row.StatusAt = DateTime.UtcNow;
 
         _db.Tracks.Upsert(row);
+        InvalidateCaches();
         RefreshMediaAggregates(mediaHash);
         LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} observed {Lang} (HI={Hi})",
             mediaHash, subPos, language, hearingImpaired);
@@ -1000,7 +1009,18 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="subPos">ffmpeg stream position.</param>
     /// <returns>Track or null.</returns>
     public TrackEntity? GetEmbed(string? mediaHash, int subPos)
-        => string.IsNullOrEmpty(mediaHash) ? null : _db.Tracks.FindById(ScribeDbContext.EmbedKey(mediaHash, subPos));
+    {
+        if (string.IsNullOrEmpty(mediaHash))
+        {
+            return null;
+        }
+
+        // F-M1020: ueber den Index statt per Einzelzugriff. Der Seeder fragt je Folge mehrfach nach
+        // denselben Spuren; der Einzelzugriff schlug jedes Mal in der ganzen Tabelle nach.
+        return TracksByHash().TryGetValue(mediaHash!, out var spuren)
+            ? spuren.Find(x => x.SubPos == subPos)
+            : null;
+    }
 
     /// <summary>
     /// Records that language detection ran for this track and how it ended.
@@ -1059,6 +1079,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         _db.Tracks.Upsert(row);
+        InvalidateCaches();
         if (changed)
         {
             LogUtil.Debug(_logger, "[Sub Scribe-DB] embed {Media}|{Pos} detection {Outcome} {Lang}",
@@ -1318,7 +1339,22 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="positions">Stream positions to check.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>True when all positions are terminal FOR THIS SOURCE.</returns>
+    /// <summary>F-M1019: die Frage, ob die Positionen erledigt sind.</summary>
     public bool ArePositionsTerminalFor(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return ArePositionsTerminalForGemessen(mediaHash, positions, provider);
+        }
+        finally
+        {
+            _terminalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _terminalN++;
+        }
+    }
+
+    private bool ArePositionsTerminalForGemessen(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -1427,7 +1463,38 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="hearingImpaired">HI flag of the pair.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>True when that source already has the subtitle.</returns>
+    /// <summary>
+    /// F-M1020: Merkliste fuer die Frage „hat diese Quelle das schon?". Der Seeder stellt sie waehrend
+    /// eines Scans mehrfach fuer dieselbe Spur — gemessen 100 ms je Aufruf bei 378 Aufrufen. Die
+    /// Merkliste lebt so lange wie dieser Zugriff (ein Scan) und wird bei jedem Schreibvorgang dieses
+    /// Zugriffs geleert, damit sie nie eine eben geschriebene Marke ueberholt.
+    /// </summary>
+    private readonly System.Collections.Generic.Dictionary<string, bool> _uploadedMemo = new(StringComparer.Ordinal);
+
+    /// <summary>F-M1020: leert die Merkliste (nach Schreibvorgaengen).</summary>
+    private void MemoLeeren() => _uploadedMemo.Clear();
+
+    /// <summary>F-M1020: beide Zwischenspeicher verwerfen, sobald dieser Zugriff etwas schreibt.</summary>
+    private void InvalidateCaches()
+    {
+        _uploadedMemo.Clear();
+        _tracksByHash = null;
+    }
+
     public bool IsUploadedTo(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
+    {
+        string schluessel = (mediaHash ?? string.Empty) + "|" + language + "|" + (hearingImpaired ? "1" : "0") + "|" + (int)provider;
+        if (_uploadedMemo.TryGetValue(schluessel, out bool gemerkt))
+        {
+            return gemerkt;
+        }
+
+        bool ergebnis = IsUploadedToGemessen(mediaHash, language, hearingImpaired, provider);
+        _uploadedMemo[schluessel] = ergebnis;
+        return ergebnis;
+    }
+
+    private bool IsUploadedToGemessen(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
     {
         // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
@@ -1599,14 +1666,65 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="mediaHash">Parent media hash.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>Count of distinct pairs this source is done with.</returns>
+    /// <summary>
+    /// F-M1018: die Spuren einer Datei, einmal je Registry-Zugriff als Verzeichnis gebaut. Vorher
+    /// lief je Aufruf ein <c>Find</c> ueber ALLE Spuren (~35.000 Zeilen) — bei rund 16.000 Aufrufen
+    /// je Scan war das der Rest der 149 Sekunden in der Quellenpruefung.
+    /// </summary>
+    private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>? _tracksByHash;
+
+    private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>> TracksByHash()
+    {
+        var map = _tracksByHash;
+        if (map != null)
+        {
+            return map;
+        }
+
+        map = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var zeile in _db.Tracks.ReadOnlySnapshot())
+        {
+            if (string.IsNullOrEmpty(zeile.MediaHash))
+            {
+                continue;
+            }
+
+            if (!map.TryGetValue(zeile.MediaHash, out var liste))
+            {
+                liste = new System.Collections.Generic.List<TrackEntity>();
+                map[zeile.MediaHash] = liste;
+            }
+
+            liste.Add(zeile);
+        }
+
+        _tracksByHash = map;
+        return map;
+    }
+
+    /// <summary>F-M1019: die Frage, wie viele Paare bekannt sind.</summary>
     public int CountKnownPairsFor(string? mediaHash, SubtitleProvider provider)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return CountKnownPairsForGemessen(mediaHash, provider);
+        }
+        finally
+        {
+            _pairsTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _pairsN++;
+        }
+    }
+
+    private int CountKnownPairsForGemessen(string? mediaHash, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
             return 0;
         }
 
-        return _db.Tracks.Find(x => x.MediaHash == mediaHash)
+        return (TracksByHash().TryGetValue(mediaHash, out var dateisSpuren) ? dateisSpuren : new System.Collections.Generic.List<TrackEntity>())
             .Where(x => x.Status == SubtitleStatus.Rejected
                 || IsUploadedTo(mediaHash, x.Language, x.HearingImpaired ?? false, provider))
             .Select(x => x.Language + "|" + x.HearingImpaired)
@@ -1934,6 +2052,7 @@ public sealed class ContentHashRegistry : IDisposable
         // die drei Altquellen, damit „diese Quelle hat ihn schon" (F-M488) auch fuer sie antwortet.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, null, osDownloadId, null);
+        InvalidateCaches();
         }
 
         // F-M488/F-M490/F-M507 — F-M668: die Marken je Quelle und Richtung stehen nicht mehr als Spalten
@@ -1943,19 +2062,24 @@ public sealed class ContentHashRegistry : IDisposable
         // `SidecarPosition` (−1), damit sie nicht mit der Spur 0 kollidiert.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subdl, language, hearingImpaired,
             SourceStore.SidecarPosition, subdlUploadedAt, subdlDownloadId, subdlUploadId);
+        InvalidateCaches();
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.TvSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, tvSubtitlesUploadedAt, tvSubtitlesDownloadId, tvSubtitlesUploadId);
+        InvalidateCaches();
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
+        InvalidateCaches();
         // F-M824: die vierte Quelle schreibt ihre Marke im Seitenwagen-Zweig genauso.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
+        InvalidateCaches();
         // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
         // werden"): die fuenfte Quelle schrieb bisher GAR KEINE Marke — WriteTrackMark steigt aus, wenn
         // Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind (gemessen im Quelltext, nicht im Lauf), und
         // ss hatte keine der drei. Folge: derselbe Untertitel wurde im naechsten Lauf erneut geholt.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired,
             SourceStore.SidecarPosition, null, ssDownloadId, null);
+        InvalidateCaches();
 
         LogUtil.Debug(_logger, "[Sub Scribe-DB] sidecar {Hash} {Status} {Lang}", contentHash, status, language);
     }
@@ -3252,7 +3376,47 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="provider">Die Quelle, für die gefragt wird.</param>
     /// <param name="signature">Die aktuelle Spursignatur der Datei; leer = nur der Stempel zählt.</param>
     /// <returns>Wahr, wenn diese Quelle nichts mehr zu tun hat.</returns>
+    /// <summary>F-M1019: die Frage, ob die Folge vollstaendig ist.</summary>
+    // F-M1019: Selbstmessung der drei Fragen der Quellenpruefung. Nach F-M1017/F-M1018 blieben 145 s
+    // in diesem Block, ohne dass eine der drei als Ursache belegt war. Die Wrapper unten messen NUR
+    // (Ticks je Frage und Aufrufzahl); sie aendern kein Verhalten.
+    private static long _completeTicks, _completeN, _terminalTicks, _terminalN, _pairsTicks, _pairsN;
+
+    /// <summary>F-M1019: setzt die Selbstmessung zurueck (Beginn eines Scans).</summary>
+    public static void ResetGateStats()
+    {
+        _completeTicks = _completeN = _terminalTicks = _terminalN = _pairsTicks = _pairsN = 0;
+    }
+
+    /// <summary>F-M1019: die Selbstmessung als Text fuer die Profilzeile.</summary>
+    /// <returns>Zahlen, oder null wenn nichts gemessen wurde.</returns>
+    public static string? GateStats()
+    {
+        static long Ms(long ticks) => (long)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        if (_completeN + _terminalN + _pairsN == 0)
+        {
+            return null;
+        }
+
+        return $"complete {_completeN}x {Ms(_completeTicks)} ms, terminal {_terminalN}x {Ms(_terminalTicks)} ms, "
+            + $"pairs {_pairsN}x {Ms(_pairsTicks)} ms";
+    }
+
     public bool IsCompleteFor(string? mediaHash, SubtitleProvider provider, string? signature)
+    {
+        long takt = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            return IsCompleteForGemessen(mediaHash, provider, signature);
+        }
+        finally
+        {
+            _completeTicks += System.Diagnostics.Stopwatch.GetTimestamp() - takt;
+            _completeN++;
+        }
+    }
+
+    private bool IsCompleteForGemessen(string? mediaHash, SubtitleProvider provider, string? signature)
     {
         if (string.IsNullOrEmpty(mediaHash))
         {
