@@ -2338,6 +2338,12 @@
       "checks": 3,
       "requirement": "F-M1045",
       "title": "Kontingent-Zeilen nennen das Fenster der Quelle"
+    },
+    "T628": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1046",
+      "title": "Der Store deckelt Cache und Mapping und gibt den Cache am Laufende frei"
     }
   }
 }

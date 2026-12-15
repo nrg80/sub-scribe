@@ -6686,6 +6686,27 @@ internal static class Program
             bau1045.Contains("+ (antwort.Period is { Length: > 0 } periode1045 ? \" (\" + periode1045 + \")\" : string.Empty)", StringComparison.Ordinal)
             && bau1045.Contains("\"requests (\" + fenster839 + \")\"", StringComparison.Ordinal),
             "der Zeilenbau haengt das Fenster nicht an die Richtung an");
+
+        // F-M1046 (Betreiberfrage 15.12.2026: „Are there generell recommendations how to handle a
+        // sqllite db to optimise pace and ram at the same time?"): drei Grenzen und eine Rueckgabe.
+        var db1046 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check(
+            "F-M1046: der Seitencache steht ausdruecklich auf 2 MB",
+            db1046.Contains("PRAGMA cache_size=-2000;", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA cache_size=-8000;", StringComparison.Ordinal),
+            "cache_size fehlt oder steht ueber dem Vorgabewert");
+        Check(
+            "F-M1046: der Deckel steht in ConfigurePragmas, keine Schein-Pragmas",
+            Substring(db1046, "public void ConfigurePragmas()", "public string ReadJournalMode()")
+                .Contains("PRAGMA cache_size=-2000;", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA mmap_size", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA temp_store", StringComparison.Ordinal),
+            "der Deckel steht ausserhalb des Blocks oder ein Schein-Pragma ist zurueck");
+        Check(
+            "F-M1046: der Cache wird am Laufende freigegeben",
+            Substring(db1046, "public void ReleaseTracker()", "private bool RestoreTracker()")
+                .Contains("PRAGMA shrink_memory;", StringComparison.Ordinal),
+            "shrink_memory fehlt in ReleaseTracker");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
@@ -6711,6 +6732,23 @@ internal static class Program
 
     /// <summary>Liest eine Datei in einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static string ReadText(string path) => File.ReadAllText(path);
+
+    /// <summary>
+    /// The text between two markers, or empty when either is missing — a check that slices a method
+    /// body must fail on a moved marker, not on a null reference.
+    /// </summary>
+    private static string Substring(string text, string from, string to)
+    {
+        int start = text.IndexOf(from, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return string.Empty;
+        }
+
+        start += from.Length;
+        int end = text.IndexOf(to, start, StringComparison.Ordinal);
+        return end < 0 ? string.Empty : text[start..end];
+    }
 
     /// <summary>Speichert synchron aus einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static void SaveNow(Jellyfin.Plugin.SubScribe.Data.ScribeSqliteContext ctx) => ctx.SaveChanges();

@@ -525,3 +525,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T575:** Toleranz und Quellen-Merker (F-M949), in `endpoints`. **3 Prüfungen**. Die Frist gilt drei Stunden früher als abgelaufen, nie mehr als der Takt selbst. Jede Quelle führt ihren eigenen Zeitpunkt am Eintrag, samt später Spalte. Eine Quelle innerhalb des Fensters wird übersprungen und zählt als erledigt.
 
 **T627:** Kontingent-Zeilen nennen das Fenster der Quelle (F-M1045), in `endpoints`. **3 Prüfungen**: der Schnappschuss liest `period` aus `search` und `downloads`, SubDL reicht es als `Period` weiter, und der Zeilenbau hängt es hinter die Richtung an, statt sie zu ersetzen.
+
+**T628:** Der Store deckelt Cache und Mapping und gibt den Cache am Laufende frei (F-M1046), in `endpoints`. **3 Prüfungen**: `cache_size=-2000` steht ausdrücklich im Pragmas-Block (und nicht auf 8 MB), kein Schein-Pragma (`mmap_size`, `temp_store`) ist zurück, und `ReleaseTracker` ruft `PRAGMA shrink_memory`. Die Messung, die zu dieser Fassung geführt hat (50.000 Zeilen, 14,9 MB, `cache_size` 100 KiB bis 100 MB: gleiche Laufzeit, gleicher Spitzen-RSS), steht in der Anforderung.
