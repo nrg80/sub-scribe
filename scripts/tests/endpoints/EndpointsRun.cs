@@ -6834,6 +6834,15 @@ internal static class Program
             db1051.Contains("private static bool _sprachbefundGelaufen;", StringComparison.Ordinal)
             && db1051.Contains("private void SprachbefundEinmal()", StringComparison.Ordinal),
             "der Befund laeuft weiter bei jeder Konstruktion");
+        // F-M1055: eine Wanderung, die nichts aendert, ist keine.
+        Check(
+            "F-M1055: steht der Schluessel schon so da, wird nicht geschrieben",
+            db1051.Contains("if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))", StringComparison.Ordinal),
+            "der Schluesselvergleich fehlt");
+        Check(
+            "F-M1055: die Vorabfrage zaehlt Grossschreibung als Kanon",
+            db1051.Contains("!string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal)", StringComparison.Ordinal),
+            "die Vorabfrage sieht Grossschreibung als Abweichung");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

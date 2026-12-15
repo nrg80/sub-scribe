@@ -2392,6 +2392,12 @@
       "checks": 2,
       "requirement": "F-M1054",
       "title": "Die Sprachpflege lädt keine Tabelle"
+    },
+    "T637": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1055",
+      "title": "Eine Wanderung, die nichts ändert, ist keine"
     }
   }
 }

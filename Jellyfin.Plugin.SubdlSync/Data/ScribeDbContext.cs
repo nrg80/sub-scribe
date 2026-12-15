@@ -1249,7 +1249,9 @@ public sealed class ScribeDbContext : IDisposable
             int leer = tag.IndexOf(' ', StringComparison.Ordinal);
             string sprache = leer < 0 ? tag : tag[..leer];
             string? iso = Language.LanguageMapper.Canonical(sprache);
-            if (iso != null && !string.Equals(iso, sprache, StringComparison.Ordinal))
+            if (iso != null
+                && !string.Equals(iso, sprache, StringComparison.Ordinal)
+                && !string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -1394,6 +1396,15 @@ public sealed class ScribeDbContext : IDisposable
                 }
 
                 string neuerSchluessel = kopf + kanon.ToUpperInvariant() + variante;
+
+                // F-M1055: steht der Schluessel schon so da, ist nichts zu wandern. Vorher schrieb jeder
+                // Start dieselben 869 Urteile neu (entfernen, gleich wieder einsetzen) und meldete sie als
+                // Aenderung — der Befund sah Arbeit, wo keine war.
+                if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 _db.PackSeasonRows.Remove(row);
                 if (urteileNachId.TryGetValue(neuerSchluessel, out var ziel))
                 {
