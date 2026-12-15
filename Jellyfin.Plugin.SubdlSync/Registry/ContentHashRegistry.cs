@@ -652,13 +652,11 @@ public sealed class ContentHashRegistry : IDisposable
         _db.Files.Upsert(kollision);
         moved++;
 
-        var zielSpuren = _db.Tracks.FindAll()
-            .Where(t => string.Equals(t.FileId, kollision.FileId, StringComparison.Ordinal)).ToList();
-        var zielWagen = _db.Sidecars.FindAll()
-            .Where(s => string.Equals(s.FileId, kollision.FileId, StringComparison.Ordinal)).ToList();
+        // F-M1056: die Suche nach den Spuren EINER Datei fragt die Datenbank (Praefix der TrackId).
+        var zielSpuren = _db.Tracks.FindWhere(t => t.TrackId.StartsWith(kollision.FileId));
+        var zielWagen = _db.Sidecars.FindWhere(s => s.TrackId.StartsWith(kollision.FileId));
 
-        foreach (var spur in _db.Tracks.FindAll()
-                     .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+        foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
         {
             _db.Tracks.Remove(spur);
             moved++;
@@ -716,8 +714,7 @@ public sealed class ContentHashRegistry : IDisposable
             zielSpuren.Add(kopie);
         }
 
-        foreach (var wagen in _db.Sidecars.FindAll()
-                     .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+        foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
         {
             _db.Sidecars.Remove(wagen);
             moved++;

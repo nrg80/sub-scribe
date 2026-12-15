@@ -6843,6 +6843,12 @@ internal static class Program
             "F-M1055: die Vorabfrage zaehlt Grossschreibung als Kanon",
             db1051.Contains("!string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal)", StringComparison.Ordinal),
             "die Vorabfrage sieht Grossschreibung als Abweichung");
+        // F-M1056: die Hash-Wanderung laedt keine Spur-Tabelle.
+        Check(
+            "F-M1056: die Spurensuche der Wanderung geht in die Datenbank",
+            hash1053.Contains("_db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId))", StringComparison.Ordinal)
+            && !hash1053.Contains("_db.Tracks.FindAll()\n            .Where(t => string.Equals(t.FileId", StringComparison.Ordinal),
+            "die Wanderung laedt weiter die Spur-Tabelle");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

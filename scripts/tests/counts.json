@@ -2398,6 +2398,12 @@
       "checks": 2,
       "requirement": "F-M1055",
       "title": "Eine Wanderung, die nichts ändert, ist keine"
+    },
+    "T638": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1056",
+      "title": "Die Hash-Wanderung lädt keine Spur-Tabelle"
     }
   }
 }

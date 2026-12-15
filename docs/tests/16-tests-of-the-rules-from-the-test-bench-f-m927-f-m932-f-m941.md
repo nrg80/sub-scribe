@@ -545,3 +545,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T636:** Die Sprachpflege lädt keine Tabelle (F-M1054), in `endpoints`. **2 Prüfungen**: die Vorabfrage über die verschiedenen Werte, und der Sprachbefund läuft einmal je Prozess.
 
 **T637:** Eine Wanderung, die nichts ändert, ist keine (F-M1055), in `endpoints`. **2 Prüfungen**: der Schlüsselvergleich vor dem Umschreiben, und die Vorabfrage zählt Groß- und Kleinschreibung als Kanon.
+
+**T638:** Auch die Hash-Wanderung lädt keine Spur-Tabelle (F-M1056), in `endpoints`. **1 Prüfung**: die Suche nach den Spuren einer Datei geht über den Präfix in die Datenbank.
