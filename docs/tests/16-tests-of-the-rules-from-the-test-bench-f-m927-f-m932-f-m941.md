@@ -333,6 +333,8 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
 
+**T623:** Das Ende einer beim Start geschlossenen Zeile steht sofort in der Datei (F-M1042), in `endpoints`. **1 Prüfung**: `CloseOpenRunsOnStartup` ruft vor dem Rücksprung `SaveNow` — ohne ihn bleibt das Ende im Kontext stehen und der nächste Start findet dieselbe Leiche.
+
 **T622:** Ein lahmes Quellenlicht färbt nicht die ganze Ampel rot (F-M1041), in `sources`. **2 Prüfungen**: die Quellen werden parallel gefragt (`Task.WhenAll`, kein sequentielles `foreach`), und jede hat ihr eigenes Zeitlimit, während nur ein echter Abbruch des Aufrufers weiterfliegt.
 
 **T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.

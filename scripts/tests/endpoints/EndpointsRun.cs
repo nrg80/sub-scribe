@@ -6619,6 +6619,17 @@ internal static class Program
             && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
             "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
+        // F-M1042 (Betreiberbefund 15.12.2026: „Der run end state wird weiterhin nicht so persistiert,
+        // dass er den Neustart überlebt"): das Aufraeumen offener Zeilen muss SOFORT schreiben.
+        var reg1042 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
+        int start1042 = reg1042.IndexOf("public int CloseOpenRunsOnStartup", StringComparison.Ordinal);
+        int ende1042 = start1042 < 0 ? -1 : reg1042.IndexOf("return offen.Count;", start1042, StringComparison.Ordinal);
+        Check(
+            "F-M1042: das Schliessen offener Zeilen steht sofort in der Datei",
+            start1042 >= 0 && ende1042 > start1042
+            && reg1042.Substring(start1042, ende1042 - start1042).Contains("_db.SaveNow()", StringComparison.Ordinal),
+            "ohne SaveNow bleibt das Ende im Kontext stehen");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

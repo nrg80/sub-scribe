@@ -2308,6 +2308,12 @@
       "checks": 2,
       "requirement": "F-M1041",
       "title": "Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot"
+    },
+    "T623": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1042",
+      "title": "Das Ende einer geschlossenen Zeile steht in der Datei"
     }
   }
 }
