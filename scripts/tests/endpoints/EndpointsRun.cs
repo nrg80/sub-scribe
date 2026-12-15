@@ -6891,6 +6891,22 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
                 .Contains("_db.Oshashes.Project(e => e.Id)", StringComparison.Ordinal),
             "der Schwund laedt weiter alle Eintraege");
+        // F-M1061: die Kennungsbildung fragt die Datenbank.
+        Check(
+            "F-M1061: die Datei zur Spur kommt aus der Datenbank",
+            db1051.Contains("Files.FindOneWhere(f => f.OsHash == track.MediaHash)", StringComparison.Ordinal)
+            && db1051.Contains("Files.FindOneWhere(f => f.OsHash == sidecar.MediaHash)", StringComparison.Ordinal),
+            "die Datei wird weiter ueber die ganze Tabelle gesucht");
+        Check(
+            "F-M1061: die Kennungspruefung zaehlt statt zu laden",
+            db1051.Contains("Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0", StringComparison.Ordinal)
+            && db1051.Contains("Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0", StringComparison.Ordinal),
+            "die Kennungspruefung laedt weiter die Tabelle");
+        Check(
+            "F-M1061: die Spurliste einer Datei sucht ueber den Praefix",
+            db1051.Contains("Tracks.FindWhere(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
+            && db1051.Contains("Sidecars.FindWhere(s => s.TrackId.StartsWith(fileId))", StringComparison.Ordinal),
+            "die Spurliste laedt weiter die ganze Tabelle");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

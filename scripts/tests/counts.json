@@ -2428,6 +2428,12 @@
       "checks": 3,
       "requirement": "F-M1060",
       "title": "Staffelfrage und Aufräumarbeit lesen Auskünfte"
+    },
+    "T643": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1061",
+      "title": "Die Kennungsbildung fragt die Datenbank"
     }
   }
 }

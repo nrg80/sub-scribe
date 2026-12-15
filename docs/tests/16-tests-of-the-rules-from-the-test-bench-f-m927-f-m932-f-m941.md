@@ -555,3 +555,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T641:** Die Datenbank-Auffrischung liest Auskünfte (F-M1059), in `endpoints`. **3 Prüfungen**: Pfad-Auskunft für die Wurzeln, Kennungen für den Flag-Nachtrag, Auskunft für die offenen Paare.
 
 **T642:** Auch die Staffelfrage und die Aufräumarbeit lesen Auskünfte (F-M1060), in `endpoints`. **3 Prüfungen**: Auskunft in der Staffelplanung, Auskunft beim Aufräumen toter Items, Auskunft beim Oshash-Schwund.
+
+**T643:** Die Kennungsbildung fragt die Datenbank (F-M1061), in `endpoints`. **3 Prüfungen**: Datei über den Hash, Kennungsprüfung als Zählung, Spurliste über den Präfix.

@@ -556,7 +556,8 @@ public sealed class ScribeDbContext : IDisposable
         if (string.IsNullOrEmpty(file.FileId))
         {
             // F-M676: die Id IST der Text — `#yyyyy`, geprüft gegen den Bestand.
-            file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.FindAll().Any(f => f.FileId == ScribeIds.FileIdOf(id))));
+            // F-M1061: die Frage stellt die Datenbank — vorher zog jede neue Datei die ganze Tabelle.
+            file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0));
         }
 
         if (file.Created == default)
@@ -582,7 +583,7 @@ public sealed class ScribeDbContext : IDisposable
         // (Medien-Hash, Position) — daraus wird die Datei und aus ihr die Id.
         string? fileId = string.IsNullOrEmpty(track.MediaHash)
             ? ScribeIds.FileOf(track.TrackId)
-            : Files.FindAll().FirstOrDefault(f => string.Equals(f.OsHash, track.MediaHash, StringComparison.Ordinal))?.FileId;
+            : Files.FindOneWhere(f => f.OsHash == track.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(track.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -636,7 +637,7 @@ public sealed class ScribeDbContext : IDisposable
     {
         string? fileId = string.IsNullOrEmpty(sidecar.MediaHash)
             ? ScribeIds.FileOf(sidecar.TrackId)
-            : Files.FindAll().FirstOrDefault(f => string.Equals(f.OsHash, sidecar.MediaHash, StringComparison.Ordinal))?.FileId;
+            : Files.FindOneWhere(f => f.OsHash == sidecar.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(sidecar.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -678,7 +679,7 @@ public sealed class ScribeDbContext : IDisposable
         {
             // F-M676: `[xxxx]`, geprüft gegen den Bestand.
             pack.PackId = ScribeIds.PackIdOf(ScribeIds.NewPackId(
-                id => Packs.FindAll().Any(p => p.PackId == ScribeIds.PackIdOf(id))));
+                id => Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0));
         }
 
         if (pack.Created == default)
@@ -690,12 +691,12 @@ public sealed class ScribeDbContext : IDisposable
     private List<TrackEntity> TracksOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<TrackEntity>()
-            : Tracks.FindAll().Where(t => string.Equals(t.FileId, fileId, StringComparison.Ordinal)).ToList();
+            : Tracks.FindWhere(t => t.TrackId.StartsWith(fileId));
 
     private List<SidecarEntity> SidecarsOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<SidecarEntity>()
-            : Sidecars.FindAll().Where(s => string.Equals(s.FileId, fileId, StringComparison.Ordinal)).ToList();
+            : Sidecars.FindWhere(s => s.TrackId.StartsWith(fileId));
 
     /// <summary>Area 0: the single compatibility record describing this data file.</summary>
     public ScribeSet<MetaEntity> Meta { get; }
