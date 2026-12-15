@@ -6876,6 +6876,21 @@ internal static class Program
             "F-M1059: die offenen Paare lesen eine Auskunft",
             refresh1059.Contains(".Project(m => new { m.Path, m.JellyfinItemId })", StringComparison.Ordinal),
             "die Paar-Pruefung laedt ganze Dateien");
+        // F-M1060: Staffelfrage und Aufraeumarbeit lesen Auskuenfte.
+        Check(
+            "F-M1060: die Staffelplanung liest die Spuren als Auskunft",
+            !hash1053.Contains("_db.Tracks.Find(e => true)", StringComparison.Ordinal)
+            && hash1053.Contains("_db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired })", StringComparison.Ordinal),
+            "die Staffelplanung laedt weiter alle Spuren");
+        Check(
+            "F-M1060: das Aufraeumen liest die Dateien als Auskunft",
+            hash1053.Contains("_db.Files.Project(m => new { m.Path, m.OsHash })", StringComparison.Ordinal),
+            "das Aufraeumen laedt weiter alle Dateien");
+        Check(
+            "F-M1060: der Oshash-Schwund liest nur die Kennungen",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("_db.Oshashes.Project(e => e.Id)", StringComparison.Ordinal),
+            "der Schwund laedt weiter alle Eintraege");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

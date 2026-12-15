@@ -788,7 +788,8 @@ public sealed class ContentHashRegistry : IDisposable
     public (int subtitles, int media) PruneDeadMediaAndSubtitles(IEnumerable<string> aliveItemIds)
     {
         var alive = aliveItemIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var dead = _db.Files.FindAll()
+        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        var dead = _db.Files.Project(m => new { m.JellyfinItemId, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId) && !alive.Contains(m.JellyfinItemId!))
             .Select(m => m.OsHash ?? string.Empty)
             .ToList();
@@ -808,7 +809,8 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>Counts of removed rows.</returns>
     public (int subtitles, int media) PruneMissingPathMediaAndSubtitles()
     {
-        var gone = _db.Files.FindAll()
+        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        var gone = _db.Files.Project(m => new { m.Path, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.Path) && !File.Exists(m.Path!))
             .Select(m => m.OsHash ?? string.Empty)
             .ToList();
@@ -1768,7 +1770,8 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var karte = new Dictionary<(string, int), HashSet<(string, bool)>>();
-        foreach (var embed in _db.Tracks.Find(e => true))
+        // F-M1060: Auskunft statt Objekte — 13.431 Spuren im Kontext fuer drei Felder.
+        foreach (var embed in _db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired }))
         {
             if (embed.MediaHash is null || string.IsNullOrEmpty(embed.Language)
                 || !staffelVon.TryGetValue(embed.MediaHash, out var staffel))
@@ -1884,7 +1887,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var seen = new HashSet<(string, bool)>();
-        foreach (var embed in _db.Tracks.Find(e => true))
+        foreach (var embed in _db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired }))
         {
             if (embed.MediaHash != null && episodes.Contains(embed.MediaHash) && !string.IsNullOrEmpty(embed.Language))
             {
@@ -1914,7 +1917,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var numbers = new HashSet<int>();
-        foreach (var embed in _db.Tracks.Find(e => e.Language == language && e.HearingImpaired == hearingImpaired))
+        foreach (var embed in _db.Tracks.FindWhere(e => e.Language == language && e.HearingImpaired == hearingImpaired))
         {
             if (embed.MediaHash != null && episodes.TryGetValue(embed.MediaHash, out int episode))
             {
@@ -1942,7 +1945,7 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     public List<TrackEntity> GetUploadedEmbeds()
-        => _db.Tracks.Find(x => x.Status == SubtitleStatus.Uploaded).ToList();
+        => _db.Tracks.FindWhere(x => x.Status == SubtitleStatus.Uploaded).ToList();
 
     // -------------------------------------------------------- sidecars (area 3)
 

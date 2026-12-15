@@ -153,9 +153,9 @@ public sealed class OshashCache
             }
         }
 
-        var dead = _db.Oshashes.FindAll()
-            .Where(e => !File.Exists(e.Id))
-            .Select(e => e.Id)
+        // F-M1060: erst die Kennungen als Auskunft, dann die Pruefung auf der Platte.
+        var dead = _db.Oshashes.Project(e => e.Id)
+            .Where(id => !File.Exists(id))
             .ToList();
 
         foreach (var p in dead)
@@ -168,7 +168,7 @@ public sealed class OshashCache
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-DB] oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified",
-            dead.Count, _db.Oshashes.FindAll().Count(), libraryRoots.Count);
+            dead.Count, _db.Oshashes.CountWhere(_ => true), libraryRoots.Count);
         return dead.Count;
     }
 

@@ -2422,6 +2422,12 @@
       "checks": 3,
       "requirement": "F-M1059",
       "title": "Die Datenbank-Auffrischung liest Auskünfte"
+    },
+    "T642": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1060",
+      "title": "Staffelfrage und Aufräumarbeit lesen Auskünfte"
     }
   }
 }
