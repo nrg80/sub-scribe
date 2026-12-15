@@ -782,10 +782,47 @@ public sealed class ScribeDbContext : IDisposable
     public ScribeSqliteContext Context => _db;
 
     /// <summary>
-    /// F-M967: gibt den ChangeTracker frei — die Fassade reicht den Aufruf an den geteilten Kontext
-    /// durch. Aufrufen nur am Laufende, wenn keine Schreibarbeit mehr offen ist.
+    /// F-M967/F-M1043: gibt den ChangeTracker UND die Zeilenlisten der Areas frei — die Fassade reicht
+    /// den Tracker an den geteilten Kontext durch und leert danach die Listen.
+    /// <para>
+    /// Der Tracker allein gibt fast nichts frei: jede Zeile steht zusaetzlich in der Liste ihrer Area
+    /// (<c>Rows()</c> haelt sie fuer den ganzen Plugin-Lebenslauf, weil der Schreibpfad sie als
+    /// Identitaetskarte braucht). Gemessen am 15.12.2026: 46.862 Zeilen, 50-90 MB. Nach dem Lauf haelt
+    /// niemand mehr eine Zeile; der naechste Zugriff liest sie neu und verfolgt sie wieder.
+    /// </para>
+    /// <para>
+    /// Aufrufen NUR am Laufende, wenn keine Schreibarbeit mehr offen ist — und NICHT waehrend eines
+    /// Laufs: der Schreibpfad <c>UpsertCore</c> verlaesst sich darauf, dass die gehaltene Zeile die
+    /// verfolgte Instanz ist. Nach einem Clear waere sie losgeloest, und <c>CurrentValues.SetValues</c>
+    /// auf einem losgeloesten Eintrag schreibt stillschweigend nichts.
+    /// </para>
     /// </summary>
-    public void ReleaseTracker() => _db.ReleaseTracker();
+    public void ReleaseTracker()
+    {
+        _db.ReleaseTracker();
+
+        try
+        {
+            Meta.ForgetCache();
+            Oshashes.ForgetCache();
+            Files.ForgetCache();
+            Tracks.ForgetCache();
+            Sidecars.ForgetCache();
+            Counters.ForgetCache();
+            Runs.ForgetCache();
+            StatusStats.ForgetCache();
+            WorkerRuns.ForgetCache();
+            Packs.ForgetCache();
+            PackTracks.ForgetCache();
+            Uploads.ForgetCache();
+            References.ForgetCache();
+            BadApples.ForgetCache();
+        }
+        catch (Exception)
+        {
+            // Ein Cache, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
+        }
+    }
 
     /// <summary>
     /// Reads area 0 and decides whether this build may write to the file.
@@ -2226,6 +2263,7 @@ public sealed class ScribeSqliteContext : DbContext
             {
                 // Ein Tracker, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
             }
+
         }
     }
 
@@ -3204,6 +3242,25 @@ public sealed class ScribeSet<TEntity>
         }
 
         return _rowCache;
+    }
+
+    /// <summary>
+    /// F-M1043: gibt die gecachte Zeilenliste frei und laesst sie beim naechsten Zugriff neu laden.
+    /// <para>
+    /// Die Liste ist bewusst eine Identitaetskarte (siehe <c>Rows</c>): der Schreibpfad setzt voraus,
+    /// dass die Zeile, die ein Aufrufer haelt, DIESELBE Instanz ist, die der Kontext verfolgt. Sie
+    /// ueber den ganzen Plugin-Lebenslauf zu halten, kostet aber den vollen Tabelleninhalt an Speicher
+    /// — gemessen am 15.12.2026: 46.862 Zeilen. Am Laufende haelt niemand mehr eine Zeile, also darf
+    /// sie weg; der naechste Lauf liest sie einmal neu und verfolgt sie wieder.
+    /// </para>
+    /// </summary>
+    internal void ForgetCache()
+    {
+        lock (_db.Gate)
+        {
+            _rowCache.Clear();
+            _dirty = true;
+        }
     }
 
     private List<TEntity> _rowCache = new();

@@ -353,6 +353,16 @@
                             <input id="JobSpacingMinutes" name="JobSpacingMinutes" type="number" is="emby-input" min="5" max="120" />
                             <div class="fieldDescription">Retry delay when the run lock is busy. Default: 15.</div>
                         </div>
+
+                        <!-- F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui
+                             ein ausschaltbar unter general gestalten. Default off."): der Speicherbericht des
+                             Prozesses ist ein Schalter, kein Dauerangebot. Aus heisst: /Memory antwortet 404,
+                             und der Diagnose-Abruf traegt kein Memory-Feld. -->
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MemoryReportEnabled">Memory report</label>
+                            <input id="MemoryReportEnabled" name="MemoryReportEnabled" type="checkbox" is="emby-checkbox" />
+                            <div class="fieldDescription">Process memory at /Plugins/SubdlSync/Memory. Off: HTTP 404. Default: off.</div>
+                        </div>
 <!-- F-M329: der Download-Tab liest in der Reihenfolge des Zyklus: Weiter-nach-Tageslimit, Nachlauf-Runden, Automatische Synchronisierung — alle drei über den Quality Gates. F-M385: jede Gate-Beschriftung nennt ihre eigene Aktion, Upload und Download teilen keine Formulierung. -->
 <h3>Rate Limit</h3>
                         <div class="inputContainer">
@@ -1341,6 +1351,7 @@
                         // unangetastet, damit ein Speichern dieser Seite ihn nicht zurücksetzt.
                         document.querySelector('#DryRun').checked = config.DryRun;
                         document.querySelector('#LogMode').value = config.LogMode;
+                        document.querySelector('#MemoryReportEnabled').checked = config.MemoryReportEnabled === true;
                         document.querySelector('#OshashRefresh').value = config.OshashRefresh || 'Monthly';
         document.querySelector('#PruneMode').value = config.PruneMode || 'Weekly';
         document.querySelector('#UploadPostprocessDelayMinutes').value = config.UploadPostprocessDelayMinutes ?? 30;
@@ -2271,6 +2282,7 @@ workers.forEach(function (w) {
         var ppDelay = parseInt(document.querySelector('#UploadPostprocessDelayMinutes').value, 10);
         config.UploadPostprocessDelayMinutes = isNaN(ppDelay) ? 30 : Math.max(0, Math.min(1440, ppDelay));
                         config.QaValidateSrt = document.querySelector('#QaValidateSrt').checked;
+                        config.MemoryReportEnabled = document.querySelector('#MemoryReportEnabled').checked;
                         config.QaCheckSync = document.querySelector('#QaCheckSync').checked;
                         config.QaVerifyLanguage = document.querySelector('#QaVerifyLanguage').checked;
                         config.UploadResolveUnd = document.querySelector('#UploadResolveUnd').checked;

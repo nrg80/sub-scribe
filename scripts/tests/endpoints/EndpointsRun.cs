@@ -1988,7 +1988,8 @@ internal static class Program
             && f952Daten.Contains("lock (Gate)\n        {\n            _pendingWrites++;", StringComparison.Ordinal));
         Check("F-M952: die Diagnose zaehlt die gefuehrten Zeilen unter demselben Schloss",
             f952Diag.Contains("private static int TrackedRowCount(Data.ScribeSqliteContext db)", StringComparison.Ordinal)
-            && f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && (f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+                || f952Diag.Contains("TrackedRows = TrackedRowCount(db)", StringComparison.Ordinal))
             && !f952Diag.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal));
 
         var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
@@ -5268,7 +5269,7 @@ internal static class Program
             root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeDiagnosticsController.cs")).ConfigureAwait(false);
         Check(
             "F-M769: the diagnostics endpoint reports the process memory it lives in (GcHeap, WorkingSet, Private, Gen0-2, TrackedRows)",
-            diagQuelle.Contains("Memory = new", StringComparison.Ordinal)
+            diagQuelle.Contains("private static object ReadMemory(", StringComparison.Ordinal)
             && diagQuelle.Contains("GcHeapBytes = GC.GetTotalMemory(false)", StringComparison.Ordinal)
             && diagQuelle.Contains("WorkingSetBytes = Environment.WorkingSet", StringComparison.Ordinal)
             && diagQuelle.Contains("PrivateBytes = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64", StringComparison.Ordinal)
@@ -5277,7 +5278,8 @@ internal static class Program
         Check(
             "F-M769: and it counts the tracked rows of the shared context — the biggest item the plugin holds itself",
             // F-M952: dieselbe Zahl, seit 12.4.2.72 unter dem gemeinsamen Schloss gelesen.
-            diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            (diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+             || diagQuelle.Contains("TrackedRows = TrackedRowCount(db)", StringComparison.Ordinal))
             && diagQuelle.Contains("return db.ChangeTracker.Entries().Count();", StringComparison.Ordinal),
             "ChangeTracker am geteilten Kontext");
         Check(
@@ -6629,6 +6631,38 @@ internal static class Program
             start1042 >= 0 && ende1042 > start1042
             && reg1042.Substring(start1042, ende1042 - start1042).Contains("_db.SaveNow()", StringComparison.Ordinal),
             "ohne SaveNow bleibt das Ende im Kontext stehen");
+
+        // F-M1043 (Betreiberauftrag 15.12.2026: „Wie kann man den Speicherbedarf bei run optimieren?"):
+        // am Laufende fallen Tracker UND Zeilenlisten; die Beobachtung hat einen leichten Endpunkt.
+        var db1043 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var diag1043 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check(
+            "F-M1043: das Laufende gibt Tracker und Zeilenlisten frei",
+            db1043.Contains("public void ReleaseTracker()", StringComparison.Ordinal)
+            && db1043.Contains("Files.ForgetCache();", StringComparison.Ordinal)
+            && db1043.Contains("Sidecars.ForgetCache();", StringComparison.Ordinal)
+            && db1043.Contains("_rowCache.Clear();", StringComparison.Ordinal),
+            "die Zeilenlisten werden am Laufende nicht geleert");
+        Check(
+            "F-M1043: /Memory liest keine Tabelle",
+            diag1043.Contains("[HttpGet(\"Memory\")]", StringComparison.Ordinal)
+            && diag1043.Contains("ReadMemory(plugin.SharedDbContext.Context)", StringComparison.Ordinal)
+            && diag1043.Contains("? ReadMemory(db.Context) : null", StringComparison.Ordinal),
+            "der leichte Endpunkt fehlt oder teilt sich die Tabellenlesung nicht");
+
+        // F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+        // ausschaltbar unter general gestalten. Default off.").
+        var cfg1044 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check(
+            "F-M1044: der Speicherbericht ist standardmaessig aus",
+            cfg1044.Contains("public bool MemoryReportEnabled { get; set; } = false;", StringComparison.Ordinal),
+            "Default ist nicht off");
+        Check(
+            "F-M1044: aus heisst 404 und kein Memory-Block",
+            diag1043.Contains("if (!plugin.Configuration.MemoryReportEnabled)", StringComparison.Ordinal)
+            && diag1043.Contains("return NotFound(new { error = \"memory report is disabled (F-M1044)\" })", StringComparison.Ordinal)
+            && diag1043.Contains("plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null", StringComparison.Ordinal),
+            "der Schalter wird nicht ausgewertet");
 
         if (_failures > 0)
         {

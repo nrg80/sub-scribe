@@ -3252,6 +3252,22 @@ def main():
     check('F-M911: „unknown" als Ersatzgrund ist verschwunden',
           "'unknown'" not in m911_block and '"unknown"' not in m911_block)
 
+    # F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+    # ausschaltbar unter general gestalten. Default off."): der Schalter steht im Expert-Reiter
+    # unter General, wird geladen und gespeichert.
+    expert_block = html[html.index('data-tab-content="expert"'):]
+    general_block = expert_block[:expert_block.index('<h3>Rate Limit</h3>')]
+    check('F-M1044: der Speicherbericht steht im Expert-Reiter unter General',
+          'id="MemoryReportEnabled" name="MemoryReportEnabled" type="checkbox"' in general_block,
+          'Checkbox fehlt oder steht ausserhalb von Expert/General')
+    check('F-M1044: der Schalter wird geladen und gespeichert',
+          "document.querySelector('#MemoryReportEnabled').checked = config.MemoryReportEnabled === true;" in html
+          and "config.MemoryReportEnabled = document.querySelector('#MemoryReportEnabled').checked;" in html,
+          'Lade- oder Speicherzeile fehlt')
+    check('F-M1044: die Beschreibung nennt den Default off',
+          'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
+          'Default fehlt in der Beschreibung')
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]

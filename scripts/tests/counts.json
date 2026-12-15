@@ -2314,6 +2314,24 @@
       "checks": 1,
       "requirement": "F-M1042",
       "title": "Das Ende einer geschlossenen Zeile steht in der Datei"
+    },
+    "T624": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1043",
+      "title": "Tracker und Zeilenlisten fallen am Laufende; /Memory liest keine Tabelle"
+    },
+    "T625": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1044",
+      "title": "Der Speicherbericht ist ein Schalter, Default off"
+    },
+    "T626": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1044",
+      "title": "Der Speicherbericht steht im Expert-Reiter unter General"
     }
   }
 }

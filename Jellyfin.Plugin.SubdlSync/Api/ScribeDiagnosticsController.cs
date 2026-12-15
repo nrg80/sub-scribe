@@ -158,23 +158,8 @@ public class ScribeDiagnosticsController : ControllerBase
                 // F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen
                 // ist "das Plugin zieht RAM" eine Behauptung — der Diagnose-Endpunkt war der einzige Ort,
                 // an dem er sich selbst befragen kann, und er sagte bisher nichts dazu.
-                Memory = new
-                {
-                    // Was der GC als erreichbar ansieht (nach der letzten Sammlung, ohne Collect).
-                    GcHeapBytes = GC.GetTotalMemory(false),
-                    // Was das Betriebssystem dem Prozess gibt — die Zahl, die im Container zählt.
-                    WorkingSetBytes = Environment.WorkingSet,
-                    PrivateBytes = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64,
-                    Gen0 = GC.CollectionCount(0),
-                    Gen1 = GC.CollectionCount(1),
-                    Gen2 = GC.CollectionCount(2),
-                    // Zeilen, die der geteilte Kontext gerade mitführt — der größte eigene Posten (F-M769).
-                    // F-M952: auch diese Zahl wird unter dem gemeinsamen Schloss gelesen. Der ChangeTracker
-                    // gehört dem geteilten Kontext; ihn ungeschützt zu durchzählen, während ein Lauf
-                    // schreibt, ist genau der Zusammenstoß, der am 09.12.2026 um 23:00:46 einen Lauf
-                    // gekostet hat. Die Zahl bleibt dieselbe — nur nicht mehr mitten im Schreiben.
-                    TrackedRows = TrackedRowCount(db.Context)
-                },
+                // F-M1044: derselbe Schalter gilt fuer den Diagnose-Abruf — aus heisst kein Memory-Block.
+                Memory = plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null,
                 Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             };
 
@@ -188,7 +173,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 "[Sub Scribe] diagnostics read — {Rows} row(s) in {Ms} ms, {Tracked} row(s) tracked after it (F-M770)",
                 gelesen,
                 uhr.ElapsedMilliseconds,
-                result.Memory.TrackedRows);
+                TrackedRowCount(db.Context));
 
             return Ok(result);
         }
@@ -197,6 +182,66 @@ public class ScribeDiagnosticsController : ControllerBase
             _logger.LogError(ex, "[Sub Scribe] diagnostics endpoint failed");
             return StatusCode(500, new { error = ex.Message, stack = ex.StackTrace });
         }
+    }
+
+    /// <summary>
+    /// F-M1043: nur der Speicherbericht — ohne die Tabellen zu materialisieren.
+    /// <para>
+    /// Der schwere Diagnose-Endpunkt liest Zeile fuer Zeile (Zaehler, Untertitel, Laeufe) und legt
+    /// dabei die Tabellen in den Heap; gemessen am 15.12.2026 waren das 46.862 Zeilen je Abruf, und
+    /// die Speicherzahl, die er danach meldet, hat er selbst verursacht. Wer nur Verbrauch beobachten
+    /// will (waehrend eines Laufs, im Minutentakt), fragt diesen Endpunkt: er liest ausschliesslich
+    /// Prozess- und GC-Zahlen und fasst keine Tabelle an. `TrackedRows` ist deshalb bewusst NICHT
+    /// enthalten — das waere wieder ein Blick in den ChangeTracker und damit eine eigene Messung.
+    /// </para>
+    /// </summary>
+    /// <returns>Heap, Working Set, Private Bytes und die GC-Zaehler.</returns>
+    [Authorize]
+    [HttpGet("Memory")]
+    public IActionResult GetMemory()
+    {
+        var plugin = Plugin.Instance;
+        if (plugin == null)
+        {
+            return StatusCode(503, new { error = "Plugin instance not available" });
+        }
+
+        // F-M1044: Default off — der Bericht ist ein Schalter, kein Dauerangebot.
+        if (!plugin.Configuration.MemoryReportEnabled)
+        {
+            return NotFound(new { error = "memory report is disabled (F-M1044)" });
+        }
+
+        return Ok(new
+        {
+            Memory = ReadMemory(plugin.SharedDbContext.Context),
+            Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+        });
+    }
+
+    /// <summary>
+    /// F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen ist
+    /// "das Plugin zieht RAM" eine Behauptung.
+    /// </summary>
+    /// <param name="db">Der geteilte Datenbankzugang (nur fuer die Zeilenzahl).</param>
+    /// <returns>Die Messwerte des Prozesses.</returns>
+    private static object ReadMemory(Data.ScribeSqliteContext db)
+    {
+        return new
+        {
+            // Was der GC als erreichbar ansieht (nach der letzten Sammlung, ohne Collect).
+            GcHeapBytes = GC.GetTotalMemory(false),
+            // Was das Betriebssystem dem Prozess gibt — die Zahl, die im Container zählt.
+            WorkingSetBytes = Environment.WorkingSet,
+            PrivateBytes = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64,
+            Gen0 = GC.CollectionCount(0),
+            Gen1 = GC.CollectionCount(1),
+            Gen2 = GC.CollectionCount(2),
+            // Zeilen, die der geteilte Kontext gerade mitführt — der größte eigene Posten (F-M769).
+            // F-M952: auch diese Zahl wird unter dem gemeinsamen Schloss gelesen, damit sie nicht
+            // mitten in ein Sammelschreiben fällt.
+            TrackedRows = TrackedRowCount(db)
+        };
     }
 
     /// <summary>

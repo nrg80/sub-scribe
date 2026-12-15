@@ -333,6 +333,12 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
 
+**T625:** Der Speicherbericht ist ein Schalter, Default off (F-M1044), in `endpoints`. **2 Prüfungen**: `MemoryReportEnabled` steht mit `= false` in der Konfiguration, aus heisst 404 und kein `Memory`-Block.
+
+**T626:** Derselbe Schalter in der Oberfläche (F-M1044), in `gui-structure`. **3 Prüfungen**: die Checkbox sitzt im Expert-Reiter unter General, wird geladen und gespeichert, und die Beschreibung nennt `Default: off.`
+
+**T624:** Am Laufende fallen Tracker und Zeilenlisten; `/Memory` liest keine Tabelle (F-M1043), in `endpoints`. **2 Prüfungen**: `ReleaseTracker` leert den ChangeTracker und ruft `ForgetCache` für die Areas auf, und der leichte Endpunkt existiert und benutzt die gemeinsame Messung, ohne Tabellen zu materialisieren.
+
 **T623:** Das Ende einer beim Start geschlossenen Zeile steht sofort in der Datei (F-M1042), in `endpoints`. **1 Prüfung**: `CloseOpenRunsOnStartup` ruft vor dem Rücksprung `SaveNow` — ohne ihn bleibt das Ende im Kontext stehen und der nächste Start findet dieselbe Leiche.
 
 **T622:** Ein lahmes Quellenlicht färbt nicht die ganze Ampel rot (F-M1041), in `sources`. **2 Prüfungen**: die Quellen werden parallel gefragt (`Task.WhenAll`, kein sequentielles `foreach`), und jede hat ihr eigenes Zeitlimit, während nur ein echter Abbruch des Aufrufers weiterfliegt.

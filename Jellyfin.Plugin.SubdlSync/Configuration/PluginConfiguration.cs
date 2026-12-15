@@ -872,6 +872,17 @@ public class PluginConfiguration : BasePluginConfiguration
     /// valid cue timings, monotonically growing start timestamps, plausible cue durations.
     /// Default on (user decision 08.09.2026 — all QA gates on by default).
     /// </summary>
+    /// <summary>
+    /// F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+    /// ausschaltbar unter general gestalten. Default off."): gibt den Speicherbericht frei.
+    /// <para>
+    /// Solange der Schalter aus ist, antwortet <c>/Plugins/SubdlSync/Memory</c> mit 404 und der
+    /// Diagnose-Abruf liefert kein <c>Memory</c>-Feld. Die Zahlen sind Prozessdaten des Servers
+    /// (Heap, Working Set, Private Bytes) — sie gehoeren nicht in jede Installation.
+    /// </para>
+    /// </summary>
+    public bool MemoryReportEnabled { get; set; } = false;
+
     public bool QaValidateSrt { get; set; } = true;
 
     /// <summary>

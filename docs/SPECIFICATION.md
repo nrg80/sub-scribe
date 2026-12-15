@@ -34,7 +34,7 @@ states the rule, its constants, its ground and its test.**
 - [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 17 requirements
 - [6. Database Refresh](specification/06-database-refresh.md) — 11 requirements
 - [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements
-- [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 8 requirements
+- [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 9 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 89 requirements
 - [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 45 requirements
@@ -42,7 +42,7 @@ states the rule, its constants, its ground and its test.**
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
 - [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 77
 - [14. Data Model and Persistence](specification/14-data-model-and-persistence.md) — 94 requirements
-- [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 82 requirements
+- [15. Logging, Status and Transparency](specification/15-logging-status-and-transparency.md) — 83 requirements
 - [16. Non-Goals](specification/16-non-goals.md)
 - [17. Non-Functional Requirements](specification/17-non-functional-requirements.md) — 10 non-functional entries
 - [18. Acceptance Criteria](specification/18-acceptance-criteria.md) — 7 acceptance entries
