@@ -4225,24 +4225,45 @@ public sealed class ContentHashRegistry : IDisposable
             return !marke && herkunft.Origin is null;
         }
 
+        // F-M1057: die Pruefung liest eine AUSKUNFT (Schluessel und die Felder, die sie braucht), keine
+        // 13.431 Objekte. Entfernt wird nur, was die Pruefung beanstandet — und diese Zeile wird einzeln
+        // geholt, weil nur die verfolgte Instanz geloescht werden kann.
         int entfernt = 0;
-        foreach (var zeile in _db.Tracks.FindAll().ToList())
+        var spurAuskunft = _db.Tracks.Project(x => new
+        {
+            x.TrackId, x.MediaHash, x.Language, x.HearingImpaired, x.Status, x.Reason, x.ContentHash
+        });
+
+        foreach (var zeile in spurAuskunft)
         {
             if (OhneBeleg(zeile.MediaHash, zeile.Language, zeile.HearingImpaired, zeile.Status, zeile.Reason,
                     GetOrigin(zeile.ContentHash)))
             {
-                _db.Tracks.Remove(zeile);
-                entfernt++;
+                var spur = _db.Tracks.FindById(zeile.TrackId);
+                if (spur != null)
+                {
+                    _db.Tracks.Remove(spur);
+                    entfernt++;
+                }
             }
         }
 
-        foreach (var zeile in _db.Sidecars.FindAll().ToList())
+        var wagenAuskunft = _db.Sidecars.Project(x => new
+        {
+            x.TrackId, x.MediaHash, x.Language, x.HearingImpaired, x.Status, x.Reason, x.Origin
+        });
+
+        foreach (var zeile in wagenAuskunft)
         {
             if (OhneBeleg(zeile.MediaHash, zeile.Language, zeile.HearingImpaired, zeile.Status, zeile.Reason,
                     (zeile.Origin, SourceStore.OriginIdOf(_db, zeile.TrackId, zeile.Origin))))
             {
-                _db.Sidecars.Remove(zeile);
-                entfernt++;
+                var wagen = _db.Sidecars.FindOneWhere(x => x.TrackId == zeile.TrackId && x.Origin == zeile.Origin);
+                if (wagen != null)
+                {
+                    _db.Sidecars.Remove(wagen);
+                    entfernt++;
+                }
             }
         }
 

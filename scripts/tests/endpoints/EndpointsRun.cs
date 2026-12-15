@@ -2604,8 +2604,9 @@ internal static class Program
             && registrySource580.Contains("return !marke && herkunft.Origin is null;", StringComparison.Ordinal)
             // F-M671: eine Spur hat keinen Einzelschluessel mehr (er ist (FileId, TrackId)) — das
             // Urteil faellt ueber das Objekt, nicht ueber eine Id.
-            && registrySource580.Contains("_db.Tracks.Remove(zeile);", StringComparison.Ordinal)
-            && registrySource580.Contains("_db.Sidecars.Remove(zeile);", StringComparison.Ordinal));
+            // F-M1057: die Pruefung liest eine Auskunft; geloescht wird die einzeln geholte Zeile.
+            && registrySource580.Contains("_db.Tracks.Remove(spur);", StringComparison.Ordinal)
+            && registrySource580.Contains("_db.Sidecars.Remove(wagen);", StringComparison.Ordinal));
         Check("F-M583: der Database Refresh setzt zurueck und meldet die Zahl",
             refreshSource.Contains("removedUnbackedVerdicts = registry.ClearVerdictsWithoutEvidence();", StringComparison.Ordinal)
             && refreshSource.Contains("{Unbacked} verdict(s) without evidence (F-M583)", StringComparison.Ordinal)
@@ -6849,6 +6850,12 @@ internal static class Program
             hash1053.Contains("_db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId))", StringComparison.Ordinal)
             && !hash1053.Contains("_db.Tracks.FindAll()\n            .Where(t => string.Equals(t.FileId", StringComparison.Ordinal),
             "die Wanderung laedt weiter die Spur-Tabelle");
+        // F-M1057: die Beleg-Pruefung liest eine Auskunft.
+        Check(
+            "F-M1057: die Beleg-Pruefung liest Spuren als Auskunft",
+            hash1053.Contains("var spurAuskunft = _db.Tracks.Project(x => new", StringComparison.Ordinal)
+            && !hash1053.Contains("foreach (var zeile in _db.Tracks.FindAll().ToList())", StringComparison.Ordinal),
+            "die Beleg-Pruefung laedt weiter alle Spuren");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -2404,6 +2404,12 @@
       "checks": 1,
       "requirement": "F-M1056",
       "title": "Die Hash-Wanderung lädt keine Spur-Tabelle"
+    },
+    "T639": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1057",
+      "title": "Die Beleg-Prüfung liest eine Auskunft"
     }
   }
 }
