@@ -2302,6 +2302,12 @@
       "checks": 2,
       "requirement": "F-M1037",
       "title": "Der oshash-Aufraeumer nennt seinen Bestand"
+    },
+    "T622": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M1041",
+      "title": "Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot"
     }
   }
 }

@@ -1811,6 +1811,17 @@ internal static class Program
               && !statusQuelle.Contains("Message = licht.Message", StringComparison.Ordinal),
             "F-M851: kein Weg schreibt die volle Systemmeldung in die Ampel");
 
+        // F-M1041 (Betreiberentscheidung 15.12.2026: „Ok" auf den Befund, dass ein lahmes tvst sieben
+        // Lichter rot faerbt): die Quellen werden parallel gefragt, jede mit eigenem Zeitlimit, und
+        // eine Zeitueberschreitung trifft nur ihre eigene Ampeln.
+        Console.WriteLine("(z2) Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot (F-M1041)");
+        Check(statusQuelle.Contains("Task.WhenAll(abfragen)", StringComparison.Ordinal)
+              && !statusQuelle.Contains("foreach (var quelle in registry.Status)", StringComparison.Ordinal),
+            "F-M1041: die Quellen werden parallel gefragt, nicht nacheinander");
+        Check(statusQuelle.Contains("eigenes.CancelAfter(TimeSpan.FromSeconds(20))", StringComparison.Ordinal)
+              && statusQuelle.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),
+            "F-M1041: jede Quelle hat ihr eigenes Zeitlimit, nur ein echter Abbruch des Aufrufers fliegt weiter");
+
         // F-M862 (Betreiberbefund 01.12.2026: "Das du den fehler findest wieso nach update des plugins die
         // Reihenfolge ändert"): eine geaenderte Reihenfolge muss im Protokoll nachweisbar sein — der Wert
         // steht dort, statt hinter "gesetzt" zu verschwinden.

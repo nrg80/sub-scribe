@@ -52,7 +52,7 @@ states the rule, its constants, its ground and its test.**
  - [21.2 What goes wrong (measured)](specification/21-adding-another-source-checklist-and-pitfalls.md) — pitfalls
  - [21.3 What stays off limits](specification/21-adding-another-source-checklist-and-pitfalls.md) — taboos
 
-- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 162 requirements
+- [22. Subtitle Sources — one contract](specification/22-subtitle-sources-one-contract.md) — 163 requirements
 - [20. References](specification/20-references.md) — 4 requirements
 
 
