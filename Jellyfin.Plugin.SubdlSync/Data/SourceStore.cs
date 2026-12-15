@@ -646,7 +646,8 @@ public static class SourceStore
         }
 
         var packs = db.Packs.FindAll().ToList();
-        foreach (var upload in db.Uploads.FindAll())
+        // F-M1052: die Urteile werden als Auskunft gelesen — die Area bleibt draussen.
+        foreach (var upload in db.Uploads.Project(r => new { r.SubjectId, r.Source }))
         {
             if (source != null && !string.Equals(upload.Source, source, StringComparison.Ordinal))
             {
@@ -1008,11 +1009,23 @@ public static class SourceStore
             .Select(p => p.PackId)
             .ToHashSet(StringComparer.Ordinal);
 
+        // F-M1052: erst die Schluessel der Treffer (Auskunft), dann jede Zeile einzeln — die Area bleibt
+        // draussen, und geschrieben wird trotzdem auf der verfolgten Instanz.
+        var treffer = db.Uploads
+            .Project(x => new { x.SubjectId, x.Source, x.RefusedReason })
+            .Where(x => packs.Contains(x.SubjectId) && !string.IsNullOrWhiteSpace(x.RefusedReason))
+            .Select(x => x.SubjectId + "|" + x.Source)
+            .ToList();
+
         int geloescht = 0;
-        foreach (var upload in db.Uploads.FindAll()
-                     .Where(x => packs.Contains(x.SubjectId) && !string.IsNullOrWhiteSpace(x.RefusedReason))
-                     .ToList())
+        foreach (string key in treffer)
         {
+            var upload = db.Uploads.FindById(key);
+            if (upload == null)
+            {
+                continue;
+            }
+
             upload.RefusedReason = null;
             upload.RefusedAt = null;
             upload.RefusalSignature = null;
