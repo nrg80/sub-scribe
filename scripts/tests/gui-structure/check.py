@@ -3258,11 +3258,14 @@ def main():
     expert_block = html[html.index('data-tab-content="expert"'):]
     general_block = expert_block[:expert_block.index('<h3>Rate Limit</h3>')]
     check('F-M1044: der Speicherbericht steht im Expert-Reiter unter General',
-          'id="MemoryReportEnabled" name="MemoryReportEnabled" type="checkbox"' in general_block,
+          'class="checkboxContainer checkboxContainer-withDescription"' in general_block
+          and 'id="MemoryReportEnabled"' in general_block
+          and '<span>Memory report</span>' in general_block,
           'Checkbox fehlt oder steht ausserhalb von Expert/General')
     check('F-M1044: der Schalter wird geladen und gespeichert',
-          "document.querySelector('#MemoryReportEnabled').checked = config.MemoryReportEnabled === true;" in html
-          and "config.MemoryReportEnabled = document.querySelector('#MemoryReportEnabled').checked;" in html,
+          "memorySwitch.checked = config.MemoryReportEnabled === true;" in html
+          and "config.MemoryReportEnabled = memorySwitchSave.checked;" in html
+          and html.count("document.querySelector('#MemoryReportEnabled')") == 2,
           'Lade- oder Speicherzeile fehlt')
     check('F-M1044: die Beschreibung nennt den Default off',
           'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
