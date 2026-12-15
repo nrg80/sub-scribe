@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.168",
-        "changelog": "v12.4.2.168: the evidence check reads a projection instead of all 13,431 track objects (F-M1057).",
+        "version": "12.4.2.169",
+        "changelog": "v12.4.2.169: the store and the language migration now write the same key — the 869 verdicts rewritten at\n       every start are gone (F-M1058).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.168-dev/Jellyfin.Plugin.SubdlSync_12.4.2.168.zip",
-        "checksum": "1a3baad353fefca3f53adb661ba2129f",
-        "timestamp": "2026-12-15T17:01:05Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.169-dev/Jellyfin.Plugin.SubdlSync_12.4.2.169.zip",
+        "checksum": "d0ac1f18a412c6de4f68c7da2a371639",
+        "timestamp": "2026-12-15T17:41:42Z"
       }
     ]
   }
