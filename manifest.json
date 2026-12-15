@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.165",
-        "changelog": "v12.4.2.165: the language care no longer loads every row — 18,742 rows were pulled in at every\n       context construction and kept for the life of the process (F-M1054).",
+        "version": "12.4.2.166",
+        "changelog": "v12.4.2.166: the language migration stops rewriting the same 869 verdicts at every start — that was\n       what kept the whole table in memory (F-M1055).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.165-dev/Jellyfin.Plugin.SubdlSync_12.4.2.165.zip",
-        "checksum": "6a1514cd081b09455adb6b324eb7df21",
-        "timestamp": "2026-12-15T15:59:27Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.166-dev/Jellyfin.Plugin.SubdlSync_12.4.2.166.zip",
+        "checksum": "964d5604478da326ed49ffb9c7167e5b",
+        "timestamp": "2026-12-15T16:17:08Z"
       }
     ]
   }
