@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.152"
+version: "12.4.2.153"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.153: the status page asks the sources in parallel, each with its own limit — one
+       slow source no longer turns every light red (F-M1041).
   v12.4.2.152: the scan reads Jellyfin's own subtitle list instead of the folder, and a run that
        saved anything always tells the library (F-M1040, F-M473).
   v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and
