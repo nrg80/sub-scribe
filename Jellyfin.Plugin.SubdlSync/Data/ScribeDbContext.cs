@@ -446,6 +446,9 @@ public sealed class ScribeDbContext : IDisposable
 
     private readonly string _dbPath;
     private readonly ILogger? _logger;
+
+    /// <summary>F-M1054: der Sprachbefund ist eine Diagnose und laeuft einmal je Prozess.</summary>
+    private static bool _sprachbefundGelaufen;
     private readonly ScribeSqliteContext _db;
 
     /// <summary>
@@ -1151,10 +1154,125 @@ public sealed class ScribeDbContext : IDisposable
     /// darf keine Datei als fertig behaupten.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// F-M1054: der Sprachbefund laeuft EINMAL je Prozess.
+    /// <para>
+    /// Er ist eine Diagnose fuer das Protokoll, keine Steuerung. Vorher lief er bei jeder Konstruktion
+    /// des geteilten Kontexts und las dafuer alle Spuren, Beistellungen, Packs, Dateien und Urteile —
+    /// 18.742 Zeilen, die danach wieder freigegeben wurden. Einmal reicht.
+    /// </para>
+    /// </summary>
+    private void SprachbefundEinmal()
+    {
+        if (_sprachbefundGelaufen)
+        {
+            return;
+        }
+
+        _sprachbefundGelaufen = true;
+        ZaehleSprachbefund();
+        ZaehleUnbekannte();
+    }
+
+    /// <summary>
+    /// F-M1054: steht irgendein Sprachwert ausserhalb des Kanons?
+    /// <para>
+    /// Die Frage wird in der Datenbank beantwortet: es kommen nur die VERSCHIEDENEN Werte zurueck
+    /// (ein paar Dutzend), nicht die Zeilen. Nur wenn einer davon wandern muss, lohnt der schwere Weg.
+    /// </para>
+    /// </summary>
+    /// <returns>Wahr, wenn mindestens ein Wert umgeschrieben werden muss.</returns>
+    private bool SpracheBrauchtKanon()
+    {
+        foreach (string? wert in _db.TrackRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.SidecarRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.PackRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.BadAppleRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.FileRows.AsNoTracking().Select(r => r.LanguagesAvailable).Distinct().ToList())
+        {
+            if (wert != null && !string.Equals(Language.LanguageMapper.CanonicalList(wert), wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.FileRows.AsNoTracking().Select(r => r.LastSearchLanguages).Distinct().ToList())
+        {
+            if (wert != null && !string.Equals(Language.LanguageMapper.CanonicalList(wert), wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        // Die Urteile tragen die Sprache im Schluessel — hier entscheidet der Tag nach dem zweiten '|'.
+        foreach (string id in _db.PackSeasonRows.AsNoTracking().Select(r => r.Id).ToList())
+        {
+            int zweiter = id.IndexOf('|', id.IndexOf('|', StringComparison.Ordinal) + 1);
+            if (zweiter <= 0 || zweiter + 1 >= id.Length)
+            {
+                continue;
+            }
+
+            string tag = id[(zweiter + 1)..];
+            int leer = tag.IndexOf(' ', StringComparison.Ordinal);
+            string sprache = leer < 0 ? tag : tag[..leer];
+            string? iso = Language.LanguageMapper.Canonical(sprache);
+            if (iso != null && !string.Equals(iso, sprache, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void NormaliseLanguages()
     {
         try
         {
+            // F-M1054: erst fragen, ob es ueberhaupt etwas zu tun gibt. Der Block unten laedt JEDE Zeile
+            // in den Kontext — 13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien — und der geteilte
+            // Kontext behaelt sie, solange der Prozess lebt (18.742 Zeilen im Leerlauf am 15.12.2026).
+            // Stehen alle Werte schon im Kanon, wird keine Zeile geladen; das ist nach dem ersten Start
+            // dieser Fassung der Normalfall.
+            if (!SpracheBrauchtKanon())
+            {
+                SprachbefundEinmal();
+                return;
+            }
+
             int geaendert = 0;
             foreach (var row in _db.TrackRows.ToList())
             {
@@ -1323,8 +1441,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (F-M790).", geaendert);
             }
 
-            ZaehleSprachbefund();
-            ZaehleUnbekannte();
+            SprachbefundEinmal();
         }
         catch (Exception ex)
         {

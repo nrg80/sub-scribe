@@ -6823,6 +6823,17 @@ internal static class Program
             && hash1053.Contains("_db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal)
             && !hash1053.Contains("_db.Tracks.Find(x => x.MediaHash == mediaHash)", StringComparison.Ordinal),
             "die Spurensuche laedt weiter die Area");
+        // F-M1054: die Sprachpflege laedt keine Tabelle.
+        Check(
+            "F-M1054: die Vorabfrage liest nur die verschiedenen Werte",
+            db1051.Contains("private bool SpracheBrauchtKanon()", StringComparison.Ordinal)
+            && db1051.Contains(".Select(r => r.Language).Distinct().ToList()", StringComparison.Ordinal),
+            "die Vorabfrage fehlt");
+        Check(
+            "F-M1054: der Sprachbefund laeuft einmal je Prozess",
+            db1051.Contains("private static bool _sprachbefundGelaufen;", StringComparison.Ordinal)
+            && db1051.Contains("private void SprachbefundEinmal()", StringComparison.Ordinal),
+            "der Befund laeuft weiter bei jeder Konstruktion");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

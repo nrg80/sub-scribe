@@ -2386,6 +2386,12 @@
       "checks": 2,
       "requirement": "F-M1053",
       "title": "Die Spurensuche fragt die Datenbank"
+    },
+    "T636": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1054",
+      "title": "Die Sprachpflege lädt keine Tabelle"
     }
   }
 }

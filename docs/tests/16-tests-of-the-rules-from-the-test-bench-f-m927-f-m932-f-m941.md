@@ -541,3 +541,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T634:** Eine Marke zu lesen lädt keine Area (F-M1052), in `endpoints`. **2 Prüfungen**: `FindByIdDetached` fragt die Datenbank nach dem Schlüssel, und `MarkOf` benutzt ihn für Belege und Urteile.
 
 **T635:** Die Spurensuche fragt die Datenbank, nicht die Area (F-M1053), in `endpoints`. **2 Prüfungen**: `FindWhere`/`FindOneWhere` suchen in der Datenbank, und die Spur- und Beistell-Suche nutzt sie statt `FindAll`/`Find`.
+
+**T636:** Die Sprachpflege lädt keine Tabelle (F-M1054), in `endpoints`. **2 Prüfungen**: die Vorabfrage über die verschiedenen Werte, und der Sprachbefund läuft einmal je Prozess.
