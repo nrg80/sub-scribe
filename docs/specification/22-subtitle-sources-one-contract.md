@@ -533,3 +533,5 @@ request was spent.
 
 The client now names it: `LastSeasonArchiveFromCache` is set where the shelf answers, and the engine hands
 it to its answer. A season pack counts once, with the fetch that brought it.
+
+**F-M1063 [S]:** **Jede Ampel hat ihr eigenes Zeitlimit.** Die Statusseite fragte alle Quellen mit demselben Limit (20 s). Das passt fuer keine: SubDL und OpenSubtitles antworten in unter einer Sekunde, tvsubtitles.net brauchte gemessen **11,9 s** — mit 20 s ist diese Ampel zu knapp, fuer die schnellen ist dasselbe Limit zu lang. Es gilt: jede Quelle nennt ihr Limit selbst (`StatusTimeout` der Selbstauskunft), Vorgabe 20 s, tvst **40 s**, mst und subf2m **25 s**. **(a)** Die Zeitueberschreitung nennt die Zahl der betroffenen Ampel. **(b)** Ein Limit gilt nur fuer seine Ampel; die uebrigen antworten weiter (F-M1041 bleibt). Beweis: T645.

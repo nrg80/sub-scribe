@@ -30,6 +30,7 @@ public sealed class ReachabilityStatus : ISourceStatus
     private readonly string _label;
     private readonly string _url;
     private readonly Func<string?>? _zusatz;
+    private readonly TimeSpan? _zeitlimit;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ReachabilityStatus"/> class.
@@ -39,6 +40,9 @@ public sealed class ReachabilityStatus : ISourceStatus
     /// <param name="label">Die Beschriftung im Klartext.</param>
     /// <param name="baseUrl">Die Adresse, die angefragt wird.</param>
     /// <param name="context">Was das Plugin reicht (HttpClient, Logger).</param>
+    /// <param name="zeitlimit">
+    /// F-M1063: das eigene Zeitlimit dieser Ampel; ohne Angabe gelten 20 s der Schnittstelle.
+    /// </param>
     /// <param name="zusatz">
     /// F-M871: was die Quelle zuletzt zu ihrem eigenen Verhalten gesagt hat (etwa „films only", wenn eine
     /// Serie gefragt wurde). Erreichbarkeit allein sagt nichts darueber, ob die Quelle ueberhaupt gefragt
@@ -50,7 +54,8 @@ public sealed class ReachabilityStatus : ISourceStatus
         string label,
         string baseUrl,
         SourceEngineContext context,
-        Func<string?>? zusatz = null)
+        Func<string?>? zusatz = null,
+        TimeSpan? zeitlimit = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(lightKey);
@@ -64,6 +69,7 @@ public sealed class ReachabilityStatus : ISourceStatus
         _url = baseUrl.TrimEnd('/') + "/";
         _context = context;
         _zusatz = zusatz;
+        _zeitlimit = zeitlimit;
     }
 
     /// <inheritdoc />
@@ -71,6 +77,11 @@ public sealed class ReachabilityStatus : ISourceStatus
 
     /// <inheritdoc />
     public string Name => _label;
+
+    /// <summary>
+    /// Gets das eigene Zeitlimit (F-M1063) — gesetzt von der Registry, sonst 20 s.
+    /// </summary>
+    public TimeSpan StatusTimeout => _zeitlimit ?? TimeSpan.FromSeconds(20);
 
     /// <summary>
     /// F-M871: der Zustand der Adresse und der Zustand der letzten Frage stehen in EINER Zeile, getrennt

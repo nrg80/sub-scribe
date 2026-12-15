@@ -2440,6 +2440,12 @@
       "checks": 2,
       "requirement": "F-M1062",
       "title": "Leser verfolgen nicht"
+    },
+    "T645": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1063",
+      "title": "Jede Ampel hat ihr eigenes Zeitlimit"
     }
   }
 }

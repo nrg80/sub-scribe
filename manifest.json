@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.173",
-        "changelog": "v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).",
+        "version": "12.4.2.174",
+        "changelog": "v12.4.2.174: every status light carries its own time limit — tvst gets 40 s instead of the shared 20 (F-M1063).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.173/Jellyfin.Plugin.SubdlSync_12.4.2.173.zip",
-        "checksum": "c0f5ceed95827b5e7f644c9658c15bcb",
-        "timestamp": "2026-12-15T20:40:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.174-dev/Jellyfin.Plugin.SubdlSync_12.4.2.174.zip",
+        "checksum": "f2f2edfd5904b2bbde09e0f606969f58",
+        "timestamp": "2026-12-15T21:05:40Z"
       }
     ]
   }

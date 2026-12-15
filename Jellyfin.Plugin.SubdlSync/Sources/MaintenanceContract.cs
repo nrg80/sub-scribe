@@ -340,6 +340,17 @@ public interface ISourceStatus
 
 
     /// <summary>
+    /// Gets das eigene Zeitlimit dieser Ampel (F-M1063).
+    /// <para>
+    /// WARUM JEDE QUELLE SELBST: die Statusseite fragte bisher alle Quellen mit demselben Limit (20 s).
+    /// Gemessen am 15.12.2026 brauchte tvsubtitles.net 11,9 s, waehrend SubDL und OpenSubtitles unter
+    /// einer Sekunde antworten — ein gemeinsames Limit ist fuer die schnellen zu lang und fuer die
+    /// langsame zu knapp. Wer sein eigenes Tempo kennt, nennt sein eigenes Limit.
+    /// </para>
+    /// </summary>
+    TimeSpan StatusTimeout => TimeSpan.FromSeconds(20);
+
+    /// <summary>
     /// Wie die Quelle dasteht: ihre Lichter und, wenn sie ein Konto führt, ihr Kontingent.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>

@@ -390,8 +390,11 @@ public sealed class SourceRegistry
         new ISourceStatus[]
         {
             new Subdl.SubdlStatus(context, subdlSettings),
+            // F-M1063: tvsubtitles.net braucht gemessen 11,9 s bis zur Startseite — mit den 20 s der
+            // anderen Ampeln ist das zu knapp, also bekommt genau diese Ampel ihr eigenes Limit.
             new ReachabilityStatus(
-                Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context),
+                Tvst.TvstEngine.SourceKey, "tvst", "tvst (tvsubtitles.net)", Api.TvSubtitlesClient.BaseUrl, context,
+                zeitlimit: TimeSpan.FromSeconds(40)),
             // F-M871: mst fuehrt nur Filme — die Zeile nennt deshalb, was die Quelle zuletzt geantwortet hat
             // („films only", ein Fehler der Seite, oder nichts).
             new ReachabilityStatus(
@@ -400,7 +403,8 @@ public sealed class SourceRegistry
                 "mst (moviesubtitles.org)",
                 Api.MovieSubtitlesClient.BaseUrl,
                 context,
-                zusatz: () => Msub.MsubEngine.LetzteAntwort),
+                zusatz: () => Msub.MsubEngine.LetzteAntwort,
+                zeitlimit: TimeSpan.FromSeconds(25)),
             // Die vierte Quelle führt als einzige ein KONTO und kann ihr Kontingent selbst nennen; sie
             // liest ihren Zugang aus derselben Datei wie ihre vier Aufträge (F-M683), deshalb wird die
             // Datei hier ein zweites Mal gelesen und nicht durchgereicht.
@@ -417,7 +421,8 @@ public sealed class SourceRegistry
                 "subf2m",
                 "subf2m (subf2m.co)",
                 Subf2m.Subf2mClient.BaseUrl,
-                context),
+                context,
+                zeitlimit: TimeSpan.FromSeconds(25)),
         };
 
     /// <summary>

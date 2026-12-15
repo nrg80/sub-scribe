@@ -159,7 +159,7 @@ public class ScribeStatusController : ControllerBase
             var abfragen = registry.Status.Select(async quelle =>
             {
                 using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(TimeSpan.FromSeconds(20));
+                eigenes.CancelAfter(quelle.StatusTimeout); // F-M1063: jede Ampel ihr eigenes Limit
                 try
                 {
                     return (
@@ -177,7 +177,7 @@ public class ScribeStatusController : ControllerBase
                     return (
                         Quelle: quelle,
                         Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
-                        Fehler: (string?)(ex is OperationCanceledException ? "Zeitueberschreitung nach 20 s" : Kurz(ex.Message)));
+                        Fehler: (string?)(ex is OperationCanceledException ? "Zeitueberschreitung nach " + (int)quelle.StatusTimeout.TotalSeconds + " s" : Kurz(ex.Message)));
                 }
             }).ToList();
 

@@ -1818,7 +1818,7 @@ internal static class Program
         Check(statusQuelle.Contains("Task.WhenAll(abfragen)", StringComparison.Ordinal)
               && !statusQuelle.Contains("foreach (var quelle in registry.Status)", StringComparison.Ordinal),
             "F-M1041: die Quellen werden parallel gefragt, nicht nacheinander");
-        Check(statusQuelle.Contains("eigenes.CancelAfter(TimeSpan.FromSeconds(20))", StringComparison.Ordinal)
+        Check(statusQuelle.Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal)
               && statusQuelle.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),
             "F-M1041: jede Quelle hat ihr eigenes Zeitlimit, nur ein echter Abbruch des Aufrufers fliegt weiter");
 
@@ -4938,9 +4938,10 @@ internal static class Program
         // eine zwischengespeicherte Zahl zeigen.
         // F-M811 hat den Anzeigenamen dazugetan: die Balken je Quelle beschriften sich aus der
         // Selbstauskunft, nicht aus einer zweiten Namensliste in der Oberflaeche.
-        Check(mitglieder.SequenceEqual(new[] { "Key", "Name", "QuotaAsync", "StatusAsync" })
+        // F-M1063 hat das eigene Zeitlimit je Ampel dazugetan.
+        Check(mitglieder.SequenceEqual(new[] { "Key", "Name", "QuotaAsync", "StatusAsync", "StatusTimeout" })
               && File.ReadAllText(Path.Combine(plugin, "Sources", "MaintenanceContract.cs")).Contains("interface ISourceStatus", StringComparison.Ordinal),
-            "F-M730/F-M733 (1): ISourceStatus traegt Key, Name, StatusAsync und QuotaAsync — neben der Konto-Pflege, nicht darin",
+            "F-M730/F-M733 (1): ISourceStatus traegt Key, Name, StatusAsync, QuotaAsync und StatusTimeout — neben der Konto-Pflege, nicht darin",
             string.Join(", ", mitglieder));
 
         // (2) JEDE Quelle kann sie beantworten — auch die ohne Konto.
