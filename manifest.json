@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.151",
-        "changelog": "v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and\n       why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said\n       nothing, because the refresh built its sweeper without a logger).",
+        "version": "12.4.2.173",
+        "changelog": "v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.151/Jellyfin.Plugin.SubdlSync_12.4.2.151.zip",
-        "checksum": "616c74bb33da7d0f97bc7fa8164ce054",
-        "timestamp": "2026-12-14T19:25:59Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.173-dev/Jellyfin.Plugin.SubdlSync_12.4.2.173.zip",
+        "checksum": "078cb58f34970cc1923945865b19e37b",
+        "timestamp": "2026-12-15T19:35:11Z"
       }
     ]
   }

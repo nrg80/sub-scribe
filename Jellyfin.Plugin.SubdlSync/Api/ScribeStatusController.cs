@@ -137,8 +137,16 @@ public class ScribeStatusController : ControllerBase
         // engine einbringen."): Die Seite baut keine Quellen-Clients mehr und liest keine Zugangsdaten
         // aus der Plugin-Konfiguration. Sie fragt jede Quelle nach ihrer Selbstauskunft und malt nur
         // noch Kacheln — welche Lichter eine Quelle setzt, entscheidet die Quelle.
-        var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
-        using (var statusHttp = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(15)))
+        // F-M1041 (Betreiberentscheidung 15.12.2026: „Ok" auf den Befund, dass ein lahmes tvst sieben
+        // Lichter rot faerbt): die Quellen werden PARALLEL gefragt, jede mit eigenem Zeitlimit.
+        // Vorher lief ein foreach ueber EINEN HttpClient mit 15 s Timeout, und der
+        // `catch (OperationCanceledException) { throw; }` riss bei einer langsamen Quelle die ganze
+        // Antwort mit — HTTP 500, und die Seite malte alle acht Lichter rot („Status probe failed").
+        // Gemessen am 15.12.2026: tvsubtitles.net brauchte 11,9 s fuer die Startseite; drei Abrufe
+        // dauerten 20,1 / 16,5 / 16,3 s, der dritte antwortete 500. Jetzt kostet eine lahme Quelle
+        // genau ihr eigenes Licht.
+        var lichter = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+        using (var statusHttp = ScribeApiClient.NewHttpClient(Timeout.InfiniteTimeSpan))
         {
             var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
                 new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
@@ -148,30 +156,44 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            foreach (var quelle in registry.Status)
+            var abfragen = registry.Status.Select(async quelle =>
             {
-                Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer antwort;
+                using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                eigenes.CancelAfter(TimeSpan.FromSeconds(20));
                 try
                 {
-                    antwort = await quelle.StatusAsync(ct).ConfigureAwait(false);
+                    return (
+                        Quelle: quelle,
+                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false),
+                        Fehler: (string?)null);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
+                    // Der Aufrufer hat abgebrochen — das bleibt ein Abbruch, kein Quellenfehler.
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    antwort = new Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer(
-                        quelle.Key,
-                        new[]
-                        {
-                            new Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight(
-                                quelle.Key,
-                                quelle.Key,
-                                Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Bad,
-                                Configured: true,
-                                Message: Kurz(ex.Message)),
-                        });
+                    return (
+                        Quelle: quelle,
+                        Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
+                        Fehler: (string?)(ex is OperationCanceledException ? "Zeitueberschreitung nach 20 s" : Kurz(ex.Message)));
+                }
+            }).ToList();
+
+            foreach (var (quelle, antwort, fehler) in await Task.WhenAll(abfragen).ConfigureAwait(false))
+            {
+                if (antwort == null)
+                {
+                    lichter[quelle.Key] = new ApiStatusDto
+                    {
+                        Label = quelle.Key,
+                        Configured = true,
+                        Light = "red",
+                        RateLimited = false,
+                        Message = fehler ?? "keine Antwort"
+                    };
+                    continue;
                 }
 
                 foreach (var licht in antwort.Lights)

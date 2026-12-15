@@ -91,6 +91,10 @@ public sealed class SubdlStatus : ISourceStatus
                 : null)
         {
             KeepsQuota = true,
+            // F-M1045: die Antwort von /me nennt ihr Fenster selbst (`"period": "day"` bei `search` und
+            // `downloads`). Vorher las die Zeile „SubDL.com downloads 16 / 50" ohne Einheit, obwohl die
+            // Einheit in derselben Antwort stand (Betreiberbefund 15.12.2026: „no hour or day").
+            Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod),
         };
     }
 

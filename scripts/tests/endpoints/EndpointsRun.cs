@@ -1988,7 +1988,8 @@ internal static class Program
             && f952Daten.Contains("lock (Gate)\n        {\n            _pendingWrites++;", StringComparison.Ordinal));
         Check("F-M952: die Diagnose zaehlt die gefuehrten Zeilen unter demselben Schloss",
             f952Diag.Contains("private static int TrackedRowCount(Data.ScribeSqliteContext db)", StringComparison.Ordinal)
-            && f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            && (f952Diag.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+                || f952Diag.Contains("TrackedRows = TrackedRowCount(db)", StringComparison.Ordinal))
             && !f952Diag.Contains("TrackedRows = db.Context.ChangeTracker.Entries().Count()", StringComparison.Ordinal));
 
         var f950Seeder = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
@@ -2603,8 +2604,9 @@ internal static class Program
             && registrySource580.Contains("return !marke && herkunft.Origin is null;", StringComparison.Ordinal)
             // F-M671: eine Spur hat keinen Einzelschluessel mehr (er ist (FileId, TrackId)) — das
             // Urteil faellt ueber das Objekt, nicht ueber eine Id.
-            && registrySource580.Contains("_db.Tracks.Remove(zeile);", StringComparison.Ordinal)
-            && registrySource580.Contains("_db.Sidecars.Remove(zeile);", StringComparison.Ordinal));
+            // F-M1057: die Pruefung liest eine Auskunft; geloescht wird die einzeln geholte Zeile.
+            && registrySource580.Contains("_db.Tracks.Remove(spur);", StringComparison.Ordinal)
+            && registrySource580.Contains("_db.Sidecars.Remove(wagen);", StringComparison.Ordinal));
         Check("F-M583: der Database Refresh setzt zurueck und meldet die Zahl",
             refreshSource.Contains("removedUnbackedVerdicts = registry.ClearVerdictsWithoutEvidence();", StringComparison.Ordinal)
             && refreshSource.Contains("{Unbacked} verdict(s) without evidence (F-M583)", StringComparison.Ordinal)
@@ -5268,7 +5270,7 @@ internal static class Program
             root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeDiagnosticsController.cs")).ConfigureAwait(false);
         Check(
             "F-M769: the diagnostics endpoint reports the process memory it lives in (GcHeap, WorkingSet, Private, Gen0-2, TrackedRows)",
-            diagQuelle.Contains("Memory = new", StringComparison.Ordinal)
+            diagQuelle.Contains("private static object ReadMemory(", StringComparison.Ordinal)
             && diagQuelle.Contains("GcHeapBytes = GC.GetTotalMemory(false)", StringComparison.Ordinal)
             && diagQuelle.Contains("WorkingSetBytes = Environment.WorkingSet", StringComparison.Ordinal)
             && diagQuelle.Contains("PrivateBytes = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64", StringComparison.Ordinal)
@@ -5277,7 +5279,8 @@ internal static class Program
         Check(
             "F-M769: and it counts the tracked rows of the shared context — the biggest item the plugin holds itself",
             // F-M952: dieselbe Zahl, seit 12.4.2.72 unter dem gemeinsamen Schloss gelesen.
-            diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+            (diagQuelle.Contains("TrackedRows = TrackedRowCount(db.Context)", StringComparison.Ordinal)
+             || diagQuelle.Contains("TrackedRows = TrackedRowCount(db)", StringComparison.Ordinal))
             && diagQuelle.Contains("return db.ChangeTracker.Entries().Count();", StringComparison.Ordinal),
             "ChangeTracker am geteilten Kontext");
         Check(
@@ -6466,14 +6469,28 @@ internal static class Program
             "OpenPairs kennt die Liste nicht");
         Check(
             "F-M971: der Seeder liest genau einmal je Item",
-            seed971.Contains("var sidecarListing = Registry.SidecarNaming.List(mediaPath);", StringComparison.Ordinal)
+            seed971.Contains("var sidecarListing = Registry.SidecarNaming.FromStreams(", StringComparison.Ordinal)
             && seed971.Contains("ObserveSidecarFacts(mediaPath, sidecarListing)", StringComparison.Ordinal)
             && seed971.Contains("listing: sidecarListing,", StringComparison.Ordinal),
             "Seeder reicht die Liste nicht weiter");
+        // F-M1040: die Liste kommt aus Jellyfins Spuren, nicht aus dem Verzeichnis — im Scan
+        // steht kein Verzeichniszugriff mehr.
+        Check(
+            "F-M1040: der Scan liest kein Verzeichnis mehr",
+            !seed971.Contains("Registry.SidecarNaming.List(mediaPath)", StringComparison.Ordinal)
+            && !seed971.Contains("File.Exists(mediaPath)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/SidecarNaming.cs"))
+                .Contains("FromStreams(", StringComparison.Ordinal),
+            "Scan greift weiterhin aufs Dateisystem zu");
         Check(
             "F-M971: der Lauf liest das Verzeichnis nicht mehr",
-            pipe971.Split("listDirectory: false").Length - 1 >= 3,
+            pipe971.Split("listDirectory: false").Length - 1 >= 2,
             "Download-Lauf liest weiterhin das Verzeichnis");
+        Check(
+            "F-M971: ohne Liste sind die Zeilen des Stores der Beweis",
+            cov971.Contains("registry.GetSidecars(storedHash)", StringComparison.Ordinal)
+            && cov971.Contains("Data.SubtitleStatus.Rejected", StringComparison.Ordinal),
+            "Coverage liest die Ablage nicht, wenn weder Liste noch Verzeichnis da sind");
         Check(
             "F-M971: die lose Dateiliste kann vorgegeben werden",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("(listing ?? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath))", StringComparison.Ordinal),
@@ -6605,6 +6622,304 @@ internal static class Program
             && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
             "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
+        // F-M1042 (Betreiberbefund 15.12.2026: „Der run end state wird weiterhin nicht so persistiert,
+        // dass er den Neustart überlebt"): das Aufraeumen offener Zeilen muss SOFORT schreiben.
+        var reg1042 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/WorkerRunRegistry.cs"));
+        int start1042 = reg1042.IndexOf("public int CloseOpenRunsOnStartup", StringComparison.Ordinal);
+        int ende1042 = start1042 < 0 ? -1 : reg1042.IndexOf("return offen.Count;", start1042, StringComparison.Ordinal);
+        Check(
+            "F-M1042: das Schliessen offener Zeilen steht sofort in der Datei",
+            start1042 >= 0 && ende1042 > start1042
+            && reg1042.Substring(start1042, ende1042 - start1042).Contains("_db.SaveNow()", StringComparison.Ordinal),
+            "ohne SaveNow bleibt das Ende im Kontext stehen");
+
+        // F-M1043 (Betreiberauftrag 15.12.2026: „Wie kann man den Speicherbedarf bei run optimieren?"):
+        // am Laufende fallen Tracker UND Zeilenlisten; die Beobachtung hat einen leichten Endpunkt.
+        var db1043 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var diag1043 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check(
+            "F-M1043: das Laufende gibt Tracker und Zeilenlisten frei",
+            db1043.Contains("public void ReleaseTracker()", StringComparison.Ordinal)
+            && db1043.Contains("Files.ForgetCache();", StringComparison.Ordinal)
+            && db1043.Contains("Sidecars.ForgetCache();", StringComparison.Ordinal)
+            && db1043.Contains("_rowCache.Clear();", StringComparison.Ordinal),
+            "die Zeilenlisten werden am Laufende nicht geleert");
+        Check(
+            "F-M1043: /Memory liest keine Tabelle",
+            diag1043.Contains("[HttpGet(\"Memory\")]", StringComparison.Ordinal)
+            && diag1043.Contains("ReadMemory(plugin.SharedDbContext.Context)", StringComparison.Ordinal)
+            && diag1043.Contains("? ReadMemory(db.Context) : null", StringComparison.Ordinal),
+            "der leichte Endpunkt fehlt oder teilt sich die Tabellenlesung nicht");
+
+        // F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+        // ausschaltbar unter general gestalten. Default off.").
+        var cfg1044 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check(
+            "F-M1044: der Speicherbericht ist standardmaessig aus",
+            cfg1044.Contains("public bool MemoryReportEnabled { get; set; } = false;", StringComparison.Ordinal),
+            "Default ist nicht off");
+        Check(
+            "F-M1044: aus heisst 404 und kein Memory-Block",
+            diag1043.Contains("if (!plugin.Configuration.MemoryReportEnabled)", StringComparison.Ordinal)
+            && diag1043.Contains("return NotFound(new { error = \"memory report is disabled (F-M1044)\" })", StringComparison.Ordinal)
+            && diag1043.Contains("plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null", StringComparison.Ordinal),
+            "der Schalter wird nicht ausgewertet");
+
+
+        // F-M1045 (Betreiberbefund 15.12.2026: „no hour or day..... wtf soll das sein?"): die Zeile
+        // eines echten Kontingents nennt das Fenster, das die Quelle selbst mitliefert.
+        var snap1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaSnapshot.cs"));
+        var subdl1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlStatus.cs"));
+        var bau1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        Check(
+            "F-M1045: der Schnappschuss liest das Fenster der Quelle",
+            snap1045.Contains("DownloadsPeriod", StringComparison.Ordinal)
+            && snap1045.Contains("SearchPeriod", StringComparison.Ordinal)
+            && snap1045.Contains("Text(s, \"period\")", StringComparison.Ordinal)
+            && snap1045.Contains("Text(d, \"period\")", StringComparison.Ordinal),
+            "period wird nicht aus search/downloads gelesen");
+        Check(
+            "F-M1045: SubDL gibt sein Fenster an die Zeile weiter",
+            subdl1045.Contains("Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod)", StringComparison.Ordinal),
+            "Period fehlt in der Kontingent-Auskunft von SubDL");
+        Check(
+            "F-M1045: das Fenster haengt hinter der Richtung, es ersetzt sie nicht",
+            bau1045.Contains("+ (antwort.Period is { Length: > 0 } periode1045 ? \" (\" + periode1045 + \")\" : string.Empty)", StringComparison.Ordinal)
+            && bau1045.Contains("\"requests (\" + fenster839 + \")\"", StringComparison.Ordinal),
+            "der Zeilenbau haengt das Fenster nicht an die Richtung an");
+
+        // F-M1046 (Betreiberfrage 15.12.2026: „Are there generell recommendations how to handle a
+        // sqllite db to optimise pace and ram at the same time?"): drei Grenzen und eine Rueckgabe.
+        var db1046 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check(
+            "F-M1046: der Seitencache steht ausdruecklich auf 2 MB",
+            db1046.Contains("PRAGMA cache_size=-2000;", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA cache_size=-8000;", StringComparison.Ordinal),
+            "cache_size fehlt oder steht ueber dem Vorgabewert");
+        Check(
+            "F-M1046: der Deckel steht in ConfigurePragmas, keine Schein-Pragmas",
+            Substring(db1046, "public void ConfigurePragmas()", "public string ReadJournalMode()")
+                .Contains("PRAGMA cache_size=-2000;", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA mmap_size", StringComparison.Ordinal)
+            && !db1046.Contains("PRAGMA temp_store", StringComparison.Ordinal),
+            "der Deckel steht ausserhalb des Blocks oder ein Schein-Pragma ist zurueck");
+        Check(
+            "F-M1046: der Cache wird am Laufende freigegeben",
+            Substring(db1046, "public void ReleaseTracker()", "private bool RestoreTracker()")
+                .Contains("PRAGMA shrink_memory;", StringComparison.Ordinal),
+            "shrink_memory fehlt in ReleaseTracker");
+
+        // F-M1047 (Betreiberfrage 15.12.2026: „Kann man nicht stueckweise auf das jf Objekt zugreifen wenn
+        // man es braucht, muss das alles auf einmal in den ram?"): Kennungen statt Objekte.
+        var up1047 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1047: die Pack-Ablagen fuehren Kennungen",
+            up1047.Contains("Dictionary<(string ImdbId, int Season), List<Guid>> _seasonEpisodeIds", StringComparison.Ordinal)
+            && up1047.Contains("Dictionary<(string ImdbId, int Season), List<Guid>> _completeSeasonItemIds", StringComparison.Ordinal)
+            && !up1047.Contains("List<BaseItem>> _seasonEpisodes", StringComparison.Ordinal),
+            "die Ablagen halten weiter BaseItems");
+        Check(
+            "F-M1047: die Objekte kommen beim Bedarf aus der Bibliothek",
+            up1047.Contains("private List<BaseItem> ResolveItems(IReadOnlyList<Guid> ids)", StringComparison.Ordinal)
+            && up1047.Contains("_libraryManager.GetItemById(id)", StringComparison.Ordinal)
+            && up1047.Contains("return ResolveItems(ids);", StringComparison.Ordinal),
+            "ResolveItems fehlt oder wird nicht benutzt");
+        Check(
+            "F-M1047: die Staffelobjekte leben nur fuer ihre Auswertung",
+            Substring(up1047, "private List<BaseItem> SeasonItems(string imdbId, int season)", "F-M389: does this library item stand")
+                .Contains("ids = episodes.Select(x => x.Id).ToList();", StringComparison.Ordinal),
+            "SeasonItems legt die Objekte statt der Kennungen ab");
+
+        // F-M1048 (dieselbe Frage fuer den Download: „muss das alles auf einmal in den ram?").
+        var down1048 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check(
+            "F-M1048: die Warteschlange fuehrt Plaetze",
+            down1048.Contains("internal readonly record struct QueueSlot(", StringComparison.Ordinal)
+            && down1048.Contains("var items = new List<QueueSlot>();", StringComparison.Ordinal)
+            && !down1048.Contains("var alle = CollectItems(_config.SelectedLibraries);", StringComparison.Ordinal),
+            "die Warteschlange haelt weiter BaseItems");
+        Check(
+            "F-M1048: das Objekt kommt je Platz aus der Bibliothek",
+            down1048.Contains("var item = _libraryManager.GetItemById(items[pos].Id);", StringComparison.Ordinal)
+            && down1048.Contains("var pulled = new List<QueueSlot>();", StringComparison.Ordinal),
+            "der Durchlauf holt das Objekt nicht je Platz");
+        Check(
+            "F-M1048: der Pack-Nachzuegler vergleicht Staffel, Folge und Serie ohne Objekt",
+            down1048.Contains("kandidat.Episode is int number", StringComparison.Ordinal)
+            && down1048.Contains("kandidat.Season == cover.Season", StringComparison.Ordinal)
+            && down1048.Contains("kandidat.SeriesId == cover.SeriesId", StringComparison.Ordinal),
+            "der Nachzuegler braucht noch das Objekt");
+        // F-M1049: die Bibliothek wird blockweise gelesen statt am Stueck.
+        var walk1049 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/LibraryWalk.cs"));
+        var up1049 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1049: die Bibliothek wird seitenweise gelesen",
+            walk1049.Contains("internal const int BlockSize = 100;", StringComparison.Ordinal)
+            && walk1049.Contains("StartIndex = start,", StringComparison.Ordinal)
+            && walk1049.Contains("Limit = blockSize,", StringComparison.Ordinal)
+            && walk1049.Contains("EnableTotalRecordCount = start == 0,", StringComparison.Ordinal),
+            "der Walk holt die Bibliothek weiter am Stueck");
+        Check(
+            "F-M1049: eine fehlende Kennung faellt auf den ganzen Weg zurueck",
+            walk1049.Contains("ids.Count < erwartet", StringComparison.Ordinal)
+            && walk1049.Contains("return WholeLibrary(libraryManager, folder, scope);", StringComparison.Ordinal),
+            "der Walk prueft seine Vollstaendigkeit nicht");
+        Check(
+            "F-M1049: beide Richtungen lesen ueber den Walk",
+            down1048.Contains("foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))", StringComparison.Ordinal)
+            && !down1048.Contains("private List<BaseItem> CollectItems(", StringComparison.Ordinal)
+            && up1049.Contains("internal readonly record struct UploadSlot(", StringComparison.Ordinal)
+            && up1049.Contains("var items = new List<UploadSlot>();", StringComparison.Ordinal),
+            "eine Richtung sammelt weiter alle Objekte");
+        // F-M1050: der Bericht nennt die Zeilen je Area.
+        var diag1050 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check(
+            "F-M1050: der Speicherbericht teilt die Zeilen nach Area auf",
+            diag1050.Contains("TrackedByArea = TrackedRowsByArea(db)", StringComparison.Ordinal)
+            && diag1050.Contains("private static Dictionary<string, int> TrackedRowsByArea(", StringComparison.Ordinal)
+            && diag1050.Contains(".GroupBy(e => e.Entity.GetType().Name", StringComparison.Ordinal),
+            "die Aufteilung nach Area fehlt");
+        Check(
+            "F-M1050: die Aufteilung liest unter demselben Schloss und fasst keine Tabelle an",
+            diag1050.Contains("lock (db.Gate)", StringComparison.Ordinal)
+            && !diag1050.Contains("db.Set<", StringComparison.Ordinal),
+            "die Aufteilung liest Tabellen");
+        // F-M1051: grosse Areas werden als Auskunft gelesen.
+        var db1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var storeSource1058 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        var store1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1051: es gibt Project und CountWhere",
+            db1051.Contains("public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)", StringComparison.Ordinal)
+            && db1051.Contains("public int CountWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal)
+            && db1051.Contains("AsNoTracking().Select(selector)", StringComparison.Ordinal),
+            "die Auskunftswege fehlen");
+        Check(
+            "F-M1051: Belege und Urteile werden nicht mehr als Objekte geholt",
+            store1051.Contains("db.Uploads.Project(r => new { r.SubjectId, r.Source })", StringComparison.Ordinal)
+            && store1051.Contains("db.References.Project(r => new { r.SubjectId, r.Source })", StringComparison.Ordinal)
+            && !store1051.Contains("db.Uploads.FindAll().Select", StringComparison.Ordinal),
+            "eine der grossen Areas wird weiter als Objekt geholt");
+        // F-M1052: eine Marke zu lesen laedt keine Area.
+        Check(
+            "F-M1052: FindByIdDetached fragt die Datenbank nach dem Schluessel",
+            db1051.Contains("public TEntity? FindByIdDetached(string id)", StringComparison.Ordinal)
+            && db1051.Contains("AsNoTracking().FirstOrDefault(where)", StringComparison.Ordinal)
+            && db1051.Contains("keySql: e => e.SubjectId + \"|\" + e.Source", StringComparison.Ordinal),
+            "der losgeloeste Schluesselzugriff fehlt");
+        Check(
+            "F-M1052: MarkOf liest Belege und Urteile losgeloest",
+            store1051.Contains("db.Uploads.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal)
+            && store1051.Contains("db.References.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal),
+            "MarkOf laedt weiter die Area");
+        // F-M1053: die Spurensuche fragt die Datenbank.
+        var hash1053 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1053: es gibt FindWhere und FindOneWhere",
+            db1051.Contains("public List<TEntity> FindWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal)
+            && db1051.Contains("public TEntity? FindOneWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal),
+            "die Suchwege fehlen");
+        Check(
+            "F-M1053: die Spurensuche holt keine Area mehr",
+            hash1053.Contains("_db.Tracks.FindWhere(x => x.MediaHash == mediaHash)", StringComparison.Ordinal)
+            && hash1053.Contains("_db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal)
+            && !hash1053.Contains("_db.Tracks.Find(x => x.MediaHash == mediaHash)", StringComparison.Ordinal),
+            "die Spurensuche laedt weiter die Area");
+        // F-M1054: die Sprachpflege laedt keine Tabelle.
+        Check(
+            "F-M1054: die Vorabfrage liest nur die verschiedenen Werte",
+            db1051.Contains("private bool SpracheBrauchtKanon()", StringComparison.Ordinal)
+            && db1051.Contains(".Select(r => r.Language).Distinct().ToList()", StringComparison.Ordinal),
+            "die Vorabfrage fehlt");
+        Check(
+            "F-M1054: der Sprachbefund laeuft einmal je Prozess",
+            db1051.Contains("private static bool _sprachbefundGelaufen;", StringComparison.Ordinal)
+            && db1051.Contains("private void SprachbefundEinmal()", StringComparison.Ordinal),
+            "der Befund laeuft weiter bei jeder Konstruktion");
+        // F-M1055: eine Wanderung, die nichts aendert, ist keine.
+        Check(
+            "F-M1055: steht der Schluessel schon so da, wird nicht geschrieben",
+            db1051.Contains("if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))", StringComparison.Ordinal),
+            "der Schluesselvergleich fehlt");
+        Check(
+            "F-M1055: die Vorabfrage zaehlt Grossschreibung als Kanon",
+            db1051.Contains("!string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal)", StringComparison.Ordinal),
+            "die Vorabfrage sieht Grossschreibung als Abweichung");
+        // F-M1058: der Speicher schreibt den Schluessel in der Schreibweise der Wanderung.
+        Check(
+            "F-M1058: KeyOf bildet den kanonischen Tag in Grossbuchstaben",
+            storeSource1058.Contains("(iso ?? sprache).ToUpperInvariant() + rest", StringComparison.Ordinal),
+            "KeyOf senkt den Tag weiter");
+        // F-M1056: die Hash-Wanderung laedt keine Spur-Tabelle.
+        Check(
+            "F-M1056: die Spurensuche der Wanderung geht in die Datenbank",
+            hash1053.Contains("_db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId))", StringComparison.Ordinal)
+            && !hash1053.Contains("_db.Tracks.FindAll()\n            .Where(t => string.Equals(t.FileId", StringComparison.Ordinal),
+            "die Wanderung laedt weiter die Spur-Tabelle");
+        // F-M1057: die Beleg-Pruefung liest eine Auskunft.
+        Check(
+            "F-M1057: die Beleg-Pruefung liest Spuren als Auskunft",
+            hash1053.Contains("var spurAuskunft = _db.Tracks.Project(x => new", StringComparison.Ordinal)
+            && !hash1053.Contains("foreach (var zeile in _db.Tracks.FindAll().ToList())", StringComparison.Ordinal),
+            "die Beleg-Pruefung laedt weiter alle Spuren");
+        // F-M1059: die Datenbank-Auffrischung liest Auskuenfte.
+        var refresh1059 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check(
+            "F-M1059: die Wurzelbestimmung liest nur die Pfade",
+            refresh1059.Contains("db.Files\n                        .Project(m => m.Path)", StringComparison.Ordinal),
+            "die Wurzelbestimmung laedt die Datei-Tabelle");
+        Check(
+            "F-M1059: der Flag-Nachtrag holt erst die Kennungen",
+            refresh1059.Contains("Project(x => !x.Forced.HasValue, x => x.ContentHash!)", StringComparison.Ordinal),
+            "der Flag-Nachtrag laedt alle Beistellungen");
+        Check(
+            "F-M1059: die offenen Paare lesen eine Auskunft",
+            refresh1059.Contains(".Project(m => new { m.Path, m.JellyfinItemId })", StringComparison.Ordinal),
+            "die Paar-Pruefung laedt ganze Dateien");
+        // F-M1060: Staffelfrage und Aufraeumarbeit lesen Auskuenfte.
+        Check(
+            "F-M1060: die Staffelplanung liest die Spuren als Auskunft",
+            !hash1053.Contains("_db.Tracks.Find(e => true)", StringComparison.Ordinal)
+            && hash1053.Contains("_db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired })", StringComparison.Ordinal),
+            "die Staffelplanung laedt weiter alle Spuren");
+        Check(
+            "F-M1060: das Aufraeumen liest die Dateien als Auskunft",
+            hash1053.Contains("_db.Files.Project(m => new { m.Path, m.OsHash })", StringComparison.Ordinal),
+            "das Aufraeumen laedt weiter alle Dateien");
+        Check(
+            "F-M1060: der Oshash-Schwund liest nur die Kennungen",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("_db.Oshashes.Project(e => e.Id)", StringComparison.Ordinal),
+            "der Schwund laedt weiter alle Eintraege");
+        // F-M1061: die Kennungsbildung fragt die Datenbank.
+        Check(
+            "F-M1061: die Datei zur Spur kommt aus der Datenbank",
+            db1051.Contains("Files.FindOneWhereDetached(f => f.OsHash == track.MediaHash)", StringComparison.Ordinal)
+            && db1051.Contains("Files.FindOneWhereDetached(f => f.OsHash == sidecar.MediaHash)", StringComparison.Ordinal),
+            "die Datei wird weiter ueber die ganze Tabelle gesucht");
+        Check(
+            "F-M1061: die Kennungspruefung zaehlt statt zu laden",
+            db1051.Contains("Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0", StringComparison.Ordinal)
+            && db1051.Contains("Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0", StringComparison.Ordinal),
+            "die Kennungspruefung laedt weiter die Tabelle");
+        Check(
+            "F-M1061: die Spurliste einer Datei sucht ueber den Praefix",
+            db1051.Contains("Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
+            && db1051.Contains("Sidecars.FindWhereDetached(s => s.TrackId.StartsWith(fileId))", StringComparison.Ordinal),
+            "die Spurliste laedt weiter die ganze Tabelle");
+        // F-M1062: Leser verfolgen nicht.
+        Check(
+            "F-M1062: es gibt die beiden lesenden Methoden",
+            db1051.Contains("public TEntity? FindOneWhereDetached(", StringComparison.Ordinal)
+            && db1051.Contains("public List<TEntity> FindWhereDetached(", StringComparison.Ordinal),
+            "die lesenden Methoden fehlen");
+        Check(
+            "F-M1062: die Leser benutzen sie",
+            db1051.Contains("Files.FindOneWhereDetached(", StringComparison.Ordinal)
+            && db1051.Contains("Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("Oshashes.FindByIdDetached(mediaPath)", StringComparison.Ordinal),
+            "ein Leser verfolgt weiter");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
@@ -6630,6 +6945,23 @@ internal static class Program
 
     /// <summary>Liest eine Datei in einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static string ReadText(string path) => File.ReadAllText(path);
+
+    /// <summary>
+    /// The text between two markers, or empty when either is missing — a check that slices a method
+    /// body must fail on a moved marker, not on a null reference.
+    /// </summary>
+    private static string Substring(string text, string from, string to)
+    {
+        int start = text.IndexOf(from, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return string.Empty;
+        }
+
+        start += from.Length;
+        int end = text.IndexOf(to, start, StringComparison.Ordinal);
+        return end < 0 ? string.Empty : text[start..end];
+    }
 
     /// <summary>Speichert synchron aus einem nicht-async Helfer — CA1849 prueft nur den async-Pfad.</summary>
     private static void SaveNow(Jellyfin.Plugin.SubScribe.Data.ScribeSqliteContext ctx) => ctx.SaveChanges();

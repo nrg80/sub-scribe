@@ -273,9 +273,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 // row. `collectRoots` is the same helper phase 3 already uses for the OSHash cache.
                 if (registry != null)
                 {
-                    var mediaRoots = Registry.OshashCache.RootsFromPaths(db.Files.FindAll()
-                        .Where(m => !string.IsNullOrEmpty(m.Path))
-                        .Select(m => m.Path!));
+                    // F-M1059: nur die Pfade lesen — vorher ging die ganze Datei-Tabelle in den Kontext.
+                    var mediaRoots = Registry.OshashCache.RootsFromPaths(db.Files
+                        .Project(m => m.Path)
+                        .Where(p => !string.IsNullOrEmpty(p))
+                        .Select(p => p!));
                     if (mediaRoots.Count == 0)
                     {
                         LogUtil.Detail(_logger, "[Sub Scribe-Refresh] no stored media paths to verify — gone-file side skipped.");
@@ -565,8 +567,17 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
         int updated = 0;
         var changed = new List<Data.SidecarEntity>();
 
-        foreach (var row in db.Sidecars.FindAll())
+        // F-M1059: erst die Kennungen der Zeilen, die noch nichts sagen (in der Datenbank gefiltert),
+        // dann jede einzeln holen. Vorher lagen alle 1.833 Beistellungen im Kontext.
+        var ohneAussage = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
+        foreach (string kennung in ohneAussage)
         {
+            var row = db.Sidecars.FindById(kennung);
+            if (row == null)
+            {
+                continue;
+            }
+
             // F-M285: an explicit `true` OR `false` is a statement and is left alone. Only a
             // `null` — a row that does not say — is filled. The distinction is the point: without
             // it a legacy gap and a deliberate "not forced" look identical.
@@ -734,10 +745,11 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             targets, Plugin.Instance?.Configuration.DownloadHearingImpaired == true);
 
         int open = 0;
-        foreach (var media in db.Files.FindAll()
+        // F-M1059: Auskunft statt Objekte — die Schleife liest nur und schreibt nichts.
+        foreach (var media in db.Files
+                     .Project(m => new { m.Path, m.JellyfinItemId })
                      .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId)
-                                 && aliveItemIds.Contains(m.JellyfinItemId!))
-                     .ToList())
+                                 && aliveItemIds.Contains(m.JellyfinItemId)))
         {
             if (string.IsNullOrEmpty(media.Path) || !File.Exists(media.Path!))
             {

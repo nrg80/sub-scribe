@@ -381,7 +381,7 @@ public sealed class ContentHashRegistry : IDisposable
             return new List<FileEntity>();
         }
 
-        return _db.Files.Find(m => string.Equals(m.Path, mediaPath, StringComparison.Ordinal)).ToList();
+        return _db.Files.FindWhere(m => m.Path == mediaPath);
     }
 
     /// <summary>
@@ -601,8 +601,7 @@ public sealed class ContentHashRegistry : IDisposable
             _db.Files.Upsert(alt);
             moved++;
 
-            foreach (var spur in _db.Tracks.FindAll()
-                         .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+            foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
             {
                 spur.MediaHash = newHash;
                 _db.Tracks.Upsert(spur);
@@ -610,8 +609,7 @@ public sealed class ContentHashRegistry : IDisposable
                 moved++;
             }
 
-            foreach (var wagen in _db.Sidecars.FindAll()
-                         .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+            foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
             {
                 wagen.MediaHash = newHash;
                 _db.Sidecars.Upsert(wagen);
@@ -654,13 +652,11 @@ public sealed class ContentHashRegistry : IDisposable
         _db.Files.Upsert(kollision);
         moved++;
 
-        var zielSpuren = _db.Tracks.FindAll()
-            .Where(t => string.Equals(t.FileId, kollision.FileId, StringComparison.Ordinal)).ToList();
-        var zielWagen = _db.Sidecars.FindAll()
-            .Where(s => string.Equals(s.FileId, kollision.FileId, StringComparison.Ordinal)).ToList();
+        // F-M1056: die Suche nach den Spuren EINER Datei fragt die Datenbank (Praefix der TrackId).
+        var zielSpuren = _db.Tracks.FindWhere(t => t.TrackId.StartsWith(kollision.FileId));
+        var zielWagen = _db.Sidecars.FindWhere(s => s.TrackId.StartsWith(kollision.FileId));
 
-        foreach (var spur in _db.Tracks.FindAll()
-                     .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+        foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
         {
             _db.Tracks.Remove(spur);
             moved++;
@@ -718,8 +714,7 @@ public sealed class ContentHashRegistry : IDisposable
             zielSpuren.Add(kopie);
         }
 
-        foreach (var wagen in _db.Sidecars.FindAll()
-                     .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+        foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
         {
             _db.Sidecars.Remove(wagen);
             moved++;
@@ -793,7 +788,8 @@ public sealed class ContentHashRegistry : IDisposable
     public (int subtitles, int media) PruneDeadMediaAndSubtitles(IEnumerable<string> aliveItemIds)
     {
         var alive = aliveItemIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var dead = _db.Files.FindAll()
+        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        var dead = _db.Files.Project(m => new { m.JellyfinItemId, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId) && !alive.Contains(m.JellyfinItemId!))
             .Select(m => m.OsHash ?? string.Empty)
             .ToList();
@@ -813,7 +809,8 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>Counts of removed rows.</returns>
     public (int subtitles, int media) PruneMissingPathMediaAndSubtitles()
     {
-        var gone = _db.Files.FindAll()
+        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        var gone = _db.Files.Project(m => new { m.Path, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.Path) && !File.Exists(m.Path!))
             .Select(m => m.OsHash ?? string.Empty)
             .ToList();
@@ -866,8 +863,8 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         _db.EnsureFile(mediaHash);
-        var id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var existing = _db.Tracks.FindById(id) ?? new TrackEntity
+        // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
+        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos) ?? new TrackEntity
         {
             MediaHash = mediaHash,
             SubPos = subPos
@@ -965,8 +962,7 @@ public sealed class ContentHashRegistry : IDisposable
             _db.EnsureFile(mediaHash);
         }
 
-        var id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var existing = _db.Tracks.FindById(id);
+        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
 
         // A verdict stands. The observer does not argue with it — that is the difference between
         // recording a fact and re-deciding one.
@@ -1049,8 +1045,7 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        string id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var row = _db.Tracks.FindById(id);
+        var row = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
         if (row == null)
         {
             _db.EnsureFile(mediaHash, m => { });
@@ -1112,7 +1107,7 @@ public sealed class ContentHashRegistry : IDisposable
             return found;
         }
 
-        foreach (var row in _db.Tracks.Find(x => x.MediaHash == mediaHash))
+        foreach (var row in _db.Tracks.FindWhere(x => x.MediaHash == mediaHash))
         {
             if (row.DetectionAttemptedAt != null)
             {
@@ -1161,7 +1156,7 @@ public sealed class ContentHashRegistry : IDisposable
     public List<TrackEntity> GetEmbeds(string? mediaHash)
         => string.IsNullOrEmpty(mediaHash)
             ? new List<TrackEntity>()
-            : _db.Tracks.Find(x => x.MediaHash == mediaHash).OrderBy(x => x.SubPos).ToList();
+            : _db.Tracks.FindWhere(x => x.MediaHash == mediaHash).OrderBy(x => x.SubPos).ToList();
 
     /// <summary>
     /// F-M282: every subtitle datum the registry records for this file — embedded rows and sidecar
@@ -1775,7 +1770,8 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var karte = new Dictionary<(string, int), HashSet<(string, bool)>>();
-        foreach (var embed in _db.Tracks.Find(e => true))
+        // F-M1060: Auskunft statt Objekte — 13.431 Spuren im Kontext fuer drei Felder.
+        foreach (var embed in _db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired }))
         {
             if (embed.MediaHash is null || string.IsNullOrEmpty(embed.Language)
                 || !staffelVon.TryGetValue(embed.MediaHash, out var staffel))
@@ -1891,7 +1887,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var seen = new HashSet<(string, bool)>();
-        foreach (var embed in _db.Tracks.Find(e => true))
+        foreach (var embed in _db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired }))
         {
             if (embed.MediaHash != null && episodes.Contains(embed.MediaHash) && !string.IsNullOrEmpty(embed.Language))
             {
@@ -1921,7 +1917,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var numbers = new HashSet<int>();
-        foreach (var embed in _db.Tracks.Find(e => e.Language == language && e.HearingImpaired == hearingImpaired))
+        foreach (var embed in _db.Tracks.FindWhere(e => e.Language == language && e.HearingImpaired == hearingImpaired))
         {
             if (embed.MediaHash != null && episodes.TryGetValue(embed.MediaHash, out int episode))
             {
@@ -1949,7 +1945,7 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     public List<TrackEntity> GetUploadedEmbeds()
-        => _db.Tracks.Find(x => x.Status == SubtitleStatus.Uploaded).ToList();
+        => _db.Tracks.FindWhere(x => x.Status == SubtitleStatus.Uploaded).ToList();
 
     // -------------------------------------------------------- sidecars (area 3)
 
@@ -2289,7 +2285,7 @@ public sealed class ContentHashRegistry : IDisposable
     public List<SidecarEntity> GetSidecars(string? mediaHash)
         => string.IsNullOrEmpty(mediaHash)
             ? new List<SidecarEntity>()
-            : _db.Sidecars.Find(x => x.MediaHash == mediaHash).ToList();
+            : _db.Sidecars.FindWhere(x => x.MediaHash == mediaHash).ToList();
 
     // ------------------------------------------------------------- content dedupe
 
@@ -3339,7 +3335,7 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        var tracks = _db.Tracks.Find(x => x.MediaHash == mediaHash).ToList();
+        var tracks = _db.Tracks.FindWhere(x => x.MediaHash == mediaHash).ToList();
         if (tracks.Count == 0)
         {
             return false; // kein Spurbeleg, an dem sich die Marke auf eine Quelle abbilden liesse
@@ -4232,24 +4228,45 @@ public sealed class ContentHashRegistry : IDisposable
             return !marke && herkunft.Origin is null;
         }
 
+        // F-M1057: die Pruefung liest eine AUSKUNFT (Schluessel und die Felder, die sie braucht), keine
+        // 13.431 Objekte. Entfernt wird nur, was die Pruefung beanstandet — und diese Zeile wird einzeln
+        // geholt, weil nur die verfolgte Instanz geloescht werden kann.
         int entfernt = 0;
-        foreach (var zeile in _db.Tracks.FindAll().ToList())
+        var spurAuskunft = _db.Tracks.Project(x => new
+        {
+            x.TrackId, x.MediaHash, x.Language, x.HearingImpaired, x.Status, x.Reason, x.ContentHash
+        });
+
+        foreach (var zeile in spurAuskunft)
         {
             if (OhneBeleg(zeile.MediaHash, zeile.Language, zeile.HearingImpaired, zeile.Status, zeile.Reason,
                     GetOrigin(zeile.ContentHash)))
             {
-                _db.Tracks.Remove(zeile);
-                entfernt++;
+                var spur = _db.Tracks.FindById(zeile.TrackId);
+                if (spur != null)
+                {
+                    _db.Tracks.Remove(spur);
+                    entfernt++;
+                }
             }
         }
 
-        foreach (var zeile in _db.Sidecars.FindAll().ToList())
+        var wagenAuskunft = _db.Sidecars.Project(x => new
+        {
+            x.TrackId, x.MediaHash, x.Language, x.HearingImpaired, x.Status, x.Reason, x.Origin
+        });
+
+        foreach (var zeile in wagenAuskunft)
         {
             if (OhneBeleg(zeile.MediaHash, zeile.Language, zeile.HearingImpaired, zeile.Status, zeile.Reason,
                     (zeile.Origin, SourceStore.OriginIdOf(_db, zeile.TrackId, zeile.Origin))))
             {
-                _db.Sidecars.Remove(zeile);
-                entfernt++;
+                var wagen = _db.Sidecars.FindOneWhere(x => x.TrackId == zeile.TrackId && x.Origin == zeile.Origin);
+                if (wagen != null)
+                {
+                    _db.Sidecars.Remove(wagen);
+                    entfernt++;
+                }
             }
         }
 

@@ -2145,7 +2145,7 @@
     },
     "T593": {
       "suite": "endpoints",
-      "checks": 5,
+      "checks": 7,
       "requirement": "F-M971",
       "title": "Ein Verzeichnis-Blick je Item"
     },
@@ -2302,6 +2302,144 @@
       "checks": 2,
       "requirement": "F-M1037",
       "title": "Der oshash-Aufraeumer nennt seinen Bestand"
+    },
+    "T622": {
+      "suite": "sources",
+      "checks": 2,
+      "requirement": "F-M1041",
+      "title": "Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot"
+    },
+    "T623": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1042",
+      "title": "Das Ende einer geschlossenen Zeile steht in der Datei"
+    },
+    "T624": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1043",
+      "title": "Tracker und Zeilenlisten fallen am Laufende; /Memory liest keine Tabelle"
+    },
+    "T625": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1044",
+      "title": "Der Speicherbericht ist ein Schalter, Default off"
+    },
+    "T626": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1044",
+      "title": "Der Speicherbericht steht im Expert-Reiter unter General"
+    },
+    "T627": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1045",
+      "title": "Kontingent-Zeilen nennen das Fenster der Quelle"
+    },
+    "T628": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1046",
+      "title": "Der Store deckelt Cache und Mapping und gibt den Cache am Laufende frei"
+    },
+    "T629": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1047",
+      "title": "Die Pack-Phase hält Kennungen statt Jellyfin-Objekte"
+    },
+    "T630": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1048",
+      "title": "Die Download-Warteschlange hält Plätze statt Jellyfin-Objekte"
+    },
+    "T631": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1049",
+      "title": "Die Bibliothek wird blockweise gelesen statt am Stück"
+    },
+    "T632": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1050",
+      "title": "Der Speicherbericht nennt die Zeilen je Area"
+    },
+    "T633": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1051",
+      "title": "Große Areas werden als Auskunft gelesen, nicht als Objekte"
+    },
+    "T634": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1052",
+      "title": "Eine Marke zu lesen lädt keine Area"
+    },
+    "T635": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1053",
+      "title": "Die Spurensuche fragt die Datenbank"
+    },
+    "T636": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1054",
+      "title": "Die Sprachpflege lädt keine Tabelle"
+    },
+    "T637": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1055",
+      "title": "Eine Wanderung, die nichts ändert, ist keine"
+    },
+    "T638": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1056",
+      "title": "Die Hash-Wanderung lädt keine Spur-Tabelle"
+    },
+    "T639": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1057",
+      "title": "Die Beleg-Prüfung liest eine Auskunft"
+    },
+    "T640": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1058",
+      "title": "Schreiben und Wandern benutzen dieselbe Schreibweise"
+    },
+    "T641": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1059",
+      "title": "Die Datenbank-Auffrischung liest Auskünfte"
+    },
+    "T642": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1060",
+      "title": "Staffelfrage und Aufräumarbeit lesen Auskünfte"
+    },
+    "T643": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1061",
+      "title": "Die Kennungsbildung fragt die Datenbank"
+    },
+    "T644": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1062",
+      "title": "Leser verfolgen nicht"
     }
   }
 }

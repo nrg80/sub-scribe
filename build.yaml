@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.151"
+version: "12.4.2.173"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,48 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).
+  v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables
+       into the context (F-M1061).
+  v12.4.2.171: the season question and the clean-up read projections too — the last whole-table reads in the
+       run are gone (F-M1060).
+  v12.4.2.170: the database refresh reads projections instead of pulling 18,900 rows into the context (F-M1059).
+  v12.4.2.169: the store and the language migration now write the same key — the 869 verdicts rewritten at
+       every start are gone (F-M1058).
+  v12.4.2.168: the evidence check reads a projection instead of all 13,431 track objects (F-M1057).
+  v12.4.2.167: moving a file no longer loads all 13,431 tracks — the lookup goes to the database (F-M1056).
+  v12.4.2.166: the language migration stops rewriting the same 869 verdicts at every start — that was
+       what kept the whole table in memory (F-M1055).
+  v12.4.2.165: the language care no longer loads every row — 18,742 rows were pulled in at every
+       context construction and kept for the life of the process (F-M1054).
+  v12.4.2.164: the track lookup asks the database for the rows it needs — the last 13,431 tracks are
+       no longer pulled in per run (F-M1053).
+  v12.4.2.163: the verdicts are read as projections too — the seeder no longer pulls all 23,242
+       verdicts into the change tracker (F-M1052).
+  v12.4.2.162: the single-row lookup asks the database for that row instead of loading the area —
+       the last 28,217 references came in through the write path (F-M1052).
+  v12.4.2.161: reading a mark no longer loads the whole area — 28,217 references and 23,242 verdicts
+       were pulled in for single-row lookups (F-M1052).
+  v12.4.2.160: the big areas are read as projections, not as objects — the references and verdicts
+       were held as 51,459 entity instances per upload run (F-M1051).
+  v12.4.2.159: the memory report names the rows per area — the sum alone told nobody where the
+       73,041 rows of an upload run come from (F-M1050).
+  v12.4.2.158: the library is read in blocks of 100 — identifiers first, objects only for the block
+       being worked on; an upload run carries a slot per entry instead of 2,765 Jellyfin objects
+       (F-M1049). A short identifier list falls back to the whole library, so no episode is lost.
+  v12.4.2.157: the run no longer keeps the library in memory — the pack phase and the download queue
+       carry identifiers and ask Jellyfin for the one object they are working on (F-M1047, F-M1048).
+       Measured 15.12.2026: 719 -> 845 MB while the download queue was built, +397 MB in an upload run.
+  v12.4.2.156: the memory report switch uses the same row as every other toggle, and its
+       load/save no longer sits in the middle of the chain.
+  v12.4.2.155: the run end frees the row lists too (F-M1043), and the process memory report
+       is a switch in Expert/General, off by default (F-M1044).
+  v12.4.2.154: a run's end survives a restart — the closure written at startup now lands in
+       the data file instead of only in memory (F-M1042).
+  v12.4.2.153: the status page asks the sources in parallel, each with its own limit — one
+       slow source no longer turns every light red (F-M1041).
+  v12.4.2.152: the scan reads Jellyfin's own subtitle list instead of the folder, and a run that
+       saved anything always tells the library (F-M1040, F-M473).
   v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and
        why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said
        nothing, because the refresh built its sweeper without a logger).

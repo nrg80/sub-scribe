@@ -49,6 +49,15 @@ public sealed class ScribeQuotaSnapshot
     /// <summary>Gets or sets the remaining downloads.</summary>
     public int DownloadsRemaining { get; set; }
 
+    /// <summary>
+    /// F-M1045: das Fenster, in dem der Abruf-Topf aufgeht, im Wortlaut der Antwort (`period`, etwa `day`).
+    /// Leer, wenn die Antwort keines nennt — dann bleibt es auch auf der Seite weg.
+    /// </summary>
+    public string? DownloadsPeriod { get; set; }
+
+    /// <summary>F-M1045: dasselbe für den Suchtopf (`search.period`).</summary>
+    public string? SearchPeriod { get; set; }
+
     /// <summary>Gets or sets the server-reported reset of both allowances, in UTC.</summary>
     public DateTime? ResetAtUtc { get; set; }
 
@@ -126,6 +135,7 @@ public sealed class ScribeQuotaSnapshot
                 snap.SearchUsed = Int(s, "used");
                 snap.SearchLimit = Int(s, "limit");
                 snap.SearchRemaining = Int(s, "remaining");
+                snap.SearchPeriod = Text(s, "period") ?? snap.SearchPeriod;
                 snap.ResetAtUtc = Date(s, "reset_at") ?? snap.ResetAtUtc;
             }
 
@@ -134,6 +144,7 @@ public sealed class ScribeQuotaSnapshot
                 snap.DownloadsUsed = Int(d, "used");
                 snap.DownloadsLimit = Int(d, "limit");
                 snap.DownloadsRemaining = Int(d, "remaining");
+                snap.DownloadsPeriod = Text(d, "period") ?? snap.DownloadsPeriod;
                 snap.ResetAtUtc = Date(d, "reset_at") ?? snap.ResetAtUtc;
             }
 
@@ -143,6 +154,19 @@ public sealed class ScribeQuotaSnapshot
         {
             return null;
         }
+    }
+
+    // F-M1045: das Fenster steht in der Antwort der Quelle (`"period": "day"`). Fehlt es oder ist es
+    // kein Text, bleibt das Feld leer — die Zeile nennt dann kein Fenster, statt eines zu erfinden.
+    private static string? Text(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var text = v.GetString();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private static int Int(JsonElement el, string name)

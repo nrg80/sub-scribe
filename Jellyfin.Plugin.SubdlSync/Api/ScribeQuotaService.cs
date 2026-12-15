@@ -564,9 +564,13 @@ public class ScribeQuota : ControllerBase
                         // F-M839: eine Quelle ohne eigenes Abruf-Kontingent nennt ihre Zeile nach dem
                         // Fenster ihrer Rate ("requests (hour)"), nicht nach einer Richtung, die es dort
                         // nicht gibt.
+                        // F-M1045: ein echtes Kontingent behaelt seine Richtung und bekommt das Fenster
+                        // dahinter („downloads (day)") — die fruehere Form setzte das Fenster AN STELLE
+                        // der Richtung, was bei subdl.com aus „downloads" ein „requests" gemacht haette.
                         direction = antwort.Window is { Length: > 0 } fenster839
                             ? "requests (" + fenster839 + ")"
-                            : (richtung ? "downloads" : "requests"),
+                            : (richtung ? "downloads" : "requests")
+                                + (antwort.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
                         plan = antwort.Plan,
                         state = antwort.State.ToString(),
                         limit = antwort.Limit,

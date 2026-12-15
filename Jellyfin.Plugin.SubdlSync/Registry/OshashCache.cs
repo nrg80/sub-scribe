@@ -52,7 +52,7 @@ public sealed class OshashCache
     public string? Lookup(string mediaPath, long size, long mtimeUnix, TimeSpan revalidateEvery, out DateTime validatedUtc)
     {
         validatedUtc = DateTime.MinValue;
-        var e = _db.Oshashes.FindById(mediaPath);
+        var e = _db.Oshashes.FindByIdDetached(mediaPath); // F-M1062: Leser, kein Schreibpfad
         if (e == null || e.Size != size || e.MtimeUnix != mtimeUnix)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash lookup miss {Path}", mediaPath);
@@ -91,7 +91,9 @@ public sealed class OshashCache
 
     public IReadOnlyList<(string Path, long Size, long MtimeUnix, long ValidatedUnix)> Snapshot()
     {
-        return _db.Oshashes.FindAll()
+        // F-M1059: eine Auskunft, keine 1.695 Objekte im Kontext.
+        return _db.Oshashes
+            .Project(e => new { e.Id, e.Size, e.MtimeUnix, e.Updated })
             .Select(e => (e.Id, e.Size, e.MtimeUnix, (long)(e.Updated - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds))
             .ToList();
     }
@@ -151,9 +153,9 @@ public sealed class OshashCache
             }
         }
 
-        var dead = _db.Oshashes.FindAll()
-            .Where(e => !File.Exists(e.Id))
-            .Select(e => e.Id)
+        // F-M1060: erst die Kennungen als Auskunft, dann die Pruefung auf der Platte.
+        var dead = _db.Oshashes.Project(e => e.Id)
+            .Where(id => !File.Exists(id))
             .ToList();
 
         foreach (var p in dead)
@@ -166,7 +168,7 @@ public sealed class OshashCache
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-DB] oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified",
-            dead.Count, _db.Oshashes.FindAll().Count(), libraryRoots.Count);
+            dead.Count, _db.Oshashes.CountWhere(_ => true), libraryRoots.Count);
         return dead.Count;
     }
 
@@ -202,7 +204,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<string> GetAllPaths()
     {
-        return _db.Oshashes.FindAll().Select(e => e.Id).ToList();
+        return _db.Oshashes.Project(e => e.Id).ToList(); // F-M1059: nur die Kennungen
     }
 
     public void Flush()

@@ -348,10 +348,16 @@ public sealed class ScribeSeeder
                 }
 
                 string? mediaPath = item.Path;
-                if (string.IsNullOrEmpty(mediaPath) || !File.Exists(mediaPath))
+                if (string.IsNullOrEmpty(mediaPath))
                 {
                     continue;
                 }
+
+                // F-M1040 (Betreiberentscheidung 15.12.2026: „Dafuer gibt es doch die jf
+                // datenbank"): kein File.Exists auf die Mediendatei. Ob das Item existiert,
+                // sagt Jellyfin — die zweite Meinung von der Platte war eine Notbremse gegen
+                // ein Fenster, in dem die Datenbank ohnehin hinterherhinkt, und kostete
+                // 2.748 Stats je Lauf.
 
                 var qi = new QueueItem
                 {
@@ -372,7 +378,10 @@ public sealed class ScribeSeeder
                 // Zeilen aus der Ablage. Gemessen: vier Verzeichnis-Abfragen je Item, drei davon
                 // innerhalb von Sekunden doppelt.
                 long vorSidecar = itemTakt.ElapsedMilliseconds;
-                var sidecarListing = Registry.SidecarNaming.List(mediaPath);
+                // F-M1040: die Seitenwagen kommen aus Jellyfins Spuren (externe Untertitel mit
+                // Pfad), nicht aus dem Verzeichnis. Kein Dateisystem-Zugriff im Scan.
+                var sidecarListing = Registry.SidecarNaming.FromStreams(
+                    _mediaSourceManager.GetMediaStreams(item.Id));
                 profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
                 var itemStreams = new StreamProbe(_mediaSourceManager, item.Id);
                 // F-M257: record what the container CARRIES before deciding anything about it.
@@ -442,6 +451,16 @@ public sealed class ScribeSeeder
                 if (downloadTodo)
                 {
                     snapshot.Download.Add(Clone(qi));
+                }
+
+                if (LogUtil.DetailEnabled)
+                {
+                    LogUtil.Detail(
+                        _logger,
+                        "[Sub Scribe-Seed] queue \"" + Path.GetFileName(mediaPath) + "\" — direction=" + dir
+                        + ", downloadQueueable=" + downloadQueueable + ", todo=" + downloadTodo
+                        + ", downloadAllowed=" + downloadAllowed + ", anyDownloadEnabled=" + config.AnyDownloadEnabled
+                        + (downloadTodo ? " → queued" : " → NOT queued"));
                 }
 
                 long vorUpTor = itemTakt.ElapsedMilliseconds;
@@ -732,6 +751,8 @@ public sealed class ScribeSeeder
         try
         {
             var db = Plugin.Instance!.SharedDbContext;
+            var targetRaw = TargetLanguagesOf(config);
+            var gateListing = LogGateListing(item, mediaPath, config, sidecarListing, targetRaw);
 
             // F-M217 (27.09.2026, user decision "die id-Aufloesung aus dem Prefilter
             // nehmen"): the id gate is GONE. It asked ResolveIdsOf, which for an item
@@ -751,8 +772,14 @@ public sealed class ScribeSeeder
                 .Where(seat => Sources.SourceSwitches.DownloadOn(seat.Key, config))
                 .Select(seat => seat.Key)
                 .ToList();
-            if (!searchTracker.IsDue(item.Id.ToString(), ScribeDownloadTask.IntervalToGap(config.RefetchInterval), TargetLanguagesOf(config), null, eingeschaltet))
+            var gap = ScribeDownloadTask.IntervalToGap(config.RefetchInterval);
+            bool due = searchTracker.IsDue(item.Id.ToString(), gap, targetRaw, null, eingeschaltet);
+            if (!due)
             {
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe-Seed] gate \"" + Path.GetFileName(mediaPath) + "\" — due=false (refetch window "
+                    + gap + ", sources [" + string.Join(",", eingeschaltet) + "]) → not queued");
                 return false;
             }
 
@@ -760,14 +787,116 @@ public sealed class ScribeSeeder
             // longer drops a pair out of the open list. A pair whose candidates were all gate-rejected
             // stays open and is searched again — the burned-release memory (F-M200) keeps the run from
             // re-fetching the same discards, and the download budget (F-M50) bounds each run.
-            var open = OpenPairsOf(item, mediaPath, TargetLanguagesOf(config), config.DownloadOnlyMissing, probe);
+            var open = OpenPairsOf(item, mediaPath, targetRaw, config.DownloadOnlyMissing, probe, gateListing);
+            LogUtil.Detail(
+                _logger,
+                "[Sub Scribe-Seed] gate \"" + Path.GetFileName(mediaPath) + "\" — due=true, onlyMissing="
+                + config.DownloadOnlyMissing + ", targets raw [" + string.Join(",", targetRaw) + "] → canon ["
+                + CanonicalTargetList(config) + "], required " + RequiredPairs(config).Count + " pair(s), open "
+                + open.Count
+                + (open.Count == 0 ? " → nothing to do" : " → " + string.Join(", ", open.ConvertAll(p => p.ToString()))));
             return open.Count > 0;
         }
-        catch
+        catch (Exception ex)
         {
+            // F-M1038: this branch used to return true without a trace — an item could be queued
+            // without a single line saying why. Fail-open stays, silence does not.
+            LogUtil.Detail(
+                _logger,
+                "[Sub Scribe-Seed] gate \"" + Path.GetFileName(mediaPath) + "\" — prefilter EXCEPTION, queued fail-open: "
+                + ex.GetType().Name + ": " + ex.Message);
             return true; // prefilter failure → treat as todo (pipeline decides)
         }
     }
+
+    /// <summary>
+    /// F-M1038 (Diagnose, Betreiber-Anweisung 15.12.2026): eine Debug-Zeile je Item, die GENAU die
+    /// Beweislage zeigt, ueber die das Download-Tor entschieden hat — woher die Dateiliste kam
+    /// (Aufrufer-Snapshot oder Verzeichnis), wie viele Eintraege sie hatte, was jeder Name ergab,
+    /// und in welchem Zustand das Verzeichnis selbst war. Damit ist eine veraltete Liste von einem
+    /// Parser-Fehlgriff zu unterscheiden: die Zeile traegt Zahl UND Namen, eine leere oder
+    /// abgeschnittene Liste ist sichtbar statt vermutet.
+    /// <para>
+    /// Der Rueckgabewert ist die Liste, die das Tor benutzt: bei Debug wird EINMAL gelesen und
+    /// weitergereicht, statt hier und in <see cref="OpenPairsOf"/> zweimal.
+    /// </para>
+    /// </summary>
+    private IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? LogGateListing(
+        BaseItem item,
+        string mediaPath,
+        Configuration.PluginConfiguration config,
+        IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? sidecarListing,
+        IReadOnlyList<string> targetRaw)
+    {
+        if (!LogUtil.DetailEnabled)
+        {
+            return sidecarListing;
+        }
+
+        // F-M1040: keine Verzeichnis-Ersatzlesung mehr. Der Scan baut die Liste aus Jellyfins
+        // Spuren; fehlt sie, sagt die Zeile das und raet nicht.
+        bool fromCaller = sidecarListing != null;
+        var listing = sidecarListing ?? new List<(string Path, string? Lang, bool HearingImpaired, bool Forced)>();
+
+        const int shown = 12;
+        int take = Math.Min(listing.Count, shown);
+        var parts = new List<string>(take);
+        for (int i = 0; i < take; i++)
+        {
+            var e = listing[i];
+            parts.Add(
+                Path.GetFileName(e.Path) + " => " + (e.Lang ?? "<none>")
+                + (e.HearingImpaired ? "+HI" : string.Empty)
+                + (e.Forced ? "+forced" : string.Empty));
+        }
+
+        string dirState;
+        try
+        {
+            var info = new DirectoryInfo(Path.GetDirectoryName(mediaPath) ?? ".");
+            dirState = info.Exists
+                ? "dir=exists, lastWriteUtc=" + info.LastWriteTimeUtc.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "Z"
+                : "dir=MISSING";
+        }
+        catch (Exception ex)
+        {
+            dirState = "dir=unreadable (" + ex.GetType().Name + ")";
+        }
+
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Seed] gate \"" + Path.GetFileName(mediaPath) + "\" — item=" + item.Id
+            + ", kind=" + item.GetType().Name + ", path=\"" + mediaPath + "\", " + dirState
+            + ", listingSource=" + (fromCaller ? "caller-snapshot" : "directory")
+            + ", entries=" + listing.Count
+            + ", targets raw [" + string.Join(",", targetRaw) + "] → canon [" + CanonicalTargetList(config) + "]"
+            + ", onlyMissing=" + config.DownloadOnlyMissing
+            + ", hearImpaired=" + config.DownloadHearingImpaired
+            + ", autoSync=" + config.QaDownloadAutoSync
+            + ", required=" + RequiredPairs(config).Count + " pair(s)"
+            + (listing.Count > shown
+                ? " | first " + shown + ": " + string.Join(" | ", parts)
+                : " | " + (parts.Count == 0 ? "(no sidecars seen)" : string.Join(" | ", parts))));
+
+        return listing;
+    }
+
+    /// <summary>F-M1038: die Zielsprachen in der Hausform, wie der Vergleich sie sieht.</summary>
+    private static string CanonicalTargetList(Configuration.PluginConfiguration config)
+        => string.Join(
+            ",",
+            TargetLanguagesOfStatic(config).Select(l => LanguageMapper.Canonical(l) ?? l));
+
+    /// <summary>F-M1038: die Pflichtpaare, gegen die das Tor prueft (Sprache plus HI-Variante).</summary>
+    private static List<Registry.SubtitleRef> RequiredPairs(Configuration.PluginConfiguration config)
+        => Registry.SubtitleRef.Required(TargetLanguagesOfStatic(config), config.DownloadHearingImpaired);
+
+    private static List<string> TargetLanguagesOfStatic(Configuration.PluginConfiguration config)
+        => (config.DownloadLanguages ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.ToUpperInvariant())
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// True when the upload pipeline would actually work on this media file FOR AT LEAST ONE SOURCE.
@@ -1212,16 +1341,29 @@ public sealed class ScribeSeeder
             ? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming
                 .EmbeddedPresentLanguages(probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))
             : null;
+        var streamList = streamLangs?.ToList();
 
         var required = Jellyfin.Plugin.SubScribe.Registry.SubtitleRef.Required(
             targets, Plugin.Instance?.Configuration.DownloadHearingImpaired == true);
 
-        return (Plugin.Instance?.Registry
+        var offen = (Plugin.Instance?.Registry
                 ?? throw new InvalidOperationException("registry unavailable"))
-            .OpenPairs(mediaPath, required, streamLangs, onlyOwnDownloads: !onlyMissing,
+            .OpenPairs(mediaPath, required, streamList, onlyOwnDownloads: !onlyMissing,
                 countOriginals: Plugin.Instance?.Configuration.QaDownloadAutoSync != true,
                 listing: sidecarListing,
                 listDirectory: sidecarListing is null);
+
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Seed] pairs \"" + Path.GetFileName(mediaPath) + "\" — reader="
+            + (onlyMissing ? "embedded+sidecars count (DownloadOnlyMissing=true)" : "own downloads only (DownloadOnlyMissing=false)")
+            + ", listing=" + (sidecarListing is null ? "directory read" : "caller snapshot (" + sidecarListing.Count + " entries)")
+            + ", embedded=[" + (streamList == null ? "-" : string.Join(",", streamList)) + "]"
+            + ", required [" + string.Join(", ", required.ConvertAll(r => r.ToString())) + "]"
+            + ", open " + offen.Count
+            + (offen.Count == 0 ? string.Empty : " = [" + string.Join(", ", offen.ConvertAll(r => r.ToString())) + "]"));
+
+        return offen;
     }
 
 

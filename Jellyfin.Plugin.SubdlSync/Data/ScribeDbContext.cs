@@ -446,6 +446,9 @@ public sealed class ScribeDbContext : IDisposable
 
     private readonly string _dbPath;
     private readonly ILogger? _logger;
+
+    /// <summary>F-M1054: der Sprachbefund ist eine Diagnose und laeuft einmal je Prozess.</summary>
+    private static bool _sprachbefundGelaufen;
     private readonly ScribeSqliteContext _db;
 
     /// <summary>
@@ -527,17 +530,17 @@ public sealed class ScribeDbContext : IDisposable
 
         Meta = new ScribeSet<MetaEntity>(_db, e => e.Id);
         Oshashes = new ScribeSet<OshashEntity>(_db, e => e.Id);
-        Files = new ScribeSet<FileEntity>(_db, e => e.OsHash ?? string.Empty, onNew: AssignNewFile);
+        Files = new ScribeSet<FileEntity>(_db, e => e.OsHash ?? string.Empty, onNew: AssignNewFile, keySql: e => e.OsHash ?? string.Empty);
         Tracks = new ScribeSet<TrackEntity>(_db, e => e.MediaHash + "|" + e.SubPos, onNew: AssignNewTrack);
-        Sidecars = new ScribeSet<SidecarEntity>(_db, e => e.ContentHash ?? string.Empty, onNew: AssignNewSidecar);
+        Sidecars = new ScribeSet<SidecarEntity>(_db, e => e.ContentHash ?? string.Empty, onNew: AssignNewSidecar, keySql: e => e.ContentHash ?? string.Empty);
         Counters = new ScribeSet<CounterEntity>(_db, e => e.Key);
         Runs = new ScribeSet<PipelineRunEntity>(_db, e => e.Id.ToString(CultureInfo.InvariantCulture));
         StatusStats = new ScribeSet<StatusStatsEntity>(_db, e => e.Id);
         WorkerRuns = new ScribeSet<WorkerRunEntity>(_db, e => e.Id);
         Packs = new ScribeSet<PackEntity>(_db, e => e.SeasonKey, onNew: AssignNewPack);
         PackTracks = new ScribeSet<PackTrackEntity>(_db, e => e.Key);
-        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key);
-        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key);
+        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
+        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
         BadApples = new ScribeSet<BadAppleEntity>(_db, e => e.Key);
 
         CheckSchemaVersion();
@@ -553,7 +556,8 @@ public sealed class ScribeDbContext : IDisposable
         if (string.IsNullOrEmpty(file.FileId))
         {
             // F-M676: die Id IST der Text — `#yyyyy`, geprüft gegen den Bestand.
-            file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.FindAll().Any(f => f.FileId == ScribeIds.FileIdOf(id))));
+            // F-M1061: die Frage stellt die Datenbank — vorher zog jede neue Datei die ganze Tabelle.
+            file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0));
         }
 
         if (file.Created == default)
@@ -579,7 +583,7 @@ public sealed class ScribeDbContext : IDisposable
         // (Medien-Hash, Position) — daraus wird die Datei und aus ihr die Id.
         string? fileId = string.IsNullOrEmpty(track.MediaHash)
             ? ScribeIds.FileOf(track.TrackId)
-            : Files.FindAll().FirstOrDefault(f => string.Equals(f.OsHash, track.MediaHash, StringComparison.Ordinal))?.FileId;
+            : Files.FindOneWhereDetached(f => f.OsHash == track.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(track.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -633,7 +637,7 @@ public sealed class ScribeDbContext : IDisposable
     {
         string? fileId = string.IsNullOrEmpty(sidecar.MediaHash)
             ? ScribeIds.FileOf(sidecar.TrackId)
-            : Files.FindAll().FirstOrDefault(f => string.Equals(f.OsHash, sidecar.MediaHash, StringComparison.Ordinal))?.FileId;
+            : Files.FindOneWhereDetached(f => f.OsHash == sidecar.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(sidecar.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -675,7 +679,7 @@ public sealed class ScribeDbContext : IDisposable
         {
             // F-M676: `[xxxx]`, geprüft gegen den Bestand.
             pack.PackId = ScribeIds.PackIdOf(ScribeIds.NewPackId(
-                id => Packs.FindAll().Any(p => p.PackId == ScribeIds.PackIdOf(id))));
+                id => Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0));
         }
 
         if (pack.Created == default)
@@ -687,12 +691,12 @@ public sealed class ScribeDbContext : IDisposable
     private List<TrackEntity> TracksOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<TrackEntity>()
-            : Tracks.FindAll().Where(t => string.Equals(t.FileId, fileId, StringComparison.Ordinal)).ToList();
+            : Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId));
 
     private List<SidecarEntity> SidecarsOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<SidecarEntity>()
-            : Sidecars.FindAll().Where(s => string.Equals(s.FileId, fileId, StringComparison.Ordinal)).ToList();
+            : Sidecars.FindWhereDetached(s => s.TrackId.StartsWith(fileId));
 
     /// <summary>Area 0: the single compatibility record describing this data file.</summary>
     public ScribeSet<MetaEntity> Meta { get; }
@@ -782,10 +786,47 @@ public sealed class ScribeDbContext : IDisposable
     public ScribeSqliteContext Context => _db;
 
     /// <summary>
-    /// F-M967: gibt den ChangeTracker frei — die Fassade reicht den Aufruf an den geteilten Kontext
-    /// durch. Aufrufen nur am Laufende, wenn keine Schreibarbeit mehr offen ist.
+    /// F-M967/F-M1043: gibt den ChangeTracker UND die Zeilenlisten der Areas frei — die Fassade reicht
+    /// den Tracker an den geteilten Kontext durch und leert danach die Listen.
+    /// <para>
+    /// Der Tracker allein gibt fast nichts frei: jede Zeile steht zusaetzlich in der Liste ihrer Area
+    /// (<c>Rows()</c> haelt sie fuer den ganzen Plugin-Lebenslauf, weil der Schreibpfad sie als
+    /// Identitaetskarte braucht). Gemessen am 15.12.2026: 46.862 Zeilen, 50-90 MB. Nach dem Lauf haelt
+    /// niemand mehr eine Zeile; der naechste Zugriff liest sie neu und verfolgt sie wieder.
+    /// </para>
+    /// <para>
+    /// Aufrufen NUR am Laufende, wenn keine Schreibarbeit mehr offen ist — und NICHT waehrend eines
+    /// Laufs: der Schreibpfad <c>UpsertCore</c> verlaesst sich darauf, dass die gehaltene Zeile die
+    /// verfolgte Instanz ist. Nach einem Clear waere sie losgeloest, und <c>CurrentValues.SetValues</c>
+    /// auf einem losgeloesten Eintrag schreibt stillschweigend nichts.
+    /// </para>
     /// </summary>
-    public void ReleaseTracker() => _db.ReleaseTracker();
+    public void ReleaseTracker()
+    {
+        _db.ReleaseTracker();
+
+        try
+        {
+            Meta.ForgetCache();
+            Oshashes.ForgetCache();
+            Files.ForgetCache();
+            Tracks.ForgetCache();
+            Sidecars.ForgetCache();
+            Counters.ForgetCache();
+            Runs.ForgetCache();
+            StatusStats.ForgetCache();
+            WorkerRuns.ForgetCache();
+            Packs.ForgetCache();
+            PackTracks.ForgetCache();
+            Uploads.ForgetCache();
+            References.ForgetCache();
+            BadApples.ForgetCache();
+        }
+        catch (Exception)
+        {
+            // Ein Cache, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
+        }
+    }
 
     /// <summary>
     /// Reads area 0 and decides whether this build may write to the file.
@@ -1114,10 +1155,127 @@ public sealed class ScribeDbContext : IDisposable
     /// darf keine Datei als fertig behaupten.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// F-M1054: der Sprachbefund laeuft EINMAL je Prozess.
+    /// <para>
+    /// Er ist eine Diagnose fuer das Protokoll, keine Steuerung. Vorher lief er bei jeder Konstruktion
+    /// des geteilten Kontexts und las dafuer alle Spuren, Beistellungen, Packs, Dateien und Urteile —
+    /// 18.742 Zeilen, die danach wieder freigegeben wurden. Einmal reicht.
+    /// </para>
+    /// </summary>
+    private void SprachbefundEinmal()
+    {
+        if (_sprachbefundGelaufen)
+        {
+            return;
+        }
+
+        _sprachbefundGelaufen = true;
+        ZaehleSprachbefund();
+        ZaehleUnbekannte();
+    }
+
+    /// <summary>
+    /// F-M1054: steht irgendein Sprachwert ausserhalb des Kanons?
+    /// <para>
+    /// Die Frage wird in der Datenbank beantwortet: es kommen nur die VERSCHIEDENEN Werte zurueck
+    /// (ein paar Dutzend), nicht die Zeilen. Nur wenn einer davon wandern muss, lohnt der schwere Weg.
+    /// </para>
+    /// </summary>
+    /// <returns>Wahr, wenn mindestens ein Wert umgeschrieben werden muss.</returns>
+    private bool SpracheBrauchtKanon()
+    {
+        foreach (string? wert in _db.TrackRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.SidecarRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.PackRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.BadAppleRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
+        {
+            string? iso = Language.LanguageMapper.Canonical(wert ?? string.Empty);
+            if (iso != null && !string.Equals(iso, wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.FileRows.AsNoTracking().Select(r => r.LanguagesAvailable).Distinct().ToList())
+        {
+            if (wert != null && !string.Equals(Language.LanguageMapper.CanonicalList(wert), wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (string? wert in _db.FileRows.AsNoTracking().Select(r => r.LastSearchLanguages).Distinct().ToList())
+        {
+            if (wert != null && !string.Equals(Language.LanguageMapper.CanonicalList(wert), wert, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        // Die Urteile tragen die Sprache im Schluessel — hier entscheidet der Tag nach dem zweiten '|'.
+        foreach (string id in _db.PackSeasonRows.AsNoTracking().Select(r => r.Id).ToList())
+        {
+            int zweiter = id.IndexOf('|', id.IndexOf('|', StringComparison.Ordinal) + 1);
+            if (zweiter <= 0 || zweiter + 1 >= id.Length)
+            {
+                continue;
+            }
+
+            string tag = id[(zweiter + 1)..];
+            int leer = tag.IndexOf(' ', StringComparison.Ordinal);
+            string sprache = leer < 0 ? tag : tag[..leer];
+            string? iso = Language.LanguageMapper.Canonical(sprache);
+            if (iso != null
+                && !string.Equals(iso, sprache, StringComparison.Ordinal)
+                && !string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void NormaliseLanguages()
     {
         try
         {
+            // F-M1054: erst fragen, ob es ueberhaupt etwas zu tun gibt. Der Block unten laedt JEDE Zeile
+            // in den Kontext — 13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien — und der geteilte
+            // Kontext behaelt sie, solange der Prozess lebt (18.742 Zeilen im Leerlauf am 15.12.2026).
+            // Stehen alle Werte schon im Kanon, wird keine Zeile geladen; das ist nach dem ersten Start
+            // dieser Fassung der Normalfall.
+            if (!SpracheBrauchtKanon())
+            {
+                SprachbefundEinmal();
+                return;
+            }
+
             int geaendert = 0;
             foreach (var row in _db.TrackRows.ToList())
             {
@@ -1238,7 +1396,20 @@ public sealed class ScribeDbContext : IDisposable
                     continue;
                 }
 
+                // F-M1058: der Schluessel steht in EINER Schreibweise — Grossbuchstaben, wie ihn die Wanderung
+                // und die Pruefungen fuehren. Vorher senkte PackSeasonStore.KeyOf den Tag beim Schreiben
+                // ("ger non-hi"), die Wanderung hob ihn beim Start ("DEU non-HI") — und jeder Lauf legte ihn
+                // wieder klein an. Das Spiel lief 869 Zeilen pro Start.
                 string neuerSchluessel = kopf + kanon.ToUpperInvariant() + variante;
+
+                // F-M1055: steht der Schluessel schon so da, ist nichts zu wandern. Vorher schrieb jeder
+                // Start dieselben 869 Urteile neu (entfernen, gleich wieder einsetzen) und meldete sie als
+                // Aenderung — der Befund sah Arbeit, wo keine war.
+                if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 _db.PackSeasonRows.Remove(row);
                 if (urteileNachId.TryGetValue(neuerSchluessel, out var ziel))
                 {
@@ -1286,8 +1457,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: {Count} language tag(s) rewritten to ISO 639-2/T (F-M790).", geaendert);
             }
 
-            ZaehleSprachbefund();
-            ZaehleUnbekannte();
+            SprachbefundEinmal();
         }
         catch (Exception ex)
         {
@@ -2226,6 +2396,19 @@ public sealed class ScribeSqliteContext : DbContext
             {
                 // Ein Tracker, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
             }
+
+            try
+            {
+                // F-M1046: der Seitencache wird freigegeben, statt auf den naechsten GC zu warten.
+                // Er haengt an dieser Verbindung; gepoolte Geschwister behalten ihren eigenen, kleinen
+                // Cache (Deckel 8 MB aus ConfigurePragmas).
+                Database.ExecuteSqlRaw("PRAGMA shrink_memory;");
+            }
+            catch (Exception)
+            {
+                // Ein Cache, der sich nicht freigeben laesst, ist kein Grund, einen Lauf zu verlieren.
+            }
+
         }
     }
 
@@ -2508,6 +2691,15 @@ public sealed class ScribeSqliteContext : DbContext
         Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
         Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
         Database.ExecuteSqlRaw("PRAGMA synchronous=NORMAL;");
+
+        // F-M1046 (Betreiberfrage 15.12.2026: „Are there generell recommendations how to handle a
+        // sqllite db to optimise pace and ram at the same time?"): der Seitencache wird ausdruecklich
+        // auf den Vorgabewert 2 MB je Verbindung gesetzt (-2000 zaehlt KiB; ein positiver Wert zaehlte
+        // Seiten). Gemessen am 15.12.2026 an einer Datei mit 50.000 Zeilen / 14,9 MB: cache_size
+        // 100 KiB bis 100 MB aendern weder die Laufzeit (0,46-0,54 s) noch den Spitzen-RSS — die
+        // Seitencache des Betriebssystems traegt die Arbeit, nicht SQLite. Der Deckel steht hier,
+        // damit der Wert nicht mit einer anderen SQLite-Uebersetzung wandert; mehr RAM gibt er nicht her.
+        Database.ExecuteSqlRaw("PRAGMA cache_size=-2000;");
     }
 
     /// <summary>
@@ -2771,6 +2963,9 @@ public sealed class ScribeSet<TEntity>
 {
     private readonly ScribeSqliteContext _db;
     private readonly Func<TEntity, string> _keyText;
+
+    /// <summary>F-M1052: derselbe Schluessel als Ausdruck, damit die Datenbank ihn lesen kann.</summary>
+    private readonly Expression<Func<TEntity, string>>? _keySql;
     private bool _dirty = true;
 
     /// <summary>
@@ -2778,11 +2973,16 @@ public sealed class ScribeSet<TEntity>
     /// </summary>
     /// <param name="db">The owning context.</param>
     /// <param name="keyText">Reads the business key as text, for in-memory lookup.</param>
-    public ScribeSet(ScribeSqliteContext db, Func<TEntity, string> keyText, Action<TEntity>? onNew = null)
+    public ScribeSet(
+        ScribeSqliteContext db,
+        Func<TEntity, string> keyText,
+        Action<TEntity>? onNew = null,
+        Expression<Func<TEntity, string>>? keySql = null)
     {
         _db = db;
         _keyText = keyText;
         _onNew = onNew;
+        _keySql = keySql;
     }
 
     /// <summary>
@@ -2829,6 +3029,132 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
+    /// F-M1051: eine Auskunft ueber die Area, ohne die Area zu holen.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindAll"/> zieht die ganze Tabelle in die Identity Map und
+    /// haelt sie fuer die Lebensdauer des geteilten Kontexts. Fuer eine Zaehlung, eine Menge von Kennungen
+    /// oder eine Zuordnung braucht niemand die Zeile — nur die Spalten, die die Auskunft traegt. Gemessen
+    /// am 15.12.2026 hielt ein Upload-Lauf so 28.217 Belege und 23.242 Urteile als Objekte, 72 Prozent
+    /// aller gehaltenen Zeilen.
+    /// </para>
+    /// <para>
+    /// Gelesen wird ohne Verfolgung und ohne Objekt: die Auswahl uebersetzt EF in eine Abfrage, die nur
+    /// die verlangten Spalten liefert. Das Ergebnis ist eine Liste kleiner Werte, die der Aufrufer sofort
+    /// wieder fallen lassen kann.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
+    /// <param name="selector">Die Spalten der Auskunft.</param>
+    /// <returns>Die Auskunft, eine Zeile je Datensatz.</returns>
+    public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Select(selector).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1051: dieselbe Auskunft, aber schon in der Datenbank gefiltert.
+    /// <para>
+    /// WARUM DIE BEDINGUNG MITGEHT: die Suche nach den Spuren EINER Datei holte bisher die ganze Tabelle
+    /// (13.431 Zeilen) und filterte im Speicher. Der Filter gehoert in die Abfrage — dann kommt zurueck,
+    /// was gebraucht wird, und nichts sonst.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
+    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
+    /// <param name="selector">Die Spalten der Auskunft.</param>
+    /// <returns>Die Auskunft, eine Zeile je Treffer.</returns>
+    public List<TResult> Project<TResult>(
+        Expression<Func<TEntity, bool>> where,
+        Expression<Func<TEntity, TResult>> selector)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1053: die Treffer einer Bedingung, in der Datenbank gesucht.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="Find"/> und <see cref="FindAll"/> gehen ueber
+    /// <see cref="Rows"/> und ziehen die GANZE Area in den Kontext. Die Spurensuche nach EINEM Hash
+    /// holte so 13.431 Zeilen. Hier sucht die Datenbank, und nur die Treffer kommen zurueck — verfolgt,
+    /// weil der Aufrufer sie meist schreibt.
+    /// </para>
+    /// </summary>
+    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
+    /// <returns>Die Treffer.</returns>
+    public List<TEntity> FindWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().Where(where).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1053: der erste Treffer einer Bedingung, in der Datenbank gesucht.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Der Treffer oder null.</returns>
+    public TEntity? FindOneWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().FirstOrDefault(where);
+        }
+    }
+
+    /// <summary>
+    /// F-M1062: der erste Treffer einer Bedingung, ohne die Zeile zu verfolgen.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindOneWhere"/> liefert eine VERFOLGTE Zeile — richtig fuer
+    /// den Schreibpfad, falsch fuer einen Leser. Weil der Kontext so lange lebt wie der Prozess, sammelt
+    /// jeder Leser seine Zeilen an: gemessen am 15.12.2026 lagen im Lauf alle vier grossen Tabellen im
+    /// Kontext (13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien, 1.695 Oshash), obwohl niemand sie
+    /// schreiben wollte.
+    /// </para>
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Der Treffer oder null, ohne Verfolgung.</returns>
+    public TEntity? FindOneWhereDetached(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);
+        }
+    }
+
+    /// <summary>
+    /// F-M1062: alle Treffer einer Bedingung, ohne sie zu verfolgen.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Die Treffer, ohne Verfolgung.</returns>
+    public List<TEntity> FindWhereDetached(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Where(where).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1051: eine Zahl, in der Datenbank gezaehlt.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Die Zahl der Treffer.</returns>
+    public int CountWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Count(where);
+        }
+    }
+
+    /// <summary>
     /// F-M770: die Zahl der Zeilen, ohne die Zeilen selbst in den Kontext zu holen.
     /// </summary>
     /// <returns>The number of rows.</returns>
@@ -2857,9 +3183,58 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row, or null.</returns>
     public TEntity? FindById(string id)
     {
+        // F-M1052: wo der Schluessel uebersetzbar ist, fragt die Datenbank nach der EINEN Zeile. Der
+        // alte Weg ging ueber Rows() und zog damit die ganze Tabelle in den Kontext — fuer eine Zeile.
+        // Verfolgt bleibt die Zeile trotzdem: der Schreibpfad braucht die Instanz, die gespeichert wird,
+        // und EF gibt bei einer verfolgten Abfrage die bereits verfolgte Instanz zurueck.
+        if (_keySql != null)
+        {
+            var where = Expression.Lambda<Func<TEntity, bool>>(
+                Expression.Equal(_keySql.Body, Expression.Constant(id)),
+                _keySql.Parameters);
+
+            lock (_db.Gate)
+            {
+                return _db.Set<TEntity>().FirstOrDefault(where);
+            }
+        }
+
         lock (_db.Gate)
         {
             return Rows().FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>
+    /// F-M1052: EINE Zeile lesen, ohne die Area zu laden.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindById"/> geht ueber <see cref="Rows"/> und zieht damit
+    /// die GANZE Tabelle in den Kontext — beim ersten Schlag, fuer eine einzige Zeile. Gemessen am
+    /// 15.12.2026 standen so 28.217 Belege und 23.242 Urteile im Speicher, obwohl der Lauf sie nie
+    /// brauchte: jeder Blick auf eine Marke holte die Area. Hier fragt die Datenbank nach dem
+    /// Schluessel, und zurueck kommt eine losgeloeste Zeile.
+    /// </para>
+    /// <para>
+    /// Nur fuer LESER. Wer die Zeile aendern will, nimmt weiterhin <see cref="FindById"/>: nur dort ist
+    /// die Instanz die, die gespeichert wird.
+    /// </para>
+    /// </summary>
+    /// <param name="id">Der Schluessel.</param>
+    /// <returns>Die Zeile oder null; ohne uebersetzbaren Schluessel der alte Weg.</returns>
+    public TEntity? FindByIdDetached(string id)
+    {
+        if (_keySql == null)
+        {
+            return FindById(id);
+        }
+
+        var where = Expression.Lambda<Func<TEntity, bool>>(
+            Expression.Equal(_keySql.Body, Expression.Constant(id)),
+            _keySql.Parameters);
+
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);
         }
     }
 
@@ -3204,6 +3579,25 @@ public sealed class ScribeSet<TEntity>
         }
 
         return _rowCache;
+    }
+
+    /// <summary>
+    /// F-M1043: gibt die gecachte Zeilenliste frei und laesst sie beim naechsten Zugriff neu laden.
+    /// <para>
+    /// Die Liste ist bewusst eine Identitaetskarte (siehe <c>Rows</c>): der Schreibpfad setzt voraus,
+    /// dass die Zeile, die ein Aufrufer haelt, DIESELBE Instanz ist, die der Kontext verfolgt. Sie
+    /// ueber den ganzen Plugin-Lebenslauf zu halten, kostet aber den vollen Tabelleninhalt an Speicher
+    /// — gemessen am 15.12.2026: 46.862 Zeilen. Am Laufende haelt niemand mehr eine Zeile, also darf
+    /// sie weg; der naechste Lauf liest sie einmal neu und verfolgt sie wieder.
+    /// </para>
+    /// </summary>
+    internal void ForgetCache()
+    {
+        lock (_db.Gate)
+        {
+            _rowCache.Clear();
+            _dirty = true;
+        }
     }
 
     private List<TEntity> _rowCache = new();

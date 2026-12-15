@@ -555,7 +555,8 @@ internal static class Program
 
         // ── 32. F-M434: die Episoden einer Staffel werden zur Pack-Zeit wirklich gefunden ─
         Console.WriteLine("32. The files are reachable when the pack phase asks");
-        Check(upload.Contains("_seasonEpisodes[known.Key] = known.Value;", StringComparison.Ordinal),
+        // F-M1047: die Ablage fuehrt seit 15.12.2026 Kennungen; weitergegeben wird, was der Scan fand.
+        Check(upload.Contains("_seasonEpisodeIds[known.Key] = known.Value;", StringComparison.Ordinal),
             "F-M434: the completeness scan hands its episode items to the filler — the pack phase runs before the item loop");
         Check(upload.Contains("matched through ResolveIdsRaw, not through episode.Series", StringComparison.Ordinal),
             "F-M434: an episode is identified by its ids, not by a series object that may not be loaded");

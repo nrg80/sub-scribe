@@ -173,6 +173,28 @@ public class RunSummary
 public sealed class UploadPipeline : IPackFiller
 {
     /// <summary>
+    /// F-M1049: ein Platz in der Upload-Warteschlange — die Kennung und das, was der Lauf ohne das
+    /// Jellyfin-Objekt entscheiden kann.
+    /// <para>
+    /// WARUM ES IHN GIBT: der Lauf braucht je Eintrag Name, Pfad, Anlagedatum und die Auskunft, ob eine
+    /// Kennung da ist. Er braucht das Objekt selbst nur in dem Durchlauf, der es bearbeitet. Bis
+    /// 12.4.2.157 stand hier eine Liste aller 2.765 Objekte; sie kostete knapp 400 MB und lag bis zum
+    /// Laufende. Der Platz kostet rund 100 Byte.
+    /// </para>
+    /// </summary>
+    /// <param name="Id">Die Kennung des Bibliothekseintrags.</param>
+    /// <param name="Path">Der Dateipfad (fuer den Extraktions-Vorlauf).</param>
+    /// <param name="Name">Der Anzeigename (fuer Zeilen im Log).</param>
+    /// <param name="WithoutIds">True, wenn weder IMDb- noch TMDB-Kennung vorliegt.</param>
+    /// <param name="Created">Das Anlagedatum (F-M59: LIFO nach diesem Wert).</param>
+    internal readonly record struct UploadSlot(
+        Guid Id,
+        string? Path,
+        string Name,
+        bool WithoutIds,
+        DateTime Created);
+
+    /// <summary>
     /// F-M613: meldet der Pumpe die naechsten bis zu drei Dateien, die wirklich Arbeit brauchen
     /// (in der Warteschlange und mit Textspuren). Wird an JEDEM Gegenstand aufgerufen, auch wenn er
     /// uebersprungen wird — sonst laeuft die Pumpe leer und jede Extraktion faengt kalt an.
@@ -183,13 +205,14 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="runCt">Abbruch des Laufs.</param>
     private void MeldeVorlauf(
         ExtractionLookahead vorlauf,
-        IReadOnlyList<MediaBrowser.Controller.Entities.BaseItem> items,
+        IReadOnlyList<UploadSlot> items,
         int itemIndex,
         CancellationToken runCt)
     {
         var kandidaten = new List<(string Path, List<int> Positions)>();
         for (int i = itemIndex + 1; i < items.Count && kandidaten.Count < 3; i++)
         {
+            // F-M1049: der Platz fuehrt Pfad und Kennung — der Vorlauf braucht kein Objekt.
             var naechste = items[i];
             if (string.IsNullOrWhiteSpace(naechste.Path))
             {
@@ -304,14 +327,17 @@ public sealed class UploadPipeline : IPackFiller
     /// F-M389: the episode children of a season, per (series IMDb id, season), read once for all
     /// fills of that season. A filler call costs a library walk; eight of them must not cost eight.
     /// </summary>
-    private readonly Dictionary<(string ImdbId, int Season), List<BaseItem>> _seasonEpisodes = new();
+    // F-M1047: nur Kennungen, nicht die Objekte. 2.765 Folgen als BaseItem waren ~390 MB (gemessen
+    // 15.12.2026: Upload-Lauf 1.692 Items, +397 MB); als Guid sind es ~0,4 MB, und das Objekt wird
+    // geholt, wenn eine Phase es braucht.
+    private readonly Dictionary<(string ImdbId, int Season), List<Guid>> _seasonEpisodeIds = new();
 
     /// <summary>
     /// F-M389: the episode items of every COMPLETE season found at run start. The fill-only plan needs
     /// them (a season the queue no longer touches has no anchor at all) and the season index already
     /// walked the library once — a second walk for the same answer would be waste.
     /// </summary>
-    private readonly Dictionary<(string ImdbId, int Season), List<BaseItem>> _completeSeasonItems = new();
+    private readonly Dictionary<(string ImdbId, int Season), List<Guid>> _completeSeasonItemIds = new();
 
     /// <summary>
     /// F-M737: die geprüfte Identität einer Serie, einmal je Lauf und Serie. Jellyfin führt
@@ -736,8 +762,8 @@ public sealed class UploadPipeline : IPackFiller
         // F-M389: one run, one view of the seasons it works. A fresh pipeline is built per run, but
         // an anchor must never outlive the selection it was read under.
         _seasonAnchors.Clear();
-        _seasonEpisodes.Clear();
-        _completeSeasonItems.Clear();
+        _seasonEpisodeIds.Clear();
+        _completeSeasonItemIds.Clear();
         _packIdentity.Clear(); // F-M737: je Lauf neu fragen, nicht aus dem vorigen antworten
         _packsInSeason.Clear();
         _packsInSeasonSource.Clear(); // F-M643: dieselbe Frische je Quelle
@@ -751,18 +777,35 @@ public sealed class UploadPipeline : IPackFiller
         // den Nenner umstellt.
         int warteschlange = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true).QueueTotal;
 
-        var items = CollectItems(_config.SelectedLibraries);
+        // F-M1049: die Bibliothek wird stueckweise gelesen — Kennungen und Platzfelder je Block, kein
+        // Objekt bleibt ueber den Block hinaus am Leben. Bis 12.4.2.157 stand hier eine Liste aller
+        // 2.765 Jellyfin-Objekte, die der Lauf bis zu seinem Ende mitfuehrte.
+        var items = new List<UploadSlot>();
+        foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+        {
+            foreach (var it in block)
+            {
+                var (im, tm, _, _, _) = ResolveIdsRaw(it);
+                // (user decision 08.09.2026): id-less items go to the BACK — their 15-min metadata
+                // ladder must not block items that already have ids. The decision is taken here, while
+                // the object exists, and travels with the slot.
+                items.Add(new UploadSlot(
+                    it.Id,
+                    it.Path,
+                    it.Name,
+                    string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm),
+                    it.DateCreated));
+            }
+        }
+
         summary.FilesSeen = items.Count; // (not logged — stats-free log)
 
-        // (user decision 08.09.2026): id-less items go to the BACK — their
-        // 15-min metadata ladder must not block items that already have ids.
-        // Stable partition, no TMDB calls (raw metadata only).
-        var withIds = new List<BaseItem>();
-        var withoutIds = new List<BaseItem>();
+        // Stable partition, no TMDB calls (the decision was made during the walk).
+        var withIds = new List<UploadSlot>();
+        var withoutIds = new List<UploadSlot>();
         foreach (var it in items)
         {
-            var (im, tm, _, _, _) = ResolveIdsRaw(it);
-            (string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm) ? withoutIds : withIds).Add(it);
+            (it.WithoutIds ? withoutIds : withIds).Add(it);
         }
 
         if (withoutIds.Count > 0)
@@ -781,7 +824,7 @@ public sealed class UploadPipeline : IPackFiller
         // requests). The id-partition keeps priority (user decision: "id-less items go
         // to the back") — id-less items stay at the back even when newer.
         items = items
-            .Select((it, i) => (Item: it, Pos: i, Created: it.DateCreated))
+            .Select((it, i) => (Item: it, Pos: i, Created: it.Created))
             .OrderByDescending(x => x.Created)
             .ThenBy(x => x.Pos)
             .Select(x => x.Item)
@@ -1221,7 +1264,19 @@ public sealed class UploadPipeline : IPackFiller
 
         for (int itemIndex = 0; itemIndex < items.Count; itemIndex++)
         {
-            var item = items[itemIndex];
+            // F-M1049: der Platz fuehrt die Kennung; das Objekt wird fuer diesen einen Durchlauf
+            // geholt und danach wieder fallengelassen. Kennt die Bibliothek den Eintrag nicht mehr,
+            // faellt er aus dem Lauf, statt ihn zu beenden.
+            var platz = items[itemIndex];
+            var item = _libraryManager.GetItemById(platz.Id);
+            if (item is null)
+            {
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe] upload: library entry {Name} ({Id}) is gone — skipped (F-M1049).",
+                    platz.Name, platz.Id);
+                continue;
+            }
 
             // F-M598: das vorige Item ist so lange gelaufen — die Zahl macht sichtbar, ob die Zeit in
             // einem einzelnen Item steckt (Extraktion, viele Spuren) oder zwischen den Items.
@@ -5027,12 +5082,60 @@ public sealed class UploadPipeline : IPackFiller
 
         // The same collection the run itself uses (path scope, not library name — F-M189), so the
         // seasons judged here are the seasons this run can actually see.
-        List<BaseItem> episodes;
+        // F-M1049: gelesen wird blockweise; gehalten werden nur Staffelnummern und Kennungen.
+        int gesehen = 0;
+        var present = new Dictionary<(string ImdbId, int Season), List<int>>();
+        var tmdbOf = new Dictionary<(string ImdbId, int Season), string?>();
+        // F-M389: the items themselves, one per episode number — a fill-only pack has to reach the
+        // files the queue no longer hands it.
+        var itemsOf = new Dictionary<(string ImdbId, int Season), List<Guid>>();
         try
         {
-            episodes = CollectItems(_config.SelectedLibraries);
+            foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+            {
+                foreach (var episode in block)
+                {
+                    gesehen++;
+                    var (imdb, tmdb, season, number, isSeries) = ResolveIdsRaw(episode);
+                    if (!isSeries || string.IsNullOrWhiteSpace(imdb) || season < 1 || number < 1)
+                    {
+                        continue;
+                    }
+
+                    // F-M737: erst die Identität, dann der Schluessel. Sonst zaehlt die Staffel unter der
+                    // Kennung, die Jellyfins Suche vergeben hat, und eine Staffel mit acht Folgen sieht aus
+                    // wie eine mit 262 — „nicht vollstaendig", kein Pack, und das Urteil bleibt gespeichert.
+                    var geprueft = await VerifiedSeriesIdentityAsync(imdb!, tmdb, episode, ct).ConfigureAwait(false);
+                    imdb = geprueft.Imdb;
+                    tmdb = geprueft.Tmdb;
+
+                    var key = (imdb!, season);
+                    if (!present.TryGetValue(key, out var numbers))
+                    {
+                        numbers = new List<int>();
+                        present[key] = numbers;
+                        itemsOf[key] = new List<Guid>();
+                    }
+
+                    if (!numbers.Contains(number))
+                    {
+                        numbers.Add(number);
+                        itemsOf[key].Add(episode.Id);
+                    }
+
+                    if (!tmdbOf.ContainsKey(key) && !string.IsNullOrWhiteSpace(tmdb))
+                    {
+                        tmdbOf[key] = tmdb;
+                    }
+                }
+            }
+
             walkMs = paketTakt.ElapsedMilliseconds;
-            LogUtil.Detail(_logger, "[Sub Scribe] PACK — library walk {Count} item(s) in {Ms} ms (F-M599)", episodes.Count, walkMs);
+            LogUtil.Detail(_logger, "[Sub Scribe] PACK — library walk {Count} item(s) in {Ms} ms (F-M599)", gesehen, walkMs);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -5040,54 +5143,14 @@ public sealed class UploadPipeline : IPackFiller
             return result;
         }
 
-        var present = new Dictionary<(string ImdbId, int Season), List<int>>();
-        var tmdbOf = new Dictionary<(string ImdbId, int Season), string?>();
-        // F-M389: the items themselves, one per episode number — a fill-only pack has to reach the
-        // files the queue no longer hands it.
-        var itemsOf = new Dictionary<(string ImdbId, int Season), List<BaseItem>>();
-        foreach (var episode in episodes)
-        {
-            var (imdb, tmdb, season, number, isSeries) = ResolveIdsRaw(episode);
-            if (!isSeries || string.IsNullOrWhiteSpace(imdb) || season < 1 || number < 1)
-            {
-                continue;
-            }
-
-            // F-M737: erst die Identität, dann der Schluessel. Sonst zaehlt die Staffel unter der
-            // Kennung, die Jellyfins Suche vergeben hat, und eine Staffel mit acht Folgen sieht aus
-            // wie eine mit 262 — „nicht vollstaendig", kein Pack, und das Urteil bleibt gespeichert.
-            var geprueft = await VerifiedSeriesIdentityAsync(imdb!, tmdb, episode, ct).ConfigureAwait(false);
-            imdb = geprueft.Imdb;
-            tmdb = geprueft.Tmdb;
-
-            var key = (imdb!, season);
-            if (!present.TryGetValue(key, out var numbers))
-            {
-                numbers = new List<int>();
-                present[key] = numbers;
-                itemsOf[key] = new List<BaseItem>();
-            }
-
-            if (!numbers.Contains(number))
-            {
-                numbers.Add(number);
-                itemsOf[key].Add(episode);
-            }
-
-            if (!tmdbOf.ContainsKey(key) && !string.IsNullOrWhiteSpace(tmdb))
-            {
-                tmdbOf[key] = tmdb;
-            }
-        }
-
         // F-M433: the pack phase runs BEFORE the item loop (F-M429), so the anchors that loop fills are
         // still empty when a pack asks its files. This scan has already walked every episode of every
         // season — hand its items over instead of enumerating the library a second time.
         foreach (var known in itemsOf)
         {
-            if (!_seasonEpisodes.ContainsKey(known.Key))
+            if (!_seasonEpisodeIds.ContainsKey(known.Key))
             {
-                _seasonEpisodes[known.Key] = known.Value;
+                _seasonEpisodeIds[known.Key] = known.Value;
             }
         }
 
@@ -5155,7 +5218,7 @@ public sealed class UploadPipeline : IPackFiller
             // release names. Is the season already up as a pack for the languages the store knows, and
             // does any of them cover every aired episode? Only then are release groups worth reading,
             // and only then does anything get extracted.
-            string saisonSignatur = SeasonSignatureOf(itemsOf[entry.Key], aired);
+            string saisonSignatur = SeasonSignatureOf(ResolveItems(itemsOf[entry.Key]), aired);
 
             // F-M611: die Signatur bleibt fuer den Koordinator liegen — er schreibt damit die Urteile
             // „kein Pack" (Füllversuch gescheitert) und befolgt sie beim naechsten Lauf.
@@ -5279,7 +5342,7 @@ public sealed class UploadPipeline : IPackFiller
             // Bildrate — eine Staffel aus zwei Gruppen ist kein Pack. Es gewinnt die Gruppe, die alle
             // ausgestrahlten Folgen stellt; nur ihre Dateien duerfen mit.
             var groupOf = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in itemsOf[entry.Key])
+            foreach (var item in ResolveItems(itemsOf[entry.Key]))
             {
                 var (_, _, _, groupNumber, groupIsSeries) = ResolveIdsRaw(item);
                 if (!groupIsSeries || groupNumber < 1)
@@ -5309,10 +5372,12 @@ public sealed class UploadPipeline : IPackFiller
             if (SeasonPack.IsComplete(aired, entry.Value) && completeGroup != null)
             {
                 result[entry.Key] = aired;
-                _completeSeasonItems[entry.Key] = itemsOf[entry.Key]
+                // F-M1047: die Objekte leben nur fuer diese eine Staffel, danach bleiben die Kennungen.
+                _completeSeasonItemIds[entry.Key] = ResolveItems(itemsOf[entry.Key])
                     .Where(x => string.Equals(
                         SeasonPack.ReleaseGroup(x.Path) ?? SeasonPack.UnknownGroup, completeGroup,
                         StringComparison.OrdinalIgnoreCase))
+                    .Select(x => x.Id)
                     .ToList();
                 LogUtil.PerItem(_config.LogMode,
                     _logger,
@@ -5336,10 +5401,12 @@ public sealed class UploadPipeline : IPackFiller
             else if (completeGroup != null)
             {
                 result[entry.Key] = aired;
-                _completeSeasonItems[entry.Key] = itemsOf[entry.Key]
+                // F-M1047: die Objekte leben nur fuer diese eine Staffel, danach bleiben die Kennungen.
+                _completeSeasonItemIds[entry.Key] = ResolveItems(itemsOf[entry.Key])
                     .Where(x => string.Equals(
                         SeasonPack.ReleaseGroup(x.Path) ?? SeasonPack.UnknownGroup, completeGroup,
                         StringComparison.OrdinalIgnoreCase))
+                    .Select(x => x.Id)
                     .ToList();
                 LogUtil.PerItem(_config.LogMode,
                     _logger,
@@ -6293,12 +6360,34 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
     /// <returns>The candidate items of that season.</returns>
+    /// <summary>
+    /// F-M1047: holt die Objekte zu Kennungen, wenn eine Phase sie braucht. Die Bibliothek haelt die
+    /// Folgen nicht dauerhaft im Speicher; ein Aufruf materialisiert genau die Objekte der gefragten
+    /// Staffel und gibt sie mit dem Rueckgabewert wieder frei.
+    /// </summary>
+    /// <param name="ids">Die Kennungen, in der Reihenfolge des Bibliothekswalks.</param>
+    /// <returns>Die gefundenen Objekte; eine Kennung ohne Objekt faellt weg.</returns>
+    private List<BaseItem> ResolveItems(IReadOnlyList<Guid> ids)
+    {
+        var items = new List<BaseItem>(ids.Count);
+        foreach (var id in ids)
+        {
+            var item = _libraryManager.GetItemById(id);
+            if (item != null)
+            {
+                items.Add(item);
+            }
+        }
+
+        return items;
+    }
+
     private List<BaseItem> SeasonItems(string imdbId, int season)
     {
         var key = (imdbId, season);
-        if (!_seasonEpisodes.TryGetValue(key, out var episodes))
+        if (!_seasonEpisodeIds.TryGetValue(key, out var ids))
         {
-            episodes = new List<BaseItem>();
+            var episodes = new List<BaseItem>();
             if (_seasonAnchors.TryGetValue(key, out var anchor) && anchor.GetParent() is Folder seasonFolder)
             {
                 try
@@ -6319,10 +6408,13 @@ public sealed class UploadPipeline : IPackFiller
                 episodes.AddRange(CollectItems(_config.SelectedLibraries));
             }
 
-            _seasonEpisodes[key] = episodes;
+            // F-M1047: behalten werden nur die Kennungen; die Objekte dieser einen Staffel fallen
+            // danach wieder weg.
+            ids = episodes.Select(x => x.Id).ToList();
+            _seasonEpisodeIds[key] = ids;
         }
 
-        return episodes;
+        return ResolveItems(ids);
     }
 
     /// <summary>
@@ -6642,7 +6734,7 @@ public sealed class UploadPipeline : IPackFiller
 
         foreach (var entry in complete)
         {
-            if (!_completeSeasonItems.TryGetValue(entry.Key, out var allEpisodes) || allEpisodes.Count == 0)
+            if (!_completeSeasonItemIds.TryGetValue(entry.Key, out var allEpisodeIds) || allEpisodeIds.Count == 0)
             {
                 continue;
             }
@@ -6650,7 +6742,7 @@ public sealed class UploadPipeline : IPackFiller
             // F-M680: the arrival-scoped cut fell with F-M424 — a pack is only ever built by a full,
             // refetch or manual run, and that run sees the whole season. The scope therefore comes from
             // the library alone; the extra parameter had no caller left.
-            var episodes = allEpisodes;
+            var episodes = ResolveItems(allEpisodeIds);
 
             var seen = new Dictionary<(string Lang, bool Hi), int>();
             // F-M422 (operator doubt 02.11.2026: "es kann eigentlich nicht sein, dass so wenig durch

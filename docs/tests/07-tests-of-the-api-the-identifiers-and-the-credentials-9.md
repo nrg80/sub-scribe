@@ -150,7 +150,7 @@ Without a hash **and** without a path row it stays with the honest result: the n
 
 **T594:** Ein gespeichertes Pack-Urteil nennt den Grund seiner Ungültigkeit (F-M972), in `endpoints`. **4 Prüfungen**. Der Fingerabdruck hat acht Stellen, die Diagnose vergleicht beide Schlüssel, sie unterscheidet Folgenliste und Dateien, und der Lauf schreibt die Zeile.
 
-**T593:** Der Sprachstand kommt einmal je Item aus einer Liste, im Lauf aus der Ablage (F-M971), in `endpoints`. **5 Prüfungen**. Die Abdeckung nimmt eine vorgegebene Namensliste an, `OpenPairs` reicht sie durch, der Seeder liest genau einmal und gibt sie an Beobachtung und Tor weiter, der Download-Lauf liest das Verzeichnis nicht mehr, und `FindLooseSrts` nimmt die Liste ebenfalls entgegen.
+**T593:** Der Sprachstand kommt einmal je Item aus einer Liste, im Lauf aus der Ablage (F-M971/F-M1040), in `endpoints`. **7 Prüfungen**. Die Abdeckung nimmt eine vorgegebene Namensliste an, `OpenPairs` reicht sie durch. Der Seeder baut die Liste aus Jellyfins Spuren und liest kein Verzeichnis mehr, der Download-Lauf ebenso wenig. Ohne Liste sind die Zeilen des Stores der Beweis, `rejected` zählt dabei nicht. `FindLooseSrts` nimmt die Liste ebenfalls entgegen.
 
 **T591:** Fremde Rumpfe werden begrenzt und Protokollzeilen entschärft (F-M968/F-M969), in `endpoints`. **5 Prüfungen**. Eine angekündigte Größe über der Grenze liefert `null`, ein gestreamter Rumpf ohne Längenangabe endet an der Grenze, ein kleiner Rumpf kommt vollständig an, `LogSafe.Line` ersetzt Umbruch und Steuerzeichen, und keine der geprüften Stellen liest mehr ungebremst.
 

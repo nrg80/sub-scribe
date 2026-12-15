@@ -636,14 +636,6 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QaDownloadAutoSync { get; set; } = true;
 
     /// <summary>
-    /// F-M473: whether a download run that saved subtitles tells Jellyfin about them, so they show
-    /// up right away. On by default. Only the written files are reported — the server looks for new
-    /// and updated files in precisely those paths, never a full database scan. A run that saved
-    /// nothing reports nothing.
-    /// </summary>
-    public bool RefreshLibraryAfterDownload { get; set; } = true;
-
-    /// <summary>
     /// F-M296 (development): the audio track an audio-reading gate decodes, chosen by
     /// LANGUAGE rather than by stream order.
     /// <para>
@@ -880,6 +872,17 @@ public class PluginConfiguration : BasePluginConfiguration
     /// valid cue timings, monotonically growing start timestamps, plausible cue durations.
     /// Default on (user decision 08.09.2026 — all QA gates on by default).
     /// </summary>
+    /// <summary>
+    /// F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
+    /// ausschaltbar unter general gestalten. Default off."): gibt den Speicherbericht frei.
+    /// <para>
+    /// Solange der Schalter aus ist, antwortet <c>/Plugins/SubdlSync/Memory</c> mit 404 und der
+    /// Diagnose-Abruf liefert kein <c>Memory</c>-Feld. Die Zahlen sind Prozessdaten des Servers
+    /// (Heap, Working Set, Private Bytes) — sie gehoeren nicht in jede Installation.
+    /// </para>
+    /// </summary>
+    public bool MemoryReportEnabled { get; set; } = false;
+
     public bool QaValidateSrt { get; set; } = true;
 
     /// <summary>

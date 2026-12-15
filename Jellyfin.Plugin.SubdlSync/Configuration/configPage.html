@@ -353,6 +353,18 @@
                             <input id="JobSpacingMinutes" name="JobSpacingMinutes" type="number" is="emby-input" min="5" max="120" />
                             <div class="fieldDescription">Retry delay when the run lock is busy. Default: 15.</div>
                         </div>
+
+                        <!-- F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui
+                             ein ausschaltbar unter general gestalten. Default off."): der Speicherbericht des
+                             Prozesses ist ein Schalter, kein Dauerangebot. Aus heisst: /Memory antwortet 404,
+                             und der Diagnose-Abruf traegt kein Memory-Feld. -->
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="MemoryReportEnabled" name="MemoryReportEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Memory report</span>
+                            </label>
+                            <div class="fieldDescription">Process memory at /Plugins/SubdlSync/Memory. Off: HTTP 404. Default: off.</div>
+                        </div>
 <!-- F-M329: der Download-Tab liest in der Reihenfolge des Zyklus: Weiter-nach-Tageslimit, Nachlauf-Runden, Automatische Synchronisierung — alle drei über den Quality Gates. F-M385: jede Gate-Beschriftung nennt ihre eigene Aktion, Upload und Download teilen keine Formulierung. -->
 <h3>Rate Limit</h3>
                         <div class="inputContainer">
@@ -651,14 +663,6 @@
                                 <span>Also download hearing impaired version (if available)</span>
                             </label>
                             <div class="fieldDescription">Also save the SDH variant as separate file. Default: off.</div>
-                        </div>
-
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
-                                <input id="RefreshLibraryAfterDownload" name="RefreshLibraryAfterDownload" type="checkbox" is="emby-checkbox" />
-                                <span>Refresh Jellyfin library after download run</span>
-                            </label>
-                            <div class="fieldDescription">This makes newly downloaded subtitles immediately visible. Default: on.</div>
                         </div>
 
                     <h3 style="margin-top:1.2em;">Quality gates (before download save)</h3>
@@ -1349,6 +1353,9 @@
                         // unangetastet, damit ein Speichern dieser Seite ihn nicht zurücksetzt.
                         document.querySelector('#DryRun').checked = config.DryRun;
                         document.querySelector('#LogMode').value = config.LogMode;
+                        // F-M1044: null-sicher — eine fehlende Kennung darf die Ladereihe nicht abreissen.
+                        var memorySwitch = document.querySelector('#MemoryReportEnabled');
+                        if (memorySwitch) { memorySwitch.checked = config.MemoryReportEnabled === true; }
                         document.querySelector('#OshashRefresh').value = config.OshashRefresh || 'Monthly';
         document.querySelector('#PruneMode').value = config.PruneMode || 'Weekly';
         document.querySelector('#UploadPostprocessDelayMinutes').value = config.UploadPostprocessDelayMinutes ?? 30;
@@ -1390,7 +1397,6 @@
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
                         document.querySelector('#QaDownloadVerifyLanguage').checked = config.QaDownloadVerifyLanguage;
                         document.querySelector('#QaDownloadAutoSync').checked = config.QaDownloadAutoSync !== false;
-                        document.querySelector('#RefreshLibraryAfterDownload').checked = config.RefreshLibraryAfterDownload !== false;
                         document.querySelector('#DownloadScoreWeightGroup').value = config.DownloadScoreWeightGroup;
                         document.querySelector('#DownloadScoreWeightToken').value = config.DownloadScoreWeightToken;
                         document.querySelector('#DownloadScoreWeightDownload').value = config.DownloadScoreWeightDownload;
@@ -2280,6 +2286,8 @@ workers.forEach(function (w) {
         var ppDelay = parseInt(document.querySelector('#UploadPostprocessDelayMinutes').value, 10);
         config.UploadPostprocessDelayMinutes = isNaN(ppDelay) ? 30 : Math.max(0, Math.min(1440, ppDelay));
                         config.QaValidateSrt = document.querySelector('#QaValidateSrt').checked;
+                        var memorySwitchSave = document.querySelector('#MemoryReportEnabled');
+                        if (memorySwitchSave) { config.MemoryReportEnabled = memorySwitchSave.checked; }
                         config.QaCheckSync = document.querySelector('#QaCheckSync').checked;
                         config.QaVerifyLanguage = document.querySelector('#QaVerifyLanguage').checked;
                         config.UploadResolveUnd = document.querySelector('#UploadResolveUnd').checked;
@@ -2306,7 +2314,6 @@ workers.forEach(function (w) {
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;
                         config.QaDownloadVerifyLanguage = document.querySelector('#QaDownloadVerifyLanguage').checked;
                         config.QaDownloadAutoSync = document.querySelector('#QaDownloadAutoSync').checked;
-                        config.RefreshLibraryAfterDownload = document.querySelector('#RefreshLibraryAfterDownload').checked;
                         config.DownloadScoreWeightGroup = parseInt(document.querySelector('#DownloadScoreWeightGroup').value) || 1000;
                         config.DownloadScoreWeightToken = parseInt(document.querySelector('#DownloadScoreWeightToken').value) || 10;
                         config.DownloadScoreWeightDownload = parseInt(document.querySelector('#DownloadScoreWeightDownload').value, 10); if (isNaN(config.DownloadScoreWeightDownload)) { config.DownloadScoreWeightDownload = 1; }

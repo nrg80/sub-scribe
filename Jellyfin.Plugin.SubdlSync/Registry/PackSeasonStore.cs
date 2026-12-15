@@ -88,7 +88,32 @@ public static class PackSeasonStore
     /// <returns>The key, e.g. <c>tt1234567|3|de</c>.</returns>
     public static string KeyOf(string imdbId, int season, string langTag)
         => imdbId.Trim().ToLowerInvariant() + "|" + season.ToString(CultureInfo.InvariantCulture)
-           + "|" + (langTag ?? string.Empty).Trim().ToLowerInvariant();
+           + "|" + KanonischerTag(langTag);
+
+    /// <summary>
+    /// F-M1058: der Sprachteil eines Schluessels steht im Kanon und in Grossbuchstaben.
+    /// <para>
+    /// Vorher senkte <see cref="KeyOf"/> nur die Schreibweise: "GER non-HI" wurde zu "ger non-hi", die
+    /// Sprachwanderung beim Start hob es nach "DEU non-HI" — und der naechste Lauf senkte es wieder. Jetzt
+    /// bildet schon das Schreiben den einen Code, damit die Wanderung nie etwas zu tun findet.
+    /// </para>
+    /// </summary>
+    /// <param name="langTag">Der Tag, z. B. "GER non-HI" oder "de".</param>
+    /// <returns>Der Tag mit kanonischem Sprachcode in Grossbuchstaben.</returns>
+    private static string KanonischerTag(string? langTag)
+    {
+        string tag = (langTag ?? string.Empty).Trim();
+        if (tag.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        int leer = tag.IndexOf(' ', StringComparison.Ordinal);
+        string sprache = leer < 0 ? tag : tag[..leer];
+        string rest = leer < 0 ? string.Empty : tag[leer..];
+        string? iso = Language.LanguageMapper.Canonical(sprache);
+        return (iso ?? sprache).ToUpperInvariant() + rest;
+    }
 
     /// <summary>
     /// Builds the signature of the pack members.

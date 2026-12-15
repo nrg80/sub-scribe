@@ -55,6 +55,13 @@ public static class LogUtil
         global::Jellyfin.Plugin.SubScribe.Plugin.Instance?.Configuration.LogMode
         ?? LogLevelMode.Normal;
 
+    /// <summary>
+    /// F-M1038: sagt dem Aufrufer, ob eine Detail-Zeile ueberhaupt geschrieben wird. Damit sammelt
+    /// niemand teure Beweismittel (Verzeichnislesung, Formatierung) fuer eine Zeile, die dann
+    /// verworfen wird.
+    /// </summary>
+    public static bool DetailEnabled => Mode >= LogLevelMode.Debug;
+
     /// <summary>Lifecycle/summary line — shown at every level.</summary>
     /// <param name="logger">Target logger.</param>
     /// <param name="message">Message template.</param>

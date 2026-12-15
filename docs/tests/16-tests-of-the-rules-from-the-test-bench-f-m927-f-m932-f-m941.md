@@ -333,6 +333,16 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T494:** Keine Systemmeldung steht in voller Länge in der Ampel (F-M851), in `sources`. **4 Prüfungen**: die Meldung der Engine geht durch die Kurzform, die einer Ausnahme ebenso, TLS- und Zeitfehler haben je ein Wort, und kein Weg schreibt die volle Systemmeldung in die Ampel.
 
+**T625:** Der Speicherbericht ist ein Schalter, Default off (F-M1044), in `endpoints`. **2 Prüfungen**: `MemoryReportEnabled` steht mit `= false` in der Konfiguration, aus heisst 404 und kein `Memory`-Block.
+
+**T626:** Derselbe Schalter in der Oberfläche (F-M1044), in `gui-structure`. **3 Prüfungen**: die Checkbox sitzt im Expert-Reiter unter General, wird geladen und gespeichert, und die Beschreibung nennt `Default: off.`
+
+**T624:** Am Laufende fallen Tracker und Zeilenlisten; `/Memory` liest keine Tabelle (F-M1043), in `endpoints`. **2 Prüfungen**: `ReleaseTracker` leert den ChangeTracker und ruft `ForgetCache` für die Areas auf, und der leichte Endpunkt existiert und benutzt die gemeinsame Messung, ohne Tabellen zu materialisieren.
+
+**T623:** Das Ende einer beim Start geschlossenen Zeile steht sofort in der Datei (F-M1042), in `endpoints`. **1 Prüfung**: `CloseOpenRunsOnStartup` ruft vor dem Rücksprung `SaveNow` — ohne ihn bleibt das Ende im Kontext stehen und der nächste Start findet dieselbe Leiche.
+
+**T622:** Ein lahmes Quellenlicht färbt nicht die ganze Ampel rot (F-M1041), in `sources`. **2 Prüfungen**: die Quellen werden parallel gefragt (`Task.WhenAll`, kein sequentielles `foreach`), und jede hat ihr eigenes Zeitlimit, während nur ein echter Abbruch des Aufrufers weiterfliegt.
+
 **T495:** Die Gliederung des Essential-Reiters (F-M853), in `gui-structure`. **4 Prüfungen**: `Endpoints` ist als Überschrift weg, `Endpoint order` ist eine Hauptüberschrift über ihrem Block, `Endpoint configuration (Recommended)` steht über der Reiterleiste, und die TMDb-Überschrift lautet `TMDb Configuration (required)`.
 
 **T496:** Zeilenabstand der Ampeln, Reiteraufteilung und Luft vor Hauptüberschriften (F-M854, F-M855), in `gui-structure`. **3 Prüfungen**: Ampel-, Verzeichnis- und Worker-Zeilen teilen einen Takt (kein eigener Rand, `row-gap: 4px`), `Essential` steht über die volle Breite und die vier übrigen teilen die Zeile darunter, und jede Hauptüberschrift bekommt mehr Luft nach oben (die erste bleibt nah).
@@ -513,3 +523,39 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T574:** Der Sammelzettel ist weg (F-M951), in `endpoints`. **1 Prüfung**. Gefragt wird je Quelle über ihren eigenen Zettel, der Zeitpunkt und Sprachliste führt; das Tor nimmt die eingeschalteten Quellen mit, und der Sammelzettel entscheidet nichts mehr.
 
 **T575:** Toleranz und Quellen-Merker (F-M949), in `endpoints`. **3 Prüfungen**. Die Frist gilt drei Stunden früher als abgelaufen, nie mehr als der Takt selbst. Jede Quelle führt ihren eigenen Zeitpunkt am Eintrag, samt später Spalte. Eine Quelle innerhalb des Fensters wird übersprungen und zählt als erledigt.
+
+**T627:** Kontingent-Zeilen nennen das Fenster der Quelle (F-M1045), in `endpoints`. **3 Prüfungen**: der Schnappschuss liest `period` aus `search` und `downloads`, SubDL reicht es als `Period` weiter, und der Zeilenbau hängt es hinter die Richtung an, statt sie zu ersetzen.
+
+**T628:** Der Store deckelt Cache und Mapping und gibt den Cache am Laufende frei (F-M1046), in `endpoints`. **3 Prüfungen**: `cache_size=-2000` steht ausdrücklich im Pragmas-Block (und nicht auf 8 MB), kein Schein-Pragma (`mmap_size`, `temp_store`) ist zurück, und `ReleaseTracker` ruft `PRAGMA shrink_memory`. Die Messung, die zu dieser Fassung geführt hat (50.000 Zeilen, 14,9 MB, `cache_size` 100 KiB bis 100 MB: gleiche Laufzeit, gleicher Spitzen-RSS), steht in der Anforderung.
+
+**T629:** Die Pack-Phase hält Kennungen statt Jellyfin-Objekte (F-M1047), in `endpoints`. **3 Prüfungen**: beide Ablagen führen `List<Guid>` und keine `List<BaseItem>` mehr, `ResolveItems` holt die Objekte über `GetItemById`, und `SeasonItems` legt die Kennungen ab.
+
+**T630:** Die Download-Warteschlange hält Plätze statt Jellyfin-Objekte (F-M1048), in `endpoints`. **3 Prüfungen**: `QueueSlot` ersetzt die `List<BaseItem>`, das Objekt kommt je Platz über `GetItemById`, und der Pack-Nachzügler vergleicht Staffel, Folge und Serie aus dem Platz.
+
+**T631:** Die Bibliothek wird blockweise gelesen statt am Stück (F-M1049), in `endpoints`. **3 Prüfungen**: Der Walk seitenweise über `StartIndex`/`Limit` mit Gesamtzahl auf der ersten Seite, der Rückfall auf den ganzen Weg bei fehlender Kennung, und beide Richtungen lesen über den Walk (`UploadSlot` statt `List<BaseItem>`).
+
+**T632:** Der Speicherbericht nennt die Zeilen je Area (F-M1050), in `endpoints`. **2 Prüfungen**: `TrackedByArea` mit Gruppierung nach Entitätsnamen, und die Aufteilung liest unter dem Gate und fasst keine Tabelle an.
+
+**T633:** Große Areas werden als Auskunft gelesen, nicht als Objekte (F-M1051), in `endpoints`. **2 Prüfungen**: `Project`/`CountWhere` ohne Verfolgung, und Belege wie Urteile kommen als Auskunft statt als `FindAll().Select`.
+
+**T634:** Eine Marke zu lesen lädt keine Area (F-M1052), in `endpoints`. **2 Prüfungen**: `FindByIdDetached` fragt die Datenbank nach dem Schlüssel, und `MarkOf` benutzt ihn für Belege und Urteile.
+
+**T635:** Die Spurensuche fragt die Datenbank, nicht die Area (F-M1053), in `endpoints`. **2 Prüfungen**: `FindWhere`/`FindOneWhere` suchen in der Datenbank, und die Spur- und Beistell-Suche nutzt sie statt `FindAll`/`Find`.
+
+**T636:** Die Sprachpflege lädt keine Tabelle (F-M1054), in `endpoints`. **2 Prüfungen**: die Vorabfrage über die verschiedenen Werte, und der Sprachbefund läuft einmal je Prozess.
+
+**T637:** Eine Wanderung, die nichts ändert, ist keine (F-M1055), in `endpoints`. **2 Prüfungen**: der Schlüsselvergleich vor dem Umschreiben, und die Vorabfrage zählt Groß- und Kleinschreibung als Kanon.
+
+**T638:** Auch die Hash-Wanderung lädt keine Spur-Tabelle (F-M1056), in `endpoints`. **1 Prüfung**: die Suche nach den Spuren einer Datei geht über den Präfix in die Datenbank.
+
+**T639:** Die Beleg-Prüfung liest eine Auskunft, keine Objekte (F-M1057), in `endpoints`. **1 Prüfung**: die Prüfung holt die Spuren als Auskunft und löscht nur die beanstandete Zeile einzeln.
+
+**T640:** Schreiben und Wandern benutzen dieselbe Schreibweise (F-M1058), in `endpoints`. **1 Prüfung**: `KeyOf` bildet den kanonischen Tag in Großbuchstaben.
+
+**T641:** Die Datenbank-Auffrischung liest Auskünfte (F-M1059), in `endpoints`. **3 Prüfungen**: Pfad-Auskunft für die Wurzeln, Kennungen für den Flag-Nachtrag, Auskunft für die offenen Paare.
+
+**T642:** Auch die Staffelfrage und die Aufräumarbeit lesen Auskünfte (F-M1060), in `endpoints`. **3 Prüfungen**: Auskunft in der Staffelplanung, Auskunft beim Aufräumen toter Items, Auskunft beim Oshash-Schwund.
+
+**T643:** Die Kennungsbildung fragt die Datenbank (F-M1061), in `endpoints`. **3 Prüfungen**: Datei über den Hash, Kennungsprüfung als Zählung, Spurliste über den Präfix.
+
+**T644:** Leser verfolgen nicht (F-M1062), in `endpoints`. **2 Prüfungen**: die beiden Methoden `…Detached` gibt es, und die Leser benutzen sie.

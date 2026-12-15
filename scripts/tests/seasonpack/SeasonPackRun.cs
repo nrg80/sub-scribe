@@ -947,7 +947,8 @@ internal static class Program
         Check(handAt > 0 && !handBody.Contains("GetItemList", StringComparison.Ordinal)
               && !handBody.Contains("InternalItemsQuery", StringComparison.Ordinal),
             "F-M472: only the run's own queue is re-ordered — the library is not asked for episodes");
-        Check(dlPipeline.Contains("sibling.ParentIndexNumber == cover.Season", StringComparison.Ordinal),
+        // F-M1048: der Nachzuegler liest Staffel, Folge und Serie aus dem Warteschlangen-Platz.
+        Check(dlPipeline.Contains("kandidat.Season == cover.Season", StringComparison.Ordinal),
             "F-M472: only the season the pack covers is pulled forward");
         Check(dlPipeline.Contains("items.InsertRange(pos + 1, pulled);", StringComparison.Ordinal),
             "F-M472: the other episodes are inserted right behind the one that was served");
@@ -1543,7 +1544,7 @@ internal static class Program
             "VerifiedSeriesIdentityAsync");
         Check(uploadSrc.Contains(
                   "var geprueft = await VerifiedSeriesIdentityAsync(imdb!, tmdb, episode, ct).ConfigureAwait(false);"
-                  + Environment.NewLine + "            imdb = geprueft.Imdb;",
+                  + Environment.NewLine + "                    imdb = geprueft.Imdb;",
                   StringComparison.Ordinal),
             "F-M737: die Gruppierung prüft die Identität, BEVOR sie den Staffelschlüssel bildet",
             "Aufruf steht vor var key = (imdb!, season)");

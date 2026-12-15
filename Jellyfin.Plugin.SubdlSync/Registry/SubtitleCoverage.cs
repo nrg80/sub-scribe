@@ -137,6 +137,44 @@ public sealed class SubtitleCoverage
         // F-M971: der Aufrufer kann die Namensliste EINMAL je Item lesen und hier hereinreichen;
         // dann faellt das Verzeichnis weg. Im Lauf selbst ist sie sogar ganz abgeschaltet
         // (`listDirectory: false`) — die Zeilen hat der Seeder Sekunden vorher geschrieben.
+        //
+        // F-M971 (b) — bis 15.12.2026 nur behauptet, nicht umgesetzt: fehlten Liste UND Verzeichnis,
+        // stand hier GAR KEIN Beweis zur Verfuegung, die Zeilen des Stores wurden nirgends gelesen
+        // (nur Schritt 0, der Modus `onlyOwnDownloads`, tat das). Am 14.12. kostete das byte-identische
+        // Doppel-Downloads: *Punisher* S02E01 hatte `.eng.01` (08:54) und `.deu.01` auf der Platte, die
+        // Pipeline sah um 11:43 keine davon, hielt ENG und DEU fuer offen und schrieb dieselben Bytes
+        // als `.eng.02`/`.deu.02` erneut. Jetzt gilt: fehlt die Liste, sind die Zeilen des Stores der
+        // Beweis. `rejected` zaehlt nicht (Urteil gegen die Datei), alles andere — `downloaded`,
+        // `uploaded`, `observed` — nennt eine Datei, die es gibt. Der Original-Block (51–99) bleibt
+        // aussen vor, solange der Auto-Sync ihn nicht zulaesst (F-M452).
+        else if (!string.IsNullOrEmpty(mediaPath) && listing == null && !listDirectory && registry != null)
+        {
+            string? storedHash = registry.GetMediaHash(mediaPath);
+            if (!string.IsNullOrEmpty(storedHash))
+            {
+                string storedBaseName = System.IO.Path.GetFileNameWithoutExtension(mediaPath);
+                foreach (var row in registry.GetSidecars(storedHash))
+                {
+                    if (string.Equals(row.Status, Data.SubtitleStatus.Rejected, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (!countOriginals
+                        && !string.IsNullOrEmpty(row.Path)
+                        && SidecarNaming.IsOriginalSlot(
+                            SidecarNaming.SlotOf(
+                                System.IO.Path.GetFileNameWithoutExtension(row.Path),
+                                storedBaseName)))
+                    {
+                        continue;
+                    }
+
+                    Add(covered, row.Language, row.HearingImpaired, row.Forced);
+                }
+            }
+        }
+
         if (!string.IsNullOrEmpty(mediaPath) && (listing != null || listDirectory))
         {
             foreach (var (path, language, hearingImpaired, forced) in listing ?? SidecarNaming.List(mediaPath))

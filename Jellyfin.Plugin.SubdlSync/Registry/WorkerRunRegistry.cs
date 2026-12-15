@@ -305,6 +305,15 @@ public sealed class WorkerRunRegistry
                 _db.WorkerRuns.Upsert(row);
             }
 
+            // F-M1042 (Betreiberbefund 15.12.2026: „Der run end state wird weiterhin nicht so
+            // persistiert, dass er den Neustart überlebt"): OHNE diesen Aufruf blieb das Aufraeumen
+            // im Kontext stehen. `Upsert` merkt nur eine Schreibabsicht an (RequestSave); stirbt der
+            // Prozess, bevor ein anderer Pfad speichert, steht in der Datei weiter „run" mit leerem
+            // Ende — und der naechste Start findet dieselbe Leiche again. Belegt am 15.12.2026 auf
+            // jf-test: um 03:51 und 04:12 meldete der Start „closed 1 worker row(s)", die Datei
+            // danach zeigte `Outcome='run'`, `Ended=NULL`, und der Lauf war um 03:17 laengst vorbei.
+            _db.SaveNow();
+
             return offen.Count;
         }
         catch (Exception ex)
