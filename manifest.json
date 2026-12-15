@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.171",
-        "changelog": "v12.4.2.171: the season question and the clean-up read projections too — the last whole-table reads in the\n       run are gone (F-M1060).",
+        "version": "12.4.2.172",
+        "changelog": "v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables\n       into the context (F-M1061).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.171-dev/Jellyfin.Plugin.SubdlSync_12.4.2.171.zip",
-        "checksum": "f7b3261b0fd562b28e3332704d3b844b",
-        "timestamp": "2026-12-15T19:03:53Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.172-dev/Jellyfin.Plugin.SubdlSync_12.4.2.172.zip",
+        "checksum": "45e67abe42eba23bd3ddcb3d08223a32",
+        "timestamp": "2026-12-15T19:18:11Z"
       }
     ]
   }
