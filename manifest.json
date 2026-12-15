@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.157",
-        "changelog": "v12.4.2.157: the run no longer keeps the library in memory — the pack phase and the download queue\n       carry identifiers and ask Jellyfin for the one object they are working on (F-M1047, F-M1048).\n       Measured 15.12.2026: 719 -> 845 MB while the download queue was built, +397 MB in an upload run.",
+        "version": "12.4.2.158",
+        "changelog": "v12.4.2.158: the library is read in blocks of 100 — identifiers first, objects only for the block\n       being worked on; an upload run carries a slot per entry instead of 2,765 Jellyfin objects\n       (F-M1049). A short identifier list falls back to the whole library, so no episode is lost.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.157-dev/Jellyfin.Plugin.SubdlSync_12.4.2.157.zip",
-        "checksum": "3076226f8d99ba8298b991560091c229",
-        "timestamp": "2026-12-15T10:29:53Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.158-dev/Jellyfin.Plugin.SubdlSync_12.4.2.158.zip",
+        "checksum": "a0353aded6faed02b67219991119f1be",
+        "timestamp": "2026-12-15T12:58:15Z"
       }
     ]
   }
