@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.156"
+version: "12.4.2.157"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,9 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.157: the run no longer keeps the library in memory — the pack phase and the download queue
+       carry identifiers and ask Jellyfin for the one object they are working on (F-M1047, F-M1048).
+       Measured 15.12.2026: 719 -> 845 MB while the download queue was built, +397 MB in an upload run.
   v12.4.2.156: the memory report switch uses the same row as every other toggle, and its
        load/save no longer sits in the middle of the chain.
   v12.4.2.155: the run end frees the row lists too (F-M1043), and the process memory report
