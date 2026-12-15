@@ -2332,6 +2332,12 @@
       "checks": 3,
       "requirement": "F-M1044",
       "title": "Der Speicherbericht steht im Expert-Reiter unter General"
+    },
+    "T627": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1045",
+      "title": "Kontingent-Zeilen nennen das Fenster der Quelle"
     }
   }
 }

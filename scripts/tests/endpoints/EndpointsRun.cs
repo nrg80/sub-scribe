@@ -6664,6 +6664,28 @@ internal static class Program
             && diag1043.Contains("plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null", StringComparison.Ordinal),
             "der Schalter wird nicht ausgewertet");
 
+
+        // F-M1045 (Betreiberbefund 15.12.2026: „no hour or day..... wtf soll das sein?"): die Zeile
+        // eines echten Kontingents nennt das Fenster, das die Quelle selbst mitliefert.
+        var snap1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaSnapshot.cs"));
+        var subdl1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlStatus.cs"));
+        var bau1045 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        Check(
+            "F-M1045: der Schnappschuss liest das Fenster der Quelle",
+            snap1045.Contains("DownloadsPeriod", StringComparison.Ordinal)
+            && snap1045.Contains("SearchPeriod", StringComparison.Ordinal)
+            && snap1045.Contains("Text(s, \"period\")", StringComparison.Ordinal)
+            && snap1045.Contains("Text(d, \"period\")", StringComparison.Ordinal),
+            "period wird nicht aus search/downloads gelesen");
+        Check(
+            "F-M1045: SubDL gibt sein Fenster an die Zeile weiter",
+            subdl1045.Contains("Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod)", StringComparison.Ordinal),
+            "Period fehlt in der Kontingent-Auskunft von SubDL");
+        Check(
+            "F-M1045: das Fenster haengt hinter der Richtung, es ersetzt sie nicht",
+            bau1045.Contains("+ (antwort.Period is { Length: > 0 } periode1045 ? \" (\" + periode1045 + \")\" : string.Empty)", StringComparison.Ordinal)
+            && bau1045.Contains("\"requests (\" + fenster839 + \")\"", StringComparison.Ordinal),
+            "der Zeilenbau haengt das Fenster nicht an die Richtung an");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

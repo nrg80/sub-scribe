@@ -302,6 +302,15 @@ public sealed record SourceQuotaAnswer(
     /// „requests (hour)" und „requests (day)" statt „downloads"/„requests".
     /// </summary>
     public string? Window { get; init; }
+
+    /// <summary>
+    /// F-M1045: das Fenster, in dem ein echtes Kontingent aufgeht — im Wortlaut der Antwort
+    /// (`"period": "day"` bei subdl.com). Es wird an die Richtung angehaengt („downloads (day)"),
+    /// nicht an ihre Stelle gesetzt: anders als <see cref="Window"/> bleibt damit „downloads"
+    /// stehen, und die Zeile sagt trotzdem, worauf sich die Zahl bezieht. Leer heisst: die Antwort
+    /// nennt keines — dann steht auch keines da.
+    /// </summary>
+    public string? Period { get; init; }
 }
 
 /// <summary>
