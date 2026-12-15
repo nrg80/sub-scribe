@@ -9,20 +9,20 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
+        "version": "12.4.2.153",
+        "changelog": "The status page asks the sources in parallel, each with its own limit — one slow source no longer turns every light red (F-M1041).",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.153-dev/Jellyfin.Plugin.SubdlSync_12.4.2.153.zip",
+        "checksum": "8e54530f003492e5c31e086569ad85c8",
+        "timestamp": "2026-12-15T04:03:50Z"
+      },
+      {
         "version": "12.4.2.152",
         "changelog": "The scan reads Jellyfin's own subtitle list instead of the folder; a run that saved anything always tells the library (F-M1040, F-M473).",
         "targetAbi": "12.1.0.0",
         "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.152-dev/Jellyfin.Plugin.SubdlSync_12.4.2.152.zip",
         "checksum": "270c93e686267b7dc41c0e43fa2c8363",
         "timestamp": "2026-12-15T03:16:16Z"
-      },
-      {
-        "version": "12.4.2.151",
-        "changelog": "v12.4.2.151: the oshash sweeper names what it holds — how many rows it removed, how many it kept and\n       why it verified nothing — at debug level (F-M1037; the cache held 1.691 rows while the log said\n       nothing, because the refresh built its sweeper without a logger).",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.151-dev/Jellyfin.Plugin.SubdlSync_12.4.2.151.zip",
-        "checksum": "2ab3c974251d8c76a922d5a9f88d56a5",
-        "timestamp": "2026-12-14T19:12:08Z"
       }
     ]
   }
