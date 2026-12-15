@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.173"
+version: "12.4.2.174"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.174: every status light carries its own time limit — tvst gets 40 s instead of the shared 20 (F-M1063).
   v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).
   v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables
        into the context (F-M1061).

@@ -6920,6 +6920,22 @@ internal static class Program
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
                 .Contains("Oshashes.FindByIdDetached(mediaPath)", StringComparison.Ordinal),
             "ein Leser verfolgt weiter");
+        // F-M1063: jede Ampel hat ihr eigenes Zeitlimit.
+        var contract1063 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/MaintenanceContract.cs"));
+        Check(
+            "F-M1063: der Vertrag nennt ein eigenes Limit",
+            contract1063.Contains("TimeSpan StatusTimeout => TimeSpan.FromSeconds(20);", StringComparison.Ordinal),
+            "die Selbstauskunft kennt kein eigenes Limit");
+        Check(
+            "F-M1063: tvst bekommt sein eigenes Limit",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"))
+                .Contains("zeitlimit: TimeSpan.FromSeconds(40)", StringComparison.Ordinal),
+            "tvst laeuft weiter mit dem gemeinsamen Limit");
+        Check(
+            "F-M1063: der Abbruch nennt das Limit der Ampel",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal),
+            "die Seite bricht weiter mit einem festen Limit ab");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
