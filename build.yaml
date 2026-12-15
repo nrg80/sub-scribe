@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.163"
+version: "12.4.2.164"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.164: the track lookup asks the database for the rows it needs — the last 13,431 tracks are
+       no longer pulled in per run (F-M1053).
   v12.4.2.163: the verdicts are read as projections too — the seeder no longer pulls all 23,242
        verdicts into the change tracker (F-M1052).
   v12.4.2.162: the single-row lookup asks the database for that row instead of loading the area —

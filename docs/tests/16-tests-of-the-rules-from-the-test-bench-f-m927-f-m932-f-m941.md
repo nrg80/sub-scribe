@@ -539,3 +539,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T633:** Große Areas werden als Auskunft gelesen, nicht als Objekte (F-M1051), in `endpoints`. **2 Prüfungen**: `Project`/`CountWhere` ohne Verfolgung, und Belege wie Urteile kommen als Auskunft statt als `FindAll().Select`.
 
 **T634:** Eine Marke zu lesen lädt keine Area (F-M1052), in `endpoints`. **2 Prüfungen**: `FindByIdDetached` fragt die Datenbank nach dem Schlüssel, und `MarkOf` benutzt ihn für Belege und Urteile.
+
+**T635:** Die Spurensuche fragt die Datenbank, nicht die Area (F-M1053), in `endpoints`. **2 Prüfungen**: `FindWhere`/`FindOneWhere` suchen in der Datenbank, und die Spur- und Beistell-Suche nutzt sie statt `FindAll`/`Find`.

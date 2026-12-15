@@ -381,7 +381,7 @@ public sealed class ContentHashRegistry : IDisposable
             return new List<FileEntity>();
         }
 
-        return _db.Files.Find(m => string.Equals(m.Path, mediaPath, StringComparison.Ordinal)).ToList();
+        return _db.Files.FindWhere(m => m.Path == mediaPath);
     }
 
     /// <summary>
@@ -601,8 +601,7 @@ public sealed class ContentHashRegistry : IDisposable
             _db.Files.Upsert(alt);
             moved++;
 
-            foreach (var spur in _db.Tracks.FindAll()
-                         .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+            foreach (var spur in _db.Tracks.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
             {
                 spur.MediaHash = newHash;
                 _db.Tracks.Upsert(spur);
@@ -610,8 +609,7 @@ public sealed class ContentHashRegistry : IDisposable
                 moved++;
             }
 
-            foreach (var wagen in _db.Sidecars.FindAll()
-                         .Where(x => string.Equals(x.FileId, alt.FileId, StringComparison.Ordinal)).ToList())
+            foreach (var wagen in _db.Sidecars.FindWhere(x => x.TrackId.StartsWith(alt.FileId)))
             {
                 wagen.MediaHash = newHash;
                 _db.Sidecars.Upsert(wagen);
@@ -866,8 +864,8 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         _db.EnsureFile(mediaHash);
-        var id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var existing = _db.Tracks.FindById(id) ?? new TrackEntity
+        // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
+        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos) ?? new TrackEntity
         {
             MediaHash = mediaHash,
             SubPos = subPos
@@ -965,8 +963,7 @@ public sealed class ContentHashRegistry : IDisposable
             _db.EnsureFile(mediaHash);
         }
 
-        var id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var existing = _db.Tracks.FindById(id);
+        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
 
         // A verdict stands. The observer does not argue with it — that is the difference between
         // recording a fact and re-deciding one.
@@ -1049,8 +1046,7 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        string id = ScribeDbContext.EmbedKey(mediaHash, subPos);
-        var row = _db.Tracks.FindById(id);
+        var row = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
         if (row == null)
         {
             _db.EnsureFile(mediaHash, m => { });
@@ -1112,7 +1108,7 @@ public sealed class ContentHashRegistry : IDisposable
             return found;
         }
 
-        foreach (var row in _db.Tracks.Find(x => x.MediaHash == mediaHash))
+        foreach (var row in _db.Tracks.FindWhere(x => x.MediaHash == mediaHash))
         {
             if (row.DetectionAttemptedAt != null)
             {
@@ -1161,7 +1157,7 @@ public sealed class ContentHashRegistry : IDisposable
     public List<TrackEntity> GetEmbeds(string? mediaHash)
         => string.IsNullOrEmpty(mediaHash)
             ? new List<TrackEntity>()
-            : _db.Tracks.Find(x => x.MediaHash == mediaHash).OrderBy(x => x.SubPos).ToList();
+            : _db.Tracks.FindWhere(x => x.MediaHash == mediaHash).OrderBy(x => x.SubPos).ToList();
 
     /// <summary>
     /// F-M282: every subtitle datum the registry records for this file — embedded rows and sidecar
@@ -2289,7 +2285,7 @@ public sealed class ContentHashRegistry : IDisposable
     public List<SidecarEntity> GetSidecars(string? mediaHash)
         => string.IsNullOrEmpty(mediaHash)
             ? new List<SidecarEntity>()
-            : _db.Sidecars.Find(x => x.MediaHash == mediaHash).ToList();
+            : _db.Sidecars.FindWhere(x => x.MediaHash == mediaHash).ToList();
 
     // ------------------------------------------------------------- content dedupe
 
@@ -3339,7 +3335,7 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        var tracks = _db.Tracks.Find(x => x.MediaHash == mediaHash).ToList();
+        var tracks = _db.Tracks.FindWhere(x => x.MediaHash == mediaHash).ToList();
         if (tracks.Count == 0)
         {
             return false; // kein Spurbeleg, an dem sich die Marke auf eine Quelle abbilden liesse

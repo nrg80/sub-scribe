@@ -2380,6 +2380,12 @@
       "checks": 2,
       "requirement": "F-M1052",
       "title": "Eine Marke zu lesen lädt keine Area"
+    },
+    "T635": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1053",
+      "title": "Die Spurensuche fragt die Datenbank"
     }
   }
 }

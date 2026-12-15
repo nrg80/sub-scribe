@@ -6810,6 +6810,19 @@ internal static class Program
             store1051.Contains("db.Uploads.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal)
             && store1051.Contains("db.References.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal),
             "MarkOf laedt weiter die Area");
+        // F-M1053: die Spurensuche fragt die Datenbank.
+        var hash1053 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1053: es gibt FindWhere und FindOneWhere",
+            db1051.Contains("public List<TEntity> FindWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal)
+            && db1051.Contains("public TEntity? FindOneWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal),
+            "die Suchwege fehlen");
+        Check(
+            "F-M1053: die Spurensuche holt keine Area mehr",
+            hash1053.Contains("_db.Tracks.FindWhere(x => x.MediaHash == mediaHash)", StringComparison.Ordinal)
+            && hash1053.Contains("_db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal)
+            && !hash1053.Contains("_db.Tracks.Find(x => x.MediaHash == mediaHash)", StringComparison.Ordinal),
+            "die Spurensuche laedt weiter die Area");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

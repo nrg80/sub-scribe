@@ -527,9 +527,9 @@ public sealed class ScribeDbContext : IDisposable
 
         Meta = new ScribeSet<MetaEntity>(_db, e => e.Id);
         Oshashes = new ScribeSet<OshashEntity>(_db, e => e.Id);
-        Files = new ScribeSet<FileEntity>(_db, e => e.OsHash ?? string.Empty, onNew: AssignNewFile);
+        Files = new ScribeSet<FileEntity>(_db, e => e.OsHash ?? string.Empty, onNew: AssignNewFile, keySql: e => e.OsHash ?? string.Empty);
         Tracks = new ScribeSet<TrackEntity>(_db, e => e.MediaHash + "|" + e.SubPos, onNew: AssignNewTrack);
-        Sidecars = new ScribeSet<SidecarEntity>(_db, e => e.ContentHash ?? string.Empty, onNew: AssignNewSidecar);
+        Sidecars = new ScribeSet<SidecarEntity>(_db, e => e.ContentHash ?? string.Empty, onNew: AssignNewSidecar, keySql: e => e.ContentHash ?? string.Empty);
         Counters = new ScribeSet<CounterEntity>(_db, e => e.Key);
         Runs = new ScribeSet<PipelineRunEntity>(_db, e => e.Id.ToString(CultureInfo.InvariantCulture));
         StatusStats = new ScribeSet<StatusStatsEntity>(_db, e => e.Id);
@@ -2940,6 +2940,38 @@ public sealed class ScribeSet<TEntity>
         lock (_db.Gate)
         {
             return _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1053: die Treffer einer Bedingung, in der Datenbank gesucht.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="Find"/> und <see cref="FindAll"/> gehen ueber
+    /// <see cref="Rows"/> und ziehen die GANZE Area in den Kontext. Die Spurensuche nach EINEM Hash
+    /// holte so 13.431 Zeilen. Hier sucht die Datenbank, und nur die Treffer kommen zurueck — verfolgt,
+    /// weil der Aufrufer sie meist schreibt.
+    /// </para>
+    /// </summary>
+    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
+    /// <returns>Die Treffer.</returns>
+    public List<TEntity> FindWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().Where(where).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1053: der erste Treffer einer Bedingung, in der Datenbank gesucht.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Der Treffer oder null.</returns>
+    public TEntity? FindOneWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().FirstOrDefault(where);
         }
     }
 
