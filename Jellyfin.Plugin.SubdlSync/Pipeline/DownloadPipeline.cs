@@ -355,6 +355,43 @@ public class DownloadRunSummary
 /// (release-score, F-M44), download it and place it next to the media file.
 /// Uses the same API client, registry and language mapper as the upload pipeline (F-M37).
 /// </summary>
+/// <summary>
+/// F-M1048: ein Platz in der Download-Warteschlange. Gehalten werden Kennung und die Felder, die die
+/// Warteschlange selbst braucht — Sortierung nach Datum, Queue-Filter, Pack-Nachzügler. Das
+/// Jellyfin-Objekt wird je Platz geholt und mit dem Schleifendurchlauf wieder freigegeben.
+/// <para>
+/// Vorher stand die ganze Auswahl als <c>List&lt;BaseItem&gt;</c> im Speicher: 2.765 Folgen waren rund
+/// 126 MB (gemessen 15.12.2026: 719 → 845 MB beim Aufbau der Liste, danach flach über den Lauf).
+/// </para>
+/// </summary>
+/// <param name="Id">Die Kennung des Bibliothekseintrags.</param>
+/// <param name="SeriesId">Die Serie, zu der die Folge gehört; leer bei Filmen.</param>
+/// <param name="Season">Die Staffel, wenn der Eintrag eine nennt.</param>
+/// <param name="Episode">Die Folgennummer, wenn der Eintrag eine nennt.</param>
+/// <param name="Name">Der Name — nur für Zeilen im Protokoll.</param>
+/// <param name="DateCreated">Für die LIFO-Reihenfolge der Warteschlange.</param>
+/// <param name="WithoutIds">Wahr, wenn weder IMDb- noch TMDb-Kennung bekannt ist (rutscht nach hinten).</param>
+internal readonly record struct QueueSlot(
+    Guid Id, Guid SeriesId, int? Season, int? Episode, string Name, DateTime DateCreated, bool WithoutIds)
+{
+    /// <summary>Baut einen Platz aus dem Bibliothekseintrag.</summary>
+    /// <param name="item">Der Eintrag aus der Bibliothek.</param>
+    /// <param name="withoutIds">Wahr, wenn er keine fremde Kennung trägt.</param>
+    /// <returns>Der Platz ohne das Objekt selbst.</returns>
+    public static QueueSlot Of(MediaBrowser.Controller.Entities.BaseItem item, bool withoutIds)
+    {
+        var episode = item as Episode;
+        return new QueueSlot(
+            item.Id,
+            episode?.SeriesId ?? Guid.Empty,
+            episode?.ParentIndexNumber,
+            episode?.IndexNumber,
+            item.Name ?? string.Empty,
+            item.DateCreated,
+            withoutIds);
+    }
+}
+
 public sealed class DownloadPipeline : IDisposable
 {
     private static readonly Regex FpsRegex = new(@"(\d{1,3}(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
@@ -1336,18 +1373,26 @@ public sealed class DownloadPipeline : IDisposable
         // F-M47: per-item refetch gap (F-M111: unified interval, user decision 12.09.2026).
         var refetchGap = ScribeDownloadTask.IntervalToGap(_config.RefetchInterval);
 
-        var items = CollectItems(_config.SelectedLibraries);
+        // F-M1048: die Warteschlange führt Plätze, nicht Objekte — das Bibliotheksobjekt lebt nur so
+        // lange, wie es dieser eine Durchlauf braucht.
+        var alle = CollectItems(_config.SelectedLibraries);
+        var items = new List<QueueSlot>(alle.Count);
+        foreach (var it in alle)
+        {
+            var (im, tm, _, _, _) = ResolveIds(it);
+            items.Add(QueueSlot.Of(it, string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm)));
+        }
+
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — {Count} item(s) collected after {Ms} ms (F-M598)", items.Count, laufTakt.ElapsedMilliseconds);
         summary.FilesSeen = items.Count;
 
         // (user decision 08.09.2026): id-less items go to the BACK — their
         // 15-min metadata ladder must not block items that already have ids.
-        var withIds = new List<BaseItem>();
-        var withoutIds = new List<BaseItem>();
+        var withIds = new List<QueueSlot>();
+        var withoutIds = new List<QueueSlot>();
         foreach (var it in items)
         {
-            var (im, tm, _, _, _) = ResolveIds(it);
-            (string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm) ? withoutIds : withIds).Add(it);
+            (it.WithoutIds ? withoutIds : withIds).Add(it);
         }
 
         if (withoutIds.Count > 0)
@@ -1397,7 +1442,15 @@ public sealed class DownloadPipeline : IDisposable
             LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — item {Index}/{Count} {Name} — previous item took {Ms} ms (F-M598)",
                 pos + 1, items.Count, items[pos].Name, itemTakt.ElapsedMilliseconds);
             itemTakt.Restart();
-            var item = items[pos];
+
+            // F-M1048: das Objekt dieses Platzes — und nur dieses. Ein Eintrag, den die Bibliothek
+            // inzwischen nicht mehr kennt, fällt aus der Warteschlange statt den Lauf zu beenden.
+            var item = _libraryManager.GetItemById(items[pos].Id);
+            if (item == null)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe-D] queue: the library no longer knows {Id} — skipped (F-M1048).", items[pos].Id);
+                continue;
+            }
             // User stop marker — check BEFORE doing any work.
             if (PipelineStopSignal.IsStopped(Plugin.Instance?.DataFolderPath ?? string.Empty, upload: false, runCt))
             {
@@ -1475,16 +1528,16 @@ public sealed class DownloadPipeline : IDisposable
                 // order 13.11.2026: "doch nur die in der queue"). The archive is in the cache, so
                 // they cost no download, and the per-item open-pair check still drops any that have
                 // the language before an API call is made.
-                var pulled = new List<BaseItem>();
+                var pulled = new List<QueueSlot>();
                 for (int k = items.Count - 1; k > pos; k--)
                 {
-                    if (items[k] is Episode sibling
-                        && sibling.IndexNumber is int number
+                    var kandidat = items[k];
+                    if (kandidat.Episode is int number
                         && cover.Episodes.Contains(number)
-                        && sibling.ParentIndexNumber == cover.Season
-                        && sibling.SeriesId == cover.SeriesId)
+                        && kandidat.Season == cover.Season
+                        && kandidat.SeriesId == cover.SeriesId)
                     {
-                        pulled.Insert(0, sibling);
+                        pulled.Insert(0, kandidat);
                         items.RemoveAt(k);
                     }
                 }
@@ -1501,7 +1554,7 @@ public sealed class DownloadPipeline : IDisposable
                         }
                     }
 
-                    var numbers = pulled.Select(p => ((Episode)p).IndexNumber ?? 0).OrderBy(n => n).ToList();
+                    var numbers = pulled.Select(p => p.Episode ?? 0).OrderBy(n => n).ToList();
                     LogUtil.Normal(_logger,
                         "[Sub Scribe-D] pack \"{Release}\" covers {Season}x{First}-{Last} — {N} episode(s) of that release moved right after {File}",
                         cover.ReleaseName, cover.Season, numbers[0], numbers[^1], pulled.Count, Path.GetFileName(item.Path));

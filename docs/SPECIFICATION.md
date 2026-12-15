@@ -24,13 +24,13 @@ states the rule, its constants, its ground and its test.**
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
  - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 27 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905)
  - [3.5 The ffmpeg handle — one pass, one count, one exit code](specification/03-upload-pipeline.md) — cross-cutting
-- [4. Download Pipeline](specification/04-download-pipeline.md) — 100 requirements
+- [4. Download Pipeline](specification/04-download-pipeline.md) — 101 requirements
  - [4.1 Quality Gates — Download](specification/04-download-pipeline.md) — 32 requirements
  - [4.2 Dry Run — Download](specification/04-download-pipeline.md) — 1 requirements
  - [4.3 Auto-Sync — Download](specification/04-download-pipeline.md) — 27 requirements
 
  - [4.4 Season Packs — Download](specification/04-download-pipeline.md) — Querschnitt, zitiert F-M334, F-M384, F-M397, F-M454
- - [4.5 Download completion criteria](specification/04-download-pipeline.md) — 6 requirements (F-M565–F-M570)
+ - [4.5 Download completion criteria](specification/04-download-pipeline.md) — 7 requirements (F-M565–F-M570, F-M1048)
 - [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 17 requirements
 - [6. Database Refresh](specification/06-database-refresh.md) — 11 requirements
 - [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements

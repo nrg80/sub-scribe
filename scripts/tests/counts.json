@@ -2350,6 +2350,12 @@
       "checks": 3,
       "requirement": "F-M1047",
       "title": "Die Pack-Phase hält Kennungen statt Jellyfin-Objekte"
+    },
+    "T630": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1048",
+      "title": "Die Download-Warteschlange hält Plätze statt Jellyfin-Objekte"
     }
   }
 }

@@ -6728,6 +6728,26 @@ internal static class Program
             Substring(up1047, "private List<BaseItem> SeasonItems(string imdbId, int season)", "F-M389: does this library item stand")
                 .Contains("ids = episodes.Select(x => x.Id).ToList();", StringComparison.Ordinal),
             "SeasonItems legt die Objekte statt der Kennungen ab");
+
+        // F-M1048 (dieselbe Frage fuer den Download: „muss das alles auf einmal in den ram?").
+        var down1048 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check(
+            "F-M1048: die Warteschlange fuehrt Plaetze",
+            down1048.Contains("internal readonly record struct QueueSlot(", StringComparison.Ordinal)
+            && down1048.Contains("var items = new List<QueueSlot>(alle.Count);", StringComparison.Ordinal)
+            && !down1048.Contains("var items = CollectItems(_config.SelectedLibraries);", StringComparison.Ordinal),
+            "die Warteschlange haelt weiter BaseItems");
+        Check(
+            "F-M1048: das Objekt kommt je Platz aus der Bibliothek",
+            down1048.Contains("var item = _libraryManager.GetItemById(items[pos].Id);", StringComparison.Ordinal)
+            && down1048.Contains("var pulled = new List<QueueSlot>();", StringComparison.Ordinal),
+            "der Durchlauf holt das Objekt nicht je Platz");
+        Check(
+            "F-M1048: der Pack-Nachzuegler vergleicht Staffel, Folge und Serie ohne Objekt",
+            down1048.Contains("kandidat.Episode is int number", StringComparison.Ordinal)
+            && down1048.Contains("kandidat.Season == cover.Season", StringComparison.Ordinal)
+            && down1048.Contains("kandidat.SeriesId == cover.SeriesId", StringComparison.Ordinal),
+            "der Nachzuegler braucht noch das Objekt");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
