@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.163",
-        "changelog": "v12.4.2.163: the verdicts are read as projections too — the seeder no longer pulls all 23,242\n       verdicts into the change tracker (F-M1052).",
+        "version": "12.4.2.164",
+        "changelog": "v12.4.2.164: the track lookup asks the database for the rows it needs — the last 13,431 tracks are\n       no longer pulled in per run (F-M1053).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.163-dev/Jellyfin.Plugin.SubdlSync_12.4.2.163.zip",
-        "checksum": "d0de15e3cafbd456d95d92c1ff4af511",
-        "timestamp": "2026-12-15T15:11:24Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.164-dev/Jellyfin.Plugin.SubdlSync_12.4.2.164.zip",
+        "checksum": "f4110654605958593faf2bfe3a6281d5",
+        "timestamp": "2026-12-15T15:40:33Z"
       }
     ]
   }
