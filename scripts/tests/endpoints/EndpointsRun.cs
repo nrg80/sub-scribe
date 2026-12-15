@@ -6786,6 +6786,7 @@ internal static class Program
             "die Aufteilung liest Tabellen");
         // F-M1051: grosse Areas werden als Auskunft gelesen.
         var db1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var storeSource1058 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var store1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(
             "F-M1051: es gibt Project und CountWhere",
@@ -6844,6 +6845,11 @@ internal static class Program
             "F-M1055: die Vorabfrage zaehlt Grossschreibung als Kanon",
             db1051.Contains("!string.Equals(iso.ToUpperInvariant(), sprache, StringComparison.Ordinal)", StringComparison.Ordinal),
             "die Vorabfrage sieht Grossschreibung als Abweichung");
+        // F-M1058: der Speicher schreibt den Schluessel in der Schreibweise der Wanderung.
+        Check(
+            "F-M1058: KeyOf bildet den kanonischen Tag in Grossbuchstaben",
+            storeSource1058.Contains("(iso ?? sprache).ToUpperInvariant() + rest", StringComparison.Ordinal),
+            "KeyOf senkt den Tag weiter");
         // F-M1056: die Hash-Wanderung laedt keine Spur-Tabelle.
         Check(
             "F-M1056: die Spurensuche der Wanderung geht in die Datenbank",

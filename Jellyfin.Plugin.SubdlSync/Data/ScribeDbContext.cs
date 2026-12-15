@@ -1395,6 +1395,10 @@ public sealed class ScribeDbContext : IDisposable
                     continue;
                 }
 
+                // F-M1058: der Schluessel steht in EINER Schreibweise — Grossbuchstaben, wie ihn die Wanderung
+                // und die Pruefungen fuehren. Vorher senkte PackSeasonStore.KeyOf den Tag beim Schreiben
+                // ("ger non-hi"), die Wanderung hob ihn beim Start ("DEU non-HI") — und jeder Lauf legte ihn
+                // wieder klein an. Das Spiel lief 869 Zeilen pro Start.
                 string neuerSchluessel = kopf + kanon.ToUpperInvariant() + variante;
 
                 // F-M1055: steht der Schluessel schon so da, ist nichts zu wandern. Vorher schrieb jeder

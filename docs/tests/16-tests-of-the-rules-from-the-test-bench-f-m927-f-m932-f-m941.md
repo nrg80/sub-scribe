@@ -549,3 +549,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T638:** Auch die Hash-Wanderung lädt keine Spur-Tabelle (F-M1056), in `endpoints`. **1 Prüfung**: die Suche nach den Spuren einer Datei geht über den Präfix in die Datenbank.
 
 **T639:** Die Beleg-Prüfung liest eine Auskunft, keine Objekte (F-M1057), in `endpoints`. **1 Prüfung**: die Prüfung holt die Spuren als Auskunft und löscht nur die beanstandete Zeile einzeln.
+
+**T640:** Schreiben und Wandern benutzen dieselbe Schreibweise (F-M1058), in `endpoints`. **1 Prüfung**: `KeyOf` bildet den kanonischen Tag in Großbuchstaben.

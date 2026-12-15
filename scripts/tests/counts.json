@@ -2410,6 +2410,12 @@
       "checks": 1,
       "requirement": "F-M1057",
       "title": "Die Beleg-Prüfung liest eine Auskunft"
+    },
+    "T640": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1058",
+      "title": "Schreiben und Wandern benutzen dieselbe Schreibweise"
     }
   }
 }
