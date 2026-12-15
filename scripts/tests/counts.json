@@ -2368,6 +2368,12 @@
       "checks": 2,
       "requirement": "F-M1050",
       "title": "Der Speicherbericht nennt die Zeilen je Area"
+    },
+    "T633": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1051",
+      "title": "Große Areas werden als Auskunft gelesen, nicht als Objekte"
     }
   }
 }

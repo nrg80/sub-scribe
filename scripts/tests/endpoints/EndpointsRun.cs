@@ -6783,6 +6783,21 @@ internal static class Program
             diag1050.Contains("lock (db.Gate)", StringComparison.Ordinal)
             && !diag1050.Contains("db.Set<", StringComparison.Ordinal),
             "die Aufteilung liest Tabellen");
+        // F-M1051: grosse Areas werden als Auskunft gelesen.
+        var db1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var store1051 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1051: es gibt Project und CountWhere",
+            db1051.Contains("public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)", StringComparison.Ordinal)
+            && db1051.Contains("public int CountWhere(Expression<Func<TEntity, bool>> where)", StringComparison.Ordinal)
+            && db1051.Contains("AsNoTracking().Select(selector)", StringComparison.Ordinal),
+            "die Auskunftswege fehlen");
+        Check(
+            "F-M1051: Belege und Urteile werden nicht mehr als Objekte geholt",
+            store1051.Contains("db.Uploads.Project(r => new { r.SubjectId, r.Source })", StringComparison.Ordinal)
+            && store1051.Contains("db.References.Project(r => new { r.SubjectId, r.Source })", StringComparison.Ordinal)
+            && !store1051.Contains("db.Uploads.FindAll().Select", StringComparison.Ordinal),
+            "eine der grossen Areas wird weiter als Objekt geholt");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

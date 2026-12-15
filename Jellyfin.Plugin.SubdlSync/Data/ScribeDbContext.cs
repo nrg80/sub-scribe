@@ -2888,6 +2888,67 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
+    /// F-M1051: eine Auskunft ueber die Area, ohne die Area zu holen.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindAll"/> zieht die ganze Tabelle in die Identity Map und
+    /// haelt sie fuer die Lebensdauer des geteilten Kontexts. Fuer eine Zaehlung, eine Menge von Kennungen
+    /// oder eine Zuordnung braucht niemand die Zeile — nur die Spalten, die die Auskunft traegt. Gemessen
+    /// am 15.12.2026 hielt ein Upload-Lauf so 28.217 Belege und 23.242 Urteile als Objekte, 72 Prozent
+    /// aller gehaltenen Zeilen.
+    /// </para>
+    /// <para>
+    /// Gelesen wird ohne Verfolgung und ohne Objekt: die Auswahl uebersetzt EF in eine Abfrage, die nur
+    /// die verlangten Spalten liefert. Das Ergebnis ist eine Liste kleiner Werte, die der Aufrufer sofort
+    /// wieder fallen lassen kann.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
+    /// <param name="selector">Die Spalten der Auskunft.</param>
+    /// <returns>Die Auskunft, eine Zeile je Datensatz.</returns>
+    public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Select(selector).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1051: dieselbe Auskunft, aber schon in der Datenbank gefiltert.
+    /// <para>
+    /// WARUM DIE BEDINGUNG MITGEHT: die Suche nach den Spuren EINER Datei holte bisher die ganze Tabelle
+    /// (13.431 Zeilen) und filterte im Speicher. Der Filter gehoert in die Abfrage — dann kommt zurueck,
+    /// was gebraucht wird, und nichts sonst.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
+    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
+    /// <param name="selector">Die Spalten der Auskunft.</param>
+    /// <returns>Die Auskunft, eine Zeile je Treffer.</returns>
+    public List<TResult> Project<TResult>(
+        Expression<Func<TEntity, bool>> where,
+        Expression<Func<TEntity, TResult>> selector)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
+        }
+    }
+
+    /// <summary>
+    /// F-M1051: eine Zahl, in der Datenbank gezaehlt.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Die Zahl der Treffer.</returns>
+    public int CountWhere(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Count(where);
+        }
+    }
+
+    /// <summary>
     /// F-M770: die Zahl der Zeilen, ohne die Zeilen selbst in den Kontext zu holen.
     /// </summary>
     /// <returns>The number of rows.</returns>

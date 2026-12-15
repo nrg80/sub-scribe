@@ -268,16 +268,11 @@ public static class SourceStore
 
         if (subPos == SidecarPosition)
         {
-            return db.Sidecars.FindAll()
-                .Where(s => string.Equals(s.FileId, datei.FileId, StringComparison.Ordinal))
-                .Select(s => s.TrackId)
-                .ToList();
+            // F-M1051: FileId ist aus der TrackId abgeleitet und keine Spalte — der Praefix ist die Abfrage.
+            return db.Sidecars.Project(s => s.TrackId.StartsWith(datei.FileId), s => s.TrackId);
         }
 
-        return db.Tracks.FindAll()
-            .Where(t => string.Equals(t.FileId, datei.FileId, StringComparison.Ordinal) && t.SubPos == subPos)
-            .Select(t => t.TrackId)
-            .ToList();
+        return db.Tracks.Project(t => t.TrackId.StartsWith(datei.FileId) && t.SubPos == subPos, t => t.TrackId);
     }
 
     /// <summary>F-M676: der erste Seitenwagen einer Datei — die feste Position ist seine Adresse.</summary>
@@ -680,17 +675,19 @@ public static class SourceStore
             return zaehler;
         }
 
-        var files = db.Files.FindAll().Select(f => f.FileId).ToHashSet(StringComparer.Ordinal);
-        var tracks = db.Tracks.FindAll().ToDictionary(t => t.TrackId, t => t.HearingImpaired ?? false, StringComparer.Ordinal);
-        var sidecars = db.Sidecars.FindAll().Select(s => s.TrackId).ToHashSet(StringComparer.Ordinal);
-        var packs = db.Packs.FindAll().Select(p => p.PackId).ToHashSet(StringComparer.Ordinal);
+        // F-M1051: Mengen und Zuordnungen als Auskunft, nicht als Objekte.
+        var files = db.Files.Project(f => f.FileId).ToHashSet(StringComparer.Ordinal);
+        var tracks = db.Tracks.Project(t => new { t.TrackId, t.HearingImpaired })
+            .ToDictionary(t => t.TrackId, t => t.HearingImpaired ?? false, StringComparer.Ordinal);
+        var sidecars = db.Sidecars.Project(s => s.TrackId).ToHashSet(StringComparer.Ordinal);
+        var packs = db.Packs.Project(p => p.PackId).ToHashSet(StringComparer.Ordinal);
 
         // F-M672: eine MARKE ist ein (Subjekt, Quelle), zu dem es irgendeine Zeile gibt — ein Urteil
         // (`upload`) ODER einen Beleg (`reference`) ODER einen schlechten Download. Wer nur `upload`
         // zählt, übersieht genau die Marken, die allein eine Kennung tragen (die Alt-Tabelle
         // `source_marks` schrieb solche), und meldet nach der Übernahme weniger Marken als vorher.
-        var marken = db.Uploads.FindAll().Select(r => (r.SubjectId, r.Source)).ToList();
-        marken.AddRange(db.References.FindAll().Select(r => (r.SubjectId, r.Source)));
+        var marken = db.Uploads.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)).ToList();
+        marken.AddRange(db.References.Project(r => new { r.SubjectId, r.Source }).Select(r => (r.SubjectId, r.Source)));
         marken.AddRange(db.BadApples.FindAll().Select(r => (r.SubjectId, r.Source)));
 
         foreach (var (subject, source) in marken.Distinct())
@@ -722,10 +719,10 @@ public static class SourceStore
     /// <returns>The ids, non-empty only.</returns>
     public static HashSet<string> TrackIds(ScribeDbContext db, string? source)
     {
-        var spurSubjekte = new HashSet<string>(db.Tracks.FindAll().Select(t => t.TrackId), StringComparer.Ordinal);
-        spurSubjekte.UnionWith(db.Sidecars.FindAll().Select(s => s.TrackId));
+        var spurSubjekte = new HashSet<string>(db.Tracks.Project(t => t.TrackId), StringComparer.Ordinal);
+        spurSubjekte.UnionWith(db.Sidecars.Project(s => s.TrackId));
 
-        return db.References.FindAll()
+        return db.References.Project(r => new { r.SubjectId, r.Source, r.DownloadSourceId, r.UploadedId })
             .Where(r => (source == null || string.Equals(r.Source, source, StringComparison.Ordinal))
                         && spurSubjekte.Contains(r.SubjectId))
             .SelectMany(r => new[] { r.DownloadSourceId, r.UploadedId })
@@ -739,9 +736,9 @@ public static class SourceStore
     /// <param name="source">The source, or null for all.</param>
     /// <returns>Number of reference rows carrying an id.</returns>
     public static int CountWithId(ScribeDbContext db, string? source)
-        => db.References.FindAll()
-            .Where(r => source == null || string.Equals(r.Source, source, StringComparison.Ordinal))
-            .Count(r => !string.IsNullOrEmpty(r.DownloadSourceId) || !string.IsNullOrEmpty(r.UploadedId));
+        => db.References.Project(r => new { r.Source, r.DownloadSourceId, r.UploadedId })
+            .Count(r => (source == null || string.Equals(r.Source, source, StringComparison.Ordinal))
+                        && (!string.IsNullOrEmpty(r.DownloadSourceId) || !string.IsNullOrEmpty(r.UploadedId)));
 
     // ------------------------------------------------------------------ Schreiben
 
@@ -1233,10 +1230,10 @@ public static class SourceStore
             return 0;
         }
 
-        var bekannt = new HashSet<string>(db.Files.FindAll().Select(f => f.FileId), StringComparer.Ordinal);
-        bekannt.UnionWith(db.Tracks.FindAll().Select(t => t.TrackId));
-        bekannt.UnionWith(db.Sidecars.FindAll().Select(s => s.TrackId));
-        bekannt.UnionWith(db.Packs.FindAll().Select(p => p.PackId));
+        var bekannt = new HashSet<string>(db.Files.Project(f => f.FileId), StringComparer.Ordinal);
+        bekannt.UnionWith(db.Tracks.Project(t => t.TrackId));
+        bekannt.UnionWith(db.Sidecars.Project(s => s.TrackId));
+        bekannt.UnionWith(db.Packs.Project(p => p.PackId));
 
         int entfernt = 0;
         // F-M677: eine Mitgliedschaft ohne Behälter oder ohne Spur ist keine — die Fremdschlüssel der

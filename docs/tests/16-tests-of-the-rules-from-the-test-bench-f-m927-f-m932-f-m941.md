@@ -535,3 +535,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T631:** Die Bibliothek wird blockweise gelesen statt am Stück (F-M1049), in `endpoints`. **3 Prüfungen**: Der Walk seitenweise über `StartIndex`/`Limit` mit Gesamtzahl auf der ersten Seite, der Rückfall auf den ganzen Weg bei fehlender Kennung, und beide Richtungen lesen über den Walk (`UploadSlot` statt `List<BaseItem>`).
 
 **T632:** Der Speicherbericht nennt die Zeilen je Area (F-M1050), in `endpoints`. **2 Prüfungen**: `TrackedByArea` mit Gruppierung nach Entitätsnamen, und die Aufteilung liest unter dem Gate und fasst keine Tabelle an.
+
+**T633:** Große Areas werden als Auskunft gelesen, nicht als Objekte (F-M1051), in `endpoints`. **2 Prüfungen**: `Project`/`CountWhere` ohne Verfolgung, und Belege wie Urteile kommen als Auskunft statt als `FindAll().Select`.
