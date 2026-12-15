@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.162",
-        "changelog": "v12.4.2.162: the single-row lookup asks the database for that row instead of loading the area —\n       the last 28,217 references came in through the write path (F-M1052).",
+        "version": "12.4.2.163",
+        "changelog": "v12.4.2.163: the verdicts are read as projections too — the seeder no longer pulls all 23,242\n       verdicts into the change tracker (F-M1052).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.162-dev/Jellyfin.Plugin.SubdlSync_12.4.2.162.zip",
-        "checksum": "1ac99a432e98115ab91f8e43a2057d56",
-        "timestamp": "2026-12-15T14:45:59Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.163-dev/Jellyfin.Plugin.SubdlSync_12.4.2.163.zip",
+        "checksum": "d0de15e3cafbd456d95d92c1ff4af511",
+        "timestamp": "2026-12-15T15:11:24Z"
       }
     ]
   }
