@@ -6862,6 +6862,20 @@ internal static class Program
             hash1053.Contains("var spurAuskunft = _db.Tracks.Project(x => new", StringComparison.Ordinal)
             && !hash1053.Contains("foreach (var zeile in _db.Tracks.FindAll().ToList())", StringComparison.Ordinal),
             "die Beleg-Pruefung laedt weiter alle Spuren");
+        // F-M1059: die Datenbank-Auffrischung liest Auskuenfte.
+        var refresh1059 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check(
+            "F-M1059: die Wurzelbestimmung liest nur die Pfade",
+            refresh1059.Contains("db.Files\n                        .Project(m => m.Path)", StringComparison.Ordinal),
+            "die Wurzelbestimmung laedt die Datei-Tabelle");
+        Check(
+            "F-M1059: der Flag-Nachtrag holt erst die Kennungen",
+            refresh1059.Contains("Project(x => !x.Forced.HasValue, x => x.ContentHash!)", StringComparison.Ordinal),
+            "der Flag-Nachtrag laedt alle Beistellungen");
+        Check(
+            "F-M1059: die offenen Paare lesen eine Auskunft",
+            refresh1059.Contains(".Project(m => new { m.Path, m.JellyfinItemId })", StringComparison.Ordinal),
+            "die Paar-Pruefung laedt ganze Dateien");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

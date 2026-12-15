@@ -2416,6 +2416,12 @@
       "checks": 1,
       "requirement": "F-M1058",
       "title": "Schreiben und Wandern benutzen dieselbe Schreibweise"
+    },
+    "T641": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1059",
+      "title": "Die Datenbank-Auffrischung liest Auskünfte"
     }
   }
 }

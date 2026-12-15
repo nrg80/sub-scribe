@@ -551,3 +551,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T639:** Die Beleg-Prüfung liest eine Auskunft, keine Objekte (F-M1057), in `endpoints`. **1 Prüfung**: die Prüfung holt die Spuren als Auskunft und löscht nur die beanstandete Zeile einzeln.
 
 **T640:** Schreiben und Wandern benutzen dieselbe Schreibweise (F-M1058), in `endpoints`. **1 Prüfung**: `KeyOf` bildet den kanonischen Tag in Großbuchstaben.
+
+**T641:** Die Datenbank-Auffrischung liest Auskünfte (F-M1059), in `endpoints`. **3 Prüfungen**: Pfad-Auskunft für die Wurzeln, Kennungen für den Flag-Nachtrag, Auskunft für die offenen Paare.

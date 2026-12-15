@@ -91,7 +91,9 @@ public sealed class OshashCache
 
     public IReadOnlyList<(string Path, long Size, long MtimeUnix, long ValidatedUnix)> Snapshot()
     {
-        return _db.Oshashes.FindAll()
+        // F-M1059: eine Auskunft, keine 1.695 Objekte im Kontext.
+        return _db.Oshashes
+            .Project(e => new { e.Id, e.Size, e.MtimeUnix, e.Updated })
             .Select(e => (e.Id, e.Size, e.MtimeUnix, (long)(e.Updated - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds))
             .ToList();
     }
@@ -202,7 +204,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<string> GetAllPaths()
     {
-        return _db.Oshashes.FindAll().Select(e => e.Id).ToList();
+        return _db.Oshashes.Project(e => e.Id).ToList(); // F-M1059: nur die Kennungen
     }
 
     public void Flush()
