@@ -240,7 +240,9 @@ public class ScribeDiagnosticsController : ControllerBase
             // Zeilen, die der geteilte Kontext gerade mitführt — der größte eigene Posten (F-M769).
             // F-M952: auch diese Zahl wird unter dem gemeinsamen Schloss gelesen, damit sie nicht
             // mitten in ein Sammelschreiben fällt.
-            TrackedRows = TrackedRowCount(db)
+            // F-M1050: dazu die Aufteilung nach Area — die Summe allein nennt keinen Verursacher.
+            TrackedRows = TrackedRowCount(db),
+            TrackedByArea = TrackedRowsByArea(db)
         };
     }
 
@@ -255,6 +257,27 @@ public class ScribeDiagnosticsController : ControllerBase
         lock (db.Gate)
         {
             return db.ChangeTracker.Entries().Count();
+        }
+    }
+
+    /// <summary>
+    /// F-M1050: welche AREA die Zeilen haelt, nicht nur wie viele es sind.
+    /// <para>
+    /// WARUM ES DIESE AUFTEILUNG GIBT: am 15.12.2026 standen im Upload-Lauf 73.041 gehaltene Zeilen und
+    /// 1,17 GB Heap auf prod, aber niemand konnte sagen, aus welcher Tabelle sie kommen. Ohne diese
+    /// Zahl wird am falschen Ort gespart — die Summe allein nennt keinen Verursacher.
+    /// </para>
+    /// </summary>
+    /// <param name="db">Der geteilte Datenbankzugang.</param>
+    /// <returns>Zeilen je Entitaetsname, absteigend.</returns>
+    private static Dictionary<string, int> TrackedRowsByArea(Data.ScribeSqliteContext db)
+    {
+        lock (db.Gate)
+        {
+            return db.ChangeTracker.Entries()
+                .GroupBy(e => e.Entity.GetType().Name, StringComparer.Ordinal)
+                .OrderByDescending(g => g.Count())
+                .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         }
     }
 

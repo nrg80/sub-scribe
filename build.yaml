@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.158"
+version: "12.4.2.159"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.159: the memory report names the rows per area — the sum alone told nobody where the
+       73,041 rows of an upload run come from (F-M1050).
   v12.4.2.158: the library is read in blocks of 100 — identifiers first, objects only for the block
        being worked on; an upload run carries a slot per entry instead of 2,765 Jellyfin objects
        (F-M1049). A short identifier list falls back to the whole library, so no episode is lost.

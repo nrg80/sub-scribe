@@ -6770,6 +6770,19 @@ internal static class Program
             && up1049.Contains("internal readonly record struct UploadSlot(", StringComparison.Ordinal)
             && up1049.Contains("var items = new List<UploadSlot>();", StringComparison.Ordinal),
             "eine Richtung sammelt weiter alle Objekte");
+        // F-M1050: der Bericht nennt die Zeilen je Area.
+        var diag1050 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check(
+            "F-M1050: der Speicherbericht teilt die Zeilen nach Area auf",
+            diag1050.Contains("TrackedByArea = TrackedRowsByArea(db)", StringComparison.Ordinal)
+            && diag1050.Contains("private static Dictionary<string, int> TrackedRowsByArea(", StringComparison.Ordinal)
+            && diag1050.Contains(".GroupBy(e => e.Entity.GetType().Name", StringComparison.Ordinal),
+            "die Aufteilung nach Area fehlt");
+        Check(
+            "F-M1050: die Aufteilung liest unter demselben Schloss und fasst keine Tabelle an",
+            diag1050.Contains("lock (db.Gate)", StringComparison.Ordinal)
+            && !diag1050.Contains("db.Set<", StringComparison.Ordinal),
+            "die Aufteilung liest Tabellen");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

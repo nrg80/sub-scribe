@@ -533,3 +533,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T630:** Die Download-Warteschlange hält Plätze statt Jellyfin-Objekte (F-M1048), in `endpoints`. **3 Prüfungen**: `QueueSlot` ersetzt die `List<BaseItem>`, das Objekt kommt je Platz über `GetItemById`, und der Pack-Nachzügler vergleicht Staffel, Folge und Serie aus dem Platz.
 
 **T631:** Die Bibliothek wird blockweise gelesen statt am Stück (F-M1049), in `endpoints`. **3 Prüfungen**: Der Walk seitenweise über `StartIndex`/`Limit` mit Gesamtzahl auf der ersten Seite, der Rückfall auf den ganzen Weg bei fehlender Kennung, und beide Richtungen lesen über den Walk (`UploadSlot` statt `List<BaseItem>`).
+
+**T632:** Der Speicherbericht nennt die Zeilen je Area (F-M1050), in `endpoints`. **2 Prüfungen**: `TrackedByArea` mit Gruppierung nach Entitätsnamen, und die Aufteilung liest unter dem Gate und fasst keine Tabelle an.

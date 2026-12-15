@@ -2362,6 +2362,12 @@
       "checks": 3,
       "requirement": "F-M1049",
       "title": "Die Bibliothek wird blockweise gelesen statt am Stück"
+    },
+    "T632": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1050",
+      "title": "Der Speicherbericht nennt die Zeilen je Area"
     }
   }
 }
