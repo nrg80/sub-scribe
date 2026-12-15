@@ -6707,6 +6707,27 @@ internal static class Program
             Substring(db1046, "public void ReleaseTracker()", "private bool RestoreTracker()")
                 .Contains("PRAGMA shrink_memory;", StringComparison.Ordinal),
             "shrink_memory fehlt in ReleaseTracker");
+
+        // F-M1047 (Betreiberfrage 15.12.2026: „Kann man nicht stueckweise auf das jf Objekt zugreifen wenn
+        // man es braucht, muss das alles auf einmal in den ram?"): Kennungen statt Objekte.
+        var up1047 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1047: die Pack-Ablagen fuehren Kennungen",
+            up1047.Contains("Dictionary<(string ImdbId, int Season), List<Guid>> _seasonEpisodeIds", StringComparison.Ordinal)
+            && up1047.Contains("Dictionary<(string ImdbId, int Season), List<Guid>> _completeSeasonItemIds", StringComparison.Ordinal)
+            && !up1047.Contains("List<BaseItem>> _seasonEpisodes", StringComparison.Ordinal),
+            "die Ablagen halten weiter BaseItems");
+        Check(
+            "F-M1047: die Objekte kommen beim Bedarf aus der Bibliothek",
+            up1047.Contains("private List<BaseItem> ResolveItems(IReadOnlyList<Guid> ids)", StringComparison.Ordinal)
+            && up1047.Contains("_libraryManager.GetItemById(id)", StringComparison.Ordinal)
+            && up1047.Contains("return ResolveItems(ids);", StringComparison.Ordinal),
+            "ResolveItems fehlt oder wird nicht benutzt");
+        Check(
+            "F-M1047: die Staffelobjekte leben nur fuer ihre Auswertung",
+            Substring(up1047, "private List<BaseItem> SeasonItems(string imdbId, int season)", "F-M389: does this library item stand")
+                .Contains("ids = episodes.Select(x => x.Id).ToList();", StringComparison.Ordinal),
+            "SeasonItems legt die Objekte statt der Kennungen ab");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
