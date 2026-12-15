@@ -536,8 +536,8 @@ public sealed class ScribeDbContext : IDisposable
         WorkerRuns = new ScribeSet<WorkerRunEntity>(_db, e => e.Id);
         Packs = new ScribeSet<PackEntity>(_db, e => e.SeasonKey, onNew: AssignNewPack);
         PackTracks = new ScribeSet<PackTrackEntity>(_db, e => e.Key);
-        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key);
-        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key);
+        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
+        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
         BadApples = new ScribeSet<BadAppleEntity>(_db, e => e.Key);
 
         CheckSchemaVersion();
@@ -2830,6 +2830,9 @@ public sealed class ScribeSet<TEntity>
 {
     private readonly ScribeSqliteContext _db;
     private readonly Func<TEntity, string> _keyText;
+
+    /// <summary>F-M1052: derselbe Schluessel als Ausdruck, damit die Datenbank ihn lesen kann.</summary>
+    private readonly Expression<Func<TEntity, string>>? _keySql;
     private bool _dirty = true;
 
     /// <summary>
@@ -2837,11 +2840,16 @@ public sealed class ScribeSet<TEntity>
     /// </summary>
     /// <param name="db">The owning context.</param>
     /// <param name="keyText">Reads the business key as text, for in-memory lookup.</param>
-    public ScribeSet(ScribeSqliteContext db, Func<TEntity, string> keyText, Action<TEntity>? onNew = null)
+    public ScribeSet(
+        ScribeSqliteContext db,
+        Func<TEntity, string> keyText,
+        Action<TEntity>? onNew = null,
+        Expression<Func<TEntity, string>>? keySql = null)
     {
         _db = db;
         _keyText = keyText;
         _onNew = onNew;
+        _keySql = keySql;
     }
 
     /// <summary>
@@ -2980,6 +2988,39 @@ public sealed class ScribeSet<TEntity>
         lock (_db.Gate)
         {
             return Rows().FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>
+    /// F-M1052: EINE Zeile lesen, ohne die Area zu laden.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindById"/> geht ueber <see cref="Rows"/> und zieht damit
+    /// die GANZE Tabelle in den Kontext — beim ersten Schlag, fuer eine einzige Zeile. Gemessen am
+    /// 15.12.2026 standen so 28.217 Belege und 23.242 Urteile im Speicher, obwohl der Lauf sie nie
+    /// brauchte: jeder Blick auf eine Marke holte die Area. Hier fragt die Datenbank nach dem
+    /// Schluessel, und zurueck kommt eine losgeloeste Zeile.
+    /// </para>
+    /// <para>
+    /// Nur fuer LESER. Wer die Zeile aendern will, nimmt weiterhin <see cref="FindById"/>: nur dort ist
+    /// die Instanz die, die gespeichert wird.
+    /// </para>
+    /// </summary>
+    /// <param name="id">Der Schluessel.</param>
+    /// <returns>Die Zeile oder null; ohne uebersetzbaren Schluessel der alte Weg.</returns>
+    public TEntity? FindByIdDetached(string id)
+    {
+        if (_keySql == null)
+        {
+            return FindById(id);
+        }
+
+        var where = Expression.Lambda<Func<TEntity, bool>>(
+            Expression.Equal(_keySql.Body, Expression.Constant(id)),
+            _keySql.Parameters);
+
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);
         }
     }
 

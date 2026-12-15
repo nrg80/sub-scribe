@@ -2374,6 +2374,12 @@
       "checks": 2,
       "requirement": "F-M1051",
       "title": "Große Areas werden als Auskunft gelesen, nicht als Objekte"
+    },
+    "T634": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1052",
+      "title": "Eine Marke zu lesen lädt keine Area"
     }
   }
 }

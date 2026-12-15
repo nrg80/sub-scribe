@@ -6798,6 +6798,18 @@ internal static class Program
             && store1051.Contains("db.References.Project(r => new { r.SubjectId, r.Source })", StringComparison.Ordinal)
             && !store1051.Contains("db.Uploads.FindAll().Select", StringComparison.Ordinal),
             "eine der grossen Areas wird weiter als Objekt geholt");
+        // F-M1052: eine Marke zu lesen laedt keine Area.
+        Check(
+            "F-M1052: FindByIdDetached fragt die Datenbank nach dem Schluessel",
+            db1051.Contains("public TEntity? FindByIdDetached(string id)", StringComparison.Ordinal)
+            && db1051.Contains("AsNoTracking().FirstOrDefault(where)", StringComparison.Ordinal)
+            && db1051.Contains("keySql: e => e.SubjectId + \"|\" + e.Source", StringComparison.Ordinal),
+            "der losgeloeste Schluesselzugriff fehlt");
+        Check(
+            "F-M1052: MarkOf liest Belege und Urteile losgeloest",
+            store1051.Contains("db.Uploads.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal)
+            && store1051.Contains("db.References.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal),
+            "MarkOf laedt weiter die Area");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

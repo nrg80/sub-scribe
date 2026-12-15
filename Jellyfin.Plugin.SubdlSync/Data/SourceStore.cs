@@ -521,8 +521,9 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
-        var upload = db.Uploads.FindById(subjectId + "|" + source);
-        var reference = db.References.FindById(subjectId + "|" + source);
+        // F-M1052: eine Marke lesen heisst nicht, die Area zu laden.
+        var upload = db.Uploads.FindByIdDetached(subjectId + "|" + source);
+        var reference = db.References.FindByIdDetached(subjectId + "|" + source);
         return Merge(upload, reference, source);
     }
 
