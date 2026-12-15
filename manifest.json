@@ -12,9 +12,9 @@
         "version": "12.4.2.173",
         "changelog": "v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.173-dev/Jellyfin.Plugin.SubdlSync_12.4.2.173.zip",
-        "checksum": "078cb58f34970cc1923945865b19e37b",
-        "timestamp": "2026-12-15T19:35:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.173/Jellyfin.Plugin.SubdlSync_12.4.2.173.zip",
+        "checksum": "c0f5ceed95827b5e7f644c9658c15bcb",
+        "timestamp": "2026-12-15T20:40:11Z"
       }
     ]
   }
