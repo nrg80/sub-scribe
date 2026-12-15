@@ -2434,6 +2434,12 @@
       "checks": 3,
       "requirement": "F-M1061",
       "title": "Die Kennungsbildung fragt die Datenbank"
+    },
+    "T644": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1062",
+      "title": "Leser verfolgen nicht"
     }
   }
 }

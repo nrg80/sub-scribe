@@ -583,7 +583,7 @@ public sealed class ScribeDbContext : IDisposable
         // (Medien-Hash, Position) — daraus wird die Datei und aus ihr die Id.
         string? fileId = string.IsNullOrEmpty(track.MediaHash)
             ? ScribeIds.FileOf(track.TrackId)
-            : Files.FindOneWhere(f => f.OsHash == track.MediaHash)?.FileId;
+            : Files.FindOneWhereDetached(f => f.OsHash == track.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(track.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -637,7 +637,7 @@ public sealed class ScribeDbContext : IDisposable
     {
         string? fileId = string.IsNullOrEmpty(sidecar.MediaHash)
             ? ScribeIds.FileOf(sidecar.TrackId)
-            : Files.FindOneWhere(f => f.OsHash == sidecar.MediaHash)?.FileId;
+            : Files.FindOneWhereDetached(f => f.OsHash == sidecar.MediaHash)?.FileId;
         fileId ??= ScribeIds.FileOf(sidecar.TrackId);
 
         if (string.IsNullOrEmpty(fileId))
@@ -691,12 +691,12 @@ public sealed class ScribeDbContext : IDisposable
     private List<TrackEntity> TracksOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<TrackEntity>()
-            : Tracks.FindWhere(t => t.TrackId.StartsWith(fileId));
+            : Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId));
 
     private List<SidecarEntity> SidecarsOf(string? fileId)
         => string.IsNullOrEmpty(fileId)
             ? new List<SidecarEntity>()
-            : Sidecars.FindWhere(s => s.TrackId.StartsWith(fileId));
+            : Sidecars.FindWhereDetached(s => s.TrackId.StartsWith(fileId));
 
     /// <summary>Area 0: the single compatibility record describing this data file.</summary>
     public ScribeSet<MetaEntity> Meta { get; }
@@ -3105,6 +3105,39 @@ public sealed class ScribeSet<TEntity>
         lock (_db.Gate)
         {
             return _db.Set<TEntity>().FirstOrDefault(where);
+        }
+    }
+
+    /// <summary>
+    /// F-M1062: der erste Treffer einer Bedingung, ohne die Zeile zu verfolgen.
+    /// <para>
+    /// WARUM ES DIESE METHODE GIBT: <see cref="FindOneWhere"/> liefert eine VERFOLGTE Zeile — richtig fuer
+    /// den Schreibpfad, falsch fuer einen Leser. Weil der Kontext so lange lebt wie der Prozess, sammelt
+    /// jeder Leser seine Zeilen an: gemessen am 15.12.2026 lagen im Lauf alle vier grossen Tabellen im
+    /// Kontext (13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien, 1.695 Oshash), obwohl niemand sie
+    /// schreiben wollte.
+    /// </para>
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Der Treffer oder null, ohne Verfolgung.</returns>
+    public TEntity? FindOneWhereDetached(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);
+        }
+    }
+
+    /// <summary>
+    /// F-M1062: alle Treffer einer Bedingung, ohne sie zu verfolgen.
+    /// </summary>
+    /// <param name="where">Die Bedingung.</param>
+    /// <returns>Die Treffer, ohne Verfolgung.</returns>
+    public List<TEntity> FindWhereDetached(Expression<Func<TEntity, bool>> where)
+    {
+        lock (_db.Gate)
+        {
+            return _db.Set<TEntity>().AsNoTracking().Where(where).ToList();
         }
     }
 

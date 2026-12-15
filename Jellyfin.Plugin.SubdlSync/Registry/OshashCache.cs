@@ -52,7 +52,7 @@ public sealed class OshashCache
     public string? Lookup(string mediaPath, long size, long mtimeUnix, TimeSpan revalidateEvery, out DateTime validatedUtc)
     {
         validatedUtc = DateTime.MinValue;
-        var e = _db.Oshashes.FindById(mediaPath);
+        var e = _db.Oshashes.FindByIdDetached(mediaPath); // F-M1062: Leser, kein Schreibpfad
         if (e == null || e.Size != size || e.MtimeUnix != mtimeUnix)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash lookup miss {Path}", mediaPath);

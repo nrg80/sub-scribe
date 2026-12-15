@@ -6894,8 +6894,8 @@ internal static class Program
         // F-M1061: die Kennungsbildung fragt die Datenbank.
         Check(
             "F-M1061: die Datei zur Spur kommt aus der Datenbank",
-            db1051.Contains("Files.FindOneWhere(f => f.OsHash == track.MediaHash)", StringComparison.Ordinal)
-            && db1051.Contains("Files.FindOneWhere(f => f.OsHash == sidecar.MediaHash)", StringComparison.Ordinal),
+            db1051.Contains("Files.FindOneWhereDetached(f => f.OsHash == track.MediaHash)", StringComparison.Ordinal)
+            && db1051.Contains("Files.FindOneWhereDetached(f => f.OsHash == sidecar.MediaHash)", StringComparison.Ordinal),
             "die Datei wird weiter ueber die ganze Tabelle gesucht");
         Check(
             "F-M1061: die Kennungspruefung zaehlt statt zu laden",
@@ -6904,9 +6904,22 @@ internal static class Program
             "die Kennungspruefung laedt weiter die Tabelle");
         Check(
             "F-M1061: die Spurliste einer Datei sucht ueber den Praefix",
-            db1051.Contains("Tracks.FindWhere(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
-            && db1051.Contains("Sidecars.FindWhere(s => s.TrackId.StartsWith(fileId))", StringComparison.Ordinal),
+            db1051.Contains("Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
+            && db1051.Contains("Sidecars.FindWhereDetached(s => s.TrackId.StartsWith(fileId))", StringComparison.Ordinal),
             "die Spurliste laedt weiter die ganze Tabelle");
+        // F-M1062: Leser verfolgen nicht.
+        Check(
+            "F-M1062: es gibt die beiden lesenden Methoden",
+            db1051.Contains("public TEntity? FindOneWhereDetached(", StringComparison.Ordinal)
+            && db1051.Contains("public List<TEntity> FindWhereDetached(", StringComparison.Ordinal),
+            "die lesenden Methoden fehlen");
+        Check(
+            "F-M1062: die Leser benutzen sie",
+            db1051.Contains("Files.FindOneWhereDetached(", StringComparison.Ordinal)
+            && db1051.Contains("Tracks.FindWhereDetached(t => t.TrackId.StartsWith(fileId))", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("Oshashes.FindByIdDetached(mediaPath)", StringComparison.Ordinal),
+            "ein Leser verfolgt weiter");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
