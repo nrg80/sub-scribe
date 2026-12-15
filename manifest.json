@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.166",
-        "changelog": "v12.4.2.166: the language migration stops rewriting the same 869 verdicts at every start — that was\n       what kept the whole table in memory (F-M1055).",
+        "version": "12.4.2.167",
+        "changelog": "v12.4.2.167: moving a file no longer loads all 13,431 tracks — the lookup goes to the database (F-M1056).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.166-dev/Jellyfin.Plugin.SubdlSync_12.4.2.166.zip",
-        "checksum": "964d5604478da326ed49ffb9c7167e5b",
-        "timestamp": "2026-12-15T16:17:08Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.167-dev/Jellyfin.Plugin.SubdlSync_12.4.2.167.zip",
+        "checksum": "b46b3f4f36a82266af7543e66e8ad9ba",
+        "timestamp": "2026-12-15T16:32:38Z"
       }
     ]
   }
