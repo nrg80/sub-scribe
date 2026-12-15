@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.170",
-        "changelog": "v12.4.2.170: the database refresh reads projections instead of pulling 18,900 rows into the context (F-M1059).",
+        "version": "12.4.2.171",
+        "changelog": "v12.4.2.171: the season question and the clean-up read projections too — the last whole-table reads in the\n       run are gone (F-M1060).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.170-dev/Jellyfin.Plugin.SubdlSync_12.4.2.170.zip",
-        "checksum": "bcf733b4659a03ef189b9bd5e6e5cb0f",
-        "timestamp": "2026-12-15T18:30:23Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.171-dev/Jellyfin.Plugin.SubdlSync_12.4.2.171.zip",
+        "checksum": "f7b3261b0fd562b28e3332704d3b844b",
+        "timestamp": "2026-12-15T19:03:53Z"
       }
     ]
   }
