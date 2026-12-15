@@ -2985,6 +2985,22 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row, or null.</returns>
     public TEntity? FindById(string id)
     {
+        // F-M1052: wo der Schluessel uebersetzbar ist, fragt die Datenbank nach der EINEN Zeile. Der
+        // alte Weg ging ueber Rows() und zog damit die ganze Tabelle in den Kontext — fuer eine Zeile.
+        // Verfolgt bleibt die Zeile trotzdem: der Schreibpfad braucht die Instanz, die gespeichert wird,
+        // und EF gibt bei einer verfolgten Abfrage die bereits verfolgte Instanz zurueck.
+        if (_keySql != null)
+        {
+            var where = Expression.Lambda<Func<TEntity, bool>>(
+                Expression.Equal(_keySql.Body, Expression.Constant(id)),
+                _keySql.Parameters);
+
+            lock (_db.Gate)
+            {
+                return _db.Set<TEntity>().FirstOrDefault(where);
+            }
+        }
+
         lock (_db.Gate)
         {
             return Rows().FirstOrDefault(r => string.Equals(_keyText(r), id, StringComparison.Ordinal));
