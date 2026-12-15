@@ -9,20 +9,20 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
+        "version": "12.4.2.155",
+        "changelog": "The run end frees the row lists (F-M1043); the memory report is a switch in Expert/General, off by default (F-M1044).",
+        "targetAbi": "12.1.0.0",
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.155-dev/Jellyfin.Plugin.SubdlSync_12.4.2.155.zip",
+        "checksum": "3e8e31c37b1341bad8185a275ec72284",
+        "timestamp": "2026-12-15T07:20:00Z"
+      },
+      {
         "version": "12.4.2.154",
         "changelog": "A run's end survives a restart — the closure written at startup lands in the data file instead of only in memory (F-M1042).",
         "targetAbi": "12.1.0.0",
         "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.154-dev/Jellyfin.Plugin.SubdlSync_12.4.2.154.zip",
         "checksum": "e8c4c71cf8e6f3e3c08262fd66eaa883",
         "timestamp": "2026-12-15T06:41:27Z"
-      },
-      {
-        "version": "12.4.2.153",
-        "changelog": "The status page asks the sources in parallel, each with its own limit — one slow source no longer turns every light red (F-M1041).",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.153-dev/Jellyfin.Plugin.SubdlSync_12.4.2.153.zip",
-        "checksum": "8e54530f003492e5c31e086569ad85c8",
-        "timestamp": "2026-12-15T04:03:50Z"
       }
     ]
   }
