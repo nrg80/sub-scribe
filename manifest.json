@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.172",
-        "changelog": "v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables\n       into the context (F-M1061).",
+        "version": "12.4.2.173",
+        "changelog": "v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.172-dev/Jellyfin.Plugin.SubdlSync_12.4.2.172.zip",
-        "checksum": "45e67abe42eba23bd3ddcb3d08223a32",
-        "timestamp": "2026-12-15T19:18:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.173-dev/Jellyfin.Plugin.SubdlSync_12.4.2.173.zip",
+        "checksum": "078cb58f34970cc1923945865b19e37b",
+        "timestamp": "2026-12-15T19:35:11Z"
       }
     ]
   }
