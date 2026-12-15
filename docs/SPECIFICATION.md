@@ -34,7 +34,7 @@ states the rule, its constants, its ground and its test.**
 - [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 17 requirements
 - [6. Database Refresh](specification/06-database-refresh.md) — 11 requirements
 - [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements
-- [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 9 requirements
+- [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 89 requirements
 - [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 45 requirements

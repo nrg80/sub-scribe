@@ -1375,12 +1375,17 @@ public sealed class DownloadPipeline : IDisposable
 
         // F-M1048: die Warteschlange führt Plätze, nicht Objekte — das Bibliotheksobjekt lebt nur so
         // lange, wie es dieser eine Durchlauf braucht.
-        var alle = CollectItems(_config.SelectedLibraries);
-        var items = new List<QueueSlot>(alle.Count);
-        foreach (var it in alle)
+        // F-M1049: die Bibliothek wird stueckweise gelesen — Kennungen zuerst, Objekte in Bloecken.
+        // Bis 12.4.2.157 stand hier `var alle = CollectItems(...)`: 2.765 Objekte auf einmal, rund
+        // 400 MB, die bis zum Laufende lagen. Der Block faellt nach dem Auslesen der Platzfelder weg.
+        var items = new List<QueueSlot>();
+        foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
         {
-            var (im, tm, _, _, _) = ResolveIds(it);
-            items.Add(QueueSlot.Of(it, string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm)));
+            foreach (var it in block)
+            {
+                var (im, tm, _, _, _) = ResolveIds(it);
+                items.Add(QueueSlot.Of(it, string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm)));
+            }
         }
 
         LogUtil.Detail(_logger, "[Sub Scribe-D] LAUF download — {Count} item(s) collected after {Ms} ms (F-M598)", items.Count, laufTakt.ElapsedMilliseconds);
@@ -8175,41 +8180,12 @@ public sealed class DownloadPipeline : IDisposable
     /// or null on timeout.
     /// </summary>
 
-    private List<BaseItem> CollectItems(List<string> libraryNames)
-    {
-        var result = new List<BaseItem>();
-        // F-M189 (24.09.2026): collect via the PATH scope, not by library name —
-        // a library nested inside another one owns no items of its own (JF logs
-        // "Found duplicate path"), so a name-only match returns an empty list.
-        var scope = LibraryScope.Create(_libraryManager, libraryNames, _logger);
-        if (scope.IsEmpty)
-        {
-            return result;
-        }
-
-        var root = _libraryManager.GetUserRootFolder();
-        foreach (var child in root.Children)
-        {
-            if (child is not CollectionFolder folder)
-            {
-                continue;
-            }
-
-            // Walk a library when the selection touches it — the outer library of
-            // a nested selection holds the items, so it must be enumerated too.
-            if (!scope.IsLibraryRelevant(folder.Name) && !scope.IsSelectedName(folder.Name))
-            {
-                continue;
-            }
-
-            result.AddRange(folder.GetRecursiveChildren()
-                .Where(i => (i is Movie || i is Episode) && !string.IsNullOrWhiteSpace(i.Path))
-                .Where(scope.Contains));
-        }
-
-        return result;
-    }
-
+    /// <summary>
+    /// F-M1049: die Bibliothek wird nicht mehr am Stueck geholt. Der frueher hier stehende
+    /// <c>CollectItems</c> legte alle Filme und Folgen der gewaehlten Bibliotheken in eine Liste —
+    /// auf prod 2.765 Objekte und knapp 400 MB, die bis zum Laufende lagen. An seine Stelle tritt
+    /// <see cref="LibraryWalk.Blocks"/>, das dieselben Eintraege ueber Kennungen und Bloecke liest.
+    /// </summary>
     /// <inheritdoc />
     public void Dispose()
     {

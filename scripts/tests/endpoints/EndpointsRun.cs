@@ -6734,8 +6734,8 @@ internal static class Program
         Check(
             "F-M1048: die Warteschlange fuehrt Plaetze",
             down1048.Contains("internal readonly record struct QueueSlot(", StringComparison.Ordinal)
-            && down1048.Contains("var items = new List<QueueSlot>(alle.Count);", StringComparison.Ordinal)
-            && !down1048.Contains("var items = CollectItems(_config.SelectedLibraries);", StringComparison.Ordinal),
+            && down1048.Contains("var items = new List<QueueSlot>();", StringComparison.Ordinal)
+            && !down1048.Contains("var alle = CollectItems(_config.SelectedLibraries);", StringComparison.Ordinal),
             "die Warteschlange haelt weiter BaseItems");
         Check(
             "F-M1048: das Objekt kommt je Platz aus der Bibliothek",
@@ -6748,6 +6748,28 @@ internal static class Program
             && down1048.Contains("kandidat.Season == cover.Season", StringComparison.Ordinal)
             && down1048.Contains("kandidat.SeriesId == cover.SeriesId", StringComparison.Ordinal),
             "der Nachzuegler braucht noch das Objekt");
+        // F-M1049: die Bibliothek wird blockweise gelesen statt am Stueck.
+        var walk1049 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/LibraryWalk.cs"));
+        var up1049 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1049: die Bibliothek wird seitenweise gelesen",
+            walk1049.Contains("internal const int BlockSize = 100;", StringComparison.Ordinal)
+            && walk1049.Contains("StartIndex = start,", StringComparison.Ordinal)
+            && walk1049.Contains("Limit = blockSize,", StringComparison.Ordinal)
+            && walk1049.Contains("EnableTotalRecordCount = start == 0,", StringComparison.Ordinal),
+            "der Walk holt die Bibliothek weiter am Stueck");
+        Check(
+            "F-M1049: eine fehlende Kennung faellt auf den ganzen Weg zurueck",
+            walk1049.Contains("ids.Count < erwartet", StringComparison.Ordinal)
+            && walk1049.Contains("return WholeLibrary(libraryManager, folder, scope);", StringComparison.Ordinal),
+            "der Walk prueft seine Vollstaendigkeit nicht");
+        Check(
+            "F-M1049: beide Richtungen lesen ueber den Walk",
+            down1048.Contains("foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))", StringComparison.Ordinal)
+            && !down1048.Contains("private List<BaseItem> CollectItems(", StringComparison.Ordinal)
+            && up1049.Contains("internal readonly record struct UploadSlot(", StringComparison.Ordinal)
+            && up1049.Contains("var items = new List<UploadSlot>();", StringComparison.Ordinal),
+            "eine Richtung sammelt weiter alle Objekte");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

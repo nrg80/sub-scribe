@@ -1544,7 +1544,7 @@ internal static class Program
             "VerifiedSeriesIdentityAsync");
         Check(uploadSrc.Contains(
                   "var geprueft = await VerifiedSeriesIdentityAsync(imdb!, tmdb, episode, ct).ConfigureAwait(false);"
-                  + Environment.NewLine + "            imdb = geprueft.Imdb;",
+                  + Environment.NewLine + "                    imdb = geprueft.Imdb;",
                   StringComparison.Ordinal),
             "F-M737: die Gruppierung prüft die Identität, BEVOR sie den Staffelschlüssel bildet",
             "Aufruf steht vor var key = (imdb!, season)");
