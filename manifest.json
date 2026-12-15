@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.160",
-        "changelog": "v12.4.2.160: the big areas are read as projections, not as objects — the references and verdicts\n       were held as 51,459 entity instances per upload run (F-M1051).",
+        "version": "12.4.2.161",
+        "changelog": "v12.4.2.161: reading a mark no longer loads the whole area — 28,217 references and 23,242 verdicts\n       were pulled in for single-row lookups (F-M1052).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.160-dev/Jellyfin.Plugin.SubdlSync_12.4.2.160.zip",
-        "checksum": "d898d16a537884d430736e9b1134d01a",
-        "timestamp": "2026-12-15T13:58:23Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.161-dev/Jellyfin.Plugin.SubdlSync_12.4.2.161.zip",
+        "checksum": "dcc5bc6a04d18374f2df9ccce9ea4593",
+        "timestamp": "2026-12-15T14:29:24Z"
       }
     ]
   }
