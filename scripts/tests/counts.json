@@ -2145,7 +2145,7 @@
     },
     "T593": {
       "suite": "endpoints",
-      "checks": 5,
+      "checks": 7,
       "requirement": "F-M971",
       "title": "Ein Verzeichnis-Blick je Item"
     },

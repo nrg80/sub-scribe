@@ -352,8 +352,10 @@ internal static class Program
             "F-M473: nothing is replaced or force-saved — only new and updated files are looked at");
         Check(pipeSource.Contains("scan for new and updated files queued", StringComparison.Ordinal),
             "F-M473: the run says which library it queued");
-        Check(pipeSource.Contains("if (!_config.RefreshLibraryAfterDownload)", StringComparison.Ordinal),
-            "F-M473: the switch in the download tab decides — off means the run reports nothing");
+        // Betreiberentscheidung 15.12.2026 („Jetzt als festes Feature, nicht mehr tooglebar"):
+        // der Schalter ist weg — der Hand-over ist keine Einstellung mehr.
+        Check(!pipeSource.Contains("RefreshLibraryAfterDownload", StringComparison.Ordinal),
+            "F-M473: the hand-over is fixed, no switch decides about it");
         Check(!pipeSource.Contains("archiveRoute", StringComparison.Ordinal),
             "F-M471: no threshold and no second route gate the archive any more");
         Check(!apiSource.Contains("V2DownloadAttemptAsync(nId, \"file\"", StringComparison.Ordinal),

@@ -6466,14 +6466,28 @@ internal static class Program
             "OpenPairs kennt die Liste nicht");
         Check(
             "F-M971: der Seeder liest genau einmal je Item",
-            seed971.Contains("var sidecarListing = Registry.SidecarNaming.List(mediaPath);", StringComparison.Ordinal)
+            seed971.Contains("var sidecarListing = Registry.SidecarNaming.FromStreams(", StringComparison.Ordinal)
             && seed971.Contains("ObserveSidecarFacts(mediaPath, sidecarListing)", StringComparison.Ordinal)
             && seed971.Contains("listing: sidecarListing,", StringComparison.Ordinal),
             "Seeder reicht die Liste nicht weiter");
+        // F-M1040: die Liste kommt aus Jellyfins Spuren, nicht aus dem Verzeichnis — im Scan
+        // steht kein Verzeichniszugriff mehr.
+        Check(
+            "F-M1040: der Scan liest kein Verzeichnis mehr",
+            !seed971.Contains("Registry.SidecarNaming.List(mediaPath)", StringComparison.Ordinal)
+            && !seed971.Contains("File.Exists(mediaPath)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/SidecarNaming.cs"))
+                .Contains("FromStreams(", StringComparison.Ordinal),
+            "Scan greift weiterhin aufs Dateisystem zu");
         Check(
             "F-M971: der Lauf liest das Verzeichnis nicht mehr",
-            pipe971.Split("listDirectory: false").Length - 1 >= 3,
+            pipe971.Split("listDirectory: false").Length - 1 >= 2,
             "Download-Lauf liest weiterhin das Verzeichnis");
+        Check(
+            "F-M971: ohne Liste sind die Zeilen des Stores der Beweis",
+            cov971.Contains("registry.GetSidecars(storedHash)", StringComparison.Ordinal)
+            && cov971.Contains("Data.SubtitleStatus.Rejected", StringComparison.Ordinal),
+            "Coverage liest die Ablage nicht, wenn weder Liste noch Verzeichnis da sind");
         Check(
             "F-M971: die lose Dateiliste kann vorgegeben werden",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("(listing ?? Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.List(mediaPath))", StringComparison.Ordinal),

@@ -2462,16 +2462,17 @@ def main():
     check(".subdl-dryrun { color: #767676;" in page_src,
           "F-M409: the dry marker uses the same grey as cancel")
 
-    # ---- F-M473: der Schalter fuer die Bibliotheksmeldung sitzt im Download-Tab VOR den Quality Gates.
-    check('id="RefreshLibraryAfterDownload"' in page_src,
-          "F-M473: the switch exists in the download tab")
-    check(page_src.index('id="RefreshLibraryAfterDownload"') < page_src.index("Quality gates (before download save)"),
-          "F-M473: the switch sits before the quality gates")
-    check("This makes newly downloaded subtitles immediately visible." in page_src,
-          "F-M473: the switch says what it is for")
-    check("document.querySelector('#RefreshLibraryAfterDownload').checked = config.RefreshLibraryAfterDownload !== false;" in page_src
-          and "config.RefreshLibraryAfterDownload = document.querySelector('#RefreshLibraryAfterDownload').checked;" in page_src,
-          "F-M473: the switch is loaded and saved")
+    # ---- F-M473 (Betreiberentscheidung 15.12.2026: „Jetzt als festes Feature, nicht mehr
+    # tooglebar"): der Schalter fuer die Bibliotheksmeldung ist aus der Oberflaeche verschwunden.
+    check('id="RefreshLibraryAfterDownload"' not in page_src,
+          "F-M473: no switch for the library hand-over in the download tab")
+    check("document.querySelector('#RefreshLibraryAfterDownload')" not in page_src,
+          "F-M473: the page no longer loads or saves the switch")
+    check("RefreshLibraryAfterDownload" not in open(os.path.join(root_cs, "Configuration/PluginConfiguration.cs"), encoding="utf-8").read(),
+          "F-M473: the setting is gone from the configuration")
+    check(open(os.path.join(root_cs, "Pipeline/DownloadPipeline.cs"), encoding="utf-8").read()
+              .count("TriggerLibraryRefreshForSavedSubtitles(summary);") == 1,
+          "F-M473: every run that saved still reports to the library")
 
     # ---- F-M525: die Familie steht als EINE Quelle da ---------------------------------------------
     # Historie: F-M508/F-M509 prueften die ZWEI Adress-Schalter samt deutscher Familien-Ueberschrift —

@@ -2148,6 +2148,10 @@ public sealed class DownloadPipeline : IDisposable
             mediaPath, required, EmbeddedPresentLanguagesOf(item),
             onlyOwnDownloads: !_config.DownloadOnlyMissing,
             countOriginals: !_config.QaDownloadAutoSync,
+            // F-M1040: die losen Seitenwagen stehen bei Jellyfin als externe Untertitelspuren —
+            // mit Pfad, Sprache, HI und Forced. Kein Verzeichnisblick im Lauf.
+            listing: Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.FromStreams(
+                _mediaSourceManager.GetMediaStreams(item.Id)),
             listDirectory: false);
 
         // F-M320 (operator order 08.10.2026): a gate rejection no longer closes a pair. The QA retry
@@ -2507,6 +2511,9 @@ public sealed class DownloadPipeline : IDisposable
             mediaPath, requiredPairs, EmbeddedPresentLanguagesOf(item),
             onlyOwnDownloads: !_config.DownloadOnlyMissing,
             countOriginals: !_config.QaDownloadAutoSync,
+            // F-M1040: dieselbe Auskunft wie ein Verzeichnisblick, nur aus Jellyfins Spuren.
+            listing: Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.FromStreams(
+                _mediaSourceManager.GetMediaStreams(item.Id)),
             listDirectory: false);
 
         var regularMissing = Jellyfin.Plugin.SubScribe.Registry.SubtitleCoverage
@@ -5367,10 +5374,6 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="targets">Configured target languages.</param>
     /// <param name="mediaPath">Media file path.</param>
     /// <returns>Pairs without evidence.</returns>
-    private List<Jellyfin.Plugin.SubScribe.Registry.SubtitleRef> OpenPairs(
-        IReadOnlyList<string> targets, string mediaPath)
-        => Registry.OpenPairs(mediaPath, RequiredPairs(targets), listDirectory: false);
-
     /// <summary>F-M44 weighted release score: group match × WeightGroup + token overlap × WeightToken + min(dl,500) × WeightDownload.</summary>
     /// <summary>
     /// (15.09.2026): MAIN = v1 id search (GET /api/v1/subtitles by
@@ -7502,10 +7505,11 @@ public sealed class DownloadPipeline : IDisposable
     /// <param name="summary">The run summary that says whether anything was saved.</param>
     private void TriggerLibraryRefreshForSavedSubtitles(DownloadRunSummary summary)
     {
-        if (!_config.RefreshLibraryAfterDownload)
-        {
-            return; // F-M473: the operator turned the hand-over off in the download tab
-        }
+        // F-M473 (Betreiberentscheidung 15.12.2026: „Jetzt als festes Feature, nicht mehr
+        // tooglebar"): der Hand-over ist keine Einstellung mehr. Ein Lauf, der etwas geschrieben
+        // hat, meldet es der Bibliothek — immer. Ohne ihn sähe Jellyfin die eigenen Dateien erst
+        // beim nächsten Scan, und genau dieses Fenster hat am 14.12. die Doppel-Downloads
+        // mitverursacht.
 
         // F-M910: ein Behälter zaehlt in seinen eigenen Topf (SeasonPacksDownloaded), nicht in
         // Downloaded. Mit `summary.Downloaded <= 0` bekam ein Lauf, der ausschliesslich Folgen aus

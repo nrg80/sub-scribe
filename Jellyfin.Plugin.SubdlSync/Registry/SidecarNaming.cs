@@ -537,6 +537,55 @@ public static class SidecarNaming
     }
 
     /// <summary>
+    /// F-M1040 (Betreiberentscheidung 15.12.2026: „Ich will aber keinen filesystem Zugriff wo er
+    /// nicht noetig ist"): dieselbe Liste wie <see cref="List(string)"/>, aber aus Jellyfins
+    /// Spuren statt aus dem Verzeichnis.
+    /// <para>
+    /// Jellyfin fuehrt lose Seitenwagen als externe Untertitelspuren — mit <c>Path</c>, Sprache,
+    /// HI- und Forced-Kennzeichen. Am 15.12.2026 an prod geprueft (*Punisher* S02E01): elf
+    /// Seitenwagen, `deu`/`eng`, `eng.sdh` mit <c>IsHearingImpaired=True</c>. Damit ist der
+    /// Verzeichnisblick im Scan entbehrlich: die Spurenliste ist dieselbe Auskunft, nur ohne
+    /// Dateisystem.
+    /// </para>
+    /// <para>
+    /// Was hier NICHT steht, ist Absicht: eine Spur ohne Pfad ist keine Datei, und `und` ist keine
+    /// Sprache — beides wird zu <c>null</c> statt geraten. Ein Name, den Jellyfin nicht als
+    /// Untertitel erkennt, fehlt in dieser Liste; er fehlt dann auch fuer die Abdeckung, was die
+    /// sichere Richtung ist (nachfragen statt faelschlich schliessen).
+    /// </para>
+    /// </summary>
+    /// <param name="streams">Media streams of the item.</param>
+    /// <returns>One entry per external subtitle file Jellyfin knows.</returns>
+    public static List<(string Path, string? Lang, bool HearingImpaired, bool Forced)> FromStreams(
+        IEnumerable<MediaStream>? streams)
+    {
+        var result = new List<(string, string?, bool, bool)>();
+        if (streams == null)
+        {
+            return result;
+        }
+
+        foreach (var stream in streams)
+        {
+            if (stream.Type != MediaStreamType.Subtitle
+                || stream.IsExternal != true
+                || string.IsNullOrWhiteSpace(stream.Path))
+            {
+                continue;
+            }
+
+            string? language = string.IsNullOrWhiteSpace(stream.Language)
+                               || string.Equals(stream.Language, "und", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : LanguageMapper.Canonical(stream.Language!) ?? stream.Language;
+
+            result.Add((stream.Path!, language, IsHearingImpairedStream(stream), IsForcedStream(stream)));
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Which languages have a sidecar, and whether the file carrying it is the HI variant.
     /// </summary>
     /// <param name="mediaPath">Media file path.</param>
