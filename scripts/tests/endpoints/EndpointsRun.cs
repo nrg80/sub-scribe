@@ -7029,7 +7029,8 @@ internal static class Program
         Check(
             "F-M1072: die Aufnahme schreibt mit Heap in den Datenordner",
             heap1072.Contains("DumpType.WithHeap", StringComparison.Ordinal)
-            && heap1072.Contains("Plugin.Instance?.DataFolderPath", StringComparison.Ordinal),
+            && heap1072.Contains("Plugin.Instance?.DataFolderPath", StringComparison.Ordinal)
+            && heap1072.Contains("GCCollectionMode.Forced, blocking: true, compacting: true", StringComparison.Ordinal),
             "die Aufnahme kennt weder Heap noch Datenordner");
         Check(
             "F-M1072: beide Wege verlangen Anmeldung",

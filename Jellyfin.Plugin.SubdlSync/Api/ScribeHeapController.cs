@@ -68,6 +68,13 @@ public class ScribeHeapController : ControllerBase
                 System.IO.File.Delete(ziel);
             }
 
+            // F-M1072: erst aufraeumen, dann aufnehmen. Ohne diesen Schritt enthaelt die Aufnahme auch
+            // den Muell, den der GC noch nicht geholt hat — sie saehe groesser aus als der lebende
+            // Speicher und wuerde die falsche Frage beantworten.
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+
             int pid = Environment.ProcessId;
             var takt = Stopwatch.StartNew();
             var client = new DiagnosticsClient(pid);
