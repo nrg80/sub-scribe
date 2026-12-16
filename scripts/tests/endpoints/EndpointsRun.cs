@@ -7037,6 +7037,19 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1079: zugeteilte Bytes je Abschnitt.
+        Check(
+            "F-M1079: die Marken zaehlen zugeteilte Bytes",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"))
+                .Contains("allocated {Alloc:0.0} MB since the last mark", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"))
+                .Contains("GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "die Marke nennt die Zuordnung nicht");
+        Check(
+            "F-M1079: die Taktzeile nennt die Zuordnung vor und nach den Quellen",
+            up1074.Contains("alloc {A1}->{A2} MB", StringComparison.Ordinal)
+            && up1074.Contains("PhaseProbe.AllocSinceItemStart", StringComparison.Ordinal),
+            "die Taktzeile nennt die Zuordnung nicht");
         // F-M1078: Heap vor und nach den Quellenaufrufen.
         Check(
             "F-M1078: der Versand misst vor und nach den Quellen",
@@ -7045,7 +7058,7 @@ internal static class Program
             "eine der beiden Messungen fehlt");
         Check(
             "F-M1078: die Taktzeile gibt beide Zahlen aus",
-            up1074.Contains("heap {H1}->{H2} MB (F-M597, F-M1078)", StringComparison.Ordinal),
+            up1074.Contains("heap {H1}->{H2} MB, alloc {A1}->{A2} MB", StringComparison.Ordinal),
             "die Zeile nennt den Heap nicht");
         // F-M1077: vier Marken je Upload-Gegenstand.
         var probe = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"));

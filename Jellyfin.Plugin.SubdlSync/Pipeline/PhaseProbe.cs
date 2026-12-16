@@ -33,6 +33,7 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 internal static class PhaseProbe
 {
     private static long _heap;
+    private static long _alloc;
     private static long _takt;
 
     /// <summary>Beginnt die Messung eines Gegenstands und nennt den Stand beim Betreten.</summary>
@@ -43,16 +44,21 @@ internal static class PhaseProbe
     public static void Start(Microsoft.Extensions.Logging.ILogger? logger, int index, int count, string name)
     {
         _heap = GC.GetTotalMemory(false);
+        _alloc = GC.GetTotalAllocatedBytes(false);
         _takt = System.Diagnostics.Stopwatch.GetTimestamp();
         LogUtil.Detail(
             logger,
-            "[Sub Scribe-Probe] item {Index}/{Count} {Name}: heap {Heap} MB, tracked rows {Rows}",
+            "[Sub Scribe-Probe] item {Index}/{Count} {Name}: heap {Heap} MB, alloc {Alloc} MB total, tracked rows {Rows}",
             index,
             count,
             name,
             Megabyte(_heap),
+            Megabyte(_alloc),
             Rows());
     }
+
+    /// <summary>Seit Beginn des Gegenstands zugeteilte Bytes — die Zahl, die der Code angefordert hat.</summary>
+    public static long AllocSinceItemStart => GC.GetTotalAllocatedBytes(false) - _alloc;
 
     /// <summary>Schliesst einen Abschnitt ab: Dauer, Heap und Differenz seit der letzten Marke.</summary>
     /// <param name="logger">Der Logger des Laufs.</param>
@@ -60,18 +66,22 @@ internal static class PhaseProbe
     public static void Mark(Microsoft.Extensions.Logging.ILogger? logger, string phase)
     {
         long heap = GC.GetTotalMemory(false);
+        long alloc = GC.GetTotalAllocatedBytes(false);
         long jetzt = System.Diagnostics.Stopwatch.GetTimestamp();
         long ms = (long)((jetzt - _takt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         long deltaMb = Megabyte(heap - _heap);
+        double allocMb = (alloc - _alloc) / 1048576.0;
         LogUtil.Detail(
             logger,
-            "[Sub Scribe-Probe] {Phase}: {Ms} ms, heap {Heap} MB ({Delta:+0;-0;0} MB), tracked rows {Rows}",
+            "[Sub Scribe-Probe] {Phase}: {Ms} ms, heap {Heap} MB ({Delta:+0;-0;0} MB), allocated {Alloc:0.0} MB since the last mark, tracked rows {Rows}",
             phase,
             ms,
             Megabyte(heap),
             deltaMb,
+            allocMb,
             Rows());
         _heap = heap;
+        _alloc = alloc;
         _takt = jetzt;
     }
 

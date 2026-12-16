@@ -2541,6 +2541,12 @@
       "checks": 2,
       "requirement": "F-M1078",
       "title": "Heap vor und nach dem Senden"
+    },
+    "T661": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1079",
+      "title": "Zugeteilte Bytes je Abschnitt"
     }
   }
 }
