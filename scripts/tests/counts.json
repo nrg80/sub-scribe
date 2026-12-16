@@ -2494,6 +2494,12 @@
       "checks": 3,
       "requirement": "F-M1071",
       "title": "Schreiben und vergessen"
+    },
+    "T654": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1072",
+      "title": "Die Speicheraufnahme macht der Dienst selbst"
     }
   }
 }

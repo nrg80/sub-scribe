@@ -7024,6 +7024,17 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
                 .Contains("_db.Oshashes.ForgetAfterSave(zeile);", StringComparison.Ordinal),
             "der Hash-Cache haelt seine Zeilen weiter");
+        // F-M1072: die Speicheraufnahme macht der Dienst selbst.
+        var heap1072 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeHeapController.cs"));
+        Check(
+            "F-M1072: die Aufnahme schreibt mit Heap in den Datenordner",
+            heap1072.Contains("DumpType.WithHeap", StringComparison.Ordinal)
+            && heap1072.Contains("Plugin.Instance?.DataFolderPath", StringComparison.Ordinal),
+            "die Aufnahme kennt weder Heap noch Datenordner");
+        Check(
+            "F-M1072: beide Wege verlangen Anmeldung",
+            heap1072.Split("[Authorize]").Length - 1 >= 2,
+            "die Aufnahme ist ohne Anmeldung erreichbar");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
