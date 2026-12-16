@@ -672,9 +672,9 @@ Since 12.3.2.0 (schema 23) the plugin database is split in two, and this split i
 
 **F-M1062 [S]:** **Leser verfolgen nicht.** `FindWhere` und `FindOneWhere` liefern verfolgte Zeilen — richtig fuer den Schreibpfad, falsch fuer einen Leser. Weil der Kontext so lange lebt wie der Prozess, sammelte jeder Leser seine Zeilen an: im Lauf lagen alle vier grossen Tabellen im Kontext (Spuren 13.431, Beistellungen 1.833, Dateien 1.697, Oshash 1.695), obwohl niemand sie schreiben wollte. Es gilt: fuer Leser gibt es `FindWhereDetached` und `FindOneWhereDetached` (`AsNoTracking`); die Ableitung der Datei zu einer Spur, die Spurliste einer Datei und der Oshash-Leser benutzen sie. Gemessen in T644.
 
-**F-M1064 [S]:** **Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck.** `SubjectsOf` holte fuer jedes Element die ganze Spur- und Beistellungstabelle als verfolgte Objekte; im Lauf sammelte der Kontext so **28.237 Referenz- und 13.396 Spurzeilen**. Es gilt: (a) Datei und Variante sucht die Datenbank, die Sprachform vergleicht der Speicher auf den Treffern. (b) Am Laufende, nachdem der Kontext seine Zeilen freigegeben hat, laeuft ein verdichtender GC — gemessen blieb der Heap sonst bei **194–199 MB**, obwohl nur 8 Zeilen standen. Beweis: T646.
+**F-M1064 [S]:** **Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck.** `SubjectsOf` holte fuer jedes Element die ganze Spur- und Beistellungstabelle als verfolgte Objekte; der Kontext behielt sie bis zum Prozessende. Es gilt: (a) Datei und Variante sucht die Datenbank, die Sprachform vergleicht der Speicher auf den Treffern. (b) Am Laufende, nachdem der Kontext seine Zeilen freigegeben hat, laeuft ein verdichtender GC — freigegebene Objekte allein geben den Speicher nicht zurueck. Beweis: T646.
 
-**F-M1065 [S]:** **Der Seeder fragt, ohne zu behalten.** `ObserveEmbed` sah je Datei nach, ob es die Medien- und die Spurzeile gibt, und liess beide verfolgt zurueck — der Seeder beruehrt aber jede Datei, also sammelte der Kontext **1.697 Datei- und 13.431 Spurzeilen** an. Es gilt: die Existenzpruefung zaehlt in der Datenbank, die gesuchte Spur kommt ohne Verfolgung, angehaengt wird erst beim Schreiben. Beweis: T647.
+**F-M1065 [S]:** **Der Seeder fragt, ohne zu behalten.** `ObserveEmbed` sah je Datei nach, ob es die Medien- und die Spurzeile gibt, und liess beide verfolgt zurueck — der Seeder beruehrt aber jede Datei, also wuchs der Kontext mit dem Fortschritt. Es gilt: die Existenzpruefung zaehlt in der Datenbank, die gesuchte Spur kommt ohne Verfolgung, angehaengt wird erst beim Schreiben. Beweis: T647.
 
 ## Anhang: Methoden der Speicherarbeit (F-M1064/F-M1065)
 
@@ -684,8 +684,6 @@ sie haelt. Vier Methoden halten den Speicher klein; sie greifen in dieser Reihen
 
 **1. Die Bedingung gehoert in die Abfrage.** Statt eine Tabelle zu holen und im Speicher zu filtern,
 fragt die Bedingung die Datenbank (`FindWhere`, `FindOneWhere`, `CountWhere`, `Project(where, …)`).
-Gemessen an `SubjectsOf`: pro Aufruf wurden 13.431 Spuren und 1.833 Beistellungen geladen — im Lauf
-sammelte der Kontext so 28.237 Referenz- und 13.396 Spurzeilen an.
 
 **2. Gelesen wird ohne Verfolgung, geschrieben mit.** `Project` liefert Auskuenfte (`AsNoTracking`),
 `FindOneWhereDetached` und `CountWhere` beantworten „gibt es die Zeile?" ohne sie zu behalten.
@@ -696,12 +694,9 @@ laesst den Seitencache fallen (`PRAGMA shrink_memory`). Das laeuft in einem `fin
 einem Abbruch — fuer Upload und Download derselbe Weg.
 
 **4. Danach verdichtet der GC.** Ohne Verdichtung bleiben die freigegebenen Objekte als Loch im Heap
-liegen: gemessen **208 MB** direkt nach dem Lauf, mit verdichtendem GC **33 MB** — bei unveraenderten
-9 Zeilen im Kontext. Er laeuft genau einmal je Lauf, nicht je Stapel.
+liegen; der Kontext haelt dann nichts mehr, der Speicher ist trotzdem nicht zurueckgegeben. Der
+verdichtende Lauf erfolgt genau einmal je Lauf, nicht je Stapel.
 
-**Was das messbar geaendert hat** (prod, 16.12.2026): Leerlauf nach einem Lauf **195 → 33–58 MB**;
-waehrend des Seeders **19.000 → 3.679 Zeilen**, davon die Spurtabelle **13.431 → 0**. Die verbliebenen
-1.697 Datei- und 1.695 Hash-Zeilen sind Schreibvorgaenge („zuletzt gesehen"), keine Leselast.
-
-**Der naechste Schritt, falls noetig:** die Verfolgung alle paar hundert Dateien leeren. Das beruehrt
-offene Schreibarbeit und braucht eine eigene Regel — bis dahin gilt: freigegeben wird am Laufende.
+**Was noch offen ist:** Zeilen, die der Seeder wirklich schreibt („zuletzt gesehen", Hashes), bleiben
+bis zum Laufende verfolgt. Sie liessen sich alle paar hundert Dateien freigeben; das beruehrt offene
+Schreibarbeit und braucht eine eigene Regel — bis dahin gilt: freigegeben wird am Laufende.
