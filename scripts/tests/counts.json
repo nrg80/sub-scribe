@@ -1,6 +1,11 @@
 {
   "_note": "Bindung Test -> Suite fuer die Pruefungszahlen im Lastenheft. Der Pruefer vergleicht jede im Dokument genannte Zahl mit der Bindung hier und stellt sicher, dass die Suite diese Zahl noch traegt (Suite-Summe >= Summe der Testzahlen). Exakte Pruefung je Test braucht Gruppenmarken in der Suite; solange die fehlen, ist die Suite-Summe die harte Grenze.",
   "suites": {
+    "aifilter": {
+      "args": [
+        "<root>"
+      ]
+    },
     "archivecache": {
       "args": [
         "<root>"
@@ -30,6 +35,11 @@
     "followup": {
       "python": "scripts/tests/followup/check.py",
       "file": "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"
+    },
+    "formats": {
+      "args": [
+        "<root>"
+      ]
     },
     "gui-structure": {
       "python": "scripts/tests/gui-structure/check.py",
@@ -89,11 +99,13 @@
         "<root>"
       ]
     },
-    "subf2m": {
-      "args": []
-    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
+    },
+    "statefile": {
+      "args": [
+        "<root>"
+      ]
     },
     "stopfire": {
       "args": [
@@ -107,22 +119,15 @@
       "invariant": false,
       "skip_run": "Suite braucht echte Globalisierung (de-Collation im Store); dotnet bricht auf diesem Host in TimeZoneInfo ab"
     },
+    "subf2m": {
+      "args": []
+    },
     "textfold": {
       "args": [
         "<root>"
       ]
     },
     "tvsubtitles": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "formats": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "statefile": {
       "args": [
         "<root>"
       ]
@@ -2518,6 +2523,12 @@
       "checks": 2,
       "requirement": "F-M1075",
       "title": "Ein Registry-Zugriff je Scan"
+    },
+    "T658": {
+      "suite": "aifilter",
+      "checks": 6,
+      "requirement": "F-M1076",
+      "title": "Die Liste der automatischen Konten"
     }
   }
 }
