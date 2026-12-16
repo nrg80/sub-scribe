@@ -3,7 +3,7 @@ Third-party components shipped in this plugin
 
 Sub Scribe itself is licensed under GPL-3.0-or-later (see Sub-Scribe-GPL-3.0.txt).
 
-The release ZIP carries two third-party assemblies. Both are permissively
+The release ZIP carries three third-party assemblies. Both are permissively
 licensed and compatible with GPL-3.0-or-later.
 
   LanguageDetection 1.2.0
@@ -49,3 +49,10 @@ Prior art, read as a template and not shipped
     against the files subf2m.co really delivers (measured 09.12.2026: 19 ASS/SSA
     files in Arabic, Chinese and Russian script). The notice stands here because the
     reading happened, not because the code is used.
+
+  Microsoft.Diagnostics.NETCore.Client 0.2.750501
+    Copyright (c) .NET Foundation and Contributors
+    License: MIT
+    Project: https://github.com/dotnet/diagnostics
+    Used to write a heap capture of the running process from inside the
+    plugin (F-M1072); no other code path calls it.
