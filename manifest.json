@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.177",
-        "changelog": "v12.4.2.177: the per-season language question reads answers instead of objects (F-M1066).",
+        "version": "12.4.2.178",
+        "changelog": "v12.4.2.178: a yes/no question no longer loads a whole area (F-M1068); the content question reads an answer (F-M1067).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.177-dev/Jellyfin.Plugin.SubdlSync_12.4.2.177.zip",
-        "checksum": "437757f6665a1998c7ad081f71c459bf",
-        "timestamp": "2026-12-16T04:08:22Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.178-dev/Jellyfin.Plugin.SubdlSync_12.4.2.178.zip",
+        "checksum": "ad351a8bada1bb06a736055cfb9e5270",
+        "timestamp": "2026-12-16T04:27:06Z"
       }
     ]
   }
