@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.182",
-        "changelog": "v12.4.2.182: the heap capture ships with the assembly it needs (F-M1072).",
+        "version": "12.4.2.183",
+        "changelog": "v12.4.2.183: the heap capture collects first, so it shows what is alive (F-M1072).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.182-dev/Jellyfin.Plugin.SubdlSync_12.4.2.182.zip",
-        "checksum": "b8a09e80b20fff4aed3479ccd817b3e7",
-        "timestamp": "2026-12-16T08:03:10Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.183-dev/Jellyfin.Plugin.SubdlSync_12.4.2.183.zip",
+        "checksum": "289fc25ab743a6ab7b80f72934fd02f6",
+        "timestamp": "2026-12-16T08:15:49Z"
       }
     ]
   }
