@@ -581,3 +581,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T654:** Die Speicheraufnahme macht der Dienst selbst (F-M1072), in `endpoints`. **2 Prüfungen**: die Aufnahme schreibt mit Heap in den Datenordner, und beide Wege verlangen Anmeldung.
 
 **T655:** Eine auslaufende Generation laesst ihren Kontext los (F-M1073), in `endpoints`. **2 Prüfungen**: das Abhaengen nennt alle sechs Registries, und ein Dienst am Anwendungsende ruft es.
+
+**T656:** Der Index eines Scans lebt einen Lauf (F-M1074), in `endpoints`. **2 Prüfungen**: die Registratur kann ihren Index freigeben, und der Seeder tut es am Laufende.

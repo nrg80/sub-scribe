@@ -7050,6 +7050,18 @@ internal static class Program
             unbinder1073.Contains("Plugin.DetachStores();", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs")).Contains("AddHostedService<ScribeRegistryUnbinder>", StringComparison.Ordinal),
             "niemand ruft das Abhaengen");
+        // F-M1074: der Index eines Scans lebt einen Lauf.
+        var reg1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        var seed1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check(
+            "F-M1074: die Registratur kann ihren Index freigeben",
+            reg1074.Contains("public void ForgetIndexes()", StringComparison.Ordinal)
+            && reg1074.Contains("_tracksByHash = null;", StringComparison.Ordinal),
+            "der Index laesst sich nicht freigeben");
+        Check(
+            "F-M1074: der Seeder tut es am Laufende",
+            seed1074.Contains("_scanRegistry?.ForgetIndexes();", StringComparison.Ordinal),
+            "der Seeder gibt den Index nicht frei");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

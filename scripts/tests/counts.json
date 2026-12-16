@@ -2506,6 +2506,12 @@
       "checks": 2,
       "requirement": "F-M1073",
       "title": "Eine auslaufende Generation laesst ihren Kontext los"
+    },
+    "T656": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1074",
+      "title": "Der Index eines Scans lebt einen Lauf"
     }
   }
 }
