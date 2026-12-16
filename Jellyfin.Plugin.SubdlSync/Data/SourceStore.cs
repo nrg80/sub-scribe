@@ -305,21 +305,27 @@ public static class SourceStore
             return new List<string>();
         }
 
+        // F-M1064: Datei und Variante sucht die Datenbank, die Sprachform vergleicht der Speicher auf
+        // den wenigen Treffern. Vorher holte jeder Aufruf die GANZE Tabelle als verfolgte Objekte
+        // (13.431 Spuren, 1.833 Beistellungen) — im Lauf sammelte der Kontext sie zu 28.000 Zeilen an.
+        // FileId ist keine Spalte, sondern aus der TrackId abgeleitet; der Praefix IST die Abfrage.
         string gesucht = Normalise(language);
         if (loose)
         {
-            return db.Sidecars.FindAll()
-                .Where(s => string.Equals(s.FileId, datei.FileId, StringComparison.Ordinal)
-                            && string.Equals(Normalise(s.Language), gesucht, StringComparison.Ordinal)
-                            && (s.HearingImpaired ?? false) == hearingImpaired)
+            return db.Sidecars
+                .Project(
+                    s => s.TrackId.StartsWith(datei.FileId) && (s.HearingImpaired ?? false) == hearingImpaired,
+                    s => new { s.TrackId, s.Language })
+                .Where(s => string.Equals(Normalise(s.Language), gesucht, StringComparison.Ordinal))
                 .Select(s => s.TrackId)
                 .ToList();
         }
 
-        return db.Tracks.FindAll()
-            .Where(t => string.Equals(t.FileId, datei.FileId, StringComparison.Ordinal)
-                        && string.Equals(Normalise(t.Language), gesucht, StringComparison.Ordinal)
-                        && (t.HearingImpaired ?? false) == hearingImpaired)
+        return db.Tracks
+            .Project(
+                t => t.TrackId.StartsWith(datei.FileId) && (t.HearingImpaired ?? false) == hearingImpaired,
+                t => new { t.TrackId, t.Language })
+            .Where(t => string.Equals(Normalise(t.Language), gesucht, StringComparison.Ordinal))
             .Select(t => t.TrackId)
             .ToList();
     }

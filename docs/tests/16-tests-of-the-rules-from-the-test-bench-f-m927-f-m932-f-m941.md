@@ -561,3 +561,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T644:** Leser verfolgen nicht (F-M1062), in `endpoints`. **2 Prüfungen**: die beiden Methoden `…Detached` gibt es, und die Leser benutzen sie.
 
 **T645:** Jede Ampel hat ihr eigenes Zeitlimit (F-M1063), in `endpoints`. **3 Prüfungen**: die Vorgabe im Vertrag, das eigene Limit von tvst (40 s), und der Abbruch mit dem Limit der betroffenen Ampel.
+
+**T646:** Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck (F-M1064), in `endpoints`. **2 Prüfungen**: `SubjectsOf` fragt mit Bedingung und Auskunft, und `ReleaseTracker` verdichtet den Speicher.

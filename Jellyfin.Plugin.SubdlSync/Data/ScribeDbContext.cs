@@ -2409,6 +2409,20 @@ public sealed class ScribeSqliteContext : DbContext
                 // Ein Cache, der sich nicht freigeben laesst, ist kein Grund, einen Lauf zu verlieren.
             }
 
+            try
+            {
+                // F-M1064: die Zeilen sind freigegeben, der Speicher aber noch nicht zurueckgegeben —
+                // gemessen am 16.12.2026 blieb der Heap nach einem Lauf bei 194–199 MB, obwohl nur
+                // 8 Zeilen im Kontext standen. Ein verdichtender GC am Laufende gibt ihn zurueck;
+                // er kostet einen kurzen Halt, und danach ist kein Lauf mehr offen.
+                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            }
+            catch (Exception)
+            {
+                // Ein GC, der nicht laeuft, ist kein Grund, einen Lauf zu verlieren.
+            }
         }
     }
 

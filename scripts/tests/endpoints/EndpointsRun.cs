@@ -6936,6 +6936,18 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal),
             "die Seite bricht weiter mit einem festen Limit ab");
+        // F-M1064: die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck.
+        var store1064 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1064: die Subjektsuche fragt mit Bedingung",
+            !store1064.Contains("db.Sidecars.FindAll()", StringComparison.Ordinal)
+            && !store1064.Contains("db.Tracks.FindAll()", StringComparison.Ordinal),
+            "die Subjektsuche zieht weiter eine ganze Tabelle in den Kontext");
+        Check(
+            "F-M1064: der Speicher geht am Laufende zurueck",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true)", StringComparison.Ordinal),
+            "nach dem Lauf bleibt der Speicher liegen");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

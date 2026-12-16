@@ -2446,6 +2446,12 @@
       "checks": 3,
       "requirement": "F-M1063",
       "title": "Jede Ampel hat ihr eigenes Zeitlimit"
+    },
+    "T646": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1064",
+      "title": "Subjektsuche ohne Tabellenlast, Speicher zurueck"
     }
   }
 }
