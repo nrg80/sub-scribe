@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.186.
+**Status:** Implementation — v12.4.2.187.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -24,8 +24,8 @@ states the rule, its constants, its ground and its test.**
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
  - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 27 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905)
  - [3.5 The ffmpeg handle — one pass, one count, one exit code](specification/03-upload-pipeline.md) — cross-cutting
-- [4. Download Pipeline](specification/04-download-pipeline.md) — 101 requirements
- - [4.1 Quality Gates — Download](specification/04-download-pipeline.md) — 32 requirements
+- [4. Download Pipeline](specification/04-download-pipeline.md) — 102 requirements
+ - [4.1 Quality Gates — Download](specification/04-download-pipeline.md) — 33 requirements
  - [4.2 Dry Run — Download](specification/04-download-pipeline.md) — 1 requirements
  - [4.3 Auto-Sync — Download](specification/04-download-pipeline.md) — 27 requirements
 

@@ -92,6 +92,28 @@ internal static class AiFilterRun
             "the other uploaders survive the filter");
         Check(AiTranslatedSubs.Remove(null) == 0, "an absent pool drops nothing");
 
+        // --- 3b. the list (F-M1076) -------------------------------------------
+        // Zwei automatische Konten sind der Grund fuer die Liste; geprueft wird die Mechanik mit
+        // zwei eingesetzten Schluesseln, damit sie nicht von einem zweiten echten Namen abhaengt.
+        var zweiKonten = new[] { "subdlai", "subdl-roboter" };
+        Check(AiTranslatedSubs.IsAiUploader("SUBDL AI", zweiKonten), "the first account of the list matches");
+        Check(AiTranslatedSubs.IsAiUploader("SUBDL.Roboter", zweiKonten), "the second account of the list matches");
+        Check(!AiTranslatedSubs.IsAiUploader("subdlmaker", zweiKonten), "a neighbour still does not match the list");
+        var liste = new List<SubtitleCandidate>
+        {
+            new() { Author = "SUBDL AI", Language = "DE" },
+            new() { Author = "saxec", Language = "EN" },
+            new() { Author = "subdl_roboter", Language = "FR" },
+        };
+        int ausListe = AiTranslatedSubs.Remove(liste, zweiKonten);
+        Check(ausListe == 2 && liste.Count == 1 && liste[0].Author == "saxec",
+            $"the list drops every listed account and keeps the rest (dropped {ausListe})");
+        Check(AiTranslatedSubs.KnownAccounts.Count >= 1
+              && AiTranslatedSubs.KnownAccounts.All(a => a == a.ToLowerInvariant()),
+            "the shipped list is non-empty and normalised");
+        Check(AiTranslatedSubs.Remove(liste, Array.Empty<string>()) == 0,
+            "an empty list drops nothing");
+
         // --- 4. the switch ----------------------------------------------------
         string config = Read(plugin, "Configuration/PluginConfiguration.cs");
         // F-M711: die Eigenschaft liest jetzt die Datei der Quelle zuerst und faellt auf den Alt-Wert
