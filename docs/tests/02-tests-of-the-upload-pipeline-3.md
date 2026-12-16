@@ -58,3 +58,5 @@
 
 
 **T656:** Der Upload loest nur die Warteschlange auf (F-M1074). **2 Pruefungen** in `endpoints`. Die erste verlangt den Warteschlangen-Zweig mit `GetItemById` je Eintrag. Die zweite verlangt, dass der Bibliotheks-Walk nur noch im Zweig ohne Warteschlange steht.
+
+**T659:** Jeder Gegenstand vermisst vier Abschnitte (F-M1077). **2 Pruefungen** in `endpoints`. Die erste verlangt die vier Marken `kopf`, `extraktion`, `versand`, `ende` im Upload-Pfad. Die zweite verlangt, dass die Messung Heap UND gehaltene Zeilen nennt und im Detail-Log steht.

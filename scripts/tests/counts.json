@@ -2529,6 +2529,12 @@
       "checks": 6,
       "requirement": "F-M1076",
       "title": "Die Liste der automatischen Konten"
+    },
+    "T659": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1077",
+      "title": "Vier Marken je Upload-Gegenstand"
     }
   }
 }

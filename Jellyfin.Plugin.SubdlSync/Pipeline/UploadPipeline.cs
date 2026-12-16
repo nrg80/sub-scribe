@@ -1328,6 +1328,7 @@ public sealed class UploadPipeline : IPackFiller
 
             LogUtil.Detail(_logger, "[Sub Scribe] LAUF upload — item {Index}/{Count} {Name} — previous item took {Ms} ms (F-M598)",
                 itemIndex + 1, items.Count, item.Name, itemTakt.ElapsedMilliseconds);
+            PhaseProbe.Start(_logger, itemIndex + 1, items.Count, item.Name);
             itemTakt.Restart();
             if (alleQuellenWeg)
             {
@@ -1985,10 +1986,14 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
+            // F-M1077: Kopf abgeschlossen (Hash, Quellenlage, Sichtung der Spuren) — vor der Extraktion.
+            PhaseProbe.Mark(_logger, "kopf");
+
             // F-M596: entweder das vorgezogene Ergebnis dieser Datei oder eine frische Extraktion.
             var (extracted, batchExit, ausVorlauf) = await vorlauf
                 .TakeOrExtractAsync(mediaPath, textPositions, _ffmpegPath, _logger, _config, runCt)
                 .ConfigureAwait(false);
+            PhaseProbe.Mark(_logger, "extraktion");
 
             // When the one-pass call failed as a whole (non-zero exit, spawn error or
             // exception), a null per stream is a SUSPICION, not a verdict — ffmpeg never
@@ -3156,6 +3161,9 @@ public sealed class UploadPipeline : IPackFiller
                 // bleibt als Zaehler fuer die Zusammenfassung stehen — die Pause haengt nicht mehr daran.
             }
 
+            // F-M1077: Versandschleife (QA, Slot, Senden, Store) abgeschlossen.
+            PhaseProbe.Mark(_logger, "versand");
+
             // F-M88c: when every candidate of this media file has been settled and none
             // failed, mark the whole file complete so future runs skip it entirely.
             if (itemHadCandidates && !itemHadFailures && mediaHash != null)
@@ -3176,6 +3184,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // item done — fine-grained progress
+            PhaseProbe.Mark(_logger, "ende");
             MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
         }
 

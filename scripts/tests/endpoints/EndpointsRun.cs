@@ -7037,6 +7037,22 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1077: vier Marken je Upload-Gegenstand.
+        var probe = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"));
+        var up1077 = up1074;
+        Check(
+            "F-M1077: die vier Marken stehen im Upload-Pfad",
+            up1077.Contains("PhaseProbe.Mark(_logger, \"kopf\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"extraktion\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"versand\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"ende\")", StringComparison.Ordinal),
+            "eine Marke fehlt");
+        Check(
+            "F-M1077: die Marke nennt Heap und Zeilen im Detail-Log",
+            probe.Contains("tracked rows {Rows}", StringComparison.Ordinal)
+            && probe.Contains("LogUtil.Detail(", StringComparison.Ordinal)
+            && probe.Contains(".ChangeTracker.Entries().Count()", StringComparison.Ordinal),
+            "die Zeile nennt den Speicher nicht");
         // F-M1075: ein Registry-Zugriff je Scan, nicht je Titel.
         Check(
             "F-M1075: der Scan teilt seinen Registry-Zugriff",
