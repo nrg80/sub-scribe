@@ -7047,8 +7047,8 @@ internal static class Program
             "die Marke nennt die Zuordnung nicht");
         Check(
             "F-M1079: die Taktzeile nennt die Zuordnung vor und nach den Quellen",
-            up1074.Contains("alloc {A1}->{A2} MB", StringComparison.Ordinal)
-            && up1074.Contains("PhaseProbe.AllocSinceItemStart", StringComparison.Ordinal),
+            up1074.Contains("alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0}", StringComparison.Ordinal)
+            && up1074.Contains("allocVersand = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
             "die Taktzeile nennt die Zuordnung nicht");
         // F-M1078: Heap vor und nach den Quellenaufrufen.
         Check(
@@ -7058,7 +7058,7 @@ internal static class Program
             "eine der beiden Messungen fehlt");
         Check(
             "F-M1078: die Taktzeile gibt beide Zahlen aus",
-            up1074.Contains("heap {H1}->{H2} MB, alloc {A1}->{A2} MB", StringComparison.Ordinal),
+            up1074.Contains("heap {H1}->{H2} MB, alloc MB qa {Aq:0.0}", StringComparison.Ordinal),
             "die Zeile nennt den Heap nicht");
         // F-M1077: vier Marken je Upload-Gegenstand.
         var probe = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"));

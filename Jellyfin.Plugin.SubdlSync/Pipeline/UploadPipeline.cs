@@ -3960,6 +3960,9 @@ public sealed class UploadPipeline : IPackFiller
         // Sie steht auf `Detail` und ist damit nur im Detail-LogMode zu sehen.
         var takt = System.Diagnostics.Stopwatch.StartNew();
         long qaMs = 0, quellenMs = 0, slotMs = 0, versandMs = 0;
+        // F-M1080: dieselben Stellen wie die Zeiten, nur mit zugeteilten Bytes.
+        long allocTakt = GC.GetTotalAllocatedBytes(false);
+        long allocQa = 0, allocQuellen = 0, allocSlot = 0, allocVersand = 0;
 
         // F-M429 (operator order 03.11.2026): a position a pack of this run already carries is not
         // uploaded single. The pack is the only carrier — a second copy beside it would be the very
@@ -4028,6 +4031,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         qaMs = takt.ElapsedMilliseconds; // F-M597
+        allocQa = GC.GetTotalAllocatedBytes(false); // F-M1080
 
 
         // F-M29/F-M30: neutral filename, no user-identifying data; the content hash keeps two uploads
@@ -4291,6 +4295,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         quellenMs = takt.ElapsedMilliseconds; // F-M597
+        allocQuellen = GC.GetTotalAllocatedBytes(false); // F-M1080
 
         if (zustaendig.Count > 0)
         {
@@ -4301,11 +4306,11 @@ public sealed class UploadPipeline : IPackFiller
             // Rate zaehlt Spuren, sonst halbierte sie sich bei jeder zweiten Quelle.
             await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
             slotMs = takt.ElapsedMilliseconds; // F-M597
+            allocSlot = GC.GetTotalAllocatedBytes(false); // F-M1080
 
             // F-M1078: der Versand ist der Posten, der je Gegenstand ~43 MB hinterlaesst — hier
             // bekommt er seine eigene Zahl vor und nach den Quellenaufrufen.
             long heapVorVersand = GC.GetTotalMemory(false);
-            double allocVorVersand = PhaseProbe.AllocSinceItemStart / 1048576.0;
             var laeufe = new Task<UploadResult>[zustaendig.Count];
             for (int i = 0; i < zustaendig.Count; i++)
             {
@@ -4314,17 +4319,20 @@ public sealed class UploadPipeline : IPackFiller
 
             var jeQuelle = await Task.WhenAll(laeufe).ConfigureAwait(false);
             versandMs = takt.ElapsedMilliseconds; // F-M597
+            allocVersand = GC.GetTotalAllocatedBytes(false); // F-M1080
             long heapNachVersand = GC.GetTotalMemory(false);
-            double allocNachVersand = PhaseProbe.AllocSinceItemStart / 1048576.0;
 
             // F-M597: eine Zeile je Spur, die die Zeit zeigt statt sie zu vermuten.
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms, heap {H1}->{H2} MB, alloc {A1}->{A2} MB (F-M597, F-M1078, F-M1079)",
+                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms, heap {H1}->{H2} MB, alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0} (F-M597, F-M1078, F-M1079, F-M1080)",
                 neutralName, lang,
                 qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds,
                 heapVorVersand / (1024 * 1024), heapNachVersand / (1024 * 1024),
-                allocVorVersand, allocNachVersand);
+                (allocQa - allocTakt) / 1048576.0,
+                (allocQuellen - allocQa) / 1048576.0,
+                (allocSlot - allocQuellen) / 1048576.0,
+                (allocVersand - allocSlot) / 1048576.0);
 
             // F-M594: der Anker fuer den naechsten Slot. Gesetzt nur, wenn mindestens eine Quelle
             // die Spur angenommen hat — ein Fehlschlag ohne Uebertragung soll den Takt nicht kosten

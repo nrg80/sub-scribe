@@ -2547,6 +2547,12 @@
       "checks": 2,
       "requirement": "F-M1079",
       "title": "Zugeteilte Bytes je Abschnitt"
+    },
+    "T662": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1080",
+      "title": "Zuordnung je Abschnitt einer Spur"
     }
   }
 }
