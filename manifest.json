@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.179",
-        "changelog": "v12.4.2.179: the id remap asks the database instead of loading every reference (F-M1069).",
+        "version": "12.4.2.180",
+        "changelog": "v12.4.2.180: the seeder hands its memory back, and written rows may be forgotten (F-M1070, F-M1071).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.179-dev/Jellyfin.Plugin.SubdlSync_12.4.2.179.zip",
-        "checksum": "9512d9268f0c42a1cfdb617da6d01a0b",
-        "timestamp": "2026-12-16T06:22:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.180-dev/Jellyfin.Plugin.SubdlSync_12.4.2.180.zip",
+        "checksum": "315c627b78866a5b68bd8239220b3cc6",
+        "timestamp": "2026-12-16T06:42:54Z"
       }
     ]
   }
