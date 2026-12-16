@@ -780,11 +780,28 @@ public sealed class UploadPipeline : IPackFiller
         // F-M1049: die Bibliothek wird stueckweise gelesen — Kennungen und Platzfelder je Block, kein
         // Objekt bleibt ueber den Block hinaus am Leben. Bis 12.4.2.157 stand hier eine Liste aller
         // 2.765 Jellyfin-Objekte, die der Lauf bis zu seinem Ende mitfuehrte.
+        //
+        // F-M1074 (Betreiber 16.12.2026: „Ich muss ja nur das extrahieren, was ich an die engine
+        // uebergebe"): gibt es eine Warteschlange, wird NUR sie aufgeloest — je Eintrag ein Objekt,
+        // kein Bibliotheks-Walk. Gemessen am 16.12.2026: ein Upload-Lauf mit 19 Eintraegen las 1.701
+        // Objekte (3.683 ms) und beruehrte damit die ganze Bibliothek, obwohl 1.687 davon sofort
+        // uebersprungen wurden.
         var items = new List<UploadSlot>();
-        foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+        if (QueueFilter is { Count: > 0 })
         {
-            foreach (var it in block)
+            foreach (var kennung in QueueFilter)
             {
+                if (!Guid.TryParse(kennung, out var id))
+                {
+                    continue;
+                }
+
+                var it = _libraryManager.GetItemById(id);
+                if (it is not (Episode or Movie))
+                {
+                    continue;
+                }
+
                 var (im, tm, _, _, _) = ResolveIdsRaw(it);
                 // (user decision 08.09.2026): id-less items go to the BACK — their 15-min metadata
                 // ladder must not block items that already have ids. The decision is taken here, while
@@ -795,6 +812,27 @@ public sealed class UploadPipeline : IPackFiller
                     it.Name,
                     string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm),
                     it.DateCreated));
+            }
+
+            LogUtil.Detail(
+                _logger,
+                "[Sub Scribe] LAUF upload — {Count} item(s) from the queue, library not walked (F-M1074)",
+                items.Count);
+        }
+        else
+        {
+            foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+            {
+                foreach (var it in block)
+                {
+                    var (im, tm, _, _, _) = ResolveIdsRaw(it);
+                    items.Add(new UploadSlot(
+                        it.Id,
+                        it.Path,
+                        it.Name,
+                        string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm),
+                        it.DateCreated));
+                }
             }
         }
 

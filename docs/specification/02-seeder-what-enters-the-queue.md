@@ -50,3 +50,5 @@ Content is the key, not the path, and the hash is the uploader's own function. T
 
 **F-M188:** **Without a chosen library the seeder does not start.** The check sits before the run lock, before the pass over the change stamps and before every database access; the same condition stands in the scan itself as well.
 
+
+**F-M1075 [A]:** **Der Scan liest die Hash-Tabelle einmal, nicht je Titel.** Gemessen am 16.12.2026: der Scan brauchte **604 s** fuer 2.771 Titel (218 ms je Titel), davon **489 s** in der Quellenpruefung. Ursache war eine Zeile, die je Titel einen neuen `ContentHashRegistry` baute — jeder frische Zugriff liest die Tabelle der Datei-Hashes erneut. F-M1017 hatte das fuer die Quellenpruefung abgestellt, die Hash-Abfrage davor blieb stehen. Seit dieser Nummer gilt **ein** Zugriff je Scan; der Titel wird nur noch uebergeben. Betreiber-Befund: „Es ist die Verschwendung fuer eine kleine Aufgabe". Gemessen in T657.

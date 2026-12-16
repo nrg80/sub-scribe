@@ -2506,6 +2506,18 @@
       "checks": 2,
       "requirement": "F-M1073",
       "title": "Der Index eines Scans lebt einen Lauf"
+    },
+    "T656": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1074",
+      "title": "Der Upload loest nur die Warteschlange auf"
+    },
+    "T657": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1075",
+      "title": "Ein Registry-Zugriff je Scan"
     }
   }
 }

@@ -7024,6 +7024,28 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
                 .Contains("_db.Oshashes.ForgetAfterSave(zeile);", StringComparison.Ordinal),
             "der Hash-Cache haelt seine Zeilen weiter");
+        // F-M1074: der Upload loest nur die Warteschlange auf.
+        var up1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1074: die Warteschlange wird je Eintrag aufgeloest",
+            up1074.Contains("if (QueueFilter is { Count: > 0 })", StringComparison.Ordinal)
+            && up1074.Contains("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
+            "der Upload holt die Eintraege nicht einzeln");
+        Check(
+            "F-M1074: die Bibliothek wird nur ohne Warteschlange gelesen",
+            up1074.Contains("else", StringComparison.Ordinal)
+            && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
+                > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
+            "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1075: ein Registry-Zugriff je Scan, nicht je Titel.
+        Check(
+            "F-M1075: der Scan teilt seinen Registry-Zugriff",
+            seed1070.Contains("hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(", StringComparison.Ordinal),
+            "die Hash-Abfrage baut weiter je Titel einen Zugriff");
+        Check(
+            "F-M1075: kein frischer Zugriff je Titel",
+            !seed1070.Contains("hashDerFolge = new Registry.ContentHashRegistry(", StringComparison.Ordinal),
+            "die alte Zeile steht noch daneben");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

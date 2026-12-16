@@ -56,3 +56,5 @@
 
 **T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
 
+
+**T656:** Der Upload loest nur die Warteschlange auf (F-M1074). **2 Pruefungen** in `endpoints`. Die erste verlangt den Warteschlangen-Zweig mit `GetItemById` je Eintrag. Die zweite verlangt, dass der Bibliotheks-Walk nur noch im Zweig ohne Warteschlange steht.

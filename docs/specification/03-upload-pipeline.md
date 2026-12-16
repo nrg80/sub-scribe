@@ -171,6 +171,9 @@ New episode, newly ripped episode or replaced episode → different signature �
 **F-M795 [U]:** **The counter reads after the write.** It ran before the commit and therefore reported the state of the previous start — the numbers were not wrong, they came too early, and a finding that cannot see its own work is no proof. It is a pass of its own now: it runs once the file is written and reads with no tracking, so what it prints is what the store holds.
 
 **F-M85:** **The track selection carries the optional marker.** A track index that does not exist does not abort the extraction and yields no duplicate track; the caller repeats the empty tracks one by one and books one that stays empty as a real failure.
+
+**F-M1074 [A]:** **Der Upload loest nur die Warteschlange auf, nicht die Bibliothek.** Gemessen am 16.12.2026 las ein Upload-Lauf mit **19** Eintraegen **1.701** Objekte (3.683 ms) und uebersprang davon 1.687 sofort. Seit dieser Nummer gilt: ist eine Warteschlange da, holt der Lauf je Eintrag genau ein Objekt ueber `GetItemById`; nur ohne Warteschlange liest er die Bibliothek ueber den Walk. Ein inzwischen entfernter Eintrag faellt aus dem Lauf. Reihenfolge, Zaehler und Fortschritt bleiben unveraendert; der Nenner ist jetzt die Warteschlange. Betreiber-Anweisung: „Ich muss ja nur das extrahieren, was ich an die engine uebergebe". Gemessen in T656.
+
 ### 3.1 Quality Gates — Upload
 
 **F-M796 [U]:** **Case counts.** The verdict pass compared the stored tag with the canon while ignoring case, so a row written as `spa non-hi` counted as done and stayed — three hundred and forty-nine of them, and the counter kept naming them because it compares character by character. The pass compares the same way now. A spelling that differs only in case is still a second spelling to everything that looks it up. Checked by T442.The upload chain, in the order the code applies it. Each switchable gate names its own switch and default.

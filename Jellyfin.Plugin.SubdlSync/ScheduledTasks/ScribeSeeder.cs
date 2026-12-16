@@ -484,7 +484,13 @@ public sealed class ScribeSeeder
                     string? hashDerFolge = null;
                     try
                     {
-                        hashDerFolge = new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext)
+                        // F-M1075 (Betreiber 16.12.2026: „Es ist die Verschwendung für eine kleine
+                        // Aufgabe"): der Scan baute je Item einen NEUEN ContentHashRegistry — und jeder
+                        // frische Zugriff liest die Tabelle der Datei-Hashes erneut. F-M1017 hatte das
+                        // schon fuer die Quellenpruefung abgestellt, die Zeile davor aber stehen lassen;
+                        // gemessen kostete der Scan damit 604 s fuer 2.771 Titel (218 ms je Titel, davon
+                        // 489 s in der Quellenpruefung). Jetzt gilt EIN Zugriff je Scan.
+                        hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
                             .GetMediaHash(mediaPath);
                     }
                     catch (Exception ex)
