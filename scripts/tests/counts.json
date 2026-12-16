@@ -2476,6 +2476,12 @@
       "checks": 2,
       "requirement": "F-M1068",
       "title": "Eine Ja/Nein-Frage laedt keine Area"
+    },
+    "T651": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1069",
+      "title": "Die Kennungs-Wanderung sucht in der Datenbank"
     }
   }
 }

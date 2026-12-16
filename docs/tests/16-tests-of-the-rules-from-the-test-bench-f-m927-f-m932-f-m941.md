@@ -571,3 +571,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T649:** Die Inhaltsfrage liest eine Auskunft (F-M1067), in `endpoints`. **2 Prüfungen**: Spuren und Beistellungen fragen mit Bedingung, und die Auskunft nennt die Felder des Urteils.
 
 **T650:** Eine Ja/Nein-Frage laedt keine Area (F-M1068), in `endpoints`. **2 Prüfungen**: `Exists` fragt die Datenbank ohne Verfolgung, und der Weg ueber `Rows()` ist fort.
+
+**T651:** Die Kennungs-Wanderung sucht in der Datenbank (F-M1069), in `endpoints`. **2 Prüfungen**: die Belege fragen mit Bedingung, und geschrieben wird einzeln.

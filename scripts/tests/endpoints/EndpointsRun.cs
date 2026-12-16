@@ -6985,6 +6985,17 @@ internal static class Program
             && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                 .Contains("return Rows().Any(compiled);", StringComparison.Ordinal),
             "Exists zieht weiter die ganze Tabelle in den Kontext");
+        // F-M1069: die Kennungs-Wanderung sucht in der Datenbank.
+        var store1069 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1069: die Belege fragen mit Bedingung",
+            store1069.Contains("x => x.UploadedId == oldId || x.DownloadSourceId == oldId,", StringComparison.Ordinal)
+            && !store1069.Contains("db.References.FindAll()", StringComparison.Ordinal),
+            "die Wanderung laedt weiter alle Belege");
+        Check(
+            "F-M1069: geschrieben wird einzeln",
+            store1069.Contains("var row = db.References.FindById(kennung.SubjectId + \"|\" + kennung.Source);", StringComparison.Ordinal),
+            "die Zeile wird nicht einzeln geholt");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
