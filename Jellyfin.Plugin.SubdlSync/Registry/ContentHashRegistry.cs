@@ -3016,7 +3016,10 @@ public sealed class ContentHashRegistry : IDisposable
         // Frage bleibt inhaltlich global (derselbe Text kann unter einem anderen Medien-Hash liegen),
         // aber sie liest keinen Spaltenbesitz mehr: die Marke ist die der Quelle, und die Spur-Zeile
         // liefert nur, WELCHES Paar gemeint ist.
-        foreach (var zeile in _db.Tracks.FindAll().Where(x => string.Equals(x.ContentHash, contentHash, StringComparison.Ordinal)))
+        // F-M1067: der Inhalt ist der Schluessel der Frage — die Datenbank sucht ihn, nicht der Speicher
+        // in einer geladenen Tabelle. Vorher holte diese Frage je Aufruf alle Spuren in den Kontext.
+        foreach (var zeile in _db.Tracks.Project(x => x.ContentHash == contentHash,
+                     x => new { x.MediaHash, x.SubPos, x.Language, x.HearingImpaired, x.Status }))
         {
             // F-M669: die Zeile nennt ihre POSITION — gefragt wird genau deren Marke. Der Inhalt bleibt
             // global (derselbe Text kann unter einem anderen Medien-Hash liegen).
@@ -3027,7 +3030,8 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
-        foreach (var zeile in _db.Sidecars.FindAll().Where(x => string.Equals(x.ContentHash, contentHash, StringComparison.Ordinal)))
+        foreach (var zeile in _db.Sidecars.Project(x => x.ContentHash == contentHash,
+                     x => new { x.MediaHash, x.Language, x.HearingImpaired, x.Status }))
         {
             // Ein Seitenwagen traegt keine Videospur-Position; seine Marke steht unter
             // `SidecarPosition`, die Frage bleibt hier die des Paares (F-M669).

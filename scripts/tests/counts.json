@@ -2464,6 +2464,18 @@
       "checks": 2,
       "requirement": "F-M1066",
       "title": "Die Sprachfrage der Staffel ist eine Auskunft"
+    },
+    "T649": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1067",
+      "title": "Die Inhaltsfrage liest eine Auskunft"
+    },
+    "T650": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1068",
+      "title": "Eine Ja/Nein-Frage laedt keine Area"
     }
   }
 }

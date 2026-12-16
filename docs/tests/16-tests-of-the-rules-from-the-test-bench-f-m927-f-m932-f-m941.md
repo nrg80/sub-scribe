@@ -567,3 +567,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T647:** Der Seeder fragt, ohne zu behalten (F-M1065), in `endpoints`. **2 Prüfungen**: die Existenzpruefung zaehlt in der Datenbank, und die gesuchte Spur kommt ohne Verfolgung.
 
 **T648:** Die Sprachfrage einer Staffel ist eine Auskunft (F-M1066), in `endpoints`. **2 Prüfungen**: die Spuren liefern nur den Hash, und die Beistellungen fragen mit Bedingung.
+
+**T649:** Die Inhaltsfrage liest eine Auskunft (F-M1067), in `endpoints`. **2 Prüfungen**: Spuren und Beistellungen fragen mit Bedingung, und die Auskunft nennt die Felder des Urteils.
+
+**T650:** Eine Ja/Nein-Frage laedt keine Area (F-M1068), in `endpoints`. **2 Prüfungen**: `Exists` fragt die Datenbank ohne Verfolgung, und der Weg ueber `Rows()` ist fort.

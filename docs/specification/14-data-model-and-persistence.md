@@ -702,3 +702,7 @@ bis zum Laufende verfolgt. Sie liessen sich alle paar hundert Dateien freigeben;
 Schreibarbeit und braucht eine eigene Regel — bis dahin gilt: freigegeben wird am Laufende.
 
 **F-M1066 [S]:** **Die Sprachfrage einer Staffel ist eine Auskunft.** `EpisodesWithLanguage` holte je Serie alle passenden Spuren verfolgt (`FindWhere`) und alle Beistellungen der Bibliothek (`FindAll()`), dazu die Dateien der Staffel als Objekte. Der Seeder fragt das je Serie, also wuchs der Kontext mit jeder Sprache. Es gilt: Dateien und Beistellungen fragen mit Bedingung und lesen nur die Spalten, die sie brauchen; von den Spuren kommt allein der Medien-Hash; die Sprachform vergleicht der Speicher auf den Treffern. Beweis: T648.
+
+**F-M1067 [S]:** **Die Inhaltsfrage liest eine Auskunft.** `IsContentUploadedFor` suchte einen Inhalt, indem es alle Spuren und alle Beistellungen lud (`FindAll()`) und im Speicher verglich — je Aufruf. Es gilt: der Inhalt ist der Schluessel der Frage, die Datenbank sucht ihn; gelesen werden nur die Felder, die das Urteil braucht. Beweis: T649.
+
+**F-M1068 [S]:** **Eine Ja/Nein-Frage laedt keine Area.** `Exists` beantwortete jede Frage ueber `Rows()`, und `Rows()` holt die ganze Tabelle in den Kontext. Die Inhaltspruefung fragte damit nach einem Text und hielt danach jede Spur und jede Beistellung; der Seeder loeste das einmal je Serie aus. Es gilt: erst was schon im Kontext steht (auch noch nicht geschriebene Zeilen), dann die Datenbank ohne Verfolgung. Beweis: T650.

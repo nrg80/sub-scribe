@@ -6968,6 +6968,23 @@ internal static class Program
             reg1065.Contains("foreach (var wagen in _db.Sidecars", StringComparison.Ordinal)
             && reg1065.Contains("x => x.ImdbId == imdbId && x.Season == season && x.Forced != true", StringComparison.Ordinal),
             "die Beistellungen fragen nicht mit Bedingung");
+        // F-M1067: die Inhaltsfrage liest eine Auskunft.
+        Check(
+            "F-M1067: Spuren und Beistellungen fragen mit Bedingung",
+            reg1065.Contains("_db.Tracks.Project(x => x.ContentHash == contentHash,", StringComparison.Ordinal)
+            && reg1065.Contains("_db.Sidecars.Project(x => x.ContentHash == contentHash,", StringComparison.Ordinal),
+            "die Inhaltsfrage laedt weiter eine ganze Tabelle");
+        Check(
+            "F-M1067: die Auskunft nennt die Felder des Urteils",
+            reg1065.Contains("x => x.ContentHash == contentHash,", StringComparison.Ordinal),
+            "die Inhaltsfrage liest ohne Bedingung");
+        Check(
+            "F-M1068: eine Ja/Nein-Frage laedt keine Area",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("return _db.Set<TEntity>().AsNoTracking().Any(predicate);", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("return Rows().Any(compiled);", StringComparison.Ordinal),
+            "Exists zieht weiter die ganze Tabelle in den Kontext");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

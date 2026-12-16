@@ -3295,10 +3295,19 @@ public sealed class ScribeSet<TEntity>
     /// <returns>True when at least one row matches.</returns>
     public bool Exists(Expression<Func<TEntity, bool>> predicate)
     {
+        // F-M1068: eine Ja/Nein-Frage laedt keine Area. `Rows()` holt die GANZE Tabelle in den
+        // Kontext — ueber `Exists` fragte die Inhaltspruefung nach einem Text und hielt danach
+        // jede Spur und jede Beistellung. Erst was schon im Kontext steht (auch noch nicht
+        // geschriebene Zeilen), dann die Datenbank ohne Verfolgung.
         var compiled = predicate.Compile();
         lock (_db.Gate)
         {
-            return Rows().Any(compiled);
+            if (_rowCache.Count > 0 && _rowCache.Any(compiled))
+            {
+                return true;
+            }
+
+            return _db.Set<TEntity>().AsNoTracking().Any(predicate);
         }
     }
 
