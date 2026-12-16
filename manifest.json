@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.185",
-        "changelog": "v12.4.2.185: the scan index lives one run (F-M1074).",
+        "version": "12.4.2.186",
+        "changelog": "v12.4.2.186: one memory diagnostic, not two — the capture endpoint is gone (F-M1072, F-M1073).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.185-dev/Jellyfin.Plugin.SubdlSync_12.4.2.185.zip",
-        "checksum": "ba9cc67c962d9362a42f5e6960d8b54d",
-        "timestamp": "2026-12-16T15:36:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.186-dev/Jellyfin.Plugin.SubdlSync_12.4.2.186.zip",
+        "checksum": "cd5234bd6b1ce40b46edcdf8c7cf4b4b",
+        "timestamp": "2026-12-16T16:12:25Z"
       }
     ]
   }
