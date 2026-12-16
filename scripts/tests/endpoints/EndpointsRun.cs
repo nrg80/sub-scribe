@@ -2313,7 +2313,7 @@ internal static class Program
             && uploadSource597.Contains("[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms (F-M597)", StringComparison.Ordinal)
             && uploadSource597.Contains("abstand.Restart();", StringComparison.Ordinal));
         Check("F-M597: die Zeile nennt alle vier Phasen und liegt auf Detail",
-            uploadSource597.Contains("[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms (F-M597)", StringComparison.Ordinal)
+            uploadSource597.Contains("[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms", StringComparison.Ordinal)
             && uploadSource597.Contains("qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds", StringComparison.Ordinal)
             && uploadSource597.Contains("LogUtil.Detail(\n                _logger,\n                \"[Sub Scribe] TAKT", StringComparison.Ordinal));
 
@@ -7037,6 +7037,16 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1078: Heap vor und nach den Quellenaufrufen.
+        Check(
+            "F-M1078: der Versand misst vor und nach den Quellen",
+            up1074.Contains("long heapVorVersand = GC.GetTotalMemory(false);", StringComparison.Ordinal)
+            && up1074.Contains("long heapNachVersand = GC.GetTotalMemory(false);", StringComparison.Ordinal),
+            "eine der beiden Messungen fehlt");
+        Check(
+            "F-M1078: die Taktzeile gibt beide Zahlen aus",
+            up1074.Contains("heap {H1}->{H2} MB (F-M597, F-M1078)", StringComparison.Ordinal),
+            "die Zeile nennt den Heap nicht");
         // F-M1077: vier Marken je Upload-Gegenstand.
         var probe = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"));
         var up1077 = up1074;

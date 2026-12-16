@@ -4302,6 +4302,9 @@ public sealed class UploadPipeline : IPackFiller
             await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
             slotMs = takt.ElapsedMilliseconds; // F-M597
 
+            // F-M1078: der Versand ist der Posten, der je Gegenstand ~43 MB hinterlaesst — hier
+            // bekommt er seine eigene Zahl vor und nach den Quellenaufrufen.
+            long heapVorVersand = GC.GetTotalMemory(false);
             var laeufe = new Task<UploadResult>[zustaendig.Count];
             for (int i = 0; i < zustaendig.Count; i++)
             {
@@ -4310,13 +4313,15 @@ public sealed class UploadPipeline : IPackFiller
 
             var jeQuelle = await Task.WhenAll(laeufe).ConfigureAwait(false);
             versandMs = takt.ElapsedMilliseconds; // F-M597
+            long heapNachVersand = GC.GetTotalMemory(false);
 
             // F-M597: eine Zeile je Spur, die die Zeit zeigt statt sie zu vermuten.
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms (F-M597)",
+                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms, heap {H1}->{H2} MB (F-M597, F-M1078)",
                 neutralName, lang,
-                qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds);
+                qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds,
+                heapVorVersand / (1024 * 1024), heapNachVersand / (1024 * 1024));
 
             // F-M594: der Anker fuer den naechsten Slot. Gesetzt nur, wenn mindestens eine Quelle
             // die Spur angenommen hat — ein Fehlschlag ohne Uebertragung soll den Takt nicht kosten
