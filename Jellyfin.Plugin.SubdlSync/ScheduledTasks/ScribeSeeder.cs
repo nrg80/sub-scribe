@@ -561,6 +561,11 @@ public sealed class ScribeSeeder
             // Commit even on the failure path: the observations recorded before it threw are as true
             // as the ones before a clean end, and dropping them would make the next pass redo them.
             scanDb?.EndBatch();
+
+            // F-M1070: der Scan ist die letzte Arbeit dieses Laufs — also gibt der Kontext hier seine
+            // Zeilen frei und verdichtet. Ohne diesen Aufruf blieb der Speicher nach einem Seeder-Lauf
+            // stehen, waehrend Download und Upload ihn schon zurueckgaben.
+            scanDb?.ReleaseTracker();
         }
 
         return snapshot;

@@ -1765,7 +1765,8 @@ internal static class Program
 
         var db1012 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         Check("F-M1012: jeder Schreibvorgang haelt das Gate des Kontexts",
-            db1012.Contains("lock (Gate)\n        {\n            return SaveChangesGated();", StringComparison.Ordinal)
+            db1012.Contains("lock (Gate)", StringComparison.Ordinal)
+            && db1012.Contains("int geschrieben = SaveChangesGated();", StringComparison.Ordinal)
             && db1012.Contains("private int SaveChangesGated()", StringComparison.Ordinal), "");
         Check("F-M1012: der Regressionstest haelt das Gate und misst das Warten",
             File.Exists(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs"))
@@ -6996,6 +6997,33 @@ internal static class Program
             "F-M1069: geschrieben wird einzeln",
             store1069.Contains("var row = db.References.FindById(kennung.SubjectId + \"|\" + kennung.Source);", StringComparison.Ordinal),
             "die Zeile wird nicht einzeln geholt");
+        // F-M1070/F-M1071: der Seeder gibt frei, und eine geschriebene Zeile darf vergessen werden.
+        var seed1070 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check(
+            "F-M1070: der Scan gibt im finally frei",
+            seed1070.Contains("scanDb?.EndBatch();", StringComparison.Ordinal)
+            && seed1070.Contains("scanDb?.ReleaseTracker();", StringComparison.Ordinal),
+            "der Seeder gibt seinen Speicher nicht zurueck");
+        Check(
+            "F-M1070: die Freigabe steht auf beiden Wegen",
+            seed1070.IndexOf("scanDb?.ReleaseTracker();", StringComparison.Ordinal)
+            > seed1070.IndexOf("scanDb?.EndBatch();", StringComparison.Ordinal),
+            "die Freigabe steht vor dem Sammelschreiben");
+        var ctx1071 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check(
+            "F-M1071: ForgetAfterSave haengt die Zeile ab",
+            ctx1071.Contains("public void ForgetAfterSave(TEntity entity)", StringComparison.Ordinal)
+            && ctx1071.Contains("_db.Entry(entity).State = EntityState.Detached;", StringComparison.Ordinal),
+            "die Zeile bleibt nach dem Schreiben im Kontext");
+        Check(
+            "F-M1071: Upsert fragt bei einem Fehlschlag die Datenbank",
+            ctx1071.Contains("var ausDb = _db.Find<TEntity>(werte);", StringComparison.Ordinal),
+            "der Upsert kennt nur den Zeilenspeicher");
+        Check(
+            "F-M1071: der Hash-Cache nutzt den Haken",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("_db.Oshashes.ForgetAfterSave(zeile);", StringComparison.Ordinal),
+            "der Hash-Cache haelt seine Zeilen weiter");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

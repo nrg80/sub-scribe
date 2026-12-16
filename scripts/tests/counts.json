@@ -2482,6 +2482,18 @@
       "checks": 2,
       "requirement": "F-M1069",
       "title": "Die Kennungs-Wanderung sucht in der Datenbank"
+    },
+    "T652": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1070",
+      "title": "Der Seeder gibt seinen Speicher zurueck"
+    },
+    "T653": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1071",
+      "title": "Schreiben und vergessen"
     }
   }
 }

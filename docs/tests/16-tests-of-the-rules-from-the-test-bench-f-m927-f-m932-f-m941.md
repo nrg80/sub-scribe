@@ -573,3 +573,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T650:** Eine Ja/Nein-Frage laedt keine Area (F-M1068), in `endpoints`. **2 Prüfungen**: `Exists` fragt die Datenbank ohne Verfolgung, und der Weg ueber `Rows()` ist fort.
 
 **T651:** Die Kennungs-Wanderung sucht in der Datenbank (F-M1069), in `endpoints`. **2 Prüfungen**: die Belege fragen mit Bedingung, und geschrieben wird einzeln.
+
+**T652:** Auch der Seeder gibt seinen Speicher am Ende zurueck (F-M1070), in `endpoints`. **2 Prüfungen**: der Scan ruft `ReleaseTracker` im `finally`, auf beiden Wegen.
+
+**T653:** Schreiben und vergessen (F-M1071), in `endpoints`. **3 Prüfungen**: `ForgetAfterSave` haengt die Zeile nach dem Schreiben ab, `Upsert` fragt bei einem Fehlschlag die Datenbank, und der Hash-Cache nutzt den Haken.
