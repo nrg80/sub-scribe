@@ -1673,7 +1673,7 @@ public sealed class ContentHashRegistry : IDisposable
     private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>? _tracksByHash;
 
     /// <summary>
-    /// F-M1074: der Index lebt einen Lauf. Er haelt jede Spur in einer zweiten Struktur; bleibt er
+    /// F-M1072: der Index lebt einen Lauf. Er haelt jede Spur in einer zweiten Struktur; bleibt er
     /// stehen, haelt er die Zeilen aller Generationen fest — gemessen fuenf Kopien der Spurtabelle.
     /// </summary>
     public void ForgetIndexes()

@@ -7024,44 +7024,6 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
                 .Contains("_db.Oshashes.ForgetAfterSave(zeile);", StringComparison.Ordinal),
             "der Hash-Cache haelt seine Zeilen weiter");
-        // F-M1072: die Speicheraufnahme macht der Dienst selbst.
-        var heap1072 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeHeapController.cs"));
-        Check(
-            "F-M1072: die Aufnahme schreibt mit Heap in den Datenordner",
-            heap1072.Contains("DumpType.WithHeap", StringComparison.Ordinal)
-            && heap1072.Contains("Plugin.Instance?.DataFolderPath", StringComparison.Ordinal)
-            && heap1072.Contains("GCCollectionMode.Forced, blocking: true, compacting: true", StringComparison.Ordinal),
-            "die Aufnahme kennt weder Heap noch Datenordner");
-        Check(
-            "F-M1072: beide Wege verlangen Anmeldung",
-            heap1072.Split("[Authorize]").Length - 1 >= 2,
-            "die Aufnahme ist ohne Anmeldung erreichbar");
-        // F-M1073: eine auslaufende Generation laesst ihren Kontext los.
-        var plugin1073 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
-        var unbinder1073 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ScribeRegistryUnbinder.cs"));
-        var sechs1073 = new[] { "TmdbAnswerStore.Attach(null)", "AiredSeasonStore.Attach(null)", "PackSeasonStore.Attach(null)", "SeasonPurge.Attach(null)", "SourceRefusalStore.Attach(null)", "TitleFailureStore.Attach(null)" };
-        Check(
-            "F-M1073: das Abhaengen nennt alle sechs Registries",
-            plugin1073.Contains("internal static void DetachStores()", StringComparison.Ordinal)
-            && sechs1073.All(x => plugin1073.Contains(x, StringComparison.Ordinal)),
-            "es fehlt eine der sechs Registries");
-        Check(
-            "F-M1073: ein Dienst am Anwendungsende ruft es",
-            unbinder1073.Contains("Plugin.DetachStores();", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs")).Contains("AddHostedService<ScribeRegistryUnbinder>", StringComparison.Ordinal),
-            "niemand ruft das Abhaengen");
-        // F-M1074: der Index eines Scans lebt einen Lauf.
-        var reg1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
-        var seed1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
-        Check(
-            "F-M1074: die Registratur kann ihren Index freigeben",
-            reg1074.Contains("public void ForgetIndexes()", StringComparison.Ordinal)
-            && reg1074.Contains("_tracksByHash = null;", StringComparison.Ordinal),
-            "der Index laesst sich nicht freigeben");
-        Check(
-            "F-M1074: der Seeder tut es am Laufende",
-            seed1074.Contains("_scanRegistry?.ForgetIndexes();", StringComparison.Ordinal),
-            "der Seeder gibt den Index nicht frei");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -38,7 +38,6 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 \
 ARTIFACTS=(
     "out/Jellyfin.Plugin.SubdlSync.dll"
     "out/LanguageDetection.dll"
-    "out/Microsoft.Diagnostics.NETCore.Client.dll"
     "build.yaml"
 )
 
@@ -58,7 +57,6 @@ import zipfile, os
 files = [
     'out/Jellyfin.Plugin.SubdlSync.dll',
     'out/LanguageDetection.dll',
-    'out/Microsoft.Diagnostics.NETCore.Client.dll',
     'build.yaml'
 ]
 # Licence texts: Apache-2.0 requires the licence and notice to travel with the

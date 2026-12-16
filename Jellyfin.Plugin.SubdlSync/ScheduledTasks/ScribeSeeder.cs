@@ -567,7 +567,7 @@ public sealed class ScribeSeeder
             // stehen, waehrend Download und Upload ihn schon zurueckgaben.
             scanDb?.ReleaseTracker();
 
-            // F-M1074: der Index des Scans haengt an keiner Zeile mehr. Blieb er stehen, hielten
+            // F-M1072: der Index des Scans haengt an keiner Zeile mehr. Blieb er stehen, hielten
             // Seeder und Registry die Spurtabelle ihrer Generation fuer immer.
             _scanRegistry?.ForgetIndexes();
             _scanRegistry = null;

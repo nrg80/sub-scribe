@@ -696,7 +696,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     }
 
     /// <summary>
-    /// F-M1073: die Registries lassen ihren Datenkontext los. Der Kontext haelt den Zeilenspeicher
+    /// F-M1072: die Registries lassen ihren Datenkontext los. Der Kontext haelt den Zeilenspeicher
     /// seiner Generation; bleibt er ueber die Registries erreichbar, kann keine Generation aus dem
     /// Speicher gehen — gemessen lagen neun nebeneinander.
     /// </summary>

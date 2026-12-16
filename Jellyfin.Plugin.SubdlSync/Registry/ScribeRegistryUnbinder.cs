@@ -16,7 +16,7 @@ using Microsoft.Extensions.Hosting;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M1073: eine auslaufende Generation laesst ihren Datenkontext los.
+/// F-M1072: eine auslaufende Generation laesst ihren Datenkontext los.
 /// Ohne diesen Schritt halten die statischen Registries ihren Kontext samt vollem
 /// Zeilenspeicher fest; im Speicher lagen neun solcher Generationen nebeneinander.
 /// </summary>

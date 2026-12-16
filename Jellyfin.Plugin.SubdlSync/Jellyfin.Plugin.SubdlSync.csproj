@@ -17,9 +17,9 @@
     <!-- F-M223: the namespace says Sub Scribe (ScribeScribe); the ASSEMBLY name stays Jellyfin.Plugin.SubdlSync. -->
     <RootNamespace>Jellyfin.Plugin.SubScribe</RootNamespace>
     <AssemblyName>Jellyfin.Plugin.SubdlSync</AssemblyName>
-    <Version>12.4.2.185</Version>
-    <AssemblyVersion>12.4.2.185</AssemblyVersion>
-    <FileVersion>12.4.2.185</FileVersion>
+    <Version>12.4.2.186</Version>
+    <AssemblyVersion>12.4.2.186</AssemblyVersion>
+    <FileVersion>12.4.2.186</FileVersion>
     <Authors>Hermes Agent</Authors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -36,7 +36,6 @@
     <PackageReference Include="Jellyfin.Model" Version="12.1.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.750501" />
     <!-- F-M325: the store is SQLite through Entity Framework Core. ExcludeAssets=runtime keeps the
          assemblies OUT of the ZIP: Jellyfin ships EF Core 10.0.11 and Microsoft.Data.Sqlite itself,
          and PluginLoadContext resolves what the plugin does not carry from the host. -->
