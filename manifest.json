@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.181",
-        "changelog": "v12.4.2.181: the service can write a heap capture of itself (F-M1072).",
+        "version": "12.4.2.182",
+        "changelog": "v12.4.2.182: the heap capture ships with the assembly it needs (F-M1072).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.181-dev/Jellyfin.Plugin.SubdlSync_12.4.2.181.zip",
-        "checksum": "01bfc4a3944a32040972e422d6044ae5",
-        "timestamp": "2026-12-16T07:56:40Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.182-dev/Jellyfin.Plugin.SubdlSync_12.4.2.182.zip",
+        "checksum": "b8a09e80b20fff4aed3479ccd817b3e7",
+        "timestamp": "2026-12-16T08:03:10Z"
       }
     ]
   }
