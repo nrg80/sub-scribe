@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.175",
-        "changelog": "v12.4.2.175: the subject lookup no longer pulls whole tables, and the heap is handed back at the end of a run (F-M1064).",
+        "version": "12.4.2.176",
+        "changelog": "v12.4.2.176: the seeder looks its rows up instead of keeping every file and track in memory (F-M1065).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.175-dev/Jellyfin.Plugin.SubdlSync_12.4.2.175.zip",
-        "checksum": "4332c86eff4e86671eaf51836d8498c1",
-        "timestamp": "2026-12-16T02:48:08Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.176-dev/Jellyfin.Plugin.SubdlSync_12.4.2.176.zip",
+        "checksum": "07074e16bee14e8820981f9e1855bf38",
+        "timestamp": "2026-12-16T03:47:02Z"
       }
     ]
   }
