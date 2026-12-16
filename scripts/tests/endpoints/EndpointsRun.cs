@@ -6618,7 +6618,7 @@ internal static class Program
             "zweiter Zeuge entfernt");
         Check(
             "F-M977: die Quittung zaehlt auch bei der Staffelfrage",
-            reg977.Contains("foreach (var wagen in _db.Sidecars.FindAll()", StringComparison.Ordinal)
+            reg977.Contains("foreach (var wagen in _db.Sidecars", StringComparison.Ordinal)
             && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
             "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
@@ -6958,6 +6958,16 @@ internal static class Program
             "F-M1065: die gesuchte Spur kommt ohne Verfolgung",
             reg1065.Contains("_db.Tracks.FindOneWhereDetached(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal),
             "die Spur bleibt beim Nachsehen verfolgt");
+        // F-M1066: die Sprachfrage einer Staffel ist eine Auskunft.
+        Check(
+            "F-M1066: die Spuren liefern nur den Hash",
+            reg1065.Contains("Project(e => e.Language == language && e.HearingImpaired == hearingImpaired, e => e.MediaHash)", StringComparison.Ordinal),
+            "die Sprachfrage zieht weiter ganze Spuren in den Kontext");
+        Check(
+            "F-M1066: die Beistellungen fragen mit Bedingung",
+            reg1065.Contains("foreach (var wagen in _db.Sidecars", StringComparison.Ordinal)
+            && reg1065.Contains("x => x.ImdbId == imdbId && x.Season == season && x.Forced != true", StringComparison.Ordinal),
+            "die Beistellungen fragen nicht mit Bedingung");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

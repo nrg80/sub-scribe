@@ -700,3 +700,5 @@ verdichtende Lauf erfolgt genau einmal je Lauf, nicht je Stapel.
 **Was noch offen ist:** Zeilen, die der Seeder wirklich schreibt („zuletzt gesehen", Hashes), bleiben
 bis zum Laufende verfolgt. Sie liessen sich alle paar hundert Dateien freigeben; das beruehrt offene
 Schreibarbeit und braucht eine eigene Regel — bis dahin gilt: freigegeben wird am Laufende.
+
+**F-M1066 [S]:** **Die Sprachfrage einer Staffel ist eine Auskunft.** `EpisodesWithLanguage` holte je Serie alle passenden Spuren verfolgt (`FindWhere`) und alle Beistellungen der Bibliothek (`FindAll()`), dazu die Dateien der Staffel als Objekte. Der Seeder fragt das je Serie, also wuchs der Kontext mit jeder Sprache. Es gilt: Dateien und Beistellungen fragen mit Bedingung und lesen nur die Spalten, die sie brauchen; von den Spuren kommt allein der Medien-Hash; die Sprachform vergleicht der Speicher auf den Treffern. Beweis: T648.

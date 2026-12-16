@@ -1912,7 +1912,9 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var episodes = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var media in _db.Files.Find(m => m.ImdbId == imdbId && m.Season == season))
+        // F-M1066: auch die Folgen dieser Staffel kommen als Auskunft, nicht als Objekte.
+        foreach (var media in _db.Files
+            .Project(f => f.ImdbId == imdbId && f.Season == season, f => new { f.OsHash, f.Episode }))
         {
             if (media.Episode is int number && number > 0 && !string.IsNullOrEmpty(media.OsHash))
             {
@@ -1920,10 +1922,14 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
+        // F-M1066: die Frage nach einer Sprache ist eine Auskunft. `FindWhere` holte jede passende
+        // Spur verfolgt in den Kontext — bei einer Bibliothek mit vielen Folgen je Sprache die halbe
+        // Spurtabelle, und der Seeder fragt das je Serie. Gelesen wird nur der Medien-Hash.
         var numbers = new HashSet<int>();
-        foreach (var embed in _db.Tracks.FindWhere(e => e.Language == language && e.HearingImpaired == hearingImpaired))
+        foreach (var hash in _db.Tracks
+            .Project(e => e.Language == language && e.HearingImpaired == hearingImpaired, e => e.MediaHash))
         {
-            if (embed.MediaHash != null && episodes.TryGetValue(embed.MediaHash, out int episode))
+            if (hash != null && episodes.TryGetValue(hash, out int episode))
             {
                 numbers.Add(episode);
             }
@@ -1933,14 +1939,15 @@ public sealed class ContentHashRegistry : IDisposable
         // (Serie, Staffel, Folge), nicht am Medien-Hash — der Weg oben sieht sie deshalb nie. Ohne
         // diesen Zeugen galt eine Staffel, deren Texte als Seitenwagen hochgingen, als "keine Sprache
         // in der Datei" (gemessen 11.12.2026 auf jf-test an Better Call Saul S01).
-        foreach (var wagen in _db.Sidecars.FindAll()
-            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
-                        && x.Season == season
-                        && string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
-                        && (x.HearingImpaired ?? false) == hearingImpaired
-                        && x.Forced != true
-                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
-                        && x.Episode is int e && e > 0))
+        // F-M1066: Serie, Staffel, Zwang und Quittung sucht die Datenbank; die Sprachform vergleicht
+        // der Speicher auf den Treffern.
+        foreach (var wagen in _db.Sidecars
+            .Project(
+                x => x.ImdbId == imdbId && x.Season == season && x.Forced != true
+                     && x.Status == SubtitleStatus.Uploaded && x.Episode != null,
+                x => new { x.Language, x.HearingImpaired, x.Episode })
+            .Where(x => string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
+                        && (x.HearingImpaired ?? false) == hearingImpaired && x.Episode > 0))
         {
             numbers.Add(wagen.Episode!.Value);
         }

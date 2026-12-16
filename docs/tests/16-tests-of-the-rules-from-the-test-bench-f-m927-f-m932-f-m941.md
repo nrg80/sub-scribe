@@ -565,3 +565,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T646:** Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck (F-M1064), in `endpoints`. **2 Prüfungen**: `SubjectsOf` fragt mit Bedingung und Auskunft, und `ReleaseTracker` verdichtet den Speicher.
 
 **T647:** Der Seeder fragt, ohne zu behalten (F-M1065), in `endpoints`. **2 Prüfungen**: die Existenzpruefung zaehlt in der Datenbank, und die gesuchte Spur kommt ohne Verfolgung.
+
+**T648:** Die Sprachfrage einer Staffel ist eine Auskunft (F-M1066), in `endpoints`. **2 Prüfungen**: die Spuren liefern nur den Hash, und die Beistellungen fragen mit Bedingung.

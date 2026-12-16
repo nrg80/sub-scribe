@@ -2458,6 +2458,12 @@
       "checks": 2,
       "requirement": "F-M1065",
       "title": "Der Seeder fragt, ohne zu behalten"
+    },
+    "T648": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1066",
+      "title": "Die Sprachfrage der Staffel ist eine Auskunft"
     }
   }
 }
