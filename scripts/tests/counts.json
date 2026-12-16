@@ -2452,6 +2452,12 @@
       "checks": 2,
       "requirement": "F-M1064",
       "title": "Subjektsuche ohne Tabellenlast, Speicher zurueck"
+    },
+    "T647": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1065",
+      "title": "Der Seeder fragt, ohne zu behalten"
     }
   }
 }

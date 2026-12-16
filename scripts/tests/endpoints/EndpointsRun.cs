@@ -6948,6 +6948,16 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
                 .Contains("GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true)", StringComparison.Ordinal),
             "nach dem Lauf bleibt der Speicher liegen");
+        // F-M1065: der Seeder fragt, ohne zu behalten.
+        var reg1065 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1065: die Existenzpruefung zaehlt in der Datenbank",
+            reg1065.Contains("_db.Files.CountWhere(f => f.FileId == mediaHash) == 0", StringComparison.Ordinal),
+            "die Existenzpruefung zieht weiter die Datei in den Kontext");
+        Check(
+            "F-M1065: die gesuchte Spur kommt ohne Verfolgung",
+            reg1065.Contains("_db.Tracks.FindOneWhereDetached(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal),
+            "die Spur bleibt beim Nachsehen verfolgt");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

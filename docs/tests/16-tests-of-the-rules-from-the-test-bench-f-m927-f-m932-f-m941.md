@@ -563,3 +563,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T645:** Jede Ampel hat ihr eigenes Zeitlimit (F-M1063), in `endpoints`. **3 Prüfungen**: die Vorgabe im Vertrag, das eigene Limit von tvst (40 s), und der Abbruch mit dem Limit der betroffenen Ampel.
 
 **T646:** Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck (F-M1064), in `endpoints`. **2 Prüfungen**: `SubjectsOf` fragt mit Bedingung und Auskunft, und `ReleaseTracker` verdichtet den Speicher.
+
+**T647:** Der Seeder fragt, ohne zu behalten (F-M1065), in `endpoints`. **2 Prüfungen**: die Existenzpruefung zaehlt in der Datenbank, und die gesuchte Spur kommt ohne Verfolgung.

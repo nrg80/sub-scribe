@@ -957,12 +957,16 @@ public sealed class ContentHashRegistry : IDisposable
         // embedded track, so a file with 44 tracks paid 44 commits to record a fact it had already
         // recorded. Measured live (08.10.2026): 9 644 writes for 1 201 items and a store that ended
         // the pass with exactly the rows it started with (media 1 201 -> 1 201).
-        if (_db.Files.FindById(mediaHash) == null)
+        // F-M1065: fragen, ohne zu behalten. Der Seeder sieht JEDE Datei (1.697) und jede Spur
+        // (13.431) — verfolgt hiess das: der Kontext hielt die halbe Datenbank bis zum Laufende.
+        // Wer nur nachsieht, ob es die Zeile gibt, braucht sie nicht im Kontext; angehaengt wird
+        // erst, wenn wirklich geschrieben wird.
+        if (_db.Files.CountWhere(f => f.FileId == mediaHash) == 0)
         {
             _db.EnsureFile(mediaHash);
         }
 
-        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
+        var existing = _db.Tracks.FindOneWhereDetached(x => x.MediaHash == mediaHash && x.SubPos == subPos);
 
         // A verdict stands. The observer does not argue with it — that is the difference between
         // recording a fact and re-deciding one.
