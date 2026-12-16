@@ -2500,6 +2500,12 @@
       "checks": 2,
       "requirement": "F-M1072",
       "title": "Die Speicheraufnahme macht der Dienst selbst"
+    },
+    "T655": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1073",
+      "title": "Eine auslaufende Generation laesst ihren Kontext los"
     }
   }
 }

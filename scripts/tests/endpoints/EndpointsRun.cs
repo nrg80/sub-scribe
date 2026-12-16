@@ -7036,6 +7036,20 @@ internal static class Program
             "F-M1072: beide Wege verlangen Anmeldung",
             heap1072.Split("[Authorize]").Length - 1 >= 2,
             "die Aufnahme ist ohne Anmeldung erreichbar");
+        // F-M1073: eine auslaufende Generation laesst ihren Kontext los.
+        var plugin1073 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        var unbinder1073 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ScribeRegistryUnbinder.cs"));
+        var sechs1073 = new[] { "TmdbAnswerStore.Attach(null)", "AiredSeasonStore.Attach(null)", "PackSeasonStore.Attach(null)", "SeasonPurge.Attach(null)", "SourceRefusalStore.Attach(null)", "TitleFailureStore.Attach(null)" };
+        Check(
+            "F-M1073: das Abhaengen nennt alle sechs Registries",
+            plugin1073.Contains("internal static void DetachStores()", StringComparison.Ordinal)
+            && sechs1073.All(x => plugin1073.Contains(x, StringComparison.Ordinal)),
+            "es fehlt eine der sechs Registries");
+        Check(
+            "F-M1073: ein Dienst am Anwendungsende ruft es",
+            unbinder1073.Contains("Plugin.DetachStores();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs")).Contains("AddHostedService<ScribeRegistryUnbinder>", StringComparison.Ordinal),
+            "niemand ruft das Abhaengen");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

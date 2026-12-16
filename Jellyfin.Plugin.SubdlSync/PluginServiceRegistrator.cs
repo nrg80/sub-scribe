@@ -189,6 +189,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             retry.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Retry] {Msg}", msg);
             return new TmdbImdbResolver(http, Plugin.Instance!.Configuration.TmdbApiKey);
         });
+        // F-M1073: beim Herunterfahren haengen die Registries ihren Kontext ab.
+        serviceCollection.AddHostedService<ScribeRegistryUnbinder>();
         serviceCollection.AddSingleton<ScribeEventDispatcher>();
         serviceCollection.AddSingleton<ScribeSchedulerCoordinator>();
         serviceCollection.AddSingleton<ScribeApiClient>();
