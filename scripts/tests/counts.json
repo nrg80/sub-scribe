@@ -2577,6 +2577,12 @@
       "checks": 2,
       "requirement": "F-M1084",
       "title": "Kostenschritte der Pruefung"
+    },
+    "T667": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1085",
+      "title": "Ein Spracherkenner je Prozess"
     }
   }
 }

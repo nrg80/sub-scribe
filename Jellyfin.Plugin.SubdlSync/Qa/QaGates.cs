@@ -299,6 +299,26 @@ public static class QaGates
     /// <returns>The house form of the detected language (ISO 639-2/T, e.g. "DEU", "ENG"), or null
     /// when undetectable. F-M802: the library speaks ISO 639-1 and nothing else, so its answer is
     /// translated at this seam before any consumer compares it.</returns>
+    /// <summary>F-M1085: ein Erkenner fuer den ganzen Prozess — das Modell kostet rund 45 MB.</summary>
+    private static readonly object DetectorGate = new();
+    private static global::LanguageDetection.LanguageDetector? _detector;
+
+    private static global::LanguageDetection.LanguageDetector Detector()
+    {
+        if (_detector is { } vorhanden)
+        {
+            return vorhanden;
+        }
+
+        var gebaut = new global::LanguageDetection.LanguageDetector
+        {
+            RandomSeed = 0, // deterministic — same text always same verdict
+        };
+        gebaut.AddAllLanguages();
+        _detector = gebaut;
+        return gebaut;
+    }
+
     public static string? DetectLanguage(string content)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -308,10 +328,15 @@ public static class QaGates
 
         try
         {
-            var detector = new global::LanguageDetection.LanguageDetector();
-            detector.RandomSeed = 0; // deterministic — same text always same verdict
-            detector.AddAllLanguages();
-            string detected = detector.Detect(content);
+            // F-M1085: der Erkenner wird EINMAL gebaut. Vorher entstand hier je Aufruf ein neuer
+            // LanguageDetector samt AddAllLanguages() — das lud jedes Mal das ganze CLD2-Modell.
+            // Gemessen am 17.12.2026: 44,6 MB je Mitglied, 13 Mitglieder = 580 MB je Staffelpack.
+            string detected;
+            lock (DetectorGate)
+            {
+                detected = Detector().Detect(content);
+            }
+
             if (string.IsNullOrEmpty(detected))
             {
                 return null;

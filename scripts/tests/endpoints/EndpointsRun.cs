@@ -7037,6 +7037,18 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1085: ein Spracherkenner je Prozess.
+        var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        Check("F-M1085: der Erkenner steht in einem statischen Feld mit Schloss",
+            qa105.Contains("private static global::LanguageDetection.LanguageDetector? _detector;", StringComparison.Ordinal)
+            && qa105.Contains("private static readonly object DetectorGate = new();", StringComparison.Ordinal),
+            "Feld oder Schloss fehlt");
+        Check("F-M1085: DetectLanguage baut keinen neuen Erkenner mehr",
+            !qa105.Contains("var detector = new global::LanguageDetection.LanguageDetector();", StringComparison.Ordinal),
+            "der alte Aufruf steht noch da");
+        Check("F-M1085: die Erkennung laeuft ueber Detector().Detect",
+            qa105.Contains("Detector().Detect(content)", StringComparison.Ordinal),
+            "der eine Aufruf fehlt");
         // F-M1084: Kostenschritte der Pruefung.
         Check(
             "F-M1084: die Pruefung misst Normalisieren und Tor",

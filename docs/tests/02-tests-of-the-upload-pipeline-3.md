@@ -74,3 +74,5 @@
 **T665:** Der Mitgliedspfad nennt seine Zuordnung (F-M1083). **2 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor Spurenliste und Plattenlesen. Die zweite verlangt beide Zeilen.
 
 **T666:** Die Pruefung nennt ihre zwei Kostenschritte (F-M1084). **2 Pruefungen** in `endpoints`. Die erste verlangt beide Marken. Die zweite verlangt beide Zeilen.
+
+**T667:** Der Spracherkenner wird einmal gebaut (F-M1085). **3 Pruefungen** in `endpoints`. Die erste verlangt das statische Feld samt Schloss. Die zweite verlangt, dass `DetectLanguage` keinen neuen Erkenner mehr baut. Die dritte verlangt den einen Aufruf `Detector().Detect`.
