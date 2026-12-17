@@ -7038,9 +7038,21 @@ internal static class Program
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        // F-M1089: Download nennt Such- und Abrufkosten.
+        Check("F-M1089: die Suche merkt sich den Startwert",
+            dl1087.Contains("long suchStart = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "die Marke vor der Suche fehlt");
+        Check("F-M1089: die Suchzeile nennt Quelle, Dauer und MB",
+            dl1087.Contains("[Sub Scribe-Probe] search {Source}", StringComparison.Ordinal)
+            && dl1087.Contains("MB allocated (F-M1089)", StringComparison.Ordinal),
+            "die Suchzeile fehlt");
+        Check("F-M1089: die Abrufzeile nennt Release, Dauer, MB und Bytes",
+            dl1087.Contains("[Sub Scribe-Probe] fetch {Source}", StringComparison.Ordinal)
+            && dl1087.Contains("byte(s) (F-M1089)", StringComparison.Ordinal),
+            "die Abrufzeile fehlt");
         // F-M1087/F-M1088: teure Hilfsmittel einmal, Scan nennt seine Zuordnung.
         var sei1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SeasonEpisodeIndex.cs"));
-        var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var sf1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
         var se1088=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1087: der Staffel-Index teilt einen Client",

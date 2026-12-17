@@ -80,3 +80,5 @@
 **T668:** Der Spracherkenner wird am Laufende freigegeben (F-M1086). **3 Pruefungen** in `endpoints`. Die erste verlangt die Freigabe-Methode. Die zweite verlangt den Aufruf in beiden Laeufen. Die dritte verlangt den Aufruf im `finally` des Seeders.
 
 **T669:** Die teuren Hilfsmittel entstehen einmal (F-M1087), und der Scan nennt seine Zuordnung (F-M1088). **6 Pruefungen** in `endpoints`. Je zwei fuer den geteilten Staffel-Index-Client, das geteilte Zeitmuster und die geteilten subf2m-Muster; die letzten zwei verlangen die Scan-Zeile.
+
+**T670:** Suche und Abruf im Download nennen ihre Bytes (F-M1089). **3 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor der Suchanfrage, die zweite die Zeile danach, die dritte die Zeile nach dem Abruf.

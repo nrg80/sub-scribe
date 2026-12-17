@@ -5791,7 +5791,16 @@ public sealed class DownloadPipeline : IDisposable
     private async Task<CandidateAttempt> DownloadCandidateAsync(
         SubtitleCandidate cand, int season, int episode, CancellationToken ct)
     {
+        long abrufStart = GC.GetTotalAllocatedBytes(false); // F-M1089
+        long abrufUhr = Environment.TickCount64;
         CandidateAttempt rawAttempt = await DownloadCandidateRawAsync(cand, season, episode, ct).ConfigureAwait(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] fetch {Source} '{Release}' [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Bytes} byte(s) (F-M1089)",
+            Api.Endpoints.Provenance.Name(cand.Provider), cand.ReleaseName, cand.Language,
+            Environment.TickCount64 - abrufUhr,
+            (GC.GetTotalAllocatedBytes(false) - abrufStart) / 1048576.0,
+            rawAttempt.Bytes?.Length ?? 0);
         byte[]? raw = rawAttempt.Bytes;
         byte[]? corrected = CorrectInvisibleCues(raw, cand.Language);
         if (corrected != null && raw != null && corrected.Length != raw.Length)
@@ -6570,7 +6579,15 @@ public sealed class DownloadPipeline : IDisposable
             return Sources.SourceSearchAnswer.Empty;
         }
 
+        long suchStart = GC.GetTotalAllocatedBytes(false); // F-M1089
+        long suchUhr = Environment.TickCount64;
         Sources.SourceSearchAnswer answer = await engine.SearchAsync(request, ct).ConfigureAwait(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] search {Source} '{File}' — {Ms} ms, {Mb:0.0} MB allocated (F-M1089)",
+            Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(request.Name),
+            Environment.TickCount64 - suchUhr,
+            (GC.GetTotalAllocatedBytes(false) - suchStart) / 1048576.0);
 
         // F-M686: „nicht durchgekommen" bleibt „nicht durchgekommen". Ein Fehler, der die ganze Quelle
         // betrifft (Bremse, Zugang, Netz), endet wie bisher in der Antwort „keine Suchantwort"; ein
