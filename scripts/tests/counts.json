@@ -2571,6 +2571,12 @@
       "checks": 2,
       "requirement": "F-M1083",
       "title": "Zuordnung im Mitgliedspfad"
+    },
+    "T666": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1084",
+      "title": "Kostenschritte der Pruefung"
     }
   }
 }

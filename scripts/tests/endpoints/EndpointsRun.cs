@@ -7037,6 +7037,18 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1084: Kostenschritte der Pruefung.
+        Check(
+            "F-M1084: die Pruefung misst Normalisieren und Tor",
+            up1074.Contains("long a0 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long a1 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long a2 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "eine Marke der Pruefung fehlt");
+        Check(
+            "F-M1084: beide Zeilen nennen ihre Zahl",
+            up1074.Contains("normalize+gate {Mb:0.0} MB (F-M1084)", StringComparison.Ordinal)
+            && up1074.Contains("hash+nachweis {Mb:0.0} MB (F-M1084)", StringComparison.Ordinal),
+            "eine Zeile nennt die Zahl nicht");
         // F-M1083: Zuordnung im Mitgliedspfad.
         Check(
             "F-M1083: der Mitgliedspfad misst Spurenliste und Platte",

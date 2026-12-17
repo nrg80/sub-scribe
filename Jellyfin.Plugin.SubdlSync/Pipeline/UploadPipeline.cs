@@ -6258,10 +6258,16 @@ public sealed class UploadPipeline : IPackFiller
 
         // F-M185: the same canonical form the single path uploads and hashes — a filler that skipped
         // this would hash its own bytes and prove nothing about the one that went up.
+        long a0 = GC.GetTotalAllocatedBytes(false);
         string srt = ContentHashRegistry.NormalizeSrt(extracted);
 
         long runtimeMs = (item.RunTimeTicks ?? 0) / 10_000;
         string? gate = GateReject(srt, lang, runtimeMs, out string? correctedLang);
+        long a1 = GC.GetTotalAllocatedBytes(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] prüfschritt {Imdb} S{Season}E{Episode} [{Lang}] — normalize+gate {Mb:0.0} MB (F-M1084)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired), (a1 - a0) / 1048576.0);
         if (gate != null)
         {
             reason = "quality gate: " + gate;
@@ -6290,6 +6296,11 @@ public sealed class UploadPipeline : IPackFiller
         var uploadedRow = string.IsNullOrWhiteSpace(proofMediaHash)
             ? null
             : Registry.GetEmbeds(proofMediaHash).FirstOrDefault(r => r.SubPos == subPos && r.Status == SubtitleStatus.Uploaded);
+        long a2 = GC.GetTotalAllocatedBytes(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] prüfschritt {Imdb} S{Season}E{Episode} [{Lang}] — hash+nachweis {Mb:0.0} MB (F-M1084)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired), (a2 - a1) / 1048576.0);
 
         // F-M429 (operator order 03.11.2026: "Erst packbildung dann Einzeluploads"): the pack runs BEFORE
         // the single uploads, so for a new episode it is the FIRST publication of this text. The old proof
