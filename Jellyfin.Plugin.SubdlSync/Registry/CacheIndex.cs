@@ -491,16 +491,16 @@ public static class CacheIndex
         try
         {
             string basis = AppContext.BaseDirectory;
-            if (File.Exists(Path.Combine(basis, "e_sqlite3.so"))
-                || File.Exists(Path.Combine(basis, "e_sqlite3.dll"))
-                || File.Exists(Path.Combine(basis, "libe_sqlite3.dylib")))
+
+            // Linux heisst die Bibliothek libe_sqlite3.so, Windows e_sqlite3.dll, macOS libe_sqlite3.dylib.
+            if (System.Linq.Enumerable.Any(Directory.EnumerateFiles(basis, "*e_sqlite3*", SearchOption.TopDirectoryOnly)))
             {
                 return true;
             }
 
             string laufzeiten = Path.Combine(basis, "runtimes");
             return Directory.Exists(laufzeiten)
-                && System.Linq.Enumerable.Any(Directory.EnumerateFiles(laufzeiten, "e_sqlite3.*", SearchOption.AllDirectories));
+                && System.Linq.Enumerable.Any(Directory.EnumerateFiles(laufzeiten, "*e_sqlite3*", SearchOption.AllDirectories));
         }
         catch (Exception)
         {
