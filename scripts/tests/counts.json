@@ -2553,6 +2553,12 @@
       "checks": 2,
       "requirement": "F-M1080",
       "title": "Zuordnung je Abschnitt einer Spur"
+    },
+    "T663": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1081",
+      "title": "Zuordnung der Vorbereitung je Paar"
     }
   }
 }

@@ -7037,6 +7037,16 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1081: Zuordnung der Vorbereitung je Paar.
+        Check(
+            "F-M1081: der Vorlauf misst die Zuordnung je Paar",
+            up1074.Contains("long allocVorPlan = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "die Marke vor dem Vorlauf fehlt");
+        Check(
+            "F-M1081: die Zeile nennt Dauer, Bytes und Mitglieder",
+            up1074.Contains("vorbereitung {Imdb} S{Season} [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated", StringComparison.Ordinal)
+            && up1074.Contains("plan?.Ordered.Count ?? 0", StringComparison.Ordinal),
+            "die Zeile nennt die Zahlen nicht");
         // F-M1079: zugeteilte Bytes je Abschnitt.
         Check(
             "F-M1079: die Marken zaehlen zugeteilte Bytes",

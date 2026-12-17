@@ -1118,10 +1118,21 @@ public sealed class UploadPipeline : IPackFiller
                 // (F-M487) sind Inhaltsurteile und gelten beiden Quellen gemeinsam; HI und plain bleiben
                 // getrennt, weil das Paar eine Variante ist.
                 long taktEntscheidung = System.Diagnostics.Stopwatch.GetTimestamp();
+                // F-M1081: was die Vorbereitung EINES Paares (einer Sprache) anfordert, bevor eine Spur
+                // rausgeht — die Zahl, die F-M1080 nicht sehen konnte.
+                long allocVorPlan = GC.GetTotalAllocatedBytes(false);
                 var plan = await packCoordinator
                     .FillAsync(packImdb, packSeason, packLang, packHi, slotQuellen, runCt)
                     .ConfigureAwait(false);
+                long entscheidungMs = (System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung)
+                    * 1000 / System.Diagnostics.Stopwatch.Frequency;
                 SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung);
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe-Probe] vorbereitung {Imdb} S{Season} [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Members} member(s), plan {Plan} (F-M1081)",
+                    packImdb, packSeason, SeasonPack.LangTag(packLang, packHi),
+                    entscheidungMs, (GC.GetTotalAllocatedBytes(false) - allocVorPlan) / 1048576.0,
+                    plan?.Ordered.Count ?? 0, plan == null ? "none" : "yes");
 
                 if (plan == null)
                 {
