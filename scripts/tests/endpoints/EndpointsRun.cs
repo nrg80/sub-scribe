@@ -7039,6 +7039,22 @@ internal static class Program
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
         var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        // F-M1091: Cache-Index in eigener Datei.
+        var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
+        var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
+        var rst=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
+        var refr=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check("F-M1091: eigene Datei", ci.Contains("cache-index.sqlite", StringComparison.Ordinal), "der Dateiname fehlt");
+        Check("F-M1091: Schema mit last_used und hits",
+            ci.Contains("last_used TEXT NOT NULL", StringComparison.Ordinal) && ci.Contains("hits INTEGER NOT NULL", StringComparison.Ordinal),
+            "Spalten fehlen");
+        Check("F-M1091: Ablegen schreibt eine Zeile", adc.Contains("Registry.CacheIndex.Record(", StringComparison.Ordinal), "Record fehlt");
+        Check("F-M1091: Treffer zieht nach", adc.Contains("Registry.CacheIndex.Touch(", StringComparison.Ordinal), "Touch fehlt");
+        Check("F-M1091: Loeschen raeumt die Zeile", adc.Contains("Registry.CacheIndex.ForgetPath(", StringComparison.Ordinal), "ForgetPath fehlt");
+        Check("F-M1091: Reset leert, Refresh schreibt neu",
+            rst.Contains("Registry.CacheIndex.Clear()", StringComparison.Ordinal)
+            && refr.Contains("Registry.CacheIndex.Rebuild(", StringComparison.Ordinal),
+            "ein Anker fehlt");
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");

@@ -172,6 +172,9 @@ public sealed class ArchiveDiskCache
     /// <param name="megabytes">Size ceiling in MB; 0 disables the cache.</param>
     public void Configure(string? dataFolder, int days, int megabytes)
     {
+        // F-M1091: der Index lebt neben dem Store und wird mit der Ablage konfiguriert.
+        Registry.CacheIndex.Configure(dataFolder);
+
         lock (_sync)
         {
             _ttlDays = days < 0 ? 0 : days;
@@ -236,6 +239,7 @@ public sealed class ArchiveDiskCache
                 var info = new FileInfo(path);
                 if (!info.Exists || info.Length == 0)
                 {
+                    Registry.CacheIndex.Forget(KindOf(key), key); // F-M1091
                     Misses++;
                     Log("miss \"{Key}\" — no archive on disk (F-M767)", key);
                     return false;
@@ -250,6 +254,7 @@ public sealed class ArchiveDiskCache
                     return false;
                 }
 
+                Registry.CacheIndex.Touch(KindOf(key), key); // F-M1091
                 bytes = File.ReadAllBytes(path);
 
                 // Touch: retention counts from the last USE, so a pack that keeps serving
@@ -333,6 +338,7 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
+                Registry.CacheIndex.Record(KindOf(key), key, path, bytes.Length); // F-M1091
                 Stores++;
                 Log(
                     "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
@@ -617,6 +623,12 @@ public sealed class ArchiveDiskCache
             return 0;
         }
 
+        // F-M1091: der Index kennt die Summe — der Durchlauf ist nur noch der Rueckfall.
+        if (Registry.CacheIndex.TryTotals(null, out _, out long summe))
+        {
+            return summe;
+        }
+
         try
         {
             return System.IO.Directory.EnumerateFiles(_directory, "*.zip")
@@ -637,6 +649,12 @@ public sealed class ArchiveDiskCache
         if (_directory == null)
         {
             return 0;
+        }
+
+        // F-M1091: Anzahl aus dem Index, Durchlauf nur als Rueckfall.
+        if (Registry.CacheIndex.TryTotals(null, out int anzahl, out _))
+        {
+            return anzahl;
         }
 
         try
@@ -662,6 +680,13 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>File name including the <c>.zip</c> suffix.</returns>
+    /// <summary>
+    /// F-M1091: die Art eines Eintrags. Die entpackten Spuren teilen sich die Ablage mit den Archiven,
+    /// tragen aber ein eigenes Praefix — so bleiben Extraktion und Subtitle-Ablage im Index getrennt.
+    /// </summary>
+    private static string KindOf(string key)
+        => key.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
+
     private string PathFor(string key)
     {
         string safe = SanitizeKey(key);
@@ -849,6 +874,7 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
+            Registry.CacheIndex.ForgetPath(path); // F-M1091
             Removed++;
             Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
         }

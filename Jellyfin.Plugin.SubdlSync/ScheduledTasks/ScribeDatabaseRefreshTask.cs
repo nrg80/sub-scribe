@@ -172,6 +172,16 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 archiv.Configure(dataDir, cfg.DownloadArchiveCacheDays, cfg.DownloadArchiveCacheMaxMb);
                 int archivWeg = archiv.Trim();
 
+                // F-M1091: der Cache-Index wird hier NEU GESCHRIEBEN. Die Platte ist die Wahrheit, der
+                // Index folgt ihr: verschwundene Dateien fallen aus ihm heraus, neue kommen hinein.
+                // Ohne diesen Anker wuerde der Index nach einem Reset nie wieder vollstaendig.
+                int indexZeilen = Registry.CacheIndex.Rebuild(
+                    archiv.DirectoryPath ?? string.Empty, "*.zip");
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe-Refresh] cache index rewritten — {Rows} archive/track entrie(s) on disk (F-M1091).",
+                    indexZeilen);
+
                 int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
                 // F-M963: die alte TMDb-Ablage wird sieben Tage nach dem Umzug entfernt. Sie ist die

@@ -2607,6 +2607,12 @@
       "checks": 4,
       "requirement": "F-M1090",
       "title": "Staffel-Index einmal lesen"
+    },
+    "T672": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M1091",
+      "title": "Cache-Index in eigener Datei"
     }
   }
 }

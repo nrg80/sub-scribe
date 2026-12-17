@@ -63,6 +63,10 @@ public class ScribeReset : ControllerBase
         string dataDir = Plugin.Instance?.DataFolderPath
             ?? throw new InvalidOperationException("plugin not initialized");
 
+        // F-M1091: der Cache-Index gehoert zum geloeschten Zustand. Er wird hier GELEERT und nicht
+        // neu geschrieben — das Neu-Schreiben ist Sache des Refresh-Ankers, der die Platte kennt.
+        Registry.CacheIndex.Clear();
+
         var db = Plugin.Instance.SharedDbContext;
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         string dbPath = Data.DbFiles.PathIn(dataDir);

@@ -84,3 +84,5 @@
 **T670:** Suche und Abruf im Download nennen ihre Bytes (F-M1089). **3 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor der Suchanfrage, die zweite die Zeile danach, die dritte die Zeile nach dem Abruf.
 
 **T671:** Der Staffel-Index wird einmal gelesen (F-M1090). **4 Pruefungen** in `endpoints`. Die erste verlangt den gedeckelten Index, die zweite den Trefferpfad vor dem Lesen, die dritte das Fuellen nach Erfolg, die vierte die Freigabe am Laufende.
+
+**T672:** Der Cachebestand steht in einer eigenen Datenbank (F-M1091). **6 Pruefungen** in `endpoints`: eigene Datei, Schema mit `last_used`/`hits`, Zeile beim Ablegen, Treffer zieht nach, Loeschen/Ablauf raeumt die Zeile, Reset leert und Refresh schreibt neu.
