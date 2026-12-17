@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.196",
-        "changelog": "v12.4.2.196: one language detector per process instead of one per check (F-M1085).",
+        "version": "12.4.2.197",
+        "changelog": "v12.4.2.197: the language detector is released at the end of a run (F-M1086).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.196-dev/Jellyfin.Plugin.SubdlSync_12.4.2.196.zip",
-        "checksum": "a348462d02b57bc9cae605ab22cb076f",
-        "timestamp": "2026-12-17T04:36:52Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.197-dev/Jellyfin.Plugin.SubdlSync_12.4.2.197.zip",
+        "checksum": "27b06428db0b9c0d5d059f492e1952d7",
+        "timestamp": "2026-12-17T06:38:26Z"
       }
     ]
   }
