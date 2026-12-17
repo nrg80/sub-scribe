@@ -530,7 +530,7 @@ public static class CacheIndex
         }
     }
 
-    private static bool Ready() => _hostReady && _path != null && File.Exists(_path);
+    private static bool Ready() => _path != null && File.Exists(_path);
 
     private static string Now() => DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
