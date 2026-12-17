@@ -401,17 +401,21 @@ public static class CacheIndex
             {
                 using var cn = Open();
                 using var cmd = cn.CreateCommand();
-                cmd.CommandText = "SELECT kind, COUNT(*), COALESCE(SUM(bytes),0) FROM cache_entry GROUP BY kind ORDER BY kind";
+                cmd.CommandText =
+                    "SELECT kind, COUNT(*), COALESCE(SUM(bytes),0), " +
+                    "SUM(CASE WHEN lang IS NOT NULL AND lang<>'' THEN 1 ELSE 0 END) " +
+                    "FROM cache_entry GROUP BY kind ORDER BY kind";
                 var teile = new List<string>();
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
                 {
                     teile.Add(string.Format(
                         CultureInfo.InvariantCulture,
-                        "{0} {1} ({2:0.0} MB)",
+                        "{0} {1} ({2:0.0} MB, lang {3})",
                         r.GetString(0),
                         r.GetInt32(1),
-                        r.GetInt64(2) / 1048576.0));
+                        r.GetInt64(2) / 1048576.0,
+                        r.GetInt64(3)));
                 }
 
                 return teile.Count == 0 ? "cache index: empty" : "cache index: " + string.Join(", ", teile);
