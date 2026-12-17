@@ -73,6 +73,16 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // F-M1091: erst HIER laeuft der echte Dienst — der Cache-Index bleibt in Testlaeufen aus,
         // weil der native SQLite-Anbieter dort nicht gestartet ist und ein Aufruf den Prozess beendet.
         Registry.CacheIndex.MarkHostReady();
+        try
+        {
+            // F-M1091: der Index steht ab dem Start, nicht erst ab dem ersten Lauf — sonst meldet die
+            // Diagnose "off", obwohl die Ablage laengst gefuellt ist.
+            Registry.CacheIndex.Configure(Plugin.Instance?.DataFolderPath);
+        }
+        catch (Exception)
+        {
+        }
+
         var api = new ScribeApiClient(http);
         // The handler is built before the client, but the client owns the log channel: route the
         // retry lines back into it so a hidden retry still shows up.
