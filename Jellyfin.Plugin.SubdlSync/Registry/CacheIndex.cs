@@ -65,6 +65,10 @@ public static class CacheIndex
                     // F-M1091: den nativen Anbieter startet der Store (EF) — siehe MarkHostReady.
                     // Ein eigener Init-Aufruf hier wuerde Prozesse ohne Anbieter-Bundle beenden.
                     EnsureSchema();
+                    if (!File.Exists(_path))
+                    {
+                        throw new InvalidOperationException("schema ran but no file appeared");
+                    }
                 }
                 catch (Exception ex)
                 {
