@@ -82,3 +82,5 @@
 **T669:** Die teuren Hilfsmittel entstehen einmal (F-M1087), und der Scan nennt seine Zuordnung (F-M1088). **6 Pruefungen** in `endpoints`. Je zwei fuer den geteilten Staffel-Index-Client, das geteilte Zeitmuster und die geteilten subf2m-Muster; die letzten zwei verlangen die Scan-Zeile.
 
 **T670:** Suche und Abruf im Download nennen ihre Bytes (F-M1089). **3 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor der Suchanfrage, die zweite die Zeile danach, die dritte die Zeile nach dem Abruf.
+
+**T671:** Der Staffel-Index wird einmal gelesen (F-M1090). **4 Pruefungen** in `endpoints`. Die erste verlangt den gedeckelten Index, die zweite den Trefferpfad vor dem Lesen, die dritte das Fuellen nach Erfolg, die vierte die Freigabe am Laufende.

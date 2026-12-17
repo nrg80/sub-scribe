@@ -1766,6 +1766,7 @@ public sealed class DownloadPipeline : IDisposable
                 {
                     Plugin.Instance?.SharedDbContext.ReleaseTracker();
                     Qa.QaGates.ReleaseDetector(); // F-M1086
+                    Api.TvSubtitlesClient.ResetPackIndex(); // F-M1090
                 });
         }
     }

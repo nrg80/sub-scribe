@@ -1630,10 +1630,40 @@ public sealed class TvSubtitlesClient
     /// <param name="language">The site's language code, e.g. <c>en</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>One entry per <c>.srt</c> member; empty when there is no usable archive.</returns>
+    /// <summary>
+    /// F-M1090: der Index einer Staffel-ZIP, einmal gelesen. Gemessen am 17.12.2026: 2.630 Fragen
+    /// an diese Quelle in einem Lauf, und JEDE las die ganze ZIP von der Platte und entpackte sie
+    /// neu — der einzige Posten, der die Spitze von +340 MB im Download erklaert. Gehalten wird nur
+    /// die LISTE der Eintraege (Name, Staffel, Folge, Sprache, HI), nicht die Bytes und nicht der
+    /// Text: wenige KB je Staffel statt zig MB je Frage.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<TvSubtitlesPackEntry>> PackIndex = new();
+
+    /// <summary>F-M1090: wie viele Staffel-Indizes hoechstens gehalten werden.</summary>
+    private const int PackIndexLimit = 128;
+
+    /// <summary>
+    /// F-M1090: gibt die gehaltenen Staffel-Indizes frei. Wird am Laufende gerufen, damit zwischen
+    /// zwei Laeufen nichts liegen bleibt.
+    /// </summary>
+    public static void ResetPackIndex()
+    {
+        PackIndex.Clear();
+    }
+
     public async Task<IReadOnlyList<TvSubtitlesPackEntry>> SeasonPackAsync(
         int showId, int season, string language, CancellationToken cancellationToken = default)
     {
         string lang = (language ?? string.Empty).Trim().ToLowerInvariant();
+
+        // F-M1090: derselbe Griff wird in einem Lauf hundertfach gestellt — der Index steht nach dem
+        // ersten Mal.
+        string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}", showId, season, lang);
+        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
+        {
+            LastSeasonPackError = null;
+            return bekannt;
+        }
 
         // F-M768: kein Merker, kein Gedaechtnis. Die Bytes kommen aus der Ablage (oder aus EINEM Abruf)
         // und sind nach dem Entpacken wieder Freigabe; gehalten wird nur die Liste, die der Aufrufer
@@ -1674,6 +1704,16 @@ public sealed class TvSubtitlesClient
         }
 
         LastSeasonPackError = fehler;
+        if (fehler is null && files.Count > 0)
+        {
+            if (PackIndex.Count >= PackIndexLimit)
+            {
+                PackIndex.Clear(); // einfach und gedeckelt — ein Lauf braucht selten mehr als eine Handvoll
+            }
+
+            PackIndex[indexKey] = files;
+        }
+
         return files;
     }
 

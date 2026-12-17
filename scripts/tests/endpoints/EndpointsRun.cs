@@ -7039,6 +7039,12 @@ internal static class Program
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
         var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        // F-M1090: Staffel-Index einmal lesen.
+        var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");
+        Check("F-M1090: ein Treffer steht vor dem Lesen", tv1090.Contains("if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))", StringComparison.Ordinal), "der Trefferpfad fehlt");
+        Check("F-M1090: nach Erfolg wird der Index gefuellt", tv1090.Contains("PackIndex[indexKey] = files;", StringComparison.Ordinal), "das Fuellen fehlt");
+        Check("F-M1090: der Index wird am Laufende freigegeben", dl1087.Contains("Api.TvSubtitlesClient.ResetPackIndex();", StringComparison.Ordinal), "die Freigabe fehlt");
         // F-M1089: Download nennt Such- und Abrufkosten.
         Check("F-M1089: die Suche merkt sich den Startwert",
             dl1087.Contains("long suchStart = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),

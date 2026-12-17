@@ -2601,6 +2601,12 @@
       "checks": 3,
       "requirement": "F-M1089",
       "title": "Download nennt Such- und Abrufkosten"
+    },
+    "T671": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1090",
+      "title": "Staffel-Index einmal lesen"
     }
   }
 }
