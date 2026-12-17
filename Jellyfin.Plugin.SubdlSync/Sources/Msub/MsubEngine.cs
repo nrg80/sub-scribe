@@ -376,7 +376,7 @@ public sealed class MsubEngine : ISourceEngine
             }
 
             // F-M980: der Koerper wandert in die Ablage (einzelnes SRT wird dafuer gepackt).
-            _context.ArchiveCache?.PutBody(cacheKey, payload.Content, payload.FileName);
+            _context.ArchiveCache?.PutBody(cacheKey, payload.Content, payload.FileName, request.Language);
 
             return new SourceFetchAnswer(
                 payload.Content,

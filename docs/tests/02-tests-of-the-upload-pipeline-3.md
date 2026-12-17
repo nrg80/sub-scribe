@@ -86,3 +86,5 @@
 **T671:** Der Staffel-Index wird einmal gelesen (F-M1090). **4 Pruefungen** in `endpoints`. Die erste verlangt den gedeckelten Index, die zweite den Trefferpfad vor dem Lesen, die dritte das Fuellen nach Erfolg, die vierte die Freigabe am Laufende.
 
 **T672:** Der Cachebestand steht in einer eigenen Datenbank (F-M1091). **6 Pruefungen** in `endpoints`: eigene Datei, Schema mit `last_used`/`hits`, Zeile beim Ablegen, Treffer zieht nach, Loeschen/Ablauf raeumt die Zeile, Reset leert und Refresh schreibt neu.
+
+**T673:** Der Cache-Index fuehrt die Sprache (F-M1092). **4 Pruefungen** in `endpoints`: Spalte im Schema, Nachziehen bei bestehender Datei, Ableitung aus dem Schluessel, Durchreichen aus dem Abruf.

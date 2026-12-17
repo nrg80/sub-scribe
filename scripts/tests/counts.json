@@ -2613,6 +2613,12 @@
       "checks": 6,
       "requirement": "F-M1091",
       "title": "Cache-Index in eigener Datei"
+    },
+    "T673": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1092",
+      "title": "Index führt die Sprache"
     }
   }
 }

@@ -512,6 +512,7 @@ public sealed class ScribeDbContext : IDisposable
         // same logger the registries log to — one line, one place.
         _db.Logger = logger;
         _db.Database.EnsureCreated();
+
         IdModel.EnsureTables(_db, logger);
         EnsureAiredSeasonsTable();
         EnsurePackSeasonsTable();

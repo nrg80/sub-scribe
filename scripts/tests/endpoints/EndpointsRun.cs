@@ -7039,9 +7039,16 @@ internal static class Program
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
         var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        // F-M1091: Cache-Index in eigener Datei.
         var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
         var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
+
+        // F-M1092: die Sprache im Index.
+        var os1092=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
+        Check("F-M1092: Spalte im Schema", ci.Contains("lang TEXT", StringComparison.Ordinal), "die Spalte fehlt");
+        Check("F-M1092: Nachziehen bei bestehender Datei", ci.Contains("ALTER TABLE cache_entry ADD COLUMN lang TEXT", StringComparison.Ordinal), "das Nachziehen fehlt");
+        Check("F-M1092: Ableitung aus dem Schluessel", ci.Contains("LanguageOfKey(", StringComparison.Ordinal) && ci.Contains("\"tvst.\"", StringComparison.Ordinal) is false && ci.Contains("Normalize(teil)", StringComparison.Ordinal), "die Ableitung fehlt");
+        Check("F-M1092: Durchreichen aus dem Abruf", adc.Contains("string? language = null", StringComparison.Ordinal) && os1092.Contains("request.Language", StringComparison.Ordinal), "das Durchreichen fehlt");
+        // F-M1091: Cache-Index in eigener Datei.
         var rst=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
         var refr=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
         Check("F-M1091: eigene Datei", ci.Contains("cache-index.sqlite", StringComparison.Ordinal), "der Dateiname fehlt");

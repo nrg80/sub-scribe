@@ -70,6 +70,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // F-M729/F-M730: der Zugang steht NICHT mehr hier. Jede Engine setzt ihn aus ihrer eigenen Datei
         // (`sources/<key>.json`), sobald sie den Client benutzt — die Plugin-Konfiguration ist für die
         // Quellen keine zweite Ablage mehr.
+        // F-M1091: erst HIER laeuft der echte Dienst — der Cache-Index bleibt in Testlaeufen aus,
+        // weil der native SQLite-Anbieter dort nicht gestartet ist und ein Aufruf den Prozess beendet.
+        Registry.CacheIndex.MarkHostReady();
         var api = new ScribeApiClient(http);
         // The handler is built before the client, but the client owns the log channel: route the
         // retry lines back into it so a hidden retry still shows up.

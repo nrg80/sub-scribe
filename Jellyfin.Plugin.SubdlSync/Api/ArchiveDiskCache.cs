@@ -239,7 +239,7 @@ public sealed class ArchiveDiskCache
                 var info = new FileInfo(path);
                 if (!info.Exists || info.Length == 0)
                 {
-                    Registry.CacheIndex.Forget(KindOf(key), key); // F-M1091
+                    IndexSafe(() => Registry.CacheIndex.Forget(KindOf(key), key)); // F-M1091
                     Misses++;
                     Log("miss \"{Key}\" — no archive on disk (F-M767)", key);
                     return false;
@@ -254,7 +254,7 @@ public sealed class ArchiveDiskCache
                     return false;
                 }
 
-                Registry.CacheIndex.Touch(KindOf(key), key); // F-M1091
+                IndexSafe(() => Registry.CacheIndex.Touch(KindOf(key), key)); // F-M1091
                 bytes = File.ReadAllBytes(path);
 
                 // Touch: retention counts from the last USE, so a pack that keeps serving
@@ -299,7 +299,7 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Archive key.</param>
     /// <param name="bytes">Archive body.</param>
-    public void Put(string? key, byte[]? bytes)
+    public void Put(string? key, byte[]? bytes, string? language = null)
     {
         // F-M849: die Ablage ist ein Ereignis, kein Rauschen — eine Zeile je abgelegtem Behälter.
         Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] write \"{Key}\" ({Bytes} B) (F-M990)",
@@ -338,7 +338,7 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
-                Registry.CacheIndex.Record(KindOf(key), key, path, bytes.Length); // F-M1091
+                IndexSafe(() => Registry.CacheIndex.Record(KindOf(key), key, path, bytes.Length, language)); // F-M1091/F-M1092
                 Stores++;
                 Log(
                     "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
@@ -366,7 +366,7 @@ public sealed class ArchiveDiskCache
     /// <param name="bytes">The body exactly as the source sent it.</param>
     /// <param name="entryName">Name to give the wrapped entry (a plain SRT has no name of its own).</param>
     /// <returns>Whether the body was written.</returns>
-    public bool PutBody(string? key, byte[]? bytes, string? entryName = null)
+    public bool PutBody(string? key, byte[]? bytes, string? entryName = null, string? language = null)
     {
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
         {
@@ -624,7 +624,8 @@ public sealed class ArchiveDiskCache
         }
 
         // F-M1091: der Index kennt die Summe — der Durchlauf ist nur noch der Rueckfall.
-        if (Registry.CacheIndex.TryTotals(null, out _, out long summe))
+        long summe = 0;
+        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out _, out summe)) && summe > 0)
         {
             return summe;
         }
@@ -652,7 +653,8 @@ public sealed class ArchiveDiskCache
         }
 
         // F-M1091: Anzahl aus dem Index, Durchlauf nur als Rueckfall.
-        if (Registry.CacheIndex.TryTotals(null, out int anzahl, out _))
+        int anzahl = 0;
+        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out anzahl, out _)) && anzahl > 0)
         {
             return anzahl;
         }
@@ -680,6 +682,34 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>File name including the <c>.zip</c> suffix.</returns>
+    /// <summary>
+    /// F-M1091: der Index ist Auskunft, keine Bedingung — ein Index, dessen Abhaengigkeit in diesem
+    /// Prozess fehlt (Testlaeufe laden das Plugin ohne <c>Microsoft.Data.Sqlite</c>), darf keinen
+    /// Zugriff verhindern und keinen Prozess beenden.
+    /// </summary>
+    private static bool IndexSafe(Func<bool> aktion)
+    {
+        try
+        {
+            return aktion();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static void IndexSafe(Action aktion)
+    {
+        try
+        {
+            aktion();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
     /// <summary>
     /// F-M1091: die Art eines Eintrags. Die entpackten Spuren teilen sich die Ablage mit den Archiven,
     /// tragen aber ein eigenes Praefix — so bleiben Extraktion und Subtitle-Ablage im Index getrennt.
@@ -874,7 +904,7 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
-            Registry.CacheIndex.ForgetPath(path); // F-M1091
+            IndexSafe(() => Registry.CacheIndex.ForgetPath(path)); // F-M1091
             Removed++;
             Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
         }

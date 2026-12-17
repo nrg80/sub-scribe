@@ -32,6 +32,17 @@ public static class CacheIndex
 
     private static readonly object Sync = new();
     private static string? _path;
+    private static bool _hostReady;
+
+    /// <summary>
+    /// F-M1091: der Index braucht den nativen SQLite-Anbieter, und den startet in diesem Plugin der
+    /// Store (EF). Ohne Store — in Testlaeufen und Diagnosen — bleibt der Index AUS: ein Aufruf des
+    /// Anbieters ohne Start beendet den Prozess, und ein Cache darf niemals den Prozess beenden.
+    /// </summary>
+    public static void MarkHostReady()
+    {
+        _hostReady = true;
+    }
 
     /// <summary>F-M1091: setzt den Ort der Indexdatei. Ohne Ort bleibt der Index aus.</summary>
     /// <param name="folder">Der Datenordner des Plugins; null schaltet den Index ab.</param>
@@ -39,11 +50,19 @@ public static class CacheIndex
     {
         lock (Sync)
         {
+            if (!IsServerProcess() || !NativePresent())
+            {
+                _path = null;
+                return;
+            }
+
             _path = string.IsNullOrWhiteSpace(folder) ? null : Path.Combine(folder, FileName);
             if (_path != null)
             {
                 try
                 {
+                    // F-M1091: den nativen Anbieter startet der Store (EF) — siehe MarkHostReady.
+                    // Ein eigener Init-Aufruf hier wuerde Prozesse ohne Anbieter-Bundle beenden.
                     EnsureSchema();
                 }
                 catch (Exception)
@@ -60,7 +79,8 @@ public static class CacheIndex
     /// <param name="key">Der logische Schluessel im Cache.</param>
     /// <param name="path">Die Datei auf der Platte.</param>
     /// <param name="bytes">Groesse in Bytes.</param>
-    public static void Record(string kind, string key, string path, long bytes)
+    /// <param name="language">Sprache, wenn der Aufrufer sie kennt; sonst aus dem Schluessel.</param>
+    public static void Record(string kind, string key, string path, long bytes, string? language = null)
     {
         if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(path))
         {
@@ -78,14 +98,17 @@ public static class CacheIndex
             {
                 using var cn = Open();
                 using var cmd = cn.CreateCommand();
+                string? lang = Normalize(language) ?? LanguageOfKey(key);
                 cmd.CommandText =
-                    "INSERT INTO cache_entry(kind,key,path,bytes,created,last_used,hits) " +
-                    "VALUES($k,$key,$p,$b,$now,$now,0) " +
-                    "ON CONFLICT(kind,key) DO UPDATE SET path=$p, bytes=$b, last_used=$now";
+                    "INSERT INTO cache_entry(kind,key,path,bytes,lang,created,last_used,hits) " +
+                    "VALUES($k,$key,$p,$b,$lang,$now,$now,0) " +
+                    "ON CONFLICT(kind,key) DO UPDATE SET path=$p, bytes=$b, " +
+                    "lang=COALESCE($lang, lang), last_used=$now";
                 cmd.Parameters.AddWithValue("$k", kind);
                 cmd.Parameters.AddWithValue("$key", key);
                 cmd.Parameters.AddWithValue("$p", path);
                 cmd.Parameters.AddWithValue("$b", bytes);
+                cmd.Parameters.AddWithValue("$lang", (object?)lang ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("$now", Now());
                 cmd.ExecuteNonQuery();
             }
@@ -287,13 +310,14 @@ public static class CacheIndex
                     schreiben.Transaction = tx;
                     string dateiName = Path.GetFileNameWithoutExtension(eintrag.Path);
                     schreiben.CommandText =
-                        "INSERT INTO cache_entry(kind,key,path,bytes,created,last_used,hits) " +
-                        "VALUES($k,$key,$p,$b,$now,$now,0) " +
-                        "ON CONFLICT(kind,key) DO UPDATE SET path=$p, bytes=$b";
+                        "INSERT INTO cache_entry(kind,key,path,bytes,lang,created,last_used,hits) " +
+                        "VALUES($k,$key,$p,$b,$lang,$now,$now,0) " +
+                        "ON CONFLICT(kind,key) DO UPDATE SET path=$p, bytes=$b, lang=COALESCE($lang, lang)";
                     schreiben.Parameters.AddWithValue("$k", KindOfName(dateiName));
                     schreiben.Parameters.AddWithValue("$key", dateiName);
                     schreiben.Parameters.AddWithValue("$p", eintrag.Path);
                     schreiben.Parameters.AddWithValue("$b", eintrag.Bytes);
+                    schreiben.Parameters.AddWithValue("$lang", (object?)LanguageOfKey(dateiName) ?? DBNull.Value);
                     schreiben.Parameters.AddWithValue("$now", Now());
                     schreiben.ExecuteNonQuery();
                 }
@@ -377,10 +401,114 @@ public static class CacheIndex
         }
     }
 
+    /// <summary>
+    /// F-M1092: die Sprache steht in den Schluesseln, die die Quellen selbst bilden — `tvst.12.1.en`,
+    /// `subf2m-&lt;slug&gt;-de-123`. Wo sie fehlt (os-/msub-/subsource-Schluessel), bleibt das Feld leer,
+    /// bis der Aufrufer sie kennt; `Record` nimmt sie dann als Parameter.
+    /// </summary>
+    private static string? LanguageOfKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        foreach (string teil in key.Split('.', '-', '_', ' '))
+        {
+            string? treffer = Normalize(teil);
+            if (treffer != null)
+            {
+                return treffer;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? Normalize(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return null;
+        }
+
+        string c = code.Trim().ToLowerInvariant();
+        return c switch
+        {
+            "de" or "ger" or "deu" => "DEU",
+            "en" or "eng" => "ENG",
+            "fr" or "fre" or "fra" => "FRA",
+            "it" or "ita" => "ITA",
+            "es" or "spa" => "SPA",
+            "nl" or "dut" or "nld" => "NLD",
+            "pt" or "por" => "POR",
+            "pl" or "pol" => "POL",
+            "ru" or "rus" => "RUS",
+            "tr" or "tur" => "TUR",
+            "sv" or "swe" => "SWE",
+            "da" or "dan" => "DAN",
+            "no" or "nor" => "NOR",
+            "fi" or "fin" => "FIN",
+            "cs" or "cze" or "ces" => "CES",
+            "hu" or "hun" => "HUN",
+            "el" or "gre" or "ell" => "ELL",
+            "he" or "heb" => "HEB",
+            "ar" or "ara" => "ARA",
+            "ja" or "jpn" => "JPN",
+            "ko" or "kor" => "KOR",
+            "zh" or "chi" or "zho" => "ZHO",
+            _ => null,
+        };
+    }
+
     private static string KindOfName(string fileName)
         => fileName.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
 
-    private static bool Ready() => _path != null && File.Exists(_path);
+    /// <summary>
+    /// F-M1091: ohne die native SQLite-Bibliothek beendet der erste Verbindungsaufbau den Prozess
+    /// (SIGABRT, nicht abfangbar). Testlaeufe kopieren das Plugin ohne seine <c>runtimes/</c> — dort
+    /// bleibt der Index deshalb aus, statt den Prozess zu riskieren.
+    /// </summary>
+    /// <summary>
+    /// F-M1091: der Index laeuft nur im Serverprozess. Testlaeufe und Werkzeuge laden das Plugin ohne
+    /// seine native SQLite-Ablage; dort bleibt er aus, statt den Prozess zu beenden.
+    /// </summary>
+    private static bool IsServerProcess()
+    {
+        try
+        {
+            string name = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name ?? string.Empty;
+            return name.Contains("jellyfin", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool NativePresent()
+    {
+        try
+        {
+            string basis = AppContext.BaseDirectory;
+            if (File.Exists(Path.Combine(basis, "e_sqlite3.so"))
+                || File.Exists(Path.Combine(basis, "e_sqlite3.dll"))
+                || File.Exists(Path.Combine(basis, "libe_sqlite3.dylib")))
+            {
+                return true;
+            }
+
+            string laufzeiten = Path.Combine(basis, "runtimes");
+            return Directory.Exists(laufzeiten)
+                && System.Linq.Enumerable.Any(Directory.EnumerateFiles(laufzeiten, "e_sqlite3.*", SearchOption.AllDirectories));
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool Ready() => _hostReady && _path != null && File.Exists(_path);
 
     private static string Now() => DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -397,10 +525,21 @@ public static class CacheIndex
         using var cmd = cn.CreateCommand();
         cmd.CommandText =
             "CREATE TABLE IF NOT EXISTS cache_entry(" +
-            "kind TEXT NOT NULL, key TEXT NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL, " +
+            "kind TEXT NOT NULL, key TEXT NOT NULL, path TEXT NOT NULL, bytes INTEGER NOT NULL, lang TEXT, " +
             "created TEXT NOT NULL, last_used TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0, " +
             "PRIMARY KEY(kind,key));" +
             "CREATE INDEX IF NOT EXISTS ix_cache_entry_path ON cache_entry(path);";
         cmd.ExecuteNonQuery();
+
+        // F-M1092: eine Indexdatei aus F-M1091 kennt die Sprachspalte nicht — CREATE TABLE IF NOT
+        // EXISTS aendert keine bestehende Tabelle. Der Zusatz laeuft deshalb als eigener Schritt.
+        using var pruefen = cn.CreateCommand();
+        pruefen.CommandText = "SELECT COUNT(*) FROM pragma_table_info('cache_entry') WHERE name='lang'";
+        if (Convert.ToInt32(pruefen.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+        {
+            using var nachziehen = cn.CreateCommand();
+            nachziehen.CommandText = "ALTER TABLE cache_entry ADD COLUMN lang TEXT";
+            nachziehen.ExecuteNonQuery();
+        }
     }
 }
