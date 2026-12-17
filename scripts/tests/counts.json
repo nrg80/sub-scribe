@@ -2625,6 +2625,12 @@
       "checks": 2,
       "requirement": "F-M1093",
       "title": "Index von aussen lesbar"
+    },
+    "T675": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1094",
+      "title": "ZIP-Bytes einmal halten"
     }
   }
 }

@@ -7042,6 +7042,11 @@ internal static class Program
         var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
         var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
 
+        // F-M1094: die ZIP-Bytes einmal halten.
+        var tv1094=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1094: der Vorrat ist gedeckelt", tv1094.Contains("private const int PackBytesLimit = 4;", StringComparison.Ordinal), "die Grenze fehlt");
+        Check("F-M1094: der Treffer steht vor dem Plattenzugriff", tv1094.Contains("PackBytes.TryGetValue(", StringComparison.Ordinal), "der Trefferpfad fehlt");
+        Check("F-M1094: die Freigabe raeumt ihn mit ab", tv1094.Contains("PackBytes.Clear();", StringComparison.Ordinal), "die Freigabe fehlt");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

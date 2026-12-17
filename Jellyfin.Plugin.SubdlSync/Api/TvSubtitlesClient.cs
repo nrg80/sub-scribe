@@ -1649,12 +1649,39 @@ public sealed class TvSubtitlesClient
     private const int PackIndexLimit = 128;
 
     /// <summary>
+    /// F-M1094: die Bytes der zuletzt gelesenen Staffel-ZIP. Der Index (F-M1090) spart das Entpacken
+    /// beim Suchen, aber <see cref="DownloadPackMemberAsync"/> holt je Folge die ZIP erneut von der
+    /// Platte — gemessen am 17.12.2026: 26 Lesevorgaenge fuer 3 Behälter in einem Lauf ueber 10 Folgen.
+    /// Gehalten werden hoechstens vier Behälter bis 4 MB, am Laufende freigegeben.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> PackBytes = new();
+    private const int PackBytesLimit = 4;
+    private const int PackBytesCeiling = 4 * 1024 * 1024;
+
+    /// <summary>
     /// F-M1090: gibt die gehaltenen Staffel-Indizes frei. Wird am Laufende gerufen, damit zwischen
     /// zwei Laeufen nichts liegen bleibt.
     /// </summary>
     public static void ResetPackIndex()
     {
         PackIndex.Clear();
+        PackBytes.Clear(); // F-M1094
+    }
+
+    /// <summary>F-M1094: haelt einen Behälter im Speicher, gedeckelt und ohne Fehler nach aussen.</summary>
+    private void MerkeBytes(string? schluessel, byte[]? bytes)
+    {
+        if (schluessel is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
+        {
+            return;
+        }
+
+        if (PackBytes.Count >= PackBytesLimit)
+        {
+            PackBytes.Clear();
+        }
+
+        PackBytes[_indexScope + "|" + schluessel] = bytes;
     }
 
     public async Task<IReadOnlyList<TvSubtitlesPackEntry>> SeasonPackAsync(
@@ -1740,6 +1767,14 @@ public sealed class TvSubtitlesClient
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
         LastSeasonArchiveFromCache = false;
+
+        // F-M1094: der Behälter steht schon im Speicher — kein Plattenzugriff, kein Entpacken.
+        if (schluessel is not null && PackBytes.TryGetValue(_indexScope + "|" + schluessel, out byte[]? gehalten))
+        {
+            LastSeasonArchiveFromCache = true;
+            return gehalten;
+        }
+
         try
         {
             if (_archives is not null
@@ -1750,6 +1785,7 @@ public sealed class TvSubtitlesClient
                 // Merker hat sich damit erledigt (F-M942).
                 VergissSeasonMiss(schluessel);
                 LastSeasonArchiveFromCache = true;
+                MerkeBytes(schluessel, gespeichert); // F-M1094
                 return gespeichert;
             }
 

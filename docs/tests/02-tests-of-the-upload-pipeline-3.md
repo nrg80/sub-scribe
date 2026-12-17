@@ -90,3 +90,5 @@
 **T673:** Der Cache-Index fuehrt die Sprache (F-M1092). **4 Pruefungen** in `endpoints`: Spalte im Schema, Nachziehen bei bestehender Datei, Ableitung aus dem Schluessel, Durchreichen aus dem Abruf.
 
 **T674:** Der Cache-Index ist von aussen lesbar (F-M1093). **2 Pruefungen** in `endpoints`: die Diagnose traegt das Feld, und es kommt aus dem Index.
+
+**T675:** Die ZIP-Bytes werden einmal gehalten (F-M1094). **3 Pruefungen** in `endpoints`: der Vorrat ist gedeckelt, der Treffer steht vor dem Plattenzugriff, und die Freigabe raeumt ihn mit ab.
