@@ -2619,6 +2619,12 @@
       "checks": 4,
       "requirement": "F-M1092",
       "title": "Index führt die Sprache"
+    },
+    "T674": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1093",
+      "title": "Index von aussen lesbar"
     }
   }
 }

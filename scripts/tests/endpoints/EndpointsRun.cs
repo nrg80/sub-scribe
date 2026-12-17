@@ -7042,6 +7042,10 @@ internal static class Program
         var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
         var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
 
+        // F-M1093: Index von aussen lesbar.
+        var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(),", StringComparison.Ordinal), "das Feld fehlt");
+        Check("F-M1093: es kommt aus dem Index", dg1093.Contains("Registry.CacheIndex.Describe()", StringComparison.Ordinal), "die Quelle fehlt");
         // F-M1092: die Sprache im Index.
         var os1092=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
         Check("F-M1092: Spalte im Schema", ci.Contains("lang TEXT", StringComparison.Ordinal), "die Spalte fehlt");

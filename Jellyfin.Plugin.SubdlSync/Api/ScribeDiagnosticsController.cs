@@ -53,6 +53,9 @@ public class ScribeDiagnosticsController : ControllerBase
 
             var db = plugin.SharedDbContext;
 
+            // F-M1091: der Cachebestand in einer Zeile — Quelle ist der Index, nicht ein Durchlauf.
+            string cacheIndex = Registry.CacheIndex.Describe();
+
             // F-M770: dieser Endpunkt LIEST nur. Deshalb nimmt er die Zeilen ohne Verfolgung — sonst
             // haengt er rund 13.000 Zeilen dauerhaft in den geteilten Kontext (F-M769: 31.117 mitgefuehrte
             // Zeilen gemessen). Die Uhr daneben ist fuer die Debug-Zeile am Ende.
@@ -215,6 +218,7 @@ public class ScribeDiagnosticsController : ControllerBase
         return Ok(new
         {
             Memory = ReadMemory(plugin.SharedDbContext.Context),
+            CacheIndex = CacheIndexText(),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
     }
@@ -225,6 +229,23 @@ public class ScribeDiagnosticsController : ControllerBase
     /// </summary>
     /// <param name="db">Der geteilte Datenbankzugang (nur fuer die Zeilenzahl).</param>
     /// <returns>Die Messwerte des Prozesses.</returns>
+    /// <summary>
+    /// F-M1091: der Cachebestand, wie ihn der Index fuehrt. Leer heisst: der Index ist aus (Prozess
+    /// ohne native SQLite-Ablage) oder noch nicht gefuellt.
+    /// </summary>
+    /// <returns>Eine Zeile je Art mit Anzahl und Groesse.</returns>
+    private static string CacheIndexText()
+    {
+        try
+        {
+            return Registry.CacheIndex.Describe();
+        }
+        catch (Exception)
+        {
+            return "cache index: unreadable";
+        }
+    }
+
     private static object ReadMemory(Data.ScribeSqliteContext db)
     {
         return new

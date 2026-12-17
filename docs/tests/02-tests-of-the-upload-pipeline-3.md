@@ -88,3 +88,5 @@
 **T672:** Der Cachebestand steht in einer eigenen Datenbank (F-M1091). **6 Pruefungen** in `endpoints`: eigene Datei, Schema mit `last_used`/`hits`, Zeile beim Ablegen, Treffer zieht nach, Loeschen/Ablauf raeumt die Zeile, Reset leert und Refresh schreibt neu.
 
 **T673:** Der Cache-Index fuehrt die Sprache (F-M1092). **4 Pruefungen** in `endpoints`: Spalte im Schema, Nachziehen bei bestehender Datei, Ableitung aus dem Schluessel, Durchreichen aus dem Abruf.
+
+**T674:** Der Cache-Index ist von aussen lesbar (F-M1093). **2 Pruefungen** in `endpoints`: die Diagnose traegt das Feld, und es kommt aus dem Index.
