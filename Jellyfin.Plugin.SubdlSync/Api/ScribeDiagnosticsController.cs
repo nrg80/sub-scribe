@@ -53,9 +53,6 @@ public class ScribeDiagnosticsController : ControllerBase
 
             var db = plugin.SharedDbContext;
 
-            // F-M1091: der Cachebestand in einer Zeile — Quelle ist der Index, nicht ein Durchlauf.
-            string cacheIndex = Registry.CacheIndex.Describe();
-
             // F-M770: dieser Endpunkt LIEST nur. Deshalb nimmt er die Zeilen ohne Verfolgung — sonst
             // haengt er rund 13.000 Zeilen dauerhaft in den geteilten Kontext (F-M769: 31.117 mitgefuehrte
             // Zeilen gemessen). Die Uhr daneben ist fuer die Debug-Zeile am Ende.
@@ -156,6 +153,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 // F-M778: der Zustand der TMDb-Ablage — Zeilen und Bytes je Art und die Groesse der Datei.
                 // Ohne diese Zahlen waere eine Decke eine Behauptung.
                 TmdbCache = DescribeTmdbCache(),
+                CacheIndex = CacheIndexText(), // F-M1093
                 OshashCacheEntries = oshashes,
                 RejectedCandidateEntries = burnedCandidates,
                 // F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen
@@ -218,7 +216,6 @@ public class ScribeDiagnosticsController : ControllerBase
         return Ok(new
         {
             Memory = ReadMemory(plugin.SharedDbContext.Context),
-            CacheIndex = CacheIndexText(),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         });
     }
