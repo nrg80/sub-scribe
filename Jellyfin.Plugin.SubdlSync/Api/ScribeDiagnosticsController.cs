@@ -153,7 +153,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 // F-M778: der Zustand der TMDb-Ablage — Zeilen und Bytes je Art und die Groesse der Datei.
                 // Ohne diese Zahlen waere eine Decke eine Behauptung.
                 TmdbCache = DescribeTmdbCache(),
-                CacheIndex = CacheIndexText(), // F-M1093
+                CacheIndex = CacheIndexText(plugin.DataFolderPath), // F-M1093
                 OshashCacheEntries = oshashes,
                 RejectedCandidateEntries = burnedCandidates,
                 // F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen
@@ -231,10 +231,13 @@ public class ScribeDiagnosticsController : ControllerBase
     /// ohne native SQLite-Ablage) oder noch nicht gefuellt.
     /// </summary>
     /// <returns>Eine Zeile je Art mit Anzahl und Groesse.</returns>
-    private static string CacheIndexText()
+    private static string CacheIndexText(string? dataFolder)
     {
         try
         {
+            // F-M1091: die Diagnose ist der Ort, an dem der Betreiber nachsieht — sie darf den Index
+            // nicht "off" nennen, nur weil seit dem Start noch kein Lauf ihn konfiguriert hat.
+            Registry.CacheIndex.Configure(dataFolder);
             return Registry.CacheIndex.Describe();
         }
         catch (Exception)
