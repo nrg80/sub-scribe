@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.193",
-        "changelog": "v12.4.2.193: the gap between two tracks names its allocated bytes (F-M1082).",
+        "version": "12.4.2.194",
+        "changelog": "v12.4.2.194: the member path of a season pack names its allocated bytes in two sections (F-M1083).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.193-dev/Jellyfin.Plugin.SubdlSync_12.4.2.193.zip",
-        "checksum": "11af3d2de4e7bed50e3d2cd5d59ccc71",
-        "timestamp": "2026-12-17T03:31:17Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.194-dev/Jellyfin.Plugin.SubdlSync_12.4.2.194.zip",
+        "checksum": "fe89b10fd4d72303a2ccaa765df920e1",
+        "timestamp": "2026-12-17T03:43:58Z"
       }
     ]
   }
