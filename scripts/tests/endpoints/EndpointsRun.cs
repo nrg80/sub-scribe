@@ -7037,6 +7037,17 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1083: Zuordnung im Mitgliedspfad.
+        Check(
+            "F-M1083: der Mitgliedspfad misst Spurenliste und Platte",
+            up1074.Contains("long allocMitglied = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long allocVorPruefung = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "eine der Marken im Mitgliedspfad fehlt");
+        Check(
+            "F-M1083: beide Zeilen nennen ihre Zahlen",
+            up1074.Contains("streams+platte {Mb:0.0} MB, {Hit} from disk, {Miss} missing", StringComparison.Ordinal)
+            && up1074.Contains("prüfung {Mb:0.0} MB, track {Nth}/{Count}", StringComparison.Ordinal),
+            "eine der Zeilen nennt die Zahlen nicht");
         // F-M1082: Zuordnung zwischen zwei Spuren.
         Check(
             "F-M1082: die Luecke misst die Zuordnung",

@@ -2565,6 +2565,12 @@
       "checks": 2,
       "requirement": "F-M1082",
       "title": "Zuordnung zwischen zwei Spuren"
+    },
+    "T665": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1083",
+      "title": "Zuordnung im Mitgliedspfad"
     }
   }
 }

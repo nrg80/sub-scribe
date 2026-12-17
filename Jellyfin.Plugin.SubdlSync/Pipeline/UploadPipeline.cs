@@ -6077,6 +6077,8 @@ public sealed class UploadPipeline : IPackFiller
 
         var cachedTexts = new Dictionary<int, string?>();
         var fehlend = new List<int>();
+        // F-M1083: was der Mitgliedspfad je Folge anfordert — Spurenliste, Platte, Pruefung.
+        long allocMitglied = GC.GetTotalAllocatedBytes(false);
 
         // F-M803 (28.11.2026): nachgeschlagen werden nur die Spuren DIESER Sprache. Vorher lief die
         // Schleife ueber alle Dialogspuren der Datei, also ueber 36 bis 39 Positionen, von denen genau
@@ -6105,6 +6107,13 @@ public sealed class UploadPipeline : IPackFiller
                 fehlend.Add(position);
             }
         }
+
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] mitglied {Imdb} S{Season}E{Episode} [{Lang}] — streams+platte {Mb:0.0} MB, {Hit} from disk, {Miss} missing (F-M1083)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
+            (GC.GetTotalAllocatedBytes(false) - allocMitglied) / 1048576.0,
+            cachedTexts.Count, fehlend.Count);
 
         if (fehlend.Count > 0)
         {
@@ -6180,6 +6189,7 @@ public sealed class UploadPipeline : IPackFiller
             }
         }
 
+        long allocVorPruefung = GC.GetTotalAllocatedBytes(false);
         for (int attempt = 0; attempt < fillPositions.Count; attempt++)
         {
             int subPos = fillPositions[attempt];
@@ -6187,6 +6197,12 @@ public sealed class UploadPipeline : IPackFiller
                 item, mediaPath, cachedTexts, subPos, imdbId, season, episode, lang, hearingImpaired, out reason);
             if (member != null)
             {
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe-Probe] mitglied {Imdb} S{Season}E{Episode} [{Lang}] — prüfung {Mb:0.0} MB, track {Nth}/{Count} (F-M1083)",
+                    imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
+                    (GC.GetTotalAllocatedBytes(false) - allocVorPruefung) / 1048576.0,
+                    attempt + 1, fillPositions.Count);
                 if (attempt > 0)
                 {
                     LogUtil.Normal(
