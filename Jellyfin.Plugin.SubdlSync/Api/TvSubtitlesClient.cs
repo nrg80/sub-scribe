@@ -1639,6 +1639,12 @@ public sealed class TvSubtitlesClient
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<TvSubtitlesPackEntry>> PackIndex = new();
 
+    /// <summary>
+    /// F-M1090: der Index gilt je Client. Zwei Clients (Test, Neuaufbau der Quelle) teilen sich keinen
+    /// Eintrag — sonst beantwortet ein fremder Client die Frage, ohne die Seite je gesehen zu haben.
+    /// </summary>
+    private readonly string _indexScope = Guid.NewGuid().ToString("N")[..8];
+
     /// <summary>F-M1090: wie viele Staffel-Indizes hoechstens gehalten werden.</summary>
     private const int PackIndexLimit = 128;
 
@@ -1658,7 +1664,7 @@ public sealed class TvSubtitlesClient
 
         // F-M1090: derselbe Griff wird in einem Lauf hundertfach gestellt — der Index steht nach dem
         // ersten Mal.
-        string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}", showId, season, lang);
+        string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", _indexScope, showId, season, lang);
         if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
         {
             LastSeasonPackError = null;
