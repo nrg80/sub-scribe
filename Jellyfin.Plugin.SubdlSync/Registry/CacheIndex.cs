@@ -33,6 +33,7 @@ public static class CacheIndex
     private static readonly object Sync = new();
     private static string? _path;
     private static bool _hostReady;
+    private static string? _lastError;
 
     /// <summary>
     /// F-M1091: der Index braucht den nativen SQLite-Anbieter, und den startet in diesem Plugin der
@@ -65,9 +66,10 @@ public static class CacheIndex
                     // Ein eigener Init-Aufruf hier wuerde Prozesse ohne Anbieter-Bundle beenden.
                     EnsureSchema();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     // Ein Index, der sich nicht anlegen laesst, darf den Lauf nicht aufhalten.
+                    _lastError = ex.GetType().Name + ": " + ex.Message;
                     _path = null;
                 }
             }
@@ -372,7 +374,23 @@ public static class CacheIndex
         {
             if (!Ready())
             {
-                return "cache index: off";
+                // F-M1091: "off" ohne Grund ist keine Auskunft — hier steht, warum.
+                if (!IsServerProcess())
+                {
+                    return "cache index: off (not the server process)";
+                }
+
+                if (!NativePresent())
+                {
+                    return "cache index: off (native sqlite not found next to " + AppContext.BaseDirectory + ")";
+                }
+
+                if (_path == null)
+                {
+                    return "cache index: off (no data folder" + (_lastError is null ? ")" : "; " + _lastError + ")");
+                }
+
+                return "cache index: off (no file at " + _path + (_lastError is null ? ")" : "; " + _lastError + ")");
             }
 
             try
