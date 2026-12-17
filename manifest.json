@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.207",
-        "changelog": "v12.4.2.207: the cache index finds the native SQLite library under its Linux name (F-M1091).",
+        "version": "12.4.2.208",
+        "changelog": "v12.4.2.208: the cache index names the reason when it is off (F-M1091).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.207-dev/Jellyfin.Plugin.SubdlSync_12.4.2.207.zip",
-        "checksum": "b2e5730ad7b7b80c60f3ce48fd22de95",
-        "timestamp": "2026-12-17T12:21:55Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.208-dev/Jellyfin.Plugin.SubdlSync_12.4.2.208.zip",
+        "checksum": "33d6aa8118ebec8b1f5d476b34e99a56",
+        "timestamp": "2026-12-17T12:27:08Z"
       }
     ]
   }
