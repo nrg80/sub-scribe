@@ -284,14 +284,19 @@ public sealed class Subf2mClient
     /// <param name="slug">Der Slug der Film- oder Staffelseite.</param>
     /// <param name="siteCode">Die Kennung der Sprache im Pfad.</param>
     /// <returns>Die Einträge in der Reihenfolge der Seite.</returns>
+    /// <summary>F-M1087: die drei festen Muster der Seite — einmal gebaut.</summary>
+    private static readonly Regex NamenMuster = new("<li>([^<]{3,200})</li>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex BewertungMuster = new("class='rate ([a-z ]+)'", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex SpracheMuster = new("class='language[^']*'>([^<]+)<", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
     public static IReadOnlyList<Subf2mEintrag> ParseEintraege(string html, string slug, string siteCode)
     {
         var liste = new List<Subf2mEintrag>();
         string kennungsMuster = "/subtitles/" + Regex.Escape(slug) + "/" + Regex.Escape(siteCode) + "/(\\d+)";
         var kennung = new Regex(kennungsMuster, RegexOptions.None, TimeSpan.FromSeconds(1));
-        var namen = new Regex("<li>([^<]{3,200})</li>", RegexOptions.None, TimeSpan.FromSeconds(1));
-        var bewertung = new Regex("class='rate ([a-z ]+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
-        var sprache = new Regex("class='language[^']*'>([^<]+)<", RegexOptions.None, TimeSpan.FromSeconds(1));
+        var namen = NamenMuster; // F-M1087
+        var bewertung = BewertungMuster;
+        var sprache = SpracheMuster;
 
         string[] bloecke = Regex.Split(html, "<li class='item");
         foreach (string block in bloecke.Skip(1))

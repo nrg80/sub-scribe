@@ -92,6 +92,26 @@ public static class SeasonEpisodeIndex
         return null;
     }
 
+    /// <summary>
+    /// F-M1087: EIN Client fuer den Staffel-Index. Vorher baute jede Frage einen eigenen HttpClient
+    /// samt Handler-Kette — je Serie und Staffel einer. Der Handler traegt den Verbindungspool, also
+    /// kostete jeder Aufruf Pool, Handler und Puffer, und die Verbindungen wurden nie wiederverwendet.
+    /// </summary>
+    private static readonly Lazy<HttpClient> IndexHttp = new(
+        () =>
+        {
+            var client = new HttpClient(
+                new ApiSearchCacheHandler(
+                    new TransientRetryHandler(
+                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ScribeApiClient.DefaultUserAgent);
+            return client;
+        },
+        System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+
     private static async Task<IReadOnlyList<int>?> FromImdbAsync(string imdbId, int season, ILogger? logger, CancellationToken ct)
     {
         const string Query =
@@ -100,7 +120,7 @@ public static class SeasonEpisodeIndex
 
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            var http = IndexHttp.Value; // F-M1087
             var body = JsonSerializer.Serialize(new
             {
                 query = Query,
@@ -177,13 +197,7 @@ public static class SeasonEpisodeIndex
             // F-M547/F-M783: die Ablage sitzt AUSSEN, der Takt INNEN. Ein Treffer wird von der Ablage
             // beantwortet, bevor die Kette den Takt ueberhaupt erreicht — er kostet also keine Pause. Erst
             // ein echter Abruf geht durch PacingHandler und Retry, genau wie im Haupt-Client.
-            using var http = new HttpClient(
-                new ApiSearchCacheHandler(
-                    new TransientRetryHandler(
-                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))
-            {
-                Timeout = TimeSpan.FromSeconds(30)
-            };
+            var http = IndexHttp.Value; // F-M1087
             string url = $"{TmdbBase}/tv/{tmdbId}/season/{season}?api_key={Uri.EscapeDataString(tmdbApiKey)}";
             using var resp = await http.GetAsync(url, ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)

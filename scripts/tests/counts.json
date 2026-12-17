@@ -2589,6 +2589,12 @@
       "checks": 3,
       "requirement": "F-M1086",
       "title": "Spracherkenner am Laufende freigeben"
+    },
+    "T669": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M1087",
+      "title": "Teure Hilfsmittel einmal bauen; Scan nennt Zuordnung"
     }
   }
 }

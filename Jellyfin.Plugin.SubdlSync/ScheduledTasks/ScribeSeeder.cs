@@ -292,7 +292,7 @@ public sealed class ScribeSeeder
             // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
             _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
             Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
-            var profil = new ScanProfile();
+            var profil = new ScanProfile { AllocatedAtStart = GC.GetTotalAllocatedBytes(false) }; // F-M1088
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
@@ -1895,6 +1895,9 @@ public sealed class ScribeSeeder
 
         public int Items { get; set; }
 
+        /// <summary>F-M1088: zugeteilte Bytes beim Start des Scans.</summary>
+        public long AllocatedAtStart { get; set; }
+
         public int Seen { get; set; }
 
         public bool UploadTorStart { get; set; }
@@ -1918,6 +1921,11 @@ public sealed class ScribeSeeder
                 GateItems,
                 LooseMs,
                 QuellenMs);
+            double allocMb = (GC.GetTotalAllocatedBytes(false) - AllocatedAtStart) / 1048576.0;
+            LogUtil.Detail(
+                logger,
+                "[Sub Scribe-Seed] scan allocation (F-M1088): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
+                allocMb, Items, Items == 0 ? 0 : allocMb / Items);
             var fragen = Registry.ContentHashRegistry.GateStats();
             if (fragen != null)
             {

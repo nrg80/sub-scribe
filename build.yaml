@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.197"
+version: "12.4.2.198"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.198: expensive helpers are built once; the scan reports its allocated bytes (F-M1087, F-M1088).
   v12.4.2.197: the language detector is released at the end of a run (F-M1086).
   v12.4.2.196: one language detector per process instead of one per check (F-M1085).
   v12.4.2.195: the check of a pack member names its two cost steps (F-M1084).

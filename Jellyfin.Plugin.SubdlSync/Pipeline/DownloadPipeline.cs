@@ -395,6 +395,12 @@ internal readonly record struct QueueSlot(
 public sealed class DownloadPipeline : IDisposable
 {
     private static readonly Regex FpsRegex = new(@"(\d{1,3}(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
+    /// <summary>F-M1087: das Zeitmuster der SRT-Pruefung — einmal gebaut.</summary>
+    private static readonly Regex CueTimeRegex = new(
+        @"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     private readonly ILogger<DownloadPipeline> _logger;
     private readonly ILibraryManager _libraryManager;
     private readonly IMediaSourceManager _mediaSourceManager;
@@ -7347,7 +7353,7 @@ public sealed class DownloadPipeline : IDisposable
 
         string content = DecodeSrt(srtBytes, language);
         long firstStart = -1, lastEnd = -1;
-        var timeRegex = new Regex(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})");
+        var timeRegex = CueTimeRegex; // F-M1087: einmal gebaut, nicht je Pruefung
         foreach (Match m in timeRegex.Matches(content))
         {
             long start = ToMs(m, 1);

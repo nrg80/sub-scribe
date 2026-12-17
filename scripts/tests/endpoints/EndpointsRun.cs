@@ -5515,9 +5515,9 @@ internal static class Program
             // F-M783 hat die Kette erweitert (Ablage aussen, Takt innen) — der Punkt bleibt: der
             // Staffel-Index holt nicht mehr am Regal vorbei.
             index779.Contains("new ApiSearchCacheHandler(", StringComparison.Ordinal)
-            && eigeneTmdbClients == 1
+            && eigeneTmdbClients == 0
             && status779.Contains("geht BEWUSST an der Ablage vorbei", StringComparison.Ordinal),
-            $"{eigeneTmdbClients} nackte(r) Client(s) — nur der IMDb-Weg, die Statusprobe bleibt Ausnahme");
+            $"{eigeneTmdbClients} nackte(r) Client(s) — seit F-M1087 gar keiner mehr, die Statusprobe bleibt Ausnahme");
         string store780 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "TmdbAnswerStore.cs"));
         int putBlock = store780.IndexOf("public static void Put((string, bool) key", StringComparison.Ordinal);
         int putEnde = store780.IndexOf("private static void RetireOldTable()", putBlock, StringComparison.Ordinal);
@@ -7038,6 +7038,32 @@ internal static class Program
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        // F-M1087/F-M1088: teure Hilfsmittel einmal, Scan nennt seine Zuordnung.
+        var sei1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SeasonEpisodeIndex.cs"));
+        var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var sf1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
+        var se1088=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1087: der Staffel-Index teilt einen Client",
+            sei1087.Contains("private static readonly Lazy<HttpClient> IndexHttp", StringComparison.Ordinal),
+            "der geteilte Client fehlt");
+        Check("F-M1087: der Staffel-Index baut keinen Client je Frage",
+            !sei1087.Contains("using var http = new HttpClient", StringComparison.Ordinal),
+            "es steht noch ein Client je Aufruf");
+        Check("F-M1087: das Zeitmuster des Downloads steht einmal",
+            dl1087.Contains("private static readonly Regex CueTimeRegex", StringComparison.Ordinal)
+            && !dl1087.Contains("var timeRegex = new Regex(", StringComparison.Ordinal),
+            "das Muster entsteht noch je Pruefung");
+        Check("F-M1087: die drei subf2m-Muster stehen einmal",
+            sf1087.Contains("private static readonly Regex NamenMuster", StringComparison.Ordinal)
+            && !sf1087.Contains("var namen = new Regex(", StringComparison.Ordinal),
+            "ein subf2m-Muster entsteht noch je Seite");
+        Check("F-M1088: der Scan merkt sich den Startwert",
+            se1088.Contains("AllocatedAtStart = GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "der Startwert fehlt");
+        Check("F-M1088: der Scan nennt MB und MB je Item",
+            se1088.Contains("scan allocation (F-M1088)", StringComparison.Ordinal)
+            && se1088.Contains("{PerItem:0.00} MB each", StringComparison.Ordinal),
+            "die Zeile fehlt");
         // F-M1086: Freigabe am Laufende.
         var dl1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var se1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
