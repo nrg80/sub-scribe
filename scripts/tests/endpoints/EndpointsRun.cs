@@ -2310,7 +2310,7 @@ internal static class Program
         Check("F-M597: auch die Schleife zwischen zwei Spuren wird vermessen",
             uploadSource597.Contains("var abstand = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
             && uploadSource597.Contains("long bisKette = abstand.ElapsedMilliseconds;", StringComparison.Ordinal)
-            && uploadSource597.Contains("[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms (F-M597)", StringComparison.Ordinal)
+            && uploadSource597.Contains("[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms", StringComparison.Ordinal)
             && uploadSource597.Contains("abstand.Restart();", StringComparison.Ordinal));
         Check("F-M597: die Zeile nennt alle vier Phasen und liegt auf Detail",
             uploadSource597.Contains("[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms", StringComparison.Ordinal)
@@ -7037,6 +7037,16 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
+        // F-M1082: Zuordnung zwischen zwei Spuren.
+        Check(
+            "F-M1082: die Luecke misst die Zuordnung",
+            up1074.Contains("long allocBisKette = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long allocLetzteSpur = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "ein Messpunkt der Luecke fehlt");
+        Check(
+            "F-M1082: die Zeile nennt Luecke und Kette",
+            up1074.Contains("allocated MB in the gap {MbGap:0.0} / in the chain {MbKette:0.0}", StringComparison.Ordinal),
+            "die Zeile nennt die Zuordnung nicht");
         // F-M1081: Zuordnung der Vorbereitung je Paar.
         Check(
             "F-M1081: der Vorlauf misst die Zuordnung je Paar",

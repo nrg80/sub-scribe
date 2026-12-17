@@ -2559,6 +2559,12 @@
       "checks": 2,
       "requirement": "F-M1081",
       "title": "Zuordnung der Vorbereitung je Paar"
+    },
+    "T664": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1082",
+      "title": "Zuordnung zwischen zwei Spuren"
     }
   }
 }

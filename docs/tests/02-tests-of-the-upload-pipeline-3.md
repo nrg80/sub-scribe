@@ -68,3 +68,5 @@
 **T662:** Die Taktzeile nennt die Zuordnung je Abschnitt (F-M1080). **2 Pruefungen** in `endpoints`. Die erste verlangt die vier Zuordnungszahlen an den Zeitmarken. Die zweite verlangt, dass die Zeile sie ausgibt.
 
 **T663:** Der Vorlauf nennt die Zuordnung je Paar (F-M1081). **2 Pruefungen** in `endpoints`. Die erste verlangt die Marke um den Vorlaufaufruf. Die zweite verlangt die Zeile mit Dauer, Bytes und Mitgliederzahl.
+
+**T664:** Die Spurzeile nennt die Zuordnung in der Luecke und in der Kette (F-M1082). **2 Pruefungen** in `endpoints`. Die erste verlangt die beiden Messpunkte um die Kette. Die zweite verlangt beide Zahlen in der Zeile.

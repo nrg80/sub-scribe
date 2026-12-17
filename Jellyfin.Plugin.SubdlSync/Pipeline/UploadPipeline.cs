@@ -2791,6 +2791,8 @@ public sealed class UploadPipeline : IPackFiller
             // aber 9,5 s. Also wird jetzt auch die Schleife selbst vermessen: wie lange von der letzten
             // Spur bis zum Aufruf der Kette (Urteil, Store, Buchführung) und wie lange die Kette.
             var abstand = System.Diagnostics.Stopwatch.StartNew();
+            // F-M1082: zugeteilte Bytes zwischen zwei Spuren — die Luecke, die F-M1080 nicht sieht.
+            long allocLetzteSpur = GC.GetTotalAllocatedBytes(false);
             foreach (var cand in qaSurvivors)
             {
                 runCt.ThrowIfCancellationRequested();
@@ -2894,6 +2896,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
 
                 long bisKette = abstand.ElapsedMilliseconds;
+                long allocBisKette = GC.GetTotalAllocatedBytes(false);
                 var ketteTakt = System.Diagnostics.Stopwatch.StartNew();
                 var result = await UploadSrtContentAsync(
                     cand.IsLoose ? cand.LoosePath : null,
@@ -2918,8 +2921,11 @@ public sealed class UploadPipeline : IPackFiller
                 // Kette (Urteil, Store-Zeilen, Vorbereitung), `Kette` = die vermessene Spur selbst.
                 LogUtil.Detail(
                     _logger,
-                    "[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms (F-M597)",
-                    cand.Lang, bisKette, ketteTakt.ElapsedMilliseconds);
+                    "[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms, allocated MB in the gap {MbGap:0.0} / in the chain {MbKette:0.0} (F-M597, F-M1082)",
+                    cand.Lang, bisKette, ketteTakt.ElapsedMilliseconds,
+                    (allocBisKette - allocLetzteSpur) / 1048576.0,
+                    (GC.GetTotalAllocatedBytes(false) - allocBisKette) / 1048576.0);
+                allocLetzteSpur = GC.GetTotalAllocatedBytes(false);
                 abstand.Restart();
 
                     // F-M590: drei Spuren hintereinander ohne Antwort irgendeiner Quelle — dann sind die
