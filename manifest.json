@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.205",
-        "changelog": "v12.4.2.205: the cache index is configured at start, not at the first run (F-M1091).",
+        "version": "12.4.2.206",
+        "changelog": "v12.4.2.206: the diagnostics configure the cache index before naming it (F-M1093).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.205-dev/Jellyfin.Plugin.SubdlSync_12.4.2.205.zip",
-        "checksum": "1a0565c9e444ac75b5e9a30aafae70ec",
-        "timestamp": "2026-12-17T12:12:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.206-dev/Jellyfin.Plugin.SubdlSync_12.4.2.206.zip",
+        "checksum": "60cf9d3ece77c9bfd29a52b4af571fb3",
+        "timestamp": "2026-12-17T12:18:54Z"
       }
     ]
   }
