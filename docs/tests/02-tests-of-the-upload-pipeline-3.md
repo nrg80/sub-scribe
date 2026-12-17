@@ -56,3 +56,39 @@
 
 **T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
 
+
+**T656:** Der Upload loest nur die Warteschlange auf (F-M1074). **2 Pruefungen** in `endpoints`. Die erste verlangt den Warteschlangen-Zweig mit `GetItemById` je Eintrag. Die zweite verlangt, dass der Bibliotheks-Walk nur noch im Zweig ohne Warteschlange steht.
+
+**T659:** Jeder Gegenstand vermisst vier Abschnitte (F-M1077). **2 Pruefungen** in `endpoints`. Die erste verlangt die vier Marken `kopf`, `extraktion`, `versand`, `ende` im Upload-Pfad. Die zweite verlangt, dass die Messung Heap UND gehaltene Zeilen nennt und im Detail-Log steht.
+
+**T660:** Die Taktzeile nennt den Heap vor und nach dem Senden (F-M1078). **2 Pruefungen** in `endpoints`. Die erste verlangt beide Messpunkte um die Quellenaufrufe. Die zweite verlangt, dass die Taktzeile beide Zahlen ausgibt.
+
+**T661:** Die Marken zaehlen zugeteilte Bytes (F-M1079). **2 Pruefungen** in `endpoints`. Die erste verlangt die Zuordnungszahl in der Marke. Die zweite verlangt sie in der Taktzeile, mit der Gegenprobe vor und nach den Quellenaufrufen.
+
+**T662:** Die Taktzeile nennt die Zuordnung je Abschnitt (F-M1080). **2 Pruefungen** in `endpoints`. Die erste verlangt die vier Zuordnungszahlen an den Zeitmarken. Die zweite verlangt, dass die Zeile sie ausgibt.
+
+**T663:** Der Vorlauf nennt die Zuordnung je Paar (F-M1081). **2 Pruefungen** in `endpoints`. Die erste verlangt die Marke um den Vorlaufaufruf. Die zweite verlangt die Zeile mit Dauer, Bytes und Mitgliederzahl.
+
+**T664:** Die Spurzeile nennt die Zuordnung in der Luecke und in der Kette (F-M1082). **2 Pruefungen** in `endpoints`. Die erste verlangt die beiden Messpunkte um die Kette. Die zweite verlangt beide Zahlen in der Zeile.
+
+**T665:** Der Mitgliedspfad nennt seine Zuordnung (F-M1083). **2 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor Spurenliste und Plattenlesen. Die zweite verlangt beide Zeilen.
+
+**T666:** Die Pruefung nennt ihre zwei Kostenschritte (F-M1084). **2 Pruefungen** in `endpoints`. Die erste verlangt beide Marken. Die zweite verlangt beide Zeilen.
+
+**T667:** Der Spracherkenner wird einmal gebaut (F-M1085). **3 Pruefungen** in `endpoints`. Die erste verlangt das statische Feld samt Schloss. Die zweite verlangt, dass `DetectLanguage` keinen neuen Erkenner mehr baut. Die dritte verlangt den einen Aufruf `Detector().Detect`.
+
+**T668:** Der Spracherkenner wird am Laufende freigegeben (F-M1086). **3 Pruefungen** in `endpoints`. Die erste verlangt die Freigabe-Methode. Die zweite verlangt den Aufruf in beiden Laeufen. Die dritte verlangt den Aufruf im `finally` des Seeders.
+
+**T669:** Die teuren Hilfsmittel entstehen einmal (F-M1087), und der Scan nennt seine Zuordnung (F-M1088). **6 Pruefungen** in `endpoints`. Je zwei fuer den geteilten Staffel-Index-Client, das geteilte Zeitmuster und die geteilten subf2m-Muster; die letzten zwei verlangen die Scan-Zeile.
+
+**T670:** Suche und Abruf im Download nennen ihre Bytes (F-M1089). **3 Pruefungen** in `endpoints`. Die erste verlangt die Marke vor der Suchanfrage, die zweite die Zeile danach, die dritte die Zeile nach dem Abruf.
+
+**T671:** Der Staffel-Index wird einmal gelesen (F-M1090). **4 Pruefungen** in `endpoints`. Die erste verlangt den gedeckelten Index, die zweite den Trefferpfad vor dem Lesen, die dritte das Fuellen nach Erfolg, die vierte die Freigabe am Laufende.
+
+**T672:** Der Cachebestand steht in einer eigenen Datenbank (F-M1091). **6 Pruefungen** in `endpoints`: eigene Datei, Schema mit `last_used`/`hits`, Zeile beim Ablegen, Treffer zieht nach, Loeschen/Ablauf raeumt die Zeile, Reset leert und Refresh schreibt neu.
+
+**T673:** Der Cache-Index fuehrt die Sprache (F-M1092). **4 Pruefungen** in `endpoints`: Spalte im Schema, Nachziehen bei bestehender Datei, Ableitung aus dem Schluessel, Durchreichen aus dem Abruf.
+
+**T674:** Der Cache-Index ist von aussen lesbar (F-M1093). **2 Pruefungen** in `endpoints`: die Diagnose traegt das Feld, und es kommt aus dem Index.
+
+**T675:** Die ZIP-Bytes werden einmal gehalten (F-M1094). **3 Pruefungen** in `endpoints`: der Vorrat ist gedeckelt, der Treffer steht vor dem Plattenzugriff, und die Freigabe raeumt ihn mit ab.

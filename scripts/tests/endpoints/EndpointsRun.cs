@@ -1765,7 +1765,8 @@ internal static class Program
 
         var db1012 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         Check("F-M1012: jeder Schreibvorgang haelt das Gate des Kontexts",
-            db1012.Contains("lock (Gate)\n        {\n            return SaveChangesGated();", StringComparison.Ordinal)
+            db1012.Contains("lock (Gate)", StringComparison.Ordinal)
+            && db1012.Contains("int geschrieben = SaveChangesGated();", StringComparison.Ordinal)
             && db1012.Contains("private int SaveChangesGated()", StringComparison.Ordinal), "");
         Check("F-M1012: der Regressionstest haelt das Gate und misst das Warten",
             File.Exists(Path.Combine(root2, "scripts/tests/dbgate/DbGateRun.cs"))
@@ -2309,10 +2310,10 @@ internal static class Program
         Check("F-M597: auch die Schleife zwischen zwei Spuren wird vermessen",
             uploadSource597.Contains("var abstand = System.Diagnostics.Stopwatch.StartNew();", StringComparison.Ordinal)
             && uploadSource597.Contains("long bisKette = abstand.ElapsedMilliseconds;", StringComparison.Ordinal)
-            && uploadSource597.Contains("[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms (F-M597)", StringComparison.Ordinal)
+            && uploadSource597.Contains("[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms", StringComparison.Ordinal)
             && uploadSource597.Contains("abstand.Restart();", StringComparison.Ordinal));
         Check("F-M597: die Zeile nennt alle vier Phasen und liegt auf Detail",
-            uploadSource597.Contains("[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms (F-M597)", StringComparison.Ordinal)
+            uploadSource597.Contains("[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms", StringComparison.Ordinal)
             && uploadSource597.Contains("qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds", StringComparison.Ordinal)
             && uploadSource597.Contains("LogUtil.Detail(\n                _logger,\n                \"[Sub Scribe] TAKT", StringComparison.Ordinal));
 
@@ -5514,9 +5515,9 @@ internal static class Program
             // F-M783 hat die Kette erweitert (Ablage aussen, Takt innen) — der Punkt bleibt: der
             // Staffel-Index holt nicht mehr am Regal vorbei.
             index779.Contains("new ApiSearchCacheHandler(", StringComparison.Ordinal)
-            && eigeneTmdbClients == 1
+            && eigeneTmdbClients == 0
             && status779.Contains("geht BEWUSST an der Ablage vorbei", StringComparison.Ordinal),
-            $"{eigeneTmdbClients} nackte(r) Client(s) — nur der IMDb-Weg, die Statusprobe bleibt Ausnahme");
+            $"{eigeneTmdbClients} nackte(r) Client(s) — seit F-M1087 gar keiner mehr, die Statusprobe bleibt Ausnahme");
         string store780 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "TmdbAnswerStore.cs"));
         int putBlock = store780.IndexOf("public static void Put((string, bool) key", StringComparison.Ordinal);
         int putEnde = store780.IndexOf("private static void RetireOldTable()", putBlock, StringComparison.Ordinal);
@@ -6447,8 +6448,8 @@ internal static class Program
             "Release ohne Nacharbeit");
         Check(
             "F-M970: beide Laeufe uebergeben die Tracker-Freigabe an Release",
-            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal),
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs")).Contains("Plugin.Instance?.SharedDbContext.ReleaseTracker();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("Plugin.Instance?.SharedDbContext.ReleaseTracker();", StringComparison.Ordinal),
             "ein Lauf uebergibt die Freigabe nicht");
 
 
@@ -6618,7 +6619,7 @@ internal static class Program
             "zweiter Zeuge entfernt");
         Check(
             "F-M977: die Quittung zaehlt auch bei der Staffelfrage",
-            reg977.Contains("foreach (var wagen in _db.Sidecars.FindAll()", StringComparison.Ordinal)
+            reg977.Contains("foreach (var wagen in _db.Sidecars", StringComparison.Ordinal)
             && reg977.Contains("numbers.Add(wagen.Episode!.Value);", StringComparison.Ordinal),
             "Seitenwagen-Zeuge fehlt in EpisodesWithLanguage");
 
@@ -6936,6 +6937,300 @@ internal static class Program
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
                 .Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal),
             "die Seite bricht weiter mit einem festen Limit ab");
+        // F-M1064: die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck.
+        var store1064 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1064: die Subjektsuche fragt mit Bedingung",
+            !store1064.Contains("db.Sidecars.FindAll()", StringComparison.Ordinal)
+            && !store1064.Contains("db.Tracks.FindAll()", StringComparison.Ordinal),
+            "die Subjektsuche zieht weiter eine ganze Tabelle in den Kontext");
+        Check(
+            "F-M1064: der Speicher geht am Laufende zurueck",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true)", StringComparison.Ordinal),
+            "nach dem Lauf bleibt der Speicher liegen");
+        // F-M1065: der Seeder fragt, ohne zu behalten.
+        var reg1065 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1065: die Existenzpruefung zaehlt in der Datenbank",
+            reg1065.Contains("_db.Files.CountWhere(f => f.FileId == mediaHash) == 0", StringComparison.Ordinal),
+            "die Existenzpruefung zieht weiter die Datei in den Kontext");
+        Check(
+            "F-M1065: die gesuchte Spur kommt ohne Verfolgung",
+            reg1065.Contains("_db.Tracks.FindOneWhereDetached(x => x.MediaHash == mediaHash && x.SubPos == subPos)", StringComparison.Ordinal),
+            "die Spur bleibt beim Nachsehen verfolgt");
+        // F-M1066: die Sprachfrage einer Staffel ist eine Auskunft.
+        Check(
+            "F-M1066: die Spuren liefern nur den Hash",
+            reg1065.Contains("Project(e => e.Language == language && e.HearingImpaired == hearingImpaired, e => e.MediaHash)", StringComparison.Ordinal),
+            "die Sprachfrage zieht weiter ganze Spuren in den Kontext");
+        Check(
+            "F-M1066: die Beistellungen fragen mit Bedingung",
+            reg1065.Contains("foreach (var wagen in _db.Sidecars", StringComparison.Ordinal)
+            && reg1065.Contains("x => x.ImdbId == imdbId && x.Season == season && x.Forced != true", StringComparison.Ordinal),
+            "die Beistellungen fragen nicht mit Bedingung");
+        // F-M1067: die Inhaltsfrage liest eine Auskunft.
+        Check(
+            "F-M1067: Spuren und Beistellungen fragen mit Bedingung",
+            reg1065.Contains("_db.Tracks.Project(x => x.ContentHash == contentHash,", StringComparison.Ordinal)
+            && reg1065.Contains("_db.Sidecars.Project(x => x.ContentHash == contentHash,", StringComparison.Ordinal),
+            "die Inhaltsfrage laedt weiter eine ganze Tabelle");
+        Check(
+            "F-M1067: die Auskunft nennt die Felder des Urteils",
+            reg1065.Contains("x => x.ContentHash == contentHash,", StringComparison.Ordinal),
+            "die Inhaltsfrage liest ohne Bedingung");
+        Check(
+            "F-M1068: eine Ja/Nein-Frage laedt keine Area",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("return _db.Set<TEntity>().AsNoTracking().Any(predicate);", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"))
+                .Contains("return Rows().Any(compiled);", StringComparison.Ordinal),
+            "Exists zieht weiter die ganze Tabelle in den Kontext");
+        // F-M1069: die Kennungs-Wanderung sucht in der Datenbank.
+        var store1069 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1069: die Belege fragen mit Bedingung",
+            store1069.Contains("x => x.UploadedId == oldId || x.DownloadSourceId == oldId,", StringComparison.Ordinal)
+            && !store1069.Contains("db.References.FindAll()", StringComparison.Ordinal),
+            "die Wanderung laedt weiter alle Belege");
+        Check(
+            "F-M1069: geschrieben wird einzeln",
+            store1069.Contains("var row = db.References.FindById(kennung.SubjectId + \"|\" + kennung.Source);", StringComparison.Ordinal),
+            "die Zeile wird nicht einzeln geholt");
+        // F-M1070/F-M1071: der Seeder gibt frei, und eine geschriebene Zeile darf vergessen werden.
+        var seed1070 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check(
+            "F-M1070: der Scan gibt im finally frei",
+            seed1070.Contains("scanDb?.EndBatch();", StringComparison.Ordinal)
+            && seed1070.Contains("scanDb?.ReleaseTracker();", StringComparison.Ordinal),
+            "der Seeder gibt seinen Speicher nicht zurueck");
+        Check(
+            "F-M1070: die Freigabe steht auf beiden Wegen",
+            seed1070.IndexOf("scanDb?.ReleaseTracker();", StringComparison.Ordinal)
+            > seed1070.IndexOf("scanDb?.EndBatch();", StringComparison.Ordinal),
+            "die Freigabe steht vor dem Sammelschreiben");
+        var ctx1071 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check(
+            "F-M1071: ForgetAfterSave haengt die Zeile ab",
+            ctx1071.Contains("public void ForgetAfterSave(TEntity entity)", StringComparison.Ordinal)
+            && ctx1071.Contains("_db.Entry(entity).State = EntityState.Detached;", StringComparison.Ordinal),
+            "die Zeile bleibt nach dem Schreiben im Kontext");
+        Check(
+            "F-M1071: Upsert fragt bei einem Fehlschlag die Datenbank",
+            ctx1071.Contains("var ausDb = _db.Find<TEntity>(werte);", StringComparison.Ordinal),
+            "der Upsert kennt nur den Zeilenspeicher");
+        Check(
+            "F-M1071: der Hash-Cache nutzt den Haken",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/OshashCache.cs"))
+                .Contains("_db.Oshashes.ForgetAfterSave(zeile);", StringComparison.Ordinal),
+            "der Hash-Cache haelt seine Zeilen weiter");
+        // F-M1074: der Upload loest nur die Warteschlange auf.
+        var up1074 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1074: die Warteschlange wird je Eintrag aufgeloest",
+            up1074.Contains("if (QueueFilter is { Count: > 0 })", StringComparison.Ordinal)
+            && up1074.Contains("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
+            "der Upload holt die Eintraege nicht einzeln");
+        Check(
+            "F-M1074: die Bibliothek wird nur ohne Warteschlange gelesen",
+            up1074.Contains("else", StringComparison.Ordinal)
+            && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
+                > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
+            "der Walk steht weiter im Warteschlangen-Zweig");
+        var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
+        var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
+
+        // F-M1094: die ZIP-Bytes einmal halten.
+        var tv1094=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1094: der Vorrat ist gedeckelt", tv1094.Contains("private const int PackBytesLimit = 4;", StringComparison.Ordinal), "die Grenze fehlt");
+        Check("F-M1094: der Treffer steht vor dem Plattenzugriff", tv1094.Contains("PackBytes.TryGetValue(", StringComparison.Ordinal), "der Trefferpfad fehlt");
+        Check("F-M1094: die Freigabe raeumt ihn mit ab", tv1094.Contains("PackBytes.Clear();", StringComparison.Ordinal), "die Freigabe fehlt");
+        // F-M1093: Index von aussen lesbar.
+        var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");
+        Check("F-M1093: es kommt aus dem Index", dg1093.Contains("Registry.CacheIndex.Describe()", StringComparison.Ordinal), "die Quelle fehlt");
+        // F-M1092: die Sprache im Index.
+        var os1092=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
+        Check("F-M1092: Spalte im Schema", ci.Contains("lang TEXT", StringComparison.Ordinal), "die Spalte fehlt");
+        Check("F-M1092: Nachziehen bei bestehender Datei", ci.Contains("ALTER TABLE cache_entry ADD COLUMN lang TEXT", StringComparison.Ordinal), "das Nachziehen fehlt");
+        Check("F-M1092: Ableitung aus dem Schluessel", ci.Contains("LanguageOfKey(", StringComparison.Ordinal) && ci.Contains("\"tvst.\"", StringComparison.Ordinal) is false && ci.Contains("Normalize(teil)", StringComparison.Ordinal), "die Ableitung fehlt");
+        Check("F-M1092: Durchreichen aus dem Abruf", adc.Contains("string? language = null", StringComparison.Ordinal) && os1092.Contains("request.Language", StringComparison.Ordinal), "das Durchreichen fehlt");
+        // F-M1091: Cache-Index in eigener Datei.
+        var rst=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
+        var refr=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check("F-M1091: eigene Datei", ci.Contains("cache-index.sqlite", StringComparison.Ordinal), "der Dateiname fehlt");
+        Check("F-M1091: Schema mit last_used und hits",
+            ci.Contains("last_used TEXT NOT NULL", StringComparison.Ordinal) && ci.Contains("hits INTEGER NOT NULL", StringComparison.Ordinal),
+            "Spalten fehlen");
+        Check("F-M1091: Ablegen schreibt eine Zeile", adc.Contains("Registry.CacheIndex.Record(", StringComparison.Ordinal), "Record fehlt");
+        Check("F-M1091: Treffer zieht nach", adc.Contains("Registry.CacheIndex.Touch(", StringComparison.Ordinal), "Touch fehlt");
+        Check("F-M1091: Loeschen raeumt die Zeile", adc.Contains("Registry.CacheIndex.ForgetPath(", StringComparison.Ordinal), "ForgetPath fehlt");
+        Check("F-M1091: Reset leert, Refresh schreibt neu",
+            rst.Contains("Registry.CacheIndex.Clear()", StringComparison.Ordinal)
+            && refr.Contains("Registry.CacheIndex.Rebuild(", StringComparison.Ordinal),
+            "ein Anker fehlt");
+        // F-M1090: Staffel-Index einmal lesen.
+        var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");
+        Check("F-M1090: ein Treffer steht vor dem Lesen", tv1090.Contains("if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))", StringComparison.Ordinal), "der Trefferpfad fehlt");
+        Check("F-M1090: nach Erfolg wird der Index gefuellt", tv1090.Contains("PackIndex[indexKey] = files;", StringComparison.Ordinal), "das Fuellen fehlt");
+        Check("F-M1090: der Index wird am Laufende freigegeben", dl1087.Contains("Api.TvSubtitlesClient.ResetPackIndex();", StringComparison.Ordinal), "die Freigabe fehlt");
+        // F-M1089: Download nennt Such- und Abrufkosten.
+        Check("F-M1089: die Suche merkt sich den Startwert",
+            dl1087.Contains("long suchStart = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "die Marke vor der Suche fehlt");
+        Check("F-M1089: die Suchzeile nennt Quelle, Dauer und MB",
+            dl1087.Contains("[Sub Scribe-Probe] search {Source}", StringComparison.Ordinal)
+            && dl1087.Contains("MB allocated (F-M1089)", StringComparison.Ordinal),
+            "die Suchzeile fehlt");
+        Check("F-M1089: die Abrufzeile nennt Release, Dauer, MB und Bytes",
+            dl1087.Contains("[Sub Scribe-Probe] fetch {Source}", StringComparison.Ordinal)
+            && dl1087.Contains("byte(s) (F-M1089)", StringComparison.Ordinal),
+            "die Abrufzeile fehlt");
+        // F-M1087/F-M1088: teure Hilfsmittel einmal, Scan nennt seine Zuordnung.
+        var sei1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SeasonEpisodeIndex.cs"));
+        var sf1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
+        var se1088=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1087: der Staffel-Index teilt einen Client",
+            sei1087.Contains("private static readonly Lazy<HttpClient> IndexHttp", StringComparison.Ordinal),
+            "der geteilte Client fehlt");
+        Check("F-M1087: der Staffel-Index baut keinen Client je Frage",
+            !sei1087.Contains("using var http = new HttpClient", StringComparison.Ordinal),
+            "es steht noch ein Client je Aufruf");
+        Check("F-M1087: das Zeitmuster des Downloads steht einmal",
+            dl1087.Contains("private static readonly Regex CueTimeRegex", StringComparison.Ordinal)
+            && !dl1087.Contains("var timeRegex = new Regex(", StringComparison.Ordinal),
+            "das Muster entsteht noch je Pruefung");
+        Check("F-M1087: die drei subf2m-Muster stehen einmal",
+            sf1087.Contains("private static readonly Regex NamenMuster", StringComparison.Ordinal)
+            && !sf1087.Contains("var namen = new Regex(", StringComparison.Ordinal),
+            "ein subf2m-Muster entsteht noch je Seite");
+        Check("F-M1088: der Scan merkt sich den Startwert",
+            se1088.Contains("AllocatedAtStart = GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "der Startwert fehlt");
+        Check("F-M1088: der Scan nennt MB und MB je Item",
+            se1088.Contains("scan allocation (F-M1088)", StringComparison.Ordinal)
+            && se1088.Contains("{PerItem:0.00} MB each", StringComparison.Ordinal),
+            "die Zeile fehlt");
+        // F-M1086: Freigabe am Laufende.
+        var dl1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var se1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1086: die Freigabe-Methode steht bereit",
+            qa105.Contains("public static void ReleaseDetector()", StringComparison.Ordinal)
+            && qa105.Contains("_detector = null;", StringComparison.Ordinal),
+            "die Methode fehlt");
+        Check("F-M1086: beide Laeufe geben ihn frei",
+            up1074.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal)
+            && dl1086.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal),
+            "ein Lauf gibt ihn nicht frei");
+        Check("F-M1086: der Seeder gibt ihn im finally frei",
+            se1086.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal),
+            "der Seeder gibt ihn nicht frei");
+        // (qa105 oben deklariert)
+        // F-M1085: ein Spracherkenner je Prozess.
+        Check("F-M1085: der Erkenner steht in einem statischen Feld mit Schloss",
+            qa105.Contains("private static global::LanguageDetection.LanguageDetector? _detector;", StringComparison.Ordinal)
+            && qa105.Contains("private static readonly object DetectorGate = new();", StringComparison.Ordinal),
+            "Feld oder Schloss fehlt");
+        Check("F-M1085: DetectLanguage baut keinen neuen Erkenner mehr",
+            !qa105.Contains("var detector = new global::LanguageDetection.LanguageDetector();", StringComparison.Ordinal),
+            "der alte Aufruf steht noch da");
+        Check("F-M1085: die Erkennung laeuft ueber Detector().Detect",
+            qa105.Contains("Detector().Detect(content)", StringComparison.Ordinal),
+            "der eine Aufruf fehlt");
+        // F-M1084: Kostenschritte der Pruefung.
+        Check(
+            "F-M1084: die Pruefung misst Normalisieren und Tor",
+            up1074.Contains("long a0 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long a1 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long a2 = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "eine Marke der Pruefung fehlt");
+        Check(
+            "F-M1084: beide Zeilen nennen ihre Zahl",
+            up1074.Contains("normalize+gate {Mb:0.0} MB (F-M1084)", StringComparison.Ordinal)
+            && up1074.Contains("hash+nachweis {Mb:0.0} MB (F-M1084)", StringComparison.Ordinal),
+            "eine Zeile nennt die Zahl nicht");
+        // F-M1083: Zuordnung im Mitgliedspfad.
+        Check(
+            "F-M1083: der Mitgliedspfad misst Spurenliste und Platte",
+            up1074.Contains("long allocMitglied = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long allocVorPruefung = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "eine der Marken im Mitgliedspfad fehlt");
+        Check(
+            "F-M1083: beide Zeilen nennen ihre Zahlen",
+            up1074.Contains("streams+platte {Mb:0.0} MB, {Hit} from disk, {Miss} missing", StringComparison.Ordinal)
+            && up1074.Contains("prüfung {Mb:0.0} MB, track {Nth}/{Count}", StringComparison.Ordinal),
+            "eine der Zeilen nennt die Zahlen nicht");
+        // F-M1082: Zuordnung zwischen zwei Spuren.
+        Check(
+            "F-M1082: die Luecke misst die Zuordnung",
+            up1074.Contains("long allocBisKette = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal)
+            && up1074.Contains("long allocLetzteSpur = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "ein Messpunkt der Luecke fehlt");
+        Check(
+            "F-M1082: die Zeile nennt Luecke und Kette",
+            up1074.Contains("allocated MB in the gap {MbGap:0.0} / in the chain {MbKette:0.0}", StringComparison.Ordinal),
+            "die Zeile nennt die Zuordnung nicht");
+        // F-M1081: Zuordnung der Vorbereitung je Paar.
+        Check(
+            "F-M1081: der Vorlauf misst die Zuordnung je Paar",
+            up1074.Contains("long allocVorPlan = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "die Marke vor dem Vorlauf fehlt");
+        Check(
+            "F-M1081: die Zeile nennt Dauer, Bytes und Mitglieder",
+            up1074.Contains("vorbereitung {Imdb} S{Season} [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated", StringComparison.Ordinal)
+            && up1074.Contains("plan?.Ordered.Count ?? 0", StringComparison.Ordinal),
+            "die Zeile nennt die Zahlen nicht");
+        // F-M1079: zugeteilte Bytes je Abschnitt.
+        Check(
+            "F-M1079: die Marken zaehlen zugeteilte Bytes",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"))
+                .Contains("allocated {Alloc:0.0} MB since the last mark", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"))
+                .Contains("GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "die Marke nennt die Zuordnung nicht");
+        Check(
+            "F-M1079: die Taktzeile nennt die Zuordnung vor und nach den Quellen",
+            up1074.Contains("alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0}", StringComparison.Ordinal)
+            && up1074.Contains("allocVersand = GC.GetTotalAllocatedBytes(false);", StringComparison.Ordinal),
+            "die Taktzeile nennt die Zuordnung nicht");
+        // F-M1078: Heap vor und nach den Quellenaufrufen.
+        Check(
+            "F-M1078: der Versand misst vor und nach den Quellen",
+            up1074.Contains("long heapVorVersand = GC.GetTotalMemory(false);", StringComparison.Ordinal)
+            && up1074.Contains("long heapNachVersand = GC.GetTotalMemory(false);", StringComparison.Ordinal),
+            "eine der beiden Messungen fehlt");
+        Check(
+            "F-M1078: die Taktzeile gibt beide Zahlen aus",
+            up1074.Contains("heap {H1}->{H2} MB, alloc MB qa {Aq:0.0}", StringComparison.Ordinal),
+            "die Zeile nennt den Heap nicht");
+        // F-M1077: vier Marken je Upload-Gegenstand.
+        var probe = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PhaseProbe.cs"));
+        var up1077 = up1074;
+        Check(
+            "F-M1077: die vier Marken stehen im Upload-Pfad",
+            up1077.Contains("PhaseProbe.Mark(_logger, \"kopf\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"extraktion\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"versand\")", StringComparison.Ordinal)
+            && up1077.Contains("PhaseProbe.Mark(_logger, \"ende\")", StringComparison.Ordinal),
+            "eine Marke fehlt");
+        Check(
+            "F-M1077: die Marke nennt Heap und Zeilen im Detail-Log",
+            probe.Contains("tracked rows {Rows}", StringComparison.Ordinal)
+            && probe.Contains("LogUtil.Detail(", StringComparison.Ordinal)
+            && probe.Contains(".ChangeTracker.Entries().Count()", StringComparison.Ordinal),
+            "die Zeile nennt den Speicher nicht");
+        // F-M1075: ein Registry-Zugriff je Scan, nicht je Titel.
+        Check(
+            "F-M1075: der Scan teilt seinen Registry-Zugriff",
+            seed1070.Contains("hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(", StringComparison.Ordinal),
+            "die Hash-Abfrage baut weiter je Titel einen Zugriff");
+        Check(
+            "F-M1075: kein frischer Zugriff je Titel",
+            !seed1070.Contains("hashDerFolge = new Registry.ContentHashRegistry(", StringComparison.Ordinal),
+            "die alte Zeile steht noch daneben");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

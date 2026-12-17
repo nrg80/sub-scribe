@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.174"
+version: "12.4.2.212"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,44 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.212: a season archive is held once, not read again per episode (F-M1094).
+  v12.4.2.211: the cache index reports how many entries carry a language (F-M1092).
+  v12.4.2.210: the cache index needs no registration flag any more (F-M1091).
+  v12.4.2.209: the cache index proves its file exists after creating the schema (F-M1091).
+  v12.4.2.208: the cache index names the reason when it is off (F-M1091).
+  v12.4.2.207: the cache index finds the native SQLite library under its Linux name (F-M1091).
+  v12.4.2.206: the diagnostics configure the cache index before naming it (F-M1093).
+  v12.4.2.205: the cache index is configured at start, not at the first run (F-M1091).
+  v12.4.2.204: the diagnostics name the cache index (F-M1093).
+  v12.4.2.203: the diagnostics name the cache index (F-M1093).
+  v12.4.2.202: the cache index carries the language of every entry (F-M1092).
+  v12.4.2.201: the cache holding is indexed in its own database, rewritten by reset and refresh (F-M1091).
+  v12.4.2.200: the index of a season archive is read once, not once per question (F-M1090).
+  v12.4.2.199: every search and fetch in the download names its allocated bytes (F-M1089).
+  v12.4.2.198: expensive helpers are built once; the scan reports its allocated bytes (F-M1087, F-M1088).
+  v12.4.2.197: the language detector is released at the end of a run (F-M1086).
+  v12.4.2.196: one language detector per process instead of one per check (F-M1085).
+  v12.4.2.195: the check of a pack member names its two cost steps (F-M1084).
+  v12.4.2.194: the member path of a season pack names its allocated bytes in two sections (F-M1083).
+  v12.4.2.193: the gap between two tracks names its allocated bytes (F-M1082).
+  v12.4.2.192: the preparation of each pair names its allocated bytes (F-M1081).
+  v12.4.2.191: the send line names the allocated bytes of each track, section by section (F-M1080).
+  v12.4.2.190: the probe counts allocated bytes, not only the heap (F-M1079).
+  v12.4.2.189: the send line names the heap before and after the sources (F-M1078).
+  v12.4.2.188: every upload item names its heap per section (F-M1077).
+  v12.4.2.187: the upload works its queue and the scan reads the hash table once (F-M1074, F-M1075).
+  v12.4.2.186: one memory diagnostic, not two — the capture endpoint is gone (F-M1072, F-M1073).
+  v12.4.2.185: the scan index lives one run (F-M1074).
+  v12.4.2.184: a retiring plugin generation releases its data context (F-M1073).
+  v12.4.2.183: the heap capture collects first, so it shows what is alive (F-M1072).
+  v12.4.2.182: the heap capture ships with the assembly it needs (F-M1072).
+  v12.4.2.181: the service can write a heap capture of itself (F-M1072).
+  v12.4.2.180: the seeder hands its memory back, and written rows may be forgotten (F-M1070, F-M1071).
+  v12.4.2.179: the id remap asks the database instead of loading every reference (F-M1069).
+  v12.4.2.178: a yes/no question no longer loads a whole area (F-M1068); the content question reads an answer (F-M1067).
+  v12.4.2.177: the per-season language question reads answers instead of objects (F-M1066).
+  v12.4.2.176: the seeder looks its rows up instead of keeping every file and track in memory (F-M1065).
+  v12.4.2.175: the subject lookup no longer pulls whole tables, and the heap is handed back at the end of a run (F-M1064).
   v12.4.2.174: every status light carries its own time limit — tvst gets 40 s instead of the shared 20 (F-M1063).
   v12.4.2.173: readers no longer keep their rows — the four big tables stop piling up in the shared context (F-M1062).
   v12.4.2.172: key derivation asks the database — that hook ran for every row and pulled all four big tables

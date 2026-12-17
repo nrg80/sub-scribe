@@ -153,6 +153,7 @@ public class ScribeDiagnosticsController : ControllerBase
                 // F-M778: der Zustand der TMDb-Ablage — Zeilen und Bytes je Art und die Groesse der Datei.
                 // Ohne diese Zahlen waere eine Decke eine Behauptung.
                 TmdbCache = DescribeTmdbCache(),
+                CacheIndex = CacheIndexText(plugin.DataFolderPath), // F-M1093
                 OshashCacheEntries = oshashes,
                 RejectedCandidateEntries = burnedCandidates,
                 // F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen
@@ -225,6 +226,26 @@ public class ScribeDiagnosticsController : ControllerBase
     /// </summary>
     /// <param name="db">Der geteilte Datenbankzugang (nur fuer die Zeilenzahl).</param>
     /// <returns>Die Messwerte des Prozesses.</returns>
+    /// <summary>
+    /// F-M1091: der Cachebestand, wie ihn der Index fuehrt. Leer heisst: der Index ist aus (Prozess
+    /// ohne native SQLite-Ablage) oder noch nicht gefuellt.
+    /// </summary>
+    /// <returns>Eine Zeile je Art mit Anzahl und Groesse.</returns>
+    private static string CacheIndexText(string? dataFolder)
+    {
+        try
+        {
+            // F-M1091: die Diagnose ist der Ort, an dem der Betreiber nachsieht — sie darf den Index
+            // nicht "off" nennen, nur weil seit dem Start noch kein Lauf ihn konfiguriert hat.
+            Registry.CacheIndex.Configure(dataFolder);
+            return Registry.CacheIndex.Describe();
+        }
+        catch (Exception)
+        {
+            return "cache index: unreadable";
+        }
+    }
+
     private static object ReadMemory(Data.ScribeSqliteContext db)
     {
         return new

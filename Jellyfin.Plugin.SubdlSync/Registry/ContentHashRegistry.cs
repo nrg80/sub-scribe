@@ -957,12 +957,16 @@ public sealed class ContentHashRegistry : IDisposable
         // embedded track, so a file with 44 tracks paid 44 commits to record a fact it had already
         // recorded. Measured live (08.10.2026): 9 644 writes for 1 201 items and a store that ended
         // the pass with exactly the rows it started with (media 1 201 -> 1 201).
-        if (_db.Files.FindById(mediaHash) == null)
+        // F-M1065: fragen, ohne zu behalten. Der Seeder sieht JEDE Datei (1.697) und jede Spur
+        // (13.431) — verfolgt hiess das: der Kontext hielt die halbe Datenbank bis zum Laufende.
+        // Wer nur nachsieht, ob es die Zeile gibt, braucht sie nicht im Kontext; angehaengt wird
+        // erst, wenn wirklich geschrieben wird.
+        if (_db.Files.CountWhere(f => f.FileId == mediaHash) == 0)
         {
             _db.EnsureFile(mediaHash);
         }
 
-        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
+        var existing = _db.Tracks.FindOneWhereDetached(x => x.MediaHash == mediaHash && x.SubPos == subPos);
 
         // A verdict stands. The observer does not argue with it — that is the difference between
         // recording a fact and re-deciding one.
@@ -1668,6 +1672,15 @@ public sealed class ContentHashRegistry : IDisposable
     /// </summary>
     private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>? _tracksByHash;
 
+    /// <summary>
+    /// F-M1072: der Index lebt einen Lauf. Er haelt jede Spur in einer zweiten Struktur; bleibt er
+    /// stehen, haelt er die Zeilen aller Generationen fest — gemessen fuenf Kopien der Spurtabelle.
+    /// </summary>
+    public void ForgetIndexes()
+    {
+        _tracksByHash = null;
+    }
+
     private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>> TracksByHash()
     {
         var map = _tracksByHash;
@@ -1908,7 +1921,9 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var episodes = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var media in _db.Files.Find(m => m.ImdbId == imdbId && m.Season == season))
+        // F-M1066: auch die Folgen dieser Staffel kommen als Auskunft, nicht als Objekte.
+        foreach (var media in _db.Files
+            .Project(f => f.ImdbId == imdbId && f.Season == season, f => new { f.OsHash, f.Episode }))
         {
             if (media.Episode is int number && number > 0 && !string.IsNullOrEmpty(media.OsHash))
             {
@@ -1916,10 +1931,14 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
+        // F-M1066: die Frage nach einer Sprache ist eine Auskunft. `FindWhere` holte jede passende
+        // Spur verfolgt in den Kontext — bei einer Bibliothek mit vielen Folgen je Sprache die halbe
+        // Spurtabelle, und der Seeder fragt das je Serie. Gelesen wird nur der Medien-Hash.
         var numbers = new HashSet<int>();
-        foreach (var embed in _db.Tracks.FindWhere(e => e.Language == language && e.HearingImpaired == hearingImpaired))
+        foreach (var hash in _db.Tracks
+            .Project(e => e.Language == language && e.HearingImpaired == hearingImpaired, e => e.MediaHash))
         {
-            if (embed.MediaHash != null && episodes.TryGetValue(embed.MediaHash, out int episode))
+            if (hash != null && episodes.TryGetValue(hash, out int episode))
             {
                 numbers.Add(episode);
             }
@@ -1929,14 +1948,15 @@ public sealed class ContentHashRegistry : IDisposable
         // (Serie, Staffel, Folge), nicht am Medien-Hash — der Weg oben sieht sie deshalb nie. Ohne
         // diesen Zeugen galt eine Staffel, deren Texte als Seitenwagen hochgingen, als "keine Sprache
         // in der Datei" (gemessen 11.12.2026 auf jf-test an Better Call Saul S01).
-        foreach (var wagen in _db.Sidecars.FindAll()
-            .Where(x => string.Equals(x.ImdbId, imdbId, StringComparison.OrdinalIgnoreCase)
-                        && x.Season == season
-                        && string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
-                        && (x.HearingImpaired ?? false) == hearingImpaired
-                        && x.Forced != true
-                        && string.Equals(x.Status, SubtitleStatus.Uploaded, StringComparison.OrdinalIgnoreCase)
-                        && x.Episode is int e && e > 0))
+        // F-M1066: Serie, Staffel, Zwang und Quittung sucht die Datenbank; die Sprachform vergleicht
+        // der Speicher auf den Treffern.
+        foreach (var wagen in _db.Sidecars
+            .Project(
+                x => x.ImdbId == imdbId && x.Season == season && x.Forced != true
+                     && x.Status == SubtitleStatus.Uploaded && x.Episode != null,
+                x => new { x.Language, x.HearingImpaired, x.Episode })
+            .Where(x => string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase)
+                        && (x.HearingImpaired ?? false) == hearingImpaired && x.Episode > 0))
         {
             numbers.Add(wagen.Episode!.Value);
         }
@@ -3005,7 +3025,10 @@ public sealed class ContentHashRegistry : IDisposable
         // Frage bleibt inhaltlich global (derselbe Text kann unter einem anderen Medien-Hash liegen),
         // aber sie liest keinen Spaltenbesitz mehr: die Marke ist die der Quelle, und die Spur-Zeile
         // liefert nur, WELCHES Paar gemeint ist.
-        foreach (var zeile in _db.Tracks.FindAll().Where(x => string.Equals(x.ContentHash, contentHash, StringComparison.Ordinal)))
+        // F-M1067: der Inhalt ist der Schluessel der Frage — die Datenbank sucht ihn, nicht der Speicher
+        // in einer geladenen Tabelle. Vorher holte diese Frage je Aufruf alle Spuren in den Kontext.
+        foreach (var zeile in _db.Tracks.Project(x => x.ContentHash == contentHash,
+                     x => new { x.MediaHash, x.SubPos, x.Language, x.HearingImpaired, x.Status }))
         {
             // F-M669: die Zeile nennt ihre POSITION — gefragt wird genau deren Marke. Der Inhalt bleibt
             // global (derselbe Text kann unter einem anderen Medien-Hash liegen).
@@ -3016,7 +3039,8 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
-        foreach (var zeile in _db.Sidecars.FindAll().Where(x => string.Equals(x.ContentHash, contentHash, StringComparison.Ordinal)))
+        foreach (var zeile in _db.Sidecars.Project(x => x.ContentHash == contentHash,
+                     x => new { x.MediaHash, x.Language, x.HearingImpaired, x.Status }))
         {
             // Ein Seitenwagen traegt keine Videospur-Position; seine Marke steht unter
             // `SidecarPosition`, die Frage bleibt hier die des Paares (F-M669).

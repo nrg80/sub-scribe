@@ -395,6 +395,12 @@ internal readonly record struct QueueSlot(
 public sealed class DownloadPipeline : IDisposable
 {
     private static readonly Regex FpsRegex = new(@"(\d{1,3}(?:\.\d+)?)\s*fps", RegexOptions.IgnoreCase);
+    /// <summary>F-M1087: das Zeitmuster der SRT-Pruefung — einmal gebaut.</summary>
+    private static readonly Regex CueTimeRegex = new(
+        @"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
     private readonly ILogger<DownloadPipeline> _logger;
     private readonly ILibraryManager _libraryManager;
     private readonly IMediaSourceManager _mediaSourceManager;
@@ -1756,7 +1762,12 @@ public sealed class DownloadPipeline : IDisposable
             PipelineRunLock.Release(
                 _logger,
                 "download",
-                () => Plugin.Instance?.SharedDbContext.ReleaseTracker());
+                () =>
+                {
+                    Plugin.Instance?.SharedDbContext.ReleaseTracker();
+                    Qa.QaGates.ReleaseDetector(); // F-M1086
+                    Api.TvSubtitlesClient.ResetPackIndex(); // F-M1090
+                });
         }
     }
 
@@ -5781,7 +5792,16 @@ public sealed class DownloadPipeline : IDisposable
     private async Task<CandidateAttempt> DownloadCandidateAsync(
         SubtitleCandidate cand, int season, int episode, CancellationToken ct)
     {
+        long abrufStart = GC.GetTotalAllocatedBytes(false); // F-M1089
+        long abrufUhr = Environment.TickCount64;
         CandidateAttempt rawAttempt = await DownloadCandidateRawAsync(cand, season, episode, ct).ConfigureAwait(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] fetch {Source} '{Release}' [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Bytes} byte(s) (F-M1089)",
+            Api.Endpoints.Provenance.Name(cand.Provider), cand.ReleaseName, cand.Language,
+            Environment.TickCount64 - abrufUhr,
+            (GC.GetTotalAllocatedBytes(false) - abrufStart) / 1048576.0,
+            rawAttempt.Bytes?.Length ?? 0);
         byte[]? raw = rawAttempt.Bytes;
         byte[]? corrected = CorrectInvisibleCues(raw, cand.Language);
         if (corrected != null && raw != null && corrected.Length != raw.Length)
@@ -6560,7 +6580,15 @@ public sealed class DownloadPipeline : IDisposable
             return Sources.SourceSearchAnswer.Empty;
         }
 
+        long suchStart = GC.GetTotalAllocatedBytes(false); // F-M1089
+        long suchUhr = Environment.TickCount64;
         Sources.SourceSearchAnswer answer = await engine.SearchAsync(request, ct).ConfigureAwait(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] search {Source} '{File}' — {Ms} ms, {Mb:0.0} MB allocated (F-M1089)",
+            Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(request.Name),
+            Environment.TickCount64 - suchUhr,
+            (GC.GetTotalAllocatedBytes(false) - suchStart) / 1048576.0);
 
         // F-M686: „nicht durchgekommen" bleibt „nicht durchgekommen". Ein Fehler, der die ganze Quelle
         // betrifft (Bremse, Zugang, Netz), endet wie bisher in der Antwort „keine Suchantwort"; ein
@@ -7343,7 +7371,7 @@ public sealed class DownloadPipeline : IDisposable
 
         string content = DecodeSrt(srtBytes, language);
         long firstStart = -1, lastEnd = -1;
-        var timeRegex = new Regex(@"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})");
+        var timeRegex = CueTimeRegex; // F-M1087: einmal gebaut, nicht je Pruefung
         foreach (Match m in timeRegex.Matches(content))
         {
             long start = ToMs(m, 1);

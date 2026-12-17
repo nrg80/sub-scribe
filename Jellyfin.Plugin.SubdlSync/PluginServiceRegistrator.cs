@@ -70,6 +70,19 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // F-M729/F-M730: der Zugang steht NICHT mehr hier. Jede Engine setzt ihn aus ihrer eigenen Datei
         // (`sources/<key>.json`), sobald sie den Client benutzt — die Plugin-Konfiguration ist für die
         // Quellen keine zweite Ablage mehr.
+        // F-M1091: erst HIER laeuft der echte Dienst — der Cache-Index bleibt in Testlaeufen aus,
+        // weil der native SQLite-Anbieter dort nicht gestartet ist und ein Aufruf den Prozess beendet.
+        Registry.CacheIndex.MarkHostReady();
+        try
+        {
+            // F-M1091: der Index steht ab dem Start, nicht erst ab dem ersten Lauf — sonst meldet die
+            // Diagnose "off", obwohl die Ablage laengst gefuellt ist.
+            Registry.CacheIndex.Configure(Plugin.Instance?.DataFolderPath);
+        }
+        catch (Exception)
+        {
+        }
+
         var api = new ScribeApiClient(http);
         // The handler is built before the client, but the client owns the log channel: route the
         // retry lines back into it so a hidden retry still shows up.
@@ -189,6 +202,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             retry.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Retry] {Msg}", msg);
             return new TmdbImdbResolver(http, Plugin.Instance!.Configuration.TmdbApiKey);
         });
+        // F-M1073: beim Herunterfahren haengen die Registries ihren Kontext ab.
+        serviceCollection.AddHostedService<ScribeRegistryUnbinder>();
         serviceCollection.AddSingleton<ScribeEventDispatcher>();
         serviceCollection.AddSingleton<ScribeSchedulerCoordinator>();
         serviceCollection.AddSingleton<ScribeApiClient>();

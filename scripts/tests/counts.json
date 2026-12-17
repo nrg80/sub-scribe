@@ -1,6 +1,11 @@
 {
   "_note": "Bindung Test -> Suite fuer die Pruefungszahlen im Lastenheft. Der Pruefer vergleicht jede im Dokument genannte Zahl mit der Bindung hier und stellt sicher, dass die Suite diese Zahl noch traegt (Suite-Summe >= Summe der Testzahlen). Exakte Pruefung je Test braucht Gruppenmarken in der Suite; solange die fehlen, ist die Suite-Summe die harte Grenze.",
   "suites": {
+    "aifilter": {
+      "args": [
+        "<root>"
+      ]
+    },
     "archivecache": {
       "args": [
         "<root>"
@@ -30,6 +35,11 @@
     "followup": {
       "python": "scripts/tests/followup/check.py",
       "file": "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"
+    },
+    "formats": {
+      "args": [
+        "<root>"
+      ]
     },
     "gui-structure": {
       "python": "scripts/tests/gui-structure/check.py",
@@ -89,11 +99,13 @@
         "<root>"
       ]
     },
-    "subf2m": {
-      "args": []
-    },
     "spec-doc": {
       "python": "scripts/tests/spec-doc/check.py"
+    },
+    "statefile": {
+      "args": [
+        "<root>"
+      ]
     },
     "stopfire": {
       "args": [
@@ -107,22 +119,15 @@
       "invariant": false,
       "skip_run": "Suite braucht echte Globalisierung (de-Collation im Store); dotnet bricht auf diesem Host in TimeZoneInfo ab"
     },
+    "subf2m": {
+      "args": []
+    },
     "textfold": {
       "args": [
         "<root>"
       ]
     },
     "tvsubtitles": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "formats": {
-      "args": [
-        "<root>"
-      ]
-    },
-    "statefile": {
       "args": [
         "<root>"
       ]
@@ -2446,6 +2451,186 @@
       "checks": 3,
       "requirement": "F-M1063",
       "title": "Jede Ampel hat ihr eigenes Zeitlimit"
+    },
+    "T646": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1064",
+      "title": "Subjektsuche ohne Tabellenlast, Speicher zurueck"
+    },
+    "T647": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1065",
+      "title": "Der Seeder fragt, ohne zu behalten"
+    },
+    "T648": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1066",
+      "title": "Die Sprachfrage der Staffel ist eine Auskunft"
+    },
+    "T649": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1067",
+      "title": "Die Inhaltsfrage liest eine Auskunft"
+    },
+    "T650": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1068",
+      "title": "Eine Ja/Nein-Frage laedt keine Area"
+    },
+    "T651": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1069",
+      "title": "Die Kennungs-Wanderung sucht in der Datenbank"
+    },
+    "T652": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1070",
+      "title": "Der Seeder gibt seinen Speicher zurueck"
+    },
+    "T653": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1071",
+      "title": "Schreiben und vergessen"
+    },
+    "T654": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1072",
+      "title": "Eine auslaufende Generation laesst ihren Kontext los"
+    },
+    "T655": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1073",
+      "title": "Der Index eines Scans lebt einen Lauf"
+    },
+    "T656": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1074",
+      "title": "Der Upload loest nur die Warteschlange auf"
+    },
+    "T657": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1075",
+      "title": "Ein Registry-Zugriff je Scan"
+    },
+    "T658": {
+      "suite": "aifilter",
+      "checks": 6,
+      "requirement": "F-M1076",
+      "title": "Die Liste der automatischen Konten"
+    },
+    "T659": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1077",
+      "title": "Vier Marken je Upload-Gegenstand"
+    },
+    "T660": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1078",
+      "title": "Heap vor und nach dem Senden"
+    },
+    "T661": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1079",
+      "title": "Zugeteilte Bytes je Abschnitt"
+    },
+    "T662": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1080",
+      "title": "Zuordnung je Abschnitt einer Spur"
+    },
+    "T663": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1081",
+      "title": "Zuordnung der Vorbereitung je Paar"
+    },
+    "T664": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1082",
+      "title": "Zuordnung zwischen zwei Spuren"
+    },
+    "T665": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1083",
+      "title": "Zuordnung im Mitgliedspfad"
+    },
+    "T666": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1084",
+      "title": "Kostenschritte der Pruefung"
+    },
+    "T667": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1085",
+      "title": "Ein Spracherkenner je Prozess"
+    },
+    "T668": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1086",
+      "title": "Spracherkenner am Laufende freigeben"
+    },
+    "T669": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M1087",
+      "title": "Teure Hilfsmittel einmal bauen; Scan nennt Zuordnung"
+    },
+    "T670": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1089",
+      "title": "Download nennt Such- und Abrufkosten"
+    },
+    "T671": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1090",
+      "title": "Staffel-Index einmal lesen"
+    },
+    "T672": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M1091",
+      "title": "Cache-Index in eigener Datei"
+    },
+    "T673": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1092",
+      "title": "Index führt die Sprache"
+    },
+    "T674": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1093",
+      "title": "Index von aussen lesbar"
+    },
+    "T675": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1094",
+      "title": "ZIP-Bytes einmal halten"
     }
   }
 }

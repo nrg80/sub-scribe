@@ -731,7 +731,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch ein einzelnes
                 // SRT wird abgelegt — der Schluessel nennt die Eintragsnummer, also genau diese Datei,
                 // und die Ablage packt den Koerper in einen Ein-Eintrag-Behälter.
-                _ablage?.PutBody(ablageSchluessel, zip, request.MemberName);
+                _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
             }
 
             SourceFetchAnswer antwort = Unpack(zip, id, gewuenscht, behaelter, request.MemberName);

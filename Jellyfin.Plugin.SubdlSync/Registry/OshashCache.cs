@@ -100,14 +100,19 @@ public sealed class OshashCache
 
     public void Store(string mediaPath, string hash, long size, long mtimeUnix)
     {
-        _db.Oshashes.Upsert(new OshashEntity
+        var zeile = new OshashEntity
         {
             Id = mediaPath,
             Hash = hash,
             Size = size,
             MtimeUnix = mtimeUnix,
             Updated = DateTime.UtcNow
-        });
+        };
+        _db.Oshashes.Upsert(zeile);
+
+        // F-M1071: der Seeder schreibt JE DATEI eine Hash-Zeile und braucht sie danach nicht mehr.
+        // Ohne diesen Haken standen nach einem Scan alle Hash-Zeilen im Kontext.
+        _db.Oshashes.ForgetAfterSave(zeile);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash store {Path} {Hash}", mediaPath, hash);
     }
 

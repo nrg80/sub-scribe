@@ -780,11 +780,28 @@ public sealed class UploadPipeline : IPackFiller
         // F-M1049: die Bibliothek wird stueckweise gelesen — Kennungen und Platzfelder je Block, kein
         // Objekt bleibt ueber den Block hinaus am Leben. Bis 12.4.2.157 stand hier eine Liste aller
         // 2.765 Jellyfin-Objekte, die der Lauf bis zu seinem Ende mitfuehrte.
+        //
+        // F-M1074 (Betreiber 16.12.2026: „Ich muss ja nur das extrahieren, was ich an die engine
+        // uebergebe"): gibt es eine Warteschlange, wird NUR sie aufgeloest — je Eintrag ein Objekt,
+        // kein Bibliotheks-Walk. Gemessen am 16.12.2026: ein Upload-Lauf mit 19 Eintraegen las 1.701
+        // Objekte (3.683 ms) und beruehrte damit die ganze Bibliothek, obwohl 1.687 davon sofort
+        // uebersprungen wurden.
         var items = new List<UploadSlot>();
-        foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+        if (QueueFilter is { Count: > 0 })
         {
-            foreach (var it in block)
+            foreach (var kennung in QueueFilter)
             {
+                if (!Guid.TryParse(kennung, out var id))
+                {
+                    continue;
+                }
+
+                var it = _libraryManager.GetItemById(id);
+                if (it is not (Episode or Movie))
+                {
+                    continue;
+                }
+
                 var (im, tm, _, _, _) = ResolveIdsRaw(it);
                 // (user decision 08.09.2026): id-less items go to the BACK — their 15-min metadata
                 // ladder must not block items that already have ids. The decision is taken here, while
@@ -795,6 +812,27 @@ public sealed class UploadPipeline : IPackFiller
                     it.Name,
                     string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm),
                     it.DateCreated));
+            }
+
+            LogUtil.Detail(
+                _logger,
+                "[Sub Scribe] LAUF upload — {Count} item(s) from the queue, library not walked (F-M1074)",
+                items.Count);
+        }
+        else
+        {
+            foreach (var block in LibraryWalk.Blocks(_libraryManager, _config.SelectedLibraries, _logger))
+            {
+                foreach (var it in block)
+                {
+                    var (im, tm, _, _, _) = ResolveIdsRaw(it);
+                    items.Add(new UploadSlot(
+                        it.Id,
+                        it.Path,
+                        it.Name,
+                        string.IsNullOrWhiteSpace(im) && string.IsNullOrWhiteSpace(tm),
+                        it.DateCreated));
+                }
             }
         }
 
@@ -1080,10 +1118,21 @@ public sealed class UploadPipeline : IPackFiller
                 // (F-M487) sind Inhaltsurteile und gelten beiden Quellen gemeinsam; HI und plain bleiben
                 // getrennt, weil das Paar eine Variante ist.
                 long taktEntscheidung = System.Diagnostics.Stopwatch.GetTimestamp();
+                // F-M1081: was die Vorbereitung EINES Paares (einer Sprache) anfordert, bevor eine Spur
+                // rausgeht — die Zahl, die F-M1080 nicht sehen konnte.
+                long allocVorPlan = GC.GetTotalAllocatedBytes(false);
                 var plan = await packCoordinator
                     .FillAsync(packImdb, packSeason, packLang, packHi, slotQuellen, runCt)
                     .ConfigureAwait(false);
+                long entscheidungMs = (System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung)
+                    * 1000 / System.Diagnostics.Stopwatch.Frequency;
                 SeasonPackCoordinator.NoteFill(System.Diagnostics.Stopwatch.GetTimestamp() - taktEntscheidung);
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe-Probe] vorbereitung {Imdb} S{Season} [{Lang}] — {Ms} ms, {Mb:0.0} MB allocated, {Members} member(s), plan {Plan} (F-M1081)",
+                    packImdb, packSeason, SeasonPack.LangTag(packLang, packHi),
+                    entscheidungMs, (GC.GetTotalAllocatedBytes(false) - allocVorPlan) / 1048576.0,
+                    plan?.Ordered.Count ?? 0, plan == null ? "none" : "yes");
 
                 if (plan == null)
                 {
@@ -1290,6 +1339,7 @@ public sealed class UploadPipeline : IPackFiller
 
             LogUtil.Detail(_logger, "[Sub Scribe] LAUF upload — item {Index}/{Count} {Name} — previous item took {Ms} ms (F-M598)",
                 itemIndex + 1, items.Count, item.Name, itemTakt.ElapsedMilliseconds);
+            PhaseProbe.Start(_logger, itemIndex + 1, items.Count, item.Name);
             itemTakt.Restart();
             if (alleQuellenWeg)
             {
@@ -1947,10 +1997,14 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
+            // F-M1077: Kopf abgeschlossen (Hash, Quellenlage, Sichtung der Spuren) — vor der Extraktion.
+            PhaseProbe.Mark(_logger, "kopf");
+
             // F-M596: entweder das vorgezogene Ergebnis dieser Datei oder eine frische Extraktion.
             var (extracted, batchExit, ausVorlauf) = await vorlauf
                 .TakeOrExtractAsync(mediaPath, textPositions, _ffmpegPath, _logger, _config, runCt)
                 .ConfigureAwait(false);
+            PhaseProbe.Mark(_logger, "extraktion");
 
             // When the one-pass call failed as a whole (non-zero exit, spawn error or
             // exception), a null per stream is a SUSPICION, not a verdict — ffmpeg never
@@ -2737,6 +2791,8 @@ public sealed class UploadPipeline : IPackFiller
             // aber 9,5 s. Also wird jetzt auch die Schleife selbst vermessen: wie lange von der letzten
             // Spur bis zum Aufruf der Kette (Urteil, Store, Buchführung) und wie lange die Kette.
             var abstand = System.Diagnostics.Stopwatch.StartNew();
+            // F-M1082: zugeteilte Bytes zwischen zwei Spuren — die Luecke, die F-M1080 nicht sieht.
+            long allocLetzteSpur = GC.GetTotalAllocatedBytes(false);
             foreach (var cand in qaSurvivors)
             {
                 runCt.ThrowIfCancellationRequested();
@@ -2840,6 +2896,7 @@ public sealed class UploadPipeline : IPackFiller
                 }
 
                 long bisKette = abstand.ElapsedMilliseconds;
+                long allocBisKette = GC.GetTotalAllocatedBytes(false);
                 var ketteTakt = System.Diagnostics.Stopwatch.StartNew();
                 var result = await UploadSrtContentAsync(
                     cand.IsLoose ? cand.LoosePath : null,
@@ -2864,8 +2921,11 @@ public sealed class UploadPipeline : IPackFiller
                 // Kette (Urteil, Store-Zeilen, Vorbereitung), `Kette` = die vermessene Spur selbst.
                 LogUtil.Detail(
                     _logger,
-                    "[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms (F-M597)",
-                    cand.Lang, bisKette, ketteTakt.ElapsedMilliseconds);
+                    "[Sub Scribe] TAKT-SPUR {Lang} — gap since the last track {Abstand} ms, of which the chain {Kette} ms, allocated MB in the gap {MbGap:0.0} / in the chain {MbKette:0.0} (F-M597, F-M1082)",
+                    cand.Lang, bisKette, ketteTakt.ElapsedMilliseconds,
+                    (allocBisKette - allocLetzteSpur) / 1048576.0,
+                    (GC.GetTotalAllocatedBytes(false) - allocBisKette) / 1048576.0);
+                allocLetzteSpur = GC.GetTotalAllocatedBytes(false);
                 abstand.Restart();
 
                     // F-M590: drei Spuren hintereinander ohne Antwort irgendeiner Quelle — dann sind die
@@ -3118,6 +3178,9 @@ public sealed class UploadPipeline : IPackFiller
                 // bleibt als Zaehler fuer die Zusammenfassung stehen — die Pause haengt nicht mehr daran.
             }
 
+            // F-M1077: Versandschleife (QA, Slot, Senden, Store) abgeschlossen.
+            PhaseProbe.Mark(_logger, "versand");
+
             // F-M88c: when every candidate of this media file has been settled and none
             // failed, mark the whole file complete so future runs skip it entirely.
             if (itemHadCandidates && !itemHadFailures && mediaHash != null)
@@ -3138,6 +3201,7 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             // item done — fine-grained progress
+            PhaseProbe.Mark(_logger, "ende");
             MeldeFortschritt(progress, idx, summary, (double)idx / Math.Max(items.Count, 1) * 100);
         }
 
@@ -3268,7 +3332,11 @@ public sealed class UploadPipeline : IPackFiller
             PipelineRunLock.Release(
                 _logger,
                 "upload",
-                () => Plugin.Instance?.SharedDbContext.ReleaseTracker());
+                () =>
+                {
+                    Plugin.Instance?.SharedDbContext.ReleaseTracker();
+                    Qa.QaGates.ReleaseDetector(); // F-M1086
+                });
         }
     }
 
@@ -3913,6 +3981,9 @@ public sealed class UploadPipeline : IPackFiller
         // Sie steht auf `Detail` und ist damit nur im Detail-LogMode zu sehen.
         var takt = System.Diagnostics.Stopwatch.StartNew();
         long qaMs = 0, quellenMs = 0, slotMs = 0, versandMs = 0;
+        // F-M1080: dieselben Stellen wie die Zeiten, nur mit zugeteilten Bytes.
+        long allocTakt = GC.GetTotalAllocatedBytes(false);
+        long allocQa = 0, allocQuellen = 0, allocSlot = 0, allocVersand = 0;
 
         // F-M429 (operator order 03.11.2026): a position a pack of this run already carries is not
         // uploaded single. The pack is the only carrier — a second copy beside it would be the very
@@ -3981,6 +4052,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         qaMs = takt.ElapsedMilliseconds; // F-M597
+        allocQa = GC.GetTotalAllocatedBytes(false); // F-M1080
 
 
         // F-M29/F-M30: neutral filename, no user-identifying data; the content hash keeps two uploads
@@ -4244,6 +4316,7 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         quellenMs = takt.ElapsedMilliseconds; // F-M597
+        allocQuellen = GC.GetTotalAllocatedBytes(false); // F-M1080
 
         if (zustaendig.Count > 0)
         {
@@ -4254,7 +4327,11 @@ public sealed class UploadPipeline : IPackFiller
             // Rate zaehlt Spuren, sonst halbierte sie sich bei jeder zweiten Quelle.
             await _limiter.WaitForTransferSlotAsync(ct).ConfigureAwait(false);
             slotMs = takt.ElapsedMilliseconds; // F-M597
+            allocSlot = GC.GetTotalAllocatedBytes(false); // F-M1080
 
+            // F-M1078: der Versand ist der Posten, der je Gegenstand ~43 MB hinterlaesst — hier
+            // bekommt er seine eigene Zahl vor und nach den Quellenaufrufen.
+            long heapVorVersand = GC.GetTotalMemory(false);
             var laeufe = new Task<UploadResult>[zustaendig.Count];
             for (int i = 0; i < zustaendig.Count; i++)
             {
@@ -4263,13 +4340,20 @@ public sealed class UploadPipeline : IPackFiller
 
             var jeQuelle = await Task.WhenAll(laeufe).ConfigureAwait(false);
             versandMs = takt.ElapsedMilliseconds; // F-M597
+            allocVersand = GC.GetTotalAllocatedBytes(false); // F-M1080
+            long heapNachVersand = GC.GetTotalMemory(false);
 
             // F-M597: eine Zeile je Spur, die die Zeit zeigt statt sie zu vermuten.
             LogUtil.Detail(
                 _logger,
-                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms (F-M597)",
+                "[Sub Scribe] TAKT {Name} [{Lang}] — qa {Qa} ms, sources {Quellen} ms, slot wait {Slot} ms, send {Versand} ms, total {Gesamt} ms, heap {H1}->{H2} MB, alloc MB qa {Aq:0.0} / sources {Aq2:0.0} / slot {As:0.0} / send {Av:0.0} (F-M597, F-M1078, F-M1079, F-M1080)",
                 neutralName, lang,
-                qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds);
+                qaMs, quellenMs - qaMs, slotMs - quellenMs, versandMs - slotMs, takt.ElapsedMilliseconds,
+                heapVorVersand / (1024 * 1024), heapNachVersand / (1024 * 1024),
+                (allocQa - allocTakt) / 1048576.0,
+                (allocQuellen - allocQa) / 1048576.0,
+                (allocSlot - allocQuellen) / 1048576.0,
+                (allocVersand - allocSlot) / 1048576.0);
 
             // F-M594: der Anker fuer den naechsten Slot. Gesetzt nur, wenn mindestens eine Quelle
             // die Spur angenommen hat — ein Fehlschlag ohne Uebertragung soll den Takt nicht kosten
@@ -5997,6 +6081,8 @@ public sealed class UploadPipeline : IPackFiller
 
         var cachedTexts = new Dictionary<int, string?>();
         var fehlend = new List<int>();
+        // F-M1083: was der Mitgliedspfad je Folge anfordert — Spurenliste, Platte, Pruefung.
+        long allocMitglied = GC.GetTotalAllocatedBytes(false);
 
         // F-M803 (28.11.2026): nachgeschlagen werden nur die Spuren DIESER Sprache. Vorher lief die
         // Schleife ueber alle Dialogspuren der Datei, also ueber 36 bis 39 Positionen, von denen genau
@@ -6025,6 +6111,13 @@ public sealed class UploadPipeline : IPackFiller
                 fehlend.Add(position);
             }
         }
+
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] mitglied {Imdb} S{Season}E{Episode} [{Lang}] — streams+platte {Mb:0.0} MB, {Hit} from disk, {Miss} missing (F-M1083)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
+            (GC.GetTotalAllocatedBytes(false) - allocMitglied) / 1048576.0,
+            cachedTexts.Count, fehlend.Count);
 
         if (fehlend.Count > 0)
         {
@@ -6100,6 +6193,7 @@ public sealed class UploadPipeline : IPackFiller
             }
         }
 
+        long allocVorPruefung = GC.GetTotalAllocatedBytes(false);
         for (int attempt = 0; attempt < fillPositions.Count; attempt++)
         {
             int subPos = fillPositions[attempt];
@@ -6107,6 +6201,12 @@ public sealed class UploadPipeline : IPackFiller
                 item, mediaPath, cachedTexts, subPos, imdbId, season, episode, lang, hearingImpaired, out reason);
             if (member != null)
             {
+                LogUtil.Detail(
+                    _logger,
+                    "[Sub Scribe-Probe] mitglied {Imdb} S{Season}E{Episode} [{Lang}] — prüfung {Mb:0.0} MB, track {Nth}/{Count} (F-M1083)",
+                    imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
+                    (GC.GetTotalAllocatedBytes(false) - allocVorPruefung) / 1048576.0,
+                    attempt + 1, fillPositions.Count);
                 if (attempt > 0)
                 {
                     LogUtil.Normal(
@@ -6162,10 +6262,16 @@ public sealed class UploadPipeline : IPackFiller
 
         // F-M185: the same canonical form the single path uploads and hashes — a filler that skipped
         // this would hash its own bytes and prove nothing about the one that went up.
+        long a0 = GC.GetTotalAllocatedBytes(false);
         string srt = ContentHashRegistry.NormalizeSrt(extracted);
 
         long runtimeMs = (item.RunTimeTicks ?? 0) / 10_000;
         string? gate = GateReject(srt, lang, runtimeMs, out string? correctedLang);
+        long a1 = GC.GetTotalAllocatedBytes(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] prüfschritt {Imdb} S{Season}E{Episode} [{Lang}] — normalize+gate {Mb:0.0} MB (F-M1084)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired), (a1 - a0) / 1048576.0);
         if (gate != null)
         {
             reason = "quality gate: " + gate;
@@ -6194,6 +6300,11 @@ public sealed class UploadPipeline : IPackFiller
         var uploadedRow = string.IsNullOrWhiteSpace(proofMediaHash)
             ? null
             : Registry.GetEmbeds(proofMediaHash).FirstOrDefault(r => r.SubPos == subPos && r.Status == SubtitleStatus.Uploaded);
+        long a2 = GC.GetTotalAllocatedBytes(false);
+        LogUtil.Detail(
+            _logger,
+            "[Sub Scribe-Probe] prüfschritt {Imdb} S{Season}E{Episode} [{Lang}] — hash+nachweis {Mb:0.0} MB (F-M1084)",
+            imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired), (a2 - a1) / 1048576.0);
 
         // F-M429 (operator order 03.11.2026: "Erst packbildung dann Einzeluploads"): the pack runs BEFORE
         // the single uploads, so for a new episode it is the FIRST publication of this text. The old proof

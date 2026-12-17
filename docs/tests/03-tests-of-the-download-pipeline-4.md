@@ -30,6 +30,8 @@
 
 **T175:** The account filter of the download search — account identifier, no mis-grab on foreign uploaders, exclusion before the ranking and the switch including its label (F-M449).
 
+**T658:** Die Liste der automatischen Konten (F-M1076), in `aifilter`. **6 Prüfungen**. Beide Schlüssel der Liste greifen — mit eingesetzten Namen, damit der Test nicht an einem echten zweiten Konto hängt. Ein Nachbarname greift nicht. Die Ausschluss-Schleife leert nur die gelisteten Konten. Die ausgelieferte Liste ist nicht leer und normalisiert, und eine leere Liste schließt nichts aus.
+
 **T409:** The runtime window (F-M43), in `reporting`. **12 checks**. The tolerance is a share of the runtime with a fixed floor under it: 7 min for a film, 4 min for an episode, and neither floor is a configuration value. The share is the only setting: 0 leaves the floor alone, 20 % widens the window to a fifth of the runtime. The two reported cases of the run (88 % and 91 % of their film) sit inside the window, a genuinely cut subtitle is still rejected, and a missing runtime passes everything. The page carries the share and no field to type a floor in, and the verdict names the window applied.
 
 **T410:** Where the report switch lives (F-M747), in `reporting`. **10 checks**. A source file that says nothing falls back to the old value, and a source file with the tick set to off silences that source while the others keep reporting. The pipeline never asks the global switch and asks the source at every filing site, the download section carries no report switch, both sources with a report route declare the tick in their card, and the source without one carries none.

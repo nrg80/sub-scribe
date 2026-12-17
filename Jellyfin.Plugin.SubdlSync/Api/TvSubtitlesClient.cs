@@ -1630,10 +1630,73 @@ public sealed class TvSubtitlesClient
     /// <param name="language">The site's language code, e.g. <c>en</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>One entry per <c>.srt</c> member; empty when there is no usable archive.</returns>
+    /// <summary>
+    /// F-M1090: der Index einer Staffel-ZIP, einmal gelesen. Gemessen am 17.12.2026: 2.630 Fragen
+    /// an diese Quelle in einem Lauf, und JEDE las die ganze ZIP von der Platte und entpackte sie
+    /// neu — der einzige Posten, der die Spitze von +340 MB im Download erklaert. Gehalten wird nur
+    /// die LISTE der Eintraege (Name, Staffel, Folge, Sprache, HI), nicht die Bytes und nicht der
+    /// Text: wenige KB je Staffel statt zig MB je Frage.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<TvSubtitlesPackEntry>> PackIndex = new();
+
+    /// <summary>
+    /// F-M1090: der Index gilt je Client. Zwei Clients (Test, Neuaufbau der Quelle) teilen sich keinen
+    /// Eintrag — sonst beantwortet ein fremder Client die Frage, ohne die Seite je gesehen zu haben.
+    /// </summary>
+    private readonly string _indexScope = Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>F-M1090: wie viele Staffel-Indizes hoechstens gehalten werden.</summary>
+    private const int PackIndexLimit = 128;
+
+    /// <summary>
+    /// F-M1094: die Bytes der zuletzt gelesenen Staffel-ZIP. Der Index (F-M1090) spart das Entpacken
+    /// beim Suchen, aber <see cref="DownloadPackMemberAsync"/> holt je Folge die ZIP erneut von der
+    /// Platte — gemessen am 17.12.2026: 26 Lesevorgaenge fuer 3 Behälter in einem Lauf ueber 10 Folgen.
+    /// Gehalten werden hoechstens vier Behälter bis 4 MB, am Laufende freigegeben.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> PackBytes = new();
+    private const int PackBytesLimit = 4;
+    private const int PackBytesCeiling = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// F-M1090: gibt die gehaltenen Staffel-Indizes frei. Wird am Laufende gerufen, damit zwischen
+    /// zwei Laeufen nichts liegen bleibt.
+    /// </summary>
+    public static void ResetPackIndex()
+    {
+        PackIndex.Clear();
+        PackBytes.Clear(); // F-M1094
+    }
+
+    /// <summary>F-M1094: haelt einen Behälter im Speicher, gedeckelt und ohne Fehler nach aussen.</summary>
+    private void MerkeBytes(string? schluessel, byte[]? bytes)
+    {
+        if (schluessel is null || bytes is null || bytes.Length == 0 || bytes.Length > PackBytesCeiling)
+        {
+            return;
+        }
+
+        if (PackBytes.Count >= PackBytesLimit)
+        {
+            PackBytes.Clear();
+        }
+
+        PackBytes[_indexScope + "|" + schluessel] = bytes;
+    }
+
     public async Task<IReadOnlyList<TvSubtitlesPackEntry>> SeasonPackAsync(
         int showId, int season, string language, CancellationToken cancellationToken = default)
     {
         string lang = (language ?? string.Empty).Trim().ToLowerInvariant();
+
+        // F-M1090: derselbe Griff wird in einem Lauf hundertfach gestellt — der Index steht nach dem
+        // ersten Mal.
+        string indexKey = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", _indexScope, showId, season, lang);
+        if (PackIndex.TryGetValue(indexKey, out IReadOnlyList<TvSubtitlesPackEntry>? bekannt))
+        {
+            LastSeasonPackError = null;
+            return bekannt;
+        }
 
         // F-M768: kein Merker, kein Gedaechtnis. Die Bytes kommen aus der Ablage (oder aus EINEM Abruf)
         // und sind nach dem Entpacken wieder Freigabe; gehalten wird nur die Liste, die der Aufrufer
@@ -1674,6 +1737,16 @@ public sealed class TvSubtitlesClient
         }
 
         LastSeasonPackError = fehler;
+        if (fehler is null && files.Count > 0)
+        {
+            if (PackIndex.Count >= PackIndexLimit)
+            {
+                PackIndex.Clear(); // einfach und gedeckelt — ein Lauf braucht selten mehr als eine Handvoll
+            }
+
+            PackIndex[indexKey] = files;
+        }
+
         return files;
     }
 
@@ -1694,6 +1767,14 @@ public sealed class TvSubtitlesClient
         string? schluessel = ArchiveKey.ForTvstSeason(showId, season, language);
         LastSeasonArchiveMissingOnSite = false;
         LastSeasonArchiveFromCache = false;
+
+        // F-M1094: der Behälter steht schon im Speicher — kein Plattenzugriff, kein Entpacken.
+        if (schluessel is not null && PackBytes.TryGetValue(_indexScope + "|" + schluessel, out byte[]? gehalten))
+        {
+            LastSeasonArchiveFromCache = true;
+            return gehalten;
+        }
+
         try
         {
             if (_archives is not null
@@ -1704,6 +1785,7 @@ public sealed class TvSubtitlesClient
                 // Merker hat sich damit erledigt (F-M942).
                 VergissSeasonMiss(schluessel);
                 LastSeasonArchiveFromCache = true;
+                MerkeBytes(schluessel, gespeichert); // F-M1094
                 return gespeichert;
             }
 

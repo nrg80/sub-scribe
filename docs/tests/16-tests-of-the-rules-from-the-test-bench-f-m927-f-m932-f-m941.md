@@ -561,3 +561,23 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T644:** Leser verfolgen nicht (F-M1062), in `endpoints`. **2 Prüfungen**: die beiden Methoden `…Detached` gibt es, und die Leser benutzen sie.
 
 **T645:** Jede Ampel hat ihr eigenes Zeitlimit (F-M1063), in `endpoints`. **3 Prüfungen**: die Vorgabe im Vertrag, das eigene Limit von tvst (40 s), und der Abbruch mit dem Limit der betroffenen Ampel.
+
+**T646:** Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck (F-M1064), in `endpoints`. **2 Prüfungen**: `SubjectsOf` fragt mit Bedingung und Auskunft, und `ReleaseTracker` verdichtet den Speicher.
+
+**T647:** Der Seeder fragt, ohne zu behalten (F-M1065), in `endpoints`. **2 Prüfungen**: die Existenzpruefung zaehlt in der Datenbank, und die gesuchte Spur kommt ohne Verfolgung.
+
+**T648:** Die Sprachfrage einer Staffel ist eine Auskunft (F-M1066), in `endpoints`. **2 Prüfungen**: die Spuren liefern nur den Hash, und die Beistellungen fragen mit Bedingung.
+
+**T649:** Die Inhaltsfrage liest eine Auskunft (F-M1067), in `endpoints`. **2 Prüfungen**: Spuren und Beistellungen fragen mit Bedingung, und die Auskunft nennt die Felder des Urteils.
+
+**T650:** Eine Ja/Nein-Frage laedt keine Area (F-M1068), in `endpoints`. **2 Prüfungen**: `Exists` fragt die Datenbank ohne Verfolgung, und der Weg ueber `Rows()` ist fort.
+
+**T651:** Die Kennungs-Wanderung sucht in der Datenbank (F-M1069), in `endpoints`. **2 Prüfungen**: die Belege fragen mit Bedingung, und geschrieben wird einzeln.
+
+**T652:** Auch der Seeder gibt seinen Speicher am Ende zurueck (F-M1070), in `endpoints`. **2 Prüfungen**: der Scan ruft `ReleaseTracker` im `finally`, auf beiden Wegen.
+
+**T653:** Schreiben und vergessen (F-M1071), in `endpoints`. **3 Prüfungen**: `ForgetAfterSave` haengt die Zeile nach dem Schreiben ab, `Upsert` fragt bei einem Fehlschlag die Datenbank, und der Hash-Cache nutzt den Haken.
+
+**T654:** Eine auslaufende Generation laesst ihren Kontext los (F-M1072), in `endpoints`. **2 Prüfungen**: das Abhaengen nennt alle sechs Registries, und ein Dienst am Anwendungsende ruft es.
+
+**T655:** Der Index eines Scans lebt einen Lauf (F-M1073), in `endpoints`. **2 Prüfungen**: die Registratur kann ihren Index freigeben, und der Seeder tut es am Laufende.

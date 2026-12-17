@@ -671,3 +671,48 @@ Since 12.3.2.0 (schema 23) the plugin database is split in two, and this split i
 **F-M1061 [S]:** **Die Kennungsbildung fragt die Datenbank.** Jede neue Spur und jede neue Beistellung leitete ihre Datei ueber `Files.FindAll()` ab, jede neue Datei pruefte ihre Kennung mit einem `Any` ueber alle Dateien, und die Spurliste einer Datei las die ganze Spur-Tabelle. Weil diese Haken bei JEDER Zeile laufen, lagen im Lauf alle vier grossen Tabellen im Kontext: Spuren **13.431**, Beistellungen **1.833**, Dateien **1.697**, Oshash **1.695**. Es gilt: die Ableitung fragt mit ihrer Bedingung (`FindOneWhere`), die Kennungspruefung zaehlt (`CountWhere`), die Spurliste sucht ueber den Praefix (`FindWhere`). Gemessen in T643.
 
 **F-M1062 [S]:** **Leser verfolgen nicht.** `FindWhere` und `FindOneWhere` liefern verfolgte Zeilen — richtig fuer den Schreibpfad, falsch fuer einen Leser. Weil der Kontext so lange lebt wie der Prozess, sammelte jeder Leser seine Zeilen an: im Lauf lagen alle vier grossen Tabellen im Kontext (Spuren 13.431, Beistellungen 1.833, Dateien 1.697, Oshash 1.695), obwohl niemand sie schreiben wollte. Es gilt: fuer Leser gibt es `FindWhereDetached` und `FindOneWhereDetached` (`AsNoTracking`); die Ableitung der Datei zu einer Spur, die Spurliste einer Datei und der Oshash-Leser benutzen sie. Gemessen in T644.
+
+**F-M1064 [S]:** **Die Subjektsuche laedt keine Tabelle, und der Speicher geht am Laufende zurueck.** `SubjectsOf` holte fuer jedes Element die ganze Spur- und Beistellungstabelle als verfolgte Objekte; der Kontext behielt sie bis zum Prozessende. Es gilt: (a) Datei und Variante sucht die Datenbank, die Sprachform vergleicht der Speicher auf den Treffern. (b) Am Laufende, nachdem der Kontext seine Zeilen freigegeben hat, laeuft ein verdichtender GC — freigegebene Objekte allein geben den Speicher nicht zurueck. Beweis: T646.
+
+**F-M1065 [S]:** **Der Seeder fragt, ohne zu behalten.** `ObserveEmbed` sah je Datei nach, ob es die Medien- und die Spurzeile gibt, und liess beide verfolgt zurueck — der Seeder beruehrt aber jede Datei, also wuchs der Kontext mit dem Fortschritt. Es gilt: die Existenzpruefung zaehlt in der Datenbank, die gesuchte Spur kommt ohne Verfolgung, angehaengt wird erst beim Schreiben. Beweis: T647.
+
+## Anhang: Methoden der Speicherarbeit (F-M1064/F-M1065)
+
+Der geteilte Kontext lebt so lange wie der Prozess. Jede gelesene Zeile, die er verfolgt, kostet
+Objekt, Zustand und Schluesselabbild — und der GC kann sie nicht einsammeln, solange der Kontext
+sie haelt. Vier Methoden halten den Speicher klein; sie greifen in dieser Reihenfolge:
+
+**1. Die Bedingung gehoert in die Abfrage.** Statt eine Tabelle zu holen und im Speicher zu filtern,
+fragt die Bedingung die Datenbank (`FindWhere`, `FindOneWhere`, `CountWhere`, `Project(where, …)`).
+
+**2. Gelesen wird ohne Verfolgung, geschrieben mit.** `Project` liefert Auskuenfte (`AsNoTracking`),
+`FindOneWhereDetached` und `CountWhere` beantworten „gibt es die Zeile?" ohne sie zu behalten.
+Angehaengt wird erst, wenn wirklich geschrieben wird. Nachsehen ist keine Absicht zu schreiben.
+
+**3. Am Laufende gibt der Kontext seine Zeilen frei.** `ReleaseTracker()` leert den ChangeTracker und
+laesst den Seitencache fallen (`PRAGMA shrink_memory`). Das laeuft in einem `finally`, also auch nach
+einem Abbruch — fuer Upload und Download derselbe Weg.
+
+**4. Danach verdichtet der GC.** Ohne Verdichtung bleiben die freigegebenen Objekte als Loch im Heap
+liegen; der Kontext haelt dann nichts mehr, der Speicher ist trotzdem nicht zurueckgegeben. Der
+verdichtende Lauf erfolgt genau einmal je Lauf, nicht je Stapel.
+
+**Was noch offen ist:** Zeilen, die der Seeder wirklich schreibt („zuletzt gesehen", Hashes), bleiben
+bis zum Laufende verfolgt. Sie liessen sich alle paar hundert Dateien freigeben; das beruehrt offene
+Schreibarbeit und braucht eine eigene Regel — bis dahin gilt: freigegeben wird am Laufende.
+
+**F-M1066 [S]:** **Die Sprachfrage einer Staffel ist eine Auskunft.** `EpisodesWithLanguage` holte je Serie alle passenden Spuren verfolgt (`FindWhere`) und alle Beistellungen der Bibliothek (`FindAll()`), dazu die Dateien der Staffel als Objekte. Der Seeder fragt das je Serie, also wuchs der Kontext mit jeder Sprache. Es gilt: Dateien und Beistellungen fragen mit Bedingung und lesen nur die Spalten, die sie brauchen; von den Spuren kommt allein der Medien-Hash; die Sprachform vergleicht der Speicher auf den Treffern. Beweis: T648.
+
+**F-M1067 [S]:** **Die Inhaltsfrage liest eine Auskunft.** `IsContentUploadedFor` suchte einen Inhalt, indem es alle Spuren und alle Beistellungen lud (`FindAll()`) und im Speicher verglich — je Aufruf. Es gilt: der Inhalt ist der Schluessel der Frage, die Datenbank sucht ihn; gelesen werden nur die Felder, die das Urteil braucht. Beweis: T649.
+
+**F-M1068 [S]:** **Eine Ja/Nein-Frage laedt keine Area.** `Exists` beantwortete jede Frage ueber `Rows()`, und `Rows()` holt die ganze Tabelle in den Kontext. Die Inhaltspruefung fragte damit nach einem Text und hielt danach jede Spur und jede Beistellung; der Seeder loeste das einmal je Serie aus. Es gilt: erst was schon im Kontext steht (auch noch nicht geschriebene Zeilen), dann die Datenbank ohne Verfolgung. Beweis: T650.
+
+**F-M1069 [S]:** **Die Kennungs-Wanderung sucht in der Datenbank.** `RemapId` schrieb eine fremde Kennung um, indem es alle Belege lud (`FindAll()`) und im Speicher verglich — fuer eine Handvoll Treffer die ganze Tabelle, verfolgt bis zum Laufende. Es gilt: die zwei Kennungsspalten sucht die Datenbank, zurueck kommen nur die Schluessel der Treffer; geholt und geschrieben wird einzeln. Beweis: T651.
+
+**F-M1070 [S]:** **Auch der Seeder gibt seinen Speicher am Ende zurueck.** Sein Scan ist die letzte Arbeit des Laufs, aber nur Download und Upload riefen `ReleaseTracker()`; nach einem Seeder-Lauf blieb der Speicher deshalb stehen. Es gilt: der Scan gibt im `finally` frei und verdichtet, auf dem Erfolgs- wie auf dem Fehlerweg. Beweis: T652.
+
+**F-M1071 [S]:** **Schreiben und vergessen.** Eine Zeile, die nur angelegt wurde, muss nicht bis zum Laufende im Kontext stehen: `ForgetAfterSave` nimmt sie nach dem naechsten erfolgreichen Schreiben aus Kontext und Zeilenspeicher. Damit der naechste Lauf sie trotzdem findet, sucht `Upsert` bei einem Fehlschlag im Zeilenspeicher zusaetzlich in der Datenbank ueber den Primaerschluessel — sonst entstuende ein INSERT auf einen vorhandenen Schluessel. Der erste Nutzer ist der Hash-Cache des Seeders. Beweis: T653.
+
+**F-M1072 [S]:** **Eine auslaufende Generation laesst ihren Kontext los.** Die sechs statischen Registries (Tmdb-Antworten, ausgestrahlte Nummern, Pack-Urteile, Staffel-Aufraeumen, Ablehnungen, Titelsperre) halten den Datenkontext, und der haelt den Zeilenspeicher seiner Generation; solange sie ihn halten, kann keine Generation aus dem Speicher gehen. Es gilt: `Plugin.DetachStores()` haengt alle sechs ab, und ein Dienst am Anwendungsende (`ScribeRegistryUnbinder`) ruft es beim Herunterfahren. Beweis: T654.
+
+**F-M1073 [S]:** **Der Index eines Scans lebt einen Lauf.** Die Inhaltsregistratur baut fuer ihre Fragen einen Index ueber alle Spuren; er ist eine zweite Ablage derselben Zeilen. Es gilt: am Ende des Scans gibt der Seeder den Index frei (`ForgetIndexes`), damit weder Seeder noch Registratur die Spurtabelle ihrer Generation halten. Beweis: T654.

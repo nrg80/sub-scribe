@@ -695,6 +695,21 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.AttachLogger(logger);
     }
 
+    /// <summary>
+    /// F-M1072: die Registries lassen ihren Datenkontext los. Der Kontext haelt den Zeilenspeicher
+    /// seiner Generation; bleibt er ueber die Registries erreichbar, kann keine Generation aus dem
+    /// Speicher gehen — gemessen lagen neun nebeneinander.
+    /// </summary>
+    internal static void DetachStores()
+    {
+        Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(null);
+        Jellyfin.Plugin.SubScribe.Registry.AiredSeasonStore.Attach(null);
+        Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Attach(null);
+        Jellyfin.Plugin.SubScribe.Registry.SeasonPurge.Attach(null);
+        Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Attach(null);
+        Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(null);
+    }
+
     /// <inheritdoc />
     /// <summary>
     /// F-M750: jede geschriebene Einstellung nennt sich selbst. Der Betreiber fragte am 25.11.2026

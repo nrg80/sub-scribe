@@ -292,7 +292,7 @@ public sealed class ScribeSeeder
             // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
             _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
             Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
-            var profil = new ScanProfile();
+            var profil = new ScanProfile { AllocatedAtStart = GC.GetTotalAllocatedBytes(false) }; // F-M1088
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
@@ -484,7 +484,13 @@ public sealed class ScribeSeeder
                     string? hashDerFolge = null;
                     try
                     {
-                        hashDerFolge = new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext)
+                        // F-M1075 (Betreiber 16.12.2026: „Es ist die Verschwendung für eine kleine
+                        // Aufgabe"): der Scan baute je Item einen NEUEN ContentHashRegistry — und jeder
+                        // frische Zugriff liest die Tabelle der Datei-Hashes erneut. F-M1017 hatte das
+                        // schon fuer die Quellenpruefung abgestellt, die Zeile davor aber stehen lassen;
+                        // gemessen kostete der Scan damit 604 s fuer 2.771 Titel (218 ms je Titel, davon
+                        // 489 s in der Quellenpruefung). Jetzt gilt EIN Zugriff je Scan.
+                        hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
                             .GetMediaHash(mediaPath);
                     }
                     catch (Exception ex)
@@ -561,6 +567,17 @@ public sealed class ScribeSeeder
             // Commit even on the failure path: the observations recorded before it threw are as true
             // as the ones before a clean end, and dropping them would make the next pass redo them.
             scanDb?.EndBatch();
+
+            // F-M1070: der Scan ist die letzte Arbeit dieses Laufs — also gibt der Kontext hier seine
+            // Zeilen frei und verdichtet. Ohne diesen Aufruf blieb der Speicher nach einem Seeder-Lauf
+            // stehen, waehrend Download und Upload ihn schon zurueckgaben.
+            scanDb?.ReleaseTracker();
+
+            // F-M1072: der Index des Scans haengt an keiner Zeile mehr. Blieb er stehen, hielten
+            // Seeder und Registry die Spurtabelle ihrer Generation fuer immer.
+            _scanRegistry?.ForgetIndexes();
+            Qa.QaGates.ReleaseDetector(); // F-M1086
+            _scanRegistry = null;
         }
 
         return snapshot;
@@ -1878,6 +1895,9 @@ public sealed class ScribeSeeder
 
         public int Items { get; set; }
 
+        /// <summary>F-M1088: zugeteilte Bytes beim Start des Scans.</summary>
+        public long AllocatedAtStart { get; set; }
+
         public int Seen { get; set; }
 
         public bool UploadTorStart { get; set; }
@@ -1901,6 +1921,11 @@ public sealed class ScribeSeeder
                 GateItems,
                 LooseMs,
                 QuellenMs);
+            double allocMb = (GC.GetTotalAllocatedBytes(false) - AllocatedAtStart) / 1048576.0;
+            LogUtil.Detail(
+                logger,
+                "[Sub Scribe-Seed] scan allocation (F-M1088): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
+                allocMb, Items, Items == 0 ? 0 : allocMb / Items);
             var fragen = Registry.ContentHashRegistry.GateStats();
             if (fragen != null)
             {

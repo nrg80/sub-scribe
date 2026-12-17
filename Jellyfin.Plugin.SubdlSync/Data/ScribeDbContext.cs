@@ -512,6 +512,7 @@ public sealed class ScribeDbContext : IDisposable
         // same logger the registries log to — one line, one place.
         _db.Logger = logger;
         _db.Database.EnsureCreated();
+
         IdModel.EnsureTables(_db, logger);
         EnsureAiredSeasonsTable();
         EnsurePackSeasonsTable();
@@ -2276,6 +2277,19 @@ public sealed class ScribeSqliteContext : DbContext
     /// </para>
     /// </summary>
     /// <inheritdoc />
+    /// <summary>F-M1071: Haken, die nach einem erfolgreichen Schreiben laufen (Zeilen vergessen).</summary>
+    private readonly List<Action> _afterSave = new();
+
+    /// <summary>F-M1071: meldet einen Haken fuer das naechste erfolgreiche Schreiben an.</summary>
+    /// <param name="hook">Der Haken.</param>
+    internal void OnAfterSave(Action hook)
+    {
+        lock (Gate)
+        {
+            _afterSave.Add(hook);
+        }
+    }
+
     public override int SaveChanges()
     {
         // F-M1012 (Befund 13.12.2026, 18:00): die Meldung „A second operation was started on this context
@@ -2286,7 +2300,13 @@ public sealed class ScribeSqliteContext : DbContext
         // bereits gehaltenes Gate (SaveNow, ScribeSet.Upsert) bleibt also folgenlos.
         lock (Gate)
         {
-            return SaveChangesGated();
+            int geschrieben = SaveChangesGated();
+            foreach (var hook in _afterSave.ToList())
+            {
+                hook();
+            }
+
+            return geschrieben;
         }
     }
 
@@ -2409,6 +2429,20 @@ public sealed class ScribeSqliteContext : DbContext
                 // Ein Cache, der sich nicht freigeben laesst, ist kein Grund, einen Lauf zu verlieren.
             }
 
+            try
+            {
+                // F-M1064: die Zeilen sind freigegeben, der Speicher aber noch nicht zurueckgegeben —
+                // gemessen am 16.12.2026 blieb der Heap nach einem Lauf bei 194–199 MB, obwohl nur
+                // 8 Zeilen im Kontext standen. Ein verdichtender GC am Laufende gibt ihn zurueck;
+                // er kostet einen kurzen Halt, und danach ist kein Lauf mehr offen.
+                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            }
+            catch (Exception)
+            {
+                // Ein GC, der nicht laeuft, ist kein Grund, einen Lauf zu verlieren.
+            }
         }
     }
 
@@ -2983,6 +3017,45 @@ public sealed class ScribeSet<TEntity>
         _keyText = keyText;
         _onNew = onNew;
         _keySql = keySql;
+        _db.OnAfterSave(DetachForgotten);
+    }
+
+    /// <summary>F-M1071: Zeilen, die nach dem Schreiben niemand mehr braucht.</summary>
+    private readonly List<TEntity> _forget = new();
+
+    /// <summary>
+    /// F-M1071: schreiben und vergessen. Die Zeile wird nach dem naechsten erfolgreichen Schreiben
+    /// aus Kontext und Zeilenspeicher genommen — sie ist geschrieben, und wer sie nur angelegt hat,
+    /// haelt sie nicht. Der naechste Upsert findet sie ueber die Datenbank (F-M1071b).
+    /// </summary>
+    /// <param name="entity">Die eben geschriebene Zeile.</param>
+    public void ForgetAfterSave(TEntity entity)
+    {
+        lock (_db.Gate)
+        {
+            _forget.Add(entity);
+        }
+    }
+
+    private void DetachForgotten()
+    {
+        lock (_db.Gate)
+        {
+            foreach (var entity in _forget)
+            {
+                _rowCache.Remove(entity);
+                try
+                {
+                    _db.Entry(entity).State = EntityState.Detached;
+                }
+                catch (InvalidOperationException)
+                {
+                    // Nicht verfolgt ist auch abgehaengt.
+                }
+            }
+
+            _forget.Clear();
+        }
     }
 
     /// <summary>
@@ -3281,10 +3354,19 @@ public sealed class ScribeSet<TEntity>
     /// <returns>True when at least one row matches.</returns>
     public bool Exists(Expression<Func<TEntity, bool>> predicate)
     {
+        // F-M1068: eine Ja/Nein-Frage laedt keine Area. `Rows()` holt die GANZE Tabelle in den
+        // Kontext — ueber `Exists` fragte die Inhaltspruefung nach einem Text und hielt danach
+        // jede Spur und jede Beistellung. Erst was schon im Kontext steht (auch noch nicht
+        // geschriebene Zeilen), dann die Datenbank ohne Verfolgung.
         var compiled = predicate.Compile();
         lock (_db.Gate)
         {
-            return Rows().Any(compiled);
+            if (_rowCache.Count > 0 && _rowCache.Any(compiled))
+            {
+                return true;
+            }
+
+            return _db.Set<TEntity>().AsNoTracking().Any(predicate);
         }
     }
 
@@ -3339,6 +3421,25 @@ public sealed class ScribeSet<TEntity>
         }
 
         var existing = Rows().FirstOrDefault(r => string.Equals(_keyText(r), key, StringComparison.Ordinal));
+
+        // F-M1071b: eine Zeile, die geschrieben und vergessen wurde, kennt der Zeilenspeicher nicht
+        // mehr — die Datenbank kennt sie. Ohne diesen Blick entstuende beim naechsten Lauf ein INSERT
+        // auf einen vorhandenen Schluessel.
+        if (existing == null)
+        {
+            var primaer = _db.Model.FindEntityType(typeof(TEntity))?.FindPrimaryKey();
+            if (primaer != null)
+            {
+                var werte = primaer.Properties.Select(p => p.PropertyInfo?.GetValue(entity)).ToArray();
+                var ausDb = _db.Find<TEntity>(werte);
+                if (ausDb != null)
+                {
+                    _rowCache.Add(ausDb);
+                    existing = ausDb;
+                }
+            }
+        }
+
         if (existing == null)
         {
             // F-M671: die Kennung wird VOR dem Anhängen vergeben — eine Zeile ohne Kennung ist keine

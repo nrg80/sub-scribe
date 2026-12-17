@@ -602,7 +602,7 @@ public sealed class OsEngine : ISourceEngine
             // F-M980: der Koerper wandert in die Ablage — auch ein einzelnes SRT, das dafuer in
             // einen Ein-Eintrag-Behälter gepackt wird. Beim naechsten Mal kostet dieselbe Datei
             // weder Abruf noch Kontingent.
-            _context.ArchiveCache?.PutBody(cacheKey, bytes, name);
+            _context.ArchiveCache?.PutBody(cacheKey, bytes, name, request.Language);
 
             return new SourceFetchAnswer(bytes, name, satzId.Length > 0 ? satzId : dateiId,
                 SourceNeutral.ContentHash(bytes))

@@ -10,3 +10,5 @@
 
 **T88:** An unlabelled loose subtitle is detected and renamed, and a taken combination takes the next slot (F-M278)
 
+
+**T657:** Ein Scan baut einen Registry-Zugriff, nicht einen je Titel (F-M1075). **2 Pruefungen** in `endpoints`. Die erste verlangt `(_scanRegistry ??= new Registry.ContentHashRegistry(` an der Hash-Zeile des Seeders. Die zweite schliesst aus, dass dort wieder ein frischer Zugriff je Titel entsteht.

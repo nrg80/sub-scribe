@@ -29,36 +29,85 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// "SUBDL AI", "subdl_ai" and "SubDL.AI" all land on the same key; the comparison is EQUALITY,
 /// so a different account whose name merely starts the same way keeps its candidates.
 /// </para>
+/// <para>
+/// F-M1076: SubDL does not stay at one such account — measured on 2026-12-16, the site marks a
+/// second automated uploader with the same "AI translated" badge, and the badge itself never
+/// reaches the API. The filter therefore holds a LIST of normalised account keys instead of one
+/// name. Adding an account is one line in <see cref="Accounts"/>; nothing else moves.
+/// </para>
 /// </summary>
 public static class AiTranslatedSubs
 {
-    /// <summary>Normalised uploader key of the machine-translation account.</summary>
-    private const string Account = "subdlai";
+    /// <summary>
+    /// Normalised uploader keys of the machine-translation accounts. A new automated uploader is
+    /// added here — the name as SubDL shows it, with nothing but letters and digits left over
+    /// (`SUBDL AI` becomes `subdlai`); <see cref="Normalise"/> does that at run time as well.
+    /// </summary>
+    private static readonly string[] Accounts = { "subdlai" };
 
     /// <summary>
-    /// Whether an uploader name belongs to the machine-translation account.
+    /// Gets the accounts the filter currently knows, for diagnostics and tests.
+    /// </summary>
+    public static IReadOnlyList<string> KnownAccounts => Accounts;
+
+    /// <summary>
+    /// Whether an uploader name belongs to one of the machine-translation accounts.
     /// </summary>
     /// <param name="author">The <c>author</c> field of a search result.</param>
-    /// <returns>True when the name normalises to the account key.</returns>
-    public static bool IsAiUploader(string? author)
+    /// <returns>True when the name normalises to one of the account keys.</returns>
+    public static bool IsAiUploader(string? author) => IsAiUploader(author, Accounts);
+
+    /// <summary>
+    /// Whether an uploader name belongs to one of the given machine-translation accounts.
+    /// </summary>
+    /// <param name="author">The <c>author</c> field of a search result.</param>
+    /// <param name="accounts">Normalised or raw account names to compare against.</param>
+    /// <returns>True when the name normalises to one of the account keys.</returns>
+    public static bool IsAiUploader(string? author, IReadOnlyCollection<string>? accounts)
     {
-        if (string.IsNullOrWhiteSpace(author))
+        if (string.IsNullOrWhiteSpace(author) || accounts == null || accounts.Count == 0)
         {
             return false;
         }
 
-        var key = new string(author.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-        return key.Equals(Account, StringComparison.Ordinal);
+        string key = Normalise(author);
+        if (key.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (string? account in accounts)
+        {
+            if (string.IsNullOrWhiteSpace(account))
+            {
+                continue;
+            }
+
+            if (key.Equals(Normalise(account), StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
-    /// Removes every candidate of the machine-translation account from a pool, in place.
+    /// Removes every candidate of the machine-translation accounts from a pool, in place.
     /// </summary>
     /// <param name="pool">The candidate pool of one search; may be null or empty.</param>
     /// <returns>The number of candidates removed.</returns>
-    public static int Remove(IList<SubtitleCandidate>? pool)
+    public static int Remove(IList<SubtitleCandidate>? pool) => Remove(pool, Accounts);
+
+    /// <summary>
+    /// Removes every candidate of the given machine-translation accounts from a pool, in place.
+    /// </summary>
+    /// <param name="pool">The candidate pool of one search; may be null or empty.</param>
+    /// <param name="accounts">Normalised or raw account names to compare against.</param>
+    /// <returns>The number of candidates removed.</returns>
+    public static int Remove(IList<SubtitleCandidate>? pool, IReadOnlyCollection<string>? accounts)
     {
-        if (pool == null || pool.Count == 0)
+        if (pool == null || pool.Count == 0 || accounts == null || accounts.Count == 0)
         {
             return 0;
         }
@@ -66,7 +115,7 @@ public static class AiTranslatedSubs
         int removed = 0;
         for (int i = pool.Count - 1; i >= 0; i--)
         {
-            if (IsAiUploader(pool[i].Author))
+            if (IsAiUploader(pool[i].Author, accounts))
             {
                 pool.RemoveAt(i);
                 removed++;
@@ -75,4 +124,12 @@ public static class AiTranslatedSubs
 
         return removed;
     }
+
+    /// <summary>
+    /// Drops everything but letters and digits and lower-cases the rest.
+    /// </summary>
+    /// <param name="name">The account name as the API sends it.</param>
+    /// <returns>The comparison key.</returns>
+    private static string Normalise(string name) =>
+        new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 }
