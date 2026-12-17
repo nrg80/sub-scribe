@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.209",
-        "changelog": "v12.4.2.209: the cache index proves its file exists after creating the schema (F-M1091).",
+        "version": "12.4.2.210",
+        "changelog": "v12.4.2.210: the cache index needs no registration flag any more (F-M1091).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.209-dev/Jellyfin.Plugin.SubdlSync_12.4.2.209.zip",
-        "checksum": "f4a529b1f5ef77e9849961e244542ed0",
-        "timestamp": "2026-12-17T12:32:14Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.210-dev/Jellyfin.Plugin.SubdlSync_12.4.2.210.zip",
+        "checksum": "1472f54ebeeb6bf72c4fa1d013fe6fde",
+        "timestamp": "2026-12-17T12:37:23Z"
       }
     ]
   }
