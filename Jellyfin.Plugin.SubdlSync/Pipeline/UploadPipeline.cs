@@ -3332,7 +3332,11 @@ public sealed class UploadPipeline : IPackFiller
             PipelineRunLock.Release(
                 _logger,
                 "upload",
-                () => Plugin.Instance?.SharedDbContext.ReleaseTracker());
+                () =>
+                {
+                    Plugin.Instance?.SharedDbContext.ReleaseTracker();
+                    Qa.QaGates.ReleaseDetector(); // F-M1086
+                });
         }
     }
 

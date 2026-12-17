@@ -76,3 +76,5 @@
 **T666:** Die Pruefung nennt ihre zwei Kostenschritte (F-M1084). **2 Pruefungen** in `endpoints`. Die erste verlangt beide Marken. Die zweite verlangt beide Zeilen.
 
 **T667:** Der Spracherkenner wird einmal gebaut (F-M1085). **3 Pruefungen** in `endpoints`. Die erste verlangt das statische Feld samt Schloss. Die zweite verlangt, dass `DetectLanguage` keinen neuen Erkenner mehr baut. Die dritte verlangt den einen Aufruf `Detector().Detect`.
+
+**T668:** Der Spracherkenner wird am Laufende freigegeben (F-M1086). **3 Pruefungen** in `endpoints`. Die erste verlangt die Freigabe-Methode. Die zweite verlangt den Aufruf in beiden Laeufen. Die dritte verlangt den Aufruf im `finally` des Seeders.

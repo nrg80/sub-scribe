@@ -1756,7 +1756,11 @@ public sealed class DownloadPipeline : IDisposable
             PipelineRunLock.Release(
                 _logger,
                 "download",
-                () => Plugin.Instance?.SharedDbContext.ReleaseTracker());
+                () =>
+                {
+                    Plugin.Instance?.SharedDbContext.ReleaseTracker();
+                    Qa.QaGates.ReleaseDetector(); // F-M1086
+                });
         }
     }
 

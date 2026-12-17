@@ -576,6 +576,7 @@ public sealed class ScribeSeeder
             // F-M1072: der Index des Scans haengt an keiner Zeile mehr. Blieb er stehen, hielten
             // Seeder und Registry die Spurtabelle ihrer Generation fuer immer.
             _scanRegistry?.ForgetIndexes();
+            Qa.QaGates.ReleaseDetector(); // F-M1086
             _scanRegistry = null;
         }
 

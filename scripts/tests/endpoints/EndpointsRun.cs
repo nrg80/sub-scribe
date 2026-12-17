@@ -6448,8 +6448,8 @@ internal static class Program
             "Release ohne Nacharbeit");
         Check(
             "F-M970: beide Laeufe uebergeben die Tracker-Freigabe an Release",
-            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("() => Plugin.Instance?.SharedDbContext.ReleaseTracker()", StringComparison.Ordinal),
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs")).Contains("Plugin.Instance?.SharedDbContext.ReleaseTracker();", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs")).Contains("Plugin.Instance?.SharedDbContext.ReleaseTracker();", StringComparison.Ordinal),
             "ein Lauf uebergibt die Freigabe nicht");
 
 
@@ -7037,8 +7037,23 @@ internal static class Program
             && up1074.IndexOf("foreach (var block in LibraryWalk.Blocks(", StringComparison.Ordinal)
                 > up1074.IndexOf("var it = _libraryManager.GetItemById(id);", StringComparison.Ordinal),
             "der Walk steht weiter im Warteschlangen-Zweig");
-        // F-M1085: ein Spracherkenner je Prozess.
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
+        // F-M1086: Freigabe am Laufende.
+        var dl1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var se1086=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1086: die Freigabe-Methode steht bereit",
+            qa105.Contains("public static void ReleaseDetector()", StringComparison.Ordinal)
+            && qa105.Contains("_detector = null;", StringComparison.Ordinal),
+            "die Methode fehlt");
+        Check("F-M1086: beide Laeufe geben ihn frei",
+            up1074.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal)
+            && dl1086.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal),
+            "ein Lauf gibt ihn nicht frei");
+        Check("F-M1086: der Seeder gibt ihn im finally frei",
+            se1086.Contains("Qa.QaGates.ReleaseDetector();", StringComparison.Ordinal),
+            "der Seeder gibt ihn nicht frei");
+        // (qa105 oben deklariert)
+        // F-M1085: ein Spracherkenner je Prozess.
         Check("F-M1085: der Erkenner steht in einem statischen Feld mit Schloss",
             qa105.Contains("private static global::LanguageDetection.LanguageDetector? _detector;", StringComparison.Ordinal)
             && qa105.Contains("private static readonly object DetectorGate = new();", StringComparison.Ordinal),

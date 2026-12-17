@@ -2583,6 +2583,12 @@
       "checks": 3,
       "requirement": "F-M1085",
       "title": "Ein Spracherkenner je Prozess"
+    },
+    "T668": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1086",
+      "title": "Spracherkenner am Laufende freigeben"
     }
   }
 }

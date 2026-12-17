@@ -303,6 +303,19 @@ public static class QaGates
     private static readonly object DetectorGate = new();
     private static global::LanguageDetection.LanguageDetector? _detector;
 
+    /// <summary>
+    /// F-M1086: gibt das Modell am Laufende frei. Ein Erkenner kostet rund 45 MB; sie bis zum
+    /// naechsten Neustart zu halten waere billiger als ein Bau je Pruefung, aber immer noch 45 MB,
+    /// die kein Lauf braucht. Der naechste Lauf baut ihn einmal neu.
+    /// </summary>
+    public static void ReleaseDetector()
+    {
+        lock (DetectorGate)
+        {
+            _detector = null;
+        }
+    }
+
     private static global::LanguageDetection.LanguageDetector Detector()
     {
         if (_detector is { } vorhanden)
