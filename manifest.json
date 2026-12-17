@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.202",
-        "changelog": "v12.4.2.202: the cache index carries the language of every entry (F-M1092).",
+        "version": "12.4.2.203",
+        "changelog": "v12.4.2.203: the diagnostics name the cache index (F-M1093).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.202-dev/Jellyfin.Plugin.SubdlSync_12.4.2.202.zip",
-        "checksum": "164af2854961a315d682eee458e403af",
-        "timestamp": "2026-12-17T11:54:31Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.203-dev/Jellyfin.Plugin.SubdlSync_12.4.2.203.zip",
+        "checksum": "d32ca4bdf5c92c7a5d961878daa35445",
+        "timestamp": "2026-12-17T12:00:07Z"
       }
     ]
   }
