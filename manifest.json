@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.198",
-        "changelog": "v12.4.2.198: expensive helpers are built once; the scan reports its allocated bytes (F-M1087, F-M1088).",
+        "version": "12.4.2.199",
+        "changelog": "v12.4.2.199: every search and fetch in the download names its allocated bytes (F-M1089).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.198-dev/Jellyfin.Plugin.SubdlSync_12.4.2.198.zip",
-        "checksum": "fe873f55fb73d5322d8722a94eb29755",
-        "timestamp": "2026-12-17T06:45:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.199-dev/Jellyfin.Plugin.SubdlSync_12.4.2.199.zip",
+        "checksum": "0d97780deb4de8bbb37216c0cc44a6af",
+        "timestamp": "2026-12-17T10:36:25Z"
       }
     ]
   }
