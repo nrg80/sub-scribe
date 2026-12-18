@@ -250,6 +250,115 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
+    /// F-M1099: die Ampeln als Strom — jede Zeile geht raus, sobald ihre Quelle geantwortet hat.
+    /// <para>
+    /// Der Browser laesst sechs Verbindungen je Host zu; acht Einzelabrufe (sieben Ampeln und die
+    /// Verzeichnisse) kamen deshalb in zwei Wellen an. Ein Strom braucht eine Verbindung, und die
+    /// Reihenfolge der Zeilen ist die Reihenfolge der Antworten.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Der Abbruch des Aufrufers.</param>
+    /// <returns>Eine Zeile JSON je Ampel, am Ende <c>{"done":true}</c>.</returns>
+    [Authorize]
+    [HttpGet("Status/Stream")]
+    public async Task GetStatusStream(CancellationToken ct)
+    {
+        var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var plugin = Plugin.Instance;
+
+        Response.ContentType = "application/x-ndjson";
+        Response.Headers["Cache-Control"] = "no-store";
+
+        var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+
+        async Task ZeileAsync(object inhalt)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(inhalt, optionen) + "\n");
+            await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
+            await Response.Body.FlushAsync(ct).ConfigureAwait(false);
+        }
+
+        // Die Verzeichnisse haengen an keiner Quelle — sie gehen sofort raus.
+        await ZeileAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
+
+        using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
+        {
+            var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
+                new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
+                    statusHttp,
+                    _logger,
+                    TimeProvider.System,
+                    DataFolder: plugin?.DataFolderPath),
+                cfg);
+
+            var laeufe = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
+
+            laeufe.Add(Task.Run(async () =>
+            {
+                var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["tmdb"] = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
+                };
+                return ("tmdb", lichter);
+            }, ct));
+
+            foreach (var quelle in registry.Status)
+            {
+                var ein = quelle;
+                laeufe.Add(Task.Run(async () =>
+                {
+                    using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    eigenes.CancelAfter(ein.StatusTimeout);
+                    try
+                    {
+                        var antwort = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                        var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var licht in antwort.Lights)
+                        {
+                            lichter[licht.Key] = Licht(licht);
+                        }
+
+                        return (ein.Key, lichter);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        return (ein.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            [ein.Key] = new ApiStatusDto
+                            {
+                                Label = ein.Key,
+                                Configured = true,
+                                Light = "red",
+                                RateLimited = false,
+                                Message = ex is OperationCanceledException
+                                    ? "Zeitueberschreitung nach " + (int)ein.StatusTimeout.TotalSeconds + " s"
+                                    : Kurz(ex.Message),
+                            },
+                        });
+                    }
+                }, ct));
+            }
+
+            while (laeufe.Count > 0)
+            {
+                var fertig = await Task.WhenAny(laeufe).ConfigureAwait(false);
+                laeufe.Remove(fertig);
+                var (_, lichter) = await fertig.ConfigureAwait(false);
+                foreach (var kv in lichter)
+                {
+                    await ZeileAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
+                }
+            }
+        }
+
+        await ZeileAsync(new { done = true }).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// F-M1098: eine Quelle je Aufruf — die Seite malt jede Zeile, sobald ihre Antwort da ist.
     /// </summary>
     /// <param name="cfg">Die Konfiguration.</param>

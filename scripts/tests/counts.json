@@ -2655,6 +2655,12 @@
       "checks": 3,
       "requirement": "F-M1098",
       "title": "Each lamp asks for itself"
+    },
+    "T680": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1099",
+      "title": "The lamps arrive as one stream"
     }
   }
 }

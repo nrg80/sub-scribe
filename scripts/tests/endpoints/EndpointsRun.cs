@@ -7067,6 +7067,10 @@ internal static class Program
         Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal) && st1098.Contains("quellenSchluessel = \"tvsubtitles\"", StringComparison.Ordinal), "die Einzelabfrage fehlt");
         var page1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
         Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal");
+        // F-M1099: die Ampeln kommen als ein Strom, die Einzelabrufe bleiben Rueckfall.
+        Check("F-M1099: der Endpunkt schreibt NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "der Strom fehlt");
+        Check("F-M1099: jede Zeile wird sofort geschrieben", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(laeufe)", StringComparison.Ordinal), "der Flush je Zeile fehlt");
+        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("zurueckgefallen", StringComparison.Ordinal), "die Seite liest den Strom nicht");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

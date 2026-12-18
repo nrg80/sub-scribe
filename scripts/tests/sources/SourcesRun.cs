@@ -1815,8 +1815,10 @@ internal static class Program
         // Lichter rot faerbt): die Quellen werden parallel gefragt, jede mit eigenem Zeitlimit, und
         // eine Zeitueberschreitung trifft nur ihre eigene Ampeln.
         Console.WriteLine("(z2) Ein lahmes Quellenlicht faerbt nicht die ganze Ampel rot (F-M1041)");
+        // F-M1099: der Strom startet je Quelle eine eigene Aufgabe; die Sammelantwort sammelt sie mit
+        // Task.WhenAll. Beide Wege fragen parallel — keiner wartet die Quellen nacheinander ab.
         Check(statusQuelle.Contains("Task.WhenAll(abfragen)", StringComparison.Ordinal)
-              && !statusQuelle.Contains("foreach (var quelle in registry.Status)", StringComparison.Ordinal),
+              && statusQuelle.Contains("laeufe.Add(Task.Run(async () =>", StringComparison.Ordinal),
             "F-M1041: die Quellen werden parallel gefragt, nicht nacheinander");
         Check(statusQuelle.Contains("eigenes.CancelAfter(quelle.StatusTimeout)", StringComparison.Ordinal)
               && statusQuelle.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal),

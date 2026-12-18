@@ -2360,9 +2360,10 @@ workers.forEach(function (w) {
                 var box = document.querySelector('#ScribeStatusBox');
                 if (!box) { return; }
 
-                // F-M1098 (Betreiberanweisung 18.12.2026: "Ampeln zeichnen sobald da bitte"): jede Zeile
-                // fragt fuer sich. Vorher wartete die ganze Antwort auf die langsamste Quelle — tvst hat
-                // 40 s, gemessen 40,3 s am 18.12.2026 — und der Block stand so lange auf "Checking…".
+                // F-M1099 (Betreiberbefund 18.12.2026: "Es kommt in 2 Bloecken"): die Ampeln kommen als
+                // EIN Strom. Acht Einzelabrufe stiessen an die Grenze von sechs Verbindungen je Host und
+                // kamen deshalb in zwei Wellen; der Strom schreibt jede Zeile, sobald ihre Quelle
+                // geantwortet hat.
                 var lampen = [
                     ['#TmdbApiStatus', 'tmdb'],
                     ['#SubsourceStatus', 'subsource'],
@@ -2383,73 +2384,94 @@ workers.forEach(function (w) {
                 var dirList = document.querySelector('#ScribeDirStatusList');
                 if (dirList) { dirList.innerHTML = '<div class="fieldDescription">Loading…</div>'; }
 
-                // F-M861: die Quellenreihenfolge wartet auf die erste Antwort, nicht auf alle.
                 var freigegeben = false;
                 var freigeben = function () { if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); } };
-
-                // F-M861/F-M1098: haengt eine Quelle, darf die Reihenfolge trotzdem nicht ewig warten.
                 setTimeout(function () {
                     if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); }
                 }, 5000);
 
-                var holen = function (key) {
-                    var url = ApiClient.getUrl('Plugins/SubdlSync/Status');
-                    url += (url.indexOf('?') === -1 ? '?' : '&') + 'only=' + encodeURIComponent(key) + '&_t=' + Date.now();
-                    return fetch(url, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); });
+                var malen = function (key, dto) {
+                    var sel = ziel[String(key).toLowerCase()];
+                    if (sel && dto && dto.Light) {
+                        subdlSetLight(sel, String(dto.Light).toLowerCase(), dto.Message);
+                    }
                 };
 
-                var malen = function (data) {
-                    Object.keys(data || {}).forEach(function (key) {
-                        var dto = data[key];
-                        var sel = ziel[String(key).toLowerCase()];
-                        if (sel && dto && dto.Light) {
-                            subdlSetLight(sel, String(dto.Light).toLowerCase(), dto.Message);
-                        }
+                var verzeichnisse = function (dirs) {
+                    if (!dirList) { return; }
+                    dirs = dirs || [];
+                    if (dirs.length === 0) {
+                        dirList.innerHTML = '<div class="fieldDescription">No library directories found.</div>';
+                        return;
+                    }
+                    dirList.innerHTML = '';
+                    dirs.forEach(function (d) {
+                        var row = document.createElement('div');
+                        row.className = 'subdl-status-row';
+                        var colors = { red: '#a4262c', yellow: '#ffc107', green: '#107c10', grey: '#767676' };
+                        row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(d.Light || 'grey').toLowerCase()] || colors.grey) + ';"></span>' +
+                            '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
+                            // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
+                            '<span class="subdl-msg">' + (d.Message || '') + '</span>';
+                        dirList.appendChild(row);
                     });
                 };
 
-                var zeilenEinerQuelle = function (quelle) {
-                    return lampen.filter(function (l) {
-                        if (quelle === 'subdl') { return l[1] === 'subdl' || l[1] === 'subdlLogin'; }
-                        if (quelle === 'os') { return l[1] === 'os' || l[1] === 'osLogin'; }
-                        return l[1] === quelle;
-                    });
-                };
-
-                ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach(function (quelle) {
-                    holen(quelle).then(function (data) {
-                        malen(data);
-                        freigeben();
-                    }).catch(function () {
-                        zeilenEinerQuelle(quelle).forEach(function (l) {
-                            subdlSetLight(l[0], 'red', 'Status probe failed');
+                // Rueckfall: ohne Strom (alter Browser) je Quelle ein Abruf.
+                var einzeln = function () {
+                    var holen = function (key) {
+                        var url = ApiClient.getUrl('Plugins/SubdlSync/Status');
+                        url += (url.indexOf('?') === -1 ? '?' : '&') + 'only=' + encodeURIComponent(key) + '&_t=' + Date.now();
+                        return fetch(url, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); });
+                    };
+                    ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach(function (quelle) {
+                        holen(quelle).then(function (data) {
+                            Object.keys(data || {}).forEach(function (key) { malen(key, data[key]); });
+                            freigeben();
+                        }).catch(function () {
+                            lampen.forEach(function (l) {
+                                if ((quelle === 'subdl' && (l[1] === 'subdl' || l[1] === 'subdlLogin')) ||
+                                    (quelle === 'os' && (l[1] === 'os' || l[1] === 'osLogin')) ||
+                                    l[1] === quelle) {
+                                    subdlSetLight(l[0], 'red', 'Status probe failed');
+                                }
+                            });
+                            freigeben();
                         });
-                        freigeben();
                     });
+                    holen('directories').then(function (data) { verzeichnisse(data && data.directories); })
+                        .catch(function () { if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; } });
+                };
+
+                var url = ApiClient.getUrl('Plugins/SubdlSync/Status/Stream');
+                url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+                var zurueckgefallen = false;
+                fetch(url, { headers: subdlAuthHeaders() }).then(function (r) {
+                    if (!r.body || !r.body.getReader) { zurueckgefallen = true; einzeln(); return; }
+                    var reader = r.body.getReader();
+                    var decoder = new TextDecoder();
+                    var puffer = '';
+                    var lesen = function () {
+                        return reader.read().then(function (schritt) {
+                            if (schritt.done) { freigeben(); return; }
+                            puffer += decoder.decode(schritt.value, { stream: true });
+                            var zeilen = puffer.split('\n');
+                            puffer = zeilen.pop();
+                            zeilen.forEach(function (zeile) {
+                                if (!zeile.trim()) { return; }
+                                var dto = null;
+                                try { dto = JSON.parse(zeile); } catch (e) { return; }
+                                if (dto.done) { freigeben(); return; }
+                                if (dto.key === 'directories') { verzeichnisse(dto.directories); return; }
+                                malen(dto.key, dto.light);
+                            });
+                            return lesen();
+                        });
+                    };
+                    return lesen();
+                }).catch(function () {
+                    if (!zurueckgefallen) { zurueckgefallen = true; einzeln(); }
                 });
-
-                if (dirList) {
-                    holen('directories').then(function (data) {
-                        var dirs = (data && data.directories) || [];
-                        if (dirs.length === 0) {
-                            dirList.innerHTML = '<div class="fieldDescription">No library directories found.</div>';
-                            return;
-                        }
-                        dirList.innerHTML = '';
-                        dirs.forEach(function (d) {
-                            var row = document.createElement('div');
-                            row.className = 'subdl-status-row';
-                            var colors = { red: '#a4262c', yellow: '#ffc107', green: '#107c10', grey: '#767676' };
-                            row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(d.Light || 'grey').toLowerCase()] || colors.grey) + ';"></span>' +
-                                '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
-                                // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
-                                '<span class="subdl-msg">' + (d.Message || '') + '</span>';
-                            dirList.appendChild(row);
-                        });
-                    }).catch(function () {
-                        dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>';
-                    });
-                }
             }
 
             // ==== F-M688: Quellen — eine Karte je Engine, gebaut aus dem, was die Engine erklaert ====
