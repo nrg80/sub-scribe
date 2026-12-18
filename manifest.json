@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.217",
-        "changelog": "v12.4.2.217: the status lights arrive one by one over a single stream — no second wave from the browser's connection limit.",
+        "version": "12.4.2.218",
+        "changelog": "v12.4.2.218: the closing line names single files and season packs apart — a run that only got packs no longer reads as \"0 saved\".",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.217-dev/Jellyfin.Plugin.SubdlSync_12.4.2.217.zip",
-        "checksum": "1a2236746d6e614a978d9d6407e976d9",
-        "timestamp": "2026-12-18T13:53:53Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.218-dev/Jellyfin.Plugin.SubdlSync_12.4.2.218.zip",
+        "checksum": "2a1536494fbbc63fd4fef13d3e6992ef",
+        "timestamp": "2026-12-18T16:21:51Z"
       }
     ]
   }
