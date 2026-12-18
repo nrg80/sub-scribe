@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.214",
-        "changelog": "v12.4.2.214: postprocessing is no longer cut off after five minutes — a whole pile goes through in one run; before, a run managed 24 of 1281.",
+        "version": "12.4.2.215",
+        "changelog": "v12.4.2.215: each status light appears as soon as its own answer is in — the block no longer waits 40 s for the slowest source.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.214-dev/Jellyfin.Plugin.SubdlSync_12.4.2.214.zip",
-        "checksum": "f1d115acd6a14964da81e396e1eed52f",
-        "timestamp": "2026-12-18T12:28:46Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.215-dev/Jellyfin.Plugin.SubdlSync_12.4.2.215.zip",
+        "checksum": "f3aab28d9fa20fdb82cbfe0143e45ab6",
+        "timestamp": "2026-12-18T13:09:07Z"
       }
     ]
   }
