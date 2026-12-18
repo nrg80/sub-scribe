@@ -12,9 +12,9 @@
         "version": "12.4.2.218",
         "changelog": "v12.4.2.218: the closing line names single files and season packs apart — a run that only got packs no longer reads as \"0 saved\".",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.218-dev/Jellyfin.Plugin.SubdlSync_12.4.2.218.zip",
-        "checksum": "2a1536494fbbc63fd4fef13d3e6992ef",
-        "timestamp": "2026-12-18T16:21:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.218/Jellyfin.Plugin.SubdlSync_12.4.2.218.zip",
+        "checksum": "846642995260bd9e99cf2fc070ac73ea",
+        "timestamp": "2026-12-18T18:36:41Z"
       }
     ]
   }
