@@ -2661,6 +2661,12 @@
       "checks": 3,
       "requirement": "F-M1099",
       "title": "The lamps arrive as one stream"
+    },
+    "T681": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1100",
+      "title": "Single files and packs named apart"
     }
   }
 }

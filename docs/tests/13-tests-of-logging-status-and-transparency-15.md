@@ -69,3 +69,5 @@
 **T679:** Jede Ampel einzeln (F-M1098). **3 Pruefungen** in `endpoints`: der Endpunkt kennt `only`, er fragt genau eine Quelle (bzw. `tmdb`/`directories`), und die Seite feuert einen Abruf je Quelle statt eines Gesamtaufrufs.
 
 **T680:** Die Ampeln als Strom (F-M1099). **3 Pruefungen** in `endpoints`: der Endpunkt schreibt NDJSON mit Flush je Zeile, die Seite liest den Strom und faellt ohne `ReadableStream` auf die Einzelabrufe zurueck.
+
+**T681:** Einzeldateien und Pakete in der Schlusszeile (F-M1100). **2 Pruefungen** in `endpoints`: die Download-Zeile nennt "single file(s)", die Statistikzeile trennt "singles:" und "packs:".
