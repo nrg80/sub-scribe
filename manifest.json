@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.213",
-        "changelog": "v12.4.2.213: rejected uploads are cleaned up again — the postprocessing had taken every submission for a published entry, so 1281 of them stayed.",
+        "version": "12.4.2.214",
+        "changelog": "v12.4.2.214: postprocessing is no longer cut off after five minutes — a whole pile goes through in one run; before, a run managed 24 of 1281.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.213-dev/Jellyfin.Plugin.SubdlSync_12.4.2.213.zip",
-        "checksum": "26b51c0cf90ac7bb454902370298e32b",
-        "timestamp": "2026-12-18T11:34:53Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.214-dev/Jellyfin.Plugin.SubdlSync_12.4.2.214.zip",
+        "checksum": "f1d115acd6a14964da81e396e1eed52f",
+        "timestamp": "2026-12-18T12:28:46Z"
       }
     ]
   }
