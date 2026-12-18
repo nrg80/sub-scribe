@@ -7047,6 +7047,35 @@ internal static class Program
         Check("F-M1094: der Vorrat ist gedeckelt", tv1094.Contains("private const int PackBytesLimit = 4;", StringComparison.Ordinal), "die Grenze fehlt");
         Check("F-M1094: der Treffer steht vor dem Plattenzugriff", tv1094.Contains("PackBytes.TryGetValue(", StringComparison.Ordinal), "der Trefferpfad fehlt");
         Check("F-M1094: die Freigabe raeumt ihn mit ab", tv1094.Contains("PackBytes.Clear();", StringComparison.Ordinal), "die Freigabe fehlt");
+        // F-M1095: je Inhalt ein Kandidat je Item.
+        var up1095=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1095: die Kandidatenliste wird vor dem Senden gefiltert", up1095.Contains("var einmalig = new List<(bool IsLoose", StringComparison.Ordinal), "der Filter fehlt");
+        Check("F-M1095: der Schluessel ist der Inhalts-Hash", up1095.Contains("gesehen.TryGetValue(inhaltsHash, out string? zuerst)", StringComparison.Ordinal), "der Schluessel fehlt");
+        Check("F-M1095: der zweite Kandidat wird verworfen", up1095.Contains("einmal gesendet (F-M1095)", StringComparison.Ordinal), "die Verwerfung fehlt");
+        // F-M1096: `id` in der Einreichungsliste ist die Upload-Id.
+        var api1096=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        Check("F-M1096: die veroeffentlichte Liste nennt ihre Herkunft", api1096.Contains("OwnSubtitleEntry.FromJson(item, published: true)", StringComparison.Ordinal), "die Herkunft fehlt");
+        Check("F-M1096: nur die veroeffentlichte Liste setzt die Eintrags-Id", api1096.Contains("e.EntryId = listedId;", StringComparison.Ordinal) && api1096.Contains("if (published)", StringComparison.Ordinal), "die Trennung fehlt");
+        Check("F-M1096: der Zustand liest weiter das Wort", ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlMaintenance.cs")).Contains("entry.Status.Contains(\"reject\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal), "die Wortpruefung fehlt");
+        // F-M1097: kein Laufzeitdeckel fuer den Nachlauf.
+        Check("F-M1097: das Deckelfeld ist weg", !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs")).Contains("PostprocessMaxRuntimeMinutes", StringComparison.Ordinal), "das Feld steht noch");
+        Check("F-M1097: der Nachlauf laeuft ohne Zeitlimit", up1095.Contains("var ct = CancellationToken.None;", StringComparison.Ordinal) && up1095.Contains("F-M1097", StringComparison.Ordinal), "das Limit steht noch");
+        Check("F-M1097: die Spec nennt das Feld nicht mehr", !ReadText(Path.Combine(root, "docs/specification/05-upload-postprocessing.md")).Contains("`PostprocessMaxRuntimeMinutes` (Default 5", StringComparison.Ordinal), "die Spec verspricht das Feld noch");
+        // F-M1098: eine Ampel je Aufruf.
+        var st1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M1098: der Endpunkt kennt `only`", st1098.Contains("[FromQuery] string? only = null", StringComparison.Ordinal), "der Parameter fehlt");
+        Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal) && st1098.Contains("quellenSchluessel = \"tvsubtitles\"", StringComparison.Ordinal), "die Einzelabfrage fehlt");
+        var page1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal");
+        // F-M1099: die Ampeln kommen als ein Strom, die Einzelabrufe bleiben Rueckfall.
+        Check("F-M1099: der Endpunkt schreibt NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "der Strom fehlt");
+        Check("F-M1099: jede Zeile wird sofort geschrieben", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(laeufe)", StringComparison.Ordinal), "der Flush je Zeile fehlt");
+        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("zurueckgefallen", StringComparison.Ordinal), "die Seite liest den Strom nicht");
+        // F-M1100: Einzeldateien und Pakete stehen getrennt, damit "0 saved" nicht wie Leerlauf aussieht.
+        var dl1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var plg1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1100: die Download-Zeile nennt Einzeldateien", dl1100.Contains("savedLabel + \" single file(s) ({SavedSubs} subtitle(s) in them)", StringComparison.Ordinal), "die Download-Zeile sagt weiter nur saved");
+        Check("F-M1100: die Statistik trennt singles und packs", plg1100.Contains("singles: {Subs} subtitle(s) in {Files} file(s); packs: {PackSubs}", StringComparison.Ordinal), "die Statistik fasst beides in eine Klammer");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

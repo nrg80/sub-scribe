@@ -300,7 +300,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         var statsLog = _loggerFactory?.CreateLogger("SubDL-Stats")
             ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         statsLog.LogInformation(
-            "[Sub Scribe] statistics +{Up} up / +{Down} down ({Subs} subtitle(s) in {Files} file(s), {PackSubs} in {Packs} pack(s)) -> now {TotalUp} up / {TotalDown} down since {Since}",
+            "[Sub Scribe] statistics +{Up} up / +{Down} down — singles: {Subs} subtitle(s) in {Files} file(s); packs: {PackSubs} subtitle(s) in {Packs} pack(s) -> now {TotalUp} up / {TotalDown} down since {Since}",
             uploaded,
             downloaded,
             downloadedSubs,

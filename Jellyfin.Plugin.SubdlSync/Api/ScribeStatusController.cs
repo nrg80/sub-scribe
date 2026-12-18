@@ -128,10 +128,18 @@ public class ScribeStatusController : ControllerBase
     /// <returns>Status object with subdl, tmdb and directory entries.</returns>
     [Authorize]
     [HttpGet("Status")]
-    public async Task<IActionResult> GetStatus(CancellationToken ct)
+    public async Task<IActionResult> GetStatus(CancellationToken ct, [FromQuery] string? only = null)
     {
         var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var plugin = Plugin.Instance;
+
+        // F-M1098 (Betreiberanweisung 18.12.2026: "Ampeln zeichnen sobald da bitte"): eine Quelle je
+        // Aufruf. Vorher wartete die ganze Antwort auf die langsamste — tvst hat 40 s (F-M1063), und
+        // so lange stand der ganze Block auf "Checking…" (gemessen 40,3 s am 18.12.2026).
+        if (!string.IsNullOrWhiteSpace(only))
+        {
+            return await GetSingleStatusAsync(cfg, plugin, only!.Trim(), ct).ConfigureAwait(false);
+        }
 
         // F-M730 (Betreiber-Entscheidung 24.11.2026: „Auch das könnte man in die maintenance/status
         // engine einbringen."): Die Seite baut keine Quellen-Clients mehr und liest keine Zugangsdaten
@@ -198,26 +206,7 @@ public class ScribeStatusController : ControllerBase
 
                 foreach (var licht in antwort.Lights)
                 {
-                    lichter[licht.Key] = new ApiStatusDto
-                    {
-                        // F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen
-                        // lassen"): die Beschriftung bleibt VOLLSTAENDIG — Adresse und " API" gehoeren zum
-                        // Namen der Quelle. Gekuerzt werden nur die Systemmeldungen, und was dann noch zu
-                        // breit ist, schneidet die Zeile mit Auslassungspunkten.
-                        Label = licht.Label,
-                        Configured = licht.Configured,
-                        Light = licht.Health switch
-                        {
-                            Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Good => "green",
-                            Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn => "yellow",
-                            _ => "red",
-                        },
-                        RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
-                        // F-M851: AUCH die Meldung, die eine Engine selbst liefert, geht durch die Kurzform —
-                        // sonst stand die SSL-Meldung von tvsubtitles weiter in voller Länge in der Ampel
-                        // (gemessen auf prod am 01.12.2026 nach 12.4.0.23).
-                        Message = Kurz(licht.Message),
-                    };
+                    lichter[licht.Key] = Licht(licht);
                 }
             }
         }
@@ -259,6 +248,219 @@ public class ScribeStatusController : ControllerBase
         };
         return Ok(result);
     }
+
+    /// <summary>
+    /// F-M1099: die Ampeln als Strom — jede Zeile geht raus, sobald ihre Quelle geantwortet hat.
+    /// <para>
+    /// Der Browser laesst sechs Verbindungen je Host zu; acht Einzelabrufe (sieben Ampeln und die
+    /// Verzeichnisse) kamen deshalb in zwei Wellen an. Ein Strom braucht eine Verbindung, und die
+    /// Reihenfolge der Zeilen ist die Reihenfolge der Antworten.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Der Abbruch des Aufrufers.</param>
+    /// <returns>Eine Zeile JSON je Ampel, am Ende <c>{"done":true}</c>.</returns>
+    [Authorize]
+    [HttpGet("Status/Stream")]
+    public async Task GetStatusStream(CancellationToken ct)
+    {
+        var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var plugin = Plugin.Instance;
+
+        Response.ContentType = "application/x-ndjson";
+        Response.Headers["Cache-Control"] = "no-store";
+
+        var optionen = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+
+        async Task ZeileAsync(object inhalt)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(inhalt, optionen) + "\n");
+            await Response.Body.WriteAsync(bytes, ct).ConfigureAwait(false);
+            await Response.Body.FlushAsync(ct).ConfigureAwait(false);
+        }
+
+        // Die Verzeichnisse haengen an keiner Quelle — sie gehen sofort raus.
+        await ZeileAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
+
+        using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
+        {
+            var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
+                new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
+                    statusHttp,
+                    _logger,
+                    TimeProvider.System,
+                    DataFolder: plugin?.DataFolderPath),
+                cfg);
+
+            var laeufe = new List<Task<(string Key, Dictionary<string, ApiStatusDto> Lichter)>>();
+
+            laeufe.Add(Task.Run(async () =>
+            {
+                var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["tmdb"] = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
+                };
+                return ("tmdb", lichter);
+            }, ct));
+
+            foreach (var quelle in registry.Status)
+            {
+                var ein = quelle;
+                laeufe.Add(Task.Run(async () =>
+                {
+                    using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    eigenes.CancelAfter(ein.StatusTimeout);
+                    try
+                    {
+                        var antwort = await ein.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                        var lichter = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var licht in antwort.Lights)
+                        {
+                            lichter[licht.Key] = Licht(licht);
+                        }
+
+                        return (ein.Key, lichter);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        return (ein.Key, new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            [ein.Key] = new ApiStatusDto
+                            {
+                                Label = ein.Key,
+                                Configured = true,
+                                Light = "red",
+                                RateLimited = false,
+                                Message = ex is OperationCanceledException
+                                    ? "Zeitueberschreitung nach " + (int)ein.StatusTimeout.TotalSeconds + " s"
+                                    : Kurz(ex.Message),
+                            },
+                        });
+                    }
+                }, ct));
+            }
+
+            while (laeufe.Count > 0)
+            {
+                var fertig = await Task.WhenAny(laeufe).ConfigureAwait(false);
+                laeufe.Remove(fertig);
+                var (_, lichter) = await fertig.ConfigureAwait(false);
+                foreach (var kv in lichter)
+                {
+                    await ZeileAsync(new { key = kv.Key, light = kv.Value }).ConfigureAwait(false);
+                }
+            }
+        }
+
+        await ZeileAsync(new { done = true }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// F-M1098: eine Quelle je Aufruf — die Seite malt jede Zeile, sobald ihre Antwort da ist.
+    /// </summary>
+    /// <param name="cfg">Die Konfiguration.</param>
+    /// <param name="plugin">Die Plugin-Instanz (Datenordner).</param>
+    /// <param name="key">Die Quelle (<c>subdl</c>, <c>tvst</c>, …), <c>tmdb</c> oder <c>directories</c>.</param>
+    /// <param name="ct">Der Abbruch des Aufrufers.</param>
+    /// <returns>Nur die Lichter dieser einen Quelle beziehungsweise ihre Verzeichnisliste.</returns>
+    private async Task<IActionResult> GetSingleStatusAsync(PluginConfiguration cfg, Plugin? plugin, string key, CancellationToken ct)
+    {
+        if (string.Equals(key, "directories", StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["directories"] = CheckDirectories(cfg),
+            });
+        }
+
+        if (string.Equals(key, "tmdb", StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["tmdb"] = await CheckTmdbAsync(cfg, ct).ConfigureAwait(false),
+            });
+        }
+
+        var antworten = new Dictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
+        using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
+        {
+            var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
+                new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
+                    statusHttp,
+                    _logger,
+                    TimeProvider.System,
+                    DataFolder: plugin?.DataFolderPath),
+                cfg);
+
+            // F-M1098: die Lampe heisst anders als die Quelle (Lampe "tvst", Quelle "tvsubtitles").
+            // Ohne diese Uebersetzung antwortete der Einzelabruf mit 404 und die Seite malte genau
+            // die Zeilen rot, die am laengsten brauchen (gemessen 18.12.2026 an 12.4.2.215).
+            var quellenSchluessel = key;
+            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "tvsubtitles"; }
+            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "moviesubtitles"; }
+
+            var quelle = registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase));
+            if (quelle == null)
+            {
+                return NotFound(new { error = "unknown lamp '" + key + "'" });
+            }
+
+            using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            eigenes.CancelAfter(quelle.StatusTimeout);
+            try
+            {
+                var antwort = await quelle.StatusAsync(eigenes.Token).ConfigureAwait(false);
+                foreach (var licht in antwort.Lights)
+                {
+                    antworten[licht.Key] = Licht(licht);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                antworten[key] = new ApiStatusDto
+                {
+                    Label = key,
+                    Configured = true,
+                    Light = "red",
+                    RateLimited = false,
+                    Message = ex is OperationCanceledException
+                        ? "Zeitueberschreitung nach " + (int)quelle.StatusTimeout.TotalSeconds + " s"
+                        : Kurz(ex.Message),
+                };
+            }
+        }
+
+        return Ok(antworten);
+    }
+
+    /// <summary>
+    /// F-M851: eine Ampel aus der Selbstauskunft einer Quelle — an einer Stelle, damit der
+    /// Gesamtaufruf und der Einzelaufruf (F-M1098) dieselbe Form liefern.
+    /// </summary>
+    /// <param name="licht">Das Licht der Quelle.</param>
+    /// <returns>Die Kachel der Seite.</returns>
+    private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
+    {
+        // F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
+        // Beschriftung bleibt VOLLSTAENDIG — Adresse und " API" gehoeren zum Namen der Quelle.
+        Label = licht.Label,
+        Configured = licht.Configured,
+        Light = licht.Health switch
+        {
+            Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Good => "green",
+            Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn => "yellow",
+            _ => "red",
+        },
+        RateLimited = licht.Health == Jellyfin.Plugin.SubScribe.Sources.SourceHealth.Warn,
+        Message = Kurz(licht.Message),
+    };
 
     /// <summary>
     /// Reads the cumulative GUI counters from the database.

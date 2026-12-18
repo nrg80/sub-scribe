@@ -859,12 +859,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public DateTime? PostprocessWatermarkUtc { get; set; }
 
-    /// <summary>
-    /// F-M176: max runtime in minutes for one postprocessing run. Safety kill-switch.
-    /// Default 5 minutes.
-    /// </summary>
-    public int PostprocessMaxRuntimeMinutes { get; set; } = 5;
-
     #region QA gates (B2, F-M13–M16) — the release-aware duplicate pre-check (F-M17a) lives in postprocessing (F-M184)
 
     /// <summary>

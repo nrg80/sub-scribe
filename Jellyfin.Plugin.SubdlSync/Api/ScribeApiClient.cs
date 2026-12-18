@@ -2026,7 +2026,7 @@ public sealed class ScribeApiClient
                 int added = 0;
                 foreach (var item in subsEl.EnumerateArray())
                 {
-                    var entry = OwnSubtitleEntry.FromJson(item);
+                    var entry = OwnSubtitleEntry.FromJson(item, published: true);
                     if (entry == null || entry.HandleId <= 0)
                     {
                         continue;
@@ -3228,7 +3228,7 @@ public sealed class OwnSubtitleEntry
     public string? ContentHash { get; set; }
 
     /// <summary>Parses a /user/mySubtitles array element.</summary>
-    public static OwnSubtitleEntry? FromJson(JsonElement el)
+    public static OwnSubtitleEntry? FromJson(JsonElement el, bool published = false)
     {
         // F-M532: falsche Feldgestalt -> melden und den Eintrag fallen lassen (nicht raten).
         if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckOwnEntry(el), "own subtitle list"))
@@ -3249,8 +3249,22 @@ public sealed class OwnSubtitleEntry
         // `id`, so `id` fills both and the upload id overwrites when it is reported separately.
         if (sub.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.Number)
         {
-            e.EntryId = JsonAnomalies.ToInt(idEl, "id");
-            e.UploadId = e.EntryId;
+            int listedId = JsonAnomalies.ToInt(idEl, "id");
+
+            // F-M1096: `id` means two different things. In the published list it is the entry id
+            // (what deletePublishedSubtitle takes); in the submission list it is the UPLOAD id
+            // (deleteSubtitle). Writing both into EntryId made every submission look published —
+            // StateOf answered "Accepted" for rows SubDL had rejected, so the postprocessing never
+            // cleaned anything (measured 18.12.2026: 1.263 rows fetched, 0 rejected seen).
+            if (published)
+            {
+                e.EntryId = listedId;
+                e.UploadId = listedId;
+            }
+            else
+            {
+                e.UploadId = listedId;
+            }
         }
 
         if (sub.TryGetProperty("subtitles_uploaded_id", out var uploadedIdEl))

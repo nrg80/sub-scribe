@@ -377,7 +377,9 @@ def main():
     # quota already had one; stats and workers were added so no layer can serve a stale body.
     check("stats request carries a cache-buster", "statsUrl += (statsUrl.indexOf('?')" in html)
     check("workers request carries a cache-buster", "wUrl += (wUrl.indexOf('?')" in html)
-    check("status request carries a cache-buster", "statusUrl += (statusUrl.indexOf('?')" in html)
+    # F-M1098: die Statusanfrage laeuft je Ampel; der Cache-Buster steht am gemeinsamen Abruf.
+    check("status request carries a cache-buster",
+          "url += (url.indexOf('?')" in html and "'only=' + encodeURIComponent(key)" in html)
     check("quota request carries a cache-buster", "subdlQ += (subdlQ.indexOf('?')" in html)
 
     # ---- 3. The one refresh reloads ALL five readouts ----

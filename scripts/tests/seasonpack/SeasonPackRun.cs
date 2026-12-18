@@ -772,7 +772,9 @@ internal static class Program
         """;
         using (var doc = System.Text.Json.JsonDocument.Parse(publishedWithBoth))
         {
-            var entry = Jellyfin.Plugin.SubScribe.Api.OwnSubtitleEntry.FromJson(doc.RootElement);
+            // F-M1096: die veroeffentlichte Liste nennt ihre Herkunft — nur dort ist `id` die
+            // Eintrags-Id; in der Einreichungsliste ist dieselbe Zahl die Upload-Id.
+            var entry = Jellyfin.Plugin.SubScribe.Api.OwnSubtitleEntry.FromJson(doc.RootElement, published: true);
             Check(entry != null && entry!.EntryId == 3758706,
                 "F-M435: the published entry carries its own entry id");
             Check(entry!.UploadId == 380828,
@@ -788,8 +790,8 @@ internal static class Program
         using (var doc = System.Text.Json.JsonDocument.Parse(pending))
         {
             var entry = Jellyfin.Plugin.SubScribe.Api.OwnSubtitleEntry.FromJson(doc.RootElement);
-            Check(entry != null && entry!.EntryId == 380865 && entry.UploadId == 380865,
-                "F-M435: a submission reports its upload id as id — both fields agree");
+            Check(entry != null && entry!.EntryId == 0 && entry.UploadId == 380865,
+                "F-M1096: a submission reports its upload id as id and carries no entry id");
             Check(entry!.HandleId == 380865,
                 "F-M435: without a published entry the upload id stays the handle");
         }

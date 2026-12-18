@@ -2631,6 +2631,42 @@
       "checks": 3,
       "requirement": "F-M1094",
       "title": "ZIP-Bytes einmal halten"
+    },
+    "T676": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1095",
+      "title": "One candidate per content inside an item"
+    },
+    "T677": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1096",
+      "title": "A submission row is a submission, not a published entry"
+    },
+    "T678": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1097",
+      "title": "No runtime cap on postprocessing"
+    },
+    "T679": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1098",
+      "title": "Each lamp asks for itself"
+    },
+    "T680": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1099",
+      "title": "The lamps arrive as one stream"
+    },
+    "T681": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1100",
+      "title": "Single files and packs named apart"
     }
   }
 }
