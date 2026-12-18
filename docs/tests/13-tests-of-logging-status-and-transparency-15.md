@@ -66,3 +66,4 @@
 
 **T621:** Der oshash-Aufraeumer nennt seinen Bestand (F-M1037), in `endpoints`. **2 Pruefungen**. Die Debug-Zeilen fuer Bestand und Grund sind vorhanden, und der Refresh gibt dem Aufraeumer seinen Logger mit.
 
+**T679:** Jede Ampel einzeln (F-M1098). **3 Pruefungen** in `endpoints`: der Endpunkt kennt `only`, er fragt genau eine Quelle (bzw. `tmdb`/`directories`), und die Seite feuert einen Abruf je Quelle statt eines Gesamtaufrufs.

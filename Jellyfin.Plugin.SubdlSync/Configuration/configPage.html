@@ -2359,87 +2359,97 @@ workers.forEach(function (w) {
             function subdlLoadStatus() {
                 var box = document.querySelector('#ScribeStatusBox');
                 if (!box) { return; }
-                subdlSetLight('#SubdlLoginStatus', 'grey', 'Checking…');
-                subdlSetLight('#ScribeApiStatus', 'grey', 'Checking…');
-                subdlSetLight('#TmdbApiStatus', 'grey', 'Checking…');
-                subdlSetLight('#TvstStatus', 'grey', 'Checking…');
-                subdlSetLight('#MstStatus', 'grey', 'Checking…');
-                subdlSetLight('#OsStatus', 'grey', 'Checking…');
+
+                // F-M1098 (Betreiberanweisung 18.12.2026: "Ampeln zeichnen sobald da bitte"): jede Zeile
+                // fragt fuer sich. Vorher wartete die ganze Antwort auf die langsamste Quelle — tvst hat
+                // 40 s, gemessen 40,3 s am 18.12.2026 — und der Block stand so lange auf "Checking…".
+                var lampen = [
+                    ['#TmdbApiStatus', 'tmdb'],
+                    ['#SubsourceStatus', 'subsource'],
+                    ['#SubdlLoginStatus', 'subdlLogin'],
+                    ['#ScribeApiStatus', 'subdl'],
+                    ['#Subf2mStatus', 'subf2m'],
+                    ['#TvstStatus', 'tvst'],
+                    ['#MstStatus', 'mst'],
+                    ['#OsStatus', 'os'],
+                    ['#OsLoginStatus', 'osLogin']
+                ];
+                var ziel = {};
+                lampen.forEach(function (l) {
+                    ziel[l[1].toLowerCase()] = l[0];
+                    subdlSetLight(l[0], 'grey', 'Checking…');
+                });
+
                 var dirList = document.querySelector('#ScribeDirStatusList');
                 if (dirList) { dirList.innerHTML = '<div class="fieldDescription">Loading…</div>'; }
 
-                var statusUrl = ApiClient.getUrl('Plugins/SubdlSync/Status');
-                statusUrl += (statusUrl.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
-                fetch(statusUrl, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); }).then(function (data) {
-                    var login = data.SubdlLogin || {};
-                    var api = data.Subdl || {};
-                    var tmdb = data.Tmdb || {};
-                    subdlSetLight('#SubdlLoginStatus', (login.Light || 'grey').toLowerCase(), login.Message);
-                    subdlSetLight('#ScribeApiStatus', (api.Light || 'grey').toLowerCase(), api.Message);
-                    subdlSetLight('#TmdbApiStatus', (tmdb.Light || 'grey').toLowerCase(), tmdb.Message);
-                    // The tvst family has two addresses; each gets its own light, because one can be
-                    // reachable while the other is not.
-                    var tvst = data.Tvst || {};
-                    var mst = data.Mst || {};
-                    subdlSetLight('#TvstStatus', (tvst.Light || 'grey').toLowerCase(), tvst.Message);
-                    subdlSetLight('#MstStatus', (mst.Light || 'grey').toLowerCase(), mst.Message);
-                    // Die vierte Quelle meldet sich selbst — mit ZWEI Zeilen wie subdl.com: Adresse und
-                    // Anmeldung sind zwei Auskünfte (Betreiber-Anweisung 29.11.2026).
-                    var osStatus = data.Os || {};
-                    subdlSetLight('#OsStatus', (osStatus.Light || 'grey').toLowerCase(), osStatus.Message);
-                    var osLogin = data.OsLogin || {};
-                    subdlSetLight('#OsLoginStatus', (osLogin.Light || 'grey').toLowerCase(), osLogin.Message);
+                // F-M861: die Quellenreihenfolge wartet auf die erste Antwort, nicht auf alle.
+                var freigegeben = false;
+                var freigeben = function () { if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); } };
 
-                    // Die fünfte Quelle hat ein Licht: ihren Schlüssel.
-                    var subsource = data.Subsource || {};
-                    subdlSetLight('#SubsourceStatus', (subsource.Light || 'grey').toLowerCase(), subsource.Message);
+                // F-M861/F-M1098: haengt eine Quelle, darf die Reihenfolge trotzdem nicht ewig warten.
+                setTimeout(function () {
+                    if (!freigegeben) { freigegeben = true; subdlOrderFreigeben(); }
+                }, 5000);
 
-                    // Die sechste Quelle: kein Konto, kein Schlüssel — die Zeile sagt, ob die Seite
-                    // antwortet.
-                    var subf2m = data.Subf2m || {};
-                    subdlSetLight('#Subf2mStatus', (subf2m.Light || 'grey').toLowerCase(), subf2m.Message);
+                var holen = function (key) {
+                    var url = ApiClient.getUrl('Plugins/SubdlSync/Status');
+                    url += (url.indexOf('?') === -1 ? '?' : '&') + 'only=' + encodeURIComponent(key) + '&_t=' + Date.now();
+                    return fetch(url, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); });
+                };
 
-                    if (dirList) {
-                        var dirs = data.Directories || [];
+                var malen = function (data) {
+                    Object.keys(data || {}).forEach(function (key) {
+                        var dto = data[key];
+                        var sel = ziel[String(key).toLowerCase()];
+                        if (sel && dto && dto.Light) {
+                            subdlSetLight(sel, String(dto.Light).toLowerCase(), dto.Message);
+                        }
+                    });
+                };
+
+                var zeilenEinerQuelle = function (quelle) {
+                    return lampen.filter(function (l) {
+                        if (quelle === 'subdl') { return l[1] === 'subdl' || l[1] === 'subdlLogin'; }
+                        if (quelle === 'os') { return l[1] === 'os' || l[1] === 'osLogin'; }
+                        return l[1] === quelle;
+                    });
+                };
+
+                ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach(function (quelle) {
+                    holen(quelle).then(function (data) {
+                        malen(data);
+                        freigeben();
+                    }).catch(function () {
+                        zeilenEinerQuelle(quelle).forEach(function (l) {
+                            subdlSetLight(l[0], 'red', 'Status probe failed');
+                        });
+                        freigeben();
+                    });
+                });
+
+                if (dirList) {
+                    holen('directories').then(function (data) {
+                        var dirs = (data && data.directories) || [];
                         if (dirs.length === 0) {
                             dirList.innerHTML = '<div class="fieldDescription">No library directories found.</div>';
-                        } else {
-                            dirList.innerHTML = '';
-                            dirs.forEach(function (d) {
-                                var row = document.createElement('div');
-                                row.className = 'subdl-status-row';
-                                var colors = { red: '#a4262c', yellow: '#ffc107', green: '#107c10', grey: '#767676' };
-                                row.innerHTML = '<span class="subdl-light" style="background:' + (colors[(d.Light || 'grey').toLowerCase()] || colors.grey) + ';"></span>' +
-                                    '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
-                                    // F-M355 (operator order 19.10.2026): the row names the library and its
-                                    // STATE — the path is not repeated. "Movies  Writable — /media/Movies" read
-                                    // as the same information twice; the label already says which directory is
-                                    // meant, and a long path pushed the status off a phone-width line. The path
-                                    // stays in the API answer (DirectoryStatusDto.Path) for diagnostics.
-                                    '<span class="subdl-msg">' + (d.Message || '') + '</span>';
-                                dirList.appendChild(row);
-                            });
+                            return;
                         }
-                    }
-
-                    // The footer stamp is NOT written here any more (30.09.2026): this probe runs on
-                    // the 10 s poll and after Save, so it would move the line without anyone pressing
-                    // Refresh. Only that button stamps it now.
-
-                    // F-M861: die Reihenfolge darf erst gezeichnet werden, wenn diese Antwort da ist.
-                    subdlOrderFreigeben();
-                }).catch(function (err) {
-                    // F-M861: ohne Konfiguration wird die Liste trotzdem gezeichnet — lieber die
-                    // Vorbelegung als eine leere Liste. Geschrieben wird sie erst durch Speichern.
-                    subdlOrderFreigeben();
-                    subdlSetLight('#SubdlLoginStatus', 'red', 'Status probe failed');
-                    subdlSetLight('#ScribeApiStatus', 'red', 'Status probe failed');
-                    subdlSetLight('#TmdbApiStatus', 'red', 'Status probe failed');
-                    subdlSetLight('#TvstStatus', 'red', 'Status probe failed');
-                    subdlSetLight('#MstStatus', 'red', 'Status probe failed');
-                    subdlSetLight('#OsStatus', 'red', 'Status probe failed');
-                    if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; }
-                });
+                        dirList.innerHTML = '';
+                        dirs.forEach(function (d) {
+                            var row = document.createElement('div');
+                            row.className = 'subdl-status-row';
+                            var colors = { red: '#a4262c', yellow: '#ffc107', green: '#107c10', grey: '#767676' };
+                            row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(d.Light || 'grey').toLowerCase()] || colors.grey) + ';"></span>' +
+                                '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
+                                // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
+                                '<span class="subdl-msg">' + (d.Message || '') + '</span>';
+                            dirList.appendChild(row);
+                        });
+                    }).catch(function () {
+                        dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>';
+                    });
+                }
             }
 
             // ==== F-M688: Quellen — eine Karte je Engine, gebaut aus dem, was die Engine erklaert ====

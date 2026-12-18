@@ -7061,6 +7061,12 @@ internal static class Program
         Check("F-M1097: das Deckelfeld ist weg", !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs")).Contains("PostprocessMaxRuntimeMinutes", StringComparison.Ordinal), "das Feld steht noch");
         Check("F-M1097: der Nachlauf laeuft ohne Zeitlimit", up1095.Contains("var ct = CancellationToken.None;", StringComparison.Ordinal) && up1095.Contains("F-M1097", StringComparison.Ordinal), "das Limit steht noch");
         Check("F-M1097: die Spec nennt das Feld nicht mehr", !ReadText(Path.Combine(root, "docs/specification/05-upload-postprocessing.md")).Contains("`PostprocessMaxRuntimeMinutes` (Default 5", StringComparison.Ordinal), "die Spec verspricht das Feld noch");
+        // F-M1098: eine Ampel je Aufruf.
+        var st1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M1098: der Endpunkt kennt `only`", st1098.Contains("[FromQuery] string? only = null", StringComparison.Ordinal), "der Parameter fehlt");
+        Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, key, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal), "die Einzelabfrage fehlt");
+        var page1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

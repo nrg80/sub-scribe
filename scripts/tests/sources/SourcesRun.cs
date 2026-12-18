@@ -2354,8 +2354,9 @@ internal static class Program
         Check(osStatus2.Contains("Configured: true, Message: \"OK\"", StringComparison.Ordinal),
             "F-M820: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
         string seiteDatei = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        // F-M1098: die Zeile wird ueber die Lampenliste gezeichnet und liest den Schluessel osLogin.
         Check(seiteDatei.Contains("id=\"OsLoginStatus\"", StringComparison.Ordinal)
-              && seiteDatei.Contains("data.OsLogin", StringComparison.Ordinal),
+              && seiteDatei.Contains("['#OsLoginStatus', 'osLogin']", StringComparison.Ordinal),
             "F-M820: die Seite zeichnet die zweite Zeile und liest den Schluessel OsLogin");
 
         // -----------------------------------------------------------------------------------------
