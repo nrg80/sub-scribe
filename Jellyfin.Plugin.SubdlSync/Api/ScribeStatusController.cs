@@ -286,7 +286,14 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            var quelle = registry.Status.FirstOrDefault(q => string.Equals(q.Key, key, StringComparison.OrdinalIgnoreCase));
+            // F-M1098: die Lampe heisst anders als die Quelle (Lampe "tvst", Quelle "tvsubtitles").
+            // Ohne diese Uebersetzung antwortete der Einzelabruf mit 404 und die Seite malte genau
+            // die Zeilen rot, die am laengsten brauchen (gemessen 18.12.2026 an 12.4.2.215).
+            var quellenSchluessel = key;
+            if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "tvsubtitles"; }
+            if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "moviesubtitles"; }
+
+            var quelle = registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase));
             if (quelle == null)
             {
                 return NotFound(new { error = "unknown lamp '" + key + "'" });

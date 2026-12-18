@@ -7064,7 +7064,7 @@ internal static class Program
         // F-M1098: eine Ampel je Aufruf.
         var st1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
         Check("F-M1098: der Endpunkt kennt `only`", st1098.Contains("[FromQuery] string? only = null", StringComparison.Ordinal), "der Parameter fehlt");
-        Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, key, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal), "die Einzelabfrage fehlt");
+        Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal) && st1098.Contains("quellenSchluessel = \"tvsubtitles\"", StringComparison.Ordinal), "die Einzelabfrage fehlt");
         var page1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
         Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal");
         // F-M1093: Index von aussen lesbar.
