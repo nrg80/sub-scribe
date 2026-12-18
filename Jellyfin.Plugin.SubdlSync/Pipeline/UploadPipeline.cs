@@ -2657,6 +2657,33 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
+            // F-M1095: zwei Textspuren EINER Datei koennen dieselben Bytes tragen (eine als SDH
+            // getitelt, eine nicht). Der Inhalts-Riegel fragt den Store, geschrieben wird die Zeile
+            // aber erst nach dem Versand des Items — beide gingen also raus, und die Quelle wies die
+            // zweite als Dublette ab (gemessen 18.12.2026: 2 Uploads, 1 Spurzeile). Deshalb hier,
+            // VOR dem Senden: je Inhalt genau ein Kandidat, der erste in Spurenreihenfolge.
+            var einmalig = new List<(bool IsLoose, MediaStream? Stream, int SubPos, string LoosePath, string Lang, string Srt, bool HearingImpaired, bool Forced)>(qaSurvivors.Count);
+            var gesehen = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var cand in qaSurvivors)
+            {
+                string inhaltsHash = ContentHashRegistry.ComputeHash(cand.Srt);
+                string marke = cand.Lang + (cand.HearingImpaired ? "/SDH" : string.Empty);
+                if (gesehen.TryGetValue(inhaltsHash, out string? zuerst))
+                {
+                    summary.SkippedStreams++;
+                    summary.RejectedCandidates++;
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe] SKIP {File} — {Lang} traegt denselben Text wie {First} in diesem Item, einmal gesendet (F-M1095)",
+                        Path.GetFileName(cand.IsLoose ? cand.LoosePath : mediaPath), marke, zuerst);
+                    continue;
+                }
+
+                gesehen[inhaltsHash] = marke;
+                einmalig.Add(cand);
+            }
+
+            qaSurvivors = einmalig;
+
             // ---- Phase 2 (F-M69): ONE batched search for the whole item ----
             // Comma-separated languages of the QA survivors — the same strict
             // server-side filters (imdb+season+episode); candidates carry their

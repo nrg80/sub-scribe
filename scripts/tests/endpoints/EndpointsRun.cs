@@ -7047,6 +7047,16 @@ internal static class Program
         Check("F-M1094: der Vorrat ist gedeckelt", tv1094.Contains("private const int PackBytesLimit = 4;", StringComparison.Ordinal), "die Grenze fehlt");
         Check("F-M1094: der Treffer steht vor dem Plattenzugriff", tv1094.Contains("PackBytes.TryGetValue(", StringComparison.Ordinal), "der Trefferpfad fehlt");
         Check("F-M1094: die Freigabe raeumt ihn mit ab", tv1094.Contains("PackBytes.Clear();", StringComparison.Ordinal), "die Freigabe fehlt");
+        // F-M1095: je Inhalt ein Kandidat je Item.
+        var up1095=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1095: die Kandidatenliste wird vor dem Senden gefiltert", up1095.Contains("var einmalig = new List<(bool IsLoose", StringComparison.Ordinal), "der Filter fehlt");
+        Check("F-M1095: der Schluessel ist der Inhalts-Hash", up1095.Contains("gesehen.TryGetValue(inhaltsHash, out string? zuerst)", StringComparison.Ordinal), "der Schluessel fehlt");
+        Check("F-M1095: der zweite Kandidat wird verworfen", up1095.Contains("einmal gesendet (F-M1095)", StringComparison.Ordinal), "die Verwerfung fehlt");
+        // F-M1096: `id` in der Einreichungsliste ist die Upload-Id.
+        var api1096=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        Check("F-M1096: die veroeffentlichte Liste nennt ihre Herkunft", api1096.Contains("OwnSubtitleEntry.FromJson(item, published: true)", StringComparison.Ordinal), "die Herkunft fehlt");
+        Check("F-M1096: nur die veroeffentlichte Liste setzt die Eintrags-Id", api1096.Contains("e.EntryId = listedId;", StringComparison.Ordinal) && api1096.Contains("if (published)", StringComparison.Ordinal), "die Trennung fehlt");
+        Check("F-M1096: der Zustand liest weiter das Wort", ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlMaintenance.cs")).Contains("entry.Status.Contains(\"reject\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal), "die Wortpruefung fehlt");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

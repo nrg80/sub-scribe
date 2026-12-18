@@ -2631,6 +2631,18 @@
       "checks": 3,
       "requirement": "F-M1094",
       "title": "ZIP-Bytes einmal halten"
+    },
+    "T676": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1095",
+      "title": "One candidate per content inside an item"
+    },
+    "T677": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1096",
+      "title": "A submission row is a submission, not a published entry"
     }
   }
 }

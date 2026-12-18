@@ -54,3 +54,4 @@ The counter is cleared by the reschedule reset on a real fire and by the per-day
 
 **Not counted:** daily-limit quota-reset fires (a quota-reset fire) — they are driven by the reset, and dropping them would skip the direction outright.
 
+**F-M1096 [A]:** **Die Einreichungsliste meldet ihre Zeilen als Einreichungen, nicht als veroeffentlichte Eintraege.** `subtitle.id` ist in `mySubtitles` die Upload-Id, in `myPublishedSubtitles` die Eintrags-Id; der gemeinsame Parser schrieb beide in `EntryId`, und `StateOf` antwortete `Accepted`, sobald `EntryId > 0`. Folge: der Nachlauf sah in 1.263 gelesenen Zeilen keine einzige Ablehnung — Log vom 18.12.2026: `fetched 1263 mySubtitles entries, 0 rejected to clean up` — und loeschte nichts, obwohl das Panel 1.281 abgelehnte Einreichungen fuehrte. Seit dieser Nummer uebergibt die veroeffentlichte Liste ihre Herkunft an den Parser, und nur sie setzt `EntryId`; die Wortpruefung auf `rejected` entscheidet wieder. Gemessen in T677.

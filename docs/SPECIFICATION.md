@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.212.
+**Status:** Implementation — v12.4.2.213.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -18,7 +18,7 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](specification/01-objective-and-scope.md) — 2 requirements
 - [2. Seeder — what enters the queue](specification/02-seeder-what-enters-the-queue.md) — 16 requirements
-- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 176 requirements
+- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 177 requirements
  - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 13 requirements
  - [3.2 Dry Run — Upload](specification/03-upload-pipeline.md) — 3 requirements
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
@@ -31,7 +31,7 @@ states the rule, its constants, its ground and its test.**
 
  - [4.4 Season Packs — Download](specification/04-download-pipeline.md) — Querschnitt, zitiert F-M334, F-M384, F-M397, F-M454
  - [4.5 Download completion criteria](specification/04-download-pipeline.md) — 7 requirements (F-M565–F-M570, F-M1048)
-- [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 17 requirements
+- [5. Upload Postprocessing](specification/05-upload-postprocessing.md) — 18 requirements
 - [6. Database Refresh](specification/06-database-refresh.md) — 11 requirements
 - [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements
 - [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
