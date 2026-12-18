@@ -7057,6 +7057,10 @@ internal static class Program
         Check("F-M1096: die veroeffentlichte Liste nennt ihre Herkunft", api1096.Contains("OwnSubtitleEntry.FromJson(item, published: true)", StringComparison.Ordinal), "die Herkunft fehlt");
         Check("F-M1096: nur die veroeffentlichte Liste setzt die Eintrags-Id", api1096.Contains("e.EntryId = listedId;", StringComparison.Ordinal) && api1096.Contains("if (published)", StringComparison.Ordinal), "die Trennung fehlt");
         Check("F-M1096: der Zustand liest weiter das Wort", ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlMaintenance.cs")).Contains("entry.Status.Contains(\"reject\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal), "die Wortpruefung fehlt");
+        // F-M1097: kein Laufzeitdeckel fuer den Nachlauf.
+        Check("F-M1097: das Deckelfeld ist weg", !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs")).Contains("PostprocessMaxRuntimeMinutes", StringComparison.Ordinal), "das Feld steht noch");
+        Check("F-M1097: der Nachlauf laeuft ohne Zeitlimit", up1095.Contains("var ct = CancellationToken.None;", StringComparison.Ordinal) && up1095.Contains("F-M1097", StringComparison.Ordinal), "das Limit steht noch");
+        Check("F-M1097: die Spec nennt das Feld nicht mehr", !ReadText(Path.Combine(root, "docs/specification/05-upload-postprocessing.md")).Contains("`PostprocessMaxRuntimeMinutes` (Default 5", StringComparison.Ordinal), "die Spec verspricht das Feld noch");
         // F-M1093: Index von aussen lesbar.
         var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
         Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");

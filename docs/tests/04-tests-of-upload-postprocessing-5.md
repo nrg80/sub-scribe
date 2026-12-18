@@ -15,3 +15,5 @@
 **T97:** A dry run leaves no stored verdict in either direction - the refetch stamp, the registry upserts, the file-missing deletion and the cycle-queue removal are all held back, while the worker-run record is still written (F-M22, F-M287).
 
 **T677:** Der Zustand einer Einreichung (F-M1096). **3 Pruefungen** in `endpoints`: die veroeffentlichte Liste nennt ihre Herkunft, nur sie setzt die Eintrags-Id, und die Zustandspruefung liest weiter das Wort `reject`.
+
+**T678:** Kein Laufzeitdeckel (F-M1097). **3 Pruefungen** in `endpoints`: das Feld ist aus der Konfiguration verschwunden, der Nachlauf laeuft mit `CancellationToken.None`, und die Spec nennt den Deckel nicht mehr als Feld.

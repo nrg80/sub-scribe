@@ -7311,10 +7311,13 @@ public sealed class UploadPipeline : IPackFiller
             _postprocessingDeleted = 0;
             _postprocessingLastResult = "running";
 
-            int maxRuntimeMinutes = Math.Clamp(cfg.PostprocessMaxRuntimeMinutes, 1, 30);
             int maxPages = Math.Clamp(cfg.PostprocessMaxPages, 1, 20000);
-            using var runCts = new CancellationTokenSource(TimeSpan.FromMinutes(maxRuntimeMinutes));
-            var ct = runCts.Token;
+
+            // F-M1097: kein Laufzeitdeckel mehr. Gemessen 18.12.2026: 24 Loeschungen in 5 Minuten bei
+            // 11 s Pause je Eintrag — ein Stapel von 1.281 haette 54 Laeufe gebraucht. Der Deckel war
+            // nie ein Requirement, nur ein Kommentar am Feld, und er hat den Nachlauf verhungern
+            // lassen. Der Lauf-Lock ist der Preis fuer einen vollstaendigen Nachlauf.
+            var ct = CancellationToken.None;
 
             // F-M343: same client identity as every other SubDL call.
             var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30));

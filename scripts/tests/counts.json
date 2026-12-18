@@ -2643,6 +2643,12 @@
       "checks": 3,
       "requirement": "F-M1096",
       "title": "A submission row is a submission, not a published entry"
+    },
+    "T678": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1097",
+      "title": "No runtime cap on postprocessing"
     }
   }
 }

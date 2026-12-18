@@ -119,7 +119,8 @@ internal static class Program
             // 2) Das Feld steht an seiner Deklarationsposition — nicht am Dateiende.
             var names = XDocument.Load(path).Root!.Elements().Select(e => e.Name.LocalName).ToList();
             int watermark = names.IndexOf("PostprocessWatermarkUtc");
-            int runtime = names.IndexOf("PostprocessMaxRuntimeMinutes");
+            // F-M1097: der Laufzeitdeckel ist weg — das naechste deklarierte Feld ist der Speicherbericht.
+            int runtime = names.IndexOf("MemoryReportEnabled");
             Check(watermark >= 0 && (runtime < 0 || watermark < runtime),
                 "F-M438: the new element lands before the members declared after it");
 

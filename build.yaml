@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.213"
+version: "12.4.2.214"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.214: postprocessing is no longer cut off after five minutes — a whole pile goes through in one run; before, a run managed 24 of 1281.
   v12.4.2.213: rejected uploads are cleaned up again — the postprocessing had taken every submission for a published entry, so 1281 of them stayed.
   v12.4.2.212: a season archive is held once, not read again per episode (F-M1094).
   v12.4.2.211: the cache index reports how many entries carry a language (F-M1092).
