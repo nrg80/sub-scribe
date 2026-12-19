@@ -1,7 +1,7 @@
 # Die Quittung — eine Regel, ein Feld
 
 Diese Seite ist die verbindliche Fassung. Wo ältere Nummern (F-M669, F-M977, F-M1101, F-M1104,
-F-M1106, F-M1107, F-M1108) etwas anderes sagen, gilt diese Seite; die Nummern bleiben nur als Geschichte
+F-M1106, F-M1107, F-M1108, F-M1109) etwas anderes sagen, gilt diese Seite; die Nummern bleiben nur als Geschichte
 stehen.
 
 ## Die Regel

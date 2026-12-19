@@ -2709,6 +2709,12 @@
       "checks": 3,
       "requirement": "F-M1108",
       "title": "Quittung als Paar schreiben und lesen"
+    },
+    "T689": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1109",
+      "title": "Quittung am reinen Schlüssel"
     }
   }
 }

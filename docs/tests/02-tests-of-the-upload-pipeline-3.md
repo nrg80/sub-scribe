@@ -105,3 +105,5 @@
 
 **T688:** Die Quittung wird als Paar geschrieben und gelesen (F-M1108). **3 Pruefungen** in `endpoints`: der Schreibpfad faellt auf das Paar zurueck, die Skip-Frage liest die Paar-Marke, und Kapitel 03 nennt die Regel.
 
+**T689:** Die Quittung lebt notfalls am reinen Schluessel (F-M1109). **2 Pruefungen** in `endpoints`: der Schluessel wird gebildet, und ohne Spur- oder Dateizeile wird er als Subjekt geschrieben.
+

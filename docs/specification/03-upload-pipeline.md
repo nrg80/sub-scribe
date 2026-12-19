@@ -594,3 +594,5 @@ Therefore there is exactly **one** place that fetches the track list — `Contai
 
 **F-M1108 [M]:** **Die Quittung wird wieder als Paar geschrieben und gelesen — eine je Folge, Sprache und Quelle.** Betreiberauftrag 19.12.2026: „den alten funktionierenden Stand wieder adaptieren". Seit Schema 20 (21.11.2026) hing die Marke an der Trackposition; fand die Position keine Zeile, schrieb der Lauf `subjects=0 → NOTHING` und die Quittung fehlte. Jetzt fällt das Schreiben auf das Paar (Medium, Sprache, Variante) zurück, und die Skip-Frage liest nach der Position dieselbe Paar-Marke. Verbindliche Fassung: `docs/QUITTUNG.md`.
 
+**F-M1109 [M]:** **Die Spursmarke wird notfalls am reinen Schluessel gefuehrt** (`h:<Medium-Hash>|n|hi|<Sprache>`, Quelle daneben) — so wie vor Schema 20, wo eine Marke keine Zeile brauchte. Gibt es weder Spur- noch Dateizeile, verfaellt die Quittung nicht mehr, sondern wird unter diesem Schluessel geschrieben und von dort gelesen.
+

@@ -7354,6 +7354,16 @@ internal static class Program
             "F-M1108: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1108", StringComparison.Ordinal),
             "F-M1108 fehlt in Kapitel 03");
+        // T689 / F-M1109: die Marke lebt notfalls am reinen Schluessel (ohne Spur- oder Dateizeile).
+        var storeQuelle1109 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1109: der reine Schluessel wird gebildet",
+            storeQuelle1109.Contains("internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)", StringComparison.Ordinal),
+            "ohne AnchorKey faellt die Quittung ohne Zeile aus");
+        Check(
+            "F-M1109: ohne Zeile wird am Schluessel geschrieben",
+            storeQuelle1109.Contains("subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };", StringComparison.Ordinal),
+            "der Schreibpfad kennt den Schluessel nicht");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

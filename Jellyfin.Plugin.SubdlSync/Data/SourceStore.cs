@@ -571,7 +571,7 @@ public static class SourceStore
 
         var subjects = SubjectsAt(db, mediaHash, subPos);
         Mark ergebnis = subjects.Count == 0
-            ? Mark.Empty(source, kind)
+            ? MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind }
             : MarkOf(db, subjects[0], source) with { Kind = kind };
         TraceRead(source, mediaHash, language, hearingImpaired, subPos, ergebnis);
         return ergebnis;
@@ -598,6 +598,14 @@ public static class SourceStore
         var subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: false)
             .Concat(SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true))
             .ToList();
+
+        // F-M1109: gibt es keine Zeile, wird die Marke am reinen Schluessel gelesen — dieselbe Stelle,
+        // an der sie ohne Zeile auch geschrieben wird.
+        if (subjects.Count == 0)
+        {
+            return MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind };
+        }
+
         return PairMark(db, subjects, source, kind);
     }
 
@@ -810,6 +818,14 @@ public static class SourceStore
         if (subjects.Count == 0)
         {
             subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
+        }
+
+        // F-M1109 (Betreiber 19.12.2026: „altes lesen, verstehen, anwenden") — vor Schema 20 war die
+        // Marke ein reiner Schluessel (Medium, Art, Sprache, HI) und brauchte keine Zeile. Gibt es
+        // weder Spur noch Datei, wird sie unter genau diesem Schluessel abgelegt, statt zu verfallen.
+        if (subjects.Count == 0)
+        {
+            subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };
         }
 
         // F-M1103: ohne diese Zeile ist "recorded right away" im Log nicht von "nichts geschrieben"
@@ -1435,6 +1451,16 @@ public static class SourceStore
 
         return Subdl;
     }
+
+    /// <summary>
+    /// F-M1109: der reine Schluessel einer Spursmarke — Medium, Variante, Sprache. Kein Zeilenbezug.
+    /// </summary>
+    /// <param name="mediaHash">Der Medien-Hash.</param>
+    /// <param name="language">Die Sprache der Spur.</param>
+    /// <param name="hearingImpaired">True fuer die HI-Variante.</param>
+    /// <returns>Der Schluessel, wie ihn die Markentabelle als SubjectId traegt.</returns>
+    internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)
+        => $"h:{(mediaHash ?? string.Empty).ToLowerInvariant()}|{(hearingImpaired ? "hi" : "n")}|{(string.IsNullOrEmpty(language) ? "?" : language)}";
 
     private static UploadEntity NewUpload(string subjectId, string source)
         => new() { SubjectId = subjectId, Source = source, Written = DateTime.UtcNow };
