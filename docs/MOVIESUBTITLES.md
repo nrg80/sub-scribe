@@ -193,47 +193,51 @@ GET /add.php?tvid=24811           →  <b>Movie:</b> Sample Film (2023)   … fo
 `filter=The Matrix` (1999) → 0 hits, `filter=Matrix` → 5 hits, of which `Sample Film, The (1999)` = `tvid=4`. The
 path leads over the **core** of the title and then over the year comparison, not over the full TMDb title.
 
-### Die Vorpruefung fragt das Formular selbst (berichtigt 19.12.2026, F-M1112)
+### The pre-check asks the form itself (corrected 19.12.2026, F-M1112)
 
-Vor dem Senden fragt der Upload-Weg, ob die Seite fuer den Film ein Formular anbietet. Gemessen am 19.12.2026
-ging diese Frage an `add.php?let=<Nummer>` — und `let` ist der **Buchstabenfilter** der Seite
-(`add.php?let=B` listet die Filme mit B). Die Antwort war deshalb immer die allgemeine Seite „Add subtitles"
-mit der A–Z-Liste, nie ein Formular:
+Before a send, the upload path asks whether the site offers a form for this film. Measured on 19.12.2026 this
+question went to `add.php?let=<number>` — and `let` is the site's **letter filter** (`add.php?let=B` lists the
+films starting with B). The answer was therefore always the general "Add subtitles" page with the A–Z list,
+never a form:
 
 ```
-GET /add.php?let=26262    → „Add subtitles" + A–Z-Liste;  0 × name="lang"
+GET /add.php?let=26262    → "Add subtitles" + A–Z list;  0 × name="lang"
 GET /add.php?tvid=26262   → <b>Movie:</b> Kill Code (2026);  1 × name="lang", 1 × tvid
 ```
 
-Ausserdem verlangte die Pruefung das Merkmal `movie-`, das die Formularseite nicht mehr traegt. Ein Film,
-dessen Nummer der Lauf schon hatte, wurde damit grundsaetzlich abgelehnt, und die Ablehnung blieb gemerkt.
+On top of that the check demanded the `movie-` marker, which the form page no longer carries. A film whose
+number the run already had was therefore refused as a matter of principle — and the refusal was remembered.
 
-Seit F-M1112 fragt die Pruefung `add.php?tvid=<Nummer>` und liest den Sprachwaehler und die Filmkennung als
-Formular. Damit gibt es zwei Wege:
+Since F-M1112 the check asks `add.php?tvid=<number>` and reads the language picker and the film id as a form.
+That leaves two paths:
 
-- **Mit Eintrag:** die Nummer steht im Auftrag, wird nur geprueft, und der Untertitel geht raus.
-- **Ohne Eintrag** (oder wenn die Pruefung die Nummer ablehnt): der Titel geht **einmal** durch die Suche der
-  Seite. Einen gefundenen Film nimmt sie mit ihrer Nummer; fehlt er, legt sie ihn an (`add-movie.php`), sucht
-  nach und prueft die neue Nummer genauso. Erst wenn auch das scheitert, bleibt es beim Nein — mit dem Grund
-  der Seite. Ein Trockenlauf fragt nichts.
+- **With an entry:** the number stands in the request, is only checked, and the subtitle goes out.
+- **Without an entry** (or when the check refuses the number): the title goes through the site's search
+  **once**. A film it finds is taken with its number; if it is missing, the site creates it (`add-movie.php`),
+  the search runs again and the new number is checked the same way. Only when that fails as well does it stay
+  a no — with the site's reason. A dry run asks nothing.
 
-### Wie sich die beiden Wege im Lauf verhalten (Pruefstand 19.12.2026)
+### What a no costs (the memory behind it)
 
-Dieselbe Fassung lief auf dem Pruefstand ueber drei echte Filme, mit SubDL-Upload aus und
-moviesubtitles.org als einzigem Ziel. Der Weg ohne Eintrag ging vollstaendig durch: die Suche nannte fuer
-„Forgotten Island" (2026) nichts, `add-movie.php` legte den Film an, die Nachsuche nannte die Nummer **26267**,
-die Formularseite trug den Sprachwaehler, und **146.499 Bytes** englischer Text wurden **angenommen**. Die
-Nummer steht seitdem im Titel-Speicher, sodass der naechste Lauf sie nur noch prueft.
+A source's no is remembered per content, keyed on the subtitle's content hash with position, language and
+source, and it carries **no deadline**: the same text is skipped in every run until the text itself changes.
+Only a success at that source forgets the entry. The five-day title pause of F-M771 is a different lock — it
+holds the title, not the text, and it comes back by itself.
 
-Der Weg mit Eintrag braucht kein Anlegen: „Hotel Transylvania 3" (2018) wurde geprueft und beim Herunterladen
-aus derselben Quelle gespeist — eine Datei mit **876 Cues**, in **26,5 s** geschrieben und auf die Tonspur
-gefittet.
+### How the two paths behave in a run (test bench 19.12.2026)
 
-Der Gegentest zeigt, warum die Suche vor dem Anlegen bleibt. Fuer „Lilo & Stitch" (2025) fuehrt die Seite den
-Titel nur mit dem Jahr **2002**. Der Lauf legte deshalb nichts an, merkte sich die Ablehnung und pausiert den
-Titel fuer fuenf Tage — ein zweiter Eintrag mit gleichem Namen und anderem Jahr entsteht so nicht.
+The same build ran on the test bench over three real films, with the SubDL upload off and
+moviesubtitles.org as the only target. The path without an entry went through completely: the search named
+nothing for "Forgotten Island" (2026), `add-movie.php` created the film, the follow-up search named the
+number **26267**, the form page carried the language picker, and **146,499 bytes** of English text were
+**accepted**. The number has stood in the title store since, so the next run only checks it.
 
+The path with an entry needs no creation: "Hotel Transylvania 3" (2018) was checked and served from the same
+source when downloading — one file with **876 cues**, written in **26.5 s** and fitted to the audio track.
 
+The counter-test shows why the search stays in front of the creation. For "Lilo & Stitch" (2025) the site
+carries the title only under the year **2002**. The run therefore created nothing, remembered the refusal and
+pauses the title for five days — a second entry with the same name and another year cannot arise that way.
 
 ## Languages
 
