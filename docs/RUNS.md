@@ -67,13 +67,11 @@ Three rules take it over — the process is gone, or the stamp is older than six
 is wedged, or the file is older than a day — and any leftover file is deleted at startup. The lock
 fails open, so a malformed file never wedges the plugin.
 
-A request that returns `200` is not a run. The endpoint only accepts the call; the worker then asks for
-the lock, and while a seeder or a database refresh holds it the run is deferred instead of started. What
-the caller sees in that case is the previous run's row, detail line included, which reads exactly like a
-fresh result. The proof that a run happened is therefore the worker's started stamp in `WorkerRuns`
-moving and `RunProgress.running` having been true once — never the status code and never the detail
-alone. Measured on 19.12.2026: two upload requests answered `200`, ran nothing, and both reported the
-earlier run's `26 uploaded`.
+A `200` on the run endpoint only says the call was accepted. The worker then asks for the lock; while a
+seeder or a database refresh holds it, nothing starts and the request is deferred. Whoever reads the
+status in that moment sees the previous run's row, detail line included, and takes an old result for a
+new one. A run has happened when the worker's started stamp has moved and the progress was running at
+least once. Neither the status code nor the detail line alone proves it.
 
 ## The markers that survive a restart
 
