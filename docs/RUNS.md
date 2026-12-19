@@ -67,11 +67,15 @@ Three rules take it over — the process is gone, or the stamp is older than six
 is wedged, or the file is older than a day — and any leftover file is deleted at startup. The lock
 fails open, so a malformed file never wedges the plugin.
 
-A `200` on the run endpoint only says the call was accepted. The worker then asks for the lock; while a
-seeder or a database refresh holds it, nothing starts and the request is deferred. Whoever reads the
-status in that moment sees the previous run's row, detail line included, and takes an old result for a
-new one. A run has happened when the worker's started stamp has moved and the progress was running at
-least once. Neither the status code nor the detail line alone proves it.
+## A run that was asked for and did not start
+
+The button in the dashboard and the run endpoint do not start work. Both hand a direction to the
+dispatcher, which accepts it and answers at once; the work itself waits for the lock that every writing
+part shares. While a seeder or a database refresh holds that lock, the request is deferred to the next
+spacing and nothing begins — the status, however, keeps showing the last run with its detail line, so an
+old result and a fresh one look the same. What separates them is the started stamp of the worker in
+`WorkerRuns` and a progress that was running at least once. A caller who reads only the status code, or
+only the detail line, cannot tell a deferred request from a finished run.
 
 ## The markers that survive a restart
 
