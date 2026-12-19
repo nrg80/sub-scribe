@@ -1385,7 +1385,7 @@ public static class AutoSyncRun
         // branch's own fit cannot satisfy it by accident.
         string[] gates =
         {
-            "F-M43 Stufe 1 — FPS pre-check",
+            "F-M43 step 1 — FPS pre-check",
             "if (bytes == null || bytes.Length < 100)",
             "Gate 2: language verification",
             "F-M43 Stufe 2 (structure, fixed part)",
