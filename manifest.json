@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.225",
-        "changelog": "v12.4.2.225: the upload receipt now lives on its plain key (file, variant, language, source) even when no track row exists — the way it did before position entered the key — so it is never silently lost.",
+        "version": "12.4.2.226",
+        "changelog": "v12.4.2.226: replacing a track row no longer tracks the same id twice — upload runs no longer stop part-way when an older row had to be rewritten.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.225-dev/Jellyfin.Plugin.SubdlSync_12.4.2.225.zip",
-        "checksum": "8b8a5771092d901807c2da24ffd69156",
-        "timestamp": "2026-12-19T10:58:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.226-dev/Jellyfin.Plugin.SubdlSync_12.4.2.226.zip",
+        "checksum": "af8b8e37e40bf5eb3b7a15eb091970ab",
+        "timestamp": "2026-12-19T11:22:28Z"
       }
     ]
   }
