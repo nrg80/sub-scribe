@@ -54,3 +54,5 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T693:** Die Vorpruefung fragt das Formular selbst (F-M1112), in `moviesubtitles`. **2 Pruefungen**. Mit vorhandenem Eintrag wird `add.php?tvid=<Nummer>` gefragt und die Formularseite als Ja gelesen; antwortet dieselbe Adresse mit der Buchstabenseite, gilt das als Nein. Der Code fragt damit nie mehr `let`.
 
+**T694:** Untere und obere Grenze fuer den Datei-Cache (F-M1113), in `archivecache`. **5 Pruefungen**. Die Grenzen stehen als Konstanten (1/90 Tage, 8/1024 MB); `Days(0)` und `Megabytes(0)` fallen auf die Untergrenze, `Days(91)` und `Megabytes(2048)` auf die Obergrenze. Der Download-Lauf gibt die gedeckelten Werte an die Ablage, die beiden Felder tragen die Grenzen als `min`/`max`, und der GUI-Text nennt die Extrakte als Mitverbraucher.
+

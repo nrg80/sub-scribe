@@ -762,8 +762,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets how many days a downloaded archive is kept on disk (F-M370). A season pack
     /// serves one episode per run, and the free daily limit is 50 downloads, so the same pack is
     /// asked for again on the following days — on disk it is answered without a request. Measured
-    /// 01.11.2026: 51 archive fetches for 45 files, 26 of them on three packs. 0 turns the disk
-    /// cache off (user decision 01.11.2026, Download tab).
+    /// 01.11.2026: 51 archive fetches for 45 files, 26 of them on three packs. The value is
+    /// clamped to <see cref="ArchiveCacheBounds.MinDays"/>..<see cref="ArchiveCacheBounds.MaxDays"/>
+    /// days (F-M1113, operator 19.12.2026: "min 1 day, max 90 days").
     /// </summary>
     // F-M428 (operator order 03.11.2026): default lowered from 14 days to 7 — a week is enough for a
     // season pack that the free daily limit spreads over several runs, and the cache cannot grow unbounded.
@@ -773,8 +774,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Gets or sets the size ceiling of the archive cache in megabytes (F-M370). When the cache
-    /// grows past it the oldest archives are dropped first. 0 turns the disk cache off as well —
-    /// either switch at 0 disables it (user decision 01.11.2026: 512 MB; lowered to 256 MB by F-M428).
+    /// grows past it the oldest archives are dropped first. The value is clamped to
+    /// <see cref="ArchiveCacheBounds.MinMb"/>..<see cref="ArchiveCacheBounds.MaxMb"/> megabytes
+    /// (F-M1113, operator 19.12.2026: "min 8 MB, max 1024 MB"); 512 MB at first, 256 MB since F-M428.
     /// </summary>
     // F-M428: ceiling lowered from 512 MB to 256 MB. Measured on 02.11.2026: the whole library's packs
     // fit well below it, so the smaller ceiling costs no extra fetches.

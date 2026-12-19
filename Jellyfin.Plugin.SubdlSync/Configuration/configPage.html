@@ -433,14 +433,14 @@
 
                         <h3>Download</h3>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Archive cache — days on disk</label>
-                            <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="0" max="365" />
-                            <div class="fieldDescription">Keeps a downloaded subtitle pack on disk for this many days and reuses it. 0 = off. Default: 15.</div>
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Disk cache — days on disk (packs and extracts)</label>
+                            <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="1" max="90" />
+                            <div class="fieldDescription">Keeps downloaded subtitle packs and extracted subtitle tracks on disk for this many days and reuses them. Range 1–90 days. Default: 15.</div>
                         </div>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Archive cache — ceiling (MB)</label>
-                            <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="0" max="10240" />
-                            <div class="fieldDescription">Size ceiling for the archive cache; the oldest archives are dropped first. 0 = off. Default: 256.</div>
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Disk cache — ceiling (MB, packs and extracts)</label>
+                            <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="8" max="1024" />
+                            <div class="fieldDescription">Size ceiling for the disk cache — downloaded packs and extracted tracks share it; the oldest entries are dropped first. Range 8–1024 MB. Default: 256.</div>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
@@ -1402,11 +1402,11 @@
                         document.querySelector('#DownloadScoreWeightDownload').value = config.DownloadScoreWeightDownload;
                                                 document.querySelector('#DownloadOnArrival').checked = config.DownloadOnArrival;
                         document.querySelector('#DownloadDryRun').checked = config.DownloadDryRun;
-                        document.querySelector('#DownloadArchiveCacheDays').value = config.DownloadArchiveCacheDays ?? 15;
+                        document.querySelector('#DownloadArchiveCacheDays').value = Math.min(90, Math.max(1, config.DownloadArchiveCacheDays ?? 15));
                         // F-M883: die Banner-Muster als Text, eine Zeile je Ausdruck.
                         document.querySelector('#DownloadBannerPatterns').value = config.DownloadBannerPatterns
                             ?? 'tvsubtitles.net\nmoviesubtitles.org\naddic7ed.com';
-                        document.querySelector('#DownloadArchiveCacheMaxMb').value = config.DownloadArchiveCacheMaxMb ?? 256;
+                        document.querySelector('#DownloadArchiveCacheMaxMb').value = Math.min(1024, Math.max(8, config.DownloadArchiveCacheMaxMb ?? 256));
 
                         // F-M23 (rework 25.09.2026): the counters live in the database now, so the GUI
                         // asks the plugin API instead of the configuration.
@@ -2319,12 +2319,12 @@ workers.forEach(function (w) {
                         config.DownloadScoreWeightDownload = parseInt(document.querySelector('#DownloadScoreWeightDownload').value, 10); if (isNaN(config.DownloadScoreWeightDownload)) { config.DownloadScoreWeightDownload = 1; }
                                                 config.DownloadOnArrival = document.querySelector('#DownloadOnArrival').checked;
                         config.DownloadDryRun = document.querySelector('#DownloadDryRun').checked;
-                        config.DownloadArchiveCacheDays = Math.max(0, parseInt(document.querySelector('#DownloadArchiveCacheDays').value || '0', 10) || 0);
+                        config.DownloadArchiveCacheDays = Math.min(90, Math.max(1, parseInt(document.querySelector('#DownloadArchiveCacheDays').value || '15', 10) || 15));
                         // F-M883: Roh-Text uebernehmen, Zeilen trimmen, leere weg — die Pruefung der
                         // Ausdruecke macht das Plugin beim Start (ein Tippfehler darf nichts blockieren).
                         config.DownloadBannerPatterns = (document.querySelector('#DownloadBannerPatterns').value || '')
                             .split('\n').map(z => z.trim()).filter(z => z.length > 0).join('\n');
-                        config.DownloadArchiveCacheMaxMb = Math.max(0, parseInt(document.querySelector('#DownloadArchiveCacheMaxMb').value || '0', 10) || 0);
+                        config.DownloadArchiveCacheMaxMb = Math.min(1024, Math.max(8, parseInt(document.querySelector('#DownloadArchiveCacheMaxMb').value || '256', 10) || 256));
                         // Union of both library views — a tick in either the
                         // General or the Download tab selects the library.
                         var selected = [];

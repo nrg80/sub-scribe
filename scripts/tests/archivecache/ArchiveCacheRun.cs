@@ -262,10 +262,33 @@ internal static class Program
             "both switches are fields in the Download tab");
         Check(page.Contains("config.DownloadArchiveCacheDays =", StringComparison.Ordinal)
               && page.Contains("config.DownloadArchiveCacheMaxMb =", StringComparison.Ordinal),
-            "the config page writes them back, clamped at 0");
+            "the config page writes them back, clamped at the bounds");
         Check(page.Contains("config.DownloadArchiveCacheDays ?? 15", StringComparison.Ordinal)
               && page.Contains("config.DownloadArchiveCacheMaxMb ?? 256", StringComparison.Ordinal),
             "the page falls back to the new defaults, 15 days and 256 MB (F-M428)");
+
+        // ── F-M1113: untere und obere Grenze fuer den Datei-Cache ──────────────
+        Console.WriteLine("Bounds for the file cache");
+        var grenzen = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
+        Check(grenzen.Contains("MinDays = 1", StringComparison.Ordinal)
+              && grenzen.Contains("MaxDays = 90", StringComparison.Ordinal)
+              && grenzen.Contains("MinMb = 8", StringComparison.Ordinal)
+              && grenzen.Contains("MaxMb = 1024", StringComparison.Ordinal),
+            "F-M1113: die Grenzen stehen als Konstanten (1/90 Tage, 8/1024 MB)");
+        Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 1
+              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(91) == 90
+              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 8
+              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(2048) == 1024,
+            "F-M1113: Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
+        Check(pipe.Contains("ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays)", StringComparison.Ordinal)
+              && pipe.Contains("ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb)", StringComparison.Ordinal),
+            "F-M1113: der Download-Lauf gibt die gedeckelten Werte an die Ablage");
+        Check(page.Contains("min=\"1\" max=\"90\"", StringComparison.Ordinal)
+              && page.Contains("min=\"8\" max=\"1024\"", StringComparison.Ordinal),
+            "F-M1113: die beiden Felder tragen die Grenzen als min/max");
+        Check(page.Contains("extracted subtitle tracks", StringComparison.Ordinal)
+              && page.Contains("packs and extracts", StringComparison.Ordinal),
+            "F-M1113: der GUI-Text nennt die Extrakte als Mitverbraucher");
 
         // ── F-M427: der DB-Reset purgt die Ablage mit ──────────────────────────
         Console.WriteLine("Purge with the database reset");

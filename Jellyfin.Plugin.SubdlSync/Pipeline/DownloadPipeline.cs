@@ -1223,7 +1223,7 @@ public sealed class DownloadPipeline : IDisposable
         // Either at 0 leaves it off; the trim happens before the first request so a run never
         // starts on a full volume, and it only deletes expired or over-ceiling archives.
         _api.ArchiveDiskCache.Configure(
-            Plugin.Instance?.DataFolderPath, _config.DownloadArchiveCacheDays, _config.DownloadArchiveCacheMaxMb);
+            Plugin.Instance?.DataFolderPath, Configuration.ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb));
         _api.ArchiveDiskCache.Reset();
         _api.ArchiveDiskCache.Trim();
 

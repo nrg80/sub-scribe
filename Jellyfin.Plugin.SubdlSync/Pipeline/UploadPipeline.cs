@@ -733,7 +733,7 @@ public sealed class UploadPipeline : IPackFiller
         // deadline and cap it is switched off (`Enabled`), and the extraction store would have
         // written. The same numbers as in the download — it is ONE store with ONE cap (F-M784).
         _api.ArchiveDiskCache.Configure(
-            Plugin.Instance?.DataFolderPath, _config.DownloadArchiveCacheDays, _config.DownloadArchiveCacheMaxMb);
+            Plugin.Instance?.DataFolderPath, Configuration.ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb));
         _api.ArchiveDiskCache.Reset();
         _api.ArchiveDiskCache.Trim();
 

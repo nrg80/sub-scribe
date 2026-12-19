@@ -169,7 +169,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 int audioWeg = Qa.AudioFitCache.PruneFile(dataDir);
 
                 var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
-                archiv.Configure(dataDir, cfg.DownloadArchiveCacheDays, cfg.DownloadArchiveCacheMaxMb);
+                archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
                 int archivWeg = archiv.Trim();
 
                 // F-M1091: the cache index is RE-WRITTEN here. The disk is the truth, the
