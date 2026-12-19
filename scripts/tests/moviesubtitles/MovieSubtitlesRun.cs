@@ -1181,6 +1181,20 @@ internal static class Program
             }
         }
 
+        // ---- T692 / F-M606 (gemessen 19.12.2026): die Vorpruefung kann nie erfuellt sein ---------
+        // Der Code fragt add.php?let=<Nummer> und verlangt name="lang", tvid UND "movie-". Die Seite
+        // benutzt "let" als Buchstabenliste und kennt "movie-" auf der Formularseite nicht. Beide
+        // Fixtures stammen von der echten Seite; hier wird nur gezaehlt, nichts geaendert.
+        var briefSeite = Fixture("add-let-O.html");
+        var formSeite = Fixture("add-tvid-24811.html");
+        Check("F-M606: die Buchstabenseite traegt kein Upload-Formular",
+            !briefSeite.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase),
+            "name=\"lang\" steht auf add-let-O.html");
+        Check("F-M606: die Formularseite traegt den Sprachwaehler, aber kein 'movie-'",
+            formSeite.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase)
+            && !formSeite.Contains("movie-", StringComparison.Ordinal),
+            "Formularseite ohne Sprachwaehler oder mit 'movie-'");
+
         Console.WriteLine();
         if (_failures > 0)
         {

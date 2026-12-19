@@ -50,3 +50,4 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T618:** Ein geholter Behaelter ohne passende Folge zaehlt (F-M1033), in `subf2m`. **2 Pruefungen**. Ein frisch geladenes Staffel-ZIP ohne die gewuenschte Folge meldet sich als Behaelter mit zwei Eintraegen und ohne Fehler; derselbe Fall kommt danach aus der Ablage, ohne zweite Anfrage.
 
+**T692:** Die Vorpruefung fragt die falsche Adresse (F-M606), in `moviesubtitles`. **2 Pruefungen**. Auf der Buchstabenseite (`add.php?let=…`) steht kein Upload-Formular, und die Formularseite (`add.php?tvid=…`) traegt den Sprachwaehler, aber kein `movie-`. Damit ist belegt, dass die heutige Pruefung (let-Adresse mit drei Merkmalen) nie zustimmen kann; geaendert wird hier nichts.

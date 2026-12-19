@@ -2727,6 +2727,12 @@
       "checks": 2,
       "requirement": "F-M1111",
       "title": "Quittung je Folge und Sprache"
+    },
+    "T692": {
+      "suite": "moviesubtitles",
+      "checks": 2,
+      "requirement": "F-M606",
+      "title": "Die Vorpruefung fragt die falsche Adresse"
     }
   }
 }
