@@ -4017,7 +4017,7 @@ internal static class Program
                 },
                 CancellationToken.None).ConfigureAwait(false);
 
-            Check(altHuelle.RumpfGleich(neuHuelle),
+            Check(altHuelle.PostGleich(neuHuelle),
                 "F-M687 (g4) moviesubtitles " + fall + ": derselbe Rumpf — Filmnummer, Sprache, Rip, Release, Kommentar",
                 RumpfBericht(altHuelle, neuHuelle));
             Check(neuHuelle.FilmSuchen == 0,
@@ -4150,6 +4150,16 @@ internal static class Program
         /// </summary>
         /// <param name="andere">Der Handler des anderen Wegs.</param>
         /// <returns>Wahr, wenn die Folgen gleich sind.</returns>
+        /// <summary>
+        /// F-M1112: vergleicht nur die POSTs. Die Vorpruefung holt vorher die Formularseite per GET,
+        /// deshalb steht im neuen Weg eine Anfrage mehr — der Rumpf der Abgabe muss trotzdem gleich sein.
+        /// </summary>
+        /// <param name="andere">Die andere Aufzeichnung.</param>
+        /// <returns>True, wenn die POSTs in Reihenfolge und Inhalt gleich sind.</returns>
+        public bool PostGleich(AufzeichnenderHandler andere)
+            => Calls.Where(c => c.Method == "POST").SequenceEqual(
+                andere.Calls.Where(c => c.Method == "POST"));
+
         public bool RumpfGleich(AufzeichnenderHandler andere)
             => Calls.Count == andere.Calls.Count
                && Calls.Zip(andere.Calls).All(p => p.First == p.Second);
@@ -4327,6 +4337,15 @@ internal static class Program
 
             if (pfad.EndsWith("/add.php", StringComparison.Ordinal))
             {
+                // F-M1112: die Vorpruefung holt die Formularseite mit GET (add.php?tvid=…). Sie gilt
+                // nur dann als Formular, wenn der Sprachwaehler und tvid darin stehen.
+                if (request.Method == HttpMethod.Get)
+                {
+                    return Html("<html><body><b>Movie:</b> Sample Film (2023)"
+                        + "<form action=\"add.php\" method=\"post\"><select name=\"lang\"></select>"
+                        + "<input type=\"hidden\" name=\"tvid\" value=\"24811\"></form></body></html>");
+                }
+
                 return Fall switch
                 {
                     "accepted" => Html("<html><body>Thank you, the subtitle was added.</body></html>"),

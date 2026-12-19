@@ -2144,9 +2144,9 @@ internal static class Program
 
         // --- F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden --------------------------
         var msub606 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
-        Check("F-M606: die Film-Adresse fragt vor dem Senden, ob add.php?let=… das Formular liefert",
+        Check("F-M1112: die Film-Adresse fragt vor dem Senden, ob add.php?tvid=… das Formular liefert",
             msub606.Contains("public async Task<bool> FilmUsableForUploadAsync(int movieId, CancellationToken cancellationToken = default)", StringComparison.Ordinal)
-            && msub606.Contains("{0}/add.php?let={1}", StringComparison.Ordinal));
+            && msub606.Contains("{0}/add.php?tvid={1}", StringComparison.Ordinal));
         Check("F-M606: ohne bespielbare Kennung wird nichts gesendet — mit Grund",
             // F-M734: die Vorpruefung gehoert zur Seite und steht deshalb in der Engine; der Ablauf fragt
             // den Client nicht mehr selbst.

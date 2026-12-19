@@ -2733,6 +2733,12 @@
       "checks": 2,
       "requirement": "F-M606",
       "title": "Die Vorpruefung fragt die falsche Adresse"
+    },
+    "T693": {
+      "suite": "moviesubtitles",
+      "checks": 2,
+      "requirement": "F-M1112",
+      "title": "Die Vorpruefung fragt das Formular (tvid)"
     }
   }
 }

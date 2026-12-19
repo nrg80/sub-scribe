@@ -1181,6 +1181,24 @@ internal static class Program
             }
         }
 
+        // ---- T693 / F-M1112: die Vorpruefung fragt das Formular selbst --------------------------
+        // Mit Eintrag: die Nummer steht im Auftrag -> gefragt wird add.php?tvid=<Nummer>, und die
+        // Antwort ist erst dann ein Ja, wenn der Sprachwaehler darin steht. Ohne Eintrag: keine
+        // Nummer -> die Frage lautet weiterhin tvid=, nur mit der Nummer, die die Suche nennt.
+        var formHandler = new FormPageHandler(Fixture("add-tvid-24811.html"));
+        var formClient = new MovieSubtitlesClient(new HttpClient(formHandler));
+        Check("F-M1112: eine bespielbare Nummer wird am Formular geprueft",
+            await formClient.FilmUsableForUploadAsync(24811).ConfigureAwait(false)
+            && formHandler.LastUrl == "https://www.moviesubtitles.org/add.php?tvid=24811",
+            "url=" + formHandler.LastUrl);
+
+        var letterHandler = new FormPageHandler(Fixture("add-let-O.html"));
+        var letterClient = new MovieSubtitlesClient(new HttpClient(letterHandler));
+        Check("F-M1112: die Buchstabenseite gilt nicht als Formular",
+            !await letterClient.FilmUsableForUploadAsync(24811).ConfigureAwait(false)
+            && letterHandler.LastUrl!.Contains("tvid=24811", StringComparison.Ordinal),
+            "url=" + letterHandler.LastUrl);
+
         // ---- T692 / F-M606 (gemessen 19.12.2026): die Vorpruefung kann nie erfuellt sein ---------
         // Der Code fragt add.php?let=<Nummer> und verlangt name="lang", tvid UND "movie-". Die Seite
         // benutzt "let" als Buchstabenliste und kennt "movie-" auf der Formularseite nicht. Beide
@@ -1303,6 +1321,26 @@ internal static class Program
             {
                 Content = new StringContent(html, Encoding.UTF8, "text/html"),
             };
+        }
+    }
+
+    /// <summary>T693: antwortet auf jede Anfrage mit EINER Seite — fuer die Formularfrage.</summary>
+    private sealed class FormPageHandler : HttpMessageHandler
+    {
+        private readonly string _html;
+
+        public FormPageHandler(string html) => _html = html;
+
+        public string? LastUrl { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastUrl = request.RequestUri?.ToString();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(_html, Encoding.UTF8, "text/html"),
+            });
         }
     }
 

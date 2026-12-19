@@ -479,17 +479,39 @@ public sealed class MsubEngine : ISourceEngine
                     with { Title = titel };
             }
 
-            // F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden. Die Vorpruefung gehoert zur
-            // Seite, also hierher — der Ablauf fragt den Client nicht mehr selbst. Gefragt wird auf dem
-            // Weg, der den Titel selbst beschafft (EnsureTitle, F-M734): dort hat der Lauf die Nummer
-            // nicht vorher geprueft. Ein Trockenlauf fragt nicht, er sendet ohnehin nichts.
-            if (request.EnsureTitle
-                && !request.DryRun
-                && !await _client.FilmUsableForUploadAsync(film, ct).ConfigureAwait(false))
+            // F-M1112: die Filmnummer wird VOR dem Senden geprueft, und zwar am Formular selbst
+            // (add.php?tvid=…, nicht ?let=). Ist sie nicht bespielbar, bekommt der Titel EINE zweite
+            // Chance ueber die Seitensuche: mit Eintrag wird die Nummer nur geprueft, ohne Eintrag wird
+            // gesucht und — wenn der Auftrag es erlaubt — angelegt (F-M734). Danach wird erneut geprueft.
+            // Ein Trockenlauf fragt nicht, er sendet ohnehin nichts.
+            if (!request.DryRun && !await _client.FilmUsableForUploadAsync(film, ct).ConfigureAwait(false))
             {
-                return SourceSendAnswer
-                    .Rejected("the film id is not usable for an upload (no form on add.php?let=…)")
-                    with { Title = titel };
+                if (!request.EnsureTitle)
+                {
+                    return SourceSendAnswer
+                        .Rejected("the film id is not usable for an upload (no form on add.php?tvid=…)")
+                        with { Title = titel };
+                }
+
+                titel = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
+                    .FindOrCreateAsync(request.Target.Title, request.Target.Year, dryRun: false, ct)
+                    .ConfigureAwait(false);
+
+                int zweite = int.TryParse(titel.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gefunden)
+                              && gefunden > 0
+                    ? gefunden
+                    : 0;
+
+                if (zweite <= 0
+                    || !await _client.FilmUsableForUploadAsync(zweite, ct).ConfigureAwait(false))
+                {
+                    return SourceSendAnswer
+                        .Rejected(titel.Reason ?? "no usable film entry for '" + request.Target.Title + "'")
+                        with { Title = titel };
+                }
+
+                // Die Suche hat eine andere, bespielbare Nummer gefunden — die fuehrt jetzt.
+                film = zweite;
             }
 
             long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long zahl)
