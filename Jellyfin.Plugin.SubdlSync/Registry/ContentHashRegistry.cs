@@ -862,13 +862,26 @@ public sealed class ContentHashRegistry : IDisposable
             return;
         }
 
-        _db.EnsureFile(mediaHash);
+        var datei = _db.EnsureFile(mediaHash);
         // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
         var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos) ?? new TrackEntity
         {
             MediaHash = mediaHash,
             SubPos = subPos
         };
+
+        // F-M1104 (gemessen 19.12.2026 auf jf-test): eine hier NEU angelegte Spurzeile bekam keine
+        // TrackId. SubjectsAt sucht das Subjekt einer Marke über den Praefix der Datei — ohne Id fand
+        // es nichts, und die Marke wurde als "subjects=0 → NOTHING" geschrieben, obwohl das Log
+        // "recorded right away" meldete. Die Folge war genau der Fall aus prod: die Quittung fehlte
+        // beim naechsten Lauf. Die Id gehoert an die Zeile, sobald es die Datei gibt.
+        if (string.IsNullOrEmpty(existing.TrackId))
+        {
+            var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
+            string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
+                string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
+            existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment);
+        }
 
         existing.Language = language;
         existing.HearingImpaired = hearingImpaired;
@@ -1052,9 +1065,13 @@ public sealed class ContentHashRegistry : IDisposable
         var row = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
         if (row == null)
         {
-            _db.EnsureFile(mediaHash, m => { });
+            var angelegteDatei = _db.EnsureFile(mediaHash, m => { });
+            var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
+            string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
+                string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
             row = new TrackEntity
             {
+                TrackId = ScribeIds.TrackIdOf(angelegteDatei.FileId, segment), // F-M1104
                 MediaHash = mediaHash,
                 SubPos = subPos,
                 Status = SubtitleStatus.Observed,

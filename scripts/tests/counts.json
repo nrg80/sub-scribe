@@ -2679,6 +2679,12 @@
       "checks": 3,
       "requirement": "F-M1102",
       "title": "Ampel liest beide Schreibweisen"
+    },
+    "T684": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1104",
+      "title": "Neue Spurzeile traegt ihre Kennung"
     }
   }
 }

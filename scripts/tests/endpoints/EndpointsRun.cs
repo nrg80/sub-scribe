@@ -3643,7 +3643,7 @@ internal static class Program
                     && seederSource.Contains("SourceOrder.KeyOf(quelle), mapped", StringComparison.Ordinal)
                     && !seederSource.Contains("Api.TvSubtitlesClient.SiteLanguage(", StringComparison.Ordinal)
                     && !seederSource.Contains("Api.MovieSubtitlesClient.SiteLanguage(", StringComparison.Ordinal)
-                    && seederSource.Contains("return false; // diese Seite führt keine dieser Sprachen", StringComparison.Ordinal));
+                    && seederSource.Contains("source does not carry any of the tagged languages", StringComparison.Ordinal));
                 Check("F-M540: an untagged stream keeps the item queued",
                     seederSource.Contains("bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));", StringComparison.Ordinal)
                     && seederSource.Contains("if (!anyUntagged && !anyCarried)", StringComparison.Ordinal));
@@ -7284,6 +7284,23 @@ internal static class Program
             kopf1101 > 0 && ende1101 > kopf1101
             && !upload1101[kopf1101..ende1101].Contains("UploadedPairsOfEpisode(", StringComparison.Ordinal),
             "ein zweiter Beleg wurde eingebaut");
+
+        // T684 / F-M1104: eine neu angelegte Spurzeile traegt ihre Kennung, sonst findet die Marke
+        // ihr Subjekt nie (gemessen 19.12.2026 auf jf-test: subjects=0 → NOTHING, waehrend das Log
+        // "recorded right away" meldete).
+        string registryQuelle1104 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1104: die Spurzeile bekommt ihre TrackId beim Anlegen",
+            registryQuelle1104.Contains("existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment)", StringComparison.Ordinal),
+            "MarkTrack legt die Zeile weiter ohne Kennung an");
+        Check(
+            "F-M1104: die Kennung wird auch nachgetragen, wenn die Zeile schon da war",
+            registryQuelle1104.Contains("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal),
+            "alte Zeilen ohne Kennung bleiben unrepariert");
+        Check(
+            "F-M1104: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1104", StringComparison.Ordinal),
+            "F-M1104 fehlt in Kapitel 03");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -190,11 +190,15 @@ public sealed class ScribeSeeder
             {
                 if (item is not (Movie or Episode))
                 {
+                    // F-M1103: ein verworfener Eintrag ohne Zeile ist von "nichts gefunden" nicht zu
+                    // unterscheiden — der Grund gehoert ins Log.
+                    LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + item.Name + "\" — type " + item.GetType().Name + " is neither movie nor episode");
                     continue;
                 }
 
                 if (!scope.Contains(item))
                 {
+                    LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + Path.GetFileName(item.Path ?? item.Name) + "\" — path outside the selected libraries [" + string.Join(",", config.SelectedLibraries) + "]");
                     continue;
                 }
 
@@ -1118,6 +1122,14 @@ public sealed class ScribeSeeder
         {
             var db = Plugin.Instance!.SharedDbContext;
 
+            // F-M1103: jeder stille Ausgang nennt seinen Grund. Ohne diese Zeile ist "0 upload
+            // queued" von "nichts zu prüfen" nicht zu unterscheiden.
+            bool Nein(string grund, string datei)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [F-M1103]");
+                return false;
+            }
+
             // F-M1017: EIN Registry (und damit EIN OshashCache) je Scan. Vorher baute jeder Aufruf
             // sein eigenes, und jeder frische Cache hat die Tabelle der Datei-Hashes neu gelesen —
             // bei ~4.000 Aufrufen je Scan ist das der Unterschied zwischen 198 s und unter einer
@@ -1139,7 +1151,7 @@ public sealed class ScribeSeeder
                 var looseOnly = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
                 if (looseOnly.Count == 0)
                 {
-                    return false;
+                    return Nein("no embedded text stream and no loose srt", Path.GetFileName(mediaPath));
                 }
 
                 string looseHash = knownHash ?? registry.GetMediaHash(mediaPath);
@@ -1181,7 +1193,7 @@ public sealed class ScribeSeeder
             if (registry.IsCompleteFor(
                     mediaHash, quelle, Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.PositionSignatureOf(seedPosen)))
             {
-                return false;
+                return Nein("file mark closed for this source (IsCompleteFor)", Path.GetFileName(mediaPath));
             }
 
             // ============================================================
@@ -1217,7 +1229,7 @@ public sealed class ScribeSeeder
                 });
                 if (!anyUntagged && !anyCarried)
                 {
-                    return false; // diese Seite führt keine dieser Sprachen — für sie gibt es hier nichts
+                    return Nein("source does not carry any of the tagged languages", Path.GetFileName(mediaPath));
                 }
             }
 
@@ -1235,7 +1247,7 @@ public sealed class ScribeSeeder
                 var looseHere = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
                 if (!SidecarsNeedWork(looseHere, mediaHash, quelle))
                 {
-                    return false; // embedded settled for this source + every sidecar uploaded/rejected/hash-known
+                    return Nein("every position terminal for this source, no sidecar open", Path.GetFileName(mediaPath));
                 }
 
                 return true;

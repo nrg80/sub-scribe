@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.219"
+version: "12.4.2.220"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.220: the upload receipt now lands where the next run looks — a new track row gets its id before a mark points at it, so the same subtitle is not sent twice; every write and read of the receipt names its key in the log.
   v12.4.2.219: the upload skip now finds its own receipt for loose subtitle files, so the same track is no longer sent twice; the status lights read both key spellings and stop sitting on "Checking…".
   v12.4.2.218: the closing line names single files and season packs apart — a run that only got packs no longer reads as "0 saved".
   v12.4.2.217: the status lights arrive one by one over a single stream — no second wave from the browser's connection limit.

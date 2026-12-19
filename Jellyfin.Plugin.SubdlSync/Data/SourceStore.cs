@@ -545,6 +545,21 @@ public static class SourceStore
     /// <param name="hearingImpaired">True for the SDH variant.</param>
     /// <param name="subPos">Stream position (see <see cref="PositionOf"/>).</param>
     /// <returns>The mark; a mark without a timestamp is „open" but may carry an id.</returns>
+    /// <summary>
+    /// F-M1103: Diagnose der Markenkette — wer schreibt, wer liest, mit welchem Schluessel und mit
+    /// welchem Ergebnis. Der Haken ist absichtlich statisch: die Marke entsteht in einer statischen
+    /// Ablage ohne eigenen Logger, und der Aufrufer (Plugin) haengt hier seine Logzeile ein.
+    /// </summary>
+    public static Action<string>? Trace { get; set; }
+
+    /// <summary>
+    /// F-M1103: eine Zeile je Lesevorgang — Schluessel und Urteil.
+    /// </summary>
+    private static void TraceRead(string source, string? mediaHash, string? language, bool hi, int pos, Mark mark)
+        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.ClosedAt != null ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
+
+    private static string Kurz(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
+
     public static Mark TrackMarkAt(
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired, int subPos)
     {
@@ -555,9 +570,11 @@ public static class SourceStore
         }
 
         var subjects = SubjectsAt(db, mediaHash, subPos);
-        return subjects.Count == 0
+        Mark ergebnis = subjects.Count == 0
             ? Mark.Empty(source, kind)
             : MarkOf(db, subjects[0], source) with { Kind = kind };
+        TraceRead(source, mediaHash, language, hearingImpaired, subPos, ergebnis);
+        return ergebnis;
     }
 
     /// <summary>
@@ -785,6 +802,10 @@ public static class SourceStore
         var subjects = subPos == SidecarPosition
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
+
+        // F-M1103: ohne diese Zeile ist "recorded right away" im Log nicht von "nichts geschrieben"
+        // zu unterscheiden — bei 0 Subjekten schreibt die Schleife darunter keinen einzigen Eintrag.
+        Trace?.Invoke($"write {source} h={Kurz(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");
 
         foreach (string subject in subjects)
         {
