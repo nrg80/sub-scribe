@@ -7260,6 +7260,30 @@ internal static class Program
             "F-M1075: kein frischer Zugriff je Titel",
             !seed1070.Contains("hashDerFolge = new Registry.ContentHashRegistry(", StringComparison.Ordinal),
             "die alte Zeile steht noch daneben");
+        // F-M1101 (Betreiber 19.12.2026: "Wir haben doch ein datenfeld pro track pro quelle"):
+        // der Beleg wird je Quelle in der Marken-Matrix gefuehrt. Eine lose Untertiteldatei hat
+        // keine Position — die Skip-Frage muss dasselbe Feld auch als Paar-Marke lesen, sonst
+        // schickt der naechste Lauf denselben Inhalt noch einmal (Frisco.King.S01E01, 19.12.2026).
+        var upload1101 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1101: die Skip-Frage liest die Paar-Marke",
+            upload1101.Contains("Marke(quelle, mediaHash, language, hearingImpaired, null)", StringComparison.Ordinal),
+            "die Paar-Sicht fehlt");
+        Check(
+            "F-M1101: die Position wird zuerst gefragt",
+            upload1101.IndexOf("Marke(quelle, mediaHash, language, hearingImpaired, subPos)", StringComparison.Ordinal)
+            < upload1101.IndexOf("Marke(quelle, mediaHash, language, hearingImpaired, null)", StringComparison.Ordinal),
+            "die Reihenfolge steht verkehrt");
+        // Das Fenster zwischen Methodenkopf und Ende der Schleife: dort darf kein zweiter Speicher
+        // gefragt werden. `UploadedPairsOfEpisode` lebt weiter im Pack-Plan (F-M977) und ist dort
+        // richtig — die Skip-Frage hat ihren eigenen Weg.
+        int kopf1101 = upload1101.IndexOf("private bool IrgendeineQuelleHat(", StringComparison.Ordinal);
+        int ende1101 = upload1101.IndexOf("return false;", kopf1101, StringComparison.Ordinal);
+        Check(
+            "F-M1101: es bleibt EIN Feld je Quelle",
+            kopf1101 > 0 && ende1101 > kopf1101
+            && !upload1101[kopf1101..ende1101].Contains("UploadedPairsOfEpisode(", StringComparison.Ordinal),
+            "ein zweiter Beleg wurde eingebaut");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

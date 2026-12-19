@@ -1971,8 +1971,11 @@ def main():
     # --- F-M355: the directory row names the library and its state, not the path again ---------
     check("F-M355: the directory row does NOT append the path to the status message",
           "(d.Message || '') + ' — ' + (d.Path" not in html, "path is still concatenated into the visible status")
+    # F-M1102: die Zeile nimmt beide Schreibweisen (Strom klein, Einzelabruf gross) — die Aussage
+    # bleibt: im Span steht die Meldung, sonst nichts.
     check("F-M355: it renders the status message alone",
-          re.search(r"<span class=\"subdl-msg\">' \+ \(d\.Message \|\| ''\) \+ '</span>';", html) is not None,
+          re.search(r"<span class=\"subdl-msg\">' \+ dText \+ '</span>';", html) is not None
+          and "var dText = d.Message || d.message || '';" in html,
           "expected the message as the only content")
     check("F-M355: the path stays available in the API answer (diagnostics)",
           "public string Path { get; set; }" in status, "DirectoryStatusDto.Path")
@@ -3272,6 +3275,19 @@ def main():
     check('F-M1044: die Beschreibung nennt den Default off',
           'Default: off.' in general_block.split('id="MemoryReportEnabled"')[1][:300],
           'Default fehlt in der Beschreibung')
+
+    # F-M1102 (Betreiber 19.12.2026: "die ampel ist immer noch bogus"): der Strom liefert die
+    # Felder klein, die Einzelabrufe gross. Die Seite muss beide lesen, sonst bleibt jede Lampe
+    # auf "Checking..." stehen, obwohl die Zeilen ankommen.
+    check('F-M1102: die Malfunktion liest beide Schreibweisen',
+          'dto.Light || dto.light' in html,
+          'malen liest nur eine Schreibweise')
+    check('F-M1102: die Verzeichnisliste liest beide Schreibweisen',
+          'd.Light || d.light' in html and 'd.Message || d.message' in html,
+          'verzeichnisse liest nur eine Schreibweise')
+    check('F-M1102: der Strom ruft dieselbe Malfunktion',
+          "malen(dto.key, dto.light);" in html,
+          'Strompfad ruft malen nicht mit der Zeile')
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").

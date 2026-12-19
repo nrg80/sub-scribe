@@ -8964,6 +8964,19 @@ public sealed class UploadPipeline : IPackFiller
             {
                 return true;
             }
+
+            // F-M1101 (Betreiber 19.12.2026: „Wir haben doch ein datenfeld pro track pro quelle. Was
+            // ist eigentlich so unglaublich schwierig daran das als uploaded zu taggen"): der Beleg
+            // steht JE QUELLE in der Marken-Matrix. Eine lose Untertiteldatei hat keine Trackposition —
+            // ihr Beleg wird als Paar-Marke ohne Position geschrieben (MarkSidecar, F-M669). Die Frage
+            // nach der Position allein fand ihn nie und schickte denselben Inhalt erneut an die Quelle
+            // (gemessen 19.12.2026: Frisco.King.S01E01 [ENG] ging 20:58 und 03:47 zweimal raus, die
+            // zweite Kopie wurde von SubDL als Dublette abgelehnt). Deshalb dieselbe Ablage, zweite
+            // Sicht: Position zuerst, Paar danach.
+            if (subPos is not null && Marke(quelle, mediaHash, language, hearingImpaired, null))
+            {
+                return true;
+            }
         }
 
         return false;

@@ -94,3 +94,5 @@
 **T675:** Die ZIP-Bytes werden einmal gehalten (F-M1094). **3 Pruefungen** in `endpoints`: der Vorrat ist gedeckelt, der Treffer steht vor dem Plattenzugriff, und die Freigabe raeumt ihn mit ab.
 
 **T676:** Je Inhalt ein Kandidat je Item (F-M1095). **3 Pruefungen** in `endpoints`: die Kandidatenliste wird vor dem Senden gefiltert, der Schluessel ist der Inhalts-Hash, und der zweite Kandidat faellt mit eigener Logzeile heraus.
+
+**T682:** Der Upload-Beleg wird auch ohne Trackposition gefunden (F-M1101). **3 Pruefungen** in `endpoints`: die Skip-Frage prueft zuerst die Position, danach dieselbe Marke als Paar, und der Code kennt keinen zweiten Speicherort fuer dieselbe Quittung.
