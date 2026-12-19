@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.223",
-        "changelog": "v12.4.2.223: an upload run no longer dies on a track row that was stored without its id — the row is replaced instead of rewritten, so the whole run continues.",
+        "version": "12.4.2.224",
+        "changelog": "v12.4.2.224: the upload receipt is written and read as a pair again — one entry per episode and language, whether or not the track has its own row — so a subtitle that went out once is not sent a second time.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.223-dev/Jellyfin.Plugin.SubdlSync_12.4.2.223.zip",
-        "checksum": "e6c8368207458b5998fb0bb28fa486b7",
-        "timestamp": "2026-12-19T09:38:04Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.224-dev/Jellyfin.Plugin.SubdlSync_12.4.2.224.zip",
+        "checksum": "33c7e8728c2fd7cb74e57e742a16bbd0",
+        "timestamp": "2026-12-19T10:32:45Z"
       }
     ]
   }
