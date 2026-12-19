@@ -3643,7 +3643,7 @@ internal static class Program
                     && seederSource.Contains("SourceOrder.KeyOf(quelle), mapped", StringComparison.Ordinal)
                     && !seederSource.Contains("Api.TvSubtitlesClient.SiteLanguage(", StringComparison.Ordinal)
                     && !seederSource.Contains("Api.MovieSubtitlesClient.SiteLanguage(", StringComparison.Ordinal)
-                    && seederSource.Contains("return false; // diese Seite führt keine dieser Sprachen", StringComparison.Ordinal));
+                    && seederSource.Contains("source does not carry any of the tagged languages", StringComparison.Ordinal));
                 Check("F-M540: an untagged stream keeps the item queued",
                     seederSource.Contains("bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));", StringComparison.Ordinal)
                     && seederSource.Contains("if (!anyUntagged && !anyCarried)", StringComparison.Ordinal));
@@ -7070,7 +7070,7 @@ internal static class Program
         // F-M1099: die Ampeln kommen als ein Strom, die Einzelabrufe bleiben Rueckfall.
         Check("F-M1099: der Endpunkt schreibt NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "der Strom fehlt");
         Check("F-M1099: jede Zeile wird sofort geschrieben", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(laeufe)", StringComparison.Ordinal), "der Flush je Zeile fehlt");
-        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("zurueckgefallen", StringComparison.Ordinal), "die Seite liest den Strom nicht");
+        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("einzeln();", StringComparison.Ordinal), "die Seite liest den Strom nicht");
         // F-M1100: Einzeldateien und Pakete stehen getrennt, damit "0 saved" nicht wie Leerlauf aussieht.
         var dl1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var plg1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
@@ -7260,6 +7260,126 @@ internal static class Program
             "F-M1075: kein frischer Zugriff je Titel",
             !seed1070.Contains("hashDerFolge = new Registry.ContentHashRegistry(", StringComparison.Ordinal),
             "die alte Zeile steht noch daneben");
+        // F-M1101 (Betreiber 19.12.2026: "Wir haben doch ein datenfeld pro track pro quelle"):
+        // der Beleg wird je Quelle in der Marken-Matrix gefuehrt. Eine lose Untertiteldatei hat
+        // keine Position — die Skip-Frage muss dasselbe Feld auch als Paar-Marke lesen, sonst
+        // schickt der naechste Lauf denselben Inhalt noch einmal (Frisco.King.S01E01, 19.12.2026).
+        var upload1101 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check(
+            "F-M1101: die Skip-Frage liest die Paar-Marke",
+            upload1101.Contains("Marke(quelle, mediaHash, language, hearingImpaired, null)", StringComparison.Ordinal),
+            "die Paar-Sicht fehlt");
+        Check(
+            "F-M1101: die Position wird zuerst gefragt",
+            upload1101.IndexOf("Marke(quelle, mediaHash, language, hearingImpaired, subPos)", StringComparison.Ordinal)
+            < upload1101.IndexOf("Marke(quelle, mediaHash, language, hearingImpaired, null)", StringComparison.Ordinal),
+            "die Reihenfolge steht verkehrt");
+        // Das Fenster zwischen Methodenkopf und Ende der Schleife: dort darf kein zweiter Speicher
+        // gefragt werden. `UploadedPairsOfEpisode` lebt weiter im Pack-Plan (F-M977) und ist dort
+        // richtig — die Skip-Frage hat ihren eigenen Weg.
+        int kopf1101 = upload1101.IndexOf("private bool IrgendeineQuelleHat(", StringComparison.Ordinal);
+        int ende1101 = upload1101.IndexOf("return false;", kopf1101, StringComparison.Ordinal);
+        Check(
+            "F-M1101: es bleibt EIN Feld je Quelle",
+            kopf1101 > 0 && ende1101 > kopf1101
+            && !upload1101[kopf1101..ende1101].Contains("UploadedPairsOfEpisode(", StringComparison.Ordinal),
+            "ein zweiter Beleg wurde eingebaut");
+
+        // T684 / F-M1104: eine neu angelegte Spurzeile traegt ihre Kennung, sonst findet die Marke
+        // ihr Subjekt nie (gemessen 19.12.2026 auf jf-test: subjects=0 → NOTHING, waehrend das Log
+        // "recorded right away" meldete).
+        string registryQuelle1104 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1104: die Spurzeile bekommt ihre TrackId beim Anlegen",
+            registryQuelle1104.Contains("string neueId = ScribeIds.TrackIdOf(datei.FileId, segment);", StringComparison.Ordinal),
+            "MarkTrack legt die Zeile weiter ohne Kennung an");
+        Check(
+            "F-M1104: die Kennung wird auch nachgetragen, wenn die Zeile schon da war",
+            registryQuelle1104.Contains("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal),
+            "alte Zeilen ohne Kennung bleiben unrepariert");
+        Check(
+            "F-M1104: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1104", StringComparison.Ordinal),
+            "F-M1104 fehlt in Kapitel 03");
+        // T686 / F-M1106: der Nachlauf haelt abgelehnte Zeilen nicht mehr gegen alle eigenen
+        // Uploads (18,4 s je Zeile, null Treffer in 1.244 gemessenen Zeilen).
+        var ppFenster = upload1101;
+        int ppStart = ppFenster.IndexOf("Upload postprocessing: fetched", StringComparison.Ordinal);
+        int ppEnde = ppFenster.IndexOf("Upload postprocessing DONE", ppStart, StringComparison.Ordinal);
+        string ppBlock = ppStart >= 0 && ppEnde > ppStart ? ppFenster.Substring(ppStart, ppEnde - ppStart) : string.Empty;
+        Check(
+            "F-M1106: der Loeschpfad liest keine Kandidatenmenge mehr",
+            ppBlock.Length > 0 && !ppBlock.Contains("GetUploadedEmbeds", StringComparison.Ordinal),
+            "der Nachlauf liest weiter alle eigenen Uploads");
+        Check(
+            "F-M1106: der Loeschpfad markiert keine DuplicateRemote-Treffer mehr",
+            ppBlock.Length > 0 && !ppBlock.Contains("DuplicateRemote", StringComparison.Ordinal),
+            "der Treffer-Zweig steht noch im Loeschpfad");
+        Check(
+            "F-M1106: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1106", StringComparison.Ordinal),
+            "F-M1106 fehlt in Kapitel 03");
+        // T687 / F-M1107: ein Primaerschluessel wird nie geaendert (EF Core verweigert es, und der
+        // Upload-Lauf ist am 19.12.2026 auf prod genau daran gestorben).
+        int f1107 = registryQuelle1104.IndexOf("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal);
+        string f1107Block = f1107 >= 0
+            ? registryQuelle1104.Substring(f1107, Math.Min(1600, registryQuelle1104.Length - f1107))
+            : string.Empty;
+        Check(
+            "F-M1107: eine Altzeile ohne Kennung wird ersetzt, nicht beschrieben",
+            f1107Block.Contains("_db.Tracks.Remove(gefunden)", StringComparison.Ordinal),
+            "die Altzeile wird weiter in place repariert");
+        int f1107Neu = f1107Block.IndexOf("if (gefunden is null)", StringComparison.Ordinal);
+        int f1107Sonst = f1107Neu >= 0 ? f1107Block.IndexOf("else", f1107Neu, StringComparison.Ordinal) : -1;
+        int f1107Zuw = f1107Block.IndexOf("existing.TrackId = neueId", StringComparison.Ordinal);
+        Check(
+            "F-M1107: die Kennung wird nur einer NEUEN Zeile zugewiesen",
+            f1107Neu >= 0 && f1107Sonst > f1107Neu && f1107Zuw > f1107Neu && f1107Zuw < f1107Sonst,
+            "existing.TrackId wird auch an einer vorhandenen Zeile gesetzt");
+        Check(
+            "F-M1107: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1107", StringComparison.Ordinal),
+            "F-M1107 fehlt in Kapitel 03");
+        // T688 / F-M1108: die Quittung wird als PAAR geschrieben und gelesen (Regel von vor Schema 20).
+        var storeQuelle1108 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1108: der Schreibpfad faellt auf das Paar zurueck",
+            storeQuelle1108.Contains("subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition)", StringComparison.Ordinal),
+            "ohne Zeile an der Position wird nichts geschrieben");
+        Check(
+            "F-M1108: die Skip-Frage liest die Paar-Marke",
+            registryQuelle1104.Contains("if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)", StringComparison.Ordinal),
+            "die Skip-Frage liest nur die Position");
+        Check(
+            "F-M1108: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1108", StringComparison.Ordinal),
+            "F-M1108 fehlt in Kapitel 03");
+        // T689 / F-M1109: die Marke lebt notfalls am reinen Schluessel (ohne Spur- oder Dateizeile).
+        var storeQuelle1109 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1109: der reine Schluessel wird gebildet",
+            storeQuelle1109.Contains("internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)", StringComparison.Ordinal),
+            "ohne AnchorKey faellt die Quittung ohne Zeile aus");
+        Check(
+            "F-M1109: ohne Zeile wird am Schluessel geschrieben",
+            storeQuelle1109.Contains("subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };", StringComparison.Ordinal),
+            "der Schreibpfad kennt den Schluessel nicht");
+        // T690 / F-M1110: eine ersetzte Spurzeile wird nicht als zweite Instanz verfolgt.
+        var registryQuelle1110 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1110: der Ersatzpfad schlaegt die Kennung nach",
+            registryQuelle1110.Contains("existing = _db.Tracks.FindById(neueId) ?? new TrackEntity", StringComparison.Ordinal),
+            "der Ersatzpfad legt eine zweite Instanz derselben Kennung an");
+        // T691 / F-M1111: die Quittung haengt an der FOLGE, nicht an der Datei.
+        var storeQuelle1111 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1111: der Folgenschluessel wird gebildet",
+            storeQuelle1111.Contains("internal static string? EpisodeKey(ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired)", StringComparison.Ordinal),
+            "ohne Folgenschluessel bleibt die Quittung an der Datei haengen");
+        Check(
+            "F-M1111: die Skip-Frage liest die Folge zuerst",
+            storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
+            "die Skip-Frage kennt die Folge nicht");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

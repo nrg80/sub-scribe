@@ -862,13 +862,51 @@ public sealed class ContentHashRegistry : IDisposable
             return;
         }
 
-        _db.EnsureFile(mediaHash);
+        var datei = _db.EnsureFile(mediaHash);
         // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
-        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos) ?? new TrackEntity
+        var gefunden = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
+        var existing = gefunden ?? new TrackEntity
         {
             MediaHash = mediaHash,
             SubPos = subPos
         };
+
+        // F-M1104 (gemessen 19.12.2026 auf jf-test): eine hier NEU angelegte Spurzeile bekam keine
+        // TrackId. SubjectsAt sucht das Subjekt einer Marke über den Praefix der Datei — ohne Id fand
+        // es nichts, und die Marke wurde als "subjects=0 → NOTHING" geschrieben, obwohl das Log
+        // "recorded right away" meldete. Die Folge war genau der Fall aus prod: die Quittung fehlte
+        // beim naechsten Lauf. Die Id gehoert an die Zeile, sobald es die Datei gibt.
+        // F-M1107 (gemessen 19.12.2026 auf prod): `TrackId` ist der Primaerschluessel der Zeile —
+        // EF Core verweigert jede Aenderung daran ("part of a key and so cannot be modified"), und
+        // genau daran ist der Upload-Lauf gestorben. Eine Altzeile ohne Kennung wird deshalb
+        // geloescht und neu angelegt; eine NEUE Zeile bekommt die Kennung vor dem Einfuegen.
+        if (string.IsNullOrEmpty(existing.TrackId))
+        {
+            var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
+            string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
+                string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
+            // F-M1110 (gemessen 19.12.2026 auf prod): die neue Zeile wurde als ZWEITE Instanz
+            // derselben Kennung verfolgt — EF Core bricht dann mit "another instance with the same key
+            // value is already being tracked" ab, und der Upload-Lauf stirbt bei der ersten Marke, die
+            // eine Altzeile ersetzt. Darum wird die Kennung erst nachgeschlagen: existiert die Zeile
+            // schon im Kontext, wird SIE weitergefuehrt, statt eine zweite anzulegen.
+            string neueId = ScribeIds.TrackIdOf(datei.FileId, segment);
+            if (gefunden is null)
+            {
+                existing = _db.Tracks.FindById(neueId) ?? existing;
+                existing.TrackId = neueId;
+            }
+            else
+            {
+                _db.Tracks.Remove(gefunden);
+                existing = _db.Tracks.FindById(neueId) ?? new TrackEntity
+                {
+                    TrackId = neueId,
+                    MediaHash = mediaHash,
+                    SubPos = subPos
+                };
+            }
+        }
 
         existing.Language = language;
         existing.HearingImpaired = hearingImpaired;
@@ -1052,9 +1090,14 @@ public sealed class ContentHashRegistry : IDisposable
         var row = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
         if (row == null)
         {
-            _db.EnsureFile(mediaHash, m => { });
-            row = new TrackEntity
+            var angelegteDatei = _db.EnsureFile(mediaHash, m => { });
+            var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
+            string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
+                string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
+            // F-M1110: dieselbe Kennung darf im Kontext nur EINMAL verfolgt sein — erst nachschlagen.
+            row = _db.Tracks.FindById(ScribeIds.TrackIdOf(angelegteDatei.FileId, segment)) ?? new TrackEntity
             {
+                TrackId = ScribeIds.TrackIdOf(angelegteDatei.FileId, segment), // F-M1104
                 MediaHash = mediaHash,
                 SubPos = subPos,
                 Status = SubtitleStatus.Observed,
@@ -1557,6 +1600,15 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         if (SourceStore.TrackMarkAt(_db, mediaHash, Quelle(provider), language, hearingImpaired, subPos).IsClosed)
+        {
+            return true;
+        }
+
+        // F-M1108 (Betreiber 19.12.2026: „den alten funktionierenden Stand wieder adaptieren"):
+        // dieselbe Quittung auch als PAAR lesen — Medium, Sprache, Variante, Quelle. Das ist die Regel
+        // von vor Schema 20; ohne sie schreibt der Lauf die Marke am Paar und die Skip-Frage sieht sie
+        // nicht, also ginge derselbe Untertitel beim naechsten Lauf wieder raus.
+        if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)
         {
             return true;
         }

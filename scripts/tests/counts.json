@@ -2667,6 +2667,66 @@
       "checks": 2,
       "requirement": "F-M1100",
       "title": "Single files and packs named apart"
+    },
+    "T682": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1101",
+      "title": "Upload-Beleg ohne Trackposition"
+    },
+    "T683": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1102",
+      "title": "Ampel liest beide Schreibweisen"
+    },
+    "T684": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1104",
+      "title": "Neue Spurzeile traegt ihre Kennung"
+    },
+    "T685": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1105",
+      "title": "Statuszeile malt aus eigenem Abruf"
+    },
+    "T686": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1106",
+      "title": "Nachlauf loescht ohne Gegenprobe"
+    },
+    "T687": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1107",
+      "title": "Kennung einer Spurzeile bleibt unveraendert"
+    },
+    "T688": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1108",
+      "title": "Quittung als Paar schreiben und lesen"
+    },
+    "T689": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1109",
+      "title": "Quittung am reinen Schlüssel"
+    },
+    "T690": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1110",
+      "title": "Ersetzte Spurzeile nur einmal verfolgt"
+    },
+    "T691": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1111",
+      "title": "Quittung je Folge und Sprache"
     }
   }
 }

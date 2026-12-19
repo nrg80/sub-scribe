@@ -7485,8 +7485,14 @@ public sealed class UploadPipeline : IPackFiller
 
             LogUtil.Normal(logger, "[Sub Scribe] Upload postprocessing: fetched {Total} mySubtitles entries, {Rejected} rejected to clean up.", einsendungen.Count, rejectedEntries.Count);
 
-            int matchedDeleted = 0, unmatchedDeleted = 0, failedToDelete = 0;
-            var uploadedCandidates = registry.GetUploadedEmbeds();
+            // F-M1106 (Betreiber 19.12.2026: „Wozu?"): Die Gegenprobe „ist diese abgelehnte Zeile
+            // eine Kopie von etwas, das WIR hochgeladen haben" ist entfallen. Sie las je abgelehnter
+            // Zeile alle eigenen Uploads (prod 4.457) und fragte für jeden Kandidaten noch einmal die
+            // Medienzeile ab — gemessen 18,4 s je Zeile, für 1.399 Zeilen also gut sieben Stunden.
+            // Der Ertrag war null: in der Messung vom 18.12.2026 waren 0 von 1.244 Zeilen ein Treffer,
+            // alle waren fremde Uploads. Das Gedächtnis, das den Doppel-Upload verhindert, ist die
+            // Quittung (F-M1104) — sie liegt am eigenen Untertitel, nicht an der fremden Ablehnung.
+            int unmatchedDeleted = 0, failedToDelete = 0;
 
             foreach (var (owner, rejected) in rejectedEntries)
             {
@@ -7494,33 +7500,6 @@ public sealed class UploadPipeline : IPackFiller
                 {
                     logger.LogWarning("[Sub Scribe] Upload postprocessing: run time limit reached, stopping early.");
                     break;
-                }
-
-                bool matched = false;
-                foreach (var up in uploadedCandidates)
-                {
-                    var upMedia = registry.GetMedia(up.MediaHash);
-                    bool byContentHash = rejected.ContentHash != null
-                        && !string.IsNullOrEmpty(up.ContentHash)
-                        && string.Equals(rejected.ContentHash, up.ContentHash, StringComparison.OrdinalIgnoreCase);
-                    bool byId = false;
-                    if (upMedia != null)
-                    {
-                        byId = string.Equals(rejected.ImdbId, upMedia.ImdbId, StringComparison.OrdinalIgnoreCase)
-                            || (!string.IsNullOrEmpty(rejected.TmdbId)
-                                && !string.IsNullOrEmpty(upMedia.TmdbId)
-                                && string.Equals(rejected.TmdbId, upMedia.TmdbId, StringComparison.OrdinalIgnoreCase));
-                    }
-                    bool seasonOk = rejected.Season == 0 || rejected.Season == (upMedia?.Season ?? 0);
-                    bool episodeOk = rejected.Episode == 0 || rejected.Episode == (upMedia?.Episode ?? 0);
-                    bool byMetadata = byId && seasonOk && episodeOk
-                        && string.Equals(rejected.Language, up.Language, StringComparison.OrdinalIgnoreCase);
-
-                    if (byContentHash || byMetadata)
-                    {
-                        matched = true;
-                        break;
-                    }
                 }
 
                 bool deleted = false;
@@ -7555,68 +7534,23 @@ public sealed class UploadPipeline : IPackFiller
                 if (deleted)
                 {
                     _postprocessingDeleted++;
-                    if (matched)
-                    {
-                        matchedDeleted++;
-                        foreach (var up in uploadedCandidates)
-                        {
-                            var upMedia = registry.GetMedia(up.MediaHash);
-                            bool byContentHash = rejected.ContentHash != null
-                                && !string.IsNullOrEmpty(up.ContentHash)
-                                && string.Equals(rejected.ContentHash, up.ContentHash, StringComparison.OrdinalIgnoreCase);
-                            bool byId = false;
-                            if (upMedia != null)
-                            {
-                                byId = string.Equals(rejected.ImdbId, upMedia.ImdbId, StringComparison.OrdinalIgnoreCase)
-                                    || (!string.IsNullOrEmpty(rejected.TmdbId)
-                                        && !string.IsNullOrEmpty(upMedia.TmdbId)
-                                        && string.Equals(rejected.TmdbId, upMedia.TmdbId, StringComparison.OrdinalIgnoreCase));
-                            }
-                            bool seasonOk = rejected.Season == 0 || rejected.Season == (upMedia?.Season ?? 0);
-                            bool episodeOk = rejected.Episode == 0 || rejected.Episode == (upMedia?.Episode ?? 0);
-                            bool byMetadata = byId && seasonOk && episodeOk
-                                && string.Equals(rejected.Language, up.Language, StringComparison.OrdinalIgnoreCase);
-
-                            if (byContentHash || byMetadata)
-                            {
-                                registry.MarkAndFlush(() =>
-                                {
-                                    registry.PatchMediaMetadata(up.MediaHash, upMedia?.ImdbId,
-                                        upMedia?.Season ?? 0, upMedia?.Episode, rejected.ForeignId, upMedia?.TmdbId);
-                                    // F-M670: `rejected.ForeignId` ist die Id des FREMDEN Eintrags, den dieser
-                                    // Upload dupliziert — ein Fund, keine Einsendung; er gehört als
-                                    // `subdlDownloadId` (Matrix `SourceId`) an die Marke.
-                                    registry.MarkEmbed(up.MediaHash, up.SubPos, up.Language, up.HearingImpaired ?? false,
-                                        SubtitleStatus.Rejected, contentHash: up.ContentHash,
-                                        reason: RejectReason.DuplicateRemote, subdlDownloadId: rejected.ForeignId);
-                                });
-                                break;
-                            }
-                        }
-
-                        LogUtil.PerItem(logger, "[Sub Scribe] Upload postprocessing: deleted matched rejected upload {UploadId} ({Name}) and marked remote-duplicate.", rejected.Handle, rejected.Name);
-                    }
-                    else
-                    {
-                        unmatchedDeleted++;
-                        LogUtil.PerItem(logger, "[Sub Scribe] Upload postprocessing: deleted unmatched rejected upload {UploadId} ({Name}).", rejected.Handle, rejected.Name);
-                    }
+                    unmatchedDeleted++;
+                    LogUtil.PerItem(logger, "[Sub Scribe] Upload postprocessing: deleted rejected upload {UploadId} ({Name}).", rejected.Handle, rejected.Name);
                 }
                 else
                 {
                     failedToDelete++;
-                    logger.LogWarning("[Sub Scribe] Upload postprocessing: failed to delete rejected upload {UploadId}.", rejected.Handle);
+                    LogUtil.Detail(logger, "[Sub Scribe-Postprocessing] rejected upload {UploadId} left in place after a failed delete.", rejected.Handle);
                 }
             }
 
-            _postprocessingRunning = false;
-            var elapsed = DateTime.UtcNow - _postprocessingStartedUtc;
-            _postprocessingRejected = rejectedEntries.Count;
-            _postprocessingResolved = matchedDeleted;
-            _postprocessingLastResult = $"done in {elapsed.TotalSeconds:F0}s: {matchedDeleted} matched rejected deleted+marked, {unmatchedDeleted} unmatched rejected deleted, {failedToDelete} failed, {rejectedEntries.Count} rejected entries";
-            LogUtil.Normal(logger, 
-                "[Sub Scribe] Upload postprocessing DONE in {Seconds:F0}s: {Matched} matched rejected deleted+remote-duplicate, {Unmatched} unmatched rejected deleted, {Failed} failed, {Total} rejected in fetched pages.",
-                elapsed.TotalSeconds, matchedDeleted, unmatchedDeleted, failedToDelete, rejectedEntries.Count);
+            // F-M1106: kein Treffer-Zweig mehr — jede abgelehnte Zeile wird geloescht, fertig.
+            var postElapsed = DateTime.UtcNow - _postprocessingStartedUtc;
+            _postprocessingResolved = unmatchedDeleted;
+            _postprocessingLastResult = $"done in {postElapsed.TotalSeconds:F0}s: {unmatchedDeleted} rejected deleted, {failedToDelete} failed, {rejectedEntries.Count} rejected entries";
+            LogUtil.Normal(logger,
+                "[Sub Scribe] Upload postprocessing DONE in {Seconds:F0}s: {Deleted} rejected deleted, {Failed} failed, {Total} rejected in fetched pages.",
+                postElapsed.TotalSeconds, unmatchedDeleted, failedToDelete, rejectedEntries.Count);
         }
         catch (Exception ex)
         {
@@ -8961,6 +8895,19 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             if (Marke(quelle, mediaHash, language, hearingImpaired, subPos))
+            {
+                return true;
+            }
+
+            // F-M1101 (Betreiber 19.12.2026: „Wir haben doch ein datenfeld pro track pro quelle. Was
+            // ist eigentlich so unglaublich schwierig daran das als uploaded zu taggen"): der Beleg
+            // steht JE QUELLE in der Marken-Matrix. Eine lose Untertiteldatei hat keine Trackposition —
+            // ihr Beleg wird als Paar-Marke ohne Position geschrieben (MarkSidecar, F-M669). Die Frage
+            // nach der Position allein fand ihn nie und schickte denselben Inhalt erneut an die Quelle
+            // (gemessen 19.12.2026: Frisco.King.S01E01 [ENG] ging 20:58 und 03:47 zweimal raus, die
+            // zweite Kopie wurde von SubDL als Dublette abgelehnt). Deshalb dieselbe Ablage, zweite
+            // Sicht: Position zuerst, Paar danach.
+            if (subPos is not null && Marke(quelle, mediaHash, language, hearingImpaired, null))
             {
                 return true;
             }

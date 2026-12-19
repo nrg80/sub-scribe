@@ -2392,9 +2392,15 @@ workers.forEach(function (w) {
 
                 var malen = function (key, dto) {
                     var sel = ziel[String(key).toLowerCase()];
-                    if (sel && dto && dto.Light) {
-                        subdlSetLight(sel, String(dto.Light).toLowerCase(), dto.Message);
-                    }
+                    if (!sel || !dto) { return; }
+                    // F-M1102 (Betreiber 19.12.2026: „die ampel ist immer noch bogus"): der Strom
+                    // liefert die Felder klein (`light`/`message`), die Einzelabrufe gross
+                    // (`Light`/`Message`). Wer nur eine Schreibweise liest, malt nie — die Lampen
+                    // bleiben auf „Checking…", obwohl alle Zeilen ankommen. Beide Formen annehmen.
+                    var lampe = dto.Light || dto.light;
+                    if (!lampe) { return; }
+                    var text = dto.Message || dto.message;
+                    subdlSetLight(sel, String(lampe).toLowerCase(), text);
                 };
 
                 var verzeichnisse = function (dirs) {
@@ -2409,10 +2415,14 @@ workers.forEach(function (w) {
                         var row = document.createElement('div');
                         row.className = 'subdl-status-row';
                         var colors = { red: '#a4262c', yellow: '#ffc107', green: '#107c10', grey: '#767676' };
-                        row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(d.Light || 'grey').toLowerCase()] || colors.grey) + ';"></span>' +
+                        // F-M1102: dieselbe Schreibweise-Frage wie bei den Lampen — der Strom liefert
+                        // `light`/`message`, die Einzelabrufe `Light`/`Message`.
+                        var dLampe = d.Light || d.light || 'grey';
+                        var dText = d.Message || d.message || '';
+                        row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(dLampe).toLowerCase()] || colors.grey) + ';"></span>' +
                             '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
                             // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
-                            '<span class="subdl-msg">' + (d.Message || '') + '</span>';
+                            '<span class="subdl-msg">' + dText + '</span>';
                         dirList.appendChild(row);
                     });
                 };
@@ -2443,11 +2453,16 @@ workers.forEach(function (w) {
                         .catch(function () { if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; } });
                 };
 
+                // F-M1105 (Betreiber 19.12.2026: „Bau um"): JEDE Zeile malt zuerst IHREN eigenen
+                // Abruf, der Strom faerbt danach nur nach. Vorher hing alles am Strom: kam er im
+                // Browser nicht durch (Cache, Proxy, ein haengender Reader), blieben alle Lampen auf
+                // „Checking…", obwohl der Server jede Zeile in 15,7 s lieferte. Ein Einzelabruf ist
+                // billig, hat sein eigenes Zeitlimit und schreibt genau seine Zeile.
+                einzeln();
                 var url = ApiClient.getUrl('Plugins/SubdlSync/Status/Stream');
                 url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
-                var zurueckgefallen = false;
                 fetch(url, { headers: subdlAuthHeaders() }).then(function (r) {
-                    if (!r.body || !r.body.getReader) { zurueckgefallen = true; einzeln(); return; }
+                    if (!r.body || !r.body.getReader) { freigeben(); return; }
                     var reader = r.body.getReader();
                     var decoder = new TextDecoder();
                     var puffer = '';
@@ -2470,7 +2485,8 @@ workers.forEach(function (w) {
                     };
                     return lesen();
                 }).catch(function () {
-                    if (!zurueckgefallen) { zurueckgefallen = true; einzeln(); }
+                    // F-M1105: der Strom ist nur Nachfaerben — die Zeilen stehen schon aus `einzeln()`.
+                    freigeben();
                 });
             }
 

@@ -84,6 +84,19 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         }
 
         // F-M533: die tvst-Befunde melden ueber denselben Weg wie alles andere — eine Meldestelle.
+        // F-M1103 (Betreiber 19.12.2026: "Debug fuer die gesamte schreib / abrufkette"): die
+        // Marken-Ablage fuehrt keinen eigenen Logger. Der Haken haengt hier, damit jede Zeile im
+        // selben Log landet wie der Lauf, der sie verursacht — Schluessel und Ergebnis je
+        // Schreib- und Lesevorgang.
+        var markenLog = _loggerFactory?.CreateLogger("SubDL-Mark");
+        Jellyfin.Plugin.SubScribe.Data.SourceStore.Trace = msg =>
+        {
+            if ((Instance?.Configuration?.LogMode ?? Jellyfin.Plugin.SubScribe.Configuration.LogLevelMode.Normal) != Jellyfin.Plugin.SubScribe.Configuration.LogLevelMode.Normal)
+            {
+                markenLog?.LogInformation("[Sub Scribe-Mark] {Msg}", msg);
+            }
+        };
+
         var tvstLog = _loggerFactory?.CreateLogger("SubDL-Tvst");
         Api.TvstMetadataChecks.OnMessage = msg => tvstLog?.LogInformation("{Msg}", msg);
 

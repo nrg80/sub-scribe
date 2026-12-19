@@ -94,3 +94,20 @@
 **T675:** Die ZIP-Bytes werden einmal gehalten (F-M1094). **3 Pruefungen** in `endpoints`: der Vorrat ist gedeckelt, der Treffer steht vor dem Plattenzugriff, und die Freigabe raeumt ihn mit ab.
 
 **T676:** Je Inhalt ein Kandidat je Item (F-M1095). **3 Pruefungen** in `endpoints`: die Kandidatenliste wird vor dem Senden gefiltert, der Schluessel ist der Inhalts-Hash, und der zweite Kandidat faellt mit eigener Logzeile heraus.
+
+**T682:** Der Upload-Beleg wird auch ohne Trackposition gefunden (F-M1101). **3 Pruefungen** in `endpoints`: die Skip-Frage prueft zuerst die Position, danach dieselbe Marke als Paar, und der Code kennt keinen zweiten Speicherort fuer dieselbe Quittung.
+
+**T684:** Eine neu angelegte Spurzeile traegt ihre Kennung, bevor eine Marke sie sucht (F-M1104). **3 Pruefungen** in `endpoints`: `MarkTrack` setzt die `TrackId` beim Anlegen, eine vorhandene leere Kennung wird nachgetragen, und Kapitel 03 nennt die Regel.
+
+**T686:** Der Nachlauf löscht abgelehnte Uploads ohne Gegenprobe (F-M1106). **3 Pruefungen** in `endpoints`: der Löschpfad liest keine Kandidatenmenge mehr, markiert keine `DuplicateRemote`-Treffer mehr, und Kapitel 03 nennt die Regel.
+
+**T687:** Die Kennung einer Spurzeile wird nie geaendert (F-M1107). **3 Pruefungen** in `endpoints`: der Reparaturzweig ersetzt die Zeile statt sie zu beschreiben, keine Zuweisung an `existing.TrackId` im Altzeilen-Zweig, und Kapitel 03 nennt die Regel.
+
+**T688:** Die Quittung wird als Paar geschrieben und gelesen (F-M1108). **3 Pruefungen** in `endpoints`: der Schreibpfad faellt auf das Paar zurueck, die Skip-Frage liest die Paar-Marke, und Kapitel 03 nennt die Regel.
+
+**T689:** Die Quittung lebt notfalls am reinen Schluessel (F-M1109). **2 Pruefungen** in `endpoints`: der Schluessel wird gebildet, und ohne Spur- oder Dateizeile wird er als Subjekt geschrieben.
+
+**T690:** Eine ersetzte Spurzeile wird nicht doppelt verfolgt (F-M1110). **1 Pruefung** in `endpoints`: der Ersatzpfad schlaegt die Kennung nach, bevor er eine Instanz anlegt.
+
+**T691:** Die Quittung haengt an der Folge (F-M1111). **2 Pruefungen** in `endpoints`: der Folgenschluessel wird gebildet, und die Skip-Frage liest ihn vor der Dateiebene.
+

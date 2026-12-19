@@ -117,20 +117,25 @@ internal static class DupSkip
         SourceRefusalStore.Attach(db.Context);
         const string refusedText = "1\r\n00:00:10,000 --> 00:00:12,000\r\nRefused line.\r\n\r\n";
         string refusedHash = ContentHashRegistry.ComputeHash(refusedText);
-        reg.MarkEmbed(newHash, 7, "EN", false, SubtitleStatus.Observed, contentHash: refusedHash);
-        SourceRefusalStore.Put(newHash, 7, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
+        // F-M1108: die Quittung gilt je Paar (Medium, Sprache, Quelle) — eine eigene Datei fuer diesen
+        // Abschnitt, sonst erledigt die EN-Marke aus Fall A die Spur fuer SubDL und der Test prueft
+        // nicht mehr das Nein der Quelle.
+        const string refusedMedia = "af31c0d7e2b45819";
+        reg.EnsureFile(refusedMedia, "tt1234567", "/media/films/Refused/Refused.mkv");
+        reg.MarkEmbed(refusedMedia, 7, "EN", false, SubtitleStatus.Observed, contentHash: refusedHash);
+        SourceRefusalStore.Put(refusedMedia, 7, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
             refusedHash, "film-source-id-not-usable");
 
-        bool closedForMst = reg.IsEmbedTerminalFor(newHash, 7, SubtitleProvider.MovieSubtitles);
-        bool stillOpenForSubdl = !reg.IsEmbedTerminalFor(newHash, 7, SubtitleProvider.Subdl);
+        bool closedForMst = reg.IsEmbedTerminalFor(refusedMedia, 7, SubtitleProvider.MovieSubtitles);
+        bool stillOpenForSubdl = !reg.IsEmbedTerminalFor(refusedMedia, 7, SubtitleProvider.Subdl);
 
         // Ein NEUER Text auf derselben Spur traegt eine andere Signatur -> die Quelle wird wieder gefragt.
         string changedText = "1\r\n00:00:10,000 --> 00:00:12,000\r\nCorrected line.\r\n\r\n";
         string changedHash = ContentHashRegistry.ComputeHash(changedText);
-        reg.MarkEmbed(newHash, 8, "EN", false, SubtitleStatus.Observed, contentHash: changedHash);
-        SourceRefusalStore.Put(newHash, 8, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
+        reg.MarkEmbed(refusedMedia, 8, "EN", false, SubtitleStatus.Observed, contentHash: changedHash);
+        SourceRefusalStore.Put(refusedMedia, 8, "EN non-HI", SubtitleProvider.MovieSubtitles.ToString(),
             refusedHash, "film-source-id-not-usable");
-        bool asksAgainOnNewText = !reg.IsEmbedTerminalFor(newHash, 8, SubtitleProvider.MovieSubtitles);
+        bool asksAgainOnNewText = !reg.IsEmbedTerminalFor(refusedMedia, 8, SubtitleProvider.MovieSubtitles);
 
         // Der Seitenwagen (Position -1) haengt an derselben Regel — sonst bleibt eine Datei offen,
         // weil mst sie nie bekommt ("Sister.Act.2 ... still open: moviesubtitles").

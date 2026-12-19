@@ -545,6 +545,21 @@ public static class SourceStore
     /// <param name="hearingImpaired">True for the SDH variant.</param>
     /// <param name="subPos">Stream position (see <see cref="PositionOf"/>).</param>
     /// <returns>The mark; a mark without a timestamp is „open" but may carry an id.</returns>
+    /// <summary>
+    /// F-M1103: Diagnose der Markenkette — wer schreibt, wer liest, mit welchem Schluessel und mit
+    /// welchem Ergebnis. Der Haken ist absichtlich statisch: die Marke entsteht in einer statischen
+    /// Ablage ohne eigenen Logger, und der Aufrufer (Plugin) haengt hier seine Logzeile ein.
+    /// </summary>
+    public static Action<string>? Trace { get; set; }
+
+    /// <summary>
+    /// F-M1103: eine Zeile je Lesevorgang — Schluessel und Urteil.
+    /// </summary>
+    private static void TraceRead(string source, string? mediaHash, string? language, bool hi, int pos, Mark mark)
+        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.ClosedAt != null ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
+
+    private static string Kurz(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
+
     public static Mark TrackMarkAt(
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired, int subPos)
     {
@@ -554,10 +569,25 @@ public static class SourceStore
             return PairMark(db, SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true), source, kind);
         }
 
+        // F-M1111: zuerst die Quittung der FOLGE — unabhaengig davon, aus welcher Release-Datei der
+        // Untertitel kommt. Erst danach die Datei-Ebene.
+        string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge1109 != null)
+        {
+            Mark folgeMark = MarkOf(db, folge1109, source) with { Kind = kind };
+            if (folgeMark.IsClosed)
+            {
+                TraceRead(source, mediaHash, language, hearingImpaired, subPos, folgeMark);
+                return folgeMark;
+            }
+        }
+
         var subjects = SubjectsAt(db, mediaHash, subPos);
-        return subjects.Count == 0
-            ? Mark.Empty(source, kind)
+        Mark ergebnis = subjects.Count == 0
+            ? MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind }
             : MarkOf(db, subjects[0], source) with { Kind = kind };
+        TraceRead(source, mediaHash, language, hearingImpaired, subPos, ergebnis);
+        return ergebnis;
     }
 
     /// <summary>
@@ -578,9 +608,27 @@ public static class SourceStore
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired)
     {
         string kind = MarkKind.ForTrack(hearingImpaired);
+        string? folge1111 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge1111 != null)
+        {
+            Mark folgeMark = MarkOf(db, folge1111, source) with { Kind = kind };
+            if (folgeMark.IsClosed)
+            {
+                return folgeMark;
+            }
+        }
+
         var subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: false)
             .Concat(SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true))
             .ToList();
+
+        // F-M1109: gibt es keine Zeile, wird die Marke am reinen Schluessel gelesen — dieselbe Stelle,
+        // an der sie ohne Zeile auch geschrieben wird.
+        if (subjects.Count == 0)
+        {
+            return MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind };
+        }
+
         return PairMark(db, subjects, source, kind);
     }
 
@@ -785,6 +833,35 @@ public static class SourceStore
         var subjects = subPos == SidecarPosition
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
+
+        // F-M1108 (Betreiber 19.12.2026: „den alten funktionierenden Stand wieder adaptieren") —
+        // die Paar-Regel gilt wieder: findet die Position keine Zeile, wird die Marke am PAAR
+        // (Medium, Sprache, HI) geschrieben, genau wie vor Schema 20. Ohne diesen Rueckfall schrieb
+        // der Lauf `subjects=0 → NOTHING` und die Quittung fehlte beim naechsten Lauf.
+        if (subjects.Count == 0)
+        {
+            subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
+        }
+
+        // F-M1109 (Betreiber 19.12.2026: „altes lesen, verstehen, anwenden") — vor Schema 20 war die
+        // Marke ein reiner Schluessel (Medium, Art, Sprache, HI) und brauchte keine Zeile. Gibt es
+        // weder Spur noch Datei, wird sie unter genau diesem Schluessel abgelegt, statt zu verfallen.
+        // F-M1111: die Quittung haengt an der FOLGE. Sie wird zusaetzlich zum Datei-Subjekt geschrieben,
+        // damit auch eine andere Release-Datei derselben Folge sie findet.
+        string? folge = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge != null && !subjects.Contains(folge))
+        {
+            subjects.Add(folge);
+        }
+
+        if (subjects.Count == 0)
+        {
+            subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };
+        }
+
+        // F-M1103: ohne diese Zeile ist "recorded right away" im Log nicht von "nichts geschrieben"
+        // zu unterscheiden — bei 0 Subjekten schreibt die Schleife darunter keinen einzigen Eintrag.
+        Trace?.Invoke($"write {source} h={Kurz(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");
 
         foreach (string subject in subjects)
         {
@@ -1405,6 +1482,41 @@ public static class SourceStore
 
         return Subdl;
     }
+
+    /// <summary>
+    /// F-M1109: der reine Schluessel einer Spursmarke — Medium, Variante, Sprache. Kein Zeilenbezug.
+    /// </summary>
+    /// <param name="mediaHash">Der Medien-Hash.</param>
+    /// <param name="language">Die Sprache der Spur.</param>
+    /// <param name="hearingImpaired">True fuer die HI-Variante.</param>
+    /// <returns>Der Schluessel, wie ihn die Markentabelle als SubjectId traegt.</returns>
+    /// <summary>
+    /// F-M1111 (Betreiberregel: „eine Quittung je Folge und Sprache", docs/QUITTUNG.md): der Schluessel
+    /// der FOLGE — Serie, Staffel, Nummer, Sprache, Variante. Dieselbe Folge aus einer anderen
+    /// Release-Datei hat einen anderen Datei-Hash, aber denselben Folgenschluessel; genau daran scheiterte
+    /// der Doppelschutz bisher. Filme tragen statt Staffel/Nummer „film".
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="mediaHash">Der Medien-Hash der Datei.</param>
+    /// <param name="language">Sprache der Spur.</param>
+    /// <param name="hearingImpaired">True fuer die HI-Variante.</param>
+    /// <returns>Der Folgenschluessel, oder null, wenn die Folge unbekannt ist.</returns>
+    internal static string? EpisodeKey(ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired)
+    {
+        var datei = FileByHash(db, mediaHash);
+        if (datei == null || string.IsNullOrEmpty(datei.ImdbId))
+        {
+            return null;
+        }
+
+        string folge = datei.IsSeries
+            ? $"{datei.Season ?? 0}x{datei.Episode ?? 0}"
+            : "film";
+        return $"e:{datei.ImdbId}|{folge}|{(hearingImpaired ? "hi" : "n")}|{Normalise(language)}";
+    }
+
+    internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)
+        => $"h:{(mediaHash ?? string.Empty).ToLowerInvariant()}|{(hearingImpaired ? "hi" : "n")}|{(string.IsNullOrEmpty(language) ? "?" : language)}";
 
     private static UploadEntity NewUpload(string subjectId, string source)
         => new() { SubjectId = subjectId, Source = source, Written = DateTime.UtcNow };

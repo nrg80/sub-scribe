@@ -65,6 +65,12 @@ A mark without an id is a finished upload, not half an upload, and nothing may r
 the id has not come back yet. The id is a handle for later edits; it replaces the minted marker once the
 source hands it over (F-M975, F-M976, F-M977).
 
+The mark is kept once per site, language, variant and medium. A subtitle that came from a loose file has no
+track position, so its mark is written as a pair mark, and the skip question asks the same field both ways:
+position first, then the pair (F-M1101). Asking only the position finds no receipt for a loose file and sends
+the same bytes again, which the source then refuses as a duplicate.
+
+
 ## What the log says
 
 `SKIP {File} — item settled before extraction`, `SKIP {File} — every open text stream is parked after an
@@ -74,4 +80,4 @@ extraction failure`, `LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOA
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M284, F-M375, F-M429, F-M539, F-M556, F-M576, F-M581,
-F-M585, F-M588, F-M605, F-M799 and F-M904. Guarded by `endpoints`, `sources` and `packretry`.
+F-M585, F-M588, F-M605, F-M799, F-M904 and F-M1101. Guarded by `endpoints`, `sources` and `packretry`.
