@@ -193,30 +193,30 @@ GET /add.php?tvid=24811           →  <b>Movie:</b> Sample Film (2023)   … fo
 `filter=The Matrix` (1999) → 0 hits, `filter=Matrix` → 5 hits, of which `Sample Film, The (1999)` = `tvid=4`. The
 path leads over the **core** of the title and then over the year comparison, not over the full TMDb title.
 
-### The pre-check asks the wrong address (measured 19.12.2026)
+### Die Vorpruefung fragt die falsche Adresse (gemessen 19.12.2026)
 
-Before it sends, the upload path asks whether the site offers a form for the film it has in hand. That
-question goes to `add.php?let=<id>` and accepts the answer only when the page carries `name="lang"`, `tvid`
-and `movie-`. Both halves are wrong.
+Vor dem Senden fragt der Upload-Weg, ob die Seite fuer den Film ein Formular anbietet. Diese Frage geht an
+`add.php?let=<Nummer>` und gilt nur als Ja, wenn die Seite `name="lang"`, `tvid` und `movie-` traegt. Beides
+ist falsch.
 
-`let` is the site's **letter filter** (`add.php?let=B` lists the films beginning with B), so the request
-returns the general *Add subtitles* page with the A–Z list — no form, whatever the film is. Measured on the
-film of a refused upload (`Kill Code`, 2026):
+`let` ist der **Buchstabenfilter** der Seite (`add.php?let=B` listet die Filme mit B). Die Anfrage liefert
+deshalb die allgemeine Seite „Add subtitles" mit der A–Z-Liste — kein Formular, egal um welchen Film es geht.
+Gemessen am Film einer abgelehnten Folge (`Kill Code`, 2026):
 
 ```
-GET /add.php?let=26262    → "Add subtitles" + A–Z list;  0 × name="lang", 0 × movie-
+GET /add.php?let=26262    → „Add subtitles" + A–Z-Liste;  0 × name="lang", 0 × movie-
 GET /add.php?tvid=26262   → <b>Movie:</b> Kill Code (2026);  1 × name="lang", 1 × tvid
 ```
 
-The third marker is stale as well: the form page no longer carries the string `movie-` at all. A request
-with the right address would therefore still be refused.
+Auch das dritte Merkmal ist veraltet: die Formularseite traegt die Zeichenfolge `movie-` nicht mehr. Selbst
+mit der richtigen Adresse bliebe die Antwort also ein Nein.
 
-The consequence is visible in the run. Every film whose identifier the run already resolved is refused with
-*"the film id is not usable for an upload (no form on add.php?let=…)"*, and the refusal is remembered. No
-film is created either, because creation only runs when no identifier is known.
+Die Folge steht im Lauf. Jeder Film, dessen Nummer der Lauf schon aufgeloest hat, wird mit *„the film id is not
+usable for an upload (no form on add.php?let=…)"* abgelehnt, und die Ablehnung wird gemerkt. Angelegt wird
+auch nichts, weil das Anlegen nur laeuft, wenn keine Nummer bekannt ist.
 
-**This is recorded, not repaired.** The address belongs in `FilmUsableForUploadAsync` as `tvid`, and the
-`movie-` condition belongs dropped; the fix has not been made.
+**Das ist festgehalten, nicht repariert.** In `FilmUsableForUploadAsync` gehoert `tvid` an die Stelle von
+`let`, und die Bedingung `movie-` gehoert weg. Die Korrektur ist nicht gemacht.
 
 
 ## Languages
