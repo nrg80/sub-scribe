@@ -7070,7 +7070,7 @@ internal static class Program
         // F-M1099: die Ampeln kommen als ein Strom, die Einzelabrufe bleiben Rueckfall.
         Check("F-M1099: der Endpunkt schreibt NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "der Strom fehlt");
         Check("F-M1099: jede Zeile wird sofort geschrieben", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(laeufe)", StringComparison.Ordinal), "der Flush je Zeile fehlt");
-        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("zurueckgefallen", StringComparison.Ordinal), "die Seite liest den Strom nicht");
+        Check("F-M1099: die Seite liest den Strom und faellt zurueck", page1098.Contains("Status/Stream", StringComparison.Ordinal) && page1098.Contains("r.body.getReader()", StringComparison.Ordinal) && page1098.Contains("einzeln();", StringComparison.Ordinal), "die Seite liest den Strom nicht");
         // F-M1100: Einzeldateien und Pakete stehen getrennt, damit "0 saved" nicht wie Leerlauf aussieht.
         var dl1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         var plg1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));

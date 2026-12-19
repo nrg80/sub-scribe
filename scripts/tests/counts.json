@@ -2685,6 +2685,12 @@
       "checks": 3,
       "requirement": "F-M1104",
       "title": "Neue Spurzeile traegt ihre Kennung"
+    },
+    "T685": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1105",
+      "title": "Statuszeile malt aus eigenem Abruf"
     }
   }
 }

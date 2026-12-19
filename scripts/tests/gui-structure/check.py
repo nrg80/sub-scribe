@@ -3289,6 +3289,19 @@ def main():
           "malen(dto.key, dto.light);" in html,
           'Strompfad ruft malen nicht mit der Zeile')
 
+    # F-M1105 (Betreiber 19.12.2026: "Bau um"): jede Zeile malt zuerst ihren eigenen Abruf, der
+    # Strom faerbt nur nach. Vorher hing die ganze Anzeige am Strom — kam er im Browser nicht durch,
+    # blieb jede Lampe auf "Checking...", obwohl der Server alle Zeilen lieferte.
+    check('F-M1105: die Zeilen werden gemalt, bevor der Strom geoeffnet wird',
+          'einzeln();\n                var url = ApiClient.getUrl' in html,
+          'der Strom startet vor dem Einzelabruf')
+    check('F-M1105: der Strom faellt nicht mehr auf einzeln zurueck',
+          'zurueckgefallen' not in html,
+          'der alte Rueckfall steht noch im Code')
+    check('F-M1105: einzeln fragt jede Quelle einzeln ab',
+          "['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os']" in html,
+          'die Quellenliste des Einzelabrufs fehlt')
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]

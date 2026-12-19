@@ -2453,11 +2453,16 @@ workers.forEach(function (w) {
                         .catch(function () { if (dirList) { dirList.innerHTML = '<div class="fieldDescription" style="color:#a4262c;">Unable to load status.</div>'; } });
                 };
 
+                // F-M1105 (Betreiber 19.12.2026: „Bau um"): JEDE Zeile malt zuerst IHREN eigenen
+                // Abruf, der Strom faerbt danach nur nach. Vorher hing alles am Strom: kam er im
+                // Browser nicht durch (Cache, Proxy, ein haengender Reader), blieben alle Lampen auf
+                // „Checking…", obwohl der Server jede Zeile in 15,7 s lieferte. Ein Einzelabruf ist
+                // billig, hat sein eigenes Zeitlimit und schreibt genau seine Zeile.
+                einzeln();
                 var url = ApiClient.getUrl('Plugins/SubdlSync/Status/Stream');
                 url += (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
-                var zurueckgefallen = false;
                 fetch(url, { headers: subdlAuthHeaders() }).then(function (r) {
-                    if (!r.body || !r.body.getReader) { zurueckgefallen = true; einzeln(); return; }
+                    if (!r.body || !r.body.getReader) { freigeben(); return; }
                     var reader = r.body.getReader();
                     var decoder = new TextDecoder();
                     var puffer = '';
@@ -2480,7 +2485,8 @@ workers.forEach(function (w) {
                     };
                     return lesen();
                 }).catch(function () {
-                    if (!zurueckgefallen) { zurueckgefallen = true; einzeln(); }
+                    // F-M1105: der Strom ist nur Nachfaerben — die Zeilen stehen schon aus `einzeln()`.
+                    freigeben();
                 });
             }
 
