@@ -2697,6 +2697,12 @@
       "checks": 3,
       "requirement": "F-M1106",
       "title": "Nachlauf loescht ohne Gegenprobe"
+    },
+    "T687": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1107",
+      "title": "Kennung einer Spurzeile bleibt unveraendert"
     }
   }
 }

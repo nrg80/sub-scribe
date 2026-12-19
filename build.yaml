@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.222"
+version: "12.4.2.223"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.223: an upload run no longer dies on a track row that was stored without its id — the row is replaced instead of rewritten, so the whole run continues.
   v12.4.2.222: cleaning up rejected uploads no longer matches every rejected entry against every own upload first — that comparison never once found a match and cost 18 s per entry, so a backlog of 1.399 entries now clears in minutes instead of hours.
   v12.4.2.221: every status row paints from its own request first and the live stream only recolours it afterwards, so a hanging stream can no longer leave the lights on "Checking…".
   v12.4.2.220: the upload receipt now lands where the next run looks — a new track row gets its id before a mark points at it, so the same subtitle is not sent twice; every write and read of the receipt names its key in the log.

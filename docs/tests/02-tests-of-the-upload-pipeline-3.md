@@ -101,3 +101,5 @@
 
 **T686:** Der Nachlauf löscht abgelehnte Uploads ohne Gegenprobe (F-M1106). **3 Pruefungen** in `endpoints`: der Löschpfad liest keine Kandidatenmenge mehr, markiert keine `DuplicateRemote`-Treffer mehr, und Kapitel 03 nennt die Regel.
 
+**T687:** Die Kennung einer Spurzeile wird nie geaendert (F-M1107). **3 Pruefungen** in `endpoints`: der Reparaturzweig ersetzt die Zeile statt sie zu beschreiben, keine Zuweisung an `existing.TrackId` im Altzeilen-Zweig, und Kapitel 03 nennt die Regel.
+

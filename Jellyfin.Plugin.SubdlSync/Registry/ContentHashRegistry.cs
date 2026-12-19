@@ -864,7 +864,8 @@ public sealed class ContentHashRegistry : IDisposable
 
         var datei = _db.EnsureFile(mediaHash);
         // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
-        var existing = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos) ?? new TrackEntity
+        var gefunden = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
+        var existing = gefunden ?? new TrackEntity
         {
             MediaHash = mediaHash,
             SubPos = subPos
@@ -875,12 +876,29 @@ public sealed class ContentHashRegistry : IDisposable
         // es nichts, und die Marke wurde als "subjects=0 → NOTHING" geschrieben, obwohl das Log
         // "recorded right away" meldete. Die Folge war genau der Fall aus prod: die Quittung fehlte
         // beim naechsten Lauf. Die Id gehoert an die Zeile, sobald es die Datei gibt.
+        // F-M1107 (gemessen 19.12.2026 auf prod): `TrackId` ist der Primaerschluessel der Zeile —
+        // EF Core verweigert jede Aenderung daran ("part of a key and so cannot be modified"), und
+        // genau daran ist der Upload-Lauf gestorben. Eine Altzeile ohne Kennung wird deshalb
+        // geloescht und neu angelegt; eine NEUE Zeile bekommt die Kennung vor dem Einfuegen.
         if (string.IsNullOrEmpty(existing.TrackId))
         {
             var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
             string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
                 string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
-            existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment);
+            if (gefunden is null)
+            {
+                existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment);
+            }
+            else
+            {
+                _db.Tracks.Remove(gefunden);
+                existing = new TrackEntity
+                {
+                    TrackId = ScribeIds.TrackIdOf(datei.FileId, segment),
+                    MediaHash = mediaHash,
+                    SubPos = subPos
+                };
+            }
         }
 
         existing.Language = language;

@@ -7319,6 +7319,27 @@ internal static class Program
             "F-M1106: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1106", StringComparison.Ordinal),
             "F-M1106 fehlt in Kapitel 03");
+        // T687 / F-M1107: ein Primaerschluessel wird nie geaendert (EF Core verweigert es, und der
+        // Upload-Lauf ist am 19.12.2026 auf prod genau daran gestorben).
+        int f1107 = registryQuelle1104.IndexOf("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal);
+        string f1107Block = f1107 >= 0
+            ? registryQuelle1104.Substring(f1107, Math.Min(900, registryQuelle1104.Length - f1107))
+            : string.Empty;
+        Check(
+            "F-M1107: eine Altzeile ohne Kennung wird ersetzt, nicht beschrieben",
+            f1107Block.Contains("_db.Tracks.Remove(gefunden)", StringComparison.Ordinal),
+            "die Altzeile wird weiter in place repariert");
+        int f1107Neu = f1107Block.IndexOf("if (gefunden is null)", StringComparison.Ordinal);
+        int f1107Sonst = f1107Neu >= 0 ? f1107Block.IndexOf("else", f1107Neu, StringComparison.Ordinal) : -1;
+        int f1107Zuw = f1107Block.IndexOf("existing.TrackId =", StringComparison.Ordinal);
+        Check(
+            "F-M1107: die Kennung wird nur einer NEUEN Zeile zugewiesen",
+            f1107Neu >= 0 && f1107Sonst > f1107Neu && f1107Zuw > f1107Neu && f1107Zuw < f1107Sonst,
+            "existing.TrackId wird auch an einer vorhandenen Zeile gesetzt");
+        Check(
+            "F-M1107: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1107", StringComparison.Ordinal),
+            "F-M1107 fehlt in Kapitel 03");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");
