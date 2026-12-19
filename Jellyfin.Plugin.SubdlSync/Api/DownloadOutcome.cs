@@ -20,9 +20,9 @@ public sealed record DownloadOutcome
     /// <summary>
     /// Bytes the attempt carried (archive size, not the unpacked member).
     /// <para>
-    /// F-M686: der Abruf über die Engine liefert die Bytes des EINTRAGS (bei einem Behälter also die des
-    /// gewählten Mitglieds) — für die eine Frage, die dieser Wert beantwortet („kam überhaupt etwas?",
-    /// <see cref="GenuineEmpty"/>), ist das dieselbe Aussage.
+    /// F-M686: the fetch through the engine returns the bytes of the ENTRY (for a container therefore those
+    /// of the chosen member) — for the one question this value answers ("did anything arrive at all?",
+    /// <see cref="GenuineEmpty"/>), that is the same statement.
     /// </para>
     /// </summary>
     public int Bytes { get; init; }
@@ -43,16 +43,16 @@ public sealed record DownloadOutcome
     public string? Member { get; init; }
 
     /// <summary>
-    /// F-M998: wie viele Untertitel im gelieferten Behälter lagen (0 = kein Behälter, die Bytes sind
-    /// die Datei selbst). Die Statistik zeigt Dateien/Untertitel — ein Staffelpack ist eine Datei mit
-    /// vielen Untertiteln, und ohne diese Zahl stand dort „1 in 1 pack(s)".
+    /// F-M998: how many subtitles sat inside the delivered container (0 = no container, the bytes are
+    /// the file itself). The statistics show files/subtitles — a season pack is one file with
+    /// many subtitles, and without this number the line read "1 in 1 pack(s)".
     /// </summary>
     public int ContainerSubtitles { get; init; }
 
     /// <summary>
-    /// F-M1033: der Behälter kam, aber keine Folge daraus. Der Abruf ist damit bezahlt und zählt
-    /// als eine Datei mit seinen Untertiteln — die Folge selbst kam nicht, der nächste Kandidat
-    /// bekommt seine Chance.
+    /// F-M1033: the container arrived, but no episode came out of it. The fetch is paid for and counts
+    /// as one file with its subtitles — the episode itself did not arrive, the next candidate
+    /// gets its chance.
     /// </summary>
     public bool ContainerOnly { get; init; }
 
@@ -71,9 +71,9 @@ public sealed record DownloadOutcome
         : "HTTP " + Status + (string.IsNullOrEmpty(Error) ? string.Empty : " " + Error);
 
     /// <summary>
-    /// F-M844 (Betreiberansage 30.11.2026: „Abrufkontingent erschöpft ist kein reject sondern ein
-    /// pass." und, praezisiert, „Kein pass sondern ein skip"): Der Kandidat wurde nicht verworfen, weil
-    /// mit ihm etwas nicht stimmt — die QUELLE darf gerade nicht. Das ist ein Auslassen, kein Reject.
+    /// F-M844 (operator announcement 30.11.2026: "An exhausted fetch quota is not a reject but a
+    /// pass." and, put more precisely, "Not a pass but a skip"): the candidate was not discarded because
+    /// something about it is wrong — the SOURCE is not allowed to answer right now. That is an omission, not a reject.
     /// </summary>
     public bool Skipped { get; init; }
 

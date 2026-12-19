@@ -125,10 +125,10 @@ public sealed class WorkerRunRegistry
             row.Detail = detail ?? "running";
             row.DryRun = dryRun;
             _db.WorkerRuns.Upsert(row);
-            // F-M1008 (Befund 13.12.2026, 15:36): ohne diesen Flush blieb die Zeile in der Datei auf
-            // „run" stehen, obwohl der Lauf normal endete. Beim naechsten Start las der Aufraeumer
-            // „offen" und schrieb „failed — process ended mid-run" darueber. Ein Etikett, das nur
-            // wegen einer nicht geschriebenen Zeile luegt, ist schlimmer als keines.
+            // F-M1008 (finding 13.12.2026, 15:36): without this flush the row stayed at
+            // "run" in the file although the run ended normally. On the next start the sweeper read
+            // "open" and wrote "failed — process ended mid-run" over it. A label that lies only
+            // because of an unwritten row is worse than none.
             _db.SaveNow();
         }
         catch (Exception ex)
@@ -139,13 +139,13 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
-    /// F-M1013 (Befund 13.12.2026: „der seeder laeuft so lange fuer 13 subs"): schreibt den Fortschritt
-    /// IN die laufende Zeile, ohne sie neu zu beginnen.
+    /// F-M1013 (finding 13.12.2026: "the seeder runs that long for 13 subs"): writes the progress
+    /// INTO the running row without starting it anew.
     /// <para>
-    /// Anlass war nicht ein Fehler, sondern die Anzeige: ein Scan ueber 2 649 Eintraege dauert sechs
-    /// Minuten und die Zeile sagte in dieser Zeit nur „running". Von aussen ist das nicht von einer
-    /// haengenden Zeile zu unterscheiden. Startzeit, Ausgang und Ende bleiben unberuehrt — eine
-    /// abgeschlossene Zeile wird NICHT wiederbelebt.
+    /// The occasion was not an error but the display: a scan over 2 649 entries takes six
+    /// minutes and the row said only "running" during that time. From outside that is not distinguishable
+    /// from a hanging row. Start time, outcome and end stay untouched — a
+    /// finished row is NOT revived.
     /// </para>
     /// </summary>
     /// <param name="key">Worker task key.</param>
@@ -259,26 +259,26 @@ public sealed class WorkerRunRegistry
     }
 
     /// <summary>
-    /// F-M621 (Operator-Anweisung 19.11.2026): schliesst beim Start jede Zeile, deren Lauf noch offen
-    /// steht.
+    /// F-M621 (operator order 19.11.2026): on start closes every row whose run is still
+    /// open.
     /// <para>
-    /// WARUM: das Ende einer Zeile schreiben nur <see cref="Finish(string, string, string, bool)"/> und
-    /// <see cref="MarkCancelled"/> — beide brauchen den laufenden Prozess. Starb Jellyfin mitten im Lauf
-    /// (Neustart 19.11.2026 um 04:36:40, der Download stand bis dahin bei Item 1015 von 1417), blieb
-    /// <c>Ended</c> leer und <c>Outcome</c> auf <c>run</c>. Die Anzeige liest genau das als "laeuft"
-    /// (<see cref="Api.ScribeStatusController"/>), und der Stop-Knopf antwortet "no cycle active —
-    /// nothing to stop", weil es keinen Zyklus mehr gibt, den er abbrechen koennte. Die Lock-Datei wird
-    /// beim Start laengst als Leiche behandelt (<c>PipelineRunLock.ClearOnStartup</c>: "after a restart no
-    /// previous run can still be alive") — fuer die Zeilen fehlte dieser Gegenpart.
+    /// WHY: only <see cref="Finish(string, string, string, bool)"/> and
+    /// <see cref="MarkCancelled"/> write the end of a row — both need the running process. If Jellyfin died mid-run
+    /// (restart 19.11.2026 at 04:36:40, the download stood at item 1015 of 1417 until then),
+    /// <c>Ended</c> stayed empty and <c>Outcome</c> at <c>run</c>. The display reads exactly that as "running"
+    /// (<see cref="Api.ScribeStatusController"/>), and the stop button answers "no cycle active —
+    /// nothing to stop", because there is no cycle left that it could cancel. The lock file is
+    /// long treated as a corpse on start (<c>PipelineRunLock.ClearOnStartup</c>: "after a restart no
+    /// previous run can still be alive") — for the rows this counterpart was missing.
     /// </para>
     /// <para>
-    /// NICHT als Nutzer-Stop: F-M293 haelt fest, dass ein Neustart kein Knopfdruck ist. Die Zeile bekommt
-    /// deshalb <see cref="Outcome.Failed"/> und im Detail den Grund; <see cref="Outcome.Cancelled"/> wuerde
-    /// dem Betreiber einen Stop unterschieben, den niemand gedrueckt hat.
+    /// NOT as a user stop: F-M293 records that a restart is not a button press. The row therefore gets
+    /// <see cref="Outcome.Failed"/> and the reason in the detail; <see cref="Outcome.Cancelled"/> would
+    /// put a stop under the operator that nobody pressed.
     /// </para>
     /// </summary>
-    /// <param name="reason">Warum die Zeile geschlossen wurde, in den Worten des Betreibers.</param>
-    /// <returns>Wie viele offene Zeilen geschlossen wurden.</returns>
+    /// <param name="reason">Why the row was closed, in the operator's words.</param>
+    /// <returns>How many open rows were closed.</returns>
     public int CloseOpenRunsOnStartup(string reason)
     {
         try
@@ -291,34 +291,34 @@ public sealed class WorkerRunRegistry
                 return 0;
             }
 
-            // Ended = jetzt: wann der Prozess wirklich starb, weiss beim Start niemand mehr. Der Wert
-            // ist der Moment, in dem die Leiche gefunden wurde, und das Detail sagt genau das.
+            // Ended = now: when the process really died, nobody knows any more at start. The value
+            // is the moment the corpse was found, and the detail says exactly that.
             var now = DateTime.UtcNow;
             foreach (var row in offen)
             {
                 row.Ended = now;
                 row.Outcome = Outcome.Failed;
-                // F-M1008: der Aufraeumer weiss NICHT, ob der Lauf abbrach oder nur nicht abgehakt
-                // wurde. Er sagt deshalb, was er sieht — die Zeile war offen — und behauptet keinen
-                // Abbruch.
+                // F-M1008: the sweeper does NOT know whether the run aborted or was merely not ticked off.
+                // It therefore says what it sees — the row was open — and claims no
+                // abort.
                 row.Detail = reason;
                 _db.WorkerRuns.Upsert(row);
             }
 
-            // F-M1042 (Betreiberbefund 15.12.2026: „Der run end state wird weiterhin nicht so
-            // persistiert, dass er den Neustart überlebt"): OHNE diesen Aufruf blieb das Aufraeumen
-            // im Kontext stehen. `Upsert` merkt nur eine Schreibabsicht an (RequestSave); stirbt der
-            // Prozess, bevor ein anderer Pfad speichert, steht in der Datei weiter „run" mit leerem
-            // Ende — und der naechste Start findet dieselbe Leiche again. Belegt am 15.12.2026 auf
-            // jf-test: um 03:51 und 04:12 meldete der Start „closed 1 worker row(s)", die Datei
-            // danach zeigte `Outcome='run'`, `Ended=NULL`, und der Lauf war um 03:17 laengst vorbei.
+            // F-M1042 (operator finding 15.12.2026: "The run end state still is not
+            // persisted in a way that it survives the restart"): WITHOUT this call the cleanup stayed
+            // in the context. `Upsert` only notes an intent to write (RequestSave); if the
+            // process dies before another path saves, the file still says "run" with an empty
+            // end — and the next start finds the same corpse again. Proven on 15.12.2026 on
+            // jf-test: at 03:51 and 04:12 the start reported "closed 1 worker row(s)", the file
+            // afterwards showed `Outcome='run'`, `Ended=NULL`, and the run had long been over at 03:17.
             _db.SaveNow();
 
             return offen.Count;
         }
         catch (Exception ex)
         {
-            // Aufraeumen darf den Start nie verhindern.
+            // cleanup must never prevent the start.
             _logger?.LogWarning("[Sub Scribe] closing open worker rows at startup failed: {Msg}", ex.Message);
             return 0;
         }

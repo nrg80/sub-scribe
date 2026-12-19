@@ -8,25 +8,25 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// Die Antworten des Resolvers — der Name ist geblieben, der Ort ist ein anderer.
+/// The resolver's answers — the name stayed, the place is a different one.
 /// <para>
-/// F-M542 (Operator-Anweisung 16.11.2026: „Ok. In den store damit"): die TMDb-Antworten liegen im Store
-/// statt nur im Speicher. Gemessen am 16.11.2026: 555 TMDb-Anfragen an einem Tag, davon 272 verschiedene —
-/// die Wiederholungen kamen nicht aus einem Lauf, sondern aus den 31 Plugin-Starts des Tages.
-/// <see cref="Api.TmdbImdbResolver"/> hielt seine Antworten in einem statischen Wörterbuch; jeder Neustart
-/// warf sie weg und dieselben Titel, Ids und Serien wurden erneut bei TMDb erfragt.
+/// F-M542 (operator order 16.11.2026: "Ok. Into the store with it"): the TMDb answers live in the store
+/// instead of only in memory. Measured on 16.11.2026: 555 TMDb requests in one day, 272 of them distinct —
+/// the repetitions did not come from one run but from the day's 31 plugin starts.
+/// <see cref="Api.TmdbImdbResolver"/> kept its answers in a static dictionary; every restart
+/// threw them away and the same titles, ids and series were asked of TMDb again.
 /// </para>
 /// <para>
-/// F-M772 (seit 12.3.8.72): der Ort ist die eigene TMDb-Ablage, nicht mehr eine Tabelle in der
-/// Plugin-Datenbank. Diese Klasse ist deshalb nur noch die Übersetzung zwischen der Frage des Resolvers
-/// und einer Tatsache der Ablage: der Schlüssel ist die Frage, die Art der Tatsache folgt aus ihrem
-/// Aussehen (F-M775), und die Frist bringt die Ablage mit.
+/// F-M772 (since 12.3.8.72): the place is the dedicated TMDb shelf, no longer a table in the
+/// plugin database. This class is therefore only the translation between the resolver's question
+/// and a fact of the shelf: the key is the question, the kind of fact follows from its
+/// appearance (F-M775), and the deadline comes with the shelf.
 /// </para>
 /// <para>
-/// F-M781 (seit 12.3.8.74): die alte Tabelle <c>tmdb_answers</c> gibt es nicht mehr. Was beim Anhängen noch
-/// darin steht, wird in die Ablage gehoben und die Tabelle danach fallen gelassen; angelegt wird sie nicht
-/// mehr. Bis dahin wurde sie bei jedem Start erzeugt, obwohl niemand mehr hineinschrieb — eine leere
-/// Tabelle, die nur Platz in der Datei hielt.
+/// F-M781 (since 12.3.8.74): the old <c>tmdb_answers</c> table no longer exists. What still stands
+/// in it when attaching is lifted into the shelf and the table is dropped afterwards; it is no longer
+/// created. Until then it was created on every start although nobody wrote into it any more — an empty
+/// table that only held space in the file.
 /// </para>
 /// </summary>
 public static class TmdbAnswerStore
@@ -64,8 +64,8 @@ public static class TmdbAnswerStore
     /// <returns>True when a fresh answer exists.</returns>
     public static bool TryGet((string, bool) key, out string? value)
     {
-        // F-M775: die Art der Tatsache folgt aus dem Aussehen der Frage, nicht aus dem Aufrufer. Eine von
-        // TMDb belegte Kennung lebt 365 Tage, eine aus Titel und Jahr geratene 30, eine Niete einen Tag.
+        // F-M775: the kind of fact follows from the appearance of the question, not from the caller. An identifier
+        // documented by TMDb lives 365 days, one guessed from title and year 30, a miss one day.
         return Api.ApiSearchCache.TryGetFact(Api.ApiSearchCache.KindOfQuestion(key.Item1), KeyOf(key), out value);
     }
 
@@ -76,23 +76,23 @@ public static class TmdbAnswerStore
     /// <param name="value">The answer, or null for "found nothing".</param>
     public static void Put((string, bool) key, string? value)
     {
-        // F-M780: bis 12.3.8.72 schrieb jede Antwort ZWEIMAL — in die Ablage und in die Tabelle
-        // tmdb_answers, die dieselbe Auskunft unter anderen Fristen hielt. Die Plugin-Datenbank wuchs also
-        // weiter mit, obwohl niemand mehr daraus las.
+        // F-M780: until 12.3.8.72 every answer was written TWICE — into the shelf and into the table
+        // tmdb_answers, which held the same information under different deadlines. The plugin database thus
+        // kept growing although nobody read from it any more.
         Api.ApiSearchCache.PutFact(Api.ApiSearchCache.KindOfQuestion(key.Item1), KeyOf(key), value);
     }
 
     /// <summary>
-    /// F-M772: räumt die Ablage auf — abgelaufene Zeilen und beide Decken. Der Name ist der alte; die
-    /// Arbeit macht die Ablage.
+    /// F-M772: tidies the shelf — expired rows and both ceilings. The name is the old one; the
+    /// work is done by the shelf.
     /// </summary>
     public static void Prune() => Api.ApiSearchCache.Trim();
 
     /// <summary>
     /// F-M781: removes the old answer table once and for all — no takeover.
     /// <para>
-    /// Concept decision (operator order 27.11.2026: „Ich will keine Übernahme für den cache. Einfach
-    /// einmal entfernen."): what still sits in <c>tmdb_answers</c> is thrown away, not lifted into the
+    /// Concept decision (operator order 27.11.2026: "I do not want a takeover for the cache. Just
+    /// remove it once."): what still sits in <c>tmdb_answers</c> is thrown away, not lifted into the
     /// shelf. The rows are answers written under lifetimes that no longer exist, and a takeover would carry
     /// that doubt into the new shelf. The cost is visible and small: the first run after this asks TMDb
     /// again for whatever it needs, and the shelf fills itself from those answers.
@@ -125,15 +125,15 @@ public static class TmdbAnswerStore
         }
         catch (Exception ex)
         {
-            // Ein Fehler darf den Start nicht verhindern — dann steht die Tabelle bis zum nächsten Mal.
+            // An error must not prevent the start — then the table stands until next time.
             System.Diagnostics.Debug.WriteLine($"[Sub Scribe] dropping {OldTable} failed: {ex.GetType().Name}: {ex.Message} (F-M781)");
         }
     }
 
     /// <summary>
-    /// F-M545: der angehaengte Kontext, notfalls nachgeholt. Am 16.11.2026 fehlte der Anhang im
-    /// normalen Startpfad (nur <c>RecreateDbContext</c> haengte an) — der Store war die ganze Zeit
-    /// leer, waehrend 42 von 42 TMDb-Fragen eines Zyklus Wiederholungen waren.
+    /// F-M545: the attached context, caught up if needed. On 16.11.2026 the attachment was missing in the
+    /// normal start path (only <c>RecreateDbContext</c> attached) — the store was empty the whole time
+    /// while 42 of 42 TMDb questions of one cycle were repetitions.
     /// </summary>
     /// <returns>The context, or null when there is none.</returns>
     private static ScribeSqliteContext? Store()
@@ -148,7 +148,7 @@ public static class TmdbAnswerStore
                 }
                 catch (Exception)
                 {
-                    // kein Plugin-Kontext erreichbar: dann bleibt es beim Speicher
+                    // no plugin context reachable: then it stays in memory
                 }
             }
 

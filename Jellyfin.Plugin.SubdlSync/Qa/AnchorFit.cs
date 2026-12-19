@@ -17,85 +17,85 @@ using System.Globalization;
 namespace Jellyfin.Plugin.SubScribe.Qa;
 
 /// <summary>
-/// F-M913: der Fit eines Untertitels gegen den eingebetteten Untertitel derselben Datei —
-/// über ZEILENANFÄNGE, nicht über eine laut/leise-Maske.
+/// F-M913: the fit of a subtitle against the embedded subtitle of the same file —
+/// over LINE STARTS, not over a loud/quiet mask.
 /// </summary>
 /// <remarks>
-/// WARUM NICHT ÜBER EINE MASKE (gemessen, nicht vermutet): <see cref="DriftVerdict"/> hält die
-/// Versuche fest, die vor dieser Lösung verworfen wurden — „binärmask cross-correlation (found ±25 s
-/// jumps in the clean file, scatter 12.7 s)". Eine Maske aus dem Referenztext ist genau derselbe
-/// Fehler in neuer Form: bei dichter Rede verschmelzen die Zeilen zu einem durchgehenden Block, und
-/// eine um 1,8 s verschobene Zeile liegt weiterhin darin. Deshalb kam am 06.12.2026 der Textfit für
-/// zwei von drei Folgen auf t = 0, obwohl die Wahrheit bekannt war.
+/// WHY NOT OVER A MASK (measured, not assumed): <see cref="DriftVerdict"/> records the
+/// attempts that were discarded before this solution — "binary mask cross-correlation (found ±25 s
+/// jumps in the clean file, scatter 12.7 s)". A mask from the reference text is exactly the same
+/// mistake in a new form: in dense speech the lines merge into one continuous block, and
+/// a line shifted by 1.8 s still lies inside it. That is why on 06.12.2026 the text fit for
+/// two of three episodes came to t = 0, although the truth was known.
 /// <para>
-/// DER ANSATZ, DER DAMALS TRUG: der ANKER. Für eine Zeile bei t zählt der letzte Sprech-Anfang
-/// davor, und der Abstand τ = t − Anker wird bewertet. Ein Anker NACH der Zeile ist unplausibel —
-/// ein Untertitel sagt die Stimme nicht vorher — und wird bestraft. Der Abstand zum NÄCHSTGELEGENEN
-/// Anfang ist falsch: in dichter Rede liegt immer einer fast daneben, die Bewertung flacht ab, und
-/// die Verschiebung landet irgendwo (gemessen +10,70 s bei Wahrheit +4,65 s).
+/// THE APPROACH THAT WORKED THEN: the ANCHOR. For a line at t, the last speech start before it
+/// counts, and the distance τ = t − anchor is scored. An anchor AFTER the line is implausible —
+/// a subtitle does not announce the voice in advance — and is penalised. The distance to the
+/// NEAREST start is wrong: in dense speech one is always almost next to it, the score flattens
+/// out, and the shift lands anywhere (measured +10.70 s against a truth of +4.65 s).
 /// </para>
 /// <para>
-/// UND DIE ANZAHL DER STÜCKE IST BEGRENZT: „with a free offset per segment, each extra boundary pays
-/// for itself, so k pins to its upper limit whatever the data" — freie Stücke überfitten
-/// strukturell. Am 06.12.2026 kam ein bereits passender Untertitel als 4-Stück-Fit heraus. Deshalb
-/// kennt dieser Fit nur EIN oder ZWEI Stücke, und das zweite muss sich den Gewinn verdienen.
+/// AND THE NUMBER OF PIECES IS LIMITED: "with a free offset per segment, each extra boundary pays
+/// for itself, so k pins to its upper limit whatever the data" — free pieces overfit
+/// structurally. On 06.12.2026 an already fitting subtitle came out as a 4-piece fit. That is why
+/// this fit knows only ONE or TWO pieces, and the second has to earn its gain.
 /// </para>
 /// </remarks>
 public static class AnchorFit
 {
-    /// <summary>Rasterweite der Verschiebung (Sekunden). Text braucht kein Ton-Raster.</summary>
+    /// <summary>Grid width of the shift (seconds). Text needs no audio grid.</summary>
     public const double GridSec = 0.05;
 
-    /// <summary>Größte Verschiebung, die gesucht wird (Sekunden).</summary>
+    /// <summary>Largest shift that is searched (seconds).</summary>
     public const double MaxOffsetSec = 20.0;
 
-    /// <summary>So weit darf ein Anker hinter der Zeile liegen, bevor er nicht mehr zählt.</summary>
+    /// <summary>This far an anchor may lie behind the line before it no longer counts.</summary>
     public const double AheadToleranceSec = 0.45;
 
-    /// <summary>Ab hier fällt die Passung hinter einem Anker auf 0.</summary>
+    /// <summary>From here on the fit behind an anchor drops to 0.</summary>
     public const double BehindDecaySec = 0.90;
 
-    /// <summary>Mindestgewinn, den ein zusätzlicher Schnitt bringen muss.</summary>
+    /// <summary>Minimum gain an additional cut has to bring.</summary>
     public const double SplitGain = 0.03;
 
-    /// <summary>Ab dieser Verschiebung muss die Passung den Eingriff belegen (Sekunden).</summary>
+    /// <summary>From this shift on the fit has to prove the intervention (seconds).</summary>
     public const double GainGateFromSec = 1.0;
 
     /// <summary>
-    /// Mindestgewinn der Passung für eine große Verschiebung. Betreiber-Entscheidung 06.12.2026
-    /// („Ok zur gewinn Huerde“), am 07.12.2026 auf 0,15 gesenkt („Auf 0.15 senken für audio und
-    /// textfit“). Gemessen im Testlauf: die vier brauchbaren Anpassungen lagen bei 0,59–0,60
-    /// Gewinn, die drei Ausreißer bei 0,07–0,19 — darunter ein konstant verschobener Untertitel mit
-    /// +19,90 s. Kleine Korrekturen unter einer Sekunde sind unschädlich und brauchen die Hürde
-    /// nicht.
+    /// Minimum fit gain for a large shift. Operator decision 06.12.2026
+    /// ("OK on the gain hurdle"), lowered to 0.15 on 07.12.2026 ("lower to 0.15 for audio and
+    /// text fit"). Measured in the test run: the four usable adjustments sat at 0.59–0.60
+    /// gain, the three outliers at 0.07–0.19 — among them a constantly shifted subtitle with
+    /// +19.90 s. Small corrections under one second are harmless and do not need the hurdle
+    /// at all.
     /// <para>
-    /// Warum 0,15: der Lauf am 07.12.2026 (10:50–11:58) lehnte 29 Fälle an dieser Hürde ab. Ihre
-    /// Verschiebungen lagen bei 4,1 bis 16,7 s, ihre Gewinne bei 0,01 bis 0,30 — bei
-    /// <b>Median 0,20</b>. Ein Werbeeinschnitt erklärt einen Versatz von fünf bis dreizehn Sekunden
-    /// und läßt die Passung trotzdem unter 0,30; die Hürde hat diese Fälle also nicht als fremd
-    /// entlarvt, sondern als unbestätigt abgewiesen. Bei 0,15 gehen 24 der 29 durch.
+    /// Why 0.15: the run on 07.12.2026 (10:50–11:58) refused 29 cases at this hurdle. Their
+    /// shifts lay between 4.1 and 16.7 s, their gains between 0.01 and 0.30 — at a
+    /// <b>median of 0.20</b>. An ad break explains an offset of five to thirteen seconds
+    /// and still leaves the fit below 0.30; so the hurdle did not expose these cases as foreign
+    /// but rejected them as unconfirmed. At 0.15, 24 of the 29 pass.
     /// </para>
     /// </summary>
     public const double MinGainForLongShift = 0.15;
 
-    /// <summary>Kleinste Zeilenzahl je Stück — darunter ist ein eigener Offset nicht belegt.</summary>
+    /// <summary>Smallest number of lines per piece — below that a separate offset is not proven.</summary>
     public const int MinCuesPerSegment = 20;
 
     /// <summary>
-    /// Höchstzahl der Stücke. Werbeblöcke erzeugen mehrere Sprünge; acht deckt eine Folge mit
-    /// mehreren Einschüben ab, ohne der freien Wahl wieder Tür und Tor zu öffnen.
+    /// Maximum number of pieces. Ad blocks produce several jumps; eight covers an episode with
+    /// several insertions without throwing the door wide open to free choice again.
     /// </summary>
     public const int MaxSegments = 8;
 
-    /// <summary>Ergebnis eines Textfits.</summary>
-    /// <param name="Ran">True, wenn ein Urteil vorliegt.</param>
-    /// <param name="SegmentOffsetsSec">Verschiebung je Stück (negativ = nach vorn holen).</param>
-    /// <param name="SegmentStartCue">Erste Zeile je Stück.</param>
-    /// <param name="MovedCues">Zeilen, die sich überhaupt bewegen.</param>
-    /// <param name="TMoved">Signifikanz über die bewegten Zeilen.</param>
-    /// <param name="ScoreBefore">Mittlere Passung ohne Verschiebung.</param>
-    /// <param name="ScoreAfter">Mittlere Passung mit Verschiebung.</param>
-    /// <param name="SkipReason">Grund, wenn kein Urteil vorliegt.</param>
+    /// <summary>Result of a text fit.</summary>
+    /// <param name="Ran">True when a verdict is present.</param>
+    /// <param name="SegmentOffsetsSec">Shift per piece (negative = pull forward).</param>
+    /// <param name="SegmentStartCue">First line per piece.</param>
+    /// <param name="MovedCues">Lines that move at all.</param>
+    /// <param name="TMoved">Significance over the moved lines.</param>
+    /// <param name="ScoreBefore">Mean fit without shift.</param>
+    /// <param name="ScoreAfter">Mean fit with shift.</param>
+    /// <param name="SkipReason">Reason when no verdict is present.</param>
     public readonly record struct FitResult(
         bool Ran,
         IReadOnlyList<double> SegmentOffsetsSec,
@@ -107,12 +107,12 @@ public static class AnchorFit
         string? SkipReason);
 
     /// <summary>
-    /// Fittet Kandidatenzeilen gegen die Zeilenanfänge der Referenz.
+    /// Fits candidate lines against the line starts of the reference.
     /// </summary>
-    /// <param name="cueStarts">Anfänge der Kandidatenzeilen, aufsteigend.</param>
-    /// <param name="cueWeights">Gewicht je Zeile (0 = Geräuschbeschreibung, zählt nicht).</param>
-    /// <param name="anchors">Anfänge der Sprechzeilen aus der Referenz, aufsteigend.</param>
-    /// <returns>Das Ergebnis.</returns>
+    /// <param name="cueStarts">Starts of the candidate lines, ascending.</param>
+    /// <param name="cueWeights">Weight per line (0 = sound description, does not count).</param>
+    /// <param name="anchors">Starts of the speech lines from the reference, ascending.</param>
+    /// <returns>The result.</returns>
     public static FitResult Fit(double[] cueStarts, double[] cueWeights, double[] anchors)
     {
         int[] zeilen = Sprechzeilen(cueStarts, cueWeights);
@@ -126,7 +126,7 @@ public static class AnchorFit
             return Leer($"only {anchors.Length} anchor(s) in the reference");
         }
 
-        // Passung je Zeile und Verschiebung, einmal gerechnet.
+        // Fit per line and shift, computed once.
         int schritte = (int)Math.Round(2 * MaxOffsetSec / GridSec) + 1;
         var passung = new double[zeilen.Length, schritte];
         for (int z = 0; z < zeilen.Length; z++)
@@ -141,10 +141,10 @@ public static class AnchorFit
         int nullIndex = (int)Math.Round(MaxOffsetSec / GridSec);
         double ohne = Mittel(passung, 0, zeilen.Length, nullIndex);
 
-        // REKURSIVE TEILUNG (Betreiber-Hinweis 06.12.2026: „Wieso 2 Stücke? Wir haben ständig
-        // mehrfach Blöcke aufgrund von Werbung"). Werbeblöcke erzeugen mehrere Sprünge in einer
-        // Folge, nicht einen. Deshalb wird jeder Abschnitt erneut geprüft, und ein Schnitt wird nur
-        // gesetzt, wenn er den Gewinn deutlich hebt — sonst überfittet freie Wahl (siehe oben).
+        // RECURSIVE SPLITTING (operator note 06.12.2026: "Why 2 pieces? We constantly have
+        // multiple blocks because of ads"). Ad blocks produce several jumps in one
+        // episode, not one. That is why every section is checked again, and a cut is only
+        // placed when it clearly raises the gain — otherwise free choice overfits (see above).
         var stuecke = new List<(int Von, int Index)>();
         Teilen(passung, 0, zeilen.Length, 0, stuecke);
         stuecke.Sort((a, b) => a.Von.CompareTo(b.Von));
@@ -160,7 +160,7 @@ public static class AnchorFit
         (double Gewinn, int Index) bestes = BestesStueck(passung, 0, zeilen.Length);
         double gewinnEin = bestes.Gewinn - ohne;
 
-        // Signifikanz über die Zeilen, die sich bewegen: Gewinn je Zeile, Mittel ÷ Standardfehler.
+        // Significance over the lines that move: gain per line, mean ÷ standard error.
         var gewinne = new List<double>();
         for (int z = 0; z < zeilen.Length; z++)
         {
@@ -229,11 +229,11 @@ public static class AnchorFit
     }
 
     /// <summary>
-    /// True, wenn die Passung eine große Verschiebung belegt — oder die Verschiebung klein genug ist,
-    /// dass sie nichts kaputt machen kann.
+    /// True when the fit proves a large shift — or the shift is small enough
+    /// that it cannot break anything.
     /// </summary>
-    /// <param name="result">Ergebnis des Fits.</param>
-    /// <returns>True, wenn angewendet werden darf.</returns>
+    /// <param name="result">Result of the fit.</param>
+    /// <returns>True when it may be applied.</returns>
     public static bool BackedByGain(FitResult result)
     {
         double groesste = 0;
@@ -246,12 +246,12 @@ public static class AnchorFit
     }
 
     /// <summary>
-    /// Eine Verschiebung je Zeile (auch für die Geräuschzeilen, die erben ihre Nachbarzeile) —
-    /// so, wie <c>SubtitleSync.ShiftByStaircasePerCue</c> sie braucht.
+    /// One shift per line (for the sound lines too, they inherit their neighbour line) —
+    /// as <c>SubtitleSync.ShiftByStaircasePerCue</c> needs them.
     /// </summary>
-    /// <param name="cueCount">Zahl der Zeilen im Untertitel.</param>
-    /// <param name="result">Ergebnis des Fits.</param>
-    /// <returns>Verschiebung je Zeile.</returns>
+    /// <param name="cueCount">Number of lines in the subtitle.</param>
+    /// <param name="result">Result of the fit.</param>
+    /// <returns>Shift per line.</returns>
     public static double[] ShiftsPerCue(int cueCount, FitResult result)
     {
         var verschiebungen = new double[cueCount];
@@ -281,7 +281,7 @@ public static class AnchorFit
         {
             if (i < weights.Length && weights[i] <= 0)
             {
-                continue; // Musik oder Geräuschbeschreibung: keine Sprechzeit
+                continue; // music or sound description: no speech time
             }
 
             liste.Add(i);
@@ -291,8 +291,8 @@ public static class AnchorFit
     }
 
     /// <summary>
-    /// Passung einer Zeilenlage gegen die Anker: 1, wenn ein Referenzanfang fast getroffen wird,
-    /// fallend bis 0. Ein Anker HINTER der Zeile zählt nicht als Treffer (Asymmetrie).
+    /// Fit of a line position against the anchors: 1 when a reference start is almost hit,
+    /// falling to 0. An anchor BEHIND the line does not count as a hit (asymmetry).
     /// </summary>
     private static double Passung(double zeit, double[] anchors)
     {
@@ -303,19 +303,19 @@ public static class AnchorFit
         }
 
         double beste = 0;
-        // Der nächste Anker davor und der nächste danach.
+        // The next anchor before and the next one after.
         for (int j = Math.Max(i - 2, 0); j < Math.Min(i + 2, anchors.Length); j++)
         {
             double abstand = zeit - anchors[j];
             if (abstand < -AheadToleranceSec)
             {
-                continue; // Anker liegt deutlich hinter der Zeile — kein Treffer
+                continue; // anchor lies clearly behind the line — no hit
             }
 
-            // KEIN PLATEAU: früher gab es für alles innerhalb ±0,45 s volle Punktzahl, dann ist der
-            // Höchstwert eine Stufe und die Suche nimmt deren Rand — gemessen lag jeder Fit dadurch
-            // 0,4 s daneben (06.12.2026: erwartet −2,40 / gemessen −2,80). Jetzt ist der Höchstwert
-            // eine Spitze bei Abstand 0.
+            // NO PLATEAU: there used to be full marks for everything within ±0.45 s, and then the
+            // maximum is a step and the search takes its edge — measured, every fit was
+            // 0.4 s off because of it (06.12.2026: expected −2.40 / measured −2.80). Now the maximum
+            // is a peak at distance 0.
             double wert;
             if (abstand >= 0)
             {
@@ -323,7 +323,7 @@ public static class AnchorFit
             }
             else
             {
-                // Anker knapp HINTER der Zeile: halb zählen, damit die Spitze eindeutig bleibt.
+                // anchor just BEHIND the line: count half, so that the peak stays unambiguous.
                 wert = 0.9 * Math.Max(0.0, 1.0 + (abstand / AheadToleranceSec));
             }
 
@@ -373,13 +373,13 @@ public static class AnchorFit
     }
 
     /// <summary>
-    /// Teilt einen Abschnitt rekursiv, solange ein Schnitt den Gewinn deutlich hebt.
+    /// Splits a section recursively as long as a cut clearly raises the gain.
     /// </summary>
-    /// <param name="passung">Passung je Zeile und Verschiebung.</param>
-    /// <param name="von">Erste Sprechzeile des Abschnitts.</param>
-    /// <param name="bis">Erste Zeile NACH dem Abschnitt.</param>
-    /// <param name="tiefe">Aktuelle Tiefe (begrenzt die Zahl der Stücke).</param>
-    /// <param name="ziel">Gefundene Stücke.</param>
+    /// <param name="passung">Fit per line and shift.</param>
+    /// <param name="von">First speech line of the section.</param>
+    /// <param name="bis">First line AFTER the section.</param>
+    /// <param name="tiefe">Current depth (limits the number of pieces).</param>
+    /// <param name="ziel">Pieces found.</param>
     private static void Teilen(double[,] passung, int von, int bis, int tiefe, List<(int Von, int Index)> ziel)
     {
         if (tiefe >= MaxSegments || bis - von < 2 * MinCuesPerSegment)

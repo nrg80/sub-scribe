@@ -154,60 +154,60 @@ public enum SubtitleProvider
     TvSubtitles,
 
     /// <summary>
-    /// F-M507 (Nutzerauftrag 15.11.2026: „Dritte quelle. Nur das series halt nach tv show und movies nach
-    /// moviesubtitels gehen."): moviesubtitles.org — films only, no id index, HTML pages.
+    /// F-M507 (user request 15.11.2026: "Third source. Only the series part to tv show and movies to
+    /// moviesubtitels."): moviesubtitles.org — films only, no id index, HTML pages.
     /// <para>
-    /// Der Wert steht am ENDE, damit kein bestehender Member seine Zahl ändert (Subdl bleibt 0,
-    /// TvSubtitles 1) — dieselbe Regel wie bei <see cref="UpdateInterval"/> und <see cref="PruneMode"/>.
+    /// The value stands at the END, so that no existing member changes its number (Subdl stays 0,
+    /// TvSubtitles 1) — the same rule as with <see cref="UpdateInterval"/> and <see cref="PruneMode"/>.
     /// </para>
     /// <para>
-    /// Die Medienart entscheidet, welche der beiden Seiten überhaupt gefragt wird: eine Serie geht an
-    /// tvsubtitles.net, ein Film an moviesubtitles.org, einander ausschließend
-    /// (<c>Api.Endpoints.SourceOrder.AppliesTo</c>). SubDL unterscheidet nicht und bleibt für beides.
+    /// The media type decides which of the two sites is asked at all: a series goes to
+    /// tvsubtitles.net, a film to moviesubtitles.org, mutually exclusive
+    /// (<c>Api.Endpoints.SourceOrder.AppliesTo</c>). SubDL does not distinguish and stays for both.
     /// </para>
     /// </summary>
     MovieSubtitles,
 
     /// <summary>
-    /// Die vierte Quelle: opensubtitles.com über seine REST-Schnittstelle. Sie führt Filme UND Serien,
-    /// wird über Kennungen (IMDb, TMDb, Datei-Hash) oder einen Namen gefunden und führt ein
-    /// Tageskontingent an Abrufen.
+    /// The fourth source: opensubtitles.com via its REST interface. It carries films AND series,
+    /// is found via ids (IMDb, TMDb, file hash) or a name, and carries a
+    /// daily quota of fetches.
     /// <para>
-    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
-    /// TvSubtitles 1, MovieSubtitles 2) — dieselbe Regel wie bei
-    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>.
+    /// The value stands at the END of the list, so that the existing numbers stay unchanged (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2) — the same rule as with
+    /// <see cref="MovieSubtitles"/> and with <see cref="UpdateInterval"/>.
     /// </para>
     /// <para>
-    /// Sie ist eine eigene Quelle neben SubDL und der tvst-Familie, keine Adresse der Familie: sie
-    /// unterscheidet die Medienart NICHT (<c>Api.Endpoints.SourceOrder.AppliesTo</c> antwortet für
-    /// beide wahr), sie kennt keinen Staffel-Behälter, und ihr Zugang (Verbraucher-Schlüssel, Konto,
-    /// Passwort) steht in ihrer eigenen Datei <c>sources/os.json</c>.
+    /// It is a source of its own next to SubDL and the tvst family, not an address of the family: it
+    /// does NOT distinguish the media type (<c>Api.Endpoints.SourceOrder.AppliesTo</c> answers
+    /// true for both), it knows no season container, and its access (consumer key, account,
+    /// password) sits in its own file <c>sources/os.json</c>.
     /// </para>
     /// </summary>
     OpenSubtitles,
 
     /// <summary>
-    /// Die fünfte Quelle: subsource.net über <c>api.subsource.net</c>. Sie führt Filme UND Serien,
-    /// wird über eine IMDb-Kennung oder einen Namen gefunden, führt Staffel-Behälter — und hat weder
-    /// einen Abgabe- noch einen Meldeweg, ist also reines Herunterladen.
+    /// The fifth source: subsource.net via <c>api.subsource.net</c>. It carries films AND series,
+    /// is found via an IMDb id or a name, carries season containers — and has neither
+    /// an upload nor a report route, so it is pure downloading.
     /// <para>
-    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
-    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3) — dieselbe Regel wie bei
-    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>. Der Wert ist zugleich ihr
-    /// Quellenschlüssel, damit die Registry über denselben Namen gefragt wird.
+    /// The value stands at the END of the list, so that the existing numbers stay unchanged (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3) — the same rule as with
+    /// <see cref="MovieSubtitles"/> and with <see cref="UpdateInterval"/>. The value is at the same time its
+    /// source key, so that the registry is asked by the same name.
     /// </para>
     /// </summary>
     Subsource,
 
     /// <summary>
-    /// Die sechste Quelle: subf2m.co. Sie führt Filme UND Serien, wird über eine IMDb-Kennung oder
-    /// einen Namen gefunden, führt Staffelarchive — und hat weder einen Abgabe- noch einen Meldeweg:
-    /// reines Herunterladen, ohne Zugang, ohne Schnittstelle (HTML).
+    /// The sixth source: subf2m.co. It carries films AND series, is found via an IMDb id or
+    /// a name, carries season archives — and has neither an upload nor a report route:
+    /// pure downloading, without access, without an interface (HTML).
     /// <para>
-    /// Der Wert steht am ENDE der Liste, damit die bestehenden Zahlen unverändert bleiben (Subdl 0,
-    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3, Subsource 4) — dieselbe Regel wie bei
-    /// <see cref="MovieSubtitles"/> und bei <see cref="UpdateInterval"/>. Der Wert ist zugleich ihr
-    /// Quellenschlüssel, damit die Registry über denselben Namen gefragt wird.
+    /// The value stands at the END of the list, so that the existing numbers stay unchanged (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3, Subsource 4) — the same rule as with
+    /// <see cref="MovieSubtitles"/> and with <see cref="UpdateInterval"/>. The value is at the same time its
+    /// source key, so that the registry is asked by the same name.
     /// </para>
     /// </summary>
     Subf2m,
@@ -447,7 +447,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Gets or sets the tvsubtitles.net download switch. Null = not decided yet, and an undecided
     /// tvst DOWNLOAD is ON (F-M503, operator decision 15.11.2026: "tvst download als download default
-    /// aktivieren sie, upload default deaktiviert"). The two tvst directions therefore default in
+    /// "activate tvst download as download default, upload default deactivated"). The two tvst directions therefore default in
     /// opposite directions: download on, upload off (<see cref="TvSubtitlesUploadEnabled"/> stays
     /// <c>?? false</c>). An explicitly stored false still means OFF — the default only answers while
     /// the value was never written. The legacy <see cref="DownloadEnabled"/> does NOT answer here: it
@@ -468,28 +468,28 @@ public class PluginConfiguration : BasePluginConfiguration
     /// undecided msub UPLOAD is OFF — an upload leaves the process, so it is opt-in like every other
     /// upload path in this plugin.
     /// <para>
-    /// F-M508 (Etappe 2b): der Upload-Endpunkt steht, die Kette fragt ihn, wenn dieser Schalter an ist
-    /// und die Medienart ein Film ist. ER BLEIBT TROTZDEM AUS: die Sprachabbildung der Seite ist gegen
-    /// die echte Seite nicht belegt, und der Operator hat gesagt, was dann gilt („Bevor wir falsche
-    /// Sprachen hochladen, laden wir nix hoch."). Freigeben erst nach belegter Sprachabbildung.
+    /// F-M508 (stage 2b): the upload endpoint exists, the chain asks it when this switch is on
+    /// and the media type is a film. IT STAYS OFF NEVERTHELESS: the site's language mapping is not
+    /// evidenced against the real site, and the operator has said what applies then ("Rather than uploading wrong
+    /// languages, we upload nothing."). Release only after an evidenced language mapping.
     /// </para>
     /// </summary>
     public bool? MovieSubtitlesUploadEnabled { get; set; }
 
     /// <summary>
     /// Gets or sets which download source is asked first (F-M491). Operator decision 15.11.2026:
-    /// "Tvst ist zuerst" — tvsubtitles.net is asked first, SubDL is the fallback for a language the site
+    /// "Tvst comes first" — tvsubtitles.net is asked first, SubDL is the fallback for a language the site
     /// does not have.
     /// </summary>
     public DownloadSourceOrder DownloadOrder { get; set; } = DownloadSourceOrder.TvSubtitlesFirst;
 
     /// <summary>
-    /// F-M698 (Betreiberansage 22.11.2026: „Und order muss jetzt auf der general gui sein. Und für jede
-    /// Anzahl quellen funktionieren."): die Reihenfolge der Quellen als Liste von Quellenschlüsseln,
-    /// durch Komma getrennt — in der Reihenfolge, in der gefragt wird. Die alte Einstellung
-    /// (<see cref="DownloadOrder"/>) kennt genau zwei Werte und kann eine dritte Quelle nicht ausdrücken;
-    /// sie bleibt als Rückfall und als Vorbelegung erhalten (der Nachtrag schreibt sie einmal in die Liste).
-    /// Leer heißt: es gilt weiter <see cref="DownloadOrder"/>.
+    /// F-M698 (operator announcement 22.11.2026: "And order must now be on the general gui. And work
+    /// for any number of sources."): the order of the sources as a list of source keys,
+    /// separated by comma — in the order in which they are asked. The old setting
+    /// (<see cref="DownloadOrder"/>) knows exactly two values and cannot express a third source;
+    /// it stays as a fallback and as a default (the follow-up writes it into the list once).
+    /// Empty means: <see cref="DownloadOrder"/> still applies.
     /// </summary>
     public string SourceOrderList { get; set; } = string.Empty;
 
@@ -500,7 +500,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool DownloadOnlyMissing { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the share of the runtime that the window grows by (F-M43 Stufe 2), in percent. The only setting of this
+    /// Gets or sets the share of the runtime that the window grows by (F-M43 stage 2), in percent. The only setting of this
     /// check: the floors are fixed (7 min for a film, 4 min for an episode), 0 leaves the floor alone. Default 12.
     /// </summary>
     public int DownloadRuntimeToleranceSharePercent { get; set; } = Qa.RuntimeWindow.DefaultSharePercent;
@@ -517,7 +517,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the hearing-impaired (SDH) variant is additionally downloaded when available (F-M42b). Default off: regular subs only.</summary>
     public bool DownloadHearingImpaired { get; set; }
 
-    /// <summary>Gets or sets the FPS tolerance in percent for the pre-download FPS check (F-M43 Stufe 1). 0 = disabled.</summary>
+    /// <summary>Gets or sets the FPS tolerance in percent for the pre-download FPS check (F-M43 stage 1). 0 = disabled.</summary>
     public int DownloadFpsTolerancePercent { get; set; } = 1;
 
     /// <summary>Gets or sets the score weight for a release-group match (F-M44 expert mode). Default 1000.</summary>
@@ -613,14 +613,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool AllowAiTranslatedSubs
     {
-        // F-M711: die Datei der Quelle antwortet zuerst (wie bei den Richtungsschaltern, F-M691); sagt
-        // sie nichts, gilt der Alt-Wert aus der Plugin-Konfiguration.
+        // F-M711: the source's file answers first (as with the direction switches, F-M691); if it says
+        // nothing, the legacy value from the plugin configuration applies.
         get => Sources.SourceSwitches.Flag(Sources.Subdl.SubdlEngine.SourceKey,
                    Sources.Subdl.SubdlEngine.FieldAllowAiTranslatedSubs) ?? _allowAiTranslatedSubs;
         set => _allowAiTranslatedSubs = value;
     }
 
-    // F-M711: die Alt-Werte als Rueckfall — sie kommen aus der XML und bleiben unveraendert lesbar.
+    // F-M711: the legacy values as fallback — they come from the XML and stay readable unchanged.
     private bool _allowAiTranslatedSubs = false;
     private bool _downloadContinueAfterLimit = true;
     private bool _uploadContinueAfterLimit = true;
@@ -632,7 +632,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool ReportBrokenSubtitles { get; set; } = true;
 
-    /// <summary>F-M303: Korrektur ist EIN Abschnitt mit EINEM Schalter — kein Zwischenkopf, die Beschreibung gehört an den Schalter.</summary>
+    /// <summary>F-M303: correction is ONE section with ONE switch — no intermediate heading, the description belongs on the switch.</summary>
     public bool QaDownloadAutoSync { get; set; } = true;
 
     /// <summary>
@@ -656,37 +656,37 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QaDownloadAudioTrackByLanguage { get; set; } = true;
 
     /// <summary>
-    /// F-M912 (Betreiber-Auftrag 05.12.2026, wörtlich: „Fitten am embedded ersten track mit
-    /// signifikanzkeiterien und ignorieren von Sound beschreibungen / nicht gesprochener sprache"):
-    /// der Tonvergleich liest die ERSTE GESPROCHENE Spur der Datei, nicht die Spur in der Sprache des
-    /// Untertitels. Expert / General.
+    /// F-M912 (operator request 05.12.2026, verbatim: "Fit on the embedded first track with
+    /// significance criteria and ignoring sound descriptions / non-spoken language"):
+    /// the audio comparison reads the FIRST SPOKEN track of the file, not the track in the language of the
+    /// subtitle. Expert / General.
     /// <para>
-    /// Die Sprache des Untertitels ist die falsche Frage: eine englische Untertiteldatei auf einer
-    /// deutschen Tonspur ist der Normalfall, und <see cref="QaDownloadAudioTrackByLanguage"/> schickte
-    /// den Vergleich dann auf die englische Spur — oder, wenn es keine gab, auf eine beliebige erste.
-    /// Gelesen wird jetzt die erste Tonspur in Behälterreihenfolge, die nicht als Tonbeschreibung,
-    /// Hörfilmfassung, Kommentar oder Geräuschspur gekennzeichnet ist (<c>AudioTrackChoice.ChooseSpoken</c>).
+    /// The subtitle's language is the wrong question: an English subtitle file on a
+    /// German audio track is the normal case, and <see cref="QaDownloadAudioTrackByLanguage"/> sent
+    /// the comparison to the English track then — or, when there was none, to an arbitrary first one.
+    /// What is read now is the first audio track in container order that is not marked as an audio description,
+    /// audio-film version, commentary or effects track (<c>AudioTrackChoice.ChooseSpoken</c>).
     /// </para>
     /// <para>
-    /// Was das NICHT ändert: welche Spur der Betreiber HÖRT, und dass ein Ergebnis nur bei belegtem
-    /// Gewinn angewendet wird (Signifikanzprüfung, F-M452). Ist der Schalter aus, gilt wieder die
-    /// Sprachwahl — dann aber ohne Signifikanzverlust, weil dieselbe Prüfung läuft.
+    /// What this does NOT change: which track the operator HEARS, and that a result is only applied with an evidenced
+    /// win (significance check, F-M452). If the switch is off, the language choice applies again —
+    /// but then without loss of significance, because the same check runs.
     /// </para>
     /// Default: true.
     /// </summary>
     public bool QaDownloadFitFirstTrack { get; set; } = true;
 
     /// <summary>
-    /// F-M912: Gültigkeit der abgelegten Tonhüllkurve in Tagen. Betreiber-Vorgabe 05.12.2026:
-    /// „für 3 tage". Nach Ablauf wird neu dekodiert; ein Eintrag, der älter ist, wird beim nächsten
-    /// Aufräumen gelöscht. Expert only.
+    /// F-M912: validity of the stored audio envelope in days. Operator default 05.12.2026:
+    /// "for 3 days". After expiry it is decoded anew; an entry that is older is
+    /// deleted on the next cleanup. Expert only.
     /// </summary>
     public int QaDownloadAudioFitCacheDays { get; set; } = 3;
 
     /// <summary>
-    /// F-M912: Obergrenze der Tonhüllkurven-Ablage in Megabyte. Betreiber-Vorgabe 05.12.2026:
-    /// „128mb ceiling". Beim Schreiben wird aufgeräumt: erst alles Ältere als die Gültigkeit, dann
-    /// die ältesten Einträge, bis die Summe wieder darunter liegt. Expert only.
+    /// F-M912: upper limit of the audio envelope store in megabytes. Operator default 05.12.2026:
+    /// "128mb ceiling". On writing, cleanup happens: first everything older than the validity, then
+    /// the oldest entries, until the sum lies below it again. Expert only.
     /// </summary>
     public int QaDownloadAudioFitCacheMb { get; set; } = 128;
 
@@ -799,7 +799,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool DownloadContinueAfterLimit
     {
-        // F-M711: Datei zuerst, dann der Alt-Wert.
+        // F-M711: file first, then the legacy value.
         get => Sources.SourceSwitches.Flag(Sources.Subdl.SubdlEngine.SourceKey,
                    Sources.Subdl.SubdlEngine.FieldDownloadContinueAfterLimit) ?? _downloadContinueAfterLimit;
         set => _downloadContinueAfterLimit = value;
@@ -818,7 +818,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool UploadContinueAfterLimit
     {
-        // F-M711: Datei zuerst, dann der Alt-Wert.
+        // F-M711: file first, then the legacy value.
         get => Sources.SourceSwitches.Flag(Sources.Subdl.SubdlEngine.SourceKey,
                    Sources.Subdl.SubdlEngine.FieldUploadContinueAfterLimit) ?? _uploadContinueAfterLimit;
         set => _uploadContinueAfterLimit = value;
@@ -827,19 +827,19 @@ public class PluginConfiguration : BasePluginConfiguration
     #endregion
 
     /// <summary>
-    /// F-M445 (Betreiber-Entscheidung 02.11.2026): Vorlaufzeit des Upload-Nachlaufs nach dem Ende
-    /// eines Upload-Laufs, in Minuten. **0 schaltet den Nachlauf ab** — dann wird nie ein Termin
-    /// gesetzt. Gültig sind 0..1440. **Es gibt keinen festen Anker mehr** — jeder beendete
-    /// Upload-Lauf terminiert den Nachlauf neu auf „Laufende + diese Minuten", und der **letzte
-    /// Auftrag gewinnt**: ein noch offener Termin wird überschrieben, nicht addiert. Läuft also
-    /// Upload 1 um 12:15 aus, steht der Nachlauf auf 12:45; endet Upload 2 um 12:30, bleibt es bei
-    /// 12:45 (12:30 + 30 = 13:00 wird NICHT addiert, sondern der bestehende Auftrag storniert und
-    /// neu terminiert — der letzte Lauf bestimmt den Termin).
+    /// F-M445 (operator decision 02.11.2026): lead time of the upload follow-up after the end
+    /// of an upload run, in minutes. **0 switches the follow-up off** — then no due time is ever
+    /// set. Valid are 0..1440. **There is no fixed anchor any more** — every finished
+    /// upload run reschedules the follow-up to "run end + these minutes", and the **last
+    /// order wins**: a still open due time is overwritten, not added to. So if
+    /// upload 1 ends at 12:15, the follow-up stands at 12:45; if upload 2 ends at 12:30, it stays at
+    /// 12:45 (12:30 + 30 = 13:00 is NOT added, instead the existing order is cancelled and
+    /// scheduled anew — the last run determines the due time).
     /// <para>
-    /// Der Grund: der Handle-Remap Upload-Id → Eintrags-Id und das Wegräumen abgelehnter Uploads
-    /// hingen vorher am Tagesanker und liefen damit erst am nächsten Morgen — ein Pack, das am
-    /// selben Tag gebaut wurde, löschte seine Einzeluploads noch mit der Upload-Id, die
-    /// <c>deletePublishedSubtitle</c> nicht kennt (F-M435: 3758706 = Eintrag, 380828 = Upload).
+    /// The reason: the handle remap upload id → entry id and the removal of rejected uploads
+    /// ran on the daily anchor before and thus only on the next morning — a pack built on
+    /// the same day still deleted its single uploads with the upload id, which
+    /// <c>deletePublishedSubtitle</c> does not know (F-M435: 3758706 = entry, 380828 = upload).
     /// </para>
     /// </summary>
     public int UploadPostprocessDelayMinutes { get; set; } = 30; // 0 = inaktiv, Bereich 0..1440
@@ -867,12 +867,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Default on (user decision 08.09.2026 — all QA gates on by default).
     /// </summary>
     /// <summary>
-    /// F-M1044 (Betreiberanweisung 15.12.2026: „Ram diagnosepunkt bitte unter expert gui ein
-    /// ausschaltbar unter general gestalten. Default off."): gibt den Speicherbericht frei.
+    /// F-M1044 (operator instruction 15.12.2026: "Please make the ram diagnostic point switchable
+    /// under expert gui under general. Default off."): releases the memory report.
     /// <para>
-    /// Solange der Schalter aus ist, antwortet <c>/Plugins/SubdlSync/Memory</c> mit 404 und der
-    /// Diagnose-Abruf liefert kein <c>Memory</c>-Feld. Die Zahlen sind Prozessdaten des Servers
-    /// (Heap, Working Set, Private Bytes) — sie gehoeren nicht in jede Installation.
+    /// As long as the switch is off, <c>/Plugins/SubdlSync/Memory</c> answers with 404 and the
+    /// diagnostic fetch delivers no <c>Memory</c> field. The numbers are process data of the server
+    /// (heap, working set, private bytes) — they do not belong in every installation.
     /// </para>
     /// </summary>
     public bool MemoryReportEnabled { get; set; } = false;
@@ -914,8 +914,8 @@ public class PluginConfiguration : BasePluginConfiguration
     }
 
     /// <summary>
-    /// F-M497 (operator order 15.11.2026: „Pflichtkonfiguration ist tmdb key. Wenn subdl nich
-    /// konfiguriert -> skip subdl upload/download. Kennzeichnung als required for subdl"): the ONE
+    /// F-M497 (operator order 15.11.2026: "Mandatory configuration is tmdb key. If subdl is not
+    /// configured -> skip subdl upload/download. Marking as required for subdl"): the ONE
     /// credential the plugin cannot run without, in ONE place so both pipelines and the settings page
     /// answer the same question.
     /// <para>
@@ -972,8 +972,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when this source has what its upload path needs.</returns>
     public bool IsConfiguredForUpload(SubtitleProvider provider) =>
-        // F-M769: die Regel steht EINMAL in SourceSwitches.ReadyForUpload (je Quellenschlüssel) — hier
-        // wird sie nur noch mit dem Schlüssel dieser Quelle gefragt.
+        // F-M769: the rule stands ONCE in SourceSwitches.ReadyForUpload (per source key) — here
+        // it is only asked with this source's key.
         HasProvider(provider) && SourceSwitches.ReadyForUpload(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
@@ -987,7 +987,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when this source has what its download path needs.</returns>
     public bool IsConfiguredForDownload(SubtitleProvider provider) =>
-        // F-M769: dieselbe eine Regel in SourceSwitches.ReadyForDownload.
+        // F-M769: the same one rule in SourceSwitches.ReadyForDownload.
         HasProvider(provider) && SourceSwitches.ReadyForDownload(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
@@ -1032,9 +1032,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when the download direction runs for this source.</returns>
     public bool IsDownloadEnabled(SubtitleProvider provider) =>
-        // F-M769: die Rangfolge (eigene Datei → Alt-Wert → Vorgabe) steht EINMAL in
-        // SourceSwitches.DownloadOn und wird hier nur noch mit dem Schlüssel der Quelle gefragt. Damit
-        // gibt es keinen zweiten Ort, an dem ein Alt-Wert anders gelesen würde als der Ablauf ihn liest.
+        // F-M769: the ranking (own file → legacy value → default) stands ONCE in
+        // SourceSwitches.DownloadOn and is only asked here with the source's key. That way
+        // there is no second place where a legacy value would be read differently than the flow reads it.
         HasProvider(provider) && SourceSwitches.DownloadOn(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
@@ -1059,51 +1059,51 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>True when the upload direction runs for this source.</returns>
     public bool IsUploadEnabled(SubtitleProvider provider) =>
-        // F-M769: dieselbe eine Rangfolge wie beim Download (SourceSwitches.UploadOn).
+        // F-M769: the same one ranking as with the download (SourceSwitches.UploadOn).
         HasProvider(provider) && SourceSwitches.UploadOn(SourceSwitches.KeyOf(provider), this);
 
     /// <summary>
-    /// F-M478 (weitergeführt von F-M485/F-M503/F-M507): does a provider exist for this source? Every
+    /// F-M478 (continued by F-M485/F-M503/F-M507): does a provider exist for this source? Every
     /// address of the tvst family has a client, a pipeline branch, a route and an endpoint pair; the
     /// question now only answers the "is this source served at all" switch-off case and stays the one
     /// place a caller asks it (<see cref="IsDownloadEnabled"/>, <see cref="IsUploadEnabled"/>).
     /// </summary>
     public static bool HasProvider(SubtitleProvider provider) =>
-        // F-M769: „gibt es diese Quelle in DIESEM Build" beantwortet die Registry über ihren Sitz —
-        // eine Aufzählung aller vier Namen stand hier bis F-M767.
+        // F-M769: "does this source exist in THIS build" is answered by the registry via its seat —
+        // an enumeration of all four names stood here until F-M767.
         Sources.SourceRegistry.Seat(SourceSwitches.KeyOf(provider)) is not null;
 
     /// <summary>
     /// F-M478: the operator-facing reason a switch is inert, or null when it works. The page prints it
     /// under the switch; the worker-off note uses the same sentence so there is one wording, not two.
     /// <para>
-    /// F-M509: die Familie steht als EINE Quelle da, mit ihren beiden Adressen und der Medienart, die
-    /// zwischen ihnen entscheidet — nicht als zwei Quellen neben SubDL. Der Upload der Film-Adresse ist
-    /// bis zur belegten Sprachabbildung gesperrt (F-M508); der Satz sagt das, statt den Schalter für
-    /// wirkungslos zu erklären.
+    /// F-M509: the family appears as ONE source, with its two addresses and the media type that
+    /// decides between them — not as two sources next to SubDL. The upload of the film address is
+    /// blocked until an evidenced language mapping (F-M508); the sentence says that instead of declaring the switch
+    /// ineffective.
     /// </para>
     /// </summary>
     /// <param name="provider">The subtitle source asked about.</param>
     /// <returns>The reason, or null when the source is wired in.</returns>
     public static string? MissingProviderReason(SubtitleProvider provider) => provider switch
     {
-        SubtitleProvider.TvSubtitles => "tvst — eine Quelle mit zwei Adressen: tvsubtitles.net für Serien, "
-            + "moviesubtitles.org für Filme. Welche fragt, entscheidet die Medienart. Staffelpacks und "
-            + "der HI-Pool bleiben bei SubDL.",
-        SubtitleProvider.MovieSubtitles => "tvst (Film-Adresse) — moviesubtitles.org für Filme. "
-            + "Download: Standard an. Upload: gesperrt, bis die Sprachabbildung belegt ist (F-M508).",
-        SubtitleProvider.OpenSubtitles => "opensubtitles.com — Filme und Serien über eine REST-Schnittstelle. "
-            + "Download: Standard an (Tageskontingent, 20 Abrufe frei). Upload: Beta-Route ohne Wirkung, "
-            + "Standard aus.",
-        SubtitleProvider.Subsource => "subsource.net — Filme und Serien über eine REST-Schnittstelle. "
-            + "Download: Standard an (kostenloser Schlüssel, 60 Anfragen je Minute). "
-            + "Upload: kein Weg vorhanden, nur Herunterladen.",
-        SubtitleProvider.Subf2m => "subf2m.co — Filme und Serien, HTML-Seite ohne Schnittstelle und ohne "
-            + "Zugang. Download: Standard an. Staffelarchive über zwei Schalter, dazu ein Filter auf die "
-            + "Bewertung good. Upload und Meldung: kein Weg vorhanden.",
+        SubtitleProvider.TvSubtitles => "tvst — one source with two addresses: tvsubtitles.net for series, "
+            + "moviesubtitles.org for films. Which one is asked follows the media kind. Season packs and "
+            + "the HI pool stay with SubDL.",
+        SubtitleProvider.MovieSubtitles => "tvst (film address) — moviesubtitles.org for films. "
+            + "Download: on by default. Upload: blocked until the language mapping is proven (F-M508).",
+        SubtitleProvider.OpenSubtitles => "opensubtitles.com — films and series over a REST interface. "
+            + "Download: on by default (daily quota, 20 fetches free). Upload: beta route without effect, "
+            + "off by default.",
+        SubtitleProvider.Subsource => "subsource.net — films and series over a REST interface. "
+            + "Download: on by default (free key, 60 requests per minute). "
+            + "Upload: no route exists, download only.",
+        SubtitleProvider.Subf2m => "subf2m.co — films and series, an HTML page without an interface and "
+            + "without access. Download: on by default. Season archives behind two switches, plus a filter "
+            + "on the rating good. Upload and reporting: no route exists.",
         _ => null,
     };
-    /// F-M509 (Operator-Klarstellung 15.11.2026: „Seperate into subdl and tvst. Tvst is splitted into
+    /// F-M509 (operator clarification 15.11.2026: "Seperate into subdl and tvst. Tvst is splitted into
     /// tvst and moviesub itself"): the configured order on FAMILY level.
     /// <para>
     /// TWO values, not three: SubDL and the tvst family. The family is split into two addresses —

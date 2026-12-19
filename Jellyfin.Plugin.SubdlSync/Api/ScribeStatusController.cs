@@ -39,13 +39,13 @@ public class ScribeStatusController : ControllerBase
     // F-M343: this one client serves two probes — the SubDL search probe (a SubDL call like any
     // other, see below) and the TMDb configuration probe at the bottom of this file — so both
     // identify the plugin. TMDb seeing it is intended; see ScribeApiClient.DefaultUserAgent.
-    // F-M783: die Probe fragt wirklich — sie geht an der Ablage vorbei (F-M779) und zahlt dafuer den Takt,
-    // wie jede andere externe Anfrage auch.
+    // F-M783: the probe really asks — it bypasses the shelf (F-M779) and pays the pacing for that,
+    // like every other external request.
     private static readonly HttpClient _httpClient = BuildProbeClient();
 
     /// <summary>
-    /// F-M783: der Client der Statusprobe — eigener Takt, eigener Handler, kein Regal. Die Probe fragt
-    /// "ist TMDb erreichbar", also muss sie wirklich fragen (F-M779) und dafuer den Takt zahlen (F-M547).
+    /// F-M783: the status probe's client — its own pacing, its own handler, no shelf. The probe asks
+    /// "is TMDb reachable", so it must really ask (F-M779) and pay the pacing for it (F-M547).
     /// </summary>
     /// <returns>The one client the status probes use.</returns>
     private static HttpClient BuildProbeClient()
@@ -65,22 +65,22 @@ public class ScribeStatusController : ControllerBase
     {
         _logger = logger;
         _libraryManager = libraryManager;
-        // F-M914: die Ampel liest das Feuer aus recovery-fires.json — der dauerhaften Kopie, die einen
-        // Neustart ueberlebt. Der Speicher des Koordinators blendet abgelaufene Termine aus (F-M368)
-        // und liess am 06.12.2026 einen gelben Punkt ohne sichtbaren Grund stehen.
+        // F-M914: the traffic light reads the fire from recovery-fires.json — the durable copy that survives a
+        // restart. The coordinator's store hides expired appointments (F-M368)
+        // and on 06.12.2026 left a yellow dot standing without a visible reason.
         _fireFile = Path.Combine(applicationPaths.ConfigurationDirectoryPath, "recovery-fires.json");
     }
 
-    /// <summary>F-M914: der Pfad der dauerhaften Feuerkopie.</summary>
+    /// <summary>F-M914: the path of the durable fire copy.</summary>
     private readonly string _fireFile;
 
     /// <summary>
-    /// F-M914: liest das anstehende Feuer einer Richtung aus recovery-fires.json.
+    /// F-M914: reads a direction's pending fire from recovery-fires.json.
     /// </summary>
-    /// <param name="richtung">"download" oder "upload".</param>
-    /// <param name="bis">Der Termin, falls eines steht.</param>
-    /// <param name="grund">Der Grund-Token, falls vorhanden.</param>
-    /// <returns>True, wenn ein Feuer in der Datei steht.</returns>
+    /// <param name="richtung">"download" or "upload".</param>
+    /// <param name="bis">The appointment, if one stands.</param>
+    /// <param name="grund">The reason token, if present.</param>
+    /// <returns>True when a fire stands in the file.</returns>
     private bool TryReadFire(string richtung, out DateTime bis, out string? grund)
     {
         bis = default;
@@ -116,7 +116,7 @@ public class ScribeStatusController : ControllerBase
         }
         catch (Exception ex)
         {
-            // Eine unlesbare Datei ist kein Grund, die Ampel scheitern zu lassen.
+            // An unreadable file is no reason to let the traffic light fail.
             _logger.LogDebug(ex, "[Sub Scribe] recovery-fires.json unreadable — lamps fall back to their rows (F-M914).");
             return false;
         }
@@ -133,26 +133,26 @@ public class ScribeStatusController : ControllerBase
         var cfg = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var plugin = Plugin.Instance;
 
-        // F-M1098 (Betreiberanweisung 18.12.2026: "Ampeln zeichnen sobald da bitte"): eine Quelle je
-        // Aufruf. Vorher wartete die ganze Antwort auf die langsamste — tvst hat 40 s (F-M1063), und
-        // so lange stand der ganze Block auf "Checking…" (gemessen 40,3 s am 18.12.2026).
+        // F-M1098 (operator instruction 18.12.2026: "draw the lamps as soon as they are there please"): one source per
+        // call. Before, the whole response waited for the slowest — tvst takes 40 s (F-M1063), and
+        // the whole block stood on "Checking…" that long (measured 40.3 s on 18.12.2026).
         if (!string.IsNullOrWhiteSpace(only))
         {
             return await GetSingleStatusAsync(cfg, plugin, only!.Trim(), ct).ConfigureAwait(false);
         }
 
-        // F-M730 (Betreiber-Entscheidung 24.11.2026: „Auch das könnte man in die maintenance/status
-        // engine einbringen."): Die Seite baut keine Quellen-Clients mehr und liest keine Zugangsdaten
-        // aus der Plugin-Konfiguration. Sie fragt jede Quelle nach ihrer Selbstauskunft und malt nur
-        // noch Kacheln — welche Lichter eine Quelle setzt, entscheidet die Quelle.
-        // F-M1041 (Betreiberentscheidung 15.12.2026: „Ok" auf den Befund, dass ein lahmes tvst sieben
-        // Lichter rot faerbt): die Quellen werden PARALLEL gefragt, jede mit eigenem Zeitlimit.
-        // Vorher lief ein foreach ueber EINEN HttpClient mit 15 s Timeout, und der
-        // `catch (OperationCanceledException) { throw; }` riss bei einer langsamen Quelle die ganze
-        // Antwort mit — HTTP 500, und die Seite malte alle acht Lichter rot („Status probe failed").
-        // Gemessen am 15.12.2026: tvsubtitles.net brauchte 11,9 s fuer die Startseite; drei Abrufe
-        // dauerten 20,1 / 16,5 / 16,3 s, der dritte antwortete 500. Jetzt kostet eine lahme Quelle
-        // genau ihr eigenes Licht.
+        // F-M730 (operator decision 24.11.2026: "That could also be brought into the maintenance/status
+        // engine."): The page no longer builds source clients or reads credentials
+        // from the plugin configuration. It asks each source for its self-report and only
+        // paints tiles — which lights a source sets is decided by the source.
+        // F-M1041 (operator decision 15.12.2026: "Ok" on the finding that one sluggish tvst paints seven
+        // lights red): the sources are asked IN PARALLEL, each with its own time limit.
+        // Before, a foreach ran over ONE HttpClient with a 15 s timeout, and the
+        // `catch (OperationCanceledException) { throw; }` tore down the whole
+        // response when one source was slow — HTTP 500, and the page painted all eight lights red ("Status probe failed").
+        // Measured on 15.12.2026: tvsubtitles.net needed 11.9 s for the start page; three fetches
+        // took 20.1 / 16.5 / 16.3 s, the third answered 500. Now a sluggish source costs
+        // exactly its own light.
         var lichter = new System.Collections.Concurrent.ConcurrentDictionary<string, ApiStatusDto>(StringComparer.OrdinalIgnoreCase);
         using (var statusHttp = ScribeApiClient.NewHttpClient(Timeout.InfiniteTimeSpan))
         {
@@ -167,7 +167,7 @@ public class ScribeStatusController : ControllerBase
             var abfragen = registry.Status.Select(async quelle =>
             {
                 using var eigenes = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                eigenes.CancelAfter(quelle.StatusTimeout); // F-M1063: jede Ampel ihr eigenes Limit
+                eigenes.CancelAfter(quelle.StatusTimeout); // F-M1063: every lamp gets its own limit
                 try
                 {
                     return (
@@ -177,7 +177,7 @@ public class ScribeStatusController : ControllerBase
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
-                    // Der Aufrufer hat abgebrochen — das bleibt ein Abbruch, kein Quellenfehler.
+                    // The caller cancelled — that stays a cancellation, not a source error.
                     throw;
                 }
                 catch (Exception ex)
@@ -185,7 +185,7 @@ public class ScribeStatusController : ControllerBase
                     return (
                         Quelle: quelle,
                         Antwort: (Jellyfin.Plugin.SubScribe.Sources.SourceStatusAnswer?)null,
-                        Fehler: (string?)(ex is OperationCanceledException ? "Zeitueberschreitung nach " + (int)quelle.StatusTimeout.TotalSeconds + " s" : Kurz(ex.Message)));
+                        Fehler: (string?)(ex is OperationCanceledException ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s" : Kurz(ex.Message)));
                 }
             }).ToList();
 
@@ -230,18 +230,18 @@ public class ScribeStatusController : ControllerBase
             Tvst = Kachel("tvst", "tvst (tvsubtitles.net)"),
             Mst = Kachel("mst", "mst (moviesubtitles.org)"),
 
-            // Die vierte Quelle meldet sich selbst (OsStatus) — dieselbe Kachelform, keine eigene Probe in
-            // diesem Controller. F-M820: sie führt ZWEI Zeilen wie subdl.com (Adresse und Anmeldung); beide
-            // müssen hier durch, sonst fehlt die zweite in der Antwort und die Seite zeigt „—".
+            // The fourth source reports for itself (OsStatus) — the same tile shape, no probe of its own in
+            // this controller. F-M820: it keeps TWO rows like subdl.com (address and login); both
+            // have to get through here, otherwise the second is missing from the response and the page shows "—".
             Os = Kachel("os", "OpenSubtitles.com API"),
             OsLogin = Kachel("osLogin", "OpenSubtitles.com Login"),
 
-            // Die fünfte Quelle meldet sich selbst (SubsourceStatus) — eine Kachel, weil sie ein Konto
-            // über ihren Schlüssel führt und sonst nichts zu sagen hat.
+            // The fifth source reports for itself (SubsourceStatus) — one tile, because it keeps an account
+            // via its key and has nothing else to say.
             Subsource = Kachel("subsource", "subsource.net API"),
 
-            // Die sechste Quelle hat weder Konto noch Schlüssel: ihre Kachel ist die Erreichbarkeit
-            // der Seite.
+            // The sixth source has neither account nor key: its tile is the reachability
+            // of the site.
             Subf2m = Kachel("subf2m", "subf2m.co Seite"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
@@ -250,15 +250,15 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1099: die Ampeln als Strom — jede Zeile geht raus, sobald ihre Quelle geantwortet hat.
+    /// F-M1099: the lamps as a stream — every row goes out as soon as its source has answered.
     /// <para>
-    /// Der Browser laesst sechs Verbindungen je Host zu; acht Einzelabrufe (sieben Ampeln und die
-    /// Verzeichnisse) kamen deshalb in zwei Wellen an. Ein Strom braucht eine Verbindung, und die
-    /// Reihenfolge der Zeilen ist die Reihenfolge der Antworten.
+    /// The browser allows six connections per host; eight individual calls (seven lamps and the
+    /// directories) therefore arrived in two waves. A stream needs one connection, and the
+    /// order of the rows is the order of the answers.
     /// </para>
     /// </summary>
-    /// <param name="ct">Der Abbruch des Aufrufers.</param>
-    /// <returns>Eine Zeile JSON je Ampel, am Ende <c>{"done":true}</c>.</returns>
+    /// <param name="ct">The caller's cancellation.</param>
+    /// <returns>One JSON row per lamp, at the end <c>{"done":true}</c>.</returns>
     [Authorize]
     [HttpGet("Status/Stream")]
     public async Task GetStatusStream(CancellationToken ct)
@@ -278,7 +278,7 @@ public class ScribeStatusController : ControllerBase
             await Response.Body.FlushAsync(ct).ConfigureAwait(false);
         }
 
-        // Die Verzeichnisse haengen an keiner Quelle — sie gehen sofort raus.
+        // The directories hang on no source — they go out immediately.
         await ZeileAsync(new { key = "directories", directories = CheckDirectories(cfg) }).ConfigureAwait(false);
 
         using (var statusHttp = ScribeApiClient.NewHttpClient(System.Threading.Timeout.InfiniteTimeSpan))
@@ -335,7 +335,7 @@ public class ScribeStatusController : ControllerBase
                                 Light = "red",
                                 RateLimited = false,
                                 Message = ex is OperationCanceledException
-                                    ? "Zeitueberschreitung nach " + (int)ein.StatusTimeout.TotalSeconds + " s"
+                                    ? "timeout after " + (int)ein.StatusTimeout.TotalSeconds + " s"
                                     : Kurz(ex.Message),
                             },
                         });
@@ -359,13 +359,13 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1098: eine Quelle je Aufruf — die Seite malt jede Zeile, sobald ihre Antwort da ist.
+    /// F-M1098: one source per call — the page paints every row as soon as its answer is there.
     /// </summary>
-    /// <param name="cfg">Die Konfiguration.</param>
-    /// <param name="plugin">Die Plugin-Instanz (Datenordner).</param>
-    /// <param name="key">Die Quelle (<c>subdl</c>, <c>tvst</c>, …), <c>tmdb</c> oder <c>directories</c>.</param>
-    /// <param name="ct">Der Abbruch des Aufrufers.</param>
-    /// <returns>Nur die Lichter dieser einen Quelle beziehungsweise ihre Verzeichnisliste.</returns>
+    /// <param name="cfg">The configuration.</param>
+    /// <param name="plugin">The plugin instance (data folder).</param>
+    /// <param name="key">The source (<c>subdl</c>, <c>tvst</c>, …), <c>tmdb</c> or <c>directories</c>.</param>
+    /// <param name="ct">The caller's cancellation.</param>
+    /// <returns>Only the lights of this one source, or its directory list.</returns>
     private async Task<IActionResult> GetSingleStatusAsync(PluginConfiguration cfg, Plugin? plugin, string key, CancellationToken ct)
     {
         if (string.Equals(key, "directories", StringComparison.OrdinalIgnoreCase))
@@ -395,9 +395,9 @@ public class ScribeStatusController : ControllerBase
                     DataFolder: plugin?.DataFolderPath),
                 cfg);
 
-            // F-M1098: die Lampe heisst anders als die Quelle (Lampe "tvst", Quelle "tvsubtitles").
-            // Ohne diese Uebersetzung antwortete der Einzelabruf mit 404 und die Seite malte genau
-            // die Zeilen rot, die am laengsten brauchen (gemessen 18.12.2026 an 12.4.2.215).
+            // F-M1098: the lamp is named differently from the source (lamp "tvst", source "tvsubtitles").
+            // Without this translation the single call answered 404 and the page painted exactly
+            // those rows red that take longest (measured 18.12.2026 on 12.4.2.215).
             var quellenSchluessel = key;
             if (string.Equals(key, "tvst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "tvsubtitles"; }
             if (string.Equals(key, "mst", StringComparison.OrdinalIgnoreCase)) { quellenSchluessel = "moviesubtitles"; }
@@ -431,7 +431,7 @@ public class ScribeStatusController : ControllerBase
                     Light = "red",
                     RateLimited = false,
                     Message = ex is OperationCanceledException
-                        ? "Zeitueberschreitung nach " + (int)quelle.StatusTimeout.TotalSeconds + " s"
+                        ? "timeout after " + (int)quelle.StatusTimeout.TotalSeconds + " s"
                         : Kurz(ex.Message),
                 };
             }
@@ -441,15 +441,15 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M851: eine Ampel aus der Selbstauskunft einer Quelle — an einer Stelle, damit der
-    /// Gesamtaufruf und der Einzelaufruf (F-M1098) dieselbe Form liefern.
+    /// F-M851: a traffic light from a source's self-report — in one place, so that the
+    /// full call and the single call (F-M1098) deliver the same shape.
     /// </summary>
-    /// <param name="licht">Das Licht der Quelle.</param>
-    /// <returns>Die Kachel der Seite.</returns>
+    /// <param name="licht">The source's light.</param>
+    /// <returns>The page's tile.</returns>
     private static ApiStatusDto Licht(Jellyfin.Plugin.SubScribe.Sources.SourceStatusLight licht) => new()
     {
-        // F-M851 (Betreiberkorrektur 01.12.2026: "Com net org api bitte nocht entfallen lassen"): die
-        // Beschriftung bleibt VOLLSTAENDIG — Adresse und " API" gehoeren zum Namen der Quelle.
+        // F-M851 (operator correction 01.12.2026: "please do not omit com net org api"): the
+        // label stays COMPLETE — address and " API" belong to the source's name.
         Label = licht.Label,
         Configured = licht.Configured,
         Light = licht.Health switch
@@ -482,12 +482,12 @@ public class ScribeStatusController : ControllerBase
 
         var row = plugin.GetStatusStats();
 
-        // F-M920 (Betreiber-Auftrag 06.12.2026, wörtlich: „i want the statistics to become live, e.g.
-        // being updated every page intervall"): die gespeicherten Zähler bekommen den Stand des
-        // LAUFENDEN Laufs dazu. `AddStatusCounters` schreibt erst am Laufende — ohne diesen Zusatz
-        // sprang die Statistik in einem Rutsch, statt mitzuarbeiten. Gezählt wird nur, solange der Lauf
-        // läuft: nach dem Laufende stehen seine Zahlen schon in der Zeile, ein zweiter Zuschlag wäre
-        // doppelt.
+        // F-M920 (operator order 06.12.2026, verbatim: "i want the statistics to become live, e.g.
+        // being updated every page intervall"): the stored counters get the state of the
+        // RUNNING run added. `AddStatusCounters` only writes at the end of a run — without this addition
+        // the statistics jumped in one go instead of working along. Counting happens only while the run
+        // is running: after the end its numbers already stand in the row, a second addition would be
+        // double.
         var laufAbruf = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: false);
         var laufAbgabe = Jellyfin.Plugin.SubScribe.Registry.LiveRunProgress.Get(upload: true);
         long laufendAbruf = laufAbruf.Running ? 1 : 0;
@@ -498,11 +498,11 @@ public class ScribeStatusController : ControllerBase
         {
             Uploaded = row.Uploaded + (laufendAbgabe * laufAbgabe.Uploaded),
             Downloaded = row.Downloaded + (laufendAbruf * laufAbruf.Downloaded),
-            // F-M980: files/subs — der live laufende Lauf traegt seine Sub-Zahl schon mit.
+            // F-M980: files/subs — the live running run already carries its sub count.
             DownloadedSubs = row.DownloadedSubs + (laufendAbruf * laufAbruf.DownloadedSubs),
             RejectedDownload = row.RejectedDownload + (laufendAbruf * laufAbruf.RejectedDownload),
-            // F-M939: die Summe allein ließ die Frage „was waren die zwei?" offen — hier stehen die
-            // Gründe daneben. Gelesen aus der Zeile; ein laufender Lauf trägt seine Gründe erst am Ende ein.
+            // F-M939: the sum alone left the question "what were the two?" open — here the
+            // reasons stand alongside. Read from the row; a running run only enters its reasons at the end.
             RejectedDownloadByReason = RejectedReasonMap(row.RejectedReasons),
             RejectedUpload = row.RejectedUpload + (laufendAbgabe * laufAbgabe.RejectedUpload),
             FittedToAudio = row.FittedToAudio + (laufendAbruf * laufAbruf.FittedToAudio),
@@ -520,15 +520,15 @@ public class ScribeStatusController : ControllerBase
     }
 
     /// <summary>
-    /// F-M919 (Betreiber-Auftrag 06.12.2026, wörtlich: „I want the upload and download run in jellyfin,
+    /// F-M919 (operator order 06.12.2026, verbatim: "I want the upload and download run in jellyfin,
     /// the bar, run the correct percentage. Ie current seeding in upload and download as a ratio of the
-    /// total queue"): der Live-Stand beider Richtungen — erledigte Punkte gegen die ganze Warteschlange.
+    /// total queue"): the live state of both directions — completed items against the whole queue.
     /// <para>
-    /// Gelesen wird ein Zustand, kein Ereignis: die Seite darf jederzeit fragen, und ein Aufruf, der
-    /// mitten im Lauf kommt, bekommt den Stand dieses Augenblicks.
+    /// What is read is a state, not an event: the page may ask at any time, and a call that comes
+    /// in the middle of a run gets the state of that moment.
     /// </para>
     /// </summary>
-    /// <returns>Ein Eintrag je Richtung mit Anzahl, Prozent und Phase.</returns>
+    /// <returns>One entry per direction with count, percentage and phase.</returns>
     [Authorize]
     [HttpGet("RunProgress")]
     public IActionResult GetRunProgress()
@@ -540,24 +540,24 @@ public class ScribeStatusController : ControllerBase
         });
     }
 
-    /// <summary>F-M919: eine Momentaufnahme für die Seite.</summary>
-    /// <param name="stand">Der Stand einer Richtung.</param>
-    /// <returns>Der Stand als flaches Objekt mit Prozentwert und Text.</returns>
+    /// <summary>F-M919: a snapshot for the page.</summary>
+    /// <param name="stand">The state of one direction.</param>
+    /// <returns>The state as a flat object with percentage and text.</returns>
     private static object ShapeRun(Jellyfin.Plugin.SubScribe.Registry.LiveRunSnapshot stand)
     {
         return new
         {
             running = stand.Running,
             total = stand.Total,
-            // F-M922: die Größe der Warteschlange bleibt sichtbar, auch wenn der Vorlauf der
-            // Staffel-Packs gerade gegen seine eigene Menge zählt.
+            // F-M922: the size of the queue stays visible, even when the advance run of the
+            // season packs is currently counting against its own quantity.
             queueTotal = stand.QueueTotal,
             done = stand.Done,
             percent = stand.Percent,
             phase = stand.Phase,
             text = stand.Text(),
-            // F-M920: derselbe Stand, den die Statistik zuschlaegt — sichtbar, damit ein Lauf, der
-            // nichts findet, nicht wie ein Lauf ohne Zahlen aussieht.
+            // F-M920: the same state that the statistics add — visible, so that a run that
+            // finds nothing does not look like a run without numbers.
             downloaded = stand.Downloaded,
             uploaded = stand.Uploaded,
             rejectedDownload = stand.RejectedDownload,
@@ -629,11 +629,11 @@ public class ScribeStatusController : ControllerBase
         //
         // Read from the coordinator rather than the stored row: the fire is live state, the row is a
         // record. Keys are the worker keys, so every worker can hold one.
-        // F-M914 (Betreiberanweisung 06.12.2026, wörtlich: „Nur die Ampel. Aus recovery-fires.json"):
-        // Das Feuer kommt aus der dauerhaften Kopie, nicht aus dem Speicher des Koordinators. Der
-        // Speicher blendet abgelaufene Termine aus (F-M368), die Datei nicht — sie sagt, ob etwas
-        // aussteht, auch wenn der Termin vorbei ist und niemand ihn geholt hat. Ohne Feuer gilt der
-        // Stand des Laufs.
+        // F-M914 (operator instruction 06.12.2026, verbatim: "Only the lamp. From recovery-fires.json"):
+        // The fire comes from the durable copy, not from the coordinator's store. The
+        // store hides expired appointments (F-M368), the file does not — it says whether something
+        // is pending, even when the appointment has passed and nobody has picked it up. Without a fire the
+        // state of the run applies.
         var pendingFires = new System.Collections.Generic.Dictionary<string, DateTime>(StringComparer.Ordinal);
         if (TryReadFire("download", out DateTime feuerDownload, out _))
         {
@@ -649,12 +649,12 @@ public class ScribeStatusController : ControllerBase
         // endpoint does not carry it either — it rides on the deferral status line, which the quota
         // answer feeds (ScribeQuotaService.LocalRateLimitState → `local.off`). The outcome, the detail and
         // a pending fire here stay exactly as they are, so a run never disappears behind a switch.
-        // F-M445 (operator order 02.11.2026, "eine logzeile unter die worker schreiben wann ein
-        // postprocessing ansteht. Zeile entfällt wenn gestartet"): the armed moment is reported on its
+        // F-M445 (operator order 02.11.2026, "write a log line under the workers when a
+        // postprocessing is due. Line is dropped when started"): the armed moment is reported on its
         // OWN field. It deliberately does NOT ride on the worker row: every finished upload run arms it,
         // so the row would sit on yellow "defer" permanently and the light would stop meaning anything.
-        // F-M623 (Operator-Anweisung 19.11.2026): der aufgeschobene Zyklus hat keine Worker-Zeile, an
-        // der seine Meldung haengen koennte — deshalb eigene Felder, wie beim Postprocessing (F-M445).
+        // F-M623 (operator instruction 19.11.2026): the deferred cycle has no worker row on
+        // which its report could hang — hence its own fields, as with postprocessing (F-M445).
         DateTime? cycleDue = null;
         string? cycleWhy = null;
         int cycleAttempt = 0;
@@ -692,11 +692,11 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
-        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in die workers
-        // zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat niemand gegeben"): der
-        // Wiederanlauf gehört zur Workers-Liste, nicht in den Quota-Kasten. Gemeldet wird nur ein
-        // ANSTEHENDES Feuer — GetPendingFires lässt abgelaufene Termine schon weg (F-M368), und der
-        // Abruf ist die Richtung, um die es geht (ss, os, subdl).
+        // F-M881 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
+        // line and only when it is due. Nobody gave the order to write that in there"): the
+        // restart belongs to the workers list, not in the quota box. Only a
+        // PENDING fire is reported — GetPendingFires already omits expired appointments (F-M368), and the
+        // fetch is the direction in question (ss, os, subdl).
         DateTime? recoveryFire = null;
         if (workerFires.TryGetValue(
                 Jellyfin.Plugin.SubScribe.Registry.WorkerRunRegistry.DownloadWorkerKey,
@@ -708,9 +708,9 @@ public class ScribeStatusController : ControllerBase
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-            // F-M881: leer, solange nichts ansteht — die Seite schreibt dann keine Zeile.
+            // F-M881: empty as long as nothing is due — the page then writes no row.
             RecoveryFire = recoveryFire?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-            // F-M623: der Zyklus selbst — Faelligkeit, Grund, Versuch. Leer, wenn nichts aufgeschoben ist.
+            // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,
             CycleAttempt = cycleAttempt,
@@ -832,10 +832,10 @@ public class ScribeStatusController : ControllerBase
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(15));
-            // F-M779: diese Anfrage geht BEWUSST an der Ablage vorbei. Sie ist keine Frage nach einer
-            // Auskunft, sondern die Frage "ist TMDb gerade erreichbar" — eine aus der Ablage beantwortete
-            // Probe waere tagelang gruen, auch wenn der Schluessel laengst nicht mehr gilt. Der eigene
-            // HttpClient bleibt hier also richtig; er ist die einzige Stelle, die das Regal ueberspringt.
+            // F-M779: this request DELIBERATELY bypasses the shelf. It is not a question for
+            // information but the question "is TMDb reachable right now" — a probe answered from the shelf
+            // would be green for days, even when the key has long been invalid. The separate
+            // HttpClient thus stays right here; it is the only place that skips the shelf.
             var url = $"https://api.themoviedb.org/3/configuration?api_key={WebUtility.UrlEncode(cfg.TmdbApiKey)}";
             using var resp = await _httpClient.GetAsync(url, cts.Token).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
@@ -962,23 +962,23 @@ public class ScribeStatusController : ControllerBase
         public ApiStatusDto Mst { get; set; } = new();
 
         /// <summary>
-        /// Die vierte Quelle (opensubtitles.com). Ihre Selbstauskunft nennt Kontingent und Erreichbarkeit;
-        /// die Kachel trägt beides, weil die Seite nur malt, was die Quelle sagt.
+        /// The fourth source (opensubtitles.com). Its self-report names quota and reachability;
+        /// the tile carries both, because the page only paints what the source says.
         /// </summary>
         public ApiStatusDto Os { get; set; } = new();
 
-        /// <summary>Gets or sets die Anmelde-Zeile der vierten Quelle (F-M820, wie <c>SubdlLogin</c>).</summary>
+        /// <summary>Gets or sets the login row of the fourth source (F-M820, like <c>SubdlLogin</c>).</summary>
         public ApiStatusDto OsLogin { get; set; } = new();
 
         /// <summary>
-        /// Die fünfte Quelle (subsource.net). Sie führt EIN Licht: ihren Schlüssel — ein Konto, dessen
-        /// Kontingent eine zweite Zeile füllen könnte, kennt ihre Schnittstelle nicht.
+        /// The fifth source (subsource.net). It keeps ONE light: its key — an account whose
+        /// quota could fill a second row is unknown to its API.
         /// </summary>
         public ApiStatusDto Subsource { get; set; } = new();
 
         /// <summary>
-        /// Die sechste Quelle (subf2m.co). Sie führt EIN Licht — die Seite ist ohne Zugang lesbar,
-        /// also zeigt die Kachel, ob sie überhaupt antwortet.
+        /// The sixth source (subf2m.co). It keeps ONE light — the site is readable without access,
+        /// so the tile shows whether it answers at all.
         /// </summary>
         public ApiStatusDto Subf2m { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
@@ -1005,10 +1005,10 @@ public class ScribeStatusController : ControllerBase
         public string Light { get; set; } = "red";
         public string Message { get; set; } = string.Empty;
     }
-        // F-M851 (Betreiberanweisung 01.12.2026: "die Ampeltexte so kurzen, dass alles in eine handyzeile
-        // passt, inclucive Systemmeldungen wie the ssl connect...."): eine Systemmeldung ist ein Zustand,
-        // kein Stacktrace. Bekannte Faelle bekommen ein Wort, alles andere wird beschnitten; der volle Text
-        // steht weiter im Log, wo man ihn braucht.
+        // F-M851 (operator instruction 01.12.2026: "cut the lamp texts so short that everything fits in one phone line
+        // inclucive system messages like the ssl connect...."): a system message is a state,
+        // not a stack trace. Known cases get one word, everything else is truncated; the full text
+        // still stands in the log, where one needs it.
     private static string Kurz(string? text)
         {
         if (string.IsNullOrWhiteSpace(text))

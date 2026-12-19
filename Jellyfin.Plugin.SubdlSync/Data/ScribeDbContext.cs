@@ -100,68 +100,68 @@ public sealed class ScribeDbContext : IDisposable
     // document store, named subdl-scribe.sqlite (F-M326). An older build opening this file finds no
     // document header and reports a broken store; the marker is what makes that loud instead of
     // silent. The old file is imported once on first start and kept as a .bak (F-M327).
-    // F-M501 (15.11.2026): raised to 13. The MEDIA record gained `TvstShowId` — die Nummer der Serie
-    // bei tvsubtitles.net, auf derselben Ebene wie TmdbId und ImdbId. Die Spalte wird beim Start
-    // nachgezogen (das Kennungs-Modell), ein Bestand bleibt also gueltig und lesbar; der Marker wandert
-    // mit, weil ein aelterer Build das Feld nicht kennt und es beim Schreiben stillschweigend
-    // verlieren wuerde.
-    // F-M507 (15.11.2026): raised to 14. Die dritte Quelle bekommt ihre eigenen Spalten — je Quelle und
-    // Richtung eine (MoviesubtitlesDownloadId, MoviesubtitlesUploadId) plus den Upload-Zeitpunkt
-    // (MoviesubtitlesUploadedAt) an `sidecars` UND `embeds`, und das MEDIA-Record die Film-Nummer der
-    // Gegenseite (`MsubMovieId`, dieselbe Ebene wie TvstShowId). Nachgezogen beim Start
-    // (das Kennungs-Modell), Bestandszeilen bleiben unangetastet und lesen die neuen
-    // Felder als null.
-    // F-M637 (Entwurf): der Marker bleibt auf 17. Der Store wechselt zwar die Datei (sub-scribe.sqlite) und
-    // bekommt die Tabelle der Quellenbelege (source_marks), aber das ist additiv — der alte Bestand bleibt
-    // vollständig lesbar, und ein Marker-Sprung würde die Bestandsprüfungen der Testharnisse auf einen
-    // Stand ziehen, der noch nicht gebaut ist.
-    // F-M668 (21.11.2026): raised to 19. Die Marken-Matrix (`source_matrix`) ist die EINZIGE Wahrheit für
-    // Quellen-Urteile; die breiten Quellen-Spalten an `embeds`, `sidecars`, `media` und `packs` sind aus
-    // der Datei ENTFERNT (kein doppelter Datenbestand) — die Übernahme beim Start füllt die Matrix aus
-    // ihnen und legt sie danach in derselben Transaktion nieder (siehe SourceMatrixMigration). Der Marker
-    // steigt, weil die Datei danach eine Tabelle trägt und Spalten NICHT mehr hat, die ein älterer Build
-    // erwartet. Die Übernahme selbst hängt NICHT am Marker: sie läuft, solange Altspalten in der Datei
-    // stehen, damit ein abgebrochener Lauf beim nächsten Start nachgeholt wird.
-    // F-M669 (21.11.2026): raised to 20. Die Spur-Position gehört in den Schlüssel der Spur-Arten — je
-    // (Medium, Quelle, Sprache, HI, Position) eine Zeile statt einer je Paar. Die Spalte `SubPos` ist
-    // additiv (null bei `file`/`pack`, -1 bei einem Seitenwagen); eine Datei aus Schema 19 behält ihre
-    // paarweiten Zeilen als Brücke (SubPos null), bis die nächste Marke die Position nachträgt.
-    // F-M670 (21.11.2026): raised to 21. Die zwei letzten Reste eines zweiten Bestands fallen — die
-    // Alt-Tabelle `source_marks` (ein Beleg je Paar aus Spur und Quelle, ohne Leser und Schreiber) und
-    // die Id-Spalte `SubdlId` an `embeds`/`sidecars` („SubDL upload or download id this verdict refers
-    // to"). Beide werden in DERSELBEN Transaktion in die Matrix übernommen und danach entfernt: jede
-    // Quellen-Id steht danach GENAU EINMAL in `source_matrix` (`SourceId` = Eintrag/Fund, `UploadId` =
-    // Einsendung). Der Marker steigt, weil die Datei danach eine Tabelle und zwei Spalten NICHT mehr hat,
-    // die ein älterer Build liest bzw. schreibt.
+    // F-M501 (15.11.2026): raised to 13. The MEDIA record gained `TvstShowId` — the number of the series
+    // at tvsubtitles.net, on the same level as TmdbId and ImdbId. The column is pulled along at start
+    // (the identifier model), so an existing data set stays valid and readable; the marker moves
+    // along because an older build does not know the field and would silently
+    // lose it when writing.
+    // F-M507 (15.11.2026): raised to 14. The third source gets its own columns — one per source and
+    // direction (MoviesubtitlesDownloadId, MoviesubtitlesUploadId) plus the upload time
+    // (MoviesubtitlesUploadedAt) on `sidecars` AND `embeds`, and the MEDIA record the film number of the
+    // other side (`MsubMovieId`, the same level as TvstShowId). Pulled along at start
+    // (the identifier model), existing rows stay untouched and read the new
+    // fields as null.
+    // F-M637 (draft): the marker stays at 17. The store does switch its file (sub-scribe.sqlite) and
+    // gets the table of source proofs (source_marks), but that is additive — the old data set stays
+    // fully readable, and a marker jump would pull the data checks of the test harnesses onto a
+    // state that has not been built yet.
+    // F-M668 (21.11.2026): raised to 19. The mark matrix (`source_matrix`) is the ONLY truth for
+    // source verdicts; the wide source columns on `embeds`, `sidecars`, `media` and `packs` are REMOVED
+    // from the file (no duplicate data set) — the import at start fills the matrix from
+    // them and then drops them in the same transaction (see SourceMatrixMigration). The marker
+    // rises because the file afterwards carries a table and no longer has columns that an older build
+    // expects. The import itself does NOT hang on the marker: it runs as long as legacy columns stand
+    // in the file, so that an aborted run is caught up on the next start.
+    // F-M669 (21.11.2026): raised to 20. The track position belongs in the key of the track kinds — one
+    // row per (medium, source, language, HI, position) instead of one per pair. The column `SubPos` is
+    // additive (null for `file`/`pack`, -1 for a sidecar); a file from schema 19 keeps its
+    // pair-wide rows as a bridge (SubPos null) until the next mark adds the position.
+    // F-M670 (21.11.2026): raised to 21. The last two remnants of a second legacy set fall — the
+    // legacy table `source_marks` (one proof per pair of track and source, without reader or writer) and
+    // the id column `SubdlId` on `embeds`/`sidecars` ("SubDL upload or download id this verdict refers
+    // to"). Both are imported into the matrix in the SAME transaction and removed afterwards: every
+    // source id then stands EXACTLY ONCE in `source_matrix` (`SourceId` = entry/find, `UploadId` =
+    // submission). The marker rises because the file afterwards no longer has a table and two columns
+    // that an older build reads or writes.
     /// <summary>
-    /// F-M671/F-M672 (22.11.2026): raised to 23 mit Schritt B. Der Aufstieg hat zwei Hälften, und beide
-    /// sind EIN Stand: (a) die drei Quellen-Tabellen `upload`/`reference`/`badapple` ersetzen die
-    /// Marken-Matrix `source_matrix` und die Tabelle `rejected_candidates`, und die letzte fremde
-    /// Id-Spalte `OriginId` fällt aus `track`/`sidecar` (sie steht danach in `reference`); (b) die
-    /// Betreiber-Korrekturen am Kennungs-Modell — das Pack hängt an der SPUR statt an der Datei
-    /// (F-M677: `pack_track`), die Id selbst ist der lesbare Text mit ihrer Marke (F-M676), und der
-    /// Seitenwagen trägt im dritten Feld ein `&amp;` (F-M674). Der Marker steigt, weil die
-    /// Datei danach Tabellen und Spalten NICHT mehr hat, die ein älterer Build liest bzw. schreibt.
-    /// Beide Hälften laufen im selben Lauf (`IdModel`), hängen aber am BESTAND, nicht am Marker — ein
-    /// Zwischenstand in einer Datei wird beim nächsten Start nachgeholt.
+    /// F-M671/F-M672 (22.11.2026): raised to 23 with step B. The rise has two halves, and both
+    /// are ONE state: (a) the three source tables `upload`/`reference`/`badapple` replace the
+    /// mark matrix `source_matrix` and the table `rejected_candidates`, and the last foreign
+    /// id column `OriginId` falls from `track`/`sidecar` (it then stands in `reference`); (b) the
+    /// operator corrections to the identifier model — the pack hangs on the TRACK instead of the file
+    /// (F-M677: `pack_track`), the id itself is the readable text with its mark (F-M676), and the
+    /// sidecar carries an `&amp;` in the third field (F-M674). The marker rises because the
+    /// file afterwards no longer has tables and columns that an older build reads or writes.
+    /// Both halves run in the same run (`IdModel`), but hang on the CONTENT, not on the marker — an
+    /// intermediate state in a file is caught up on the next start.
     /// </summary>
     public const int CurrentSchemaVersion = 25;
 
     /// <summary>
-    /// F-M671/F-M672: die DDL der vier Entity-Tabellen. Sie steht hier, wo die anderen Tabellen
-    /// entstehen, und wird von <see cref="IdModel.EnsureTables"/> ausgeführt — der Migrationslauf braucht
-    /// sie schon VOR dem Öffnen des Stores, also bevor es einen Kontext gibt, der sie anlegen könnte.
+    /// F-M671/F-M672: the DDL of the four entity tables. It stands here, where the other tables
+    /// are created, and is executed by <see cref="IdModel.EnsureTables"/> — the migration run needs
+    /// it already BEFORE the store is opened, i.e. before there is a context that could create them.
     /// <para>
-    /// Der Name der Tabellen IST die Ebene: <c>pack</c>, <c>file</c>, <c>track</c>, <c>sidecar</c>. Die
-    /// Schlüssel heißen wie ihre Kennung (<c>PackId</c>, <c>FileId</c>, <c>TrackId</c>) — es gibt keine
-    /// Spalte mehr, die „Id" heißt und etwas anderes meint.
+    /// The name of the tables IS the level: <c>pack</c>, <c>file</c>, <c>track</c>, <c>sidecar</c>. The
+    /// keys are named like their identifier (<c>PackId</c>, <c>FileId</c>, <c>TrackId</c>) — there is no
+    /// column left that is called "Id" and means something else.
     /// </para>
     /// </summary>
     public const string FileTableDdl =
         "CREATE TABLE IF NOT EXISTS file ("
-        // F-M676: die Id IST der Text — `#yyyyy`.
+        // F-M676: the id IS the text — `#yyyyy`.
         + "FileId TEXT NOT NULL PRIMARY KEY, "
-        // F-M673/F-M677: KEIN PackId — die Mitgliedschaft hält der Behälter (`pack_track`).
+        // F-M673/F-M677: NO PackId — membership is held by the container (`pack_track`).
 
         + "OsHash TEXT NULL, "
         + "FileName TEXT NULL, "
@@ -182,19 +182,19 @@ public sealed class ScribeDbContext : IDisposable
         + "LastSearchUtc TEXT NULL, "
         + "LastSearchLanguages TEXT NULL, "
         + "LastSearchEmptyUtc TEXT NULL, "
-        // F-M829: die Quellenlage, mit der der Suchstempel geschrieben wurde.
+        // F-M829: the source situation with which the search stamp was written.
         + "LastSearchSources TEXT NULL, "
         + "LastSearchPerSource TEXT NULL, "
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
     /// <summary>
-    /// F-M671/F-M673: die DDL der Spurtabelle — Kennung, Datei, Pack der SPUR, Spurnummer, Inhalt,
-    /// Herkunft. Die fremde Id (<c>OriginId</c>) steht seit F-M672 in <c>reference</c>.
+    /// F-M671/F-M673: the DDL of the track table — identifier, file, pack of the TRACK, track number, content,
+    /// origin. The foreign id (<c>OriginId</c>) has stood in <c>reference</c> since F-M672.
     /// </summary>
     public const string TrackTableDdl =
         "CREATE TABLE IF NOT EXISTS track ("
-        // F-M676: `#yyyyy#zzz` — die Datei steht IN der Id. F-M677: kein PackId, kein Display.
+        // F-M676: `#yyyyy#zzz` — the file stands IN the id. F-M677: no PackId, no Display.
         + "TrackId TEXT NOT NULL PRIMARY KEY, "
         + "TrackNumber INTEGER NOT NULL DEFAULT 0, "
         + "MediaHash TEXT NOT NULL DEFAULT '', "
@@ -212,10 +212,10 @@ public sealed class ScribeDbContext : IDisposable
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M671/F-M676: die DDL der Seitenwagen-Tabelle — dieselben Ebenen, aber ohne Pack.</summary>
+    /// <summary>F-M671/F-M676: the DDL of the sidecar table — the same levels, but without a pack.</summary>
     public const string SidecarTableDdl =
         "CREATE TABLE IF NOT EXISTS sidecar ("
-        // F-M676: `#yyyyy&zzz` — die Datei steht IN der Id. F-M671: kein Pack, also kein PackId.
+        // F-M676: `#yyyyy&zzz` — the file stands IN the id. F-M671: no pack, hence no PackId.
         + "TrackId TEXT NOT NULL PRIMARY KEY, "
         + "TrackNumber INTEGER NOT NULL DEFAULT 0, "
         + "MediaHash TEXT NOT NULL DEFAULT '', "
@@ -237,7 +237,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Created TEXT NOT NULL DEFAULT '', "
         + "LastSeen TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M671/F-M676: die DDL der Pack-Tabelle — Kennung, Staffelschlüssel, Mitglieder, Signatur.</summary>
+    /// <summary>F-M671/F-M676: the DDL of the pack table — identifier, season key, members, signature.</summary>
     public const string PackTableDdl =
         "CREATE TABLE IF NOT EXISTS pack ("
         // F-M676: `[xxxx]`.
@@ -259,9 +259,9 @@ public sealed class ScribeDbContext : IDisposable
         + "Updated TEXT NOT NULL DEFAULT '');";
 
     /// <summary>
-    /// F-M677: die DDL der Zuordnungstabelle <c>pack_track</c> — die Mitglieder eines Behälters. Beide
-    /// Spalten sind echte Kennungen und echte Fremdschlüssel: eine Mitgliedschaft ohne Behälter oder ohne
-    /// Spur ist keine, und SQLite setzt das durch (Fremdschlüssel sind eingeschaltet, siehe
+    /// F-M677: the DDL of the mapping table <c>pack_track</c> — the members of a container. Both
+    /// columns are real identifiers and real foreign keys: a membership without a container or without a
+    /// track is none, and SQLite enforces that (foreign keys are enabled, see
     /// <c>ConfigurePragmas</c>).
     /// </summary>
     public const string PackTrackTableDdl =
@@ -273,17 +273,17 @@ public sealed class ScribeDbContext : IDisposable
         + "FOREIGN KEY (PackId) REFERENCES pack (PackId) ON DELETE CASCADE, "
         + "FOREIGN KEY (TrackId) REFERENCES track (TrackId) ON DELETE CASCADE);";
 
-    /// <summary>F-M671: die Indizes der vier Entity-Tabellen (Adressen, nicht Identitäten).</summary>
+    /// <summary>F-M671: the indexes of the four entity tables (addresses, not identities).</summary>
     public static readonly string[] IdModelIndexDdl =
     {
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_file_OsHash ON file (OsHash);",
         "CREATE INDEX IF NOT EXISTS IX_file_ImdbId ON file (ImdbId);",
         "CREATE INDEX IF NOT EXISTS IX_file_Path ON file (Path);",
         "CREATE INDEX IF NOT EXISTS IX_file_JellyfinItemId ON file (JellyfinItemId);",
-        // F-M677: der Fremdschlüssel von `pack_track` zeigt auf `track (TrackId)`. SQLite verlangt dafür
-        // einen UNIQUE-Index auf der Zielspalte — bei einer Datei aus Schema 22 trägt `track` noch den
-        // zusammengesetzten Schlüssel (TrackId, FileId), und ohne diesen Index wäre die Mitgliedschaft
-        // nicht anlegbar ("foreign key mismatch").
+        // F-M677: the foreign key of `pack_track` points to `track (TrackId)`. SQLite requires a
+        // UNIQUE index on the target column for that — with a file from schema 22, `track` still carries
+        // the composed key (TrackId, FileId), and without this index the membership
+        // could not be created ("foreign key mismatch").
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_track_TrackId ON track (TrackId);",
         "CREATE INDEX IF NOT EXISTS IX_track_MediaHash ON track (MediaHash);",
         "CREATE INDEX IF NOT EXISTS IX_track_ContentHash ON track (ContentHash);",
@@ -293,9 +293,9 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M677: die Indizes der Mitgliedschaft. Sie stehen NICHT in <see cref="IdModelIndexDdl"/>, weil die
-    /// Tabelle erst entsteht, wenn die vier Entity-Tabellen ihre endgültige Form haben — vorher zeigt ihr
-    /// Fremdschlüssel auf einen Zwischennamen.
+    /// F-M677: the indexes of the membership. They do NOT stand in <see cref="IdModelIndexDdl"/> because the
+    /// table only comes into being once the four entity tables have their final form — before that its
+    /// foreign key points to an intermediate name.
     /// </summary>
     public static readonly string[] PackTrackIndexDdl =
     {
@@ -304,12 +304,12 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M672: die DDL der drei Quellen-Tabellen. Sie stehen hier, wo die anderen Tabellen entstehen,
-    /// und werden von <see cref="SourceStore.EnsureTables"/> angelegt — der Migrationslauf braucht sie
-    /// schon VOR dem Öffnen des Stores.
+    /// F-M672: the DDL of the three source tables. They stand here, where the other tables are created,
+    /// and are created by <see cref="SourceStore.EnsureTables"/> — the migration run needs them
+    /// already BEFORE the store is opened.
     /// <para>
-    /// DIE QUELLE IST EIN WERT, KEINE TABELLE: §5 des Konzepts. Eine vierte Quelle erzeugt Zeilen in
-    /// diesen drei Tabellen, keine Spalte an jeder Zeile des Stores.
+    /// THE SOURCE IS A VALUE, NOT A TABLE: §5 of the concept. A fourth source creates rows in
+    /// these three tables, not a column on every row of the store.
     /// </para>
     /// </summary>
     public const string UploadTableDdl =
@@ -325,7 +325,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source));";
 
-    /// <summary>F-M672: die DDL der Belege — der einzige Ort für eine fremde Kennung.</summary>
+    /// <summary>F-M672: the DDL of the references — the only place for a foreign identifier.</summary>
     public const string ReferenceTableDdl =
         "CREATE TABLE IF NOT EXISTS reference ("
         + "SubjectId TEXT NOT NULL, "
@@ -338,11 +338,11 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source));";
 
-    /// <summary>F-M672: die DDL der schlechten Downloads — die fremde Kennung, die eine Meldung braucht.</summary>
+    /// <summary>F-M672: the DDL of the bad downloads — the foreign identifier that a report needs.</summary>
     /// <remarks>
-    /// F-M679: <c>Member</c> steht im Schlüssel, nicht nur in der Zeile — ein schlechter Untertitel ist ein
-    /// einzelnes Sub, auch wenn er aus einem Staffelpack kam. Der Schlüssel lautet damit
-    /// (SubjectId, Source, SourceId, Member), und <c>Member</c> ist bei einem Einzeldownload leer.
+    /// F-M679: <c>Member</c> stands in the key, not only in the row — a bad subtitle is a
+    /// single sub, even when it came from a season pack. The key therefore reads
+    /// (SubjectId, Source, SourceId, Member), and <c>Member</c> is empty for a single download.
     /// </remarks>
     public const string BadAppleTableDdl =
         "CREATE TABLE IF NOT EXISTS badapple ("
@@ -361,7 +361,7 @@ public sealed class ScribeDbContext : IDisposable
         + "Written TEXT NOT NULL DEFAULT '', "
         + "PRIMARY KEY (SubjectId, Source, SourceId, Member));";
 
-    /// <summary>F-M672: die Indizes der drei Quellen-Tabellen.</summary>
+    /// <summary>F-M672: the indexes of the three source tables.</summary>
     public static readonly string[] SourceTableIndexDdl =
     {
         "CREATE INDEX IF NOT EXISTS IX_upload_Source ON upload (Source);",
@@ -373,21 +373,21 @@ public sealed class ScribeDbContext : IDisposable
     };
 
     /// <summary>
-    /// F-M667: die DDL der Marken-Matrix. Sie steht hier, wo die anderen Tabellen entstehen, und wird
-    /// von <see cref="SourceMatrixMigration"/> ausgeführt — der Migrationslauf braucht sie schon
-    /// VOR dem Öffnen des Stores, also bevor es einen Kontext gibt, der sie anlegen könnte.
+    /// F-M667: the DDL of the mark matrix. It stands here, where the other tables are created, and is
+    /// executed by <see cref="SourceMatrixMigration"/> — the migration run needs it already
+    /// BEFORE the store is opened, i.e. before there is a context that could create it.
     /// <para>
-    /// F-M672: DIESE TABELLE IST EIN ZWISCHENSCHRITT GEWORDEN. Sie existiert nur noch für den einen
-    /// Moment, in dem eine Datei aus Schema 17 ihre Marken noch in breiten Spalten führt: der
-    /// Übernahmelauf schreibt sie dorthin und <see cref="IdModel"/> löst sie im selben Start in
-    /// <c>upload</c>/<c>reference</c> auf und legt sie nieder. Ein Store, den dieser Build schreibt,
-    /// kennt sie nicht mehr.
+    /// F-M672: THIS TABLE HAS BECOME AN INTERMEDIATE STEP. It exists only for the one
+    /// moment in which a file from schema 17 still carries its marks in wide columns: the
+    /// import run writes them there and <see cref="IdModel"/> resolves them in the same start into
+    /// <c>upload</c>/<c>reference</c> and drops them. A store that this build writes
+    /// no longer knows it.
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M1006: das Journal der gezaehlten Vorgaenge. Eine Zeile je (Vorgang, Spalte) — die Summenzeile
-    /// ist daraus jederzeit neu zu bauen, ein doppelt gemeldeter Lauf zaehlt durch den Primaerschluessel
-    /// genau einmal.
+    /// F-M1006: the journal of the counted operations. One row per (operation, column) — the summary row
+    /// can be rebuilt from it at any time, a twice-reported run counts exactly once
+    /// thanks to the primary key.
     /// </summary>
     public const string CountEventDdl =
         "CREATE TABLE IF NOT EXISTS count_event ("
@@ -420,22 +420,22 @@ public sealed class ScribeDbContext : IDisposable
         + "Language TEXT NOT NULL DEFAULT '', "
         + "Season INTEGER NULL, "
         + "Episode INTEGER NULL, "
-        // F-M669: die Spur-Position im Video — Teil des Schlüssels der Spur-Arten, null bei file/pack.
+        // F-M669: the track position in the video — part of the key of the track kinds, null for file/pack.
         + "SubPos INTEGER NULL, "
         + "HearingImpaired INTEGER NULL, "
         + "ClosedAt TEXT NULL, "
         + "Fingerprint TEXT NULL, "
         + "MtimeUnix INTEGER NULL, "
         + "SourceId TEXT NULL, "
-        // F-M668: die Einsende-Id liegt NEBEN der Eintrags-Id (beide Nummernkreise sind verschieden).
+        // F-M668: the submission id lies NEXT TO the entry id (the two number ranges are different).
         + "UploadId TEXT NULL, "
         + "RefusalReason TEXT NULL, "
         + "RefusedAt TEXT NULL, "
-        // F-M650/F-M668: die Staffel-Signatur, auf der eine Absage beruht.
+        // F-M650/F-M668: the season signature on which a refusal is based.
         + "RefusalSignature TEXT NULL, "
         + "Written TEXT NOT NULL DEFAULT '');";
 
-    /// <summary>F-M667: die Indizes der Marken-Matrix — dieselbe Begründung wie <see cref="SourceMatrixDdl"/>.</summary>
+    /// <summary>F-M667: the indexes of the mark matrix — the same reasoning as <see cref="SourceMatrixDdl"/>.</summary>
     public static readonly string[] SourceMatrixIndexDdl =
     {
         "CREATE INDEX IF NOT EXISTS IX_source_matrix_MediaHash ON source_matrix (MediaHash);",
@@ -447,7 +447,7 @@ public sealed class ScribeDbContext : IDisposable
     private readonly string _dbPath;
     private readonly ILogger? _logger;
 
-    /// <summary>F-M1054: der Sprachbefund ist eine Diagnose und laeuft einmal je Prozess.</summary>
+    /// <summary>F-M1054: the language finding is a diagnosis and runs once per process.</summary>
     private static bool _sprachbefundGelaufen;
     private readonly ScribeSqliteContext _db;
 
@@ -462,8 +462,8 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M637: derselbe Aufbau, aber auf einer ausdrücklich genannten Datei und OHNE den Formatwechsel.
-    /// Diesen Weg nimmt nur der Wechsel selbst — er öffnet die Datei, die er gerade prüft.
+    /// F-M637: the same construction, but on an explicitly named file and WITHOUT the format switch.
+    /// Only the switch itself takes this path — it opens the file it is currently checking.
     /// </summary>
     /// <param name="dataDir">Plugin data directory.</param>
     /// <param name="explicitPath">Explicit store file, or null for the normal path.</param>
@@ -480,31 +480,31 @@ public sealed class ScribeDbContext : IDisposable
         }
         else
         {
-            // F-M327/F-M637: der Formatwechsel läuft VOR dem Öffnen des Stores. Er ist der einzige Pfad,
-            // der die Vorgängerdatei liest. Fehlt sie, startet der Store leer (F-M639); stimmt die
-            // Prüfsumme nicht oder bricht das Schreiben ab, bleibt die Vorgängerdatei die live Datei und
-            // es wurde nichts angefasst (F-M637). Die Vorgängerdatei wird nie gelöscht (F-M638).
+            // F-M327/F-M637: the format switch runs BEFORE the store is opened. It is the only path
+            // that reads the predecessor file. If it is missing, the store starts empty (F-M639); if the
+            // checksum does not match or the write aborts, the predecessor file stays the live file and
+            // nothing was touched (F-M637). The predecessor file is never deleted (F-M638).
             var wechsel = StoreFileSwitch.Run(dataDir, logger);
             _dbPath = wechsel.LivePath;
         }
 
-        // F-M667/F-M668: die Übernahme in die Marken-Matrix läuft VOR dem Öffnen des Stores — sie sichert
-        // zuerst die alte Datei (Zeitstempel im Namen), füllt dann die Matrix aus den breiten Spalten und
-        // legt diese in DERSELBEN Transaktion nieder. Danach gibt es genau eine Wahrheit. Das Ergebnis
-        // wird festgehalten, damit der Formatwechsel (F-M637) es prüfen kann, ohne die Arbeit zu
-        // wiederholen.
+        // F-M667/F-M668: the import into the mark matrix runs BEFORE the store is opened — it first backs up
+        // the old file (timestamp in the name), then fills the matrix from the wide columns and
+        // drops these in the SAME transaction. Afterwards there is exactly one truth. The outcome
+        // is recorded so that the format switch (F-M637) can check it without repeating the
+        // work.
         //
-        // Sie läuft auf BEIDEN Wegen: die Datei, die der Formatwechsel gerade gebaut hat, braucht
-        // dieselbe Füllung. Nur die Sicherung entfällt dort — die Datei, aus der sie entstand, bleibt
-        // nach F-M638 liegen und ist die Sicherung selbst.
+        // It runs on BOTH paths: the file that the format switch has just built needs the
+        // same fill. Only the backup is omitted there — the file it was created from stays
+        // after F-M638 and is the backup itself.
         MatrixOutcome = SourceMatrixMigration.Run(_dbPath, logger, backup: explicitPath == null);
 
-        // F-M671: die Übernahme in das Kennungs-Modell (Schema 22) läuft unmittelbar danach — und wie die
-        // Marken-Übernahme VOR dem Öffnen des Stores, weil sie die Alt-Tabellen liest, die das neue Modell
-        // nicht mehr kennt. EINE Sicherung für den ganzen Aufstieg: hat die Marken-Übernahme eben eine
-        // angelegt, ist sie die Sicherung dieses Starts (der Bestand darin ist der Stand VOR beiden
-        // Schritten); sonst legt dieser Lauf seine eigene an. Ein zweiter Start findet nichts mehr zu tun
-        // und kopiert nichts.
+        // F-M671: the import into the identifier model (schema 22) runs immediately afterwards — and, like the
+        // mark import, BEFORE the store is opened, because it reads the legacy tables that the new model
+        // no longer knows. ONE backup for the whole rise: if the mark import has just created
+        // one, it is this start's backup (the content in it is the state BEFORE both
+        // steps); otherwise this run creates its own. A second start finds nothing left to do
+        // and copies nothing.
         IdOutcome = IdModel.Run(_dbPath, logger, backup: explicitPath == null && MatrixOutcome?.BackupPath == null);
         _db = new ScribeSqliteContext(_dbPath);
 
@@ -519,8 +519,8 @@ public sealed class ScribeDbContext : IDisposable
         EnsureSourceRefusalsTable();
         EnsureTitleFailuresTable();
         EnsureCountEventTable();
-        // F-M672: die drei Quellen-Tabellen (upload, reference, badapple) stehen ab Schema 23 dort, wo
-        // die Marken-Matrix stand. Sie werden VOR dem Modell angelegt, weil der Kontext sie liest.
+        // F-M672: the three source tables (upload, reference, badapple) have stood since schema 23 where
+        // the mark matrix stood. They are created BEFORE the model because the context reads them.
         SourceStore.EnsureTables(_db, logger);
         EnsureReportColumns();
 
@@ -548,16 +548,16 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: vergibt einer neuen DATEI ihre Kennung. Der Hash ist die Adresse, unter der die Zeile
-    /// gefunden wird; die Kennung ist die Identität und wird nie wieder angefasst.
+    /// F-M671: gives a new FILE its identifier. The hash is the address under which the row
+    /// is found; the identifier is the identity and is never touched again.
     /// </summary>
     /// <param name="file">The new row, its <c>OsHash</c> already set by the caller.</param>
     private void AssignNewFile(FileEntity file)
     {
         if (string.IsNullOrEmpty(file.FileId))
         {
-            // F-M676: die Id IST der Text — `#yyyyy`, geprüft gegen den Bestand.
-            // F-M1061: die Frage stellt die Datenbank — vorher zog jede neue Datei die ganze Tabelle.
+            // F-M676: the id IS the text — `#yyyyy`, checked against the data set.
+            // F-M1061: the database asks the question — before, every new file pulled the whole table.
             file.FileId = ScribeIds.FileIdOf(ScribeIds.NewFileId(id => Files.CountWhere(f => f.FileId == ScribeIds.FileIdOf(id)) > 0));
         }
 
@@ -573,15 +573,15 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: vergibt einer neuen eingebetteten SPUR Kennung, Datei, Pack und Spurnummer. Der Nummernkreis
-    /// ist der der DATEI und umfasst eingebettete Spuren UND Seitenwagen — deshalb wird hier über beide
-    /// Areale gezählt. Eine Nummer, die einmal vergeben war, wird nie wiederverwendet.
+    /// F-M671: gives a new embedded TRACK identifier, file, pack and track number. The number range
+    /// is the FILE's and covers embedded tracks AND sidecars — which is why both
+    /// areas are counted here. A number that has once been assigned is never reused.
     /// </summary>
     /// <param name="track">The new row, its <c>MediaHash</c> and <c>SubPos</c> already set.</param>
     private void AssignNewTrack(TrackEntity track)
     {
-        // F-M676: die Datei steht IN der Spur-Id. Die Adresse, unter der der Aufrufer die Spur führt, ist
-        // (Medien-Hash, Position) — daraus wird die Datei und aus ihr die Id.
+        // F-M676: the file stands IN the track id. The address under which the caller keeps the track is
+        // (media hash, position) — from that comes the file and from it the id.
         string? fileId = string.IsNullOrEmpty(track.MediaHash)
             ? ScribeIds.FileOf(track.TrackId)
             : Files.FindOneWhereDetached(f => f.OsHash == track.MediaHash)?.FileId;
@@ -589,7 +589,7 @@ public sealed class ScribeDbContext : IDisposable
 
         if (string.IsNullOrEmpty(fileId))
         {
-            // Ohne Datei gibt es keine Spur-Id — dieselbe Regel wie „keine Marke ohne Subjekt".
+            // Without a file there is no track id — the same rule as "no mark without a subject".
             return;
         }
 
@@ -619,8 +619,8 @@ public sealed class ScribeDbContext : IDisposable
 
         track.LastSeen = DateTime.UtcNow;
 
-        // F-M677: die MITGLIEDSCHAFT hält der Behälter. Passt ein Pack zu (Serie, Staffel, Sprache,
-        // Variante) dieser Spur, bekommt es eine Zeile in `pack_track`.
+        // F-M677: the MEMBERSHIP is held by the container. If a pack matches (series, season, language,
+        // variant) of this track, it gets a row in `pack_track`.
         string? packId = SourceStore.PackForTrack(datei, track.Language, track.HearingImpaired == true);
         if (!string.IsNullOrEmpty(packId))
         {
@@ -629,8 +629,8 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M671: vergibt einem neuen SEITENWAGEN Kennung, Datei und Spurnummer aus demselben Kreis wie die
-    /// eingebetteten Spuren seiner Datei. Das Pack bleibt leer — die Anzeige eines Seitenwagens ist
+    /// F-M671: gives a new SIDECAR identifier, file and track number from the same range as the
+    /// embedded tracks of its file. The pack stays empty — a sidecar's display is
     /// <c>0000-yyyyy-zzz</c>.
     /// </summary>
     /// <param name="sidecar">The new row, its <c>MediaHash</c> and <c>ContentHash</c> already set.</param>
@@ -672,13 +672,13 @@ public sealed class ScribeDbContext : IDisposable
         sidecar.LastSeen = DateTime.UtcNow;
     }
 
-    /// <summary>F-M671: vergibt einem neuen PACK seine Kennung; der Staffelschlüssel bleibt die Adresse.</summary>
+    /// <summary>F-M671: gives a new PACK its identifier; the season key stays the address.</summary>
     /// <param name="pack">The new row, its <c>SeasonKey</c> already set.</param>
     private void AssignNewPack(PackEntity pack)
     {
         if (string.IsNullOrEmpty(pack.PackId))
         {
-            // F-M676: `[xxxx]`, geprüft gegen den Bestand.
+            // F-M676: `[xxxx]`, checked against the data set.
             pack.PackId = ScribeIds.PackIdOf(ScribeIds.NewPackId(
                 id => Packs.CountWhere(p => p.PackId == ScribeIds.PackIdOf(id)) > 0));
         }
@@ -740,36 +740,36 @@ public sealed class ScribeDbContext : IDisposable
     public ScribeSet<PackEntity> Packs { get; }
 
     /// <summary>
-    /// F-M677: die Mitglieder der Behälter — eine Zeile je (Pack, Spur). Der Weg „welche Spuren gehören zu
-    /// diesem Pack" und seine Umkehrung; aus Seitenwagen wird keine Zeile gebaut.
+    /// F-M677: the members of the containers — one row per (pack, track). The way "which tracks belong to
+    /// this pack" and its inverse; no row is built from a sidecar.
     /// </summary>
     public ScribeSet<PackTrackEntity> PackTracks { get; }
 
     /// <summary>
-    /// F-M672: die drei Quellen-Tabellen. <c>Uploads</c> führt die URTEILE (eine Zeile je Subjekt und
-    /// Quelle), <c>References</c> die BELEGE (die fremden Kennungen) und <c>BadApples</c> die schlechten
-    /// Downloads samt der Nummer, die eine Meldung an die Quelle braucht. Gelesen und geschrieben wird
-    /// über <see cref="SourceStore"/> — hier stehen nur die Bereiche.
+    /// F-M672: the three source tables. <c>Uploads</c> carries the VERDICTS (one row per subject and
+    /// source), <c>References</c> the PROOFS (the foreign identifiers) and <c>BadApples</c> the bad
+    /// downloads together with the number that a report to the source needs. Reading and writing happens
+    /// via <see cref="SourceStore"/> — only the areas stand here.
     /// </summary>
     public ScribeSet<UploadEntity> Uploads { get; }
 
-    /// <summary>F-M672: die Belege je Subjekt und Quelle — der einzige Ort für eine fremde Kennung.</summary>
+    /// <summary>F-M672: the proofs per subject and source — the only place for a foreign identifier.</summary>
     public ScribeSet<ReferenceEntity> References { get; }
 
-    /// <summary>F-M672: die schlechten Downloads (vormals <c>rejected_candidates</c>).</summary>
+    /// <summary>F-M672: the bad downloads (formerly <c>rejected_candidates</c>).</summary>
     public ScribeSet<BadAppleEntity> BadApples { get; }
 
     /// <summary>
-    /// F-M668: was die Übernahme in die Marken-Matrix bei DIESEM Öffnen getan hat — Zeilen gelesen,
-    /// Marken geschrieben, Sicherung angelegt. Null, wenn nichts zu übernehmen war. Der Formatwechsel
-    /// (F-M637) prüft damit, dass die neue Datei die Marken der Vorgängerin wirklich trägt.
+    /// F-M668: what the import into the mark matrix did on THIS open — rows read,
+    /// marks written, backup created. Null when there was nothing to import. The format switch
+    /// (F-M637) thereby checks that the new file really carries the predecessor's marks.
     /// </summary>
     public SourceMatrixMigration.Outcome? MatrixOutcome { get; private set; }
 
     /// <summary>
-    /// F-M671: was die Übernahme in das Kennungs-Modell (Schema 22) bei DIESEM Öffnen getan hat — Zeilen je
-    /// Ebene gelesen und geschrieben, Kennungen vergeben, Spurnummern verteilt, Sicherung angelegt. Null,
-    /// wenn nichts zu übernehmen war (die Datei trägt das Modell schon).
+    /// F-M671: what the import into the identifier model (schema 22) did on THIS open — rows per
+    /// level read and written, identifiers assigned, track numbers distributed, backup created. Null
+    /// when there was nothing to import (the file already carries the model).
     /// </summary>
     public IdModel.Outcome? IdOutcome { get; private set; }
 
@@ -787,19 +787,19 @@ public sealed class ScribeDbContext : IDisposable
     public ScribeSqliteContext Context => _db;
 
     /// <summary>
-    /// F-M967/F-M1043: gibt den ChangeTracker UND die Zeilenlisten der Areas frei — die Fassade reicht
-    /// den Tracker an den geteilten Kontext durch und leert danach die Listen.
+    /// F-M967/F-M1043: releases the ChangeTracker AND the row lists of the areas — the facade passes
+    /// the tracker on to the shared context and then empties the lists.
     /// <para>
-    /// Der Tracker allein gibt fast nichts frei: jede Zeile steht zusaetzlich in der Liste ihrer Area
-    /// (<c>Rows()</c> haelt sie fuer den ganzen Plugin-Lebenslauf, weil der Schreibpfad sie als
-    /// Identitaetskarte braucht). Gemessen am 15.12.2026: 46.862 Zeilen, 50-90 MB. Nach dem Lauf haelt
-    /// niemand mehr eine Zeile; der naechste Zugriff liest sie neu und verfolgt sie wieder.
+    /// The tracker alone releases almost nothing: every row additionally stands in the list of its area
+    /// (<c>Rows()</c> keeps it for the whole plugin lifetime, because the write path needs it as an
+    /// identity map). Measured on 15.12.2026: 46,862 rows, 50-90 MB. After the run nobody
+    /// holds a row anymore; the next access reads it anew and tracks it again.
     /// </para>
     /// <para>
-    /// Aufrufen NUR am Laufende, wenn keine Schreibarbeit mehr offen ist — und NICHT waehrend eines
-    /// Laufs: der Schreibpfad <c>UpsertCore</c> verlaesst sich darauf, dass die gehaltene Zeile die
-    /// verfolgte Instanz ist. Nach einem Clear waere sie losgeloest, und <c>CurrentValues.SetValues</c>
-    /// auf einem losgeloesten Eintrag schreibt stillschweigend nichts.
+    /// Call ONLY at the end of a run, when no write work is left — and NOT during a
+    /// run: the write path <c>UpsertCore</c> relies on the held row being the
+    /// tracked instance. After a clear it would be detached, and <c>CurrentValues.SetValues</c>
+    /// on a detached entry silently writes nothing.
     /// </para>
     /// </summary>
     public void ReleaseTracker()
@@ -825,7 +825,7 @@ public sealed class ScribeDbContext : IDisposable
         }
         catch (Exception)
         {
-            // Ein Cache, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
+            // A cache that cannot be emptied is no reason to lose a run.
         }
     }
 
@@ -897,18 +897,18 @@ public sealed class ScribeDbContext : IDisposable
     /// reporting must never stop the plugin from starting.
     /// </para>
     /// <para>
-    /// F-M671/F-M672: die Herkunfts-Spalten an <c>embeds</c>/<c>sidecars</c> werden hier NICHT mehr
-    /// nachgezogen — diese Tabellen gibt es nicht mehr. Die Herkunft einer Spur steht als
-    /// Quellen-NAME an <c>track</c>/<c>sidecar</c>, die Id in <c>reference</c>; das Kennungs-Modell legt
-    /// beides von Anfang an an.
+    /// F-M671/F-M672: the origin columns on <c>embeds</c>/<c>sidecars</c> are NO LONGER pulled along
+    /// here — those tables no longer exist. A track's origin stands as the source NAME on
+    /// <c>track</c>/<c>sidecar</c>, the id in <c>reference</c>; the identifier model creates
+    /// both from the start.
     /// </para>
     /// </summary>
     private void EnsureReportColumns()
     {
-        // F-M672: die Melde-Felder (NId, ReleaseName, Finding, Kind, ReportedUtc) standen an
-        // `rejected_candidates`. Diese Tabelle gibt es nicht mehr — sie sind Spalten von `badapple` und
-        // entstehen mit ihrer DDL. Der Nachzug für eine Datei aus Schema 20/21 bleibt trotzdem nötig,
-        // weil sie die Tabelle noch MIT diesen Spalten führt und sie gleich darauf fällt.
+        // F-M672: the report fields (NId, ReleaseName, Finding, Kind, ReportedUtc) stood on
+        // `rejected_candidates`. That table no longer exists — they are columns of `badapple` and
+        // come into being with its DDL. The pull-along for a file from schema 20/21 is still needed,
+        // because it still carries the table WITH these columns and drops it right afterwards.
         try
         {
             SourceStore.EnsureBadAppleColumns(_db, _logger);
@@ -934,7 +934,7 @@ public sealed class ScribeDbContext : IDisposable
                 + "Closings INTEGER NOT NULL DEFAULT 0, "
                 + "Reason TEXT NOT NULL DEFAULT '', "
                 + "Written TEXT NOT NULL DEFAULT '');");
-            // F-M974: eine bestehende Datei kennt die Spalte noch nicht — EnsureCreated aendert keine Tabelle.
+            // F-M974: an existing file does not know the column yet — EnsureCreated does not change a table.
             try
             {
                 _db.Database.ExecuteSqlRaw(
@@ -942,7 +942,7 @@ public sealed class ScribeDbContext : IDisposable
             }
             catch (Exception)
             {
-                // Spalte ist schon da.
+                // Column is already there.
             }
         }
         catch (Exception ex)
@@ -952,11 +952,11 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M667: legt die Marken-Matrix auf einer Datei an, die sie noch nicht kennt. Dieselbe Begruendung
-    /// wie bei <see cref="IdModel.EnsureTables"/> — <c>EnsureCreated</c> baut ein Schema nur bei einer NEUEN
-    /// Datei. Der Migrationslauf legt die Tabelle bereits VOR dem Oeffnen an; dieser Schritt ist damit
-    /// der zweite, harmlose Weg fuer einen Store, der ohne Migration geoeffnet wurde (ausdrueckliche
-    /// Datei), und fuer eine Datei, deren Uebernahme abgebrochen ist.
+    /// F-M667: creates the mark matrix on a file that does not know it yet. The same reasoning
+    /// as with <see cref="IdModel.EnsureTables"/> — <c>EnsureCreated</c> builds a schema only for a NEW
+    /// file. The migration run already creates the table BEFORE the open; this step is thus
+    /// the second, harmless way for a store that was opened without migration (explicit
+    /// file), and for a file whose import was aborted.
     /// </summary>
     private void EnsureSourceRefusalsTable()
     {
@@ -994,13 +994,13 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M790: steht dieser gespeicherte Wert schon im Kanon? Leer gilt als in Ordnung (die Zeile sagt
-    /// nichts ueber eine Sprache).
+    /// F-M790: does this stored value already stand in the canon? Empty counts as fine (the row says
+    /// nothing about a language).
     /// </summary>
     /// <summary>
-    /// F-M797: die zweite, unabhaengige Zaehlung — Kennzeichen, die wie der Kanon aussehen, die die
-    /// amtliche Liste aber nicht fuehrt. Sie werden nicht gewandert (die Wanderung kann sie nicht
-    /// erfinden), sondern benannt: <c>unbekannt: XYZ ×4</c>.
+    /// F-M797: the second, independent count — tags that look like the canon but that the
+    /// official list does not carry. They are not migrated (the migration cannot invent them)
+    /// but named: <c>unbekannt: XYZ ×4</c>.
     /// </summary>
     private void ZaehleUnbekannte()
     {
@@ -1082,12 +1082,12 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M797: nennt dieser Wert ein Kennzeichen, das die amtliche Liste nicht führt? Ein solcher
-    /// Wert sieht wie der Kanon aus (drei Buchstaben, groß) und ist doch keins — bis 12.3.8.86
-    /// konnte die Gegenprobe ihn nicht von einem echten Kennzeichen unterscheiden.
+    /// F-M797: does this value name a tag that the official list does not carry? Such a
+    /// value looks like the canon (three letters, uppercase) and yet is none — until 12.3.8.86
+    /// the counter-check could not distinguish it from a real tag.
     /// </summary>
-    /// <param name="wert">Ein gespeicherter Sprachwert.</param>
-    /// <returns>True, wenn er dreistellig ist und die Tafel ihn nicht kennt.</returns>
+    /// <param name="wert">A stored language value.</param>
+    /// <returns>True if it is three letters long and the table does not know it.</returns>
     public static bool SpracheUnbekannt(string? wert)
         => !string.IsNullOrWhiteSpace(wert)
            && wert.Trim().Length == 3
@@ -1100,8 +1100,8 @@ public sealed class ScribeDbContext : IDisposable
             return false;
         }
 
-        // F-M791: ein zweistelliger Wert ist NIE der Kanon — auch dann nicht, wenn die Tabelle ihn
-        // nicht uebersetzen kann (etwa eu, gl). Er wird nicht erfunden, sondern gemeldet.
+        // F-M791: a two-letter value is NEVER the canon — not even when the table cannot
+        // translate it (such as eu, gl). It is not invented but reported.
         if (wert.Trim().Length == 2)
         {
             return true;
@@ -1111,7 +1111,7 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M790: dasselbe fuer eine gespeicherte Liste.
+    /// F-M790: the same for a stored list.
     /// </summary>
     public static bool ListeAusserKanon(string? liste)
     {
@@ -1125,7 +1125,7 @@ public sealed class ScribeDbContext : IDisposable
             return true;
         }
 
-        // F-M791: auch eine Liste kann ein Glied tragen, das die Tabelle nicht kennt.
+        // F-M791: a list, too, can carry a member that the table does not know.
         return liste.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Any(glied => glied.Length == 2);
     }
@@ -1147,21 +1147,21 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M557 (Operator-Anweisung 17.11.2026: „Ich würde iso nehmen und immer auf die jeweiligen Quellen
-    /// umsetzen. Per Software-Routine"): Schema 16 schreibt die Sprache EINMAL in ISO 639-2
-    /// (<c>ENG</c>, <c>DEU</c>) in den Store; jede Quelle bekommt ihre Schreibweise erst an der Kante.
+    /// F-M557 (operator instruction 17.11.2026: "I would take iso and always convert to the respective sources.
+    /// By software routine"): schema 16 writes the language ONCE in ISO 639-2
+    /// (<c>ENG</c>, <c>DEU</c>) into the store; every source gets its spelling only at the edge.
     /// <para>
-    /// Diese Wanderung zieht den Bestand nach: jede Zeile in <c>embeds</c> und <c>sidecars</c> bekommt ihr
-    /// ISO-Kennzeichen, und die Zugeh-Stempel werden geleert — eine Signatur aus der alten Schreibweise
-    /// darf keine Datei als fertig behaupten.
+    /// This migration pulls the data set along: every row in <c>embeds</c> and <c>sidecars</c> gets its
+    /// ISO tag, and the attachment stamps are cleared — a signature in the old spelling
+    /// must not claim a file as finished.
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M1054: der Sprachbefund laeuft EINMAL je Prozess.
+    /// F-M1054: the language finding runs ONCE per process.
     /// <para>
-    /// Er ist eine Diagnose fuer das Protokoll, keine Steuerung. Vorher lief er bei jeder Konstruktion
-    /// des geteilten Kontexts und las dafuer alle Spuren, Beistellungen, Packs, Dateien und Urteile —
-    /// 18.742 Zeilen, die danach wieder freigegeben wurden. Einmal reicht.
+    /// It is a diagnosis for the log, not control. Before, it ran on every construction
+    /// of the shared context and read all tracks, sidecars, packs, files and verdicts for it —
+    /// 18,742 rows, which were then released again. Once is enough.
     /// </para>
     /// </summary>
     private void SprachbefundEinmal()
@@ -1177,13 +1177,13 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M1054: steht irgendein Sprachwert ausserhalb des Kanons?
+    /// F-M1054: does any language value stand outside the canon?
     /// <para>
-    /// Die Frage wird in der Datenbank beantwortet: es kommen nur die VERSCHIEDENEN Werte zurueck
-    /// (ein paar Dutzend), nicht die Zeilen. Nur wenn einer davon wandern muss, lohnt der schwere Weg.
+    /// The question is answered in the database: only the DISTINCT values come back
+    /// (a few dozen), not the rows. Only if one of them has to migrate does the heavy path pay off.
     /// </para>
     /// </summary>
-    /// <returns>Wahr, wenn mindestens ein Wert umgeschrieben werden muss.</returns>
+    /// <returns>True if at least one value has to be rewritten.</returns>
     private bool SpracheBrauchtKanon()
     {
         foreach (string? wert in _db.TrackRows.AsNoTracking().Select(r => r.Language).Distinct().ToList())
@@ -1238,7 +1238,7 @@ public sealed class ScribeDbContext : IDisposable
             }
         }
 
-        // Die Urteile tragen die Sprache im Schluessel — hier entscheidet der Tag nach dem zweiten '|'.
+        // The verdicts carry the language in the key — here the tag after the second '|' decides.
         foreach (string id in _db.PackSeasonRows.AsNoTracking().Select(r => r.Id).ToList())
         {
             int zweiter = id.IndexOf('|', id.IndexOf('|', StringComparison.Ordinal) + 1);
@@ -1266,11 +1266,11 @@ public sealed class ScribeDbContext : IDisposable
     {
         try
         {
-            // F-M1054: erst fragen, ob es ueberhaupt etwas zu tun gibt. Der Block unten laedt JEDE Zeile
-            // in den Kontext — 13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien — und der geteilte
-            // Kontext behaelt sie, solange der Prozess lebt (18.742 Zeilen im Leerlauf am 15.12.2026).
-            // Stehen alle Werte schon im Kanon, wird keine Zeile geladen; das ist nach dem ersten Start
-            // dieser Fassung der Normalfall.
+            // F-M1054: first ask whether there is anything to do at all. The block below loads EVERY row
+            // into the context — 13,431 tracks, 1,833 sidecars, 1,697 files — and the shared
+            // context keeps them as long as the process lives (18,742 rows idle on 15.12.2026).
+            // If all values already stand in the canon, no row is loaded; after the first start of
+            // this version that is the normal case.
             if (!SpracheBrauchtKanon())
             {
                 SprachbefundEinmal();
@@ -1300,9 +1300,9 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: seit 12.3.8.78 zielt der Kanon auf ISO 639-2/T (deu, ces, nld) statt auf die
-            // bibliografische Form (ger, cze, dut). Tracks und Sidecars zieht der Block oben mit; die
-            // drei uebrigen Spalten brauchen denselben Zug, sonst stuende in einem Bestand zweierlei.
+            // F-M790: since 12.3.8.78 the canon targets ISO 639-2/T (deu, ces, nld) instead of the
+            // bibliographic form (ger, cze, dut). Tracks and sidecars are pulled along by the block above; the
+            // three remaining columns need the same move, otherwise a data set would hold two spellings.
             foreach (var row in _db.PackRows.ToList())
             {
                 string? iso = Language.LanguageMapper.Canonical(row.Language);
@@ -1325,10 +1325,10 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: zwei Textspalten tragen ebenfalls Sprachen — die Abdeckung der Datei
-            // (`LanguagesAvailable`, aus den Spuren gebildet) und der Suchstempel (`LastSearchLanguages`,
-            // die Wunschliste des letzten Laufs). Beide werden gliedweise in den Kanon gezogen, sonst
-            // stuende in einer Datei-Zeile "EN,DE" neben Spuren, die DEU sagen.
+            // F-M790: two text columns carry languages too — the file's coverage
+            // (`LanguagesAvailable`, formed from the tracks) and the search stamp (`LastSearchLanguages`,
+            // the wish list of the last run). Both are pulled into the canon member by member, otherwise
+            // a file row would read "EN,DE" next to tracks that say DEU.
             foreach (var row in _db.FileRows.ToList())
             {
                 bool geaendertHier = false;
@@ -1359,11 +1359,11 @@ public sealed class ScribeDbContext : IDisposable
                 }
             }
 
-            // F-M790: die Urteile der Pack-Phase tragen die Sprache im SCHLUESSEL ("imdb|staffel|GER
-            // non-HI"). Sie werden MITGENOMMEN, nicht vergessen: der Schluessel ist Text, der Tag traegt
-            // Sprache und Variante und sonst nichts, also laesst er sich sauber umschreiben. Die Staffel
-            // bleibt damit angesehen. Steht unter dem neuen Schluessel schon eine Zeile, gilt die juengere
-            // Aussage — sie ist die ueber den heutigen Mitgliederstand.
+            // F-M790: the verdicts of the pack phase carry the language in the KEY ("imdb|season|GER
+            // non-HI"). They are TAKEN ALONG, not forgotten: the key is text that carries the tag with
+            // language and variant and nothing else, so it can be rewritten cleanly. The season
+            // thereby stays in view. If a row already stands under the new key, the younger
+            // statement applies — it is the one about today's membership.
             int urteile = 0;
             var urteilsZeilen = _db.PackSeasonRows.ToList();
             var urteileNachId = urteilsZeilen.ToDictionary(r => r.Id, StringComparer.Ordinal);
@@ -1380,32 +1380,32 @@ public sealed class ScribeDbContext : IDisposable
                 int leer = tag.IndexOf(' ', StringComparison.Ordinal);
                 string sprache = leer < 0 ? tag : tag[..leer];
                 string variante = leer < 0 ? string.Empty : tag[leer..];
-                // F-M794: die alten Urteile tragen den Tag ZWEISTELLIG ("EN non-HI") — geschrieben, bevor
-                // der Client auf einen Code umgestellt wurde. Die Wanderung zieht sie mit; nur ein Tag ohne
-                // Sprache (Staffelebene) bleibt liegen.
+                // F-M794: the old verdicts carry the tag with TWO LETTERS ("EN non-HI") — written before
+                // the client was switched to one code. The migration pulls them along; only a tag without
+                // a language (season level) is left behind.
                 if (sprache.Length < 2)
                 {
                     continue;
                 }
 
                 string? kanon = Language.LanguageMapper.Canonical(sprache);
-                // F-M796: hier stand OrdinalIgnoreCase — damit war "spa" gegen "SPA" gleich und die Zeile
-                // blieb stehen. Die Wanderung vergleicht jetzt wie der Befund: Ordinal, also Zeichen fuer
-                // Zeichen. Genau daran hingen die letzten 349 Urteile.
+                // F-M796: OrdinalIgnoreCase stood here — which made "spa" equal to "SPA" and left the row
+                // standing. The migration now compares like the finding does: Ordinal, i.e. character by
+                // character. Exactly on that the last 349 verdicts hung.
                 if (kanon == null || string.Equals(kanon, sprache, StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                // F-M1058: der Schluessel steht in EINER Schreibweise — Grossbuchstaben, wie ihn die Wanderung
-                // und die Pruefungen fuehren. Vorher senkte PackSeasonStore.KeyOf den Tag beim Schreiben
-                // ("ger non-hi"), die Wanderung hob ihn beim Start ("DEU non-HI") — und jeder Lauf legte ihn
-                // wieder klein an. Das Spiel lief 869 Zeilen pro Start.
+                // F-M1058: the key stands in ONE spelling — uppercase, as the migration
+                // and the checks keep it. Before, PackSeasonStore.KeyOf lowered the tag when writing
+                // ("ger non-hi"), the migration raised it at start ("DEU non-HI") — and every run created it
+                // lowercase again. That game ran 869 rows per start.
                 string neuerSchluessel = kopf + kanon.ToUpperInvariant() + variante;
 
-                // F-M1055: steht der Schluessel schon so da, ist nichts zu wandern. Vorher schrieb jeder
-                // Start dieselben 869 Urteile neu (entfernen, gleich wieder einsetzen) und meldete sie als
-                // Aenderung — der Befund sah Arbeit, wo keine war.
+                // F-M1055: if the key already stands like that, there is nothing to migrate. Before, every
+                // start rewrote the same 869 verdicts (remove, insert again right away) and reported them as
+                // a change — the finding saw work where there was none.
                 if (string.Equals(neuerSchluessel, row.Id, StringComparison.Ordinal))
                 {
                     continue;
@@ -1440,10 +1440,10 @@ public sealed class ScribeDbContext : IDisposable
                 urteile++;
             }
 
-            // F-M790: die Gegenprobe. Nach allen Zuegen wird gezaehlt, was NICHT im Kanon steht — in allen
-            // sechs Stellen, an denen der Store eine Sprache haelt. Die Zahl gehoert ins Protokoll, weil
-            // ein halb gewanderter Bestand schlimmer ist als ein alter: die eine Haelfte findet die andere
-            // nicht mehr.
+            // F-M790: the counter-check. After all steps, what does NOT stand in the canon is counted — in all
+            // six places where the store holds a language. The number belongs in the log, because
+            // a half-migrated data set is worse than an old one: the one half no longer finds
+            // the other.
             if (urteile > 0)
             {
                 LogUtil.Normal(
@@ -1467,9 +1467,9 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M795: die Gegenprobe NACH dem Schreiben. Sie liest mit <c>AsNoTracking</c> aus der Datei; vorher
-    /// lief sie vor dem Commit und meldete damit den Stand von gestern — die Zahlen waren nicht falsch,
-    /// sie kamen zu frueh, und ein Befund, der die eigene Arbeit nicht sieht, taugt nicht als Beweis.
+    /// F-M795: the counter-check AFTER writing. It reads from the file with <c>AsNoTracking</c>; before,
+    /// it ran before the commit and thus reported yesterday's state — the numbers were not wrong,
+    /// they came too early, and a finding that does not see its own work is no proof.
     /// </summary>
     private void ZaehleSprachbefund()
     {
@@ -1512,8 +1512,8 @@ public sealed class ScribeDbContext : IDisposable
 
             if (ausserKanon > 0)
             {
-                // F-M791: die Zahl allein hilft niemandem — der Befund nennt Ort, Wert und Haeufigkeit,
-                // damit ein Rest, der nicht wandern kann, benannt ist statt vermutet.
+                // F-M791: the number alone helps nobody — the finding names place, value and frequency,
+                // so that a remnant that cannot migrate is named instead of guessed.
                 var befund = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 void Merke(string ort, string? wert)
                 {
@@ -1558,7 +1558,7 @@ public sealed class ScribeDbContext : IDisposable
                     }
                 }
 
-                // F-M794: die Urteile fehlten im Befund — 1249 gezaehlte Werte blieben darum ohne Namen.
+                // F-M794: the verdicts were missing from the finding — 1249 counted values therefore stayed without a name.
                 foreach (var row in _db.Set<Registry.PackSeasonEntity>().AsNoTracking().ToList())
                 {
                     int zweiter = row.Id.IndexOf('|', row.Id.IndexOf('|', StringComparison.Ordinal) + 1);
@@ -1572,13 +1572,13 @@ public sealed class ScribeDbContext : IDisposable
 
                 foreach (var row in _db.Set<FileEntity>().AsNoTracking().ToList())
                 {
-                    // F-M792: in einer Liste wird GLIEDWEISE gezaehlt. Eine ganze Liste als ein Befund
-                    // nennt nur, dass etwas fehlt; das Glied nennt, WAS fehlt.
+                    // F-M792: in a list, counting happens MEMBER BY MEMBER. A whole list as one finding
+                    // only says that something is missing; the member says WHAT is missing.
                     if (ListeAusserKanon(row.LanguagesAvailable))
                     {
-                        // F-M793: erst die Glieder benennen; ist kein Glied schuld, ist es die FORM der
-                        // Liste selbst (Reihenfolge, Dublette, Leerzeichen) — dann wird die Liste genannt,
-                        // damit kein Befund ohne Namen bleibt.
+                        // F-M793: first name the members; if no member is at fault, it is the SHAPE of the
+                        // list itself (order, duplicate, spaces) — then the list is named, so that
+                        // no finding stays without a name.
                         bool gliedSchuld = false;
                         foreach (string glied in (row.LanguagesAvailable ?? string.Empty)
                             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -1635,9 +1635,9 @@ public sealed class ScribeDbContext : IDisposable
             }
 
 
-            // F-M668: der Block, der die Zugeh-Stempel der Medienzeile leerte (Schema-16-Wanderung), ist
-            // mit den Spalten selbst entfallen — die Stempel stehen jetzt als `file`-Zeilen in der
-            // Marken-Matrix. Die Sprachumstellung selbst bleibt unangetastet (bekanntes Verhalten).
+            // F-M668: the block that cleared the media row's attachment stamps (schema 16 migration) has
+            // fallen away with the columns themselves — the stamps now stand as `file` rows in the
+            // mark matrix. The language conversion itself stays untouched (known behaviour).
 
         }
         catch (Exception ex)
@@ -1679,14 +1679,14 @@ public sealed class ScribeDbContext : IDisposable
 
             // F-M759: the two season-pack counters reach an existing data file the same way — additively,
             // one PRAGMA per start, no schema bump. A fresh file has them from the model.
-            // F-M939: die Aufschlüsselung der verworfenen Kandidaten erreicht eine bestehende Datei
-            // genauso — additiv, ein PRAGMA je Start, kein Marker-Sprung.
+            // F-M939: the breakdown of the rejected candidates reaches an existing file
+            // the same way — additively, one PRAGMA per start, no marker jump.
             if (!existing.Contains("RejectedReasons"))
             {
-                // Kein Paar geschweifter Klammern im SQL: ExecuteSqlRaw liest seinen Text als
-                // Formatzeichenkette, und ein `{}` darin endet als "Input string was not in a correct
-                // format" — gemessen am 09.12.2026, die Spalte fehlte und /Stats antwortete 500.
-                // Leer heißt „keine Aufschlüsselung"; die Leser behandeln das wie ein leeres Objekt.
+                // No pair of curly braces in the SQL: ExecuteSqlRaw reads its text as a
+                // format string, and a `{}` inside it ends as "Input string was not in a correct
+                // format" — measured on 09.12.2026, the column was missing and /Stats answered 500.
+                // Empty means "no breakdown"; the readers treat that like an empty object.
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN RejectedReasons TEXT NOT NULL DEFAULT '';");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column RejectedReasons added to status_stats.");
             }
@@ -1703,23 +1703,23 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPacksDownloaded added to status_stats.");
             }
 
-            // F-M928: der Textfit-Zaehler erreicht eine bestehende Datei additiv, wie die beiden
-            // Pack-Zaehler — ein PRAGMA pro Start, KEIN Schema-Sprung. Gemessen am 07.12.2026: die
-            // erste Fassung hob den Marker auf 25 und vergass die Spalte; die frische Datei hatte sie
-            // aus dem Modell, die bestehende nicht, und `GET /Plugins/SubdlSync/Stats` antwortete mit
-            // 500 (no such column: FittedToSubtitle), weil jedes SELECT ueber das Modell scheiterte.
+            // F-M928: the text-fit counter reaches an existing file additively, like the two
+            // pack counters — one PRAGMA per start, NO schema bump. Measured on 07.12.2026: the
+            // first version raised the marker to 25 and forgot the column; the fresh file had it
+            // from the model, the existing one did not, and `GET /Plugins/SubdlSync/Stats` answered
+            // 500 (no such column: FittedToSubtitle), because every SELECT through the model failed.
             if (!existing.Contains("FittedToSubtitle"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN FittedToSubtitle INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column FittedToSubtitle added to status_stats.");
             }
 
-            // F-M982 (Betreiber-Anweisung 12.12.2026: „Single subtitles downloaded (files/subs)"): die
-            // beiden Sub-Zahlen neben den Datei-Zahlen. Sie erreichen eine bestehende Datei additiv,
-            // wie die Zaehler von F-M759 — und genau dieser Fall war am 12.12.2026 der Defekt: die
-            // erste Fassung hob den Marker und vergass die Spalten, die frische Datei hatte sie aus dem
-            // Modell, die bestehende nicht, und die Statistik antwortete leer, weil jedes SELECT ueber
-            // das Modell an „no such column: DownloadedSubs" scheiterte.
+            // F-M982 (operator instruction 12.12.2026: "Single subtitles downloaded (files/subs)"): the
+            // two sub numbers next to the file numbers. They reach an existing file additively,
+            // like the counters of F-M759 — and exactly this case was the defect on 12.12.2026: the
+            // first version raised the marker and forgot the columns, the fresh file had them from the
+            // model, the existing one did not, and the statistics answered empty, because every SELECT through
+            // the model failed on "no such column: DownloadedSubs".
             if (!existing.Contains("DownloadedSubs"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN DownloadedSubs INTEGER NOT NULL DEFAULT 0;");
@@ -1732,14 +1732,14 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubs added to status_stats.");
             }
 
-            // F-M985: dieselbe zweite Zahl fuer die Upload-Richtung („Season packs uploaded (files/subs)").
+            // F-M985: the same second number for the upload direction ("Season packs uploaded (files/subs)").
             if (!existing.Contains("SeasonPackSubsUploaded"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN SeasonPackSubsUploaded INTEGER NOT NULL DEFAULT 0;");
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column SeasonPackSubsUploaded added to status_stats.");
             }
 
-            // F-M999: die Subs der EINZELNEN Abgaben — dieselbe zweite Zahl wie in der Download-Richtung.
+            // F-M999: the subs of the SINGLE submissions — the same second number as in the download direction.
             if (!existing.Contains("UploadedSubs"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE status_stats ADD COLUMN UploadedSubs INTEGER NOT NULL DEFAULT 0;");
@@ -1753,10 +1753,10 @@ public sealed class ScribeDbContext : IDisposable
     }
 
     /// <summary>
-    /// F-M829: die Spalte, die den Suchstempel um die Quellenlage erweitert, erreicht eine bestehende
-    /// Datei additiv — ein PRAGMA pro Start, kein Schema-Sprung, wie bei den Zählern von F-M759. Eine
-    /// frische Datei hat sie aus <see cref="FileTableDdl"/>. Fehlt sie in einer Altdatei und niemand
-    /// legt sie an, scheitert jedes SELECT über das Modell, sobald der Stempel geschrieben wird.
+    /// F-M829: the column that extends the search stamp by the source situation reaches an existing
+    /// file additively — one PRAGMA per start, no schema bump, as with the counters of F-M759. A
+    /// fresh file has it from <see cref="FileTableDdl"/>. If it is missing in an old file and nobody
+    /// creates it, every SELECT through the model fails as soon as the stamp is written.
     /// </summary>
     private void EnsureFileSearchSourceColumn()
     {
@@ -1784,7 +1784,7 @@ public sealed class ScribeDbContext : IDisposable
                 LogUtil.Normal(_logger, "[Sub Scribe] data file: column LastSearchSources added to file.");
             }
 
-            // F-M949: derselbe Nachzug fuer den Quellen-Merker — die Spalte ist spaeter dazugekommen.
+            // F-M949: the same pull-along for the source marker — the column was added later.
             if (existing.Count > 0 && !existing.Contains("LastSearchPerSource"))
             {
                 _db.Database.ExecuteSqlRaw("ALTER TABLE file ADD COLUMN LastSearchPerSource TEXT NULL;");
@@ -2043,44 +2043,44 @@ public sealed class ScribeDbContext : IDisposable
     public void FlushPending() => _db.FlushPending();
 
     /// <summary>
-    /// F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt — der Weg fuer
-    /// jeden Aufrufer, der seine Zeile nach dem Schreiben gegenlesen will.
+    /// F-M1003: writes immediately, even when the batch writer counts nothing open — the way for
+    /// every caller that wants to read its row back after writing.
     /// </summary>
     public void SaveNow() => _db.SaveNow();
 
     /// <summary>
-    /// F-M1004: fuehrt eine Anweisung sofort und ohne Entity-Tracking aus. Gemessen am 13.12.2026:
-    /// der Weg ueber <c>Upsert</c> + <c>SaveChanges</c> meldete Erfolg, waehrend die Zeile in der Datei
-    /// unveraendert blieb — mit dem direkten SQL ist der Schreibvorgang das, was ausgefuehrt wurde.
+    /// F-M1004: executes a statement immediately and without entity tracking. Measured on 13.12.2026:
+    /// the path via <c>Upsert</c> + <c>SaveChanges</c> reported success while the row in the file
+    /// stayed unchanged — with direct SQL the write is what was executed.
     /// </summary>
-    /// <param name="sql">Anweisung mit {0}-Platzhaltern.</param>
-    /// <param name="args">Werte fuer die Platzhalter.</param>
-    /// <returns>Zahl der betroffenen Zeilen.</returns>
+    /// <param name="sql">Statement with {0} placeholders.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>Number of affected rows.</returns>
     public int ExecuteSql(string sql, params object?[] args) => _db.ExecuteSql(sql, args);
 
     /// <summary>
-    /// F-M1006: eine Zahl direkt aus der Datei lesen (Summe des Journals). Dieselbe Sperre wie jedes
-    /// andere Schreiben, damit die Abfrage nicht zwischen zwei Anweisungen eines Laufs faellt.
+    /// F-M1006: read a number directly from the file (sum of the journal). The same lock as every
+    /// other write, so that the query does not fall between two statements of a run.
     /// </summary>
-    /// <param name="sql">Abfrage mit {0}-Platzhaltern, die eine Zahl liefert.</param>
-    /// <param name="args">Werte fuer die Platzhalter.</param>
-    /// <returns>Die Zahl, 0 wenn die Abfrage nichts liefert.</returns>
+    /// <param name="sql">Query with {0} placeholders that returns a number.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>The number, 0 if the query returns nothing.</returns>
     public long ExecuteScalar(string sql, params object?[] args) => _db.ExecuteScalar(sql, args);
 
-    /// <summary>F-M1006: mehrere Textwerte einer Abfrage (Spaltenliste des Prueflaufs).</summary>
-    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
-    /// <param name="args">Werte fuer die Platzhalter.</param>
-    /// <returns>Die erste Spalte aller Zeilen als Text.</returns>
+    /// <summary>F-M1006: several text values of one query (column list of the check run).</summary>
+    /// <param name="sql">Query with {0} placeholders.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>The first column of all rows as text.</returns>
     public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
         => _db.ExecuteStringList(sql, args);
 
     /// <summary>
-    /// F-M1006: mehrere Anweisungen als EINE Buchung. Zwischen dem Journal-Eintrag und der Summenzeile
-    /// darf kein Absturz passieren — sonst steht das Ereignis da und die Zahl fehlt (die zweite
-    /// Meinung zu F-M1006 hat genau diese Luecke benannt).
+    /// F-M1006: several statements as ONE booking. No crash may happen between the journal entry and the summary row —
+    /// otherwise the event stands there and the number is missing (the second
+    /// opinion on F-M1006 named exactly this gap).
     /// </summary>
-    /// <param name="schritte">Anweisungen mit ihren Werten, in dieser Reihenfolge.</param>
-    /// <returns>Die Zahl der betroffenen Zeilen je Anweisung.</returns>
+    /// <param name="schritte">Statements with their values, in this order.</param>
+    /// <returns>The number of affected rows per statement.</returns>
     public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
         => _db.ExecuteSqlAtomically(schritte);
 
@@ -2106,19 +2106,19 @@ public sealed class ScribeDbContext : IDisposable
     /// <returns>The stored record.</returns>
     public FileEntity EnsureFile(string? osHash, string? jellyfinItemId, string? path, Action<FileEntity>? patch = null)
     {
-        // F-M514 (Vorfall 16.11.2026, jf-test 02:51): OHNE SCHLUESSEL GIBT ES KEINE ZEILE.
-        // Ein leerer Medien-Hash heisst "diese Datei hat noch keine Identitaet" — nicht "eine Zeile
-        // ohne Id". Genau das wurde hier aber gebaut: `new FileEntity { Id = null }`, und Entity
-        // Framework verweigert das Anhaengen ("Unable to track an entity of type 'FileEntity'
-        // because its primary key property 'Id' is null"). Seit EF Core 10 bleibt die abgewiesene
-        // Instanz danach als Detached im Change Tracker stehen, und JEDES spaetere SaveChanges
-        // dieses Kontexts wirft "Unexpected entry.EntityState: Detached" — der Store war damit fuer
-        // den Rest des Prozesses schreibunfaehig, und der Upload-Zyklus endete ohne Lauf. Gemessen
-        // im Log: 02:51:48.410 die WRITE-FAILED-Zeile, 02:51:48.428 die erste Detached-Warnung.
-        // Der Aufruf kommt aus `MarkSidecar` (Download-Pfad), wenn `GetMediaHash` fuer die eben
-        // geschriebene Datei noch keinen OSHash kennt. Also: nichts anlegen, nichts anhaengen, und
-        // die Zusage "kein Medium bekannt" durchreichen — der Schreiber bekommt eine leere, nicht
-        // gespeicherte Instanz (seine Kopien der Kennungen bleiben dann leer, wie ohne Zeile).
+        // F-M514 (incident 16.11.2026, jf-test 02:51): WITHOUT A KEY THERE IS NO ROW.
+        // An empty media hash means "this file has no identity yet" — not "a row
+        // without an id". But exactly that was built here: `new FileEntity { Id = null }`, and Entity
+        // Framework refuses to attach it ("Unable to track an entity of type 'FileEntity'
+        // because its primary key property 'Id' is null"). Since EF Core 10 the rejected
+        // instance then stays in the Change Tracker as Detached, and EVERY later SaveChanges
+        // of this context throws "Unexpected entry.EntityState: Detached" — the store was thus
+        // unwritable for the rest of the process, and the upload cycle ended without a run. Measured
+        // in the log: 02:51:48.410 the WRITE-FAILED line, 02:51:48.428 the first Detached warning.
+        // The call comes from `MarkSidecar` (download path) when `GetMediaHash` knows no OSHash yet
+        // for the file just written. So: create nothing, attach nothing, and
+        // pass the statement "no medium known" through — the writer gets an empty, unsaved
+        // instance (its copies of the identifiers then stay empty, as without a row).
         if (string.IsNullOrEmpty(osHash))
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] media row NOT written: no media hash known (F-M514)");
@@ -2147,7 +2147,7 @@ public sealed class ScribeDbContext : IDisposable
 
         patch?.Invoke(entity);
         Files.Upsert(entity);
-        // F-M684: Massenzeile — eine je Datei und Lauf, deshalb auf echtem Debug-Pegel.
+        // F-M684: bulk line — one per file and run, hence at true debug level.
         LogUtil.Debug(_logger, "[Sub Scribe-DB] file upsert {Hash} -> {FileId}", osHash, entity.FileId);
         return entity;
     }
@@ -2171,10 +2171,10 @@ public sealed class ScribeDbContext : IDisposable
     /// something it never sent.
     /// </para>
     /// <para>
-    /// F-M642: die QUELLE ist seit dem 20.11.2026 der fuenfte Teil. Sie fehlte, solange nur SubDL
-    /// Container baute; sobald eine zweite Quelle Packs kennt, waere ein gemeinsamer Schluessel eine
-    /// geteilte Zeile — und ein Pack der einen Quelle wuerde den der anderen ueberschreiben. Die
-    /// Vorgabe <c>subdl</c> haelt jeden Aufrufer, der die Quelle nicht nennt, auf dem alten Verhalten.
+    /// F-M642: the SOURCE has been the fifth part since 20.11.2026. It was missing as long as only SubDL
+    /// built containers; as soon as a second source knows packs, a shared key would be a
+    /// shared row — and a pack of one source would overwrite the other's. The
+    /// default <c>subdl</c> keeps every caller that does not name the source on the old behaviour.
     /// </para>
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
@@ -2277,11 +2277,11 @@ public sealed class ScribeSqliteContext : DbContext
     /// </para>
     /// </summary>
     /// <inheritdoc />
-    /// <summary>F-M1071: Haken, die nach einem erfolgreichen Schreiben laufen (Zeilen vergessen).</summary>
+    /// <summary>F-M1071: hooks that run after a successful write (to forget rows).</summary>
     private readonly List<Action> _afterSave = new();
 
-    /// <summary>F-M1071: meldet einen Haken fuer das naechste erfolgreiche Schreiben an.</summary>
-    /// <param name="hook">Der Haken.</param>
+    /// <summary>F-M1071: registers a hook for the next successful write.</summary>
+    /// <param name="hook">The hook.</param>
     internal void OnAfterSave(Action hook)
     {
         lock (Gate)
@@ -2292,12 +2292,12 @@ public sealed class ScribeSqliteContext : DbContext
 
     public override int SaveChanges()
     {
-        // F-M1012 (Befund 13.12.2026, 18:00): die Meldung „A second operation was started on this context
-        // instance" kam 11x auf /Plugins/SubdlSync/Stats zustande — die Anzeige las, waehrend ein Lauf
-        // schrieb. Der Grund war nicht die Anzeige: mehrere Registries rufen db.SaveChanges() ohne das
-        // Gate des Kontexts. Ein DbContext ist einspaennig; deshalb haelt JETZT jeder Schreibvorgang das
-        // Gate — auch der, den ein Aufrufer ohne Gate anstoesst. Monitor ist wiedereintrittsfaehig, ein
-        // bereits gehaltenes Gate (SaveNow, ScribeSet.Upsert) bleibt also folgenlos.
+        // F-M1012 (finding 13.12.2026, 18:00): the message "A second operation was started on this context
+        // instance" came about 11x on /Plugins/SubdlSync/Stats — the display was reading while a run
+        // was writing. The cause was not the display: several registries call db.SaveChanges() without the
+        // context's gate. A DbContext is single-threaded; that is why NOW every write holds the
+        // gate — even the one a caller starts without a gate. Monitor is re-entrant, so a
+        // gate already held (SaveNow, ScribeSet.Upsert) stays without consequence.
         lock (Gate)
         {
             int geschrieben = SaveChangesGated();
@@ -2330,20 +2330,20 @@ public sealed class ScribeSqliteContext : DbContext
     }
 
     /// <summary>
-    /// F-M716/F-M717 (Befund 23.11.2026, 19:46 und 20:11): eine Zeile, die beim Schreiben schon weg ist,
-        /// ist für ein DELETE kein Fehler — das Ziel ist erreicht; für ein UPDATE gibt es nichts mehr zu
-        /// schreiben. Ursache ist die Löschweitergabe im Schema (<c>pack_track</c> hängt mit
-        /// <c>ON DELETE CASCADE</c> an <c>pack</c> und <c>track</c>): die Kaskade räumt Zeilen weg, die der
-        /// Kontext noch als „unverändert" führt, und jedes solche DELETE trifft 0 Zeilen.
+    /// F-M716/F-M717 (finding 23.11.2026, 19:46 and 20:11): a row that is already gone when writing
+        /// is no error for a DELETE — the goal is reached; for an UPDATE there is nothing left to
+        /// write. The cause is the delete propagation in the schema (<c>pack_track</c> hangs with
+        /// <c>ON DELETE CASCADE</c> on <c>pack</c> and <c>track</c>): the cascade clears away rows that the
+        /// context still keeps as "unchanged", and every such DELETE hits 0 rows.
         /// <para>
-        /// WARUM IN EINER SCHLEIFE: die Ausnahme nennt nur die Einträge EINES Befehls aus dem Stapel. Ein
-        /// einzelner Wiederholungsversuch traf beim Messen (20:11) die nächste Kaskadenzeile und riss den
-        /// Refresh erneut ab. Jede Runde hakt die gemeldeten Einträge ab, bis keine „schon weg"-Zeile mehr im
-        /// Stapel steht.
+        /// WHY IN A LOOP: the exception names only the entries of ONE command from the batch. A
+        /// single retry, when measuring (20:11), hit the next cascade row and tore down the
+        /// refresh again. Each round ticks off the reported entries until no "already gone" row
+        /// stands in the batch any more.
         /// </para>
         /// </summary>
-        /// <param name="zuerst">Die Ausnahme des ersten Versuchs.</param>
-        /// <returns>Die Anzahl der geschriebenen Zeilen.</returns>
+        /// <param name="zuerst">The exception of the first attempt.</param>
+        /// <returns>The number of rows written.</returns>
         private int RetryAfterVanishedRows(DbUpdateConcurrencyException zuerst)
         {
         DbUpdateConcurrencyException offen = zuerst;
@@ -2394,14 +2394,14 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     /// <returns>True when the tracker was rebuilt, false when even that failed.</returns>
     /// <summary>
-    /// F-M967: gibt den ChangeTracker frei. Der geteilte Kontext lebt so lange wie das Plugin, und
-    /// jede gelesene Zeile bleibt darin verfolgt: gemessen am 11.12.2026 waren es 41.362 Zeilen.
-    /// Das kostet je Eintrag Objekt, Zustand und Schluesselabbild — und der GC kann nichts davon
-    /// einsammeln, solange der Kontext sie haelt. Am Ende eines Laufs ist keine Schreibarbeit mehr
-    /// offen; dann darf der Tracker leer werden.
+    /// F-M967: releases the ChangeTracker. The shared context lives as long as the plugin, and
+    /// every row read stays tracked in it: measured on 11.12.2026 that was 41,362 rows.
+    /// That costs object, state and key mapping per entry — and the GC cannot collect any of it
+    /// as long as the context holds them. At the end of a run no write work is left
+    /// open; then the tracker may become empty.
     /// <para>
-    /// Aufrufen NUR am Laufende, nachdem alle Schreibvorgaenge abgeschlossen sind: eine verworfene
-    /// Zeile, die spaeter noch gespeichert werden soll, wuerde stillschweigend nichts schreiben.
+    /// Call ONLY at the end of a run, after all writes have finished: a discarded
+    /// row that is later to be saved would silently write nothing.
     /// </para>
     /// </summary>
     public void ReleaseTracker()
@@ -2414,34 +2414,34 @@ public sealed class ScribeSqliteContext : DbContext
             }
             catch (Exception)
             {
-                // Ein Tracker, der sich nicht leeren laesst, ist kein Grund, einen Lauf zu verlieren.
+                // A tracker that cannot be emptied is no reason to lose a run.
             }
 
             try
             {
-                // F-M1046: der Seitencache wird freigegeben, statt auf den naechsten GC zu warten.
-                // Er haengt an dieser Verbindung; gepoolte Geschwister behalten ihren eigenen, kleinen
-                // Cache (Deckel 8 MB aus ConfigurePragmas).
+                // F-M1046: the page cache is released instead of waiting for the next GC.
+                // It hangs on this connection; pooled siblings keep their own, small
+                // cache (cap 8 MB from ConfigurePragmas).
                 Database.ExecuteSqlRaw("PRAGMA shrink_memory;");
             }
             catch (Exception)
             {
-                // Ein Cache, der sich nicht freigeben laesst, ist kein Grund, einen Lauf zu verlieren.
+                // A cache that cannot be released is no reason to lose a run.
             }
 
             try
             {
-                // F-M1064: die Zeilen sind freigegeben, der Speicher aber noch nicht zurueckgegeben —
-                // gemessen am 16.12.2026 blieb der Heap nach einem Lauf bei 194–199 MB, obwohl nur
-                // 8 Zeilen im Kontext standen. Ein verdichtender GC am Laufende gibt ihn zurueck;
-                // er kostet einen kurzen Halt, und danach ist kein Lauf mehr offen.
+                // F-M1064: the rows are released, but the memory has not been given back yet —
+                // measured on 16.12.2026 the heap stayed at 194–199 MB after a run, although only
+                // 8 rows stood in the context. A compacting GC at the end of the run gives it back;
+                // it costs a short pause, and afterwards no run is open any more.
                 GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
                 GC.WaitForPendingFinalizers();
                 GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
             }
             catch (Exception)
             {
-                // Ein GC, der nicht laeuft, ist kein Grund, einen Lauf zu verlieren.
+                // A GC that does not run is no reason to lose a run.
             }
         }
     }
@@ -2543,10 +2543,10 @@ public sealed class ScribeSqliteContext : DbContext
     /// </summary>
     public void RequestSave()
     {
-        // F-M952 (Messung 09.12.2026, 23:00:46): das Sammelschreiben lief am gemeinsamen Schloss vorbei.
-        // Ein Lauf starb mit „A second operation was started on this context instance", während die
-        // Statusseite die Datenbank las — derselbe Kontext, zwei Threads. Jetzt zählt und schreibt es
-        // unter demselben Schloss wie jeder andere Zugriff.
+        // F-M952 (measurement 09.12.2026, 23:00:46): the batch write bypassed the shared lock.
+        // A run died with "A second operation was started on this context instance", while the
+        // status page was reading the database — the same context, two threads. Now it counts and writes
+        // under the same lock as every other access.
         lock (Gate)
         {
             _pendingWrites++;
@@ -2563,9 +2563,9 @@ public sealed class ScribeSqliteContext : DbContext
     /// compaction and disposal.
     /// </summary>
     /// <summary>
-    /// F-M1003: schreibt SOFORT, auch wenn der Sammelschreiber nichts Offenes zaehlt.
-    /// <see cref="FlushPending"/> kehrt bei <c>_pendingWrites == 0</c> zurueck — wer nach einem
-    /// Schreibversuch die Zeile gegenlesen will, braucht einen Weg, der nicht an diesem Zaehler haengt.
+    /// F-M1003: writes IMMEDIATELY, even when the batch writer counts nothing open.
+    /// <see cref="FlushPending"/> returns at <c>_pendingWrites == 0</c> — whoever wants to read the row
+    /// back after a write attempt needs a way that does not hang on that counter.
     /// </summary>
     public int ExecuteSql(string sql, params object?[] args)
     {
@@ -2575,10 +2575,10 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: die erste Spalte aller Zeilen als Text.</summary>
-    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
-    /// <param name="args">Werte fuer die Platzhalter.</param>
-    /// <returns>Liste der Textwerte.</returns>
+    /// <summary>F-M1006: the first column of all rows as text.</summary>
+    /// <param name="sql">Query with {0} placeholders.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>List of the text values.</returns>
     public System.Collections.Generic.List<string> ExecuteStringList(string sql, params object?[] args)
     {
         lock (Gate)
@@ -2587,9 +2587,9 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: mehrere Anweisungen in EINER Transaktion — Journal und Summenzeile zusammen.</summary>
-    /// <param name="schritte">Anweisungen mit ihren Werten.</param>
-    /// <returns>Betroffene Zeilen je Anweisung.</returns>
+    /// <summary>F-M1006: several statements in ONE transaction — journal and summary row together.</summary>
+    /// <param name="schritte">Statements with their values.</param>
+    /// <returns>Affected rows per statement.</returns>
     public int[] ExecuteSqlAtomically(params (string Sql, object?[] Args)[] schritte)
     {
         lock (Gate)
@@ -2606,10 +2606,10 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1006: eine Zahl lesen — die Summe des Zaehler-Journals.</summary>
-    /// <param name="sql">Abfrage mit {0}-Platzhaltern.</param>
-    /// <param name="args">Werte fuer die Platzhalter.</param>
-    /// <returns>Die erste Zahl der ersten Zeile, 0 wenn es keine gibt.</returns>
+    /// <summary>F-M1006: read a number — the sum of the counter journal.</summary>
+    /// <param name="sql">Query with {0} placeholders.</param>
+    /// <param name="args">Values for the placeholders.</param>
+    /// <returns>The first number of the first row, 0 when there is none.</returns>
     public long ExecuteScalar(string sql, params object?[] args)
     {
         lock (Gate)
@@ -2623,7 +2623,7 @@ public sealed class ScribeSqliteContext : DbContext
         }
     }
 
-    /// <summary>F-M1003: schreibt sofort, auch wenn der Sammelschreiber nichts Offenes zaehlt.</summary>
+    /// <summary>F-M1003: writes immediately, even when the batch writer counts nothing open.</summary>
     public void SaveNow()
     {
         lock (Gate)
@@ -2636,10 +2636,10 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>Commits accumulated writes now.</summary>
     public void FlushPending()
     {
-        // F-M952: SaveChanges gehört unter dasselbe Schloss wie Lesen und Schreiben. Ohne das konnte
-        // eine gleichzeitige Anfrage (Statusseite, Diagnose) den Kontext mitten im Sammelschreiben
-        // benutzen — der Lauf brach dann mit einer InvalidOperationException ab. Das Schloss ist
-        // wiedereintrittsfähig, verschachtelte Aufrufe aus gesperrten Blöcken bleiben also erlaubt.
+        // F-M952: SaveChanges belongs under the same lock as reading and writing. Without that, a
+        // concurrent request (status page, diagnostics) could use the context in the middle of the batch write —
+        // the run then aborted with an InvalidOperationException. The lock is
+        // re-entrant, so nested calls from locked blocks stay allowed.
         lock (Gate)
         {
             if (_pendingWrites == 0)
@@ -2726,13 +2726,13 @@ public sealed class ScribeSqliteContext : DbContext
         Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
         Database.ExecuteSqlRaw("PRAGMA synchronous=NORMAL;");
 
-        // F-M1046 (Betreiberfrage 15.12.2026: „Are there generell recommendations how to handle a
-        // sqllite db to optimise pace and ram at the same time?"): der Seitencache wird ausdruecklich
-        // auf den Vorgabewert 2 MB je Verbindung gesetzt (-2000 zaehlt KiB; ein positiver Wert zaehlte
-        // Seiten). Gemessen am 15.12.2026 an einer Datei mit 50.000 Zeilen / 14,9 MB: cache_size
-        // 100 KiB bis 100 MB aendern weder die Laufzeit (0,46-0,54 s) noch den Spitzen-RSS — die
-        // Seitencache des Betriebssystems traegt die Arbeit, nicht SQLite. Der Deckel steht hier,
-        // damit der Wert nicht mit einer anderen SQLite-Uebersetzung wandert; mehr RAM gibt er nicht her.
+        // F-M1046 (operator question 15.12.2026: "Are there generell recommendations how to handle a
+        // sqllite db to optimise pace and ram at the same time?"): the page cache is explicitly
+        // set to the default of 2 MB per connection (-2000 counts KiB; a positive value counted
+        // pages). Measured on 15.12.2026 on a file with 50,000 rows / 14.9 MB: cache_size
+        // 100 KiB to 100 MB change neither the runtime (0.46-0.54 s) nor the peak RSS — the
+        // operating system's page cache does the work, not SQLite. The cap stands here
+        // so that the value does not drift with another SQLite translation; it yields no more RAM.
         Database.ExecuteSqlRaw("PRAGMA cache_size=-2000;");
     }
 
@@ -2761,8 +2761,8 @@ public sealed class ScribeSqliteContext : DbContext
             ("file", FileRows.LongCount()),
             ("track", TrackRows.LongCount()),
             ("sidecar", SidecarRows.LongCount()),
-            // F-M672: die drei Quellen-Tabellen stehen an der Stelle der Matrix und der verworfenen
-            // Kandidaten — die Diagnose zählt sie einzeln, weil ihre Zeilen verschiedene Dinge sind.
+            // F-M672: the three source tables stand in place of the matrix and the rejected
+            // candidates — the diagnostics count them individually, because their rows are different things.
             ("upload", UploadRows.LongCount()),
             ("reference", ReferenceRows.LongCount()),
             ("badapple", BadAppleRows.LongCount()),
@@ -2801,13 +2801,13 @@ public sealed class ScribeSqliteContext : DbContext
         optionsBuilder.EnableSensitiveDataLogging(false);
     }
 
-    /// <summary>F-M672: das Modell der drei Quellen-Tabellen.</summary>
+    /// <summary>F-M672: the model of the three source tables.</summary>
     public DbSet<UploadEntity> UploadRows => Set<UploadEntity>();
 
-    /// <summary>F-M672: das Modell der Belege.</summary>
+    /// <summary>F-M672: the model of the references.</summary>
     public DbSet<ReferenceEntity> ReferenceRows => Set<ReferenceEntity>();
 
-    /// <summary>F-M672: das Modell der schlechten Downloads.</summary>
+    /// <summary>F-M672: the model of the bad downloads.</summary>
     public DbSet<BadAppleEntity> BadAppleRows => Set<BadAppleEntity>();
 
     /// <inheritdoc />
@@ -2829,8 +2829,8 @@ public sealed class ScribeSqliteContext : DbContext
         {
             e.ToTable("file");
             e.HasKey(x => x.FileId);
-            // F-M671: der Hash ist die ADRESSE, unter der die Datei wiedergefunden wird — eindeutig, aber
-            // nicht die Identität. Ein zweiter Datensatz mit demselben Hash wäre dieselbe Datei.
+            // F-M671: the hash is the ADDRESS under which the file is found again — unique, but
+            // not the identity. A second record with the same hash would be the same file.
             e.HasIndex(x => x.OsHash).IsUnique();
             e.HasIndex(x => x.ImdbId);
             e.HasIndex(x => x.TmdbId);
@@ -2841,8 +2841,8 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<TrackEntity>(e =>
         {
             e.ToTable("track");
-            // F-M676: der Schlüssel ist die ID SELBST (`#yyyyy#zzz`); die Datei steht darin. Das abgeleitete
-            // `FileId` gehört nicht in die Tabelle — eine zweite Spalte wäre dieselbe Aussage doppelt.
+            // F-M676: the key is the ID ITSELF (`#yyyyy#zzz`); the file stands in it. The derived
+            // `FileId` does not belong in the table — a second column would be the same statement twice.
             e.HasKey(x => x.TrackId);
             e.Ignore(x => x.FileId);
             e.HasIndex(x => x.MediaHash);
@@ -2861,7 +2861,7 @@ public sealed class ScribeSqliteContext : DbContext
             e.HasIndex(x => x.Language);
         });
 
-        // F-M677: die Mitgliedschaft eines Behälters — das Array, zeilenweise.
+        // F-M677: a container's membership — the array, row by row.
         modelBuilder.Entity<PackTrackEntity>(e =>
         {
             e.ToTable("pack_track");
@@ -2904,9 +2904,9 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<PackEntity>(e =>
         {
             e.ToTable("pack");
-            // F-M671: der Pack trägt seine eigene Kennung; der Staffelschlüssel bleibt die Adresse, unter
-            // der die Aufrufer ihn fragen — eindeutig, damit „ein Behälter je Staffel/Sprache/Variante/
-            // Quelle" weiter gilt.
+            // F-M671: the pack carries its own identifier; the season key stays the address under
+            // which the callers ask for it — unique, so that "one container per season/language/variant/
+            // source" still holds.
             e.HasKey(x => x.PackId);
             e.HasIndex(x => x.SeasonKey).IsUnique();
             e.HasIndex(x => x.ImdbId);
@@ -2934,9 +2934,9 @@ public sealed class ScribeSqliteContext : DbContext
             e.HasKey(x => x.Id);
         });
 
-        // F-M672: die drei Quellen-Tabellen. Die Tabellennamen sind dieselben, die
-        // SourceStore.EnsureTables (und der Migrationslauf davor) anlegen — sonst schriebe der eine Teil
-        // in eine Tabelle, die der andere nie liest.
+        // F-M672: the three source tables. The table names are the same ones that
+        // SourceStore.EnsureTables (and the migration run before it) create — otherwise one part would write
+        // into a table that the other never reads.
         modelBuilder.Entity<UploadEntity>(e =>
         {
             e.ToTable("upload");
@@ -2956,7 +2956,7 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<BadAppleEntity>(e =>
         {
             e.ToTable("badapple");
-            // F-M679: der Member gehoert zum Schluessel — zwei kaputte Subs eines Packs sind zwei Zeilen.
+            // F-M679: the Member belongs to the key — two broken subs of a pack are two rows.
             e.HasKey(x => new { x.SubjectId, x.Source, x.SourceId, x.Member });
             e.HasIndex(x => x.Source);
             e.HasIndex(x => new { x.SubjectId, x.Language });
@@ -2998,7 +2998,7 @@ public sealed class ScribeSet<TEntity>
     private readonly ScribeSqliteContext _db;
     private readonly Func<TEntity, string> _keyText;
 
-    /// <summary>F-M1052: derselbe Schluessel als Ausdruck, damit die Datenbank ihn lesen kann.</summary>
+    /// <summary>F-M1052: the same key as an expression, so that the database can read it.</summary>
     private readonly Expression<Func<TEntity, string>>? _keySql;
     private bool _dirty = true;
 
@@ -3020,15 +3020,15 @@ public sealed class ScribeSet<TEntity>
         _db.OnAfterSave(DetachForgotten);
     }
 
-    /// <summary>F-M1071: Zeilen, die nach dem Schreiben niemand mehr braucht.</summary>
+    /// <summary>F-M1071: rows that nobody needs any more after writing.</summary>
     private readonly List<TEntity> _forget = new();
 
     /// <summary>
-    /// F-M1071: schreiben und vergessen. Die Zeile wird nach dem naechsten erfolgreichen Schreiben
-    /// aus Kontext und Zeilenspeicher genommen — sie ist geschrieben, und wer sie nur angelegt hat,
-    /// haelt sie nicht. Der naechste Upsert findet sie ueber die Datenbank (F-M1071b).
+    /// F-M1071: write and forget. After the next successful write the row is taken out of the
+    /// context and the row store — it is written, and whoever only created it does not
+    /// hold it. The next upsert finds it via the database (F-M1071b).
     /// </summary>
-    /// <param name="entity">Die eben geschriebene Zeile.</param>
+    /// <param name="entity">The row just written.</param>
     public void ForgetAfterSave(TEntity entity)
     {
         lock (_db.Gate)
@@ -3050,7 +3050,7 @@ public sealed class ScribeSet<TEntity>
                 }
                 catch (InvalidOperationException)
                 {
-                    // Nicht verfolgt ist auch abgehaengt.
+                    // Not tracked is also detached.
                 }
             }
 
@@ -3059,9 +3059,9 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M671: was eine NEUE Zeile bekommt, bevor sie angehängt wird — die Kennung und, bei einer Spur,
-    /// Datei, Pack und Spurnummer. Der Haken läuft nur beim Anlegen; eine vorhandene Zeile behält ihre
-    /// Kennung, denn eine Kennung ist unveränderlich.
+    /// F-M671: what a NEW row gets before it is attached — the identifier and, for a track,
+    /// file, pack and track number. The hook only runs on creation; an existing row keeps its
+    /// identifier, because an identifier is immutable.
     /// </summary>
     private readonly Action<TEntity>? _onNew;
 
@@ -3076,20 +3076,20 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M770: die Zeilen der Area fuer einen Leser, der nichts schreiben will — ohne Gedaechtnis.
+    /// F-M770: the area's rows for a reader that does not want to write — without memory.
     /// <para>
-    /// WARUM ES DIESE METHODE GIBT: <see cref="FindAll"/> ist der Schreibweg. Es holt die ganze Tabelle in
-    /// die Identity Map, damit eine danach veraenderte Zeile genau die Instanz ist, die gespeichert wird,
-    /// und es haelt sie fuer die Lebensdauer des geteilten Kontexts. Fuer einen Endpunkt, der nur berichtet,
-    /// ist beides falsch: er braucht die Zeilen fuer einen Augenblick, und niemand wird sie je aendern.
-    /// Gemessen am 26.11.2026 hing der Diagnose-Endpunkt damit rund 13.000 Zeilen dauerhaft in den Kontext
-    /// (F-M769 zeigte 31.117 mitgefuehrte Zeilen), also 10 bis 30 MB, die erst ein Neustart freigab.
+    /// WHY THIS METHOD EXISTS: <see cref="FindAll"/> is the write path. It pulls the whole table into
+    /// the identity map, so that a row changed afterwards is exactly the instance that gets saved,
+    /// and it keeps it for the lifetime of the shared context. For an endpoint that only reports,
+    /// both are wrong: it needs the rows for a moment, and nobody will ever change them.
+    /// Measured on 26.11.2026, the diagnostics endpoint thereby permanently hung some 13,000 rows in the context
+    /// (F-M769 showed 31,117 tracked rows), i.e. 10 to 30 MB that only a restart released.
     /// </para>
     /// <para>
-    /// Diese Methode liest dieselben Zeilen ohne Verfolgung und ruehrt den Zeilenspeicher der Area nicht an:
-    /// ein Aufruf hinterlaesst nichts. Sie ist nur fuer LESER da — wer eine Zeile aendern will, nimmt
-    /// weiterhin <see cref="FindAll"/> oder <see cref="FindById"/>, denn nur dort ist die Instanz die, die
-    /// gespeichert wird.
+    /// This method reads the same rows without tracking and does not touch the area's row store:
+    /// a call leaves nothing behind. It is there for READERS only — whoever wants to change a row keeps
+    /// using <see cref="FindAll"/> or <see cref="FindById"/>, because only there is the instance the one that
+    /// gets saved.
     /// </para>
     /// </summary>
     /// <returns>Detached copies of every row.</returns>
@@ -3102,23 +3102,23 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: eine Auskunft ueber die Area, ohne die Area zu holen.
+    /// F-M1051: a projection over the area, without pulling the area.
     /// <para>
-    /// WARUM ES DIESE METHODE GIBT: <see cref="FindAll"/> zieht die ganze Tabelle in die Identity Map und
-    /// haelt sie fuer die Lebensdauer des geteilten Kontexts. Fuer eine Zaehlung, eine Menge von Kennungen
-    /// oder eine Zuordnung braucht niemand die Zeile — nur die Spalten, die die Auskunft traegt. Gemessen
-    /// am 15.12.2026 hielt ein Upload-Lauf so 28.217 Belege und 23.242 Urteile als Objekte, 72 Prozent
-    /// aller gehaltenen Zeilen.
+    /// WHY THIS METHOD EXISTS: <see cref="FindAll"/> pulls the whole table into the identity map and
+    /// keeps it for the lifetime of the shared context. For a count, a set of identifiers
+    /// or a mapping nobody needs the row — only the columns that carry the projection. Measured
+    /// on 15.12.2026, an upload run thus held 28,217 references and 23,242 verdicts as objects, 72 percent
+    /// of all held rows.
     /// </para>
     /// <para>
-    /// Gelesen wird ohne Verfolgung und ohne Objekt: die Auswahl uebersetzt EF in eine Abfrage, die nur
-    /// die verlangten Spalten liefert. Das Ergebnis ist eine Liste kleiner Werte, die der Aufrufer sofort
-    /// wieder fallen lassen kann.
+    /// Reading happens without tracking and without objects: EF translates the selection into a query that delivers only
+    /// the requested columns. The result is a list of small values that the caller can
+    /// drop again immediately.
     /// </para>
     /// </summary>
-    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
-    /// <param name="selector">Die Spalten der Auskunft.</param>
-    /// <returns>Die Auskunft, eine Zeile je Datensatz.</returns>
+    /// <typeparam name="TResult">What the reader really needs.</typeparam>
+    /// <param name="selector">The columns of the projection.</param>
+    /// <returns>The projection, one row per record.</returns>
     public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
     {
         lock (_db.Gate)
@@ -3128,17 +3128,17 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: dieselbe Auskunft, aber schon in der Datenbank gefiltert.
+    /// F-M1051: the same projection, but already filtered in the database.
     /// <para>
-    /// WARUM DIE BEDINGUNG MITGEHT: die Suche nach den Spuren EINER Datei holte bisher die ganze Tabelle
-    /// (13.431 Zeilen) und filterte im Speicher. Der Filter gehoert in die Abfrage — dann kommt zurueck,
-    /// was gebraucht wird, und nichts sonst.
+    /// WHY THE CONDITION GOES ALONG: the search for the tracks of ONE file previously pulled the whole table
+    /// (13,431 rows) and filtered in memory. The filter belongs in the query — then what comes back is
+    /// what is needed, and nothing else.
     /// </para>
     /// </summary>
-    /// <typeparam name="TResult">Was der Leser wirklich braucht.</typeparam>
-    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
-    /// <param name="selector">Die Spalten der Auskunft.</param>
-    /// <returns>Die Auskunft, eine Zeile je Treffer.</returns>
+    /// <typeparam name="TResult">What the reader really needs.</typeparam>
+    /// <param name="where">The condition, evaluated in the database.</param>
+    /// <param name="selector">The columns of the projection.</param>
+    /// <returns>The projection, one row per hit.</returns>
     public List<TResult> Project<TResult>(
         Expression<Func<TEntity, bool>> where,
         Expression<Func<TEntity, TResult>> selector)
@@ -3150,16 +3150,16 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1053: die Treffer einer Bedingung, in der Datenbank gesucht.
+    /// F-M1053: the hits of a condition, searched in the database.
     /// <para>
-    /// WARUM ES DIESE METHODE GIBT: <see cref="Find"/> und <see cref="FindAll"/> gehen ueber
-    /// <see cref="Rows"/> und ziehen die GANZE Area in den Kontext. Die Spurensuche nach EINEM Hash
-    /// holte so 13.431 Zeilen. Hier sucht die Datenbank, und nur die Treffer kommen zurueck — verfolgt,
-    /// weil der Aufrufer sie meist schreibt.
+    /// WHY THIS METHOD EXISTS: <see cref="Find"/> and <see cref="FindAll"/> go via
+    /// <see cref="Rows"/> and pull the WHOLE area into the context. The track search for ONE hash
+    /// thus fetched 13,431 rows. Here the database searches, and only the hits come back — tracked,
+    /// because the caller usually writes them.
     /// </para>
     /// </summary>
-    /// <param name="where">Die Bedingung, in der Datenbank ausgewertet.</param>
-    /// <returns>Die Treffer.</returns>
+    /// <param name="where">The condition, evaluated in the database.</param>
+    /// <returns>The hits.</returns>
     public List<TEntity> FindWhere(Expression<Func<TEntity, bool>> where)
     {
         lock (_db.Gate)
@@ -3169,10 +3169,10 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1053: der erste Treffer einer Bedingung, in der Datenbank gesucht.
+    /// F-M1053: the first hit of a condition, searched in the database.
     /// </summary>
-    /// <param name="where">Die Bedingung.</param>
-    /// <returns>Der Treffer oder null.</returns>
+    /// <param name="where">The condition.</param>
+    /// <returns>The hit, or null.</returns>
     public TEntity? FindOneWhere(Expression<Func<TEntity, bool>> where)
     {
         lock (_db.Gate)
@@ -3182,17 +3182,17 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1062: der erste Treffer einer Bedingung, ohne die Zeile zu verfolgen.
+    /// F-M1062: the first hit of a condition, without tracking the row.
     /// <para>
-    /// WARUM ES DIESE METHODE GIBT: <see cref="FindOneWhere"/> liefert eine VERFOLGTE Zeile — richtig fuer
-    /// den Schreibpfad, falsch fuer einen Leser. Weil der Kontext so lange lebt wie der Prozess, sammelt
-    /// jeder Leser seine Zeilen an: gemessen am 15.12.2026 lagen im Lauf alle vier grossen Tabellen im
-    /// Kontext (13.431 Spuren, 1.833 Beistellungen, 1.697 Dateien, 1.695 Oshash), obwohl niemand sie
-    /// schreiben wollte.
+    /// WHY THIS METHOD EXISTS: <see cref="FindOneWhere"/> delivers a TRACKED row — right for
+    /// the write path, wrong for a reader. Because the context lives as long as the process, every reader
+    /// accumulates its rows: measured on 15.12.2026, during the run all four large tables lay in the
+    /// context (13,431 tracks, 1,833 sidecars, 1,697 files, 1,695 oshash), although nobody wanted to
+    /// write them.
     /// </para>
     /// </summary>
-    /// <param name="where">Die Bedingung.</param>
-    /// <returns>Der Treffer oder null, ohne Verfolgung.</returns>
+    /// <param name="where">The condition.</param>
+    /// <returns>The hit or null, without tracking.</returns>
     public TEntity? FindOneWhereDetached(Expression<Func<TEntity, bool>> where)
     {
         lock (_db.Gate)
@@ -3202,10 +3202,10 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1062: alle Treffer einer Bedingung, ohne sie zu verfolgen.
+    /// F-M1062: all hits of a condition, without tracking them.
     /// </summary>
-    /// <param name="where">Die Bedingung.</param>
-    /// <returns>Die Treffer, ohne Verfolgung.</returns>
+    /// <param name="where">The condition.</param>
+    /// <returns>The hits, without tracking.</returns>
     public List<TEntity> FindWhereDetached(Expression<Func<TEntity, bool>> where)
     {
         lock (_db.Gate)
@@ -3215,10 +3215,10 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1051: eine Zahl, in der Datenbank gezaehlt.
+    /// F-M1051: a number, counted in the database.
     /// </summary>
-    /// <param name="where">Die Bedingung.</param>
-    /// <returns>Die Zahl der Treffer.</returns>
+    /// <param name="where">The condition.</param>
+    /// <returns>The number of hits.</returns>
     public int CountWhere(Expression<Func<TEntity, bool>> where)
     {
         lock (_db.Gate)
@@ -3228,7 +3228,7 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M770: die Zahl der Zeilen, ohne die Zeilen selbst in den Kontext zu holen.
+    /// F-M770: the number of rows, without pulling the rows themselves into the context.
     /// </summary>
     /// <returns>The number of rows.</returns>
     public int CountReadOnly()
@@ -3256,10 +3256,10 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row, or null.</returns>
     public TEntity? FindById(string id)
     {
-        // F-M1052: wo der Schluessel uebersetzbar ist, fragt die Datenbank nach der EINEN Zeile. Der
-        // alte Weg ging ueber Rows() und zog damit die ganze Tabelle in den Kontext — fuer eine Zeile.
-        // Verfolgt bleibt die Zeile trotzdem: der Schreibpfad braucht die Instanz, die gespeichert wird,
-        // und EF gibt bei einer verfolgten Abfrage die bereits verfolgte Instanz zurueck.
+        // F-M1052: where the key is translatable, the database is asked for the ONE row. The
+        // old path went via Rows() and thereby pulled the whole table into the context — for one row.
+        // The row stays tracked nonetheless: the write path needs the instance that gets saved,
+        // and for a tracked query EF returns the instance already tracked.
         if (_keySql != null)
         {
             var where = Expression.Lambda<Func<TEntity, bool>>(
@@ -3279,21 +3279,21 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1052: EINE Zeile lesen, ohne die Area zu laden.
+    /// F-M1052: read ONE row without loading the area.
     /// <para>
-    /// WARUM ES DIESE METHODE GIBT: <see cref="FindById"/> geht ueber <see cref="Rows"/> und zieht damit
-    /// die GANZE Tabelle in den Kontext — beim ersten Schlag, fuer eine einzige Zeile. Gemessen am
-    /// 15.12.2026 standen so 28.217 Belege und 23.242 Urteile im Speicher, obwohl der Lauf sie nie
-    /// brauchte: jeder Blick auf eine Marke holte die Area. Hier fragt die Datenbank nach dem
-    /// Schluessel, und zurueck kommt eine losgeloeste Zeile.
+    /// WHY THIS METHOD EXISTS: <see cref="FindById"/> goes via <see cref="Rows"/> and thereby pulls
+    /// the WHOLE table into the context — on the first hit, for a single row. Measured on
+    /// 15.12.2026, 28,217 references and 23,242 verdicts stood in memory that way, although the run never
+    /// needed them: every look at a mark pulled the area. Here the database is asked for the
+    /// key, and what comes back is a detached row.
     /// </para>
     /// <para>
-    /// Nur fuer LESER. Wer die Zeile aendern will, nimmt weiterhin <see cref="FindById"/>: nur dort ist
-    /// die Instanz die, die gespeichert wird.
+    /// For READERS only. Whoever wants to change the row keeps using <see cref="FindById"/>: only there is
+    /// the instance the one that gets saved.
     /// </para>
     /// </summary>
-    /// <param name="id">Der Schluessel.</param>
-    /// <returns>Die Zeile oder null; ohne uebersetzbaren Schluessel der alte Weg.</returns>
+    /// <param name="id">The key.</param>
+    /// <returns>The row or null; without a translatable key the old path.</returns>
     public TEntity? FindByIdDetached(string id)
     {
         if (_keySql == null)
@@ -3314,16 +3314,16 @@ public sealed class ScribeSet<TEntity>
     /// <summary>
     /// F-M986: reads ONE row straight from the file, without the area's row cache.
     /// <para>
-    /// Gemessen am 12.12.2026: die Statistik-Zeile stand seit 11.12. 14:31 still, obwohl ein Reset um
-    /// 20:40 und ein Lauf um 03:20 mit 19 gespeicherten Untertiteln folgten. Der Grund lag im Lesen:
-    /// <see cref="Rows"/> laedt eine Area EINMAL je Kontext und haelt die Instanzen lebenslang; wer
-    /// die Zeile ausserhalb dieses Kontexts schreibt (zweiter Kontext, Neustart, ein Nachzieh-Lauf),
-    /// sieht hier weiter den alten Stand. Fuer die Statistik ist das falsch herum:
+    /// Measured on 12.12.2026: the statistics row had stood still since 11.12. 14:31, although a reset at
+    /// 20:40 and a run at 03:20 with 19 stored subtitles followed. The reason lay in the reading:
+    /// <see cref="Rows"/> loads an area ONCE per context and keeps the instances for a lifetime; whoever
+    /// writes the row outside this context (second context, restart, a catch-up run)
+    /// keeps seeing the old state here. For the statistics that is the wrong way round:
     /// </para>
     /// <para>
-    /// Sie wird von JEDEM Lauf genau einmal geschrieben und von der Seite dauernd gelesen — die Seite
-    /// darf nie eine Kopie von gestern zeigen. Diese Methode liefert eine unabhaengige Kopie aus der
-    /// Datei; wer sie aendert, gibt sie an <see cref="Upsert"/> weiter.
+    /// It is written exactly once by EVERY run and read continuously by the page — the page
+    /// must never show a copy from yesterday. This method delivers an independent copy from the
+    /// file; whoever changes it passes it on to <see cref="Upsert"/>.
     /// </para>
     /// </summary>
     /// <param name="id">Business key of the row.</param>
@@ -3354,10 +3354,10 @@ public sealed class ScribeSet<TEntity>
     /// <returns>True when at least one row matches.</returns>
     public bool Exists(Expression<Func<TEntity, bool>> predicate)
     {
-        // F-M1068: eine Ja/Nein-Frage laedt keine Area. `Rows()` holt die GANZE Tabelle in den
-        // Kontext — ueber `Exists` fragte die Inhaltspruefung nach einem Text und hielt danach
-        // jede Spur und jede Beistellung. Erst was schon im Kontext steht (auch noch nicht
-        // geschriebene Zeilen), dann die Datenbank ohne Verfolgung.
+        // F-M1068: a yes/no question loads no area. `Rows()` pulls the WHOLE table into the
+        // context — via `Exists` the content check asked for a text and afterwards held
+        // every track and every sidecar. First what already stands in the context (also rows not yet
+        // written), then the database without tracking.
         var compiled = predicate.Compile();
         lock (_db.Gate)
         {
@@ -3406,12 +3406,12 @@ public sealed class ScribeSet<TEntity>
     {
         var key = _keyText(entity);
 
-        // F-M514: OHNE SCHLUESSEL GIBT ES KEINE ZEILE — und ein Schreibversuch darf den Store nicht
-        // vergiften. Eine Zeile ohne Geschäftsschlüssel kann Entity Framework nicht verfolgen; seit
-        // EF Core 10 bleibt sie danach als Detached im Change Tracker stehen, und JEDES spätere
-        // SaveChanges dieses Kontexts wirft „Unexpected entry.EntityState: Detached". Deshalb wird
-        // sie hier gar nicht erst angehängt: warnen, nicht schreiben. Die Regel gilt für JEDE Area
-        // und damit für jeden Worker, weil sie im gemeinsamen Set steht, nicht am Aufrufer.
+        // F-M514: WITHOUT A KEY THERE IS NO ROW — and a write attempt must not
+        // poison the store. Entity Framework cannot track a row without a business key; since
+        // EF Core 10 it then stays in the Change Tracker as Detached, and EVERY later
+        // SaveChanges of this context throws "Unexpected entry.EntityState: Detached". It is therefore
+        // not even attached here: warn, do not write. The rule applies to EVERY area
+        // and thus to every worker, because it stands in the shared set, not at the caller.
         if (string.IsNullOrEmpty(key))
         {
             _db.Logger?.LogWarning(
@@ -3422,9 +3422,9 @@ public sealed class ScribeSet<TEntity>
 
         var existing = Rows().FirstOrDefault(r => string.Equals(_keyText(r), key, StringComparison.Ordinal));
 
-        // F-M1071b: eine Zeile, die geschrieben und vergessen wurde, kennt der Zeilenspeicher nicht
-        // mehr — die Datenbank kennt sie. Ohne diesen Blick entstuende beim naechsten Lauf ein INSERT
-        // auf einen vorhandenen Schluessel.
+        // F-M1071b: a row that was written and forgotten is no longer known to the row store —
+        // the database knows it. Without this look, the next run would create an INSERT
+        // on an existing key.
         if (existing == null)
         {
             var primaer = _db.Model.FindEntityType(typeof(TEntity))?.FindPrimaryKey();
@@ -3442,8 +3442,8 @@ public sealed class ScribeSet<TEntity>
 
         if (existing == null)
         {
-            // F-M671: die Kennung wird VOR dem Anhängen vergeben — eine Zeile ohne Kennung ist keine
-            // Zeile, und ein Nachziehen nach dem Anhängen wäre eine zweite Wahrheit über dieselbe Zeile.
+            // F-M671: the identifier is assigned BEFORE attaching — a row without an identifier is no
+            // row, and a pull-along after attaching would be a second truth about the same row.
             _onNew?.Invoke(entity);
 
             // Attach FIRST, cache second: a rejected attach that lands in the cache would leave a
@@ -3453,9 +3453,9 @@ public sealed class ScribeSet<TEntity>
         }
         else if (!ReferenceEquals(existing, entity))
         {
-            // F-M671: die KENNUNG der vorhandenen Zeile überlebt den Schreibvorgang. Ein Aufrufer, der
-            // eine frische Instanz ohne Kennung baut (der Normalfall), darf sie nicht leeren — sonst
-            // wäre „unveränderlich" nur eine Behauptung.
+            // F-M671: the IDENTIFIER of the existing row survives the write. A caller that
+            // builds a fresh instance without an identifier (the normal case) must not clear it — otherwise
+            // "immutable" would only be an assertion.
             string? gehalten = null;
             foreach (var pk in _db.Model.FindEntityType(typeof(TEntity))!.FindPrimaryKey()!.Properties)
             {
@@ -3578,9 +3578,9 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M671: entfernt genau die übergebene Zeile. Nötig, weil die Spur- und Seitenwagen-Areale über ihre
-    /// ADRESSE (Hash, Position bzw. Inhalt) angesprochen werden, gelöscht aber eine Zeile werden muss, die
-    /// der Aufrufer in der Hand hat — ihre Kennung ist nicht die Adresse.
+    /// F-M671: removes exactly the passed row. Needed because the track and sidecar areas are addressed via their
+    /// ADDRESS (hash, position or content), but the row that has to be deleted is the one the
+    /// caller holds — its identifier is not the address.
     /// </summary>
     /// <param name="entity">The row to remove.</param>
     /// <returns>True when the row was in the area.</returns>
@@ -3630,11 +3630,11 @@ public sealed class ScribeSet<TEntity>
         var compiled = predicate.Compile();
         lock (_db.Gate)
         {
-            // F-M716 (Befund 23.11.2026, 19:46): wer dieselbe Zeile im selben Kontext zweimal zum Löschen
-            // anmeldet, dessen zweites DELETE trifft 0 Zeilen — und EF wirft dafür eine
-            // DbUpdateConcurrencyException, die den ganzen Aufraeumlauf abbrach (PruneOrphanedPacks →
-            // ForgetSubject, vier Loeschaufrufe hintereinander). Schon als gelöscht markierte Zeilen
-            // werden deshalb hier nicht noch einmal angemeldet: „ist schon weg" ist das Ziel, kein Fehler.
+            // F-M716 (finding 23.11.2026, 19:46): whoever registers the same row for deletion twice in the same context
+            // has their second DELETE hit 0 rows — and EF throws a
+            // DbUpdateConcurrencyException for that, which aborted the whole cleanup run (PruneOrphanedPacks →
+            // ForgetSubject, four delete calls in a row). Rows already marked as deleted
+            // are therefore not registered again here: "already gone" is the goal, not an error.
             var doomed = Rows()
                 .Where(compiled)
                 .Where(e => _db.Entry(e).State != EntityState.Deleted)
@@ -3683,13 +3683,13 @@ public sealed class ScribeSet<TEntity>
     }
 
     /// <summary>
-    /// F-M1043: gibt die gecachte Zeilenliste frei und laesst sie beim naechsten Zugriff neu laden.
+    /// F-M1043: releases the cached row list and lets it reload on the next access.
     /// <para>
-    /// Die Liste ist bewusst eine Identitaetskarte (siehe <c>Rows</c>): der Schreibpfad setzt voraus,
-    /// dass die Zeile, die ein Aufrufer haelt, DIESELBE Instanz ist, die der Kontext verfolgt. Sie
-    /// ueber den ganzen Plugin-Lebenslauf zu halten, kostet aber den vollen Tabelleninhalt an Speicher
-    /// — gemessen am 15.12.2026: 46.862 Zeilen. Am Laufende haelt niemand mehr eine Zeile, also darf
-    /// sie weg; der naechste Lauf liest sie einmal neu und verfolgt sie wieder.
+    /// The list is deliberately an identity map (see <c>Rows</c>): the write path presupposes
+    /// that the row a caller holds is the SAME instance that the context tracks. Keeping it
+    /// across the whole plugin lifetime, however, costs the full table content in memory
+    /// — measured on 15.12.2026: 46,862 rows. At the end of a run nobody holds a row any more, so it may
+    /// go; the next run reads it anew once and tracks it again.
     /// </para>
     /// </summary>
     internal void ForgetCache()

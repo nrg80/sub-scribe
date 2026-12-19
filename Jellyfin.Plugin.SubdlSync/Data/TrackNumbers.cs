@@ -17,31 +17,31 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M671: der Spurnummernkreis EINER Datei und die Ableitung des ffmpeg-Index daraus.
+/// F-M671: the track-number space of ONE file and the derivation of the ffmpeg index from it.
 /// <para>
-/// WAS DER NUMMERNKREIS IST: jede Spur einer Datei — eingebettet oder als Seitenwagen — bekommt beim
-/// ersten Sehen die nächste freie Nummer. Die Nummer wird nie neu vergeben und nie wiederverwendet: eine
-/// verschwundene Spur hinterlässt eine Lücke, und die nächste Spur bekommt die nächste Zahl darüber. Damit
-/// sind eingebettete Spur und Seitenwagen derselben Datei kollisionsfrei, und die Herkunft einer Zahl
-/// ändert sich nie.
+/// WHAT THE NUMBER SPACE IS: every track of a file — embedded or sidecar — gets the next
+/// free number on first sight. A number is never issued again and never reused: a
+/// vanished track leaves a gap, and the next track gets the next number above it. That keeps
+/// embedded track and sidecar of the same file collision-free, and the origin of a number
+/// never changes.
 /// </para>
 /// <para>
-/// WARUM DIE NUMMER NICHT DER INDEX IST: ffmpeg zählt nur, was gerade IM Container liegt (0:s:0, 0:s:1 …).
-/// Ein Seitenwagen ist keine Container-Spur, belegt aber eine Nummer im gemeinsamen Kreis. Der Index einer
-/// eingebetteten Spur ist deshalb die Anzahl der eingebetteten Spuren mit KLEINERER Nummer — Seitenwagen
-/// zählen dabei nicht mit (F-M658: ein ffmpeg-Lauf je Datei, Spuren nur über Container-Spuren). Die
-/// Zuordnung wird zur Laufzeit gerechnet, nie gespeichert: sie hängt vom aktuellen Container ab.
+/// WHY THE NUMBER IS NOT THE INDEX: ffmpeg counts only what currently sits IN the container (0:s:0, 0:s:1 …).
+/// A sidecar is not a container track but occupies a number in the shared space. The index of an
+/// embedded track is therefore the number of embedded tracks with a SMALLER number — sidecars
+/// do not count there (F-M658: one ffmpeg run per file, tracks only via container tracks). The
+/// mapping is computed at runtime, never stored: it depends on the current container.
 /// </para>
 /// </summary>
 public static class TrackNumbers
 {
     /// <summary>
-    /// Die nächste freie Spurnummer einer Datei — über BEIDE Arten (eingebettet und Seitenwagen) und über
-    /// den gesamten Bestand, nicht nur über die gerade sichtbaren Spuren.
+    /// The next free track number of a file — across BOTH kinds (embedded and sidecar) and across
+    /// the whole store, not only the tracks currently visible.
     /// </summary>
-    /// <param name="tracks">Die eingebetteten Spuren der Datei.</param>
-    /// <param name="sidecars">Die Seitenwagen der Datei.</param>
-    /// <returns>Die nächste freie Nummer (0, wenn die Datei noch keine Spur hat).</returns>
+    /// <param name="tracks">The embedded tracks of the file.</param>
+    /// <param name="sidecars">The sidecars of the file.</param>
+    /// <returns>The next free number (0 when the file has no track yet).</returns>
     public static int NextFree(IEnumerable<TrackEntity> tracks, IEnumerable<SidecarEntity> sidecars)
     {
         int hoechste = -1;
@@ -64,21 +64,21 @@ public static class TrackNumbers
         return hoechste + 1;
     }
 
-    /// <summary>Wahr, wenn die Nummer im Kreis dieser Datei schon vergeben ist.</summary>
-    /// <param name="tracks">Die eingebetteten Spuren der Datei.</param>
-    /// <param name="sidecars">Die Seitenwagen der Datei.</param>
-    /// <param name="number">Die zu prüfende Nummer.</param>
+    /// <summary>True when the number is already taken in this file's space.</summary>
+    /// <param name="tracks">The embedded tracks of the file.</param>
+    /// <param name="sidecars">The sidecars of the file.</param>
+    /// <param name="number">The number to check.</param>
     /// <returns>True when the number is taken.</returns>
     public static bool IsTaken(IEnumerable<TrackEntity> tracks, IEnumerable<SidecarEntity> sidecars, int number)
         => tracks.Any(t => t.TrackNumber == number) || sidecars.Any(s => s.TrackNumber == number);
 
     /// <summary>
-    /// Der AKTUELLE ffmpeg-Index einer eingebetteten Spur: die Anzahl der eingebetteten Spuren derselben
-    /// Datei mit kleinerer Spurnummer. Seitenwagen stehen im gemeinsamen Nummernkreis, zählen hier aber
-    /// nicht — sie liegen nicht im Container.
+    /// The CURRENT ffmpeg index of an embedded track: the number of embedded tracks of the same
+    /// file with a lower track number. Sidecars sit in the shared number space but do not count
+    /// here — they are not in the container.
     /// </summary>
-    /// <param name="tracks">Die eingebetteten Spuren der Datei.</param>
-    /// <param name="trackNumber">Die Spurnummer der gesuchten Spur.</param>
+    /// <param name="tracks">The embedded tracks of the file.</param>
+    /// <param name="trackNumber">The track number of the track being looked for.</param>
     /// <returns>The ffmpeg subtitle-stream index, or -1 when the number is not an embedded track.</returns>
     public static int FfmpegIndex(IEnumerable<TrackEntity> tracks, int trackNumber)
     {
@@ -92,10 +92,10 @@ public static class TrackNumbers
     }
 
     /// <summary>
-    /// Der ffmpeg-Index einer Spur, die über ihre Kennung adressiert ist.
+    /// The ffmpeg index of a track addressed by its identifier.
     /// </summary>
-    /// <param name="tracks">Die eingebetteten Spuren der Datei.</param>
-    /// <param name="trackId">Die Spurkennung.</param>
+    /// <param name="tracks">The embedded tracks of the file.</param>
+    /// <param name="trackId">The track identifier.</param>
     /// <returns>The index, or -1 when the track is not embedded.</returns>
     public static int FfmpegIndex(IEnumerable<TrackEntity> tracks, string trackId)
     {
@@ -105,10 +105,10 @@ public static class TrackNumbers
     }
 
     /// <summary>
-    /// Die Spur, die heute an dieser ffmpeg-Position liegt — der Rückweg von Index zu Zeile.
+    /// The track that sits at this ffmpeg position today — the way back from index to row.
     /// </summary>
-    /// <param name="tracks">Die eingebetteten Spuren der Datei.</param>
-    /// <param name="ffmpegIndex">Der beobachtete Container-Index.</param>
+    /// <param name="tracks">The embedded tracks of the file.</param>
+    /// <param name="ffmpegIndex">The observed container index.</param>
     /// <returns>The track at that index, or null.</returns>
     public static TrackEntity? AtFfmpegIndex(IEnumerable<TrackEntity> tracks, int ffmpegIndex)
         => tracks.OrderBy(t => t.TrackNumber).Skip(ffmpegIndex).FirstOrDefault();

@@ -50,12 +50,12 @@ public sealed class ScribeQuotaSnapshot
     public int DownloadsRemaining { get; set; }
 
     /// <summary>
-    /// F-M1045: das Fenster, in dem der Abruf-Topf aufgeht, im Wortlaut der Antwort (`period`, etwa `day`).
-    /// Leer, wenn die Antwort keines nennt — dann bleibt es auch auf der Seite weg.
+    /// F-M1045: the window in which the fetch quota opens, verbatim from the response (`period`, e.g. `day`).
+    /// Empty when the response names none — then it is left off the page as well.
     /// </summary>
     public string? DownloadsPeriod { get; set; }
 
-    /// <summary>F-M1045: dasselbe für den Suchtopf (`search.period`).</summary>
+    /// <summary>F-M1045: the same for the search quota (`search.period`).</summary>
     public string? SearchPeriod { get; set; }
 
     /// <summary>Gets or sets the server-reported reset of both allowances, in UTC.</summary>
@@ -116,7 +116,7 @@ public sealed class ScribeQuotaSnapshot
 
             var snap = new ScribeQuotaSnapshot();
 
-            // F-M811: der Tarif steht neben den Zählern, nicht in ihnen.
+            // F-M811: the plan sits next to the counters, not inside them.
             if (root.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.Object
                 && plan.TryGetProperty("name", out var planName) && planName.ValueKind == JsonValueKind.String)
             {
@@ -156,8 +156,8 @@ public sealed class ScribeQuotaSnapshot
         }
     }
 
-    // F-M1045: das Fenster steht in der Antwort der Quelle (`"period": "day"`). Fehlt es oder ist es
-    // kein Text, bleibt das Feld leer — die Zeile nennt dann kein Fenster, statt eines zu erfinden.
+    // F-M1045: the window is named in the source's response (`"period": "day"`). If it is missing or
+    // is not text, the field stays empty — the line then names no window instead of inventing one.
     private static string? Text(JsonElement el, string name)
     {
         if (!el.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String)

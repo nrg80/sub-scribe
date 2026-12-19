@@ -70,9 +70,9 @@ public class ScribePostprocessController : ControllerBase
 
         var cfg = plugin.Configuration;
 
-        // F-M729: auch die Diagnose geht ueber den zweiten Vertrag — kein eigener Client, kein Zugang aus
-        // der Plugin-Konfiguration. Gefragt wird seitenweise (StartPage/MaxPages=1), weil genau das die
-        // Frage dieses Endpunkts ist: liefert die Seite ueberhaupt eine neue Seite?
+        // F-M729: the diagnosis also goes through the second contract — no client of its own, no access from
+        // the plugin configuration. It asks page by page (StartPage/MaxPages=1), because exactly that is
+        // the question of this endpoint: does the page deliver a new page at all?
         using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(60));
         var pflege = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildMaintenance(
             new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(

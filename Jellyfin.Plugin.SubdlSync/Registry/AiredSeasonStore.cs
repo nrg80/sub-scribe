@@ -8,27 +8,27 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M601 (Operator-Anweisung 18.11.2026: „Die imdb/tmdb folgenzahlabfragen könnte man auch beim pack
-/// im store nach dem ersten mal speichern. Also erst store, wenn der nix hat von tmdb ziehen und dann
-/// in den store einspeichern."): die Folgenzahl einer Staffel liegt im Store statt nur im Speicher.
+/// F-M601 (operator instruction 18.11.2026: "The imdb/tmdb episode-count queries could also be
+/// saved in the store for the pack after the first time. So first the store, and if it has nothing pull from tmdb and then
+/// store it."): the episode count of a season lives in the store instead of only in memory.
 /// <para>
-/// Gemessen am 18.11.2026 im Lauf 14:29: die Pack-Planung fragte für 79 Staffeln die Folgenzahl ab —
-/// **16.248 ms** für 79 Aufrufe (206 ms je Aufruf), also gut ein Fünftel der ganzen Pack-Phase. Die
-/// Antwort liegt in <see cref="Api.SeasonEpisodeIndex"/> nur im Arbeitsspeicher („one answer per (imdb
-/// id, season) per plugin lifetime"), und jeder Plugin-Start wirft sie weg — bei den heutigen
-/// Neustarts (jeder Deploy einer) zahlt der erste Lauf danach die 16 s erneut.
+/// Measured on 18.11.2026 in the 14:29 run: the pack planning queried the episode count for 79 seasons —
+/// **16.248 ms** for 79 calls (206 ms per call), so a good fifth of the whole pack phase. The
+/// answer lives in <see cref="Api.SeasonEpisodeIndex"/> only in memory ("one answer per (imdb
+/// id, season) per plugin lifetime"), and every plugin start throws it away — with today's
+/// restarts (one per deploy) the first run afterwards pays the 16 s again.
 /// </para>
 /// <para>
-/// Gespeichert wird nur die ANTWORT auf die Frage „welche Folgen sind gelaufen": die Folgennummern,
-/// durch <c>|</c> getrennt. Kein Untertitel, kein Text, keine Metadaten. Schlüssel ist
+/// Only the ANSWER to the question "which episodes have aired" is stored: the episode numbers,
+/// separated by <c>|</c>. No subtitle, no text, no metadata. The key is
 /// <c>imdbId|season</c>.
 /// </para>
 /// <para>
-/// Haltbarkeit: eine Staffel WÄCHST. Deshalb ist das Alter allein kein Maß — der Aufrufer prüft, ob
-/// die gespeicherte Liste alle Folgen abdeckt, die auf der Platte liegen (siehe
-/// <see cref="Covers"/>); deckt sie nicht, wird neu gefragt und überschrieben. Zusätzlich verfällt
-/// eine Antwort nach 180 Tagen, damit auch eine nachträglich korrigierte Staffel irgendwann neu
-/// geholt wird.
+/// Durability: a season GROWS. That is why age alone is no measure — the caller checks whether
+/// the stored list covers all episodes that are on disk (see
+/// <see cref="Covers"/>); if it does not, the query is repeated and the answer overwritten. In addition
+/// an answer expires after 180 days, so that a season corrected afterwards is fetched again
+/// at some point.
 /// </para>
 /// </summary>
 public static class AiredSeasonStore
@@ -106,7 +106,7 @@ public static class AiredSeasonStore
         }
         catch (Exception)
         {
-            // Ein Store, der nicht antwortet, darf die Planung nicht anhalten — dann wird eben gefragt.
+            // A store that does not answer must not stop the planning — then it simply queries.
             return false;
         }
     }
@@ -147,7 +147,7 @@ public static class AiredSeasonStore
         }
         catch (Exception)
         {
-            // Schreiben ist eine Verbesserung, kein Muss: der nächste Lauf fragt sonst einfach wieder.
+            // Writing is an improvement, not a must: otherwise the next run simply asks again.
         }
     }
 
@@ -170,11 +170,11 @@ public static class AiredSeasonStore
     }
 
     /// <summary>
-    /// F-M617: holt sich einen fehlenden Kontext SELBST, statt still im Speicher zu arbeiten — dieselbe
-    /// Selbsthilfe, die der TMDb-Store seit F-M545 hat. Der Anhang über
-    /// <c>Plugin.AttachStores</c> bleibt der regulaere Weg; das hier ist das Netz darunter.
+    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help that the TMDb store has had since F-M545. Attaching via
+    /// <c>Plugin.AttachStores</c> remains the regular way; this here is the net below it.
     /// </summary>
-    /// <returns>Der Datenkontext, oder null, wenn es keinen gibt.</returns>
+    /// <returns>The data context, or null when there is none.</returns>
     private static ScribeSqliteContext? Store()
     {
         lock (Gate)
@@ -187,7 +187,7 @@ public static class AiredSeasonStore
                 }
                 catch (Exception)
                 {
-                    // Kein Plugin-Kontext erreichbar: dann bleibt es beim Speicher.
+                    // No plugin context reachable: then it stays in memory.
                 }
             }
 

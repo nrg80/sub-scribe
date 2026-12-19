@@ -98,31 +98,31 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     // pipeline hits the daily limit with ContinueAfterLimit OFF, it stops clean AND asks
     // the coordinator to re-fire JUST that direction after the quota reset
     // (next reset + 30..300 min jitter, F-M152 rev.11; 's 5..30 window replaced).
-    // F-M880: die fünfte Quelle bekommt ein eigenes Fenster (SubsourceBackoff.DayLow/DayHigh, 15..45).
+    // F-M880: the fifth source gets its own window (SubsourceBackoff.DayLow/DayHigh, 15..45).
 
-    /// <summary>F-M152: untere Zugabe der Kontingent-Feuer in Minuten (os und subdl).</summary>
+    /// <summary>F-M152: lower addition of the quota fires in minutes (os and subdl).</summary>
     public const int QuotaJitterLowMinutes = 30;
 
     /// <summary>
-    /// F-M902 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden tageslimits von
-    /// subdl download, subdl api, subsource api daily, ope subtitles daily. Erst max, dann jitter 30 min
-    /// bis 240 min."): obere Zugabe der TAGES-Feuer — von 300 auf 240 Minuten gesenkt, weil der Wurf
-    /// jetzt NACH der Abstimmung kommt und nicht mehr je Ereignis.
+    /// F-M902 (operator instruction 04.12.2026: "The maximum of the pending daily limits is
+    /// voted on: subdl download, subdl api, subsource api daily, ope subtitles daily. First max, then jitter 30 min
+    /// to 240 min."): upper addition of the DAY fires — lowered from 300 to 240 minutes, because the roll
+    /// now comes AFTER the vote and no longer per event.
     /// </summary>
     public const int QuotaJitterHighMinutes = 240;
 
-    /// <summary>F-M902: untere Zugabe des EIGENEN Stundenfeuers (die festen 5 Minuten).</summary>
+    /// <summary>F-M902: lower addition of the OWN hourly fire (the fixed 5 minutes).</summary>
     public const int HourJitterLowMinutes = 5;
 
-    /// <summary>F-M902: obere Zugabe des eigenen Stundenfeuers („plus 5 min plus 35 min").</summary>
+    /// <summary>F-M902: upper addition of the own hourly fire ("plus 5 min plus 35 min").</summary>
     public const int HourJitterHighMinutes = 35;
     // One entry per direction; consumed on fire (one-shot, no persistence — a
     // restart before the reset simply falls back to the regular anchors, acceptable).
     private DateTime? _recoveryFireDownloadUtc;
     private DateTime? _recoveryFireUploadUtc;
 
-    // F-M475 (operator finding 15.11.2026, "defer um 15 min taucht nirgendwo auf, stattdessen defer
-    // auf den alten anchor"): every pending fire carries WHY it waits. Until now the moment and the
+    // F-M475 (operator finding 15.11.2026, "a defer by 15 min shows up nowhere, instead the defer goes
+    // to the old anchor"): every pending fire carries WHY it waits. Until now the moment and the
     // reason were read from two different places — the moment from the fire, the reason from the
     // worker row — so a fresh deferral was printed with the PREVIOUS run's cause (live 15.11.2026
     // 03:49: fire at 04:24 for a quota reset, while the real wait was the library scan that had
@@ -134,25 +134,25 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private string? _recoveryFireDownloadWhy;
     private string? _recoveryFireUploadWhy;
 
-    // F-M897 (Betreiber-Entscheid 30.11.2026: „Dann geht die Funktion mit weg" + vorher „nur diejenigen
-    // engines refiren die ins quota gelaufen sind"): das Feuer merkt sich, WELCHE Quellen es angefordert
-    // haben. Die Menge wandert mit dem Termin, damit ein Lauf beim Feuern nur diese Engines fragt — die
-    // übrigen haben in der Zwischenzeit nichts verpasst. Leer heißt „keine Einschränkung" (alle Engines);
-    // das ist der Normalfall (Anker, Ankunft, Handlauf, Aufschub).
+    // F-M897 (operator decision 30.11.2026: "Then the function goes with it" + earlier "only those
+    // engines that ran into the quota refire"): the fire remembers WHICH sources requested it.
+    // The set travels with the due time, so that a run asks only those engines when it fires — the
+    // others have missed nothing in the meantime. Empty means "no restriction" (all engines);
+    // that is the normal case (anchor, arrival, manual run, deferral).
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _recoveryFireUploadSources = new(StringComparer.Ordinal);
 
-    // F-M902 (Betreiberanweisung 04.12.2026: „Für stundenlimit subsource ein eigenes recovery fire
-    // einführen. Zeitpunkt übernächste ganze stunde plus 5 min plus 35 min. Dh ss houly erschöpft um
-    // 13:22 -> Recovery zwischen 15:05 und 15:35"): es gibt je Richtung ZWEI Feuertöpfe.
+    // F-M902 (operator instruction 04.12.2026: "Introduce a separate recovery fire for the hourly limit
+    // of subsource. Moment is the hour after next plus 5 min plus 35 min. So ss hourly exhausted at
+    // 13:22 -> recovery between 15:05 and 15:35"): there are TWO fire pools per direction.
     //
-    //  - TAG: gevotet wird das MAXIMUM der gemeldeten Fristen — und zwar OHNE Jitter („bitte mit den
-    //    mettotageslimits ohne jitter. Den jitter dann on top"). Erst auf den Gewinner kommt EIN Wurf
-    //    30..240 Minuten. Der Wurf hängt am gewählten Zeitpunkt, nicht am Ereignis: dieselbe Frist
-    //    würfelt nicht bei jeder Anfrage neu.
-    //  - STUNDE (nur die fünfte Quelle, gemeldet als Fenster „hour"): ein EIGENES Feuer. Bis hierher
-    //    galt F-M822 „der spätere gewinnt" für beide gemeinsam — lag das Tagesfeuer später, war das
-    //    Stundenfeuer unsichtbar und die Stunde wurde erst am nächsten Tag wieder versucht.
+    //  - DAY: the MAXIMUM of the reported deadlines is voted on — and WITHOUT jitter ("please with the
+    //    metric daily limits without jitter. The jitter then on top"). Only on the winner comes ONE roll
+    //    of 30..240 minutes. The roll hangs on the chosen moment, not on the event: the same deadline
+    //    does not roll anew on every request.
+    //  - HOUR (only the fifth source, reported as window "hour"): a SEPARATE fire. Until here
+    //    F-M822 "the later one wins" applied to both together — if the day fire lay later, the
+    //    hour fire was invisible and the hour was only retried on the next day.
     private DateTime? _dayBaseDownloadUtc;
     private DateTime? _dayBaseUploadUtc;
     private DateTime? _hourFireDownloadUtc;
@@ -164,9 +164,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private readonly System.Collections.Generic.HashSet<string> _hourFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _hourFireUploadSources = new(StringComparer.Ordinal);
 
-    // F-M897: der Umfang des GERADE gefeuerten Laufs. Der Tick löscht den Termin, BEVOR er die Aufgabe
-    // einreiht; der Umfang muss also den Weg über den Task mitgehen. Einmal-Abnahme, damit ein zweiter
-    // Lauf (Handlauf, Ankunft) nicht in die Einschränkung des Feuers hineinläuft.
+    // F-M897: the scope of the run that JUST fired. The tick deletes the due time BEFORE it queues
+    // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
+    // run (manual run, arrival) does not run into the fire's restriction.
     private string[]? _firedScopeDownload;
     private string[]? _firedScopeUpload;
 
@@ -191,15 +191,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     // reschedule is NOT bound to the 30-min anchor window anymore.
     private DateTime _pruneDeferredUntil = DateTime.MinValue;
     private DateTime _oshashDeferredUntil = DateTime.MinValue;
-    // F-M475 (operator order 15.11.2026, "das sollte längst so sein"): every slot's pending moment
+    // F-M475 (operator order 15.11.2026, "that should have been the case long ago"): every slot's pending moment
     // carries its own reason token, not just the two direction fires. Without it the status line paired
     // a fresh attempt with the PREVIOUS run's cause — the defect the download deferral showed live on
-    // 15.11.2026 ("defer um 15 min taucht nirgendwo auf, stattdessen defer auf den alten anchor").
+    // 15.11.2026 ("a defer by 15 min shows up nowhere, instead the defer goes to the old anchor").
     // Tokens only: the state file splits on ',' and ':'.
     private string? _refreshFireWhy;
     private string? _oshashFireWhy;
     private string? _postprocessFireWhy;
-    // F-M623: der Refetch ist der Zyklus, nicht ein Worker — sein Grund stand deshalb nirgends.
+    // F-M623: the refetch is the cycle, not a worker — which is why its reason stood nowhere.
     private string? _refetchFireWhy;
 
     /// <summary>
@@ -356,8 +356,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             had = was.HasValue || _hourFireUploadUtc.HasValue;
             _recoveryFireUploadUtc = null;
             _recoveryFireUploadWhy = null;
-            _recoveryFireUploadSources.Clear(); // F-M897: ein abbestelltes Feuer traegt keinen Umfang weiter
-            _hourFireUploadUtc = null;          // F-M902: ein Stop bestellt BEIDE Töpfe ab
+            _recoveryFireUploadSources.Clear(); // F-M897: a cancelled fire carries no scope forward
+            _hourFireUploadUtc = null;          // F-M902: a stop cancels BOTH pools
             _hourFireUploadWhy = null;
             _hourFireUploadSources.Clear();
         }
@@ -384,7 +384,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         ResetReschedule(upload ? "upload" : "download");
         PersistRecoveryFires();
 
-        // F-M353 (operator order 19.10.2026, "A. Für upload und download"): the lamp must stop claiming a
+        // F-M353 (operator order 19.10.2026, "A. For upload and download"): the lamp must stop claiming a
         // deferral it no longer has. Until now a stop only cleared the fire, so the row kept reading
         // "defer" (live 19.10.2026 01:34: the fire was cancelled and the download row still said defer,
         // detail "download limit spent (50/50)" from the evening before). The row now carries the
@@ -418,33 +418,33 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// F-M65: schedules a ONE-SHOT recovery fire for one direction at resetUtc + jitter.
     /// Called by a pipeline that stopped on the daily limit with ContinueAfterLimit OFF.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <param name="resetUtc">Die Frist der Quelle.</param>
-    /// <param name="source">F-M897: die Quelle, deren Kontingent das Feuer anfordert (leer = richtungsweit).</param>
+    /// <param name="upload">The direction.</param>
+    /// <param name="resetUtc">The source's deadline.</param>
+    /// <param name="source">F-M897: the source whose quota requests the fire (empty = direction-wide).</param>
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, string? source = null)
         => ScheduleRecoveryFire(upload, resetUtc, QuotaJitterLowMinutes, QuotaJitterHighMinutes, source);
 
     /// <summary>
-    /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
-    /// wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): dasselbe Feuer mit eigenen
-    /// Grenzen — die fünfte Quelle würfelt 15..45 Minuten, die anderen bleiben bei 30..300.
+    /// F-M880 (operator instruction 02.12.2026: "Please choose the jitter for ss generously at 15 to 45 minutes.
+    /// The jitter for os and subdl stays at 30..300 minutes"): the same fire with its own
+    /// bounds — the fifth source rolls 15..45 minutes, the others stay at 30..300.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <param name="resetUtc">Die Frist der Quelle.</param>
-    /// <param name="lowMinutes">Untere Zugabe in Minuten.</param>
-    /// <param name="highMinutes">Obere Zugabe in Minuten.</param>
-    /// <param name="source">F-M897: die anfordernde Quelle, oder leer für ein richtungsweites Feuer.</param>
+    /// <param name="upload">The direction.</param>
+    /// <param name="resetUtc">The source's deadline.</param>
+    /// <param name="lowMinutes">Lower addition in minutes.</param>
+    /// <param name="highMinutes">Upper addition in minutes.</param>
+    /// <param name="source">F-M897: the requesting source, or empty for a direction-wide fire.</param>
     /// <summary>
-    /// F-M902 (Betreiberanweisung 04.12.2026): EIN Kontingent-Feuer, geroutet nach dem FENSTER der
-    /// Auskunft. Meldet die Quelle „hour" (die leere Stunde der fünften Quelle), geht es in das EIGENE
-    /// Stundenfeuer — Termin übernächste volle Stunde plus 5..35 Minuten, pauschal, ohne die gemeldete
-    /// Zeit zu lesen. Alles andere geht in den TAGES-Topf: dort wird das Maximum der gemeldeten Fristen
-    /// ohne Jitter gevotet, und erst auf den Gewinner kommt EIN Wurf von 30..240 Minuten.
+    /// F-M902 (operator instruction 04.12.2026): ONE quota fire, routed by the WINDOW of the
+    /// report. If the source reports "hour" (the empty hour of the fifth source), it goes into the SEPARATE
+    /// hour fire — due time is the hour after next plus 5..35 minutes, flat, without reading the reported
+    /// time. Everything else goes into the DAY pool: there the maximum of the reported deadlines is
+    /// voted without jitter, and only on the winner comes ONE roll of 30..240 minutes.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <param name="resetUtc">Die von der Quelle gemeldete Frist (wird beim Stundenfenster ignoriert).</param>
-    /// <param name="window">Das Fenster der Auskunft: „hour", „day" oder leer.</param>
-    /// <param name="source">Die anfordernde Quelle, oder leer für ein richtungsweites Feuer.</param>
+    /// <param name="upload">The direction.</param>
+    /// <param name="resetUtc">The deadline reported by the source (ignored for the hour window).</param>
+    /// <param name="window">The window of the report: "hour", "day" or empty.</param>
+    /// <param name="source">The requesting source, or empty for a direction-wide fire.</param>
     public void ScheduleQuotaRecoveryFire(bool upload, DateTime resetUtc, string? window, string? source)
     {
         if (string.Equals(window, "hour", StringComparison.OrdinalIgnoreCase))
@@ -457,14 +457,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M902: das EIGENE Feuer der leeren Stunde. Der Anker ist die ÜBERNÄCHSTE volle Stunde — bei
-    /// „erschöpft um 13:22" also 15:00 — und darauf kommen 5 bis 35 Minuten („15:05 bis 15:35").
-    /// Der Wurf hängt am Anker, damit dieselbe Stunde nicht bei jeder Lesung neu würfelt; mehrere
-    /// Anforderungen derselben Stunde sammeln ihre Quellen, und das späteste Fenster gewinnt.
+    /// F-M902: the SEPARATE fire of the empty hour. The anchor is the HOUR AFTER NEXT — with
+    /// "exhausted at 13:22" that is 15:00 — and on top of that come 5 to 35 minutes ("15:05 to 15:35").
+    /// The roll hangs on the anchor, so that the same hour does not roll anew on every read; several
+    /// requests of the same hour collect their sources, and the latest window wins.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <param name="anchorUtc">Der Anker (übernächste volle Stunde, UTC).</param>
-    /// <param name="source">Die anfordernde Quelle, oder leer.</param>
+    /// <param name="upload">The direction.</param>
+    /// <param name="anchorUtc">The anchor (hour after next, UTC).</param>
+    /// <param name="source">The requesting source, or empty.</param>
     public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)
     {
         if (ArrivalArmsNoFire(upload))
@@ -509,9 +509,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M902: die Zugabe hängt am GEWÄHLTEN Zeitpunkt, nicht am Ereignis. So würfelt dieselbe
-    /// Abstimmung nicht bei jeder Anfrage neu, und „erst max, dann Jitter" bleibt eingehalten;
-    /// kommt eine spätere Frist dazu, wird der Wurf für den neuen Gewinner genau einmal neu gezogen.
+    /// F-M902: the addition hangs on the CHOSEN moment, not on the event. That way the same
+    /// vote does not roll anew on every request, and "first max, then jitter" stays honoured;
+    /// if a later deadline is added, the roll for the new winner is drawn exactly once more.
     /// </summary>
     private static int StableOffset(bool upload, string slot, DateTime basisUtc, int low, int high)
     {
@@ -537,7 +537,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return; // F-M889
         }
 
-        // F-M67 (user decision 09.09.2026, "bei sowas evtl den nach 00 uhr retry
+        // F-M67 (user decision 09.09.2026, "in such a case maybe trigger the retry
         // triggern"): overload variant — a transient service_busy stop (NOT a quota
         // problem) gets a SHORT recovery window so the retry happens soon, not
         // tomorrow night. Same dedup (one pending fire per direction, first-wins);
@@ -547,8 +547,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M445 (operator decision 02.11.2026, "mit jedem neuen upload run einen bestehenden
-    /// Postprocessing-Termin stornieren und auf Laufende + 30 Minuten terminieren"): arms the upload
+    /// F-M445 (operator decision 02.11.2026, "with every new upload run cancel an existing
+    /// postprocessing due time and schedule it for run end + 30 minutes"): arms the upload
     /// postprocessing <see cref="PluginConfiguration.UploadPostprocessDelayMinutes"/> minutes after the
     /// run that just ended. **The last order wins** — an already armed moment is cancelled and replaced,
     /// never added to, so a cycle that ends at 12:30 pushes the fire to 13:00 and the one armed for
@@ -687,7 +687,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     /// <returns>True when the fire was (re)scheduled; false when the slot's
     /// reschedule limit (16) is exhausted (user decision 25.09.2026).</returns>
-    /// <param name="source">F-M897/F-M898: die Quelle, deren Kontingent das Feuer anfordert.</param>
+    /// <param name="source">F-M897/F-M898: the source whose quota requests the fire.</param>
     public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)
     {
         // The respacing path (lock-busy / rate limit): every REQUEST is
@@ -697,7 +697,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // fire from stacking.
         if (ArrivalArmsNoFire(upload))
         {
-            return true; // F-M889: das gestellte Feuer steht, der Ankunfts-Lauf ruehrt es nicht an
+            return true; // F-M889: the queued fire stands, the arrival run does not touch it
         }
 
         if (!TryCountReschedule(upload ? "upload" : "download", "lock-busy/rate-limit respacing"))
@@ -785,9 +785,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>The stored token, or null.</returns>
     public string? GetPendingFireWhy(bool upload)
     {
-        // F-M902: eine Richtung kann ZWEI Feuer tragen. Der Grund gehört zum jeweils anstehenden
-        // Topf — steht nur das Stundenfeuer an, muss die Statuszeile dessen Grund nennen dürfen,
-        // sonst stünde dort ein Termin ohne Ursache.
+        // F-M902: a direction can carry TWO fires. The reason belongs to the respective pending
+        // pool — if only the hour fire is pending, the status line must be allowed to name its reason,
+        // otherwise there would be a due time without a cause.
         var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
         if (tag.HasValue && DateTime.UtcNow < tag.Value)
         {
@@ -871,10 +871,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return null;
         }
 
-        // F-M917 (Betreiber-Befund 06.12.2026, wörtlich: „Defer fire wird mir immer noch 2x in der
-        // worker statuszeile gemeldet"): der Grund nennt nur die URSACHE. Wann der nächste Versuch
-        // steigt, sagt die Zeile selbst an ihrem Ende („— next attempt …"); ein „— rescheduled" oder
-        // „retry in N min" im Grund war die zweite Ansage desselben Termins.
+        // F-M917 (operator finding 06.12.2026, verbatim: "The defer fire is still reported twice in the
+        // worker status line"): the reason names only the CAUSE. When the next attempt
+        // rises, the line says so itself at its end ("— next attempt …"); a "— rescheduled" or
+        // "retry in N min" in the reason was the second announcement of the same due time.
         if (why.StartsWith("scan", StringComparison.Ordinal))
         {
             return "library scan running";
@@ -883,8 +883,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return why switch
         {
             "quota" => direction + " quota/rate limit",
-            // F-M902: das EIGENE Feuer der leeren Stunde — es ist kein Tageslimit und soll auch nicht
-            // so heissen, sonst sucht der Leser den Fehler im falschen Topf.
+            // F-M902: the SEPARATE fire of the empty hour — it is not a daily limit and should not
+            // be called one either, otherwise the reader looks for the fault in the wrong pool.
             "hourquota" => "subsource hourly window spent",
             "respaced" => "rate limit or lock busy",
             // The maintenance slots (database refresh, OSHash refresh, upload postprocessing) defer for
@@ -901,8 +901,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// </summary>
     public DateTime? GetPendingFireUtc(bool upload)
     {
-        // F-M902: eine Richtung kann jetzt ZWEI Feuer tragen (Tag und Stunde). Nach außen zählt der
-        // frühere Termin — das ist der nächste Lauf, den der Betreiber sehen muss.
+        // F-M902: a direction can now carry TWO fires (day and hour). To the outside the
+        // earlier due time counts — that is the next run the operator must see.
         var tag = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
         var stunde = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
         if (tag.HasValue && stunde.HasValue)
@@ -913,9 +913,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return tag ?? stunde;
     }
 
-    /// <summary>F-M902: der Termin des EIGENEN Stundenfeuers einer Richtung, oder null.</summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <returns>Der Moment (UTC), oder null.</returns>
+    /// <summary>F-M902: the due time of a direction's SEPARATE hour fire, or null.</summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The moment (UTC), or null.</returns>
     public DateTime? GetPendingHourFireUtc(bool upload)
         => upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
 
@@ -939,8 +939,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         // Read in one pass each; the fields are written by the tick and read here by an HTTP thread.
         // A torn read would at worst name a moment one tick off, never a wrong worker.
-        // F-M902: je Richtung zählt der FRÜHERE der beiden Töpfe — die Zeile verspricht den nächsten
-        // Lauf, nicht den größten Termin.
+        // F-M902: per direction the EARLIER of the two pools counts — the line promises the next
+        // run, not the largest due time.
         var downTag = _recoveryFireDownloadUtc;
         var upTag = _recoveryFireUploadUtc;
         var downStunde = _hourFireDownloadUtc;
@@ -991,16 +991,16 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M918 (Betreiber-Befund 06.12.2026, wörtlich: „eigentlich müsste jetzt hourly und daily recovery
-    /// fire anstehen, gemeldet ist aber nur hourly"): die beiden Töpfe einer Richtung einzeln, damit die
-    /// Statuszeile beide nennen kann. <see cref="GetPendingFires"/> bleibt bei EINEM Termin je Richtung
-    /// (F-M902: der frühere) — das ist der nächste Lauf; hier geht es um den zweiten, der sonst unsichtbar
-    /// bliebe. Abgelaufene Termine zählen nicht (F-M368).
+    /// F-M918 (operator finding 06.12.2026, verbatim: "actually hourly and daily recovery
+    /// fire should be pending now, but only hourly is reported"): the two pools of a direction separately, so that the
+    /// status line can name both. <see cref="GetPendingFires"/> stays at ONE due time per direction
+    /// (F-M902: the earlier one) — that is the next run; here it is about the second one, which would otherwise
+    /// stay invisible. Elapsed due times do not count (F-M368).
     /// </summary>
-    /// <param name="upload">True für die Abgabe, false für den Abruf.</param>
-    /// <param name="tag">Der Tages-Topf, falls er in der Zukunft liegt.</param>
-    /// <param name="stunde">Der Stunden-Topf, falls er in der Zukunft liegt.</param>
-    /// <returns>True, wenn mindestens einer der beiden ansteht.</returns>
+    /// <param name="upload">True for the upload, false for the fetch.</param>
+    /// <param name="tag">The day pool, if it lies in the future.</param>
+    /// <param name="stunde">The hour pool, if it lies in the future.</param>
+    /// <returns>True when at least one of the two is pending.</returns>
     public bool TryDirectionFires(bool upload, out DateTime tag, out DateTime stunde)
     {
         var jetzt = DateTime.UtcNow;
@@ -1026,16 +1026,16 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M897: der Umfang des Feuers, das gerade gefeuert hat — einmalige Abnahme.
+    /// F-M897: the scope of the fire that just fired — a one-time take-up.
     /// <para>
-    /// Der Tick löscht den Termin, bevor er die Aufgabe einreiht, also kann der Lauf ihn nicht mehr
-    /// fragen. Deshalb legt der Tick die Quellen hier ab; die geplante Aufgabe holt sie ab und gibt sie
-    /// dem Lauf mit. Ein zweiter Abruf liefert null — ein Handlauf oder eine Ankunft, die danach läuft,
-    /// wird nie in die Einschränkung eines fremden Feuers hineingezogen.
+    /// The tick deletes the due time before it queues the task, so the run can no longer
+    /// ask for it. That is why the tick deposits the sources here; the scheduled task collects them and passes
+    /// them to the run. A second fetch yields null — a manual run or an arrival that runs afterwards
+    /// is never drawn into a foreign fire's restriction.
     /// </para>
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <returns>Die Quellen, oder null für „keine Einschränkung".</returns>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The sources, or null for "no restriction".</returns>
     public string[]? TakeFiredScope(bool upload)
     {
         var scope = upload ? _firedScopeUpload : _firedScopeDownload;
@@ -1052,30 +1052,30 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M897: welche Quellen das anstehende Feuer angefordert haben — für die Statuszeile.
+    /// F-M897: which sources requested the pending fire — for the status line.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <returns>Die Quellen; leer, wenn das Feuer richtungsweit ist oder keines ansteht.</returns>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The sources; empty when the fire is direction-wide or none is pending.</returns>
     public System.Collections.Generic.IReadOnlyList<string> GetPendingFireSources(bool upload)
         => (upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
     /// <summary>
-    /// F-M623 (Operator-Anweisung 19.11.2026: „Nur das cycle deferral"): der aufgeschobene
-    /// Refetch-Feuerzeitpunkt als eigene Meldung.
+    /// F-M623 (operator instruction 19.11.2026: "Only the cycle deferral"): the deferred
+    /// refetch fire moment as its own report.
     /// <para>
-    /// WARUM NICHT IN <see cref="GetPendingFires"/>: der Refetch ist der Zyklus, nicht ein Worker, und
-    /// die Liste unter der Workers-Liste haengt jede Meldung an eine Zeile. Am 19.11.2026 verschob sich
-    /// der Tagesanker „daily 05:43" siebenmal („a run holds the lock"), waehrend die Anzeige nichts
-    /// zeigte — der Grund stand nur im Log. Deshalb eigene Felder, genau wie beim Postprocessing
-    /// (F-M445), und NICHT als gelbe Worker-Zeile: der Zyklus hat keine eigene Zeile, an der er haengen
-    /// koennte, und ein Dauer-Gelb auf einem fremden Worker waere eine Luege.
+    /// WHY NOT IN <see cref="GetPendingFires"/>: the refetch is the cycle, not a worker, and
+    /// the list below the workers list attaches every report to a row. On 19.11.2026 the
+    /// day anchor "daily 05:43" was pushed seven times ("a run holds the lock"), while the display showed
+    /// nothing — the reason stood only in the log. Hence own fields, exactly as with postprocessing
+    /// (F-M445), and NOT as a yellow worker row: the cycle has no row of its own to hang
+    /// on, and a permanent yellow on a foreign worker would be a lie.
     /// </para>
     /// <para>
-    /// Ein abgelaufener Zeitpunkt ist keine Meldung (F-M368): der Tick laesst ihn durch, die Anzeige
-    /// darf ihn nicht mehr zeigen.
+    /// An elapsed moment is no report (F-M368): the tick lets it through, the display
+    /// must no longer show it.
     /// </para>
     /// </summary>
-    /// <returns>Faelligkeit, Grund und Versuchszahl; alle null/0, wenn nichts aufgeschoben ist.</returns>
+    /// <returns>Due time, reason and attempt count; all null/0 when nothing is deferred.</returns>
     public (DateTime? DueUtc, string? Why, int Attempt) GetCycleDeferral()
     {
         var when = _refetchDeferredUntil;
@@ -1089,8 +1089,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M623: die Obergrenze der Verschiebungen, damit die Anzeige „7/16" schreiben kann, ohne die
-    /// Zahl zu duplizieren.
+    /// F-M623: the upper bound of the deferrals, so that the display can write "7/16" without
+    /// duplicating the number.
     /// </summary>
     public static int RescheduleAttemptLimit => MaxRescheduleAttempts;
 
@@ -1143,23 +1143,23 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M822: der spätere von zwei Terminen. Die Anforderung des Betreibers (30.11.2026): ein Feuer je
-    /// Richtung, und es gilt die späteste aller Anforderungen — hat subdl.com seine Frist um 01:00 und
-    /// opensubtitles.com um 00:30, dann feuert der Lauf um 01:00, nicht um 00:30.
+    /// F-M822: the later of two due times. The operator's requirement (30.11.2026): one fire per
+    /// direction, and the latest of all requests applies — if subdl.com has its deadline at 01:00 and
+    /// opensubtitles.com at 00:30, then the run fires at 01:00, not at 00:30.
     /// </summary>
-    /// <param name="existing">Der schon gestellte Termin, oder null.</param>
-    /// <param name="candidate">Der neue Termin.</param>
-    /// <returns>Der spätere der beiden; der neue, wenn keiner gestellt war.</returns>
+    /// <param name="existing">The already queued due time, or null.</param>
+    /// <param name="candidate">The new due time.</param>
+    /// <returns>The later of the two; the new one when none was queued.</returns>
     public static DateTime LaterFire(DateTime? existing, DateTime candidate)
         => existing is { } e && e >= candidate ? e : candidate;
 
     /// <summary>
-    /// F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
-    /// laufen bei freiem lock einfach, sonst verzoegert um job spacing. Ein bereits anstehendes recovery
-    /// bleibt unberuehrt. Das einzige was einen Recovery run triggert bei erschoepftem tagesquota ist
-    /// damit ein scheduled run."): ein Ankunfts-Zyklus stellt NIE ein Feuer — kein Tageskontingent-Feuer,
-    /// kein Overload-Feuer. Er laeuft einfach; ein bereits gestelltes Feuer bleibt unangetastet, und wenn
-    /// seine Quellen erschoepft sind, faellt es aus (F-M847) und der naechste Anker stellt das Feuer.
+    /// F-M889 (operator instruction 02.12.2026, verbatim: "Arrivals also trigger no recovery runs. They
+    /// simply run when the lock is free, otherwise delayed by job spacing. An already pending recovery
+    /// stays untouched. So the only thing that triggers a recovery run on an exhausted daily quota
+    /// is a scheduled run."): an arrival cycle NEVER queues a fire — no daily quota fire,
+    /// no overload fire. It simply runs; an already queued fire stays untouched, and if
+    /// its sources are exhausted it drops out (F-M847) and the next anchor queues the fire.
     /// </summary>
     private bool ArrivalArmsNoFire(bool upload)
     {
@@ -1185,13 +1185,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         int highMinutes = QuotaJitterHighMinutes,
         string? source = null)
     {
-        // F-M822 (Betreiber-Anweisung 30.11.2026: „Wenn subdl ein Recovery um 1 Uhr hat, os aber um 0 Uhr.
-        // Um 0:30 wäre os wieder frei, subdl noch nicht. Es muss jeweils der spätere aller Anforderungen
-        // genommen werden"): es gibt EIN Feuer je Richtung, und es gilt die SPÄTESTE aller Anforderungen.
-        // Bis hierher galt „first-wins": wer zuerst fragte, besaß den Termin — lag seine Frist früher als
-        // die einer anderen Quelle, startete der Lauf, während die andere noch gesperrt war, und der
-        // Lauf lief in dieselbe Wand. Die Entscheidung steht in <see cref="LaterFire"/> und wird unten
-        // nach der Jitter-Zugabe gefällt.
+        // F-M822 (operator instruction 30.11.2026: "If subdl has a recovery at 1 a.m. but os at 0 a.m.
+        // At 0:30 os would be free again, subdl not yet. The later of all requests must be taken
+        // in each case"): there is ONE fire per direction, and the LATEST of all requests applies.
+        // Until here "first-wins" applied: whoever asked first owned the due time — if their deadline was earlier than
+        // that of another source, the run started while the other was still locked, and the
+        // run hit the same wall. The decision is in <see cref="LaterFire"/> and is made below
+        // after the jitter addition.
         var existing = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
 
         var fireAt = fireAtUtc;
@@ -1201,14 +1201,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // request would consume two reschedule slots.
         if (!overload && !alreadyJittered)
         {
-            // F-M902 (Betreiberanweisung 04.12.2026: „Gevotet wird das maximum der anstehenden
-            // tageslimits von subdl download, subdl api, subsource api daily, ope subtitles daily.
-            // Erst max, dann jitter 30 min bis 240 min." und danach: „bitte mit den mettotageslimits
-            // ohne jitter. Den jitter dann on top"): die gemeldete Frist geht NACKT in die Abstimmung.
-            // Der Gewinner ist das Maximum aller bis hierher gemeldeten Fristen; ERST darauf kommt EIN
-            // Wurf von 30..240 Minuten. Vorher würfelte jedes Ereignis für sich und danach gewann der
-            // spätere Termin (F-M822) — zwei Feuer derselben Stunde hatten damit zwei verschiedene
-            // Zugaben, und die Abstimmung fand über gewürfelte statt über gemeldete Zeiten statt.
+            // F-M902 (operator instruction 04.12.2026: "The maximum of the pending
+            // daily limits is voted on: subdl download, subdl api, subsource api daily, ope subtitles daily.
+            // First max, then jitter 30 min to 240 min." and afterwards: "please with the metric daily limits
+            // without jitter. The jitter then on top"): the reported deadline goes BARE into the vote.
+            // The winner is the maximum of all deadlines reported up to here; ONLY then comes ONE
+            // roll of 30..240 minutes. Before, every event rolled for itself and afterwards the later
+            // due time won (F-M822) — two fires of the same hour thus had two different
+            // additions, and the vote took place over rolled instead of reported times.
             var tagesBasisVorher = upload ? _dayBaseUploadUtc : _dayBaseDownloadUtc;
             var tagesBasis = tagesBasisVorher.HasValue && tagesBasisVorher.Value > fireAtUtc
                 ? tagesBasisVorher.Value
@@ -1248,11 +1248,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // Collective-restart herd (rationale).
         }
 
-        // F-M822: der spätere Termin gewinnt. Der Jitter verschiebt nur nach hinten, also liegt ein
-        // späterer Termin nie vor der Frist einer früheren Anforderung — das Maximum ist die sichere Wahl.
-        // F-M897: die anfordernde Quelle wandert in die Menge dieser Richtung. Sie bleibt auch dann
-        // stehen, wenn eine SPAETERE Anforderung den Termin nach hinten zieht — die fruehere Quelle ist
-        // ja ebenfalls noch gesperrt und wird beim Feuern mitgefragt.
+        // F-M822: the later due time wins. The jitter only shifts backwards, so a
+        // later due time never lies before the deadline of an earlier request — the maximum is the safe choice.
+        // F-M897: the requesting source moves into this direction's set. It stays
+        // there even when a LATER request pushes the due time back — the earlier source is
+        // likewise still locked and is asked along when firing.
         var quelle = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
         var quellen = upload ? _recoveryFireUploadSources : _recoveryFireDownloadSources;
 
@@ -1312,8 +1312,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         if (quelle != null)
         {
-            // F-M897: eine Zeile, die den Umfang beim Namen nennt — sonst muesste man raten, welche
-            // Engine das Feuer ausgeloest hat.
+            // F-M897: a line that names the scope — otherwise one would have to guess which
+            // engine triggered the fire.
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] Recovery fire ({Direction}) is scoped to {Sources} — the engines that ran into their quota (F-M897).",
@@ -1470,13 +1470,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         _taskManager.ScheduledTasks.Any(t => t.ScheduledTask is T);
 
     /// <summary>
-    /// F-M902: feuert eine Richtung, sobald ihr TAGES- oder ihr STUNDENfeuer fällig ist. Beide tragen
-    /// ihren eigenen Umfang (F-M897); sind beide fällig, geht die Vereinigung mit. Die Sperren sind die
-    /// alten: ohne registrierte Aufgabe bleibt das Feuer stehen, ein belegter Lauf verschiebt es.
+    /// F-M902: fires a direction as soon as its DAY or its HOUR fire is due. Both carry
+    /// their own scope (F-M897); if both are due, the union goes along. The guards are the
+    /// old ones: without a registered task the fire stays pending, a held run defers it.
     /// </summary>
-    /// <param name="upload">Die Richtung.</param>
-    /// <param name="nowUtc">Die Uhr des Ticks.</param>
-    /// <returns>True, wenn dieser Tick die Richtung behandelt hat (gefeuert oder verschoben).</returns>
+    /// <param name="upload">The direction.</param>
+    /// <param name="nowUtc">The tick's clock.</param>
+    /// <returns>True when this tick handled the direction (fired or deferred).</returns>
     private bool TryFireDueDirection(bool upload, DateTime nowUtc)
     {
         var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
@@ -1589,9 +1589,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // gets re-fired; the other one is untouched. Consumed on fire.
         var nowUtc = DateTime.UtcNow;
 
-        // F-M902: zwei Töpfe je Richtung (Tag und Stunde). Fällig ist die Richtung, sobald EINER von
-        // beiden abgelaufen ist; beide dürfen im selben Tick feuern — dann geht ein Lauf mit der
-        // Vereinigung ihrer Quellen los.
+        // F-M902: two pools per direction (day and hour). A direction is due as soon as ONE of
+        // the two has expired; both may fire in the same tick — then a run starts with the
+        // union of their sources.
         if (TryFireDueDirection(upload: false, nowUtc))
         {
             return;
@@ -1809,7 +1809,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 return;
             }
 
-            // F-M666 (operator order 21.11.2026, „Retetch zählt auch den Postprocessing mit"): a pending
+            // F-M666 (operator order 21.11.2026, "Refetch counts the postprocessing too"): a pending
             // or running upload postprocessing holds the refetch back like a held run lock — same deferral,
             // same deadline, same 16× budget, and the marker is NOT consumed, so the slot is picked up once
             // the postprocessing is done. It sits BEFORE the lock test on purpose: while the postprocessing
@@ -1960,8 +1960,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _recoveryFireUploadUtc = null;
                 _recoveryFireUploadWhy = null;
-                _recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer
-                _hourFireUploadUtc = null;          // F-M902: das Stundenfeuer der Richtung mit
+                _recoveryFireUploadSources.Clear(); // F-M897: no scope without a fire
+                _hourFireUploadUtc = null;          // F-M902: the direction's hour fire with
                 _hourFireUploadWhy = null;
                 _hourFireUploadSources.Clear();
             }
@@ -1969,7 +1969,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _recoveryFireDownloadUtc = null;
                 _recoveryFireDownloadWhy = null;
-                _recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer
+                _recoveryFireDownloadSources.Clear(); // F-M897: no scope without a fire
                 _hourFireDownloadUtc = null;        // F-M902
                 _hourFireDownloadWhy = null;
                 _hourFireDownloadSources.Clear();
@@ -1981,8 +1981,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
         var spaced = DateTime.UtcNow.AddMinutes(JobSpacing(Plugin.Instance!.Configuration));
 
-        // F-M902: verschoben wird, was fällig war. Steht nur das Stundenfeuer an, wandert es — sonst
-        // hätte ein belegter Lauf das Tagfeuer auf einen Termin gelegt, der gar nicht gefeuert hat.
+        // F-M902: what was due is what gets deferred. If only the hour fire is pending, it moves — otherwise
+        // a held run would have put the day fire on a due time that never fired.
         if (upload)
         {
             if (_recoveryFireUploadUtc is { } tagUp && DateTime.UtcNow >= tagUp)
@@ -2191,9 +2191,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         {
             // F-M475: the reason token travels with the moment, so a restart keeps both. Tokens carry
             // no ',' and no ':' — LoadRecoveryFires splits on exactly those.
-            // F-M902: zwei Töpfe je Richtung (Tag und Stunde). Jede Zeile traegt Moment, Grund, Umfang
-            // und die ABSTIMMUNGSGRUNDLAGE (die nackte Frist ohne Jitter) — ohne die Basis wuerde nach
-            // einem Neustart neu gewürfelt und die Abstimmung verlöre ihren Bezug.
+            // F-M902: two pools per direction (day and hour). Each line carries moment, reason, scope
+            // and the VOTE BASIS (the bare deadline without jitter) — without the basis, the roll
+            // would be redone after a restart and the vote would lose its reference.
             var payload = string.Format(
                 CultureInfo.InvariantCulture,
                 "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadHour\":\"{2}\",\"uploadHour\":\"{3}\","
@@ -2212,8 +2212,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _dayBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _hourBaseDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _hourBaseUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                // F-M897: der Umfang ueberlebt einen Neustart mit — sonst feuerte ein wiederhergestelltes
-                // Feuer nach dem Start wieder die ganze Bibliothek.
+                // F-M897: the scope survives a restart too — otherwise a restored
+                // fire would fire the whole library again after the start.
                 _recoveryFireDownloadUtc.HasValue ? string.Join("+", _recoveryFireDownloadSources) : string.Empty,
                 _recoveryFireUploadUtc.HasValue ? string.Join("+", _recoveryFireUploadSources) : string.Empty,
                 _hourFireDownloadUtc.HasValue ? string.Join("+", _hourFireDownloadSources) : string.Empty,
@@ -2254,9 +2254,9 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                     continue;
                 }
 
-                // F-M902: die Schluessel werden EXAKT verglichen. Vorher entschied `Contains`, und
-                // „downloadHour" enthaelt „download" — das Stundenfeuer waere als Tagesfeuer geladen
-                // und die Trennung der beiden Töpfe beim ersten Neustart wieder weg.
+                // F-M902: the keys are compared EXACTLY. Before, `Contains` decided, and
+                // "downloadHour" contains "download" — the hour fire would have been loaded as a day fire
+                // and the separation of the two pools would be gone again at the first restart.
                 var schluessel = kv[0].Trim().Trim('"');
                 bool stunde = schluessel.Contains("Hour", StringComparison.OrdinalIgnoreCase);
                 bool basis = schluessel.Contains("Base", StringComparison.OrdinalIgnoreCase);

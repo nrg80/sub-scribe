@@ -95,7 +95,7 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M469 (operator order 11.11.2026, "aber wir fassen nur denselben release zusammen"): the ONE
+    /// F-M469 (operator order 11.11.2026, "but we only group the same release"): the ONE
     /// release group that supplies every aired episode, or null when the season is split over several.
     /// <para>
     /// A pack carries one release. A season whose eight episodes come from three encodes is not a pack,
@@ -385,7 +385,7 @@ public static partial class SeasonPack
     /// <param name="releaseName">File name without extension, or a release name.</param>
     /// <returns>Group token such as <c>Rapta</c>, or null.</returns>
     /// <remarks>
-    /// F-M430 (operator order 03.11.2026: "60 Prozent ist zuwenig"): the old rule — the last
+    /// F-M430 (operator order 03.11.2026: "60 percent is too little"): the old rule — the last
     /// <c>-</c>-segment and nothing else — read one of the four spellings the library uses. The reason
     /// for the misses was shape, not absence:
     /// <list type="bullet">
@@ -473,12 +473,12 @@ public static partial class SeasonPack
         int dash = name.LastIndexOf('-');
         if (dash > 0 && dash < name.Length - 1)
         {
-            // F-M761 (Befund 26.11.2026, Blade Runner 2099 S1 hiess "Blade Runner 2099 - S01E01 -
-            // Hades.mkv"): der Abschnitt hinter dem Bindestrich ist nur dann eine Gruppe, wenn der
-            // GANZE Abschnitt davor ein technisches Wort ist — genau wie im Punkt- und Leerzeichen-Zweig
-            // (LastTokenAfter). Vorher pruefte dieser Zweig nur die FORM des Endes, und ein einwortiger
-            // Folgentitel ("Hades") wurde zur Release-Gruppe, waehrend die mehrwortigen Titel derselben
-            // Staffel "?" blieben: die Staffel sah aus wie zwei Releases und bekam keinen Pack.
+            // F-M761 (finding 26.11.2026, Blade Runner 2099 S1 was called "Blade Runner 2099 - S01E01 -
+            // Hades.mkv"): the section behind the hyphen is a group only if the
+            // WHOLE section before it is a technical word — exactly as in the dot and space branch
+            // (LastTokenAfter). Before that, this branch only checked the SHAPE of the ending, and a one-word
+            // episode title ("Hades") became the release group, while the multi-word titles of the same
+            // season stayed "?": the season looked like two releases and got no pack.
             string davor = name[..dash].Trim();
             if (!IstFolgenmarke(davor) && IstTechnischerAbschnitt(davor))
             {
@@ -494,25 +494,25 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M761: ENDET der Abschnitt vor dem Bindestrich auf eine Folgenmarke (<c>S01E01</c>, <c>1x01</c>),
-    /// dann ist das, was danach kommt, ein Titel und keine Gruppe — <c>… - S04E01 - Episode Title.mkv</c>.
-    /// Nur das Ende zählt: <c>The.Rainmaker S02E01-HDTV-X64-NGP</c> trägt die Marke mitten im Abschnitt und
-    /// die Gruppe dahinter ist echt (gemessen 26.11.2026).
+    /// F-M761: does the section before the hyphen END on an episode marker (<c>S01E01</c>, <c>1x01</c>),
+    /// then whatever follows is a title and not a group — <c>… - S04E01 - Episode Title.mkv</c>.
+    /// Only the end counts: <c>The.Rainmaker S02E01-HDTV-X64-NGP</c> carries the marker in the middle of the section and
+    /// the group behind it is genuine (measured 26.11.2026).
     /// </summary>
-    /// <param name="abschnitt">Der Abschnitt vor dem letzten Bindestrich.</param>
-    /// <returns>True, wenn der Abschnitt auf einer Folgenmarke endet.</returns>
+    /// <param name="abschnitt">The section before the last hyphen.</param>
+    /// <returns>True if the section ends on an episode marker.</returns>
     private static bool IstFolgenmarke(string abschnitt)
         => Regex.IsMatch(abschnitt, @"([sS]\d{1,2}[eE]\d{1,3}|\d{1,2}x\d{1,3})\s*$");
 
     /// <summary>
-    /// F-M761: ist der Abschnitt vor dem Bindestrich technisch? Gemessen an der Bibliothek (26.11.2026)
-    /// steht dort <c>H.264</c>, <c>HEVC</c>, <c>x265</c>, <c>X64</c> oder <c>1080p</c> — und bei
-    /// Bibliotheksnamen die Folgenmarke. Die Punkte im Abschnitt sind KEIN Trenner für das Wort
-    /// (<c>H.264</c> bleibt eines), sie werden nur am Ende gelesen: das letzte Wort vor dem Bindestrich
-    /// gilt auch dann als technisch, wenn es auf <c>H.264</c> oder <c>DDP5.1</c> endet.
+    /// F-M761: is the section before the hyphen technical? Measured on the library (26.11.2026)
+    /// it holds <c>H.264</c>, <c>HEVC</c>, <c>x265</c>, <c>X64</c> or <c>1080p</c> — and, for
+    /// library names, the episode marker. The dots in the section are NO separator for the word
+    /// (<c>H.264</c> stays one), they are only read at the end: the last word before the hyphen
+    /// counts as technical even when it ends on <c>H.264</c> or <c>DDP5.1</c>.
     /// </summary>
-    /// <param name="abschnitt">Der Abschnitt vor dem letzten Bindestrich.</param>
-    /// <returns>True, wenn dort ein technisches Wort steht.</returns>
+    /// <param name="abschnitt">The section before the last hyphen.</param>
+    /// <returns>True if a technical word stands there.</returns>
     private static bool IstTechnischerAbschnitt(string abschnitt)
     {
         if (IsTechnicalToken(abschnitt) || EndetTechnisch(abschnitt))
@@ -520,8 +520,8 @@ public static partial class SeasonPack
             return true;
         }
 
-        // Auch der Bindestrich trennt Woerter: in "The.Rainmaker S02E01-HDTV-X64-NGP" ist das letzte Wort
-        // vor der Gruppe "X64" — ohne diese Trennung ginge die echte Gruppe NGP verloren.
+        // The hyphen separates words too: in "The.Rainmaker S02E01-HDTV-X64-NGP" the last word
+        // before the group is "X64" — without this split the real group NGP would be lost.
         string[] woerter = abschnitt.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
         if (woerter.Length == 0)
         {
@@ -532,11 +532,11 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M761: endet das Wort auf ein technisches Token? Fängt <c>WEB-DL.AAC2.0.H.264</c> und
-    /// <c>DDP5.1</c> ab, ohne dass der Punkt zum Trenner werden muss.
+    /// F-M761: does the word end on a technical token? Catches <c>WEB-DL.AAC2.0.H.264</c> and
+    /// <c>DDP5.1</c> without the dot having to become a separator.
     /// </summary>
-    /// <param name="wort">Ein Wort aus dem Abschnitt vor dem Bindestrich.</param>
-    /// <returns>True, wenn das Wort auf ein technisches Token endet.</returns>
+    /// <param name="wort">A word from the section before the hyphen.</param>
+    /// <returns>True if the word ends on a technical token.</returns>
     private static bool EndetTechnisch(string wort)
     {
         string[] teile = wort.Split('.', StringSplitOptions.RemoveEmptyEntries);
@@ -679,9 +679,9 @@ public static partial class SeasonPack
                 or "hdr" or "hdr10" or "dv" or "sdr" => true,
             "proper" or "repack" or "extended" or "uncut" or "remastered" => true,
 
-            // F-M761: gemessen an der Bibliothek (26.11.2026) — "The Rainmaker S02E01-HDTV-X64-NGP" und
-            // "…hevc10.SubS-Me7alh" tragen ihre Gruppe hinter diesen beiden Marken. Ohne sie verlören
-            // echte Gruppen ihren Namen, nur weil dort kein Codec steht.
+            // F-M761: measured on the library (26.11.2026) — "The Rainmaker S02E01-HDTV-X64-NGP" and
+            // "…hevc10.SubS-Me7alh" carry their group behind these two markers. Without them, real
+            // groups would lose their names only because no codec stands there.
             "x64" or "264" or "265" or "subs" or "sub" or "esub" => true,
             _ => false,
         };

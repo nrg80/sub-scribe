@@ -150,25 +150,25 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// F-M912 (Betreiber-Auftrag 05.12.2026: „Fitten am embedded ersten track … und ignorieren von
-    /// Sound beschreibungen / nicht gesprochener sprache"): die erste Tonspur, die GESPROCHEN wird.
+    /// F-M912 (operator order 05.12.2026: "fit on the embedded first track … and ignore sound
+    /// descriptions / non-spoken language"): the first audio track that is SPOKEN.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Bis 12.4.2.27 wählte der Fit die Spur über die SPRACHE des Untertitels
-    /// (<see cref="Choose"/>): Englisch, sonst englisch, sonst ohne Kennung. Das war die falsche
-    /// Frage. Der Ton, gegen den synchronisiert wird, ist der erste gesprochene Ton der Datei —
-    /// die Tonspur mit der Dialogsprache, nicht die mit dem Kürzel des Untertitels.
+    /// Until 12.4.2.27 the fit chose the track by the SUBTITLE's language
+    /// (<see cref="Choose"/>): English, else English, else without a tag. That was the wrong
+    /// question. The audio that is synced against is the file's first spoken audio —
+    /// the track with the dialogue language, not the one with the subtitle's code.
     /// </para>
     /// <para>
-    /// Übersprungen werden Spuren, deren Titel sie als Tonbeschreibung, Hörfilmfassung, Kommentar
-    /// oder reine Geräuschspur ausweist: eine Audiodeskription spricht über die Handlung und liefert
-    /// eine andere Sprechkurve als der Dialog. Welche Spur man HÖRT, bleibt dem Betreiber überlassen —
-    /// diese Wahl betrifft nur, welche Spur der Vergleich LIEST.
+    /// Tracks are skipped whose title marks them as an audio description, an audio-description version, a commentary
+    /// or a pure sound-effects track: an audio description speaks over the plot and delivers
+    /// a different speech curve than the dialogue. Which track one HEARS stays up to the operator —
+    /// this choice only concerns which track the comparison READS.
     /// </para>
     /// </remarks>
-    /// <param name="streams">Die Spuren des Gegenstands, in Behälterreihenfolge.</param>
-    /// <returns>Die Wahl; ohne Tonspuren Position 0, wie vorher.</returns>
+    /// <param name="streams">The item's tracks, in container order.</param>
+    /// <returns>The choice; without audio tracks position 0, as before.</returns>
     public static Choice ChooseSpoken(IEnumerable<MediaStream>? streams)
     {
         var audio = (streams ?? [])
@@ -193,22 +193,22 @@ public static class AudioTrackChoice
             return new Choice(i, 1, grund, audio.Count);
         }
 
-        // Nur Tonbeschreibungen in der Datei: dann bleibt die erste Spur — irgendein Ton ist
-        // besser als kein Vergleich, und die Signifikanzprüfung entscheidet ohnehin danach.
+        // Only sound descriptions in the file: then the first track stays — some audio is
+        // better than no comparison, and the significance check decides along those lines anyway.
         return new Choice(FallbackPosition, 3, "every track is marked as a sound description — first position", audio.Count);
     }
 
     /// <summary>
-    /// F-M912: Kennzeichnet ein VERÖFFENTLICHUNGSNAME eine Fassung für Tonbeschreibung oder eine
-    /// Spur ohne Dialog („Sound Description", „Audio Description", „Hörfilmfassung")?
+    /// F-M912: Does a RELEASE NAME mark a version for sound description or a
+    /// track without dialogue ("Sound Description", "Audio Description", "Hörfilmfassung")?
     /// </summary>
     /// <remarks>
-    /// Der Name einer Quelle ist kein Spurtitel: er trägt Punkte, Unterstriche und Jahreszahlen.
-    /// Deshalb werden die Trennzeichen zu Leerzeichen, bevor dieselben Kennungen greifen; das Kürzel
-    /// <c>AD</c> zählt nur als eigenes Wort.
+    /// A source's name is not a track title: it carries dots, underscores and years.
+    /// Therefore the separators become spaces before the same markers apply; the abbreviation
+    /// <c>AD</c> only counts as a word of its own.
     /// </remarks>
-    /// <param name="releaseName">Der Name, wie ihn die Quelle liefert (darf fehlen).</param>
-    /// <returns>Wahr, wenn der Kandidat nicht als Dialog gelesen werden darf.</returns>
+    /// <param name="releaseName">The name as the source delivers it (may be absent).</param>
+    /// <returns>True if the candidate must not be read as dialogue.</returns>
     public static bool IsSoundDescriptionRelease(string? releaseName)
     {
         if (string.IsNullOrWhiteSpace(releaseName))
@@ -226,8 +226,8 @@ public static class AudioTrackChoice
             return true;
         }
 
-        // „AD" allein als Wort: in „Audio Description" steckt es nicht, in „AD" (dem üblichen
-        // Kürzel) schon.
+        // "AD" alone as a word: in "Audio Description" it is not contained, in "AD" (the usual
+        // abbreviation) it is.
         foreach (string wort in normalisiert.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (wort.Equals("ad", StringComparison.OrdinalIgnoreCase))
@@ -240,10 +240,10 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// Kennzeichnet ein Spurtitel eine Tonbeschreibung, Hörfilmfassung oder einen Kommentar?
+    /// Does a track title mark a sound description, an audio-description version or a commentary?
     /// </summary>
-    /// <param name="title">Der Titel der Spur, wie ihn der Behälter trägt (darf fehlen).</param>
-    /// <returns>Wahr, wenn die Spur nicht als Dialog gelesen werden darf.</returns>
+    /// <param name="title">The track's title as the container carries it (may be absent).</param>
+    /// <returns>True if the track must not be read as dialogue.</returns>
     public static bool IsSoundDescription(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -264,9 +264,9 @@ public static class AudioTrackChoice
     }
 
     /// <summary>
-    /// Die Kennungen, an denen eine Spur als Beschreibung oder Kommentar erkannt wird. „ad" allein
-    /// steht nicht darin: es trifft sonst jedes „Adult" und jedes „Audio Description"-Kürzel in
-    /// einem fremden Wort. Erkannt wird es nur als eigenes Wort (<c>ad</c> zwischen Trennzeichen).
+    /// The markers by which a track is recognised as description or commentary. "ad" alone
+    /// is not among them: otherwise it would hit every "Adult" and every "Audio Description" abbreviation inside
+    /// a foreign word. It is only recognised as a word of its own (<c>ad</c> between separators).
     /// </summary>
     private static readonly string[] SoundDescriptionMarks =
     [

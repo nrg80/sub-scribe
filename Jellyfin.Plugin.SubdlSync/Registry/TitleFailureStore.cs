@@ -8,52 +8,52 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M608 (Operator-Anweisung 18.11.2026: „Anlegen, nachsuchen, fail 1: 2 Sekunden pause, fail 2: 4
-/// sekunden pause, fail 3: 8 Sekunden pause. Fail4: alles pairs des movies der serie dauerhaft
-/// schließen" — und „Bei tvst und mst natürlich nur"): das **Anlegen und Nachsuchen** eines Titels wird
-/// gestaffelt wiederholt, und nach dem letzten Fehlschlag ist der Titel **geschlossen**.
+/// F-M608 (operator instruction 18.11.2026: "Create, look up, fail 1: 2 seconds pause, fail 2: 4
+/// seconds pause, fail 3: 8 seconds pause. Fail4: permanently close all pairs of the movie of the series"
+/// — and "at tvst and mst of course only"): the **creation and lookup** of a title is
+/// repeated in stages, and after the last failure the title is **closed**.
 /// <para>
-/// Warum nur die zwei Adressen mit Anlage: subdl hat keinen solchen Schritt — dort wird ein Untertitel
-/// eingereicht und fertig. Bei tvsubtitles und moviesubtitles muss dagegen erst die Serie bzw. der Film
-/// angelegt und dann wiedergefunden werden; die Seite braucht dafür manchmal einen Moment, und genau
-/// dieser Moment ist der Grund fuer die Pausen 2 s / 4 s / 8 s.
+/// Why only the two addresses with creation: subdl has no such step — there a subtitle is
+/// submitted and that is it. At tvsubtitles and moviesubtitles, by contrast, the show or the movie must first be
+/// created and then found again; the site sometimes needs a moment for that, and exactly
+/// that moment is the reason for the pauses 2 s / 4 s / 8 s.
 /// </para>
 /// <para>
-/// Die Sperre haengt am **Titel** (IMDb-Kennung, sonst TMDb-Kennung), nicht am Inhalt: sie schliesst
-/// damit alle Paare dieses Films bzw. dieser Serie auf einmal — genau wie angewiesen. Sie faellt durch
-/// <see cref="Clear"/> weg, also wenn ein Versuch gelingt.
+/// The lock hangs on the **title** (IMDb id, otherwise TMDb id), not on the content: it therefore closes
+/// all pairs of this movie or show at once — exactly as instructed. It falls away via
+/// <see cref="Clear"/>, that is, when an attempt succeeds.
 /// </para>
 /// <para>
-/// F-M771 (Bediener 27.11.2026: „Naja, nach 7 Tagen könnte man erneut schauen."): die Sperre ist eine
-/// **Pause, kein Ende**. Nach <see cref="ProbePause"/> oeffnet der Titel sich fuer **einen** Versuch, mit
-/// einem aus dem Schluessel abgeleiteten Versatz von wenigen Stunden, damit nicht alle geschlossenen
-/// Titel im selben Moment anklopfen. Gelingt die Probe, faellt die Sperre; scheitert sie, wird sofort
-/// wieder geschlossen und der Anker neu geschrieben. Vorher hielt die Sperre fuer immer, und weil ein
-/// geschlossener Titel die Leiter ueberspringt, konnte ihn ausser einem Reset nichts mehr oeffnen.
+/// F-M771 (operator 27.11.2026: "Well, after 7 days one could look again."): the lock is a
+/// **pause, not an end**. After <see cref="ProbePause"/> the title opens for **one** attempt, with
+/// an offset of a few hours derived from the key, so that not all closed
+/// titles knock at the same moment. If the probe succeeds, the lock falls; if it fails, it is
+/// closed again at once and the anchor rewritten. Before, the lock held forever, and because a
+/// closed title skips the ladder, nothing but a reset could open it again.
 /// </para>
 /// </summary>
 public static class TitleFailureStore
 {
     /// <summary>
     /// Number of failed attempts after which a title is closed. Two since the operator shortened the
-    /// ladder on 29.11.2026 ("Ja mit der Pause würde ich die ladder bitte auf 2 statt 4 Versuche
-    /// kürzen") — the five day pause from F-M771 does the waiting, so a second try inside the run is
+    /// ladder on 29.11.2026 ("Yes, with the pause I would please shorten the ladder to 2 instead of 4 attempts
+    /// " — the five day pause from F-M771 does the waiting, so a second try inside the run is
     /// enough; the third and fourth try only cost 12 seconds per title during an outage.
     /// </summary>
     public const int ClosingAttempt = 2;
 
     /// <summary>
     /// F-M771: how long a closed title stays closed before it gets its one probe. Five days since the
-    /// operator shortened the pause on 03.12.2026 („Evtl hier die titelsperre auf 5 tages anpassen“).
+    /// operator shortened the pause on 03.12.2026 ("Maybe adjust the title lock to 5 days here").
     /// </summary>
     public static readonly TimeSpan ProbePause = TimeSpan.FromDays(5);
 
     /// <summary>
-    /// F-M974 (Betreiber-Anweisung 11.12.2026: „Kaskade 5 tage, 30 tage, 90 tage, nie einführen"):
-    /// Die Sperre waechst mit jedem erneuten Schliessen. Erste Sperre fuenf Tage, zweite dreissig,
-    /// dritte neunzig, ab der vierten gilt der Titel als endgueltig geschlossen. Der Grund: derselbe
-    /// falsche Titeltreffer wurde bisher alle fuenf Tage erneut gesucht, ohne dass sich etwas aendern
-    /// konnte.
+    /// F-M974 (operator instruction 11.12.2026: "Cascade 5 days, 30 days, 90 days, never"):
+    /// The lock grows with every renewed closing. First lock five days, second thirty,
+    /// third ninety, from the fourth on the title counts as permanently closed. The reason: the same
+    /// wrong title match was searched again every five days without anything being able to change
+    /// it.
     /// </summary>
     public static readonly TimeSpan[] CloseLadder =
     {
@@ -63,7 +63,7 @@ public static class TitleFailureStore
     };
 
     /// <summary>
-    /// F-M974: die Stufe, ab der nicht mehr geoeffnet wird (die vierte Sperre).
+    /// F-M974: the stage at which it is no longer opened (the fourth lock).
     /// </summary>
     public const int NeverRung = 4;
 
@@ -79,20 +79,20 @@ public static class TitleFailureStore
     private static ScribeSqliteContext? _db;
 
     /// <summary>
-    /// F-M615 (Operator-Anweisung 18.11.2026: „Do it"): ein Protokoll, damit ein stiller Fehlschlag
-    /// nicht mehr unsichtbar bleibt. Bis hierher fingen <see cref="IsClosed"/>, <see cref="Close"/>,
-    /// <see cref="Note"/> und <see cref="Clear"/> jede Ausnahme ohne Wort ab — die Titelsperre hielt
-    /// deshalb in vier Laeufen nicht, und niemand konnte sehen, warum.
+    /// F-M615 (operator instruction 18.11.2026: "Do it"): a log, so that a silent failure
+    /// no longer stays invisible. Until now <see cref="IsClosed"/>, <see cref="Close"/>,
+    /// <see cref="Note"/> and <see cref="Clear"/> caught every exception without a word — the title lock
+    /// therefore did not hold in four runs, and nobody could see why.
     /// </summary>
     private static ILogger? _log;
 
-    /// <summary>Warnung „Store nicht angehaengt" nur einmal je Prozess.</summary>
+    /// <summary>Warning "store not attached" only once per process.</summary>
     private static bool _warnedNoStore;
 
     /// <summary>
-    /// F-M615: haengt das Protokoll an. Ohne Protokoll bleibt das Verhalten wie vorher, nur stumm.
+    /// F-M615: attaches the log. Without a log the behaviour stays as before, only silent.
     /// </summary>
-    /// <param name="log">Das Protokoll des Plugins.</param>
+    /// <param name="log">The log of the plugin.</param>
     public static void AttachLogger(ILogger? log)
     {
         lock (Gate)
@@ -124,12 +124,12 @@ public static class TitleFailureStore
         => (source ?? string.Empty).Trim().ToLowerInvariant() + "|" + (titleId ?? string.Empty).Trim().ToLowerInvariant();
 
     /// <summary>
-    /// F-M610 (Operator-Frage 18.11.2026: „Anzeichen dafür das wir zuviel schließen/ uberblocken?"): diese
-    /// Gruende sind ein BELEG („die Seite fuehrt den Titel, die Kennung ist nur nicht lesbar") und KEIN
-    /// Nein — sie duerfen einen Titel nicht dauerhaft schliessen. Vor F-M610 tat die Leiter genau das:
-    /// 12 Titel lagen in der Sperre, obwohl die Seite sie fuehrt (gemessen 18.11.2026: 57 Zeilen
-    /// <c>exists-id-not-readable</c>, 29 Zeilen <c>exists-other-year</c>). Eine solche Zeile wird beim
-    /// Lesen verworfen statt befolgt — kein Aufraeumlauf noetig.
+    /// F-M610 (operator question 18.11.2026: "Signs that we close/overblock too much?"): these
+    /// reasons are EVIDENCE ("the site carries the title, the identifier is just not readable") and NOT a
+    /// no — they must not close a title permanently. Before F-M610 the ladder did exactly that:
+    /// 12 titles lay in the lock although the site carries them (measured 18.11.2026: 57 rows
+    /// <c>exists-id-not-readable</c>, 29 rows <c>exists-other-year</c>). Such a row is discarded on
+    /// reading instead of obeyed — no cleanup run needed.
     /// </summary>
     private static readonly string[] EvidenceReasons =
     {
@@ -172,8 +172,8 @@ public static class TitleFailureStore
                     return false;
                 }
 
-                // F-M610: eine Sperre, die auf einem Beleg beruht, ist keine Sperre. Sie faellt hier weg
-                // (auch aus dem Store, damit die Zaehlung nicht weiterlaeuft).
+                // F-M610: a lock resting on evidence is no lock. It falls away here
+                // (also from the store, so that the count does not keep running).
                 if (EvidenceReasons.Any(e => string.Equals(e, row.Reason, StringComparison.OrdinalIgnoreCase)))
                 {
                     var alt = db.TitleFailureRows.FirstOrDefault(r => r.Id == id);
@@ -186,8 +186,8 @@ public static class TitleFailureStore
                     return false;
                 }
 
-                // F-M771: die Sperre ist eine Pause. Ist sie abgelaufen, gilt der Titel als offen und
-                // bekommt genau einen Versuch — die Leiter fragt dafuer IsProbe.
+                // F-M771: the lock is a pause. Once it has expired, the title counts as open and
+                // gets exactly one attempt — the ladder asks IsProbe for that.
                 if (DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings))
                 {
                     _log?.LogInformation(
@@ -285,7 +285,7 @@ public static class TitleFailureStore
 
                 row.Closed = true;
                 row.Attempts = ClosingAttempt;
-                row.Closings += 1; // F-M974: jede weitere Sperre eine Stufe hoeher
+                row.Closings += 1; // F-M974: every further lock one stage higher
                 row.Reason = Trunc(reason, 200);
                 row.Written = DateTime.UtcNow;
                 db.SaveChanges();
@@ -301,8 +301,8 @@ public static class TitleFailureStore
         }
         catch (Exception ex)
         {
-            // Eine Sperre, die nicht gespeichert werden kann, kostet nur einen weiteren Versuch — aber
-            // jetzt steht im Protokoll, dass es passiert ist (F-M615).
+            // A lock that cannot be saved costs only one further attempt — but
+            // now the log says that it happened (F-M615).
             _log?.LogWarning("[Sub Scribe] title store: closing {Key} failed: {Type}: {Msg} (F-M615)", id, ex.GetType().Name, ex.Message);
         }
     }
@@ -335,7 +335,7 @@ public static class TitleFailureStore
         }
         catch (Exception)
         {
-            // Hygiene, kein Muss.
+            // Hygiene, not a must.
         }
     }
 
@@ -343,23 +343,23 @@ public static class TitleFailureStore
         => string.IsNullOrEmpty(text) ? string.Empty : (text.Length <= max ? text : text[..max]);
 
     /// <summary>
-    /// F-M771: der Moment, an dem eine zu <paramref name="closedAt"/> geschlossene Sperre ihre Probe
-    /// bekommt — die Pause plus ein Versatz aus dem Schluessel.
+    /// F-M771: the moment at which a lock closed at <paramref name="closedAt"/> gets its probe
+    /// — the pause plus an offset from the key.
     /// <para>
-    /// WARUM DER VERSATZ AUS DEM SCHLUESSEL KOMMT: ein Zufallswert je Aufruf wuerde bei jedem Lesen
-    /// springen, und ein fester Versatz wuerde alle Titel im selben Moment oeffnen. Aus dem Schluessel
-    /// gerechnet ist er fuer einen Titel immer gleich und ueber die Titel gestreut.
+    /// WHY THE OFFSET COMES FROM THE KEY: a random value per call would
+    /// jump on every read, and a fixed offset would open all titles at the same moment. Computed from the key
+    /// it is always the same for one title and spread across the titles.
     /// </para>
     /// </summary>
-    /// <param name="closedAt">Wann geschlossen wurde (UTC).</param>
-    /// <param name="lockKey">Der Schluessel der Sperre.</param>
-    /// <returns>Der Zeitpunkt (UTC), ab dem die Probe laeuft.</returns>
+    /// <param name="closedAt">When it was closed (UTC).</param>
+    /// <param name="lockKey">The key of the lock.</param>
+    /// <returns>The point in time (UTC) from which the probe runs.</returns>
     public static DateTime ReopenAt(DateTime closedAt, string lockKey)
         => ReopenAt(closedAt, lockKey, 1);
 
     /// <summary>
-    /// F-M974: dieselbe Rechnung mit der Stufe aus der Kaskade. Die vierte Sperre oeffnet nie wieder,
-    /// deshalb <see cref="DateTime.MaxValue"/>.
+    /// F-M974: the same calculation with the stage from the cascade. The fourth lock never opens again,
+    /// hence <see cref="DateTime.MaxValue"/>.
     /// </summary>
     /// <param name="closedAt">When the title was closed.</param>
     /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
@@ -378,9 +378,9 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// F-M771: wahr, wenn dieser Titel gerade seine Probe bekommt — dann laeuft die Leiter <b>einen</b>
-    /// Zug statt der vollen Leiter. Ohne diese Antwort wuerde eine abgelaufene Sperre wieder alle Zuege
-    /// fahren, und die Probe waere keine Probe.
+    /// F-M771: true when this title is getting its probe right now — then the ladder runs <b>one</b>
+    /// pass instead of the full ladder. Without this answer an expired lock would again run all
+    /// passes, and the probe would be no probe.
     /// </summary>
     /// <param name="source">The address.</param>
     /// <param name="titleId">The title's id.</param>
@@ -410,8 +410,8 @@ public static class TitleFailureStore
     }
 
     /// <summary>
-    /// F-M771: ein stabiler Hash ueber den Schluessel. <c>string.GetHashCode</c> ist es nicht — der
-    /// wechselt zwischen Prozessen, und der Versatz soll beim naechsten Start derselbe sein.
+    /// F-M771: a stable hash over the key. <c>string.GetHashCode</c> is not — it
+    /// changes between processes, and the offset should be the same at the next start.
     /// </summary>
     /// <param name="text">The lock key.</param>
     /// <returns>The hash.</returns>
@@ -431,7 +431,7 @@ public static class TitleFailureStore
     {
         lock (Gate)
         {
-            // F-M617: erst selbst helfen (wie der TMDb-Store seit F-M545), dann warnen.
+            // F-M617: help itself first (like the TMDb store since F-M545), then warn.
             if (_db == null)
             {
                 try
@@ -440,7 +440,7 @@ public static class TitleFailureStore
                 }
                 catch (Exception)
                 {
-                    // Kein Plugin-Kontext erreichbar.
+                    // No plugin context reachable.
                 }
             }
 

@@ -27,8 +27,8 @@ public enum QuotaRead
     Unreadable,
 
     /// <summary>
-    /// F-M835: nur das STUNDEN-Budget ist aufgebraucht. Die Quelle pausiert für diesen Lauf, ohne
-    /// Recovery-Feuer — ein Feuer wäre in einer Stunde von selbst fällig.
+    /// F-M835: only the HOUR budget is exhausted. The source pauses for this run, without
+    /// a recovery fire — a fire would come due on its own in an hour.
     /// </summary>
     Paused
 }

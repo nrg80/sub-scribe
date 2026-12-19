@@ -51,8 +51,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // (3 attempts) instead of surfacing as a cancellation. HttpClient.Timeout is disabled
         // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
         // and cancel them mid-sequence.
-        // F-M547: die API-Pause sitzt INNEN (jeder Versuch zaehlt), der Retry aussen.
-        // F-M955: diese Kette fragt TMDb — sie haelt den Abstand VOR dem Aufruf.
+        // F-M547: the API pause sits INSIDE (every attempt counts), the retry outside.
+        // F-M955: this chain queries TMDb — it keeps the spacing BEFORE the call.
         var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler(), tmdbSlot: true));
         var chain = new Api.ApiSearchCacheHandler(retry);
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
@@ -67,16 +67,16 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // the identity is set once here as the client's own default rather than at a fourth site.
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ScribeApiClient.DefaultUserAgent);
 
-        // F-M729/F-M730: der Zugang steht NICHT mehr hier. Jede Engine setzt ihn aus ihrer eigenen Datei
-        // (`sources/<key>.json`), sobald sie den Client benutzt — die Plugin-Konfiguration ist für die
-        // Quellen keine zweite Ablage mehr.
-        // F-M1091: erst HIER laeuft der echte Dienst — der Cache-Index bleibt in Testlaeufen aus,
-        // weil der native SQLite-Anbieter dort nicht gestartet ist und ein Aufruf den Prozess beendet.
+        // F-M729/F-M730: the credential does NOT live here any more. Each engine sets it from its own file
+        // (`sources/<key>.json`) as soon as it uses the client — the plugin configuration is no
+        // second store for the sources any more.
+        // F-M1091: only HERE does the real service run — the cache index stays off in test runs,
+        // because the native SQLite provider is not started there and a call would kill the process.
         Registry.CacheIndex.MarkHostReady();
         try
         {
-            // F-M1091: der Index steht ab dem Start, nicht erst ab dem ersten Lauf — sonst meldet die
-            // Diagnose "off", obwohl die Ablage laengst gefuellt ist.
+            // F-M1091: the index is up from startup, not only from the first run — otherwise diagnostics
+            // report "off" although the store has long been filled.
             Registry.CacheIndex.Configure(Plugin.Instance?.DataFolderPath);
         }
         catch (Exception)
@@ -151,8 +151,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         var limiter = new GlobalRateLimiter(config.UploadsPerHour, config.MinCallPauseSec);
         var searchTracker = new DownloadSearchTracker(db, loggerFactory.CreateLogger<DownloadSearchTracker>());
         var qaFails = new QaFailTracker(db, loggerFactory.CreateLogger<QaFailTracker>());
-        // F-M891: eigene Melde-Datenbank (sub-scribe-reports.sqlite) — 65 Tage Vorhaltezeit, eigener
-        // Reset-Scope, eigener Aufräumlauf im Refresh-Task.
+        // F-M891: separate report database (sub-scribe-reports.sqlite) — 65-day retention, its own
+        // reset scope, its own cleanup run in the refresh task.
         var reports = new Data.ReportStore(
             Plugin.Instance?.DataFolderPath ?? string.Empty,
             loggerFactory.CreateLogger("Sub Scribe-Report"));
@@ -191,8 +191,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<TmdbImdbResolver>(sp =>
         {
             // F-M235: same retry discipline for the DI-resolved resolver.
-            // F-M547: dieselbe Kette wie in BuildApiClient — eine Regel, zwei Baustellen.
-            // F-M955: TMDb-Kette — Abstand vor dem Aufruf.
+            // F-M547: the same chain as in BuildApiClient — one rule, two sites.
+            // F-M955: TMDb chain — spacing before the call.
             var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler(), tmdbSlot: true));
             var chain = new Api.ApiSearchCacheHandler(retry);
             Api.ExternalApiPacer.Configure(Plugin.Instance!.Configuration.MinCallPauseSec);
@@ -202,7 +202,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             retry.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Retry] {Msg}", msg);
             return new TmdbImdbResolver(http, Plugin.Instance!.Configuration.TmdbApiKey);
         });
-        // F-M1073: beim Herunterfahren haengen die Registries ihren Kontext ab.
+        // F-M1073: on shutdown the registries detach their context.
         serviceCollection.AddHostedService<ScribeRegistryUnbinder>();
         serviceCollection.AddSingleton<ScribeEventDispatcher>();
         serviceCollection.AddSingleton<ScribeSchedulerCoordinator>();

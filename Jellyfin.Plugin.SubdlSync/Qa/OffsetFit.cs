@@ -141,30 +141,30 @@ public static class OffsetFit
     public const int MinSegFloor = 40;
 
     /// <summary>
-    /// F-M930 (Betreiber-Befund 07.12.2026: „Around minute 53 it is about a second or little more
-    /// out of sync"): Breite des Fensters, in dem nach einem STEHENGEBLIEBENEN Rest gesucht wird.
-    /// Der Hauptweg kann so etwas nicht sehen — sein kleinstes Segment ist ein Zwölftel der Zeilen
-    /// (auf BCS S05E10: 81 Zeilen = 6,9 Minuten), ein Fehler über zwei Minuten bleibt darunter.
+    /// F-M930 (operator finding 07.12.2026: "Around minute 53 it is about a second or little more
+    /// out of sync"): width of the window in which a LEFTOVER residual offset is searched for.
+    /// The main path cannot see such a thing — its smallest segment is a twelfth of the lines
+    /// (on BCS S05E10: 81 lines = 6.9 minutes), an error over two minutes stays below that.
     /// </summary>
     public const double LocalWindowSeconds = 120.0;
 
-    /// <summary>F-M930: Schrittweite der Fenster des Restabgleichs.</summary>
+    /// <summary>F-M930: step size of the windows of the residual pass.</summary>
     public const double LocalHopSeconds = 60.0;
 
-    /// <summary>F-M930: kleinste Zeilenzahl, über die ein Fenster urteilen darf.</summary>
+    /// <summary>F-M930: smallest number of lines a window may judge.</summary>
     public const int LocalMinCues = 12;
 
     /// <summary>
-    /// F-M930: wie weit zwei überlappende Fenster auseinanderliegen dürfen, um als BESTÄTIGUNG
-    /// füreinander zu gelten. Ein einzelnes Fenster reicht nicht — es findet in Musik und dichten
-    /// Dialogen für jeden Versatz ein Argument.
+    /// F-M930: how far apart two overlapping windows may lie to count as CONFIRMATION
+    /// for each other. A single window is not enough — in music and dense
+    /// dialogue it finds an argument for every offset.
     /// </summary>
     public const double LocalAgreeToleranceSec = 0.5;
 
     /// <summary>
-    /// F-M930: die Obergrenze des Restabgleichs. Sie ist der Grund, warum er nichts kaputt machen
-    /// kann: der Hauptweg darf bis 20 s schieben, dieser Weg nur bis 2 s. Was darüber liegt, war
-    /// nie ein stehengebliebener Rest, sondern ein anderer Schnitt.
+    /// F-M930: the upper bound of the residual pass. It is the reason why it cannot break
+    /// anything: the main path may shift up to 20 s, this path only up to 2 s. What lies
+    /// above that was never a leftover residual, but a different cut.
     /// </summary>
     public const double LocalMaxShiftSec = 2.0;
 
@@ -705,10 +705,10 @@ public static class OffsetFit
         double measuredLargest = largest;
         double measuredScoreAfter = scoreAfter;
 
-        // F-M930: der Hauptweg hat nichts zu tun — dann (und NUR dann) sucht der Restabgleich nach
-        // Stellen, die einzeln einen kleinen Versatz belegen. Bewusst hinter dem Urteil: was der
-        // Hauptweg durchlaesst, wird nicht angetastet, und die Paritaet zur Referenz auf den
-        // bekannt guten Dateien bleibt bestehen.
+        // F-M930: the main path has nothing to do — then (and ONLY then) the residual pass looks
+        // for places that prove a small offset individually. Deliberately behind the verdict: what
+        // the main path lets through is not touched, and the parity with the reference on the
+        // known-good files remains intact.
         if (cause != RevertCause.None
             && LocalPass(starts, ends, fst, fen, s, w, sRaw, nCues, cueWeights, scoreBefore) is { } lokal)
         {
@@ -751,12 +751,12 @@ public static class OffsetFit
     }
 
     /// <summary>
-    /// F-M930: der Restabgleich — sucht in Fenstern von <see cref="LocalWindowSeconds"/> nach einem
-    /// kleinen Versatz, den der Hauptweg als Ganzes nicht belegen konnte.
+    /// F-M930: the residual pass — searches in windows of <see cref="LocalWindowSeconds"/> for a
+    /// small offset that the main path could not prove as a whole.
     /// <para>
-    /// Gemessen an Better Call Saul S05E10 (675 Zeilen, Ton aus dem Jellyfin-Transcode): der
-    /// Hauptweg sagt „nichts zu tun", der Betreiber hoert bei Minute 53 etwa eine Sekunde. Der
-    /// Abgleich findet 41 Zeilen ab 42:22 mit 1,00 s, t = +2,63, Passung 0,5286 -> 0,5306.
+    /// Measured on Better Call Saul S05E10 (675 lines, audio from the Jellyfin transcode): the
+    /// main path says "nothing to do", the operator hears about a second of drift at minute 53.
+    /// The pass finds 41 lines from 42:22 with 1.00 s, t = +2.63, fit 0.5286 -> 0.5306.
     /// </para>
     /// </summary>
     /// <param name="allStarts">Cue starts of ALL cues.</param>
@@ -873,11 +873,11 @@ public static class OffsetFit
             fenster.Add((scoredStarts[idx[0]], scoredStarts[idx[^1]], States[best]));
         }
 
-        // F-M930: ein Fenster allein zaehlt nicht. Zwei UEBERLAPPENDE Fenster muessen denselben
-        // Versatz sehen (Toleranz LocalAgreeToleranceSec) — sonst ist es eine Szene, die jeden
-        // Versatz gleich gut „erklaert" (Musik, Stille, dichte Rede). Gemessen an BCS S05E10:
-        // 43,5-46,5 min und 45,0-48,0 min sagen beide -1,00 s (t 3,18 und 2,50), waehrend ein
-        // einzelnes Fenster bei 28,5 min +1,75 s mit t 2,15 behauptete und keinen Nachbarn hatte.
+        // F-M930: one window alone does not count. Two OVERLAPPING windows must see the same
+        // offset (tolerance LocalAgreeToleranceSec) — otherwise it is a scene that "explains"
+        // every offset equally well (music, silence, dense speech). Measured on BCS S05E10:
+        // 43.5–46.5 min and 45.0–48.0 min both say -1.00 s (t 3.18 and 2.50), while a
+        // single window at 28.5 min claimed +1.75 s with t 2.15 and had no neighbour.
         var stabil = new List<(double Ab, double Bis, double Versatz)>();
         foreach ((double ab, double bis, double versatz) in fenster)
         {
@@ -904,11 +904,11 @@ public static class OffsetFit
                 continue;
             }
 
-            // F-M930: eine Zeile erbt den MITTLEREN Versatz der stabilen Fenster, die sie decken —
-            // nicht den des zuletzt gelaufenen. Zwei bestaetigte Fenster duerfen sich um 0,5 s
-            // unterscheiden; uebernimmt die Zeile mal den einen, mal den anderen Wert, waechst die
-            // Streuung im gepoolten Test und reisst den Beleg knapp unter die Schwelle (gemessen an
-            // BCS S01E04 mit gepflanztem -1,2 s: Fenster +1,25 und +1,00, gepoolt t = +1,96).
+            // F-M930: a line inherits the MEAN offset of the stable windows that cover it —
+            // not that of the one that ran last. Two confirmed windows may differ by 0.5 s;
+            // if a line takes one value sometimes and the other at other times, the scatter
+            // in the pooled test grows and tears the evidence just below the threshold (measured on
+            // BCS S01E04 with a planted -1.2 s: windows +1.25 and +1.00, pooled t = +1.96).
             var deckend = new List<double>();
             foreach ((double ab, double bis, double versatz) in stabil)
             {
@@ -953,8 +953,8 @@ public static class OffsetFit
             return null;
         }
 
-        // Auf ALLE Zeilen abbilden: eine Zeile ohne eigenen Beleg erbt den Versatz der letzten
-        // belegten Zeile davor — dieselbe Regel, die der Hauptweg fuer Musikzeilen anwendet.
+        // Map onto ALL lines: a line without evidence of its own inherits the offset of the last
+        // proven line before it — the same rule the main path applies to music lines.
         var eff = new double[nCues];
         int letzte = -1;
         for (int c = 0; c < nCues; c++)
@@ -1011,11 +1011,11 @@ public static class OffsetFit
         }
 
 
-        // F-M930: der Beleg des Restabgleichs ist der t JE FENSTER (t >= 2 ueber dessen eigene
-        // Zeilen), und zwei ueberlappende Fenster muessen ihn stuetzen. Das gepoolte t ueber alle
-        // bewegten Zeilen wuerde genau das verwaschen, was der Hauptweg schon einmal verwaschen hat
-        // (BCS S01E04, gepflanzt -1,2 s: Fenster t 2,62 und 2,44, gepoolt t 1,96). Er verlangt
-        // deshalb nur noch, dass die Passung steigt und ein Versatz die Schwelle erreicht.
+        // F-M930: the evidence of the residual pass is the t PER WINDOW (t >= 2 over its own
+        // lines), and two overlapping windows must support it. The pooled t over all moved
+        // lines would water down exactly what the main path has already watered down once
+        // (BCS S01E04, planted -1.2 s: window t 2.62 and 2.44, pooled t 1.96). It therefore
+        // now only demands that the fit rises and an offset reaches the threshold.
         RevertCause ursache = ClassifyCause(moved, scoreBefore, nach, tMoved, largest);
         bool belegtGenug = ursache == RevertCause.None
             || (ursache == RevertCause.NotSignificant
@@ -1463,8 +1463,8 @@ public static class OffsetFit
     /// is testable without decoding audio — the dry run over the real library caught this table putting a
     /// clearly-worse correction (t = -3.74, score 0.5032 -> 0.4914) into the hunting class.
     /// <para>
-    /// Significance settles the class (operator 18.10.2026: "Signifikanz über 2 ist Pflicht für
-    /// verbesserte subs"). There is no such thing as a MATERIAL score improvement without significance:
+    /// Significance settles the class (operator 18.10.2026: "significance above 2 is mandatory for
+    /// improved subs"). There is no such thing as a MATERIAL score improvement without significance:
     /// +0.0131 at t = +1.54, +0.0076 at t = +1.71 and +0.0036 at t = +0.57 are all under 2 and therefore
     /// prove nothing — they are "not sufficiently evidenced", which keeps the reserved 9x and pulls the
     /// next candidate. Only a SIGNIFICANT worsening (t &lt;= -DeployZ: untreated better) or a difference

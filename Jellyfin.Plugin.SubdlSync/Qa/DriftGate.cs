@@ -73,10 +73,10 @@ public static class DriftGate
     public const double MinGapSec = 0.25;
 
     /// <summary>
-    /// F-M932: Anteil der Zeilen mit Kleinbuchstaben, ab dem eine Datei als gemischt geschrieben
-    /// gilt. Darunter entfaellt die Grossbuchstaben-Regel, weil sie in dieser Datei nichts
-    /// unterscheidet. Gemessen ueber die Testbank: Franzoesisch, Englisch, Polnisch, Spanisch,
-    /// Ungarisch, Tuerkisch, Italienisch und Deutsch 96 bis 100 Prozent, Russisch 100, Arabisch 0.
+    /// F-M932: share of lines with lower-case letters above which a file counts as mixed case.
+    /// Below it the all-caps rule is dropped, because in this file it distinguishes
+    /// nothing. Measured across the test bank: French, English, Polish, Spanish,
+    /// Hungarian, Turkish, Italian and German 96 to 100 percent, Russian 100, Arabic 0.
     /// </summary>
     public const double CapsRuleMinLowercaseShare = 0.25;
 
@@ -215,9 +215,9 @@ public static class DriftGate
             return ([], [], []);
         }
 
-        // F-M932: die Grossbuchstaben-Regel gilt nur, wenn die DATEI ueberhaupt Kleinbuchstaben
-        // benutzt. Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
-        // Kleinschreibung; dort wuerde die Regel jede Dialogzeile als Geraeusch verwerfen.
+        // F-M932: the all-caps rule applies only when the FILE uses lower-case letters at
+        // all. Arabic, Hebrew, Chinese, Japanese, Korean and Thai have no
+        // lower case; there the rule would discard every dialogue line as noise.
         bool grossRegel = BenutztKleinbuchstaben(texte);
         var weights = new List<double>(texte.Count);
         foreach (string text in texte)
@@ -233,12 +233,12 @@ public static class DriftGate
     }
 
     /// <summary>
-    /// F-M932: benutzt die Datei ueberhaupt Kleinbuchstaben? Entscheidet, ob die
-    /// Grossbuchstaben-Regel fuer diese Datei etwas unterscheiden kann.
+    /// F-M932: does the file use lower-case letters at all? Decides whether the
+    /// all-caps rule can distinguish anything in this file.
     /// </summary>
-    /// <param name="texte">Cue-Texte der Datei.</param>
-    /// <returns>True, wenn mindestens <see cref="CapsRuleMinLowercaseShare"/> der Zeilen einen
-    /// Kleinbuchstaben tragen.</returns>
+    /// <param name="texte">Cue texts of the file.</param>
+    /// <returns>True when at least <see cref="CapsRuleMinLowercaseShare"/> of the lines carry a
+    /// lower-case letter.</returns>
     public static bool BenutztKleinbuchstaben(IReadOnlyList<string> texte)
     {
         if (texte.Count == 0)
@@ -249,10 +249,10 @@ public static class DriftGate
         int mitKlein = 0;
         foreach (string text in texte)
         {
-            // F-M932: Auszeichnung und Dankzeilen zaehlen nicht. Gemessen an einer arabischen Datei
-            // mit <font>-Attributen und lateinischen Uebersetzer-Namen: roh 27 Prozent der Zeilen
-            // mit Kleinbuchstaben, nach Abzug der Auszeichnung 0 Prozent. Ohne den Abzug kippte das
-            // Profil auf "gemischt geschrieben" und die Regel verwarf jede arabische Dialogzeile.
+            // F-M932: markup and credit lines do not count. Measured on an Arabic file
+            // with <font> attributes and Latin translator names: raw 27 percent of the lines
+            // had lower case, 0 percent after subtracting the markup. Without that subtraction the
+            // profile flipped to "mixed case" and the rule discarded every Arabic dialogue line.
             string ohneTags = Regex.Replace(text, "<[^>]*>", " ");
             if (ohneTags.Any(char.IsLower))
             {
@@ -264,7 +264,7 @@ public static class DriftGate
     }
 
     /// <summary>
-    /// F-M360: gefittet wird nur auf Dialogzeilen; Musik, Klammer-Lautlabels und nackte Großbuchstaben-Lautwörter werden nicht bewertet, aber mitverschoben.
+    /// F-M360: the fit uses dialogue lines only; music, bracketed sound labels and bare all-caps sound words are not scored, but are shifted along.
     /// Whether a subtitle line carries spoken dialogue, i.e. whether the offset fit
     /// may score on it. Music lines (<c>♪</c>/<c>♫</c>), bracketed sound labels
     /// (<c>[door slams]</c>, <c>{phone rings}</c>) and bare capitalised sound words
@@ -277,12 +277,12 @@ public static class DriftGate
     public static bool IsSpeechCue(string text) => IsSpeechCue(text, true);
 
     /// <summary>
-    /// Wie <see cref="IsSpeechCue(string)"/>, aber mit abschaltbarer Grossbuchstaben-Regel.
+    /// Like <see cref="IsSpeechCue(string)"/>, but with a switchable all-caps rule.
     /// </summary>
     /// <param name="text">Cue text.</param>
     /// <param name="grossRegel">
-    /// False, wenn die Datei keine Kleinbuchstaben benutzt; dann ist „nur Grossbuchstaben" kein
-    /// Merkmal fuer ein Lautwort, sondern die Schreibweise der ganzen Datei (F-M932).
+    /// False when the file uses no lower-case letters; then "capitals only" is not a
+    /// property of a sound word but the spelling of the whole file (F-M932).
     /// </param>
     /// <returns><c>true</c> when the line is dialogue.</returns>
     public static bool IsSpeechCue(string text, bool grossRegel)
@@ -316,8 +316,8 @@ public static class DriftGate
             return false;
         }
 
-        // A bare sound word: all capitals, no lower case letter at all. F-M932: nur wenn die Datei
-        // ueberhaupt Kleinbuchstaben benutzt — sonst ist das die Schreibweise, kein Lautwort.
+        // A bare sound word: all capitals, no lower case letter at all. F-M932: only when the file
+        // uses lower-case letters at all — otherwise that is the spelling, not a sound word.
         if (grossRegel && bare.Length >= 2 && !bare.Any(char.IsLower) && bare.Any(char.IsLetter))
         {
             return false;
@@ -358,10 +358,10 @@ public static class DriftGate
         string audioMap = "0:a:0",
         Microsoft.Extensions.Logging.ILogger? logger = null)
     {
-        // F-M912 (Betreiber-Auftrag 05.12.2026: „Audiosync Aufbereitung cachen für 3 tage 128mb
-        // ceiling"): die Hüllkurve hängt an Datei und Spur, nicht am Untertitel. Sie wird deshalb
-        // EINMAL je Folge abgelegt und für die folgenden Kandidaten derselben Folge gelesen — der
-        // Tonvergleich kostete am 05.12.2026 im Median 22 s, und eine Folge hat mehrere Kandidaten.
+        // F-M912 (operator request 05.12.2026: "cache the audiosync preparation for 3 days 128mb
+        // ceiling"): the envelope depends on file and track, not on the subtitle. It is therefore
+        // stored ONCE per episode and read for the following candidates of the same episode — the
+        // audio comparison cost 22 s median on 05.12.2026, and an episode has several candidates.
         if (AudioFitCache.TryRead(mediaPath, audioMap, out double[] zwischengespeichert))
         {
             Pipeline.LogUtil.Detail(
@@ -440,8 +440,8 @@ public static class DriftGate
             double[] fertig = levels.ToArray();
             if (fertig.Length > 0)
             {
-                // F-M912: nur eine vollständige Hüllkurve wird abgelegt — ein abgebrochener Dekodierlauf
-                // (Abbruch, ffmpeg-Fehler) hinterlässt keine halbe Datei unter dem richtigen Schlüssel.
+                // F-M912: only a complete envelope is stored — an aborted decode run
+                // (cancellation, ffmpeg error) leaves no half file under the right key.
                 bool abgelegt = AudioFitCache.Store(mediaPath, audioMap, fertig);
                 Pipeline.LogUtil.Detail(
                     Configuration.LogLevelMode.Debug,

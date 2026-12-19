@@ -14,38 +14,38 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M735: die Sprachen dieser Quelle — und der eine Fall, in dem es KEINE geschlossene Liste gibt.
+/// F-M735: this source's languages — and the one case where there is NO closed list.
 /// <para>
-/// tvsubtitles und moviesubtitles führen je ein festes Formular mit ihren Kürzeln; was nicht darin steht,
-/// können sie nicht annehmen, und sie sagen das. SubDL führt kein solches Formular: die Seite nimmt
-/// Zwei-Buchstaben-Codes, und welche Sprachen es dort gibt, zeigt erst die Suche. Deshalb ist
-/// <see cref="Supported"/> hier <c>null</c> — „ich habe keine Liste" ist eine andere Auskunft als „ich kann
-/// nichts" (leere Liste), und nur die erste darf das Senden nicht aufhalten.
+/// tvsubtitles and moviesubtitles each carry a fixed form with their codes; what is not in it
+/// they cannot accept, and they say so. SubDL carries no such form: the site takes
+/// two-letter codes, and only the search shows which languages exist there. That is why
+/// <see cref="Supported"/> is <c>null</c> here — "I have no list" is a different statement than "I can
+/// do nothing" (empty list), and only the first must not hold sending back.
 /// </para>
 /// <para>
-/// Die Umrechnung selbst bleibt in <see cref="LanguageMapper"/>: das ist die eine neutrale Stelle, an der
-/// die Schreibweisen des Bestandes und der Quellen auseinandergehalten werden (F-M557). Sie hier zu
-/// wiederholen hieße, sie zweimal zu führen.
+/// The conversion itself stays in <see cref="LanguageMapper"/>: that is the one neutral place where
+/// the spellings of the library and of the sources are kept apart (F-M557). To repeat it
+/// here would mean maintaining it twice.
 /// </para>
 /// </summary>
 public static class SubdlLanguages
 {
     /// <summary>
-    /// Gets die geschlossene Liste der Kennzeichen — hier <c>null</c>, weil diese Quelle keine führt.
+    /// Gets the closed list of codes — <c>null</c> here, because this source carries none.
     /// </summary>
     public static IReadOnlyList<string>? Supported => null;
 
     /// <summary>
-    /// Gets die eine Umrechnung auf den Code dieser Quelle, oder <c>null</c> bei leerer Eingabe.
+    /// Gets the single conversion to this source's code, or <c>null</c> for empty input.
     /// </summary>
-    /// <param name="iso">Ein ISO-Kennzeichen, in beliebiger Schreibweise.</param>
-    /// <returns>Der Zwei-Buchstaben-Code, den die Seite versteht.</returns>
+    /// <param name="iso">An ISO code, in any spelling.</param>
+    /// <returns>The two-letter code the site understands.</returns>
     public static string? ToSite(string? iso) => LanguageMapper.MapToSubdl(iso);
 
     /// <summary>
-    /// Gets die Gegenrichtung — vom Code der Seite auf die Schreibweise des Bestandes (F-M557).
+    /// Gets the reverse direction — from the site's code to the library's spelling (F-M557).
     /// </summary>
-    /// <param name="siteCode">Ein Code, wie die Seite ihn führt.</param>
-    /// <returns>Das ISO-639-2-Kennzeichen in Großbuchstaben, oder null.</returns>
+    /// <param name="siteCode">A code as the site carries it.</param>
+    /// <returns>The ISO-639-2 code in upper case, or null.</returns>
     public static string? FromSite(string? siteCode) => LanguageMapper.Canonical(siteCode);
 }

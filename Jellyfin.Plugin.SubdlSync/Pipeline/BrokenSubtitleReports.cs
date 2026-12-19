@@ -119,9 +119,9 @@ public static class BrokenSubtitleReports
         {
             int? span = NumberAfter(text, "span ");
             int? runtime = NumberAfter(text, "runtime ", after: "span");
-            // F-M929 (Betreiber-Anweisung 07.12.2026: „auch die Toleranz"): die Klammer des Tores ist
-            // Teil der Messung. Ein Empfänger, der nur „2394s vs. 1290s" liest, kann nicht beurteilen,
-            // ob das im Rahmen liegt — die Toleranz sagt es ihm, ohne dass er die Einstellung kennt.
+            // F-M929 (operator instruction 07.12.2026: "also the tolerance"): the gate's bracket is
+            // part of the measurement. A recipient who only reads "2394s vs. 1290s" cannot judge
+            // whether that is within range — the tolerance tells them, without them knowing the setting.
             int? toleranz = NumberAfter(text, "tolerance ±");
             if (span != null && runtime != null)
             {
@@ -218,9 +218,9 @@ public static class BrokenSubtitleReports
             ? "Package " + id + " ('" + release + "')"
             : "Package " + id + " ('" + release + "', " + lang + ")";
 
-        // F-M929: die gemessene Datei steht VOR dem Befund — ohne sie sagt eine Meldung zu einem
-        // Staffel-Pack nicht, welche Folge betroffen ist. Der Name geht vollständig rein, ungekürzt:
-        // eine abgeschnittene Datei ist für den Empfänger nicht wiederzufinden.
+        // F-M929: the measured file comes BEFORE the finding — without it, a report about a
+        // season pack does not say which episode is affected. The name goes in completely, unabridged:
+        // a truncated file cannot be found again by the recipient.
         if (datei.Length > 0)
         {
             subject += " — for \"" + datei + "\"";
@@ -273,24 +273,24 @@ public static class BrokenSubtitleReports
 public sealed record ReportText(string Category, string Comment)
 {
     /// <summary>
-    /// F-M687: die Kategorie in der neutralen Sprache der Grenze — dieselbe Aussage, ohne den Wortlaut
-    /// der Seite. Der Meldeauftrag trägt sie; die Kategorie übersetzt erst die Engine in ihr eigenes
-    /// Vokabular, damit der Ablauf kein Meldevokabular einer Quelle lernen muss.
+    /// F-M687: the category in the boundary's neutral language — the same statement, without the
+    /// site's wording. The report job carries it; only the engine translates the category into its own
+    /// vocabulary, so that the flow never has to learn one source's reporting vocabulary.
     /// </summary>
     public Sources.SourceReportKind Kind => ReportKinds.Of(Category);
 }
 
 /// <summary>
-/// F-M687: die Kategorie einer Meldung als neutrale Art des Defekts. Die Abbildung ist verlustfrei für
-/// die drei Kategorien, die dieser Lauf vergibt (<c>not_a_subtitle</c>, <c>wrong_release_info</c>,
-/// <c>other</c>) — und sie ist die Umkehrung der Abbildung in der Engine, damit ein Auftrag wieder
-/// genau die Kategorie trägt, die der Befund hergibt.
+/// F-M687: a report's category as a neutral kind of defect. The mapping is lossless for
+/// the three categories that this run assigns (<c>not_a_subtitle</c>, <c>wrong_release_info</c>,
+/// <c>other</c>) — and it is the inverse of the mapping in the engine, so that a job again
+/// carries exactly the category that the finding yields.
 /// </summary>
 public static class ReportKinds
 {
-    /// <summary>Die neutrale Art zu einer Kategorie.</summary>
-    /// <param name="category">Die Kategorie der Meldung.</param>
-    /// <returns>Die neutrale Art.</returns>
+    /// <summary>The neutral kind for a category.</summary>
+    /// <param name="category">The category of the report.</param>
+    /// <returns>The neutral kind.</returns>
     public static Sources.SourceReportKind Of(string category) => category switch
     {
         BrokenSubtitleReports.CategoryIncomplete => Sources.SourceReportKind.Missing,

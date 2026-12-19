@@ -14,7 +14,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M247 (user decision 28.09.2026: "Dryrun geht nie in die Statistik"): the cumulative counters a
+/// F-M247 (user decision 28.09.2026: "Dryrun never enters the statistics"): the cumulative counters a
 /// finished run contributes — with a dry run contributing nothing.
 /// <para>
 /// A dry run does real work: it searches, ranks, runs the id test and the QA gates, and every
@@ -88,8 +88,8 @@ public readonly struct StatusCounterDelta
     public long FittedToSubtitle { get; }
 
     /// <summary>
-    /// F-M939: die Gründe der verworfenen Kandidaten dieses Laufs (Grund → Zahl). Leer, wenn nichts
-    /// verworfen wurde oder der Lauf trocken war.
+    /// F-M939: the reasons the candidates of this run were rejected (reason → count). Empty when nothing
+    /// was rejected or the run was a dry run.
     /// </summary>
     public IReadOnlyDictionary<string, int> RejectedReasons { get; }
 
@@ -120,7 +120,7 @@ public readonly struct StatusCounterDelta
     /// <summary>Gets the subtitles inside the season packs uploaded by this run (F-M985).</summary>
     public long SeasonPackSubsUploaded { get; }
 
-    /// <summary>Gets die Untertitel in den einzelnen Abgaben (F-M999).</summary>
+    /// <summary>Gets the subtitles in the individual deliveries (F-M999).</summary>
     public long UploadedSubs { get; }
 
     /// <summary>Gets a value indicating whether this delta leaves the statistics row untouched.</summary>
@@ -152,30 +152,30 @@ public readonly struct StatusCounterDelta
 
         return new StatusCounterDelta(
             uploaded: uploadDry ? 0 : upload?.Uploaded ?? 0,
-            // F-M958 (Betreiber-Anweisung 10.12.2026: „Ein download ist etwas das runtergeladen wurde
-            // und weiterverarbeitet wird … Hier gezählt als pack und als einzelsub", Auswahl: „Alles"):
-            // ein Download ist der Abruf. Also zählen abgelegte Einzelsubs, die ohne Signifikanz
-            // abgelegten und die nach der Verarbeitung verworfenen zusammen — Packs getrennt, denn ein
-            // Archiv ist ein Download und nicht zwanzig.
-            // F-M987: dieselbe Zahl, die der laufende Lauf zeigt — eine Quelle fuer beide Anzeigen.
+            // F-M958 (operator instruction 10.12.2026: "A download is something that was downloaded
+            // and is further processed … counted here as pack and as single sub", selection: "Everything"):
+            // a download is the fetch. So stored single subs, the ones stored without significance
+            // and the ones rejected after processing count together — packs separately, because an
+            // archive is one download and not twenty.
+            // F-M987: the same number the running run shows — one source for both displays.
             downloaded: downloadDry ? 0 : download?.StatisticDownloaded ?? 0,
-            // F-M958: die Zeile heißt „rejected after being fetched" — also nur, was wirklich kam.
+            // F-M958: the line is called "rejected after being fetched" — so only what actually arrived.
             rejectedDownload: downloadDry ? 0 : download?.StatisticRejected ?? 0,
-            // F-M595: die Statistik zaehlt nur die QA-Urteile, nicht jede verworfene Spur.
+            // F-M595: the statistics count only the QA verdicts, not every rejected track.
             rejectedUpload: uploadDry ? 0 : upload?.RejectedQaFail ?? 0,
             fittedToAudio: downloadDry ? 0 : download?.FittedToAudio ?? 0,
             fittedToSubtitle: downloadDry ? 0 : download?.FittedToSubtitle ?? 0, // F-M928
             languageCodesAllocated: languageCodesAllocated,
             brokenReported: downloadDry ? 0 : download?.Reported ?? 0,
-            // F-M759: ein trockener Lauf liefert nichts, also zaehlt er auch keine Packs.
+            // F-M759: a dry run delivers nothing, so it counts no packs either.
             seasonPacksUploaded: uploadDry ? 0 : upload?.SeasonPacksUploaded ?? 0,
             seasonPacksDownloaded: downloadDry ? 0 : download?.StatisticSeasonPacks ?? 0, // F-M987
-            // F-M980: die files/subs-Zahlen. Ein trockener Lauf hat nichts abgelegt, also 0.
+            // F-M980: the files/subs numbers. A dry run stored nothing, hence 0.
             downloadedSubs: downloadDry ? 0 : download?.DownloadedSubs ?? 0,
             seasonPackSubs: downloadDry ? 0 : download?.SeasonPackSubs ?? 0,
             seasonPackSubsUploaded: uploadDry ? 0 : upload?.SeasonPackSubsUploaded ?? 0, // F-M985
             uploadedSubs: uploadDry ? 0 : upload?.UploadedSubs ?? 0, // F-M999
-            // F-M939: die Aufschlüsselung gehört zum Abruf; ein trockener Lauf trägt keine bei.
+            // F-M939: the breakdown belongs to the fetch; a dry run contributes none.
             rejectedReasons: downloadDry ? null : download?.RejectedByReason);
     }
 }

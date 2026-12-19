@@ -515,7 +515,7 @@ internal static class Program
 
         // ── 29. F-M429: Pack zuerst, Einzel danach, übernommene Positionen gemerkt ─
         Console.WriteLine("29. The pack goes up first, the singles after it");
-        int packPhase = upload.IndexOf("Erst packbildung dann Einzeluploads", StringComparison.Ordinal);
+        int packPhase = upload.IndexOf("Pack building first, then single uploads", StringComparison.Ordinal);
         int loop = upload.IndexOf("foreach (var item in items)", StringComparison.Ordinal);
         Check(packPhase > 0 && loop > 0 && packPhase < loop,
             "F-M429: the pack phase sits textually before the item loop");

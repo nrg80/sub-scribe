@@ -1,34 +1,34 @@
 // This file is part of Sub Scribe (https://github.com/nrg80/sub-scribe)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// ERZEUGT — nicht von Hand bearbeiten. Erzeuger: scripts/tools/gen-language-table.py
-// Quelle: Library of Congress, Registrierungsstelle fuer ISO 639-2
+// GENERATED — do not edit by hand. Generator: scripts/tools/gen-language-table.py
+// Source: Library of Congress, ISO 639-2 registration authority
 //         https://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt
-// Stand der Liste: 486 Kennzeichen, davon 183 mit zweistelligem Pendant und
-// 20 mit abweichender terminologischer Form (B != T).
+// State of the list: 486 codes, 183 of them with a two-letter counterpart and
+// 20 with a divergent terminological form (B != T).
 //
-// F-M797: die Uebersetzung zwischen den Normen wird nicht getippt, sie wird aus der amtlichen
-// Liste erzeugt. Jede Zeile traegt beide dreistelligen Formen, den Zweisteller (leer, wenn die
-// Sprache keinen hat) und den englischen Namen.
+// F-M797: the translation between the standards is not typed out, it is generated from the
+// official list. Every row carries both three-letter forms, the two-letter code (empty when the
+// language has none) and the English name.
 
 namespace Jellyfin.Plugin.SubScribe.Language;
 
 /// <summary>
-/// Die amtliche ISO-639-2-Liste als Daten (F-M797).
+/// The official ISO 639-2 list as data (F-M797).
 /// </summary>
 public static class LanguageTable
 {
     /// <summary>
-    /// Eine Zeile der amtlichen Liste.
+    /// One row of the official list.
     /// </summary>
-    /// <param name="Bibliographic">Die bibliografische Form, z. B. <c>ger</c>.</param>
-    /// <param name="Terminologic">Die terminologische Form, z. B. <c>deu</c>.</param>
-    /// <param name="TwoLetter">Der zweistellige Code, leer wenn die Sprache keinen hat.</param>
-    /// <param name="English">Der englische Name, z. B. <c>German</c>.</param>
+    /// <param name="Bibliographic">The bibliographic form, e.g. <c>ger</c>.</param>
+    /// <param name="Terminologic">The terminological form, e.g. <c>deu</c>.</param>
+    /// <param name="TwoLetter">The two-letter code, empty when the language has none.</param>
+    /// <param name="English">The English name, e.g. <c>German</c>.</param>
     public readonly record struct Row(string Bibliographic, string Terminologic, string TwoLetter, string English);
 
     /// <summary>
-    /// Alle Zeilen der amtlichen Liste, nach bibliografischer Form sortiert.
+    /// All rows of the official list, sorted by bibliographic form.
     /// </summary>
     public static readonly Row[] Rows =
     {

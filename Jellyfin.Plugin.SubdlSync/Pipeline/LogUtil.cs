@@ -56,9 +56,9 @@ public static class LogUtil
         ?? LogLevelMode.Normal;
 
     /// <summary>
-    /// F-M1038: sagt dem Aufrufer, ob eine Detail-Zeile ueberhaupt geschrieben wird. Damit sammelt
-    /// niemand teure Beweismittel (Verzeichnislesung, Formatierung) fuer eine Zeile, die dann
-    /// verworfen wird.
+    /// F-M1038: tells the caller whether a detail line is written at all. That way nobody gathers
+    /// expensive evidence (directory listing, formatting) for a line that is then
+    /// discarded.
     /// </summary>
     public static bool DetailEnabled => Mode >= LogLevelMode.Debug;
 
@@ -147,17 +147,17 @@ public static class LogUtil
         => Detail(Mode, logger, ex, message, args);
 
     /// <summary>
-    /// F-M684: die MASSENZEILE — je Datensatz eine Zeile, geschrieben auf ECHTEM Debug-Pegel
-    /// (<c>LogDebug</c>) und weiterhin nur, wenn der eigene LogMode Debug ist. Der Text bleibt
-    /// unverändert (derselbe <c>[D]</c>-Marker, dieselbe Nachricht), nur der Pegel ist jetzt ehrlich:
-    /// Jellyfins Serilog filtert eine Zeile VOR dem Sink, deshalb verschwindet eine Massenzeile bei
-    /// Server-Pegel Information — und genau das ist gewollt, denn 32 608 Zeilen eines Tages waren
-    /// überwiegend Massenzeilen (F-M684). Wer sie sehen will, hebt den Server-Pegel auf Debug.
+    /// F-M684: the BULK LINE — one line per record, written at a REAL debug level
+    /// (<c>LogDebug</c>) and still only when the plugin's own LogMode is Debug. The text stays
+    /// unchanged (same <c>[D]</c> marker, same message), only the level is now honest:
+    /// Jellyfin's Serilog filters a line BEFORE the sink, which is why a bulk line disappears at
+    /// server level Information — and that is exactly intended, because 32 608 lines in one day were
+    /// predominantly bulk lines (F-M684). To see them, raise the server level to Debug.
     /// </summary>
-    /// <param name="mode">Der wirksame LogMode des Plugins.</param>
-    /// <param name="logger">Der Ziel-Logger.</param>
-    /// <param name="message">Die Vorlage.</param>
-    /// <param name="args">Die Argumente.</param>
+    /// <param name="mode">The effective LogMode of the plugin.</param>
+    /// <param name="logger">The target logger.</param>
+    /// <param name="message">The template.</param>
+    /// <param name="args">The arguments.</param>
     public static void Debug(LogLevelMode mode, ILogger? logger, string message, params object?[] args)
     {
         if (mode >= LogLevelMode.Debug)
@@ -166,10 +166,10 @@ public static class LogUtil
         }
     }
 
-    /// <summary>F-M684: die Massenzeile, den LogMode selbst auflösend.</summary>
-    /// <param name="logger">Der Ziel-Logger.</param>
-    /// <param name="message">Die Vorlage.</param>
-    /// <param name="args">Die Argumente.</param>
+    /// <summary>F-M684: the bulk line, resolving the LogMode itself.</summary>
+    /// <param name="logger">The target logger.</param>
+    /// <param name="message">The template.</param>
+    /// <param name="args">The arguments.</param>
     public static void Debug(ILogger? logger, string message, params object?[] args)
         => Debug(Mode, logger, message, args);
 

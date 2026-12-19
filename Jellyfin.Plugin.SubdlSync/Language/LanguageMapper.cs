@@ -16,30 +16,30 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Language;
 
 /// <summary>
-/// Die Sprachbrücke des Clients (F-M10, F-M790). Sie trennt drei Aufgaben sauber: den Kanon bilden
-/// (<see cref="Canonical"/>, ISO 639-2/T in Großbuchstaben), an der Naht übersetzen
-/// (<see cref="MapToSubdl"/>, <see cref="ToIso6392"/>) und sagen, ob ein Kennzeichen überhaupt
-/// bekannt ist (<see cref="KnowsTwoLetter"/>, <see cref="KnowsThreeLetter"/>).
+/// The client's language bridge (F-M10, F-M790). It cleanly separates three tasks: forming the canon
+/// (<see cref="Canonical"/>, ISO 639-2/T in upper case), translating at the seam
+/// (<see cref="MapToSubdl"/>, <see cref="ToIso6392"/>) and saying whether a code is
+/// known at all (<see cref="KnowsTwoLetter"/>, <see cref="KnowsThreeLetter"/>).
 /// </summary>
 /// <remarks>
 /// <para>
-/// F-M797: die Listen sind nicht getippt, sondern aus der amtlichen ISO-639-2-Liste der
-/// Registrierungsstelle erzeugt (<see cref="LanguageTable"/>, Erzeuger
-/// <c>scripts/tools/gen-language-table.py</c>). Damit kennt der Client 183 zweistellige und 486
-/// dreistellige Kennzeichen statt der 73 und 106, die von Hand zusammengetragen waren.
+/// F-M797: the lists are not typed in but generated from the official ISO 639-2 list of the
+/// registration authority (<see cref="LanguageTable"/>, generator
+/// <c>scripts/tools/gen-language-table.py</c>). That way the client knows 183 two-letter and 486
+/// three-letter codes instead of the 73 and 106 that had been collected by hand.
 /// </para>
 /// <para>
-/// F-M798: eine unbekannte Kennung wird nicht mehr geraten. Bis 12.3.8.86 schnitt
-/// <see cref="MapToSubdl"/> die ersten zwei Buchstaben ab — aus <c>FIJ</c> (Fidschi) wurde <c>FI</c>
-/// (Finnisch), aus <c>und</c> wurde <c>UN</c>. Eine gültige Kennung für die falsche Sprache ist
-/// schlimmer als keine: die Suche läuft, findet nichts und meldet nichts.
+/// F-M798: an unknown code is no longer guessed. Until 12.3.8.86 <see cref="MapToSubdl"/>
+/// cut off the first two letters — <c>FIJ</c> (Fijian) became <c>FI</c>
+/// (Finnish), <c>und</c> became <c>UN</c>. A valid code for the wrong language is
+/// worse than none: the search runs, finds nothing and reports nothing.
 /// </para>
 /// </remarks>
 public static class LanguageMapper
 {
     /// <summary>
-    /// Die vier Kennzeichen, die keine Sprache benennen, sondern deren Fehlen: unbestimmt, mehrere
-    /// Sprachen, kein sprachlicher Inhalt, nicht erfasst (F-M798).
+    /// The four codes that name no language but its absence: undetermined, multiple
+    /// languages, no linguistic content, not applicable (F-M798).
     /// </summary>
     private static readonly HashSet<string> NoLanguageCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,51 +47,51 @@ public static class LanguageMapper
     };
 
     /// <summary>
-    /// Kennzeichen der amtlichen Liste, nach zweistelliger Form (183 Stück).
+    /// Codes of the official list, by two-letter form (183 items).
     /// </summary>
     private static readonly Dictionary<string, LanguageTable.Row> ByTwoLetter = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Kennzeichen der amtlichen Liste, nach beiden dreistelligen Formen (B und T).
+    /// Codes of the official list, by both three-letter forms (B and T).
     /// </summary>
     private static readonly Dictionary<string, LanguageTable.Row> ByThreeLetter = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Englischer Name aus der amtlichen Liste, kleingeschrieben, auf die zweistellige Form; der
-    /// erste Treffer gilt, sollte ein Name zweimal vorkommen.
+    /// English name from the official list, lower-cased, to the two-letter form; the
+    /// first hit applies should a name occur twice.
     /// </summary>
     private static readonly Dictionary<string, string> ByEnglishName = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M797: was die Quelle selbst anders führt als die Norm. SubDL hat seine eigene Sprachliste,
-    /// und an dieser Naht gilt sie. Jeder Eintrag nennt den Grund.
+    /// F-M797: what the source itself carries differently from the standard. SubDL has its own language list,
+    /// and at this seam that list applies. Every entry names the reason.
     /// </summary>
     private static readonly Dictionary<string, string> SeamOverrides = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Filipino hat in ISO 639-1 keinen eigenen Zweisteller; SubDL führt die Sprache unter dem
-        // Tagalog-Kennzeichen TL, und Sprecher beider suchen dieselben Untertitel.
+        // Filipino has no two-letter code of its own in ISO 639-1; SubDL carries the language under the
+        // Tagalog code TL, and speakers of both search the same subtitles.
         ["fil"] = "TL",
 
-        // Norwegisch ist EINE Sprache (F-M371): Bokmål und Nynorsk werden nicht getrennt, die Norm
-        // gäbe NB beziehungsweise NN — die Quelle führt nur NO.
+        // Norwegian is ONE language (F-M371): Bokmål and Nynorsk are not separated, the standard
+        // would give NB resp. NN — the source carries only NO.
         ["nob"] = "NO",
         ["nno"] = "NO",
 
-        // SCC ist das 2017 zurückgezogene Kennzeichen für Serbisch; alte Bestände tragen es weiter.
+        // SCC is the code for Serbian withdrawn in 2017; old inventories still carry it.
         ["scc"] = "SR"
     };
 
     /// <summary>
-    /// F-M797: Sprachpaare, die die amtliche Liste nicht mehr führt, die aber in Beständen stehen.
+    /// F-M797: language pairs that the official list no longer carries but that stand in inventories.
     /// </summary>
     private static readonly Dictionary<string, string> LegacyBtoT = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Moldauisch ist 2008 in Rumänisch aufgegangen; das Kennzeichen steht noch in alten Tags.
+        // Moldavian merged into Romanian in 2008; the code still stands in old tags.
         ["mol"] = "ron"
     };
 
     /// <summary>
-    /// F-M797: Sprachnamen, die die Quelle führt und die die amtliche Liste so nicht kennt.
+    /// F-M797: language names that the source carries and that the official list does not know in that form.
     /// </summary>
     private static readonly Dictionary<string, string> SeamNameOverrides = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -116,8 +116,8 @@ public static class LanguageMapper
             ByThreeLetter[row.Terminologic] = row;
         }
 
-        // Die amtliche Liste führt Bokmål und Nynorsk als eigene Zeilen; für den Kanon bleiben sie
-        // Norwegisch, weil der Store Norwegisch als eine Sprache führt (F-M371).
+        // The official list carries Bokmål and Nynorsk as separate rows; for the canon they stay
+        // Norwegian, because the store carries Norwegian as one language (F-M371).
         if (ByThreeLetter.TryGetValue("nor", out LanguageTable.Row norwegisch))
         {
             foreach (string form in new[] { "nob", "nno" })
@@ -132,13 +132,13 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M790: die EINE Schreibweise, in der der Store eine Sprache führt — ISO 639-2/T in
-    /// Großbuchstaben (<c>ENG</c>, <c>DEU</c>). Die bibliografische Form ist Eingabe und wird hier
-    /// übersetzt; ein unbekanntes Kennzeichen wird nicht erfunden, sondern unverändert
-    /// großgeschrieben zurückgegeben und vom Startlauf benannt (F-M791, F-M798).
+    /// F-M790: the ONE spelling in which the store carries a language — ISO 639-2/T in
+    /// upper case (<c>ENG</c>, <c>DEU</c>). The bibliographic form is input and is translated
+    /// here; an unknown code is not invented but returned upper-cased
+    /// unchanged and named by the start-up run (F-M791, F-M798).
     /// </summary>
-    /// <param name="code">Ein Sprachkennzeichen, gleich in welcher Schreibweise.</param>
-    /// <returns>Das ISO-639-2/T-Kennzeichen in Großbuchstaben, oder null bei leerer Eingabe.</returns>
+    /// <param name="code">A language code, in any spelling.</param>
+    /// <returns>The ISO-639-2/T code in upper case, or null for empty input.</returns>
     public static string? Canonical(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -148,11 +148,11 @@ public static class LanguageMapper
 
         string trimmed = code.Trim();
 
-        // F-M908: "pob" ist kein ISO-639-2-Kennzeichen, sondern die Schreibweise mehrerer Seiten fuer
-        // Brasilianisches Portugiesisch (tvsubtitles und subsource fuehren sie so). Der Kanon kennt
-        // dafuer nur "por"; ein Bestand mit POB neben POR waere dieselbe Doppelspur, die F-M790
-        // beseitigt hat (F-M798: ein gueltiges Kennzeichen fuer den falschen Sprachraum ist schlimmer
-        // als das allgemeine).
+        // F-M908: "pob" is not an ISO-639-2 code but the spelling several sites use for
+        // Brazilian Portuguese (tvsubtitles and subsource carry it that way). The canon knows
+        // only "por" for it; an inventory with POB next to POR would be the same double track that
+        // F-M790 removed (F-M798: a valid code for the wrong language area is worse
+        // than the general one).
         if (string.Equals(trimmed, "pob", StringComparison.OrdinalIgnoreCase))
         {
             return "POR";
@@ -167,38 +167,38 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M791: kennt die Tabelle diesen zweistelligen Code?
+    /// F-M791: does the table know this two-letter code?
     /// </summary>
-    /// <param name="code">Zweistelliger Code, z. B. <c>de</c>.</param>
-    /// <returns>True, wenn die amtliche Liste ihn führt.</returns>
+    /// <param name="code">Two-letter code, e.g. <c>de</c>.</param>
+    /// <returns>True when the official list carries it.</returns>
     public static bool KnowsTwoLetter(string? code)
         => !string.IsNullOrWhiteSpace(code) && code.Trim().Length == 2 && ByTwoLetter.ContainsKey(code.Trim());
 
     /// <summary>
-    /// F-M797: kennt die Tabelle dieses dreistellige Kennzeichen, in bibliografischer oder
-    /// terminologischer Form?
+    /// F-M797: does the table know this three-letter code, in bibliographic or
+    /// terminological form?
     /// </summary>
-    /// <param name="code">Dreistelliges Kennzeichen, z. B. <c>deu</c> oder <c>ger</c>.</param>
-    /// <returns>True, wenn die amtliche Liste es führt.</returns>
+    /// <param name="code">Three-letter code, e.g. <c>deu</c> or <c>ger</c>.</param>
+    /// <returns>True when the official list carries it.</returns>
     public static bool KnowsThreeLetter(string? code)
         => !string.IsNullOrWhiteSpace(code)
            && code.Trim().Length == 3
            && ByThreeLetter.ContainsKey(code.Trim());
 
     /// <summary>
-    /// F-M798: benennt dieses Kennzeichen eine Sprache — oder gerade deren Fehlen?
+    /// F-M798: does this code name a language — or precisely its absence?
     /// </summary>
-    /// <param name="code">Ein Sprachkennzeichen.</param>
-    /// <returns>True bei <c>und</c>, <c>mul</c>, <c>mis</c> und <c>zxx</c>.</returns>
+    /// <param name="code">A language code.</param>
+    /// <returns>True for <c>und</c>, <c>mul</c>, <c>mis</c> and <c>zxx</c>.</returns>
     public static bool IsNoLanguage(string? code)
         => !string.IsNullOrWhiteSpace(code) && NoLanguageCodes.Contains(code.Trim());
 
     /// <summary>
-    /// F-M790: eine gespeicherte Sprachliste ("AR, EN, DE") in die eine Form bringen — jedes Glied
-    /// einzeln, Dubletten fallen weg, die Reihenfolge ist die alte (OrdinalIgnoreCase).
+    /// F-M790: bring a stored language list ("AR, EN, DE") into the one form — each member
+    /// individually, duplicates drop out, the order is the old one (OrdinalIgnoreCase).
     /// </summary>
-    /// <param name="list">Komma-getrennte Liste, darf leer oder null sein.</param>
-    /// <returns>Dieselbe Liste im Kanon, komma-getrennt.</returns>
+    /// <param name="list">Comma-separated list, may be empty or null.</param>
+    /// <returns>The same list in the canon, comma-separated.</returns>
     public static string CanonicalList(string? list)
     {
         if (string.IsNullOrWhiteSpace(list))
@@ -216,13 +216,13 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M261: übersetzt ein Kennzeichen in die Form, die ein Matroska-Tag trägt — die
-    /// bibliografische (<c>ger</c>), weil ffprobe sie so zurückgibt.
+    /// F-M261: translates a code into the form a Matroska tag carries — the
+    /// bibliographic one (<c>ger</c>), because ffprobe returns it that way.
     /// </summary>
-    /// <param name="code">Zweistelliges Kennzeichen oder eine dreistellige Form.</param>
+    /// <param name="code">Two-letter code or a three-letter form.</param>
     /// <returns>
-    /// Die bibliografische Form in Kleinbuchstaben; bei unbekannter Eingabe die Eingabe
-    /// kleingeschrieben — ein brauchbares Tag ist besser als keines. Null nur bei leerer Eingabe.
+    /// The bibliographic form in lower case; for unknown input the input
+    /// lower-cased — a usable tag is better than none. Null only for empty input.
     /// </returns>
     public static string? ToIso6392(string? code)
     {
@@ -243,16 +243,16 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// Übersetzt ein Sprachkennzeichen in den zweistelligen Code der Quelle (F-M10).
+    /// Translates a language code into the source's two-letter code (F-M10).
     /// </summary>
     /// <remarks>
-    /// F-M798: unbekannt heißt unbekannt. Ein Kennzeichen, das die amtliche Liste nicht führt, eine
-    /// Sprache ohne zweistelligen Code und die vier „keine Sprache"-Kennzeichen ergeben null — der
-    /// Aufrufer entscheidet, was er damit tut (SubDL lehnt den Auftrag mit „language unknown to
-    /// SubDL" ab, die Suche lässt die Sprache weg). Geraten wird nichts mehr.
+    /// F-M798: unknown means unknown. A code that the official list does not carry, a
+    /// language without a two-letter code and the four "no language" codes yield null — the
+    /// caller decides what to do with that (SubDL rejects the job with "language unknown to
+    /// SubDL", the search leaves the language out). Nothing is guessed any more.
     /// </remarks>
-    /// <param name="code">Dreistelliges Kennzeichen, gleich in welcher Form, oder ein Zweisteller.</param>
-    /// <returns>Der zweistellige Code der Quelle, oder null wenn es keinen gibt.</returns>
+    /// <param name="code">Three-letter code, in whatever form, or a two-letter code.</param>
+    /// <returns>The source's two-letter code, or null when there is none.</returns>
     public static string? MapToSubdl(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -283,11 +283,11 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// F-M17y: der umgekehrte Weg — vom englischen Sprachnamen der Quelle auf ihren zweistelligen
-    /// Code. Unbekannte Namen ergeben null (F-M798).
+    /// F-M17y: the reverse way — from the source's English language name to its two-letter
+    /// code. Unknown names yield null (F-M798).
     /// </summary>
-    /// <param name="languageName">Der Name, den die Quelle nennt, z. B. <c>English</c>.</param>
-    /// <returns>Der zweistellige Code, oder null.</returns>
+    /// <param name="languageName">The name the source states, e.g. <c>English</c>.</param>
+    /// <returns>The two-letter code, or null.</returns>
     public static string? MapToSubdlName(string? languageName)
     {
         if (string.IsNullOrWhiteSpace(languageName))
@@ -307,10 +307,10 @@ public static class LanguageMapper
     }
 
     /// <summary>
-    /// Die Zeile der amtlichen Liste zu einem Kennzeichen, gleich in welcher Länge und Form.
+    /// The row of the official list for a code, in whatever length and form.
     /// </summary>
-    /// <param name="code">Zwei- oder dreistelliges Kennzeichen; die B/T-Wanderung steckt in der Tafel.</param>
-    /// <returns>Die Zeile, oder null.</returns>
+    /// <param name="code">Two- or three-letter code; the B/T migration sits in the table.</param>
+    /// <returns>The row, or null.</returns>
     private static LanguageTable.Row? Knowledge(string code)
     {
         if (code.Length == 2)

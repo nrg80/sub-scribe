@@ -7,22 +7,22 @@ using Jellyfin.Plugin.SubScribe.Data;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1006: der Zaehler ist ein Journal, keine gepflegte Zahl.
+/// F-M1006: the counter is a journal, not a maintained number.
 /// <para>
-/// Jedes gezaehlte Ereignis ist eine Zeile in <c>count_event</c>. Die Summe einer Spalte ist die
-/// Auskunft — es gibt keine zweite Kopie mehr, die man fortschreiben, gegenlesen oder heilen muesste.
-/// Die Kennung <c>&lt;Vorgang&gt;|&lt;Spalte&gt;</c> sorgt dafuer, dass ein Lauf, der seine Zahlen
-/// zweimal meldet, genau einmal zaehlt.
+/// Every counted event is a row in <c>count_event</c>. The sum of a column is the answer — there is
+/// no second copy any more that would have to be advanced, cross-checked or repaired.
+/// The key <c>&lt;operation&gt;|&lt;column&gt;</c> makes sure that a run reporting its numbers twice
+/// counts exactly once.
 /// </para>
 /// <para>
-/// Was vor dem Journal gezaehlt wurde, steht als <c>baseline</c>-Zeile darin: einmal beim ersten
-/// Lesen aus der alten Summenzeile uebernommen, danach unveraendert. Damit bleibt die Geschichte
-/// erhalten, ohne dass jemand sie pflegen muss.
+/// What was counted before the journal lives in it as a <c>baseline</c> row: taken over from the old
+/// summary row once on the first read, unchanged afterwards. That keeps the history intact without
+/// anyone having to maintain it.
 /// </para>
 /// </summary>
 public static class StatisticsLedger
 {
-    /// <summary>Die Spalten, die im Journal liegen.</summary>
+    /// <summary>The columns held in the journal.</summary>
     public static readonly string[] Columns =
     {
         "Uploaded", "UploadedSubs", "SeasonPacksUploaded", "SeasonPackSubsUploaded",
@@ -34,14 +34,14 @@ public static class StatisticsLedger
     private const string BaselineScope = "baseline";
 
     /// <summary>
-    /// Bucht ein Delta. <paramref name="operationId"/> ist die Kennung des VORGANGs: meldet derselbe
-    /// Vorgang dieselbe Spalte erneut, legt der Primaerschluessel keine zweite Zeile an.
+    /// Books a delta. <paramref name="operationId"/> is the key of the OPERATION: when the same
+    /// operation reports the same column again, the primary key creates no second row.
     /// </summary>
-    /// <param name="db">Der Store.</param>
-    /// <param name="operationId">Kennung des Vorgangs.</param>
-    /// <param name="column">Spalte der Statistik.</param>
+    /// <param name="db">The store.</param>
+    /// <param name="operationId">Key of the operation.</param>
+    /// <param name="column">Column of the statistics.</param>
     /// <param name="units">Delta.</param>
-    /// <returns>True, wenn neu gebucht wurde.</returns>
+    /// <returns>True when the booking was new.</returns>
     public static bool Record(ScribeDbContext db, string operationId, string column, long units)
     {
         if (db == null || string.IsNullOrWhiteSpace(operationId) || units == 0
@@ -59,13 +59,13 @@ public static class StatisticsLedger
     }
 
     /// <summary>
-    /// Bucht ALLE Deltas eines Vorgangs in einer Transaktion. Ohne das konnte ein Absturz mitten im
-    /// Vorgang die Haelfte buchen und die andere Haelfte verlieren (Einwand der Zweitmeinung zu F-M1006).
+    /// Books ALL deltas of one operation in a single transaction. Without that, a crash in the middle of
+    /// the operation could book half of them and lose the other half (second-opinion objection to F-M1006).
     /// </summary>
-    /// <param name="db">Der Store.</param>
-    /// <param name="operationId">Kennung des Vorgangs.</param>
-    /// <param name="deltas">Spalte und Delta je Eintrag.</param>
-    /// <returns>True, wenn mindestens ein Delta neu gebucht wurde.</returns>
+    /// <param name="db">The store.</param>
+    /// <param name="operationId">Key of the operation.</param>
+    /// <param name="deltas">Column and delta per entry.</param>
+    /// <returns>True when at least one delta was booked as new.</returns>
     public static bool RecordAll(ScribeDbContext db, string operationId, IEnumerable<(string Spalte, long Wert)> deltas)
     {
         if (db == null || string.IsNullOrWhiteSpace(operationId))
@@ -99,16 +99,16 @@ public static class StatisticsLedger
         return etwas;
     }
 
-    /// <summary>True, wenn das Journal ueberhaupt Ereignisse kennt.</summary>
-    /// <param name="db">Der Store.</param>
-    /// <returns>True bei mindestens einem gebuchten Ereignis.</returns>
+    /// <summary>True when the journal knows any events at all.</summary>
+    /// <param name="db">The store.</param>
+    /// <returns>True with at least one booked event.</returns>
     public static bool HatEreignisse(ScribeDbContext db)
         => db.ExecuteScalar("SELECT COUNT(*) AS Value FROM count_event;") > 0;
 
-    /// <summary>Die Summe einer Spalte — Ereignisse plus einmalige Uebernahme des alten Stands.</summary>
-    /// <param name="db">Der Store.</param>
-    /// <param name="column">Spalte der Statistik.</param>
-    /// <returns>Summe.</returns>
+    /// <summary>The sum of one column — events plus the one-time takeover of the old state.</summary>
+    /// <param name="db">The store.</param>
+    /// <param name="column">Column of the statistics.</param>
+    /// <returns>Sum.</returns>
     public static long Sum(ScribeDbContext db, string column)
         => db.ExecuteScalar(
             "SELECT IFNULL(SUM(Units), 0) AS Value FROM count_event WHERE Kind = {0} OR Id = {1};",
@@ -116,12 +116,12 @@ public static class StatisticsLedger
             BaselineScope + "|" + column);
 
     /// <summary>
-    /// Uebernimmt den Stand der alten Summenzeile EINMAL ins Journal. Ohne das waeren alle Zahlen, die
-    /// vor dem Journal entstanden sind, beim Umstieg verschwunden. Laeuft nur, solange es keine
-    /// Baseline gibt — ein zweiter Aufruf aendert nichts.
+    /// Takes the state of the old summary row into the journal ONCE. Without that, every number that was
+    /// produced before the journal would have been gone at the switch. Runs only while no baseline
+    /// exists — a second call changes nothing.
     /// </summary>
-    /// <param name="db">Der Store.</param>
-    /// <returns>True, wenn die Baseline in diesem Aufruf angelegt wurde.</returns>
+    /// <param name="db">The store.</param>
+    /// <returns>True when the baseline was created in this call.</returns>
     public static bool EnsureBaseline(ScribeDbContext db)
     {
         if (db == null)
@@ -129,9 +129,9 @@ public static class StatisticsLedger
             return false;
         }
 
-        // F-M1006: den alten Stand DIREKT aus der Datei lesen. Der Weg ueber den Zeilenspeicher hat im
-        // Prueflauf nichts geliefert (ReadFresh sah die gerade geschriebene Zeile nicht), und eine
-        // Uebernahme, die davon abhaengt, wuerde beim Umstieg die ganze Geschichte verlieren.
+        // F-M1006: read the old state DIRECTLY from the file. The route through the row cache returned
+        // nothing in the probe run (ReadFresh did not see the row that had just been written), and a
+        // takeover depending on it would lose the whole history at the switch.
         bool etwas = false;
         foreach (var spalte in Columns)
         {
@@ -142,8 +142,8 @@ public static class StatisticsLedger
                 continue;
             }
 
-            // Jede Spalte fuer sich idempotent: ein Abbruch mitten in der Uebernahme schliesst die
-            // uebrigen Spalten nicht aus (Einwand der Zweitmeinung: „partial migration is sticky").
+            // Each column idempotent on its own: an abort in the middle of the takeover does not exclude the
+            // remaining columns (second-opinion objection: "partial migration is sticky").
             etwas |= db.ExecuteSql(
                 "INSERT OR IGNORE INTO count_event (Id, Kind, Units, CreatedAt) VALUES ({0}, 'baseline', {1}, {2});",
                 BaselineScope + "|" + spalte,
@@ -154,9 +154,9 @@ public static class StatisticsLedger
         return etwas;
     }
 
-    /// <summary>Loescht das Journal (der Reset der Statistik).</summary>
-    /// <param name="db">Der Store.</param>
-    /// <returns>Zahl der geloeschten Zeilen.</returns>
+    /// <summary>Deletes the journal (the reset of the statistics).</summary>
+    /// <param name="db">The store.</param>
+    /// <returns>Number of deleted rows.</returns>
     public static int Clear(ScribeDbContext db)
         => db.ExecuteSql("DELETE FROM count_event;");
 }

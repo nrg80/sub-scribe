@@ -13,38 +13,38 @@ using Jellyfin.Plugin.SubScribe.Registry;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M517: was eine Logzeile über das Speichern einer Gegenseiten-Nummer sagen darf.
+/// F-M517: what a log line may say about storing a counterpart-site number.
 /// <para>
-/// Sie sagt WIE (über den Medien-Hash oder über den Pfad) — oder ehrlich, dass nichts geschrieben
-/// wurde und warum. Vorher stand dort bei fehlendem Hash „gespeichert" bzw. „nicht gespeichert: kein
-/// Medien-Hash bekannt", obwohl die Zeile über ihren Pfad erreichbar war; beides war eine Aussage
-/// über den Weg, nicht über das Ergebnis.
+/// It says HOW (via the media hash or via the path) — or honestly that nothing was written
+/// and why. Before, with a missing hash it said "stored" resp. "not stored: no
+/// media hash known", although the row was reachable via its path; both were a statement
+/// about the way, not about the result.
 /// </para>
 /// <para>
-/// Der Text steht EINMAL, weil die Film- und die Serienadresse dieselbe Frage beantworten und zwei
-/// Kopien derselben deutschen Zeile nur auseinanderlaufen können.
+/// The text stands ONCE, because the film and the series address answer the same question and two
+/// copies of the same German sentence can only drift apart.
 /// </para>
 /// </summary>
 public static class MediaNumberNote
 {
-    /// <summary>Geschrieben über den Medien-Hash.</summary>
+    /// <summary>Written via the media hash.</summary>
     public const string ByHash = "gespeichert (über den Medien-Hash).";
 
-    /// <summary>Geschrieben über den Pfad, weil kein Medien-Hash bekannt war.</summary>
+    /// <summary>Written via the path, because no media hash was known.</summary>
     public const string ByPath = "gespeichert über den Pfad (kein Medien-Hash bekannt).";
 
     /// <summary>
-    /// Nichts geschrieben: kein Medien-Hash UND keine eindeutige Zeile mit diesem Pfad. Die Nummer
-    /// gilt dann nur für diesen Lauf.
+    /// Nothing written: no media hash AND no unique row with this path. The number
+    /// then applies only to this run.
     /// </summary>
     public const string NotStored =
         "not stored: no media hash and no unique path row in the store — the number applies to this run only.";
 
     /// <summary>
-    /// Der Vermerk zu einem Schreibausgang.
+    /// The note for a write outcome.
     /// </summary>
-    /// <param name="write">Wie geschrieben wurde (oder <see cref="MediaNumberWrite.None"/>).</param>
-    /// <returns>Der Satz für die Logzeile.</returns>
+    /// <param name="write">How it was written (or <see cref="MediaNumberWrite.None"/>).</param>
+    /// <returns>The sentence for the log line.</returns>
     public static string Of(MediaNumberWrite write) => write switch
     {
         MediaNumberWrite.ByHash => ByHash,

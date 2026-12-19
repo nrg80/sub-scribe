@@ -18,19 +18,19 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
-/// <summary>F-M683: ein erklärtes Feld, so wie es der Endpunkt ausliefert.</summary>
-/// <param name="Key">Der stabile Schlüssel (Speichername).</param>
-/// <param name="Label">Die deutsche Beschriftung.</param>
-/// <param name="Kind">Die Art (text, secret, number, switch, choice, url).</param>
-/// <param name="Required">Ist das Feld Pflicht?</param>
-/// <param name="Help">Der Hilfetext, oder null.</param>
-/// <param name="Default">Die Vorgabe — bei einem Geheimnis IMMER null.</param>
-/// <param name="Value">Der wirksame Wert — bei einem Geheimnis IMMER null.</param>
-/// <param name="Gesetzt">Ist ein Wert abgelegt? (Bei einem Geheimnis die EINZIGE Auskunft über seinen Inhalt.)</param>
-/// <param name="Min">Untere Grenze einer Zahl, oder null.</param>
-/// <param name="Max">Obere Grenze einer Zahl, oder null.</param>
-/// <param name="Options">Die Möglichkeiten einer Auswahl.</param>
-/// <param name="VisibleWhen">Die Bedingung, unter der das Feld sichtbar ist, oder null.</param>
+/// <summary>F-M683: a declared field, exactly as the endpoint delivers it.</summary>
+/// <param name="Key">The stable key (storage name).</param>
+/// <param name="Label">The German label.</param>
+/// <param name="Kind">The kind (text, secret, number, switch, choice, url).</param>
+/// <param name="Required">Is the field mandatory?</param>
+/// <param name="Help">The help text, or null.</param>
+/// <param name="Default">The default — for a secret ALWAYS null.</param>
+/// <param name="Value">The effective value — for a secret ALWAYS null.</param>
+/// <param name="Gesetzt">Is a value stored? (For a secret the ONLY statement about its content.)</param>
+/// <param name="Min">Lower bound of a number, or null.</param>
+/// <param name="Max">Upper bound of a number, or null.</param>
+/// <param name="Options">The choices of a selection.</param>
+/// <param name="VisibleWhen">The condition under which the field is visible, or null.</param>
 public sealed record SourceFieldView(
     string Key,
     string Label,
@@ -48,28 +48,28 @@ public sealed record SourceFieldView(
     string? HelpUrl,
     string? HelpLink);
 
-/// <summary>F-M683: die Taktgrenzen einer Quelle, wie sie sie selbst nennt.</summary>
-/// <param name="UploadsPerHour">Abgaben je Stunde, 0 wenn die Quelle keine nennt.</param>
-/// <param name="MinCallPauseSeconds">Mindestabstand, 0 wenn keiner bekannt ist.</param>
+/// <summary>F-M683: the pacing limits of a source, as it states them itself.</summary>
+/// <param name="UploadsPerHour">Submissions per hour, 0 when the source states none.</param>
+/// <param name="MinCallPauseSeconds">Minimum gap, 0 when none is known.</param>
 public sealed record SourcePaceView(int UploadsPerHour, double MinCallPauseSeconds);
 
 /// <summary>
-/// F-M683: die Fähigkeiten einer Quelle, wie <see cref="SourceCapabilities"/> sie heute führt — ohne die
-/// Sprachbrücke als Funktion, sondern mit ihren Ergebnissen für die Sprachen, die der Lauf benutzt.
+/// F-M683: the capabilities of a source as <see cref="SourceCapabilities"/> keeps them today — without the
+/// language bridge as a function, but with its results for the languages the run uses.
 /// </summary>
-/// <param name="CanUpload">Nimmt die Quelle eigene Untertitel an?</param>
-/// <param name="CanReport">Hat sie einen Meldeweg?</param>
-/// <param name="CanHearingImpaired">Trennt sie die HI-Fassung?</param>
-/// <param name="CanOfferSeasonPacks">Kann sie Behälter überhaupt annehmen?</param>
-/// <param name="CanSeasonPacks">Steht sie in DIESEM Lauf im Pack-Slot?</param>
-/// <param name="CanCreateTitle">Legt sie einen fehlenden Titel selbst an?</param>
-/// <param name="CanQuota">Führt sie ein Kontingent?</param>
-/// <param name="SearchesByImdb">Sucht sie über IMDb?</param>
-/// <param name="SearchesByTmdb">Sucht sie über TMDb?</param>
-/// <param name="SearchesByName">Sucht sie über den Namen?</param>
-/// <param name="SearchesByHash">Sucht sie über den Inhalts-Hash?</param>
-/// <param name="Pace">Ihre Taktgrenzen.</param>
-/// <param name="Languages">Ihre Sprachbrücke für DEU, ENG, FRA und SPA (ISO → Code der Quelle, null = kennt sie nicht).</param>
+/// <param name="CanUpload">Does the source accept own subtitles?</param>
+/// <param name="CanReport">Does it have a report path?</param>
+/// <param name="CanHearingImpaired">Does it separate the HI version?</param>
+/// <param name="CanOfferSeasonPacks">Can it accept containers at all?</param>
+/// <param name="CanSeasonPacks">Does it stand in the pack slot in THIS run?</param>
+/// <param name="CanCreateTitle">Does it create a missing title itself?</param>
+/// <param name="CanQuota">Does it keep a quota?</param>
+/// <param name="SearchesByImdb">Does it search via IMDb?</param>
+/// <param name="SearchesByTmdb">Does it search via TMDb?</param>
+/// <param name="SearchesByName">Does it search via the name?</param>
+/// <param name="SearchesByHash">Does it search via the content hash?</param>
+/// <param name="Pace">Its pacing limits.</param>
+/// <param name="Languages">Its language bridge for DEU, ENG, FRA and SPA (ISO → source code, null = does not know it).</param>
 public sealed record SourceCapabilityView(
     bool CanUpload,
     bool CanReport,
@@ -79,10 +79,10 @@ public sealed record SourceCapabilityView(
     bool CanCreateTitle,
     bool CanQuota,
 
-    /// <summary>F-M696: bedient die Quelle Fernsehserien?</summary>
+    /// <summary>F-M696: does the source serve TV series?</summary>
     bool ServesSeries,
 
-    /// <summary>F-M696: bedient die Quelle Filme?</summary>
+    /// <summary>F-M696: does the source serve movies?</summary>
     bool ServesMovies,
     bool SearchesByImdb,
     bool SearchesByTmdb,
@@ -91,33 +91,33 @@ public sealed record SourceCapabilityView(
     SourcePaceView Pace,
     IReadOnlyDictionary<string, string?> Languages);
 
-/// <summary>F-M683: EINE Quelle, so wie der Endpunkt sie ausliefert.</summary>
-/// <param name="Key">Der Quellenschlüssel.</param>
-/// <param name="DisplayName">Der Anzeigename.</param>
-/// <param name="Configured">Darf diese Quelle mitlaufen? (Falsch bei kaputter Datei oder fehlendem Pflichtfeld.)</param>
-/// <param name="Hint">Der Klartext-Hinweis, warum sie nicht eingerichtet ist — oder null.</param>
-/// <param name="File">Die Datei dieser Quelle, relativ zum Datenordner.</param>
-/// <param name="Capabilities">Ihre Fähigkeiten.</param>
-/// <param name="Fields">Ihre erklärten Felder in Erklärungsreihenfolge, mit den aktuellen Werten.</param>
+/// <summary>F-M683: ONE source, exactly as the endpoint delivers it.</summary>
+/// <param name="Key">The source key.</param>
+/// <param name="DisplayName">The display name.</param>
+/// <param name="Configured">May this source run along? (False with a broken file or a missing mandatory field.)</param>
+/// <param name="Hint">The plain-text hint why it is not configured — or null.</param>
+/// <param name="File">The file of this source, relative to the data folder.</param>
+/// <param name="Capabilities">Its capabilities.</param>
+/// <param name="Fields">Its declared fields in declaration order, with the current values.</param>
 /// <param name="Counters">
-/// F-M684: was DIESE Quelle im laufenden Betrieb getan hat — Aufträge, Abrufe, Seiten, Fehlschläge nach
-/// Art, letzter Erfolg und letzter Fehler samt Grund. Die Zahlen leben im Speicher und werden nirgends
-/// abgelegt; sie entstehen am Ort des Geschehens, nicht durch das Lesen eines Logs.
+/// F-M684: what THIS source has done in running operation — jobs, fetches, pages, failures by
+/// kind, last success and last failure including the reason. The numbers live in memory and are stored
+/// nowhere; they arise where things happen, not from reading a log.
 /// </param>
 public sealed record SourceEntryView(
     string Key,
     string DisplayName,
 
-    // F-M746 (Betreiberwunsch 25.11.2026: "Wir koennen fuer die Reiter Abkuerzungen einfuehren SubDL, tvst, mst"):
-    // der Reiter traegt die Abkuerzung der Quelle, der Kartenkopf weiter den vollen Namen. Sie kommt aus
-    // den Faehigkeiten der Quelle (SourceCapabilities.Tab), nicht aus einer Liste in der Seite.
+    // F-M746 (operator wish 25.11.2026: "We could introduce abbreviations for the tabs SubDL, tvst, mst"):
+    // the tab carries the source's abbreviation, the card header continues to carry the full name. It comes from
+    // the source's capabilities (SourceCapabilities.Tab), not from a list in the page.
     string TabName,
     bool Configured,
 
-    // F-M708 (Betreiberbefund 22.11.2026: "Das on unter change order geht nie off"): die Ampel der
-    // Reihenfolge zeigte "configured" — also nur, ob die Datei vollstaendig ist. Wer beide Richtungen
-    // einer Quelle ausschaltet, liest die Datei weiter als vollstaendig, und die Ampel blieb auf "on".
-    // "Participates" ist die richtige Auskunft: eingerichtet UND mindestens eine Richtung offen.
+    // F-M708 (operator finding 22.11.2026: "The on under change order never goes off"): the indicator of the
+    // order showed "configured" — that is, only whether the file is complete. Whoever switches both directions
+    // of a source off still reads the file as complete, and the indicator stayed on "on".
+    // "Participates" is the right statement: configured AND at least one direction open.
     bool Participates,
     string? Hint,
     string? File,
@@ -125,12 +125,12 @@ public sealed record SourceEntryView(
     IReadOnlyList<SourceFieldView> Fields,
     SourceCountersView Counters);
 
-/// <summary>F-M683: das Ergebnis eines Schreibvorgangs.</summary>
-/// <param name="Ok">Wurde gespeichert?</param>
-/// <param name="Error">Der Grund, warum nicht, oder null.</param>
-/// <param name="UnknownFields">Die abgewiesenen, unbekannten Felder.</param>
-/// <param name="Written">Die wirklich geschriebenen Felder.</param>
-/// <param name="Entry">Der Stand der Quelle nach dem Schreiben (null bei einem Fehler).</param>
+/// <summary>F-M683: the result of a write.</summary>
+/// <param name="Ok">Was it saved?</param>
+/// <param name="Error">The reason why not, or null.</param>
+/// <param name="UnknownFields">The rejected, unknown fields.</param>
+/// <param name="Written">The fields actually written.</param>
+/// <param name="Entry">The state of the source after the write (null on an error).</param>
 public sealed record SourceSaveResult(
     bool Ok,
     string? Error,
@@ -139,32 +139,32 @@ public sealed record SourceSaveResult(
     SourceEntryView? Entry);
 
 /// <summary>
-/// F-M683: die Antwortform des Einstellungs-Endpunkts — eine reine Rechnung über Registry und Datei,
-/// damit sie ohne HTTP prüfbar ist (dieselbe Trennung wie bei den Endpunkt-Adaptern: der Controller
-/// bleibt eine dünne Hülle).
+/// F-M683: the response shape of the settings endpoint — a pure computation over registry and file,
+/// so that it is testable without HTTP (the same separation as with the endpoint adapters: the controller
+/// stays a thin shell).
 /// <para>
-/// ZWEI REGELN, DIE HIER STEHEN UND NIRGENDS SONST:
+/// TWO RULES THAT STAND HERE AND NOWHERE ELSE:
 /// </para>
 /// <para>
-/// (1) <b>Ein Geheimnis verlässt das Plugin nie.</b> Für ein Geheimfeld ist <c>wert</c> und
-/// <c>vorgabe</c> immer null; geantwortet wird nur <c>gesetzt</c>. Das gilt für den Lese- UND den
-/// Schreibweg — auch die Antwort auf ein Schreiben zeigt den Wert nicht.
+/// (1) <b>A secret never leaves the plugin.</b> For a secret field, <c>wert</c> and
+/// <c>vorgabe</c> are always null; only <c>gesetzt</c> is answered. That holds for the read AND the
+/// write path — the response to a write does not show the value either.
 /// </para>
 /// <para>
-/// (2) <b>Geschrieben wird genau eine Datei.</b> <see cref="Save"/> liest die Datei der genannten
-/// Quelle, mischt die übergebenen Felder darüber und schreibt sie zurück. Kein anderer Pfad wird
-/// angefasst — die anderen Quellen merken von einem Schreibvorgang nichts.
+/// (2) <b>Exactly one file is written.</b> <see cref="Save"/> reads the file of the named
+/// source, merges the passed fields over it and writes it back. No other path is
+/// touched — the other sources notice nothing of a write.
 /// </para>
 /// </summary>
 public static class SourceSettingsView
 {
-    /// <summary>F-M683: die Sprachen, für die die Fähigkeiten die Sprachbrücke mitliefern.</summary>
+    /// <summary>F-M683: the languages for which the capabilities deliver the language bridge.</summary>
     private static readonly string[] BridgeLanguages = { "DEU", "ENG", "FRA", "SPA" };
 
-    /// <summary>F-M683: alle Quellen der Registry, in Frage-Reihenfolge, mit Feldern und Werten.</summary>
-    /// <param name="registry">Die gebaute Registry.</param>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <returns>Je Quelle ein Eintrag.</returns>
+    /// <summary>F-M683: all sources of the registry, in query order, with fields and values.</summary>
+    /// <param name="registry">The built registry.</param>
+    /// <param name="dataDir">The plugin's data folder.</param>
+    /// <returns>One entry per source.</returns>
     public static IReadOnlyList<SourceEntryView> Build(SourceRegistry registry, string? dataDir)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -172,20 +172,20 @@ public static class SourceSettingsView
     }
 
     /// <summary>
-    /// F-M683: speichert die übergebenen Felder GENAU EINER Quelle. Leere Geheimfelder bedeuten
-    /// „unverändert lassen", unbekannte Felder werden abgewiesen, und die Pflichtfelder werden gegen den
-    /// Stand NACH dem Schreiben geprüft.
+    /// F-M683: saves the passed fields of EXACTLY ONE source. Empty secret fields mean
+    /// "leave unchanged", unknown fields are rejected, and the mandatory fields are checked against the
+    /// state AFTER the write.
     /// </summary>
-    /// <param name="registry">Die gebaute Registry.</param>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <param name="key">Die Quelle.</param>
-    /// <param name="updates">Feldname → Wert; null heißt „nichts übergeben".</param>
+    /// <param name="registry">The built registry.</param>
+    /// <param name="dataDir">The plugin's data folder.</param>
+    /// <param name="key">The source.</param>
+    /// <param name="updates">Field name → value; null means "nothing passed".</param>
     /// <param name="logger">
-    /// F-M684: der Logger, der eine ABWEISUNG meldet. Eine abgewiesene Eingabe war bis F-M683 nur an der
-    /// Antwort des Endpunkts zu sehen — im Log stand nichts, und ein Betreiber, der eine Einstellung
-    /// „gespeichert" glaubte, hatte keinen Beleg. Gemeldet wird der Grund, nie der Wert.
+    /// F-M684: the logger that reports a REJECTION. Until F-M683 a rejected input was visible only in the
+    /// endpoint's response — the log said nothing, and an operator who believed a setting was
+    /// "saved" had no evidence. What is reported is the reason, never the value.
     /// </param>
-    /// <returns>Das Ergebnis samt neuem Stand.</returns>
+    /// <returns>The result together with the new state.</returns>
     public static SourceSaveResult Save(
         SourceRegistry registry,
         string? dataDir,
@@ -217,28 +217,28 @@ public static class SourceSettingsView
             return new SourceSaveResult(false, "unbekannte Felder", unknown, Array.Empty<string>(), null);
         }
 
-        // Der Stand, der gilt: was die Datei trägt — darüber die übergebenen Felder.
+        // The state that applies: what the file carries — over it the passed fields.
         SourceSettings current = SourceSettingsFile.Load(dataDir, key, schema);
         var merged = new Dictionary<string, string>(current.Stored, StringComparer.Ordinal);
         var geschrieben = new List<string>();
 
-        // F-M819: was in DIESEM Aufruf ausdrücklich geleert wurde. Ein Pflichtfeld, das der Betreiber
-        // gerade löscht, ist danach nicht „fehlt", sondern „weg" — die Quelle steht dann als nicht
-        // eingerichtet da (`Configured: false`), und das ist eine gültige Auskunft, kein Fehler.
+        // F-M819: what was explicitly cleared in THIS call. A mandatory field that the operator
+        // is deleting right now is therefore not "missing" but "gone" — the source then shows as not
+        // configured (`Configured: false`), and that is a valid statement, not an error.
         var geloescht = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (KeyValuePair<string, string?> paar in updates ?? new Dictionary<string, string?>())
         {
             SourceField feld = schema.First(f => string.Equals(f.Key, paar.Key, StringComparison.Ordinal));
 
-            // F-M819 (Betreiber-Anweisung 29.11.2026: „Geheimfelder bitte fixen"): Ein Geheimnis ließ
-            // sich über diese Route NICHT löschen — weder mit `null` noch mit `""`; beide wurden
-            // stillschweigend übergangen (`written: []`), der alte Wert blieb in der Datei stehen.
-            // Jetzt zwei getrennte Auskünfte: `null` heißt „ich sage nichts dazu" und lässt den Wert
-            // stehen; der ausdrücklich leere Text heißt „lösche ihn" und entfernt den Eintrag. Die Seite
-            // sendet ein Geheimnis ohnehin nur, wenn wirklich etwas getippt wurde (F-M705/F-M748), also
-            // kann ein leeres Feld von dort nicht kommen — für Skripte und den Betreiber ist der Weg
-            // damit aber offen.
+            // F-M819 (operator instruction 29.11.2026: "Please fix secret fields"): a secret could
+            // NOT be deleted via this route — neither with `null` nor with `""`; both were
+            // silently ignored (`written: []`), the old value stayed in the file.
+            // Now two separate statements: `null` means "I say nothing about it" and leaves the value
+            // standing; the explicitly empty text means "delete it" and removes the entry. The page
+            // only ever sends a secret when something was really typed (F-M705/F-M748), so
+            // an empty field cannot come from there — but for scripts and the operator the way
+            // is open.
             if (feld.IsSecret && paar.Value is null)
             {
                 continue;
@@ -272,7 +272,7 @@ public static class SourceSettingsView
 
         SourceSettingsFile.Save(dataDir, key, schema, merged);
 
-        // F-M750: was geschrieben wurde, sagt die Zeile selbst — Quelle, Feld, alt -> neu.
+        // F-M750: what was written is stated by the line itself — source, field, old -> new.
         foreach (string feldKey in geschrieben)
         {
             SourceField feld = schema.First(f => string.Equals(f.Key, feldKey, StringComparison.Ordinal));
@@ -281,8 +281,8 @@ public static class SourceSettingsView
                 key,
                 feld,
                 current.Stored.TryGetValue(feldKey, out string? vorher) ? vorher : null,
-                // F-M819: ein gelöschtes Feld steht nicht mehr im Stand — `merged[feldKey]` warf hier
-                // KeyNotFoundException, und das Speichern endete als Ausnahme statt als Meldung.
+                // F-M819: a deleted field no longer stands in the state — `merged[feldKey]` threw
+                // KeyNotFoundException here, and the save ended as an exception instead of as a message.
                 merged.TryGetValue(feldKey, out string? nachher) ? nachher : null,
                 mode);
         }
@@ -291,14 +291,14 @@ public static class SourceSettingsView
     }
 
     /// <summary>
-    /// F-M748: den gespeicherten Wert EINES Geheimfelds lesen — für die Dauer eines Drucks auf das Auge.
-    /// Nur ein echtes Geheimfeld einer bekannten Quelle geht; alles andere wird abgewiesen, damit dieser
-    /// Weg kein allgemeines Lesetor in die Datei wird. Der Wert steht in keiner Antwort der Liste.
+    /// F-M748: read the stored value of ONE secret field — for the duration of a press on the eye.
+    /// Only a real secret field of a known source is allowed; everything else is rejected, so that this
+    /// path does not become a general reading gate into the file. The value appears in no response of the list.
     /// </summary>
-    /// <param name="engine">Die Quelle.</param>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <param name="fieldKey">Der Feldschlüssel.</param>
-    /// <returns>Der Wert (null = nichts abgelegt) und der Grund, falls es keinen gibt.</returns>
+    /// <param name="engine">The source.</param>
+    /// <param name="dataDir">The plugin's data folder.</param>
+    /// <param name="fieldKey">The field key.</param>
+    /// <returns>The value (null = nothing stored) and the reason, if there is none.</returns>
     public static (string? Value, string? Error) RevealSecret(ISourceEngine engine, string? dataDir, string? fieldKey)
     {
         if (string.IsNullOrWhiteSpace(dataDir))
@@ -332,9 +332,9 @@ public static class SourceSettingsView
         bool eingerichtet = settings.IsConfigured;
         if (!settings.IsConfigured)
         {
-            // F-M697 (Betreiberansage 22.11.2026: „Too much talk in sources gui description."): kurz,
-            // englisch, ohne Belehrung. Die Seite ist englisch; ein deutscher Satz mitten in der Karte war
-            // der auffälligste Rest der alten Umsetzung.
+            // F-M697 (operator announcement 22.11.2026: "Too much talk in sources gui description."): brief,
+            // english, without lecturing. The page is English; a German sentence in the middle of the card was
+            // the most conspicuous remnant of the old implementation.
             hinweis = "Not configured: " + settings.Problem + ".";
         }
         else
@@ -348,15 +348,15 @@ public static class SourceSettingsView
             }
         }
 
-        // F-M708: nimmt diese Quelle am Lauf teil? Die Datei sagt es (Schalter fragen die Datei zuerst
-        // und fallen auf den Alt-Wert zurueck) — genau so entscheidet auch der Lauf.
+        // F-M708: does this source take part in the run? The file says so (switches ask the file first
+        // and fall back to the legacy value) — exactly as the run decides.
         //
-        // F-M899 (Betreiberbefund 04.12.2026: „wieso gilt ss noch als on?" — Download der fünften Quelle
-        // aus, die Ampel der Reihenfolge trotzdem grün): eine Richtung darf nur mitzählen, wenn die Quelle
-        // sie ÜBERHAUPT hat. Die fünfte Quelle kann nicht hochladen (`CanUpload = false`), schreibt also
-        // nie ein `uploadEnabled` in ihre Datei — der Rückfall „Datei sagt nichts = an" machte daraus ein
-        // Ja und hielt die Ampel grün, obwohl beide vorhandenen Richtungen aus waren. Die Karte sagte
-        // „Download off", die Reihenfolge „on": zwei Auskünfte über dieselbe Quelle.
+        // F-M899 (operator finding 04.12.2026: "why does ss still count as on?" — download of the fifth source
+        // off, the order indicator green anyway): a direction may only count if the source
+        // has it AT ALL. The fifth source cannot upload (`CanUpload = false`), so it never
+        // writes an `uploadEnabled` into its file — the fallback "file says nothing = on" turned that into
+        // a yes and kept the indicator green although both existing directions were off. The card said
+        // "Download off", the order said "on": two statements about the same source.
         bool kannUpload = engine.Capabilities.CanUpload;
         bool uploadRichtung = kannUpload && (SourceSwitches.Flag(key, SourceSwitches.UploadField) ?? true);
         bool downloadRichtung = SourceSwitches.Flag(key, SourceSwitches.DownloadField) ?? true;
@@ -392,8 +392,8 @@ public static class SourceSettingsView
             capabilities.CanCreateTitle,
             capabilities.CanQuota,
 
-            // F-M696: die Art der Quelle steht als Variable in der Antwort — der Ablauf kann sie lesen,
-            // statt Quellennamen zu vergleichen, und die Karte schreibt daraus ihr Kennzeichen.
+            // F-M696: the kind of the source stands as a variable in the response — the flow can read it
+            // instead of comparing source names, and the card writes its marker from it.
             capabilities.ServesSeries,
             capabilities.ServesMovies,
             capabilities.SearchesByImdb,
@@ -407,7 +407,7 @@ public static class SourceSettingsView
     private static IReadOnlyList<SourceFieldView> Fields(SourceSettings settings)
         => settings.Schema.Select(feld =>
         {
-            // DIE Regel: ein Geheimnis wird nicht ausgeliefert — nur, ob eines abgelegt ist.
+            // THE rule: a secret is not delivered — only whether one is stored.
             bool gesetzt = settings.Has(feld.Key);
             return new SourceFieldView(
                 feld.Key,
@@ -431,13 +431,13 @@ public static class SourceSettingsView
         => SourceSettingsFile.FolderName + "/" + key + SourceSettingsFile.Extension;
 
     /// <summary>
-    /// F-M684: eine Abweisung — mit einer Logzeile und einem Zähler, damit sie nicht nur in der Antwort
-    /// des Endpunkts steht. Die Zeile nennt Quelle und Grund, nie einen Wert.
+    /// F-M684: a rejection — with a log line and a counter, so that it does not stand only in the endpoint's
+    /// response. The line names source and reason, never a value.
     /// </summary>
-    /// <param name="grund">Der Klartext-Grund.</param>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="logger">Der Logger, oder null.</param>
-    /// <returns>Das abweisende Ergebnis.</returns>
+    /// <param name="grund">The plain-text reason.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="logger">The logger, or null.</param>
+    /// <returns>The rejecting result.</returns>
     private static SourceSaveResult Fail(string grund, string? key, ILogger? logger)
     {
         logger?.LogWarning(

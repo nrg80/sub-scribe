@@ -9,10 +9,10 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <summary>
 /// F-M370: archives kept on disk between runs, keyed by <see cref="ArchiveKey"/>.
 /// <para>
-/// F-M665: dieser Cache gehoert keiner Quelle. Jede Engine legt ihre Archive hier ab; welche Quelle
-/// eine Datei geliefert hat, steht im Schluesselraum (<see cref="ArchiveKey.ForTvstSeason"/> fuer die
-/// Staffel-ZIP), nicht im Verzeichnis. Frist und Groessengrenze gelten deshalb fuer alles, was in der
-/// Ablage liegt — sie sind Eigenschaften des Caches, nicht einer Quelle.
+/// F-M665: this cache belongs to no source. Every engine stores its archives here; which source
+/// delivered a file is recorded in the key space (<see cref="ArchiveKey.ForTvstSeason"/> for the
+/// season ZIP), not in the directory. Deadline and size limit therefore apply to everything that
+/// lies in the store — they are properties of the cache, not of a source.
 /// </para>
 /// <para>
 /// The run cache (F-M369) only helps inside one run — but a season pack serves one episode per
@@ -40,21 +40,21 @@ public sealed class ArchiveDiskCache
     private long _maxBytes;
 
     /// <summary>
-    /// F-M767 (Bediener 26.11.2026: „Dann bitte ein umfangreiches debug logging fuer alle
-    /// cache Operationen einfuehren"): die Ablage sagt JETZT jede Operation. Bis 12.3.8.66 sagte sie
-    /// nichts — der SubDL-Client hatte zwei Zeilen auf einem Kanal, den Jellyfin nicht schreibt, und
-    /// der tvst-Client gar keine. Eine Zeile je Treffer, Fehltreffer (mit Grund), Ablage (mit Grund),
-    /// Aufraeumen und Purge, alle mit Schluessel und Bytes.
+    /// F-M767 (operator 26.11.2026: "Then please introduce extensive debug logging for all
+    /// cache operations"): the store NOW reports every operation. Until 12.3.8.66 it said
+    /// nothing — the SubDL client had two lines on a channel Jellyfin does not write, and
+    /// the tvst client none at all. One line per hit, miss (with reason), store (with reason),
+    /// clean-up and purge, all with key and bytes.
     /// <para>
-    /// Der Logger kommt vom Lauf (<see cref="Attach"/>), nicht aus dem Konstruktor: die Instanz lebt
-    /// im API-Client, der keinen Logger kennt. Ohne Logger schweigt die Ablage wie vorher.
+    /// The logger comes from the run (<see cref="Attach"/>), not from the constructor: the instance lives
+    /// in the API client, which knows no logger. Without a logger the store stays silent as before.
     /// </para>
     /// </summary>
     private Microsoft.Extensions.Logging.ILogger? _logger;
 
     /// <summary>
-    /// Der Meldegrad, den die Zeilen brauchen. Vorgabe ist <see cref="Configuration.LogLevelMode.Debug"/>
-    /// — die Stufe, die der Betreiber genau dafür einschaltet; der Lauf reicht seinen eigenen Grad durch.
+    /// The report level the lines need. The default is <see cref="Configuration.LogLevelMode.Debug"/>
+    /// — the level the operator enables precisely for this; the run passes its own level through.
     /// </summary>
     private Configuration.LogLevelMode _mode;
 
@@ -68,7 +68,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M427 (operator order 03.11.2026: "Cache bei db reset bitte mit purgen"): removes every archive
+    /// F-M427 (operator order 03.11.2026: "please purge the cache on db reset"): removes every archive
     /// this cache wrote, and nothing else.
     /// <para>
     /// Static and folder-based on purpose: a reset must be able to purge without a live instance, and the
@@ -129,8 +129,8 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M767: gibt der Ablage den Logger des Laufs. Der Lauf ruft das, sobald er seinen Cache benutzt
-    /// — danach ist jede Operation im Log (Detail-Ebene, also bei Protokollierung „Debug").
+    /// F-M767: gives the store the logger of the run. The run calls that as soon as it uses its cache
+    /// — from then on every operation is in the log (detail level, i.e. at logging "Debug").
     /// </summary>
     /// <param name="logger">The run's logger.</param>
     /// <param name="mode">The run's log mode — the cache speaks at Detail (mode „Debug").</param>
@@ -172,7 +172,7 @@ public sealed class ArchiveDiskCache
     /// <param name="megabytes">Size ceiling in MB; 0 disables the cache.</param>
     public void Configure(string? dataFolder, int days, int megabytes)
     {
-        // F-M1091: der Index lebt neben dem Store und wird mit der Ablage konfiguriert.
+        // F-M1091: the index lives next to the store and is configured together with the store.
         Registry.CacheIndex.Configure(dataFolder);
 
         lock (_sync)
@@ -269,14 +269,14 @@ public sealed class ArchiveDiskCache
                 }
 
                 Hits++;
-                // F-M849 (Betreiberfrage 01.12.2026: „Die packs gecacht worden?"): ein Treffer ist ein
-                // Ereignis, das man im normalen Lauf sehen muss — vorher stand er nur auf `Detail`, und
-                // damit liess sich „wurde der Behälter abgelegt?" an einem Prod-Lauf nicht beantworten.
-                // Fehlschlaege bleiben auf `Detail`: sie sind der Normalfall, nicht die Ausnahme.
-                // F-M990 (Betreiber-Anweisung 12.12.2026: „Lese- und Schreibzugriffe, Löschzugriffe für
-                // alle Cache-Operationen — aber Level debug nur"): der Treffer gehört auf `Detail`.
-                // Eine Zeile je Zugriff, nicht je Lauf — bei 968 Treffern am Tag ist das Protokoll sonst
-                // unlesbar, und die Zahl steht ohnehin in der Laufsumme (F-M965).
+                // F-M849 (operator question 01.12.2026: "Were the packs cached?"): a hit is an
+                // event that has to be visible in a normal run — before that it sat only on `Detail`, and
+                // with that "was the container stored?" could not be answered on a prod run.
+                // Failures stay on `Detail`: they are the normal case, not the exception.
+                // F-M990 (operator instruction 12.12.2026: "Read and write accesses, delete accesses for
+                // all cache operations — but level debug only"): the hit belongs on `Detail`.
+                // One line per access, not per run — with 968 hits a day the log would otherwise be
+                // unreadable, and the number is in the run summary anyway (F-M965).
                 Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] read hit \"{Key}\" (F-M990)", key);
                 Log(
                     "hit \"{Key}\" — {Bytes} B, written {Age:0.0} h ago, {Count} archive(s) / {Total} B held (F-M767)",
@@ -301,7 +301,7 @@ public sealed class ArchiveDiskCache
     /// <param name="bytes">Archive body.</param>
     public void Put(string? key, byte[]? bytes, string? language = null)
     {
-        // F-M849: die Ablage ist ein Ereignis, kein Rauschen — eine Zeile je abgelegtem Behälter.
+        // F-M849: storing is an event, not noise — one line per stored container.
         Pipeline.LogUtil.Detail(_mode, _logger, "[Sub Scribe-Cache] write \"{Key}\" ({Bytes} B) (F-M990)",
             key ?? "(no key)", bytes?.Length ?? 0);
         if (!Enabled || string.IsNullOrEmpty(key) || bytes == null || bytes.Length == 0)
@@ -353,8 +353,8 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles. Zips, season packs, single subs,
-    /// was nicht gezippt ist wird gezippt. Alles was wir runterladen"): stores ANY downloaded body.
+    /// F-M980 (operator instruction 12.12.2026: "we cache everything. Zips, season packs, single subs,
+    /// whatever is not zipped gets zipped. Everything we download"): stores ANY downloaded body.
     /// <para>
     /// A body that is not a ZIP is wrapped into a one-entry ZIP before it is written. That keeps the
     /// directory a container store (the trim/expiry passes only look at <c>*.zip</c>) and makes a
@@ -544,7 +544,7 @@ public sealed class ArchiveDiskCache
     /// Drops expired archives and then the oldest ones until the ceiling is met. Called at run
     /// start, so a run never begins on a full volume.
     /// </summary>
-    /// <returns>Anzahl der entfernten Archive (abgelaufen plus verdrängt).</returns>
+    /// <returns>Number of removed archives (expired plus displaced).</returns>
     public int Trim()
     {
         if (!Enabled || _directory == null)
@@ -623,7 +623,7 @@ public sealed class ArchiveDiskCache
             return 0;
         }
 
-        // F-M1091: der Index kennt die Summe — der Durchlauf ist nur noch der Rueckfall.
+        // F-M1091: the index knows the sum — the full pass is only the fallback now.
         long summe = 0;
         if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out _, out summe)) && summe > 0)
         {
@@ -652,7 +652,7 @@ public sealed class ArchiveDiskCache
             return 0;
         }
 
-        // F-M1091: Anzahl aus dem Index, Durchlauf nur als Rueckfall.
+        // F-M1091: count from the index, full pass only as fallback.
         int anzahl = 0;
         if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out anzahl, out _)) && anzahl > 0)
         {
@@ -670,7 +670,7 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M981 (Betreiberfrage 12.12.2026: „Der : im cachedateinamen Plattformunabhängig?"): the key is
+    /// F-M981 (operator question 12.12.2026: "Is the : in the cache file name platform independent?"): the key is
     /// turned into a file name that survives every file system this plugin can live on.
     /// <para>
     /// NOT portable, and therefore replaced: a colon (Windows drive separator / alternate data
@@ -683,9 +683,9 @@ public sealed class ArchiveDiskCache
     /// <param name="key">Logical cache key.</param>
     /// <returns>File name including the <c>.zip</c> suffix.</returns>
     /// <summary>
-    /// F-M1091: der Index ist Auskunft, keine Bedingung — ein Index, dessen Abhaengigkeit in diesem
-    /// Prozess fehlt (Testlaeufe laden das Plugin ohne <c>Microsoft.Data.Sqlite</c>), darf keinen
-    /// Zugriff verhindern und keinen Prozess beenden.
+    /// F-M1091: the index is information, not a condition — an index whose dependency is missing in this
+    /// process (test runs load the plugin without <c>Microsoft.Data.Sqlite</c>) must not block an
+    /// access and must not terminate a process.
     /// </summary>
     private static bool IndexSafe(Func<bool> aktion)
     {
@@ -711,8 +711,8 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M1091: die Art eines Eintrags. Die entpackten Spuren teilen sich die Ablage mit den Archiven,
-    /// tragen aber ein eigenes Praefix — so bleiben Extraktion und Subtitle-Ablage im Index getrennt.
+    /// F-M1091: the kind of an entry. The extracted tracks share the store with the archives
+    /// but carry their own prefix — that way extraction and subtitle store stay separate in the index.
     /// </summary>
     private static string KindOf(string key)
         => key.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
@@ -753,16 +753,16 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: Ablageort des Merkers „diese Staffel traegt fuer diese Sprache keine ZIP". Endung
-    /// <c>.miss</c>, damit die Aufraeum- und Zaehlwege des Caches (<c>*.zip</c>) ihn nicht als Behälter
-    /// sehen — er ist keiner, und er soll Hit/Miss/Store nicht verfaelschen.
+    /// F-M942: location of the marker "this season carries no ZIP for this language". Suffix
+    /// <c>.miss</c>, so that the clean-up and counting paths of the cache (<c>*.zip</c>) do not see it as a container
+    /// — it is none, and it must not skew hit/miss/store.
     /// </summary>
-    /// <param name="key">Merker-Schluessel.</param>
+    /// <param name="key">Marker key.</param>
     /// <returns>Full path of the marker file.</returns>
     private string MissPathFor(string key)
     {
-        // F-M981: derselbe bereinigte Dateiname wie beim Archiv — ein Merker, den das Dateisystem
-        // ablehnt, waere ein Merker, den es nicht gibt.
+        // F-M981: the same sanitised file name as for the archive — a marker that the file system
+        // rejects would be a marker that does not exist.
         string safe = SanitizeKey(key);
         if (!string.Equals(safe, key, StringComparison.Ordinal))
         {
@@ -773,11 +773,11 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: liest den Merker, wenn er noch gilt. Ein abgelaufener oder unlesbarer Merker wird
-    /// entfernt und gilt als nicht vorhanden — daraus folgt ein neuer Versuch, kein Fehlschlag.
+    /// F-M942: reads the marker if it is still valid. An expired or unreadable marker is
+    /// removed and counts as absent — which follows from a new attempt, not a failure.
     /// </summary>
-    /// <param name="key">Merker-Schluessel.</param>
-    /// <param name="untilUtc">Bis wann der Fehlschlag gemerkt ist.</param>
+    /// <param name="key">Marker key.</param>
+    /// <param name="untilUtc">Until when the failure is remembered.</param>
     /// <returns>True when a live marker was found.</returns>
     public bool TryGetSeasonMiss(string? key, out DateTime untilUtc)
     {
@@ -822,12 +822,12 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: merkt, dass eine Quelle fuer diesen Gegenstand nichts hat — bis zu dem Zeitpunkt, den
-    /// der Aufrufer nennt. Geschrieben wird eine Zeile ISO-Zeit; Frist und Groesse des Caches spielen
-    /// keine Rolle, der Merker ist ein Vermerk und kein Behälter.
+    /// F-M942: remembers that a source has nothing for this item — until the point in time the
+    /// caller names. What is written is a line of ISO time; deadline and size of the cache play
+    /// no role, the marker is a note and not a container.
     /// </summary>
-    /// <param name="key">Merker-Schluessel.</param>
-    /// <param name="untilUtc">Bis wann er gilt.</param>
+    /// <param name="key">Marker key.</param>
+    /// <param name="untilUtc">Until when it is valid.</param>
     public void RememberSeasonMiss(string? key, DateTime untilUtc)
     {
         if (_directory == null || string.IsNullOrEmpty(key) || untilUtc <= DateTime.UtcNow)
@@ -842,7 +842,7 @@ public sealed class ArchiveDiskCache
                 string path = MissPathFor(key);
                 bool neu = !File.Exists(path);
                 File.WriteAllText(path, untilUtc.ToString("O", CultureInfo.InvariantCulture));
-                // Kein Hit/Miss/Store-Zaehler: der Merker ist kein Behälter (F-M942).
+                // No hit/miss/store counter: the marker is not a container (F-M942).
                 Pipeline.LogUtil.Normal(_logger,
                     neu ? "[Sub Scribe-Cache] miss marked \"{Key}\" until {Until} (F-M942)"
                         : "[Sub Scribe-Cache] miss extended to {Until} (F-M942)",
@@ -856,10 +856,10 @@ public sealed class ArchiveDiskCache
     }
 
     /// <summary>
-    /// F-M942: nimmt den Merker weg — sobald doch eine ZIP kommt, gilt die Quelle wieder als
-    /// Auskunftgeberin und der nächste Versuch wird nicht durch einen alten Vermerk abgewuergt.
+    /// F-M942: removes the marker — as soon as a ZIP arrives after all, the source counts as an
+    /// informant again and the next attempt is not throttled by an old note.
     /// </summary>
-    /// <param name="key">Merker-Schluessel.</param>
+    /// <param name="key">Marker key.</param>
     public void ForgetSeasonMiss(string? key)
     {
         if (_directory == null || string.IsNullOrEmpty(key))

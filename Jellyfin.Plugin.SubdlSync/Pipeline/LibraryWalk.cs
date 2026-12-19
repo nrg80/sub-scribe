@@ -20,39 +20,39 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1049: die Bibliothek stueckweise lesen.
+/// F-M1049: read the library piece by piece.
 /// <para>
-/// WARUM ES DIESEN UMBAU GIBT: <c>folder.GetRecursiveChildren()</c> holt jedes Objekt der Bibliothek in
-/// eine Liste. Auf prod sind das 2.765 Folgen; bei rund 140 kB je <see cref="BaseItem"/> liegt der
-/// Bibliotheks-Walk damit bei knapp 400 MB, die bis zum Ende des Laufs nicht freigegeben werden. Die
-/// Menge ist gar nicht noetig: der Lauf braucht je Objekt nur Kennung, Staffel, Folge und Pfad, und er
-/// braucht sie nie alle gleichzeitig.
+/// WHY THIS REWORK EXISTS: <c>folder.GetRecursiveChildren()</c> pulls every object of the library into
+/// one list. On prod that is 2,765 episodes; at roughly 140 kB per <see cref="BaseItem"/> the
+/// library walk therefore sits at almost 400 MB that are not released until the run ends. That
+/// quantity is not even needed: per object the run only needs id, season, episode and path, and it
+/// never needs all of them at the same time.
 /// </para>
 /// <para>
-/// DESHALB ZWEI SCHRITTE JE BIBLIOTHEK: erst die Kennungen seitenweise einsammeln (rund 16 Byte je
-/// Eintrag), dann die Objekte in Bloecken von <see cref="BlockSize"/> aufloesen. Nach dem Block faellt
-/// das Objekt weg; der Speicherbedarf haengt damit an der Blockgroesse und nicht an der Bibliothek.
+/// THEREFORE TWO STEPS PER LIBRARY: first collect the ids page by page (about 16 bytes per
+/// entry), then resolve the objects in blocks of <see cref="BlockSize"/>. After each block the
+/// object is dropped; the memory need therefore depends on the block size and not on the library.
 /// </para>
 /// <para>
-/// SICHERHEITSNETZ: die Kennungsliste wird gegen die von Jellyfin gemeldete Gesamtzahl geprueft. Fehlt
-/// auch nur ein Eintrag — etwa weil eine Seite waehrend des Lesens ihre Sortierung aendert —, faellt der
-/// Walk auf den alten Weg zurueck und liest die Bibliothek am Stueck. Ein Lauf verliert dann Speicher,
-/// aber keine Folge. Lieber schwer als unvollstaendig.
+/// SAFETY NET: the id list is checked against the total count Jellyfin reports. If even one entry is
+/// missing — for instance because a page changes its ordering while being read —, the
+/// walk falls back to the old route and reads the library in one go. A run then loses memory,
+/// but no episode. Better heavy than incomplete.
 /// </para>
 /// </summary>
 internal static class LibraryWalk
 {
-    /// <summary>Objekte, die gleichzeitig lebendig sind.</summary>
+    /// <summary>Objects that are alive at the same time.</summary>
     internal const int BlockSize = 100;
 
     /// <summary>
-    /// Die Objekte der gewaehlten Bibliotheken, blockweise.
+    /// The objects of the selected libraries, block by block.
     /// </summary>
-    /// <param name="libraryManager">Jellyfins Bibliotheksverwaltung.</param>
-    /// <param name="libraryNames">Die gewaehlten Bibliotheken (Namen, wie in der Konfiguration).</param>
-    /// <param name="logger">Logger fuer Befund und Rueckfall.</param>
-    /// <param name="blockSize">Objekte je Block.</param>
-    /// <returns>Bloecke von Filmen und Folgen.</returns>
+    /// <param name="libraryManager">Jellyfin's library manager.</param>
+    /// <param name="libraryNames">The selected libraries (names as in the configuration).</param>
+    /// <param name="logger">Logger for the finding and the fallback.</param>
+    /// <param name="blockSize">Objects per block.</param>
+    /// <returns>Blocks of movies and episodes.</returns>
     internal static IEnumerable<List<BaseItem>> Blocks(
         ILibraryManager libraryManager,
         IEnumerable<string>? libraryNames,
@@ -64,8 +64,8 @@ internal static class LibraryWalk
             blockSize = BlockSize;
         }
 
-        // F-M189: der Pfad entscheidet, nicht der Bibliotheksname — eine eingebettete Bibliothek
-        // besitzt keine eigenen Eintraege.
+        // F-M189: the path decides, not the library name — an embedded library
+        // owns no entries of its own.
         var scope = LibraryScope.Create(libraryManager, libraryNames, logger);
         if (scope.IsEmpty)
         {
@@ -80,8 +80,8 @@ internal static class LibraryWalk
                 continue;
             }
 
-            // Eine Bibliothek wird gewalkt, wenn die Auswahl sie beruehrt: die aeussere Bibliothek
-            // einer eingebetteten Auswahl haelt die Eintraege, die innere keinen.
+            // A library is walked when the selection touches it: the outer library of an
+            // embedded selection holds the entries, the inner one holds none.
             if (!scope.IsLibraryRelevant(folder.Name) && !scope.IsSelectedName(folder.Name))
             {
                 continue;
@@ -112,14 +112,14 @@ internal static class LibraryWalk
     }
 
     /// <summary>
-    /// Die Kennungen einer Bibliothek, seitenweise gesammelt und gegen die Gesamtzahl geprueft.
+    /// The ids of one library, collected page by page and checked against the total count.
     /// </summary>
-    /// <param name="libraryManager">Jellyfins Bibliotheksverwaltung.</param>
-    /// <param name="folder">Die Bibliothek.</param>
-    /// <param name="scope">Die Pfadauswahl.</param>
-    /// <param name="logger">Logger fuer den Rueckfall.</param>
-    /// <param name="blockSize">Seitengroesse der Abfrage.</param>
-    /// <returns>Die Kennungen; beim Rueckfall die des alten Wegs.</returns>
+    /// <param name="libraryManager">Jellyfin's library manager.</param>
+    /// <param name="folder">The library.</param>
+    /// <param name="scope">The path selection.</param>
+    /// <param name="logger">Logger for the fallback.</param>
+    /// <param name="blockSize">Page size of the query.</param>
+    /// <returns>The ids; on fallback those of the old route.</returns>
     private static List<Guid> Identifiers(
         ILibraryManager libraryManager,
         CollectionFolder folder,
@@ -144,7 +144,7 @@ internal static class LibraryWalk
                     IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
                     StartIndex = start,
                     Limit = blockSize,
-                    // Die Gesamtzahl nur auf der ersten Seite — sie ist die Vergleichsgrundlage.
+                    // The total count only on the first page — it is the basis of comparison.
                     EnableTotalRecordCount = start == 0,
                 });
 
@@ -189,13 +189,13 @@ internal static class LibraryWalk
     }
 
     /// <summary>
-    /// Der alte Weg: alle Objekte auf einmal, nur ihre Kennungen behalten. Er kostet den Speicher der
-    /// ganzen Bibliothek und ist deshalb nichts weiter als das Sicherheitsnetz.
+    /// The old route: all objects at once, keeping only their ids. It costs the memory of the
+    /// whole library and is therefore nothing but the safety net.
     /// </summary>
-    /// <param name="libraryManager">Jellyfins Bibliotheksverwaltung.</param>
-    /// <param name="folder">Die Bibliothek.</param>
-    /// <param name="scope">Die Pfadauswahl.</param>
-    /// <returns>Die Kennungen aller passenden Eintraege.</returns>
+    /// <param name="libraryManager">Jellyfin's library manager.</param>
+    /// <param name="folder">The library.</param>
+    /// <param name="scope">The path selection.</param>
+    /// <returns>The ids of all matching entries.</returns>
     private static List<Guid> WholeLibrary(ILibraryManager libraryManager, CollectionFolder folder, LibraryScope scope)
     {
         var ids = new List<Guid>();

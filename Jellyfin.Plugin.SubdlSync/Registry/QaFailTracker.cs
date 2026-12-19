@@ -52,8 +52,8 @@ public sealed class QaFailTracker
     /// <returns>Discarded release ids.</returns>
     public List<string> GetSkippedCandidates(string itemId, string language)
     {
-        // F-M672: das Subjekt ist die DATEI des Items — die verbrauchten Kandidaten hängen an ihr
-        // (Tabelle `badapple`), nicht an einer Item-Id. Ist die Datei unbekannt, ist nichts verbraucht.
+        // F-M672: the subject is the item's FILE — the spent candidates hang off it
+        // (table `badapple`), not off an item id. When the file is unknown, nothing is spent.
         var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
         if (subjekt == null)
         {
@@ -80,14 +80,14 @@ public sealed class QaFailTracker
     }
 
     /// <summary>
-    /// F-M893: dieselben verbrauchten Kandidaten, aber nach QUELLE getrennt. Eine Nummer allein sagt
-    /// nicht, wem sie gehört: subsource, SubDL und OpenSubtitles zählen alle numerisch, tvsubtitles
-    /// liefert Schlüssel wie <c>seasonpack:512:9:en:22</c>. Ein Vergleich nur über die Nummer ließ eine
-    /// tvst-Zeile einen SubDL-Kandidaten mit derselben Zahl blocken.
+    /// F-M893: the same spent candidates, but separated by SOURCE. A number alone does not say
+    /// who it belongs to: subsource, SubDL and OpenSubtitles all count numerically, tvsubtitles
+    /// delivers keys like <c>seasonpack:512:9:en:22</c>. A comparison on the number alone let a
+    /// tvst row block a SubDL candidate with the same number.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="language">Language code.</param>
-    /// <returns>Quelle → verbrauchte Kennungen.</returns>
+    /// <returns>Source → spent identifiers.</returns>
     public Dictionary<string, HashSet<string>> GetSkippedBySource(string itemId, string language)
     {
         var ergebnis = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -97,8 +97,8 @@ public sealed class QaFailTracker
             return ergebnis;
         }
 
-        // Dieselbe Auswahl wie GetSkippedCandidates: eine Zeile ohne Meldung und ohne Messung
-        // (kind = empty) blockt nichts — sonst fiele ein Kandidat wegen eines einmaligen Aussetzers.
+        // The same selection as GetSkippedCandidates: a row without a report and without a measurement
+        // (kind = empty) blocks nothing — otherwise a candidate would fall out because of a one-off failure.
         foreach (var zeile in SourceStore.BadApplesOf(_db, subjekt, language)
                      .Where(x => !string.Equals(x.Kind, "empty", StringComparison.Ordinal) || x.ReportedAt != null))
         {
@@ -146,15 +146,15 @@ public sealed class QaFailTracker
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="language">Language code.</param>
     /// <param name="subdlIds">Release ids to remember.</param>
-    /// <param name="source">Die Quelle des Kandidaten — der Sitz, nicht „subdl".</param>
+    /// <param name="source">The source of the candidate — the seat, not "subdl".</param>
     /// <param name="reason">Why they were discarded.</param>
-    /// <param name="details">Was eine Meldung braucht (Melde-Id, Befund, Releasename).</param>
-    /// <param name="kind">qa oder empty.</param>
+    /// <param name="details">What a report needs (report id, finding, release name).</param>
+    /// <param name="kind">qa or empty.</param>
     /// <param name="sources">
-    /// F-M893: Quelle JE KENNUNG. Ein Lauf kann Kandidaten mehrerer Quellen verbrennen; die Liste
-    /// <paramref name="entryIds"/> nennt dann nur Nummern, und eine Nummer allein sagt nicht, wem sie
-    /// gehört. Fehlt der Eintrag und ist <paramref name="source"/> leer, wird die Zeile NICHT
-    /// geschrieben — lieber keine Zeile als eine, die eine fremde Quelle behauptet.
+    /// F-M893: source PER IDENTIFIER. One run can burn candidates of several sources; the list
+    /// <paramref name="entryIds"/> then names only numbers, and a number alone does not say who it
+    /// belongs to. If the entry is missing and <paramref name="source"/> is empty, the row is NOT
+    /// written — better no row than one that claims a foreign source.
     /// </param>
     public void RecordSkippedCandidates(string itemId, string language, IEnumerable<string> entryIds,
                                         string source,
@@ -163,8 +163,8 @@ public sealed class QaFailTracker
                                         string kind = "qa",
                                         IReadOnlyDictionary<string, string>? sources = null)
     {
-        // F-M672: ohne Datei gibt es kein Subjekt. Der Pfad läuft immer über ein Item, dessen Datei der
-        // Store kennt; fehlt sie, wird nichts behauptet (und nichts verbrannt) — das wird geloggt.
+        // F-M672: without a file there is no subject. The path always runs through an item whose file the
+        // store knows; if it is missing, nothing is claimed (and nothing burned) — that is logged.
         var subjekt = SourceStore.FileSubjectOfItem(_db, itemId);
         if (subjekt == null)
         {
@@ -173,16 +173,16 @@ public sealed class QaFailTracker
         }
 
         int recorded = 0;
-        // F-M672: die Tabelle ist quellenneutral, also darf hier keine Form einer einzelnen Quelle
-        // entscheiden. Der alte Filter `IsUploadId` liess nur rein numerische Kennungen durch — das ist
-        // die Form eines SubDL-Eintrags; tvsubtitles liefert Schlüssel wie `download-3234-2-en` und wäre
-        // damit stillschweigend nie erfasst worden. Was ein Eintrag ist, weiß die Engine, die ihn geholt
-        // hat; hier zählt nur, dass eine Kennung da ist.
+        // F-M672: the table is source-neutral, so no shape of a single source may decide here.
+        // The old filter `IsUploadId` let only purely numeric identifiers through — that is
+        // the shape of a SubDL entry; tvsubtitles delivers keys like `download-3234-2-en` and would
+        // therefore silently never have been recorded. What an entry is, the engine that fetched it
+        // knows; here the only thing that counts is that an identifier is present.
         foreach (var id in entryIds.Where(IsEntryId).Distinct())
         {
-            // F-M893: die Quelle gehört zur Kennung, nicht zum Lauf. Vorher trug jede Zeile den
-            // Standardwert „subdl" — ein tvst-Pack oder eine subsource-Nummer wurde damit als SubDL
-            // verbucht und später über den SubDL-Meldeweg geschickt, den es für sie nicht gibt.
+            // F-M893: the source belongs to the identifier, not to the run. Before, every row carried the
+            // default value "subdl" — a tvst pack or a subsource number was thereby booked as SubDL
+            // and later sent through the SubDL report path, which does not exist for them.
             string quelle = source;
             if (sources != null && sources.TryGetValue(id, out string? bekannt))
             {
@@ -191,8 +191,8 @@ public sealed class QaFailTracker
 
             if (string.IsNullOrWhiteSpace(quelle))
             {
-                // Keine Quelle, keine Behauptung. Eine geratene Zeile blockt später fremde Kandidaten
-                // mit derselben Nummer — genau der Fehler, den F-M893 abschafft.
+                // No source, no claim. A guessed row later blocks foreign candidates
+                // with the same number — exactly the fault that F-M893 abolishes.
                 LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidate {Id}|{Lang}: no source, nothing recorded", id, language);
                 continue;
             }
@@ -214,10 +214,10 @@ public sealed class QaFailTracker
             // F-M450: the row may already carry a report timestamp. Upsert replaces the whole row,
             // so it is read first — otherwise every further failure would erase "already reported"
             // and the same broken package would be reported again and again.
-            // F-M672: gelesen und geschrieben wird die Zeile in `badapple`, adressiert über
-            // (Datei, Quelle, Kandidaten-Id).
-            // F-M893: die Quelle gehört in den Vergleich — sonst erbt eine tvst-Zeile den Meldevermerk
-            // einer SubDL-Zeile mit derselben Nummer.
+            // F-M672: the row is read from and written to `badapple`, addressed by
+            // (file, source, candidate id).
+            // F-M893: the source belongs in the comparison — otherwise a tvst row inherits the report note
+            // of a SubDL row with the same number.
             var previous = SourceStore.BadApplesOf(_db, subjekt, language)
                 .FirstOrDefault(x => string.Equals(x.Source, quelle, StringComparison.Ordinal)
                                      && string.Equals(x.SourceId, id, StringComparison.Ordinal));
@@ -237,17 +237,17 @@ public sealed class QaFailTracker
                 release = previous?.ReleaseName ?? string.Empty;
             }
 
-            // F-M961: der Mitgliedsname gehoert wie NId/Befund/Release nur ergaenzt, nie geleert — ein
-            // spaeterer Aufruf ohne Namen darf den gemessenen nicht loeschen.
+            // F-M961: the member name, like NId/finding/release, is only ever added, never cleared — a
+            // later call without a name must not delete the measured one.
             if (string.IsNullOrEmpty(member))
             {
                 member = previous?.Member ?? string.Empty;
             }
 
             // F-M200: the verdict is burned here, keyed by file + source + candidate id.
-            // F-M893: „source" ist die Quelle DIESER Kennung (siehe oben), nicht der Lauf-Standard.
-            // F-M929: die gemessene Datei geht mit — `FileName` ist der Name in Jellyfin, `Path` die
-            // Notreserve, falls eine aeltere Zeile ihn nicht fuehrt.
+            // F-M893: "source" is the source of THIS identifier (see above), not the run default.
+            // F-M929: the measured file comes along — `FileName` is the name in Jellyfin, `Path` the
+            // fallback in case an older row does not carry it.
             string datei = SourceStore.MediaFileNameOfItem(_db, itemId);
             SourceStore.RecordBadApple(
                 _db, subjekt, quelle, id, language, reason, finding, nId, release, kind, reportedAt,
@@ -274,7 +274,7 @@ public sealed class QaFailTracker
         // The stored language is the UPPER-CASE form the key builder wrote, so the comparison is
         // ordinal and exact. It must not become a case-insensitive one: OrdinalIgnoreCase would also
         // match a row stored in another case, which the previous engine's exact EQ never did.
-        // F-M672: der Beleg hängt an der Datei; ohne sie gibt es nichts zurückzunehmen.
+        // F-M672: the evidence hangs off the file; without it there is nothing to take back.
         SourceStore.ClearBadApples(_db, SourceStore.FileSubjectOfItem(_db, itemId), language);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] burned candidates reset {Item}|{Lang}", itemId, language);
     }
@@ -284,8 +284,8 @@ public sealed class QaFailTracker
     /// <returns>Number of removed rows.</returns>
     public int PruneDeadItems(Func<string, bool> itemExists)
     {
-        // F-M672: „tot" heißt: das Subjekt (die Datei) ist fort oder sein Jellyfin-Item gibt es nicht
-        // mehr. Die Zeile fällt mit ihrem Subjekt — sie nennt sonst eine Datei, die niemand mehr kennt.
+        // F-M672: "dead" means: the subject (the file) is gone or its Jellyfin item no longer
+        // exists. The row falls with its subject — otherwise it names a file nobody knows any more.
         int removed = 0;
         foreach (var subjekt in _db.BadApples.FindAll().Select(c => c.SubjectId).Distinct(StringComparer.Ordinal).ToList())
         {
@@ -345,11 +345,11 @@ public sealed class QaFailTracker
     /// <param name="s">Candidate id.</param>
     /// <returns>True when it looks like an id.</returns>
     /// <summary>
-    /// F-M672: genügt eine vorhandene Kennung — die Form prüft die Quelle, nicht diese Stelle. Ein
-    /// Formtest hier wäre eine Aussage über EINE Quelle (der alte numerische Test war SubDL) und hätte
-    /// jede andere Engine stillschweigend ausgeschlossen.
+    /// F-M672: it suffices that an identifier is present — the source checks the shape, not this place. A
+    /// shape test here would be a statement about ONE source (the old numeric test was SubDL) and would
+    /// have silently excluded every other engine.
     /// </summary>
-    /// <param name="s">Die Kennung des fremden Eintrags.</param>
-    /// <returns>Wahr, wenn eine Kennung vorliegt.</returns>
+    /// <param name="s">The identifier of the foreign entry.</param>
+    /// <returns>True when an identifier is present.</returns>
     private static bool IsEntryId(string s) => !string.IsNullOrWhiteSpace(s);
 }

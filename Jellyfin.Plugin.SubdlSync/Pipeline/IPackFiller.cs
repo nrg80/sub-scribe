@@ -44,8 +44,8 @@ public interface IPackFiller
     bool LastFillInconclusive { get; }
 
     /// <summary>
-    /// F-M1010: true, wenn der letzte <see cref="EpisodeCannotJoin"/> aus einem Grund abgelehnt hat, der
-    /// fuer jede Sprache der Staffel gleich gilt (die Folge liegt nicht in der Bibliothek).
+    /// F-M1010: true when the last <see cref="EpisodeCannotJoin"/> was rejected for a reason that
+    /// holds equally for every language of the season (the episode is not in the library).
     /// </summary>
     bool LastCannotJoinIndependentOfLanguage { get; }
 
@@ -88,11 +88,11 @@ public interface IPackFiller
     IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages(string imdbId, int season);
 
     /// <summary>
-    /// F-M600 (Operator-Freigabe 18.11.2026: „Ja"): kann diese Folge gar nicht in den Pack, und zwar
-    /// aus einem Grund, den der Store schon kennt? Gefragt wird ohne jede Extraktion — nur die
-    /// Spurenliste der Datei und die Urteile im Store. Zweck: ein Pack, der an einer einzigen Folge
-    /// scheitert, soll nicht erst die Folgen davor entpacken. Gemessen 18.11.2026: 8 Versuche,
-    /// 45,7 s, **0 Packs** — der teuerste (tt9737326) brauchte 20 s, weil erst Episode 3 das Tor riss.
+    /// F-M600 (operator approval 18.11.2026: "yes"): can this episode not join the pack at all, and
+    /// for a reason the store already knows? The question is asked without any extraction — only the
+    /// file's track list and the verdicts in the store. Purpose: a pack that fails on a single episode
+    /// should not extract the episodes before it first. Measured 18.11.2026: 8 attempts,
+    /// 45.7 s, **0 packs** — the most expensive (tt9737326) needed 20 s, because only episode 3 tripped the gate.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>

@@ -21,28 +21,28 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 /// <summary>
-/// F-M730: die Selbstauskunft dieser Quelle — EIN Licht, weil sie ein Konto nur über ihren Schlüssel
-/// führt und ihr Kontingent NICHT nennt (die Schnittstelle hat keinen Konto-Endpunkt; gemessen
-/// 30.11.2026: <c>/user</c>, <c>/account</c> und <c>/me</c> antworten 404).
+/// F-M730: the self-report of this source — ONE light, because it keeps an account only via its key
+/// and does NOT name its quota (the interface has no account endpoint; measured
+/// 30.11.2026: <c>/user</c>, <c>/account</c> and <c>/me</c> answer 404).
 /// <para>
-/// DIE FRAGE IST EINE ANFRAGE: <c>GET /subtitles/recent?limit=1</c> mit dem Schlüssel (gemessen: 200 mit
-/// gültigem, 401 mit falschem). Sie wird bei JEDEM Aufruf gestellt und NICHTS wird gemerkt (F-M828) —
-/// ein gemerktes „grün" wäre eine Auskunft über gestern.
+/// THE QUESTION IS A REQUEST: <c>GET /subtitles/recent?limit=1</c> with the key (measured: 200 with a
+/// valid one, 401 with a wrong one). It is asked on EVERY call and NOTHING is remembered (F-M828) —
+/// a remembered "green" would be a statement about yesterday.
 /// </para>
 /// <para>
-/// OHNE SCHLÜSSEL ist die Ampel GELB und nicht rot: die Adresse ist erreichbar, nur eingerichtet ist
-/// nichts — und der Satz sagt genau das („No key").
+/// WITHOUT A KEY the light is YELLOW and not red: the address is reachable, nothing is just
+/// configured — and the sentence says exactly that ("No key").
 /// </para>
 /// </summary>
 public sealed class SubsourceStatus : ISourceStatus
 {
-    /// <summary>Der Satz, der auf der Karte steht, wenn kein Schlüssel hinterlegt ist.</summary>
+    /// <summary>The sentence that stands on the card when no key is stored.</summary>
     public const string NoKeyMessage = "No key";
 
-    /// <summary>Woran die Statusseite die Kachel hängt — derselbe Wert wie der Quellenschlüssel.</summary>
+    /// <summary>What the status page hangs the tile on — the same value as the source key.</summary>
     private const string LightKey = SubsourceEngine.SourceKey;
 
-    /// <summary>Die Beschriftung der Kachel.</summary>
+    /// <summary>The label of the tile.</summary>
     private const string LightLabel = "subsource.net API";
 
     private readonly SourceEngineContext _context;
@@ -51,8 +51,8 @@ public sealed class SubsourceStatus : ISourceStatus
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsourceStatus"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger, Zeitgeber).</param>
-    /// <param name="settings">Die Einstellungen dieser Quelle (der Schlüssel).</param>
+    /// <param name="context">What the plugin passes in (HttpClient, logger, clock).</param>
+    /// <param name="settings">The settings of this source (the key).</param>
     public SubsourceStatus(SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
@@ -121,11 +121,11 @@ public sealed class SubsourceStatus : ISourceStatus
     {
         var antwort = await QuotaCoreAsync(forDownload, ct).ConfigureAwait(false);
 
-        // F-M902 (Betreiberanweisung 04.12.2026: „Ja loggen" — auf die Frage, ob die Stunden-Zahlen bei
-        // jeder Kontingent-Lesung ins Log sollen): die Anzeige zeigte „4 von 1.800" in der Stunde,
-        // während der Lauf Minuten vorher genau dort in die Wand gelaufen war. Ohne Verlauf war nicht
-        // zu sagen, welches Fenster wann mit welchen Zahlen geantwortet hat. Jetzt steht jede Lesung
-        // im Log — Fenster, Urteil, Zahlen, Termin und der Grund (der die Stunde mitnennt).
+        // F-M902 (operator instruction 04.12.2026: "Yes, log it" — to the question whether the hour numbers should go
+        // into the log on every quota read): the display showed "4 of 1,800" in the hour,
+        // while the run had run into the wall exactly there minutes before. Without a history it was not
+        // possible to say which window had answered when with which numbers. Now every read stands
+        // in the log — window, verdict, numbers, appointment and the reason (which names the hour too).
         _context.Logger?.LogInformation(
             "[Sub Scribe] quota read: {Source} ({Direction}) — window {Window}, state {State}, {Remaining}/{Limit} left, next {Reset} UTC. {Reason}",
             Key,
@@ -142,14 +142,14 @@ public sealed class SubsourceStatus : ISourceStatus
         return antwort;
     }
 
-    /// <summary>F-M902: die eigentliche Lesung — unverändert, nur nicht mehr der öffentliche Einstieg.</summary>
+    /// <summary>F-M902: the actual read — unchanged, only no longer the public entry.</summary>
     private async Task<SourceQuotaAnswer> QuotaCoreAsync(bool forDownload, CancellationToken ct)
     {
-        // F-M835 (Betreiberansage 30.11.2026): die Quelle nennt ihre Töpfe sehr wohl — in jeder Antwort
-        // stehen x-ratelimit-remaining-hour und -day (gemessen: 1798/1800 und 6730/7200). Stunde oder Tag
-        // auf 0 heißt: die Quelle pausiert für den Rest des Laufs, statt zu warten. Das Minutenfenster
-        // zählt hier NICHT als erschöpft — es wird ausgesessen (plus 2 bis 5 Sekunden Jitter).
-        // Die Zähler gelten global für alle Endpunkte (Betreiberregel), also ist die Richtung egal.
+        // F-M835 (operator announcement 30.11.2026): the source does name its pots — in every answer
+        // stand x-ratelimit-remaining-hour and -day (measured: 1798/1800 and 6730/7200). Hour or day
+        // at 0 means: the source pauses for the rest of the run instead of waiting. The minute window
+        // does NOT count as exhausted here — it is waited out (plus 2 to 5 seconds of jitter).
+        // The counters apply globally to all endpoints (operator rule), so the direction does not matter.
         _ = forDownload;
         string schluessel = _settings.Secret(SubsourceEngine.FieldApiKey);
         if (schluessel.Length == 0)
@@ -159,18 +159,18 @@ public sealed class SubsourceStatus : ISourceStatus
 
         SubsourceClient.SubsourceQuota topf = await Client(schluessel).CountersAsync(ct).ConfigureAwait(false);
 
-        // F-M872 (Betreiberansage 01.12.2026: „Quota ist erschöpft wieso steht das da nicht 1800/1800"):
-        // Die drei Töpfe stehen in JEDER Antwort dieses Clients — die Kopfzeilen werden in AttemptAsync
-        // unabhängig vom Statuscode gelesen (gemessen an einer 429: remaining-hour 0, limit-hour 1800,
-        // remaining-day 3592, limit-day 7200). Deshalb wird hier NICHT nach dem Statuscode gefiltert:
-        // nur eine Antwort, die wirklich keinen Topf nennt, ist „nicht lesbar". Vorher warf der
-        // Statusfilter die Zahlen weg, der Balken verschwand — und der Lauf erfuhr nie, dass die Stunde
-        // leer ist, sondern fragte weiter und kassierte 429 um 429 (gemessen: 298 Titel mit „did not
-        // answer", 0 gespeichert).
+        // F-M872 (operator announcement 01.12.2026: "Quota is exhausted why does it not say 1800/1800 there"):
+        // The three pots stand in EVERY answer of this client — the headers are read in AttemptAsync
+        // independently of the status code (measured on a 429: remaining-hour 0, limit-hour 1800,
+        // remaining-day 3592, limit-day 7200). That is why there is NO filtering by status code here:
+        // only an answer that really names no pot is "not readable". Before, the
+        // status filter threw the numbers away, the bar disappeared — and the run never learned that the hour
+        // is empty, but kept asking and collected 429 after 429 (measured: 298 titles with "did not
+        // answer", 0 saved).
         if (topf.HourRemaining is null && topf.DayRemaining is null)
         {
-            // Ohne lesbare Zahl keine Null, sondern eine Auskunft (F-M733) — und die Zeile bleibt
-            // stehen (KeepsQuota), statt mit der Antwort zu verschwinden.
+            // Without a readable number, no zero but a statement (F-M733) — and the row stays
+            // there (KeepsQuota) instead of disappearing with the answer.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable,
                 Reason: "no hour or day counter in this answer (HTTP "
@@ -184,11 +184,11 @@ public sealed class SubsourceStatus : ISourceStatus
 
         DateTimeOffset? fristOffset = topf.ResetUtc is { } fristUtc ? new DateTimeOffset(fristUtc, TimeSpan.Zero) : null;
 
-        // F-M839: der Balken braucht Zähler UND Grenze aus DEMSELBEN Topf. Die Quelle führt drei
-        // (Minute 60, Stunde 1800, Tag 7200, gemessen 30.11.2026). Die Seite fragt je Quelle zwei
-        // Richtungen, also bekommt jede ihren Topf: der Abruf den TAGES-Topf, die Suche den STUNDEN-Topf.
-        // Vorher trug die Auskunft den Rest des einen und die Grenze des anderen Topfes — der Balken
-        // rechnete daraus "used = Grenze - Rest" und zeigte auf prod -4.932 / 1.791.
+        // F-M839: the bar needs counter AND limit from the SAME pot. The source keeps three
+        // (minute 60, hour 1800, day 7200, measured 30.11.2026). The page asks two
+        // directions per source, so each gets its pot: the fetch the DAY pot, the search the HOUR pot.
+        // Before, the answer carried the remainder of the one and the limit of the other pot — the bar
+        // computed "used = limit - remainder" from that and showed -4,932 / 1,791 on prod.
         int? rest = forDownload ? topf.DayRemaining : topf.HourRemaining;
         int? grenze = forDownload ? topf.DayLimit : topf.HourLimit;
         int zahlRest = rest ?? 0;
@@ -196,31 +196,31 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (topf.HourRemaining is 0 && topf.DayRemaining is not 0)
         {
-            // F-M835 galt bis zum 04.12.2026: „Subsource hourly quota exceeded: does not participate in
-            // run, no recovery fire." Das TEILNAHME-Verbot bleibt (die Quelle fällt für diesen Lauf aus
-            // der Kette), das FEUER-Verbot ist mit F-M898 gefallen. Die Quelle nennt für die Stunde
-            // weiterhin keinen Termin (F-M840) — der Termin „nächste volle Stunde" ist unsere Setzung.
-            // F-M872: die ZAHLEN gehören trotzdem dem Topf der angefragten Richtung (F-M839) — die Zeile
-            // des Tages zeigt 3.608/7.200, die der Stunde 1.800/1.800. Das Urteil „Spent" gilt der
-            // Quelle, nicht dem einzelnen Topf; es entscheidet den Lauf, nicht die Zahl am Balken.
+            // F-M835 applied until 04.12.2026: "Subsource hourly quota exceeded: does not participate in
+            // run, no recovery fire." The PARTICIPATION ban remains (the source drops out of
+            // the chain for this run), the FIRE ban has fallen with F-M898. The source still names no
+            // appointment for the hour (F-M840) — the appointment "next full hour" is our assumption.
+            // F-M872: the NUMBERS nevertheless belong to the pot of the requested direction (F-M839) — the row
+            // of the day shows 3,608/7,200, that of the hour 1,800/1,800. The verdict "Spent" applies to the
+            // source, not to the individual pot; it decides the run, not the number at the bar.
             //
-            // F-M898 (Betreiberanweisung 04.12.2026: „Und das laufen ins Stundenkontingent subsource kann
-            // jetzt auch ins recovery fire delegiert werden. Plus 5 plus 15 Minuten jitter", und nach
-            // dem Einbau: „Und pause ist verkehrt. Ich will ein Recovery fire, wie für das tageslimit
-            // auch"): kein Sonderzustand mehr. Die leere Stunde meldet „Spent" und trägt einen Termin wie
-            // das Tageslimit — die nächste volle Stunde; die Zugabe von 5..15 Minuten gibt der Planer
-            // aus `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
+            // F-M898 (operator instruction 04.12.2026: "And that running into the hourly quota of subsource can
+            // now also be delegated to the recovery fire. Plus 5 plus 15 minutes jitter", and after
+            // the integration: "And pause is wrong. I want a recovery fire, as for the daily limit
+            // too"): no special state any more. The empty hour reports "Spent" and carries an appointment like
+            // the daily limit — the next full hour; the extra of 5..15 minutes is added by the scheduler
+            // from `SubsourceBackoff.QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
             return new SourceQuotaAnswer(
-                // F-M898: dieselbe Auskunft wie beim TAGES-Budget — „Spent" und ein Feuer. Betreiber:
-                // „Und pause ist verkehrt. Ich will ein Recovery fire, wie für das tageslimit auch."
+                // F-M898: the same answer as for the DAY budget — "Spent" and a fire. Operator:
+                // "And pause is wrong. I want a recovery fire, as for the daily limit too."
                 SourceQuotaState.Spent,
                 Limit: (forDownload ? topf.DayLimit : topf.HourLimit) ?? 0,
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // F-M898 (Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -> recovery
-                // um 16:05 bis 16:35… Pauschal nach dieser Politik, ohne auswerten der gemeldeten zeit beim
-                // stunden quota"): der Anker ist die ÜBERNÄCHSTE volle Stunde — pauschal, ohne Blick auf
-                // die gemeldete Zeit. Die Zugabe (5 fest + bis 30 Jitter) gibt der Planer aus
-                // `QuotaJitterMinutes("subsource", "hour")` hinzu, genau wie beim Tag.
+                // F-M898 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -> recovery
+                // at 16:05 to 16:35… flat according to this policy, without evaluating the reported time at the
+                // hour quota"): the anchor is the hour after next — flat, without a look at
+                // the reported time. The extra (5 fixed + up to 30 jitter) is added by the scheduler from
+                // `QuotaJitterMinutes("subsource", "hour")`, exactly as for the day.
                 ResetAtUtc: new DateTimeOffset(
                     Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor(_context.Clock),
                     TimeSpan.Zero),
@@ -235,11 +235,11 @@ public sealed class SubsourceStatus : ISourceStatus
 
         if (!forDownload && topf.HourRemaining is not 0)
         {
-            // F-M875: die STUNDEN-Zeile urteilte bisher mit dem Tag. Ist nur der Tag leer, hat die
-            // Stunde nichts verbrochen — sie zeigt ihre eigenen 1.800/1.800, ihr Zustand ist „Available"
-            // und sie trägt KEIN Feuer (F-M835: das Stundenfenster stellt keines). Vorher stand dort
-            // „Spent" samt einem aus der Mitternacht gewürfelten Termin — der Zähler auf null und ein
-            // Feuer um vier Uhr, obwohl die Stunde voll war.
+            // F-M875: the HOUR row used to judge with the day. If only the day is empty, the
+            // hour has done nothing wrong — it shows its own 1,800/1,800, its state is "Available"
+            // and it carries NO fire (F-M835: the hour window sets none). Before, there stood
+            // "Spent" together with an appointment rolled from midnight — the counter at zero and a
+            // fire at four o'clock, although the hour was full.
             return new SourceQuotaAnswer(
                 SourceQuotaState.Available,
                 Limit: topf.HourLimit ?? 0,
@@ -258,22 +258,22 @@ public sealed class SubsourceStatus : ISourceStatus
         {
             return new SourceQuotaAnswer(
                 SourceQuotaState.Spent,
-                // F-M872: auch hier die Zahl des angefragten Topfes — ist nur der Tag leer, zeigt die
-                // Stundenzeile ihren echten Rest (F-M839: Rest und Grenze aus demselben Topf).
+                // F-M872: here too the number of the requested pot — if only the day is empty, the
+                // hour row shows its real remainder (F-M839: remainder and limit from the same pot).
                 Limit: forDownload ? (topf.DayLimit ?? 0) : (topf.HourLimit ?? 0),
                 Remaining: (forDownload ? topf.DayRemaining : topf.HourRemaining) ?? 0,
-                // F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually"): subsource
-                // NENNT seinen Tages-Termin — er steht in `x-ratelimit-reset`. Gemessen 01.12.2026
-                // 18:39 UTC bei Tag 0/7200: „2026-12-02T06:23:48Z", über 75 s unverändert, also das
-                // TAGES-Fenster und nicht die Minute. Die Annahme aus F-M840 („die Quelle nennt keinen
-                // Tages-Termin") war falsch. Reihenfolge wie bei os (F-M817): Selbstauskunft der Quelle,
-                // dann UTC-Mitternacht als Notanker; die Zugabe von 30..300 min kommt nach der
-                // Betreiberregel (F-M874) obendrauf und wird einmal je Installation gewürfelt (F-M875).
-                // F-M879 (Betreiberanweisung 02.12.2026: „Balkendiagramm netto jeweils was für das limit
-                // gemeldet wurde"): der Balken zeigt, was die Quelle SELBST meldet — ihren Termin aus
-                // `x-ratelimit-reset`, und sonst keinen. Die gewürfelte Zugabe (30..300 min) gehört nicht
-                // an den Balken, sondern an die eine Zeile „Recovery fire" (spätester der drei
-                // Tagesfeuer, inklusive Jitter).
+                // F-M875 (operator correction 01.12.2026: "But ss resets later actually"): subsource
+                // DOES name its daily appointment — it stands in `x-ratelimit-reset`. Measured 01.12.2026
+                // 18:39 UTC at day 0/7200: "2026-12-02T06:23:48Z", unchanged for over 75 s, hence the
+                // DAY window and not the minute. The assumption from F-M840 ("the source names no
+                // daily appointment") was wrong. Order as with os (F-M817): self-report of the source,
+                // then UTC midnight as emergency anchor; the extra of 30..300 min is added on top
+                // according to the operator rule (F-M874) and is rolled once per installation (F-M875).
+                // F-M879 (operator instruction 02.12.2026: "Bar chart net what was reported for the limit
+                // in each case"): the bar shows what the source reports ITSELF — its appointment from
+                // `x-ratelimit-reset`, and nothing else. The rolled extra (30..300 min) does not belong
+                // on the bar but on the single row "Recovery fire" (the latest of the three
+                // daily fires, including jitter).
                 ResetAtUtc: topf.ResetUtc is { } frist
                     ? new DateTimeOffset(frist, TimeSpan.Zero)
                     : null,
@@ -292,8 +292,8 @@ public sealed class SubsourceStatus : ISourceStatus
             SourceQuotaState.Available,
             Limit: zahlGrenze,
             Remaining: zahlRest,
-            // F-M840: KEINE Frist. Die einzige, die die Quelle nennt (x-ratelimit-reset), gehört dem
-            // Minutentopf — als „resets" an einer Tages- oder Stundenzahl war sie schlicht falsch.
+            // F-M840: NO deadline. The only one the source names (x-ratelimit-reset) belongs to the
+            // minute pot — as "resets" on a day or hour number it was simply wrong.
             ResetAtUtc: null,
             Reason: (forDownload ? "day " : "hour ") + zahlRest.ToString(CultureInfo.InvariantCulture)
                     + " of " + zahlGrenze.ToString(CultureInfo.InvariantCulture) + " left"
@@ -308,11 +308,11 @@ public sealed class SubsourceStatus : ISourceStatus
     }
 
     /// <summary>
-    /// Der Client dieser Auskunft — mit dem gereichten HttpClient, dem Schlüssel aus der eigenen Datei
-    /// und demselben Debug-Kanal wie die Engine (sonst schreibt die Sonde ins Leere, F-M816).
+    /// The client of this answer — with the passed HttpClient, the key from its own file
+    /// and the same debug channel as the engine (otherwise the probe writes into the void, F-M816).
     /// </summary>
-    /// <param name="apiKey">Der Schlüssel aus der eigenen Datei.</param>
-    /// <returns>Der Client.</returns>
+    /// <param name="apiKey">The key from its own file.</param>
+    /// <returns>The client.</returns>
     private SubsourceClient Client(string apiKey)
     {
         var client = new SubsourceClient(_context.Http, _context.Clock, _context.Logger)

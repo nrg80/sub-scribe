@@ -782,7 +782,7 @@ internal static class Program
                 "MerkeQuelleTot(MainSearchKey) im 429-Zweig");
             Check(f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
                   && f713Download.Contains("if (!hauptsucheLief)", StringComparison.Ordinal)
-                  && f713Download.Contains("F-M713: die Hauptsuche ist ausgefallen", StringComparison.Ordinal),
+                  && f713Download.Contains("F-M713: NOT the whole run ends here", StringComparison.Ordinal),
                 "F-M713: faellt die Hauptsuche aus, arbeitet der Vorgang mit den anderen Quellen weiter",
                 "continue statt return");
 
@@ -1718,8 +1718,14 @@ internal static class Program
         Check(client.Contains("public static string DefaultUserAgent { get; } =", StringComparison.Ordinal)
               && client.Contains("\"Sub Scribe v\" + (typeof(OpenSubtitlesClient).Assembly.GetName().Version?.ToString()", StringComparison.Ordinal),
             "F-M924: der OpenSubtitles-Agent wird aus dem Assembly gebaut");
-        Check(!client.Contains("public const string DefaultUserAgent", StringComparison.Ordinal)
-              && !client.Contains("\"SubScribe v0.1\"", StringComparison.Ordinal),
+        // F-M924: the negative check anchors on CODE, not on the prose — the doc comment above the
+        // property MAY name the old value (it explains the change), the code may not.
+        string clientCode = string.Join(
+            "\n",
+            client.Split('\n').Where(z => !z.TrimStart().StartsWith("//", StringComparison.Ordinal)
+                                          && !z.TrimStart().StartsWith('*')));
+        Check(!clientCode.Contains("public const string DefaultUserAgent", StringComparison.Ordinal)
+              && !clientCode.Contains("\"SubScribe v0.1\"", StringComparison.Ordinal),
             "F-M924: der feste alte Wert steht nicht mehr im Baum");
         Check(client.Contains("felder[\"in_fps\"] = inFps;", StringComparison.Ordinal)
               && client.Contains("felder[\"out_fps\"] = outFps;", StringComparison.Ordinal),
@@ -2240,7 +2246,7 @@ internal static class Program
         // Gemessen 29.11.2026: die Erlaubnis haengt am Schluessel, nicht am Konto — die Sonde braucht
         // keine Anmeldung. Damit kann ein falsches Kontokennwort die Auskunft nicht verfaelschen.
         int probeStart = osClient2.IndexOf("public async Task<OsUploadPermission> CheckUploadPermissionAsync", StringComparison.Ordinal);
-        int probeEnde = osClient2.IndexOf("/// <summary>Anmelden und das Merkzeichen holen.</summary>", probeStart, StringComparison.Ordinal);
+        int probeEnde = osClient2.IndexOf("public async Task<bool> SignInAsync(bool force, CancellationToken ct)", probeStart, StringComparison.Ordinal);
         string probeRumpf = probeEnde > probeStart ? osClient2[probeStart..probeEnde] : string.Empty;
         Check(probeRumpf.Length > 0 && !probeRumpf.Contains("SignInAsync", StringComparison.Ordinal),
             "F-M816: die Sonde fragt den Schluessel, nicht das Konto — keine Anmeldung, keine Anmeldegrenze");
@@ -2457,7 +2463,9 @@ internal static class Program
 
         string osQuelle = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
         int serienZweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
-        int serienEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", serienZweig, StringComparison.Ordinal);
+        // Anchor on CODE: the series branch ends where its closing brace meets the film branch's
+        // `else` — no comment sentence needed.
+        int serienEnde = osQuelle.IndexOf("        }\n        else\n        {", serienZweig, StringComparison.Ordinal);
         string serienText = serienZweig >= 0 && serienEnde > serienZweig
             ? osQuelle.Substring(serienZweig, serienEnde - serienZweig)
             : string.Empty;
@@ -2477,7 +2485,7 @@ internal static class Program
         Console.WriteLine("(ah) Der Datei-Hash im Serienweg (F-M826)");
 
         int zweig = osQuelle.IndexOf("if (request.IsSeries)", StringComparison.Ordinal);
-        int zweigEnde = osQuelle.IndexOf("// Ein Datei-Hash ist die genaueste Frage", zweig, StringComparison.Ordinal);
+        int zweigEnde = osQuelle.IndexOf("        }\n        else\n        {", zweig, StringComparison.Ordinal);
         string serie = zweig >= 0 && zweigEnde > zweig
             ? osQuelle.Substring(zweig, zweigEnde - zweig)
             : string.Empty;
@@ -2962,8 +2970,13 @@ internal static class Program
             "F-M927: ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause bleiben beim sofortigen Aus (F-M829/F-M835)");
         Check(pipeline835.Contains("sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt", StringComparison.Ordinal),
             "F-M927: in der Suche nimmt nur ein abgelehnter Schluessel oder ein BESTAETIGT aufgebrauchtes Kontingent die Quelle sofort heraus");
-        Check(pipeline835.Contains("private async Task<bool> BewacheSuchKontingentAsync", StringComparison.Ordinal)
-              && pipeline835.Contains("für den Lauf kein Ausfall, sondern ein Fehlversuch (Strich)", StringComparison.Ordinal),
+        // Anchor on CODE: the guard that asks „confirmed spent?" and the `return false` behind it, both
+        // INSIDE BewacheSuchKontingentAsync and both BEFORE the recovery vote.
+        int wache927 = pipeline835.IndexOf("private async Task<bool> BewacheSuchKontingentAsync", StringComparison.Ordinal);
+        int bestaetigt927 = pipeline835.IndexOf("if (antwort.State is not Sources.SourceQuotaState.Spent || antwort.ResetAtUtc is not { } frist)", StringComparison.Ordinal);
+        int feuer927 = pipeline835.IndexOf("ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(", wache927, StringComparison.Ordinal);
+        Check(wache927 > 0 && bestaetigt927 > wache927 && feuer927 > bestaetigt927
+              && pipeline835[bestaetigt927..feuer927].Contains("return false;", StringComparison.Ordinal),
             "F-M927: die Wache sagt jetzt, ob das Kontingent bestaetigt aufgebraucht ist — sonst faellt die Quelle nicht mehr aus");
 
         // ---- F-M875 (Betreiber-Korrektur 01.12.2026: „Aber ss resets later actually" und „Wieso steht

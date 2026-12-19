@@ -11,38 +11,38 @@
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M769: was eine Quelle über ihren EIGENEN letzten Netzzustand sagen kann — der Status der letzten
-/// Antwort, wie viele Einträge ihr Weg wegen einer falschen Feldangabe verworfen hat, warum ein Behälter
-/// nicht nutzbar war, und welche Nummer sie gerade selbst aufgelöst hat.
+/// F-M769: what a source can say about its OWN last network state — the status of the last
+/// response, how many entries its path discarded because of a wrong field spec, why a container
+/// was unusable, and which number it has just resolved itself.
 /// <para>
-/// WARUM ES DIESE AUSKUNFT GIBT. Diese vier Angaben standen im Ablauf als Vergleiche auf genau eine
-/// Quelle (<c>quelle == TvSubtitles</c>, dreimal, plus die Filmnummer der Film-Adresse) — sie sind aber
-/// Beobachtungen der Quelle über ihren eigenen Weg, keine Entscheidungen des Laufs. Wer sie hinter diese
-/// Schnittstelle legt, lässt den Ablauf fragen und die Quelle antworten: eine fünfte Quelle mit eigenem
-/// Weg bringt ihre Auskunft mit, ohne dass der Ablauf sie kennen muss.
+/// WHY THIS ANSWER EXISTS. These four facts stood in the run as comparisons against exactly one
+/// source (<c>quelle == TvSubtitles</c>, three times, plus the movie number of the movie URL) — but they are
+/// observations of the source about its own path, not decisions of the run. Whoever puts them behind
+/// this interface lets the run ask and the source answer: a fifth source with its own path brings
+/// its answer along, without the run having to know it.
 /// </para>
 /// <para>
-/// Alles darf fehlen: <c>0</c> heisst „nichts gesehen", <c>null</c> „nichts aufgelöst". Wer keine Auskunft
-/// führt, liefert <c>null</c> als Ganzes (<see cref="SourceCapabilities.Diagnostics"/>).
+/// Everything may be missing: <c>0</c> means "nothing seen", <c>null</c> "nothing resolved". Anyone
+/// who keeps no answer returns <c>null</c> as a whole (<see cref="SourceCapabilities.Diagnostics"/>).
 /// </para>
 /// </summary>
 public interface ISourceDiagnostics
 {
-    /// <summary>Gets der HTTP-Status der letzten Antwort dieses Wegs, 0 wenn keine gelesen wurde.</summary>
+    /// <summary>Gets the HTTP status of the last response of this path, 0 when none was read.</summary>
     int LastStatus { get; }
 
-    /// <summary>Gets die Einträge, die der Weg wegen einer falschen Feldangabe verworfen hat.</summary>
+    /// <summary>Gets the entries the path discarded because of a wrong field spec.</summary>
     int FormatRejected { get; }
 
-    /// <summary>Gets warum der letzte Behälter nicht nutzbar war, oder null.</summary>
+    /// <summary>Gets why the last container was unusable, or null.</summary>
     string? ContainerError { get; }
 
     /// <summary>
-    /// Gets die Nummer, unter der die Quelle das Medium gerade selbst aufgelöst hat, oder null. Der Lauf
-    /// merkt sie sich im Bestand — <see cref="MediaNumberField"/> sagt, in welchem Feld.
+    /// Gets the number under which the source has just resolved the medium itself, or null. The run
+    /// remembers it in the store — <see cref="MediaNumberField"/> says in which field.
     /// </summary>
     string? ResolvedMediaNumber { get; }
 
-    /// <summary>Gets das Bestandsfeld, in das <see cref="ResolvedMediaNumber"/> gehört; leer = keines.</summary>
+    /// <summary>Gets the store field <see cref="ResolvedMediaNumber"/> belongs to; empty = none.</summary>
     string MediaNumberField { get; }
 }

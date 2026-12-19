@@ -24,103 +24,103 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
-/// <summary>
-/// Die fünfte Quelle hinter der Grenze: subsource.net über <c>api.subsource.net</c>. Dieselben vier
-/// Aufträge wie die anderen Engines, dieselbe Grenze, kein eigener HttpClient (er kommt aus dem
+/// The fifth source behind the boundary: subsource.net via <c>api.subsource.net</c>. The same four
+/// jobs as the other engines, the same boundary, no own HttpClient (it comes from the
+/// <see cref="SourceEngineContext"/>).
 /// <see cref="SourceEngineContext"/>).
 /// <para>
-/// WAS DIESE QUELLE ANDERS MACHT. Sie führt Filme UND Serien, sie wird über eine IMDb-Kennung oder
-/// einen Namen gefunden, und sie führt STAFFEL-BEHÄLTER: ein Eintrag, dessen Releasename eine Staffel
-/// und keine Folge nennt, ist ein Behälter über die ganze Staffel (gemessen: <c>Dark.S01</c> mit zehn
-/// Dateien im ZIP). Sie hat KEINEN Meldeweg und KEINEN Upload-Weg — die Schnittstelle kennt keine
-/// solche Route (gemessen am 30.11.2026), also ist die Quelle für UNS reines Herunterladen.
-/// <b>Achtung, feiner Unterschied:</b> die WEBSITE kennt das Hochladen (<c>subsource.net/upload</c>,
-/// „Upload subtitles for movies and TV shows"), nur die API nicht. Was ein Mensch im Browser kann,
-/// kann dieses Plugin dort trotzdem nicht — deshalb <c>CanUpload = false</c>. Wer die Karte liest,
-/// soll nicht glauben, die Seite nehme überhaupt nichts an.
+/// WHAT THIS SOURCE DOES DIFFERENTLY. It carries films AND series, it is found via an IMDb id or
+/// a name, and it carries SEASON CONTAINERS: an entry whose release name names a season
+/// and no episode is a container over the whole season (measured: <c>Dark.S01</c> with ten
+/// files in the ZIP). It has NO report route and NO upload route — the interface knows no
+/// such route (measured on 30.11.2026), so for US the source is pure downloading.
+/// <b>Careful, a subtle difference:</b> the WEBSITE does know uploading (<c>subsource.net/upload</c>,
+/// "Upload subtitles for movies and TV shows"), only the API does not. What a human can do in the browser
+/// this plugin still cannot do there — hence <c>CanUpload = false</c>. Whoever reads the card
+/// should not believe the site accepts nothing at all.
 /// </para>
 /// <para>
-/// WARUM ES KEINEN FOLGEN-PARAMETER GIBT UND WAS DARAUS FOLGT. Die Schnittstelle filtert NICHT nach
-/// Folge (<c>episode=1</c> und <c>episode=6</c> liefern dieselben Zeilen). Die Folge steht nur im
-/// Releasename des Eintrags (<c>06 In der Hoehle des Loewen</c>, <c>Dark.S01E04…</c>). Die Zuordnung
-/// passiert deshalb HIER, in der Suche, und der Griff trägt das Ergebnis: <c>s:&lt;id&gt;:&lt;folge&gt;</c>
-/// für eine einzelne Folge, <c>p:&lt;id&gt;:&lt;folge&gt;</c> für einen Behälter, aus dem die Folge
-/// erst beim Entpacken gewählt wird. Der Ablauf sieht davon nichts — für ihn ist der Griff
-/// undurchsichtig.
+/// WHY THERE IS NO EPISODE PARAMETER AND WHAT FOLLOWS FROM IT. The interface does NOT filter by
+/// episode (<c>episode=1</c> and <c>episode=6</c> deliver the same rows). The episode is only in the
+/// release name of the entry (<c>06 In der Hoehle des Loewen</c>, <c>Dark.S01E04…</c>). The mapping
+/// therefore happens HERE, in the search, and the handle carries the result: <c>s:&lt;id&gt;:&lt;folge&gt;</c>
+/// for a single episode, <c>p:&lt;id&gt;:&lt;folge&gt;</c> for a container from which the episode
+/// is chosen only when unpacking. The flow sees none of this — for it the handle is
+/// opaque.
 /// </para>
 /// <para>
-/// WAS DER ABRUF NICHT HERGIBT. <see cref="SourceFetchRequest"/> kommt beim Hauptweg OHNE Folge an
-/// (der Ablauf füllt nur Staffel und Sprache). Deshalb steht die gewünschte Folge im Griff und nicht
-/// im Auftrag; fehlt sie in beiden, wird aus einem Behälter NICHTS gewählt, statt die erste Datei zu
-/// nehmen (F-M215).
+/// WHAT THE FETCH DOES NOT PROVIDE. <see cref="SourceFetchRequest"/> arrives on the main route WITHOUT an
+/// episode (the flow only fills season and language). That is why the wanted episode sits in the handle
+/// and not in the request; if it is missing in both, NOTHING is chosen from a container instead of
+/// taking the first file (F-M215).
 /// </para>
 /// </summary>
 public sealed class SubsourceEngine : ISourceEngine
 {
-    /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
+    /// <summary>The key of this source — the same value the inventory keeps.</summary>
     public const string SourceKey = "subsource";
 
-    /// <summary>Der Griff einer EINZELNEN Folge: <c>s:</c> + Kennung + <c>:</c> + Folge.</summary>
+    /// <summary>The handle of a SINGLE episode: <c>s:</c> + id + <c>:</c> + episode.</summary>
     private const string SinglePrefix = "s:";
 
-    /// <summary>Der Griff eines BEHÄLTERS: <c>p:</c> + Kennung + <c>:</c> + gewünschte Folge.</summary>
+    /// <summary>The handle of a CONTAINER: <c>p:</c> + id + <c>:</c> + wanted episode.</summary>
     private const string PackPrefix = "p:";
 
-    /// <summary>F-M683: der Schlüssel des Zugangs in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M683: the key of the access in this source's own file.</summary>
     public const string FieldApiKey = "apiKey";
 
-    /// <summary>F-M691: der Download-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the download switch in this source's own file.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M831: der Staffelpack-Schalter — dieselbe Schreibweise wie bei den anderen Quellen.</summary>
+    /// <summary>F-M831: the season pack switch — the same spelling as with the other sources.</summary>
     public const string FieldPacksEnabled = SourceSwitches.PacksField;
 
-    /// <summary>F-M831: die Vorliebe für den Behälter, wenn beide Formen vorliegen.</summary>
+    /// <summary>F-M831: the preference for the container when both forms are present.</summary>
     public const string FieldPreferSeasonZip = "preferSeasonZip";
 
     /// <summary>
-    /// Wie viele Seiten je Sprache und Titel höchstens gelesen werden (20 Einträge je Seite). Die
-    /// Grenze ist eine Kostenfrage, keine Aussage über die Quelle: eine Staffel mit 948 Einträgen
-    /// (Breaking Bad S5, gemessen) hätte 48 Seiten, und für eine Folge braucht niemand die letzte.
+    /// How many pages per language and title are read at most (20 entries per page). The
+    /// limit is a cost question, not a statement about the source: a season with 948 entries
+    /// (Breaking Bad S5, measured) would have 48 pages, and for a single episode nobody needs the last one.
     /// </summary>
     private const int MaxPagesPerTitle = 10;
 
-    /// <summary>Einträge je Seite — die Vorgabe der Schnittstelle.</summary>
+    /// <summary>Entries per page — the interface's default.</summary>
     private const int PageSize = 20;
 
-    /// <summary>Folge im Releasename: <c>S01E04</c>, <c>S1.E4</c>, <c>s01e04</c>.</summary>
+    /// <summary>Episode in the release name: <c>S01E04</c>, <c>S1.E4</c>, <c>s01e04</c>.</summary>
     private static readonly Regex EpisodePattern = new(
         @"(?<![A-Za-z0-9])s(?<s>\d{1,2})[ ._-]?e(?<e>\d{1,3})(?!\d)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>Folge im Releasename: <c>1x04</c>.</summary>
+    /// <summary>Episode in the release name: <c>1x04</c>.</summary>
     private static readonly Regex CrossPattern = new(
         @"(?<!\d)(?<s>\d{1,2})x(?<e>\d{1,3})(?!\d)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Staffel im Releasename: <c>S01</c> (ohne folgendes <c>E</c>), <c>Staffel 1</c>, <c>Season 1</c>.
+    /// Season in the release name: <c>S01</c> (without a following <c>E</c>), <c>Staffel 1</c>, <c>Season 1</c>.
     /// </summary>
     private static readonly Regex SeasonPattern = new(
         @"(?<![A-Za-z0-9])(?:s(?<s>\d{1,2})(?![0-9])|(?:staffel|season|seizo?en)[ ._-]?(?<t>\d{1,2}))(?!\d)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Folge am ANFANG eines Releasenamens, zweistellig mit führender Null: <c>06 In der Hoehle des
-    /// Loewen</c> (gemessen). Ein Jahr oder eine Auflösung (<c>1080p</c>) fällt durch, weil nach der
-    /// Zahl ein Trennzeichen oder das Ende stehen muss.
+    /// Episode at the START of a release name, two digits with a leading zero: <c>06 In der Hoehle des
+    /// Loewen</c> (measured). A year or a resolution (<c>1080p</c>) drops out, because after the
+    /// number there must be a separator or the end.
     /// </summary>
     private static readonly Regex LeadingEpisodePattern = new(
         @"^(?<e>\d{2})(?:[ ._-]|$)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>Die Erweiterungen, die als Untertitel gelten — die erste ist die, die zählt.</summary>
+    /// <summary>The extensions that count as subtitles — the first one is the one that counts.</summary>
     private static readonly string[] SubtitleExtensions = { ".srt", ".ass", ".ssa", ".vtt", ".sub" };
 
     /// <summary>
-    /// Die Felder, die DIESE Quelle erklärt. Sie erklärt NUR den Download: einen Upload-Weg gibt es
-    /// nicht (die Schnittstelle kennt keine Abgabe-Route), und ein Schalter für etwas, das nicht
-    /// existiert, wäre eine Frage ohne Adressat (dieselbe Entscheidung wie bei der Film-Adresse nach
+    /// The fields THIS source declares. It declares ONLY the download: there is no upload route
+    /// (the interface knows no upload route), and a switch for something that does not
+    /// exist would be a question without an addressee (the same decision as with the film address per
     /// F-M508).
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
@@ -128,22 +128,22 @@ public sealed class SubsourceEngine : ISourceEngine
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
             Group: SourceField.Badges, Help: null),
         new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty, Required: true,
-            // F-M833 (Betreiberansage 30.11.2026: „api key eintragen und wording wie bei subdl free key
-            // after registration at subsource.com mit subsource verlinkt"): derselbe Satz und dieselbe
-            // Verlinkung wie auf der SubDL-Karte, nur mit der Adresse dieser Seite.
+            // F-M833 (operator announcement 30.11.2026: "enter the api key, and the wording as with the subdl free key
+            // after registration at subsource.com, linked with subsource"): the same sentence and the same
+            // link as on the SubDL card, only with this site's address.
             Help: "Free API key after registration at subsource.net.",
             HelpUrl: "https://subsource.net", HelpLink: "subsource.net"),
-        // F-M831: die Seite führt Staffel-Behälter (gemessen: The.Rookie.S01.1080p…-NTb, id 2575332,
-        // 20 Folgen in einem ZIP). Der erste Schalter sagt, ob sie überhaupt angeboten werden, der
-        // zweite, ob der Behälter den Einzelfolgen vorgezogen wird — dieselben zwei Schalter, dieselben
-        // Schlüssel und dieselbe Beschriftung wie bei SubDL und tvsubtitles.
+        // F-M831: the site carries season containers (measured: The.Rookie.S01.1080p…-NTb, id 2575332,
+        // 20 episodes in one ZIP). The first switch says whether they are offered at all, the
+        // second whether the container is preferred over single episodes — the same two switches, the same
+        // keys and the same labelling as with SubDL and tvsubtitles.
         new(FieldPacksEnabled, "Packs", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
-        // F-M901 (Betreiberbefund 04.12.2026: „Wieso hat ss eigentlich keinen prefer season pack schalter
-        // mit funktion text beschreibung wie subdl?"): der Schalter WAR erklärt — aber mit einer Bedingung
-        // in der Sprache der Geheimfelder (`VisibleWhen(packsEnabled, "set")`). Ein Schalter antwortet
-        // „true"/„false", nie „set"; die Bedingung war damit nie erfüllt und die Zeile blieb für immer
-        // unsichtbar. Jetzt ohne Bedingung — genau wie bei SubDL.com und tvsubtitles.net.
+        // F-M901 (operator finding 04.12.2026: "Why does ss actually have no prefer season pack switch
+        // with function text description like subdl?"): the switch WAS declared — but with a condition
+        // in the language of the secret fields (`VisibleWhen(packsEnabled, "set")`). A switch answers
+        // "true"/"false", never "set"; the condition was therefore never met and the line stayed
+        // invisible forever. Now without a condition — exactly as with SubDL.com and tvsubtitles.net.
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
     };
@@ -157,44 +157,44 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <summary>
     /// Initializes a new instance of the <see cref="SubsourceEngine"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger, Zeitgeber, Datenordner).</param>
-    /// <param name="settings">F-M683: die Einstellungen aus der eigenen Datei dieser Quelle.</param>
-    /// <param name="client">Der Client, wenn der Lauf schon einen hat — sonst baut ihn die Engine über
-    /// den gereichten HttpClient.</param>
+    /// <param name="context">What the plugin passes (HttpClient, logger, clock, data folder).</param>
+    /// <param name="settings">F-M683: the settings from this source's own file.</param>
+    /// <param name="client">The client, if the run already has one — otherwise the engine builds it via
+    /// the passed HttpClient.</param>
     public SubsourceEngine(SourceEngineContext context, SourceSettings? settings = null, SubsourceClient? client = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // F-M845 (Betreiberansage 30.11.2026: „Und auch subsource hat packs die gechacht werden sollten"):
-        // die gemeinsame Archiv-Ablage. Das ZIP eines Behälters wird EINMAL geholt und abgelegt; jede
-        // weitere Folge desselben Behälters kommt aus der Ablage, ohne einen zweiten Abruf zu kosten.
+        // F-M845 (operator announcement 30.11.2026: "And subsource too has packs that should be cached"):
+        // the shared archive store. A container's ZIP is fetched ONCE and stored; every
+        // further episode of the same container comes from the store without costing a second fetch.
         _ablage = context.ArchiveCache;
         _client = client ?? new SubsourceClient(context.Http, context.Clock, context.Logger);
         _client.ApiKey = Settings.Secret(FieldApiKey);
 
-        // F-M831: die Vorliebe für den Behälter. Steht „Season packs" aus, wird auch beim Holen kein
-        // Archiv angeboten (wie F-M719 bei SubDL); die Vorliebe ist zusätzlich ihr eigener Schalter.
-        // Gelesen wird die eigene Datei — der Schlüssel kommt aus der Registry, nicht aus einer Liste.
+        // F-M831: the preference for the container. If "Season packs" is off, no archive is offered
+        // when fetching either (as F-M719 with SubDL); the preference is additionally its own switch.
+        // The own file is read — the key comes from the registry, not from a list.
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled)
                 ?? Settings.Switch(FieldPacksEnabled))
             && Settings.Switch(FieldPreferSeasonZip);
 
-        // F-M814: derselbe Debug-Kanal wie bei den anderen Quellen — zwei Zeilen je Anfrage, Stufe
-        // Debug. Fehlt der Kanal (Statusabfrage, Testgerüst), kostet das Abonnement keine Zeile.
+        // F-M814: the same debug channel as with the other sources — two lines per request, level
+        // Debug. If the channel is missing (status query, test harness), the subscription costs no line.
         if (context.Trace is not null)
         {
             _client.DebugTrace += context.Trace;
         }
 
-        // F-M866: die eigene Selbstauskunft — der Status der letzten Suchantwort. Ohne sie meldete der
-        // Lauf für jede leere Antwort „no answer" und stellte „0 Treffer" als Störung dar.
+        // F-M866: the own self-report — the status of the last search response. Without it the
+        // run reported "no answer" for every empty response and presented "0 hits" as a fault.
         Capabilities = Seat with { Diagnostics = new SubsourceDiagnostics(_client) };
     }
 
     /// <summary>
-    /// F-M866: die Selbstauskunft dieser Quelle. Sie liest den Client, den sie ohnehin hält; der Lauf
-    /// sieht nur die Schnittstelle. Was die Quelle nicht führt, bleibt leer (0 bzw. null).
+    /// F-M866: the self-report of this source. It reads the client it holds anyway; the run
+    /// sees only the interface. What the source does not carry stays empty (0 or null).
     /// </summary>
     private sealed class SubsourceDiagnostics : ISourceDiagnostics
     {
@@ -214,62 +214,62 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: was subsource.net IST — ein eigener Sitz (keine Familie), für Filme UND Serien, ohne
-    /// Konto, ohne Nachlauf, ohne Meldeweg.
+    /// F-M768: what subsource.net IS — a separate seat (no family), for films AND series, without
+    /// account, without follow-up, without report route.
     /// <para>
-    /// <see cref="SourceCapabilities.CanOfferSeasonPacks"/> ist wahr: die Seite führt Staffel-Behälter,
-    /// und der Abruf löst die gewünschte Folge aus dem ZIP. <see cref="SourceCapabilities.CanSeasonPacks"/>
-    /// bleibt FALSCH, und das ist kein Widerspruch, sondern die Bedeutung des Feldes: es ist der
-    /// UPLOAD-Slot eines Laufs. Eine Quelle ohne Abgabe-Weg dort einzutragen hieße, dass jedes
-    /// Staffelpaar auf einen Pack dieser Quelle wartet, den sie nie liefern kann — und F-M654 („schon
-    /// gepackt" gilt nur, wenn JEDE Quelle des Slots ihren eigenen Pack hat) würde für alle übrigen
-    /// Quellen nie wieder erfüllt.
+    /// <see cref="SourceCapabilities.CanOfferSeasonPacks"/> is true: the site carries season containers,
+    /// and the fetch pulls the wanted episode out of the ZIP. <see cref="SourceCapabilities.CanSeasonPacks"/>
+    /// stays FALSE, and that is no contradiction but the meaning of the field: it is the
+    /// UPLOAD slot of a run. Entering a source without an upload route there would mean that every
+    /// season pair waits for a pack of this source that it can never deliver — and F-M654 ("already
+    /// packed" applies only when EVERY source of the slot has its own pack) would never be met again
+    /// for all remaining sources.
     /// </para>
-    /// <see cref="SourceCapabilities.OwnsArchiveFetch"/> bleibt FALSCH: die Fähigkeit heißt in dieser
-    /// Fassung „der Ablauf holt das Archiv SELBST über den Archiv-Cache der Hauptsuche" — bei einer
-    /// Quelle, deren ZIP nur ihre eigene Route ausliefert, würde der Abruf damit an SubDL gehen.
-    /// Das Entpacken gehört trotzdem dieser Engine (<see cref="FetchAsync"/>).
+    /// <see cref="SourceCapabilities.OwnsArchiveFetch"/> stays FALSE: in this version the capability means
+    /// "the flow fetches the archive ITSELF via the archive cache of the main search" — with a
+    /// source whose ZIP is only served by its own route, the fetch would go to SubDL instead.
+    /// The unpacking still belongs to this engine (<see cref="FetchAsync"/>).
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
         Key = SourceKey,
         DisplayName = "subsource.net",
-        TabName = "subsource",   // Betreiberansage 30.11.2026: im Reiter ohne .net — die Karte traegt subsource.net
+        TabName = "subsource",   // operator announcement 30.11.2026: in the tab without .net — the card carries subsource.net
         ShortName = "subsource",
 
-        // Kein Upload-Weg über die SCHNITTSTELLE — die führt keine Abgabe-Route (gemessen 30.11.2026).
-        // Die Website kann es (subsource.net/upload); das Plugin hat dort keinen Weg hinein.
+        // No upload route via the INTERFACE — it carries no upload route (measured 30.11.2026).
+        // The website can do it (subsource.net/upload); the plugin has no way in there.
         CanUpload = false,
         CanPostprocess = false,
         CanReport = false,
 
-        // hearingImpaired ist ein Feld JEDES Eintrags (gemessen) — die Quelle trennt die Fassungen.
+        // hearingImpaired is a field of EVERY entry (measured) — the source separates the versions.
         CanHearingImpaired = true,
 
-        // F-M996: die Quelle fuehrt beide Sorten in ihrer Antwort; die Engine warf die ungewuenschte
-        // bisher selbst weg. Fragt sie ohne Merkmal (was die Huelle beim Sweep tut), gibt sie beide her —
-        // dann darf die Ablage eine Zeile fuer beide fuehren und der Ablauf beim Lesen aussieben.
+        // F-M996: the source carries both kinds in its response; until now the engine discarded the unwanted
+        // one itself. If it asks without the flag (which the wrapper does on a sweep), it yields both —
+        // then the store may carry one row for both and the flow sifts when reading.
         SearchSweepsBothHiSides = true,
 
-        // F-M997: die Staffelseite fuehrt EINE Nummer je Staffel; die Folge wird erst beim Lesen
-        // ausgewaehlt (die Engine siebt bei `Episode is > 0` selbst — hier bleibt sie aussen vor).
+        // F-M997: the season page carries ONE number per season; the episode is only selected
+        // when reading (the engine sifts itself on `Episode is > 0` — here it stays out).
         SearchTakesSeasonAlone = true,
 
-        // Keine Umrechnung: der Abruf nimmt keine Bildrate entgegen.
+        // No conversion: the fetch accepts no frame rate.
         CanConvertFramerate = false,
 
-        // Behälter: ja als Angebot, nein im Upload-Slot (siehe oben).
+        // Container: yes as an offer, no in the upload slot (see above).
         CanOfferSeasonPacks = true,
         CanSeasonPacks = false,
         TakesPrebuiltPack = false,
 
-        // Titel werden gesucht, nicht angelegt — die Schnittstelle kennt keinen Anlege-Weg.
+        // Titles are searched, not created — the interface knows no create route.
         CanCreateTitle = false,
 
-        // F-M835 (Betreiberansage 30.11.2026): die Kopfzeilen JEDER Antwort nennen die Töpfe
-        // (x-ratelimit-remaining-hour/-day, gemessen 1798/1800 und 6730/7200) — die Quelle führt also
-        // ein lesbares Kontingent, und der Lauf fragt sie danach. Steht Stunde oder Tag auf 0, pausiert
-        // die Quelle für den Rest des Laufs; nur das Minutenfenster wird ausgesessen.
+        // F-M835 (operator announcement 30.11.2026): the headers of EVERY response name the pools
+        // (x-ratelimit-remaining-hour/-day, measured 1798/1800 and 6730/7200) — so the source carries
+        // a readable quota, and the run asks it about that. If hour or day stands at 0, the
+        // source pauses for the rest of the run; only the minute window is waited out.
         CanQuota = true,
 
         ServesSeries = true,
@@ -277,19 +277,19 @@ public sealed class SubsourceEngine : ISourceEngine
 
         SendsMediaHash = false,
 
-        // F-M769: kein Alt-Client dieses Builds — die Quelle hängt am allgemeinen Engine-Endpunkt.
+        // F-M769: no legacy client of this build — the source hangs on the general engine endpoint.
         UsesEngineEndpoint = true,
         OwnsArchiveFetch = false,
 
-        // Gemessen: searchType=imdb (tt0903747 → sechs Einträge) und searchType=text (Dark → drei
-        // Staffeln). Einen TMDb- oder Hash-Weg nennt die Schnittstelle nicht.
+        // Measured: searchType=imdb (tt0903747 → six entries) and searchType=text (Dark → three
+        // seasons). The interface names no TMDb or hash route.
         SearchesByImdb = true,
         SearchesByTmdb = false,
         SearchesByName = true,
         SearchesByHash = false,
 
-        // Die Quelle nennt keine Taktgrenze für Anfragen; ihre Fenster stehen in jeder Antwort und
-        // werden von der Sonderlocke ausgesessen (F-M830). Erfunden wird hier keine Zahl.
+        // The source names no pacing limit for requests; its windows are in every response and
+        // are waited out by the special lock (F-M830). No number is invented here.
         Pace = new SourcePace(),
 
         Language = SourceLanguages.Voice(SourceKey),
@@ -301,17 +301,17 @@ public sealed class SubsourceEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: die Einstellungen, die diese Engine aus ihrer Datei gelesen hat.</summary>
+    /// <summary>Gets F-M683: the settings this engine has read from its file.</summary>
     public SourceSettings Settings { get; }
 
     /// <summary>
-    /// Gets a value indicating whether F-M831: Staffel-Behälter angeboten werden UND den Einzelfolgen
-    /// vorgezogen sind. Steht einer der beiden Schalter aus, liefert die Suche keine Behälter — die
-    /// Frage „Behälter oder Folge" beantwortet damit die Quelle selbst, nicht der Ablauf.
+    /// Gets a value indicating whether F-M831: season containers are offered AND preferred
+    /// over single episodes. If either switch is off, the search returns no containers — the
+    /// question "container or episode" is thus answered by the source itself, not by the flow.
     /// </summary>
     public bool PreferSeasonZip { get; private set; } = true;
 
-    /// <summary>Gets der Client dieser Quelle — für Prüfungen und die Selbstauskunft.</summary>
+    /// <summary>Gets the client of this source — for checks and the self-report.</summary>
     public SubsourceClient Client => _client;
 
     /// <inheritdoc />
@@ -330,8 +330,8 @@ public sealed class SubsourceEngine : ISourceEngine
                 "subsource.net needs an API key — the source carries none"));
         }
 
-        // Die Sprachen der Anfrage in der Schreibweise der Seite. Führt sie eine nicht, fällt sie weg —
-        // das ist ein Ergebnis und kein Fehler (wie bei den anderen Engines).
+        // The languages of the request in the site's spelling. If it does not carry one, it drops out —
+        // that is a result and not an error (as with the other engines).
         IReadOnlyList<string> sprachen = SourceNeutral.MapLanguages(request.Languages, SubsourceLanguages.ToSite);
         if (request.Languages.Count > 0 && sprachen.Count == 0)
         {
@@ -360,7 +360,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 {
                     if (fehler.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
                     {
-                        // Anmeldung oder Bremse: die nächste Seite scheitert genauso.
+                        // Login or throttle: the next page fails the same way.
                         return SourceSearchAnswer.Because(fehler);
                     }
 
@@ -397,17 +397,17 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Löst den Titel auf die Nummer(n) auf, unter denen die Seite ihn führt. Bei einer Serie ist das
-    /// EINE Nummer JE STAFFEL — gewählt wird der Eintrag, dessen <c>season</c> der gefragten entspricht
-    /// (gemessen: Dark S1 = 29047, S2 = 29171, alle mit derselben IMDb-Kennung).
+    /// Resolves the title to the number(s) under which the site carries it. For a series that is
+    /// ONE number PER SEASON — the entry is chosen whose <c>season</c> matches the requested one
+    /// (measured: Dark S1 = 29047, S2 = 29171, all with the same IMDb id).
     /// </summary>
-    /// <param name="request">Die Anfrage.</param>
+    /// <param name="request">The request.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Nummern; leer, wenn die Seite den Titel nicht kennt.</returns>
+    /// <returns>The numbers; empty when the site does not know the title.</returns>
     private async Task<IReadOnlyList<int>> ResolveAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        // F-M686: die Nummer, die das Medium bei dieser Quelle schon hat, führt — dann wird nicht
-        // gesucht. Für diese Quelle führt der Bestand heute keine (es gibt keine Spalte dafür).
+        // F-M686: the number the medium already has at this source leads — then there is no
+        // search. For this source the inventory carries none today (there is no column for it).
         if (int.TryParse(request.MediaNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out int bekannt)
             && bekannt > 0)
         {
@@ -435,7 +435,7 @@ public sealed class SubsourceEngine : ISourceEngine
             passend = passend.Where(t => t.Season == request.Season);
         }
 
-        // Die Kennung des Titels schlägt alles andere: sie ist die einzige Angabe, die nicht rät.
+        // The id of the title beats everything else: it is the only statement that does not guess.
         var liste = passend.ToList();
         if (!string.IsNullOrWhiteSpace(request.ImdbId))
         {
@@ -453,23 +453,23 @@ public sealed class SubsourceEngine : ISourceEngine
             return Array.Empty<int>();
         }
 
-        // Bei einer Serie ohne Staffelangabe bleibt der erste Eintrag; er ist der, den die Seite für
-        // die Serie führt. Geraten wird keine Staffel.
+        // For a series without a season specification the first entry remains; it is the one the site
+        // carries for the series. No season is guessed.
         return request.IsSeries && request.Season is not > 0
             ? new[] { liste[0].MovieId }
             : liste.Select(t => t.MovieId).Distinct().ToList();
     }
 
     /// <summary>
-    /// Liest die Einträge EINES Titels (bei einer Serie: einer Staffel) für EINE Sprache. Liefert der
-    /// Sprachfilter NICHTS, wird die Seite EINMAL ohne Filter gelesen und die Sprache am Eintrag
-    /// geprüft — ein Name, den die Tafel nicht kennt, kostet damit keine Kandidaten.
+    /// Reads the entries of ONE title (for a series: of one season) for ONE language. If the
+    /// language filter returns NOTHING, the page is read ONCE without a filter and the language is
+    /// checked on the entry — a name the panel does not know thus costs no candidates.
     /// </summary>
-    /// <param name="movieId">Die Nummer des Titels bei der Seite.</param>
-    /// <param name="sprache">Der Name der Sprache bei der Seite, oder null.</param>
-    /// <param name="request">Die Anfrage (für die Suchbreite).</param>
+    /// <param name="movieId">The number of the title at the site.</param>
+    /// <param name="sprache">The name of the language at the site, or null.</param>
+    /// <param name="request">The request (for the search width).</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Einträge und, wenn es schiefging, der Grund.</returns>
+    /// <returns>The entries and, if it went wrong, the reason.</returns>
     private async Task<Sammlung> SammleAsync(
         int movieId, string? sprache, SourceSearchRequest request, CancellationToken ct)
     {
@@ -489,13 +489,13 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Blättert die Einträge eines Titels durch — höchstens <see cref="MaxPagesPerTitle"/> Seiten.
+    /// Pages through the entries of a title — at most <see cref="MaxPagesPerTitle"/> pages.
     /// </summary>
-    /// <param name="movieId">Die Nummer des Titels bei der Seite.</param>
-    /// <param name="sprache">Der Name der Sprache bei der Seite, oder null.</param>
-    /// <param name="earlyStop">Die Suchbreite (0 = alle Seiten bis zur Grenze).</param>
+    /// <param name="movieId">The number of the title at the site.</param>
+    /// <param name="sprache">The name of the language at the site, or null.</param>
+    /// <param name="earlyStop">The search width (0 = all pages up to the limit).</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Einträge und, wenn es schiefging, der Grund.</returns>
+    /// <returns>The entries and, if it went wrong, the reason.</returns>
     private async Task<Sammlung> SeitenAsync(
         int movieId, string? sprache, int earlyStop, CancellationToken ct)
     {
@@ -513,8 +513,8 @@ public sealed class SubsourceEngine : ISourceEngine
                 SourceFaultInfo grund = Fault(antwort.Status, antwort.Reason);
                 if (eintraege.Count > 0 && grund.Kind is not (SourceFault.AuthFailed or SourceFault.RateLimited))
                 {
-                    // Was schon da ist, bleibt: eine abgebrochene zweite Seite ist kein Grund, die
-                    // erste wegzuwerfen.
+                    // What is already there stays: an aborted second page is no reason to throw away the
+                    // first one.
                     break;
                 }
 
@@ -534,14 +534,14 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Macht aus EINEM Eintrag einen Kandidaten — oder null, wenn er nicht zur Frage passt. Hier
-    /// stehen die drei Prüfungen, die die Seite selbst NICHT macht: die Sprache (der Filter ist
-    /// unzuverlässig), die Folge (es gibt keinen Folgen-Parameter) und die Fassung (HI oder normal).
+    /// Turns ONE entry into a candidate — or null when it does not match the question. Here
+    /// are the three checks the site itself does NOT make: the language (the filter is
+    /// unreliable), the episode (there is no episode parameter) and the version (HI or normal).
     /// </summary>
-    /// <param name="eintrag">Der Eintrag der Seite.</param>
-    /// <param name="sprache">Die gefragte Sprache bei der Seite, oder null.</param>
-    /// <param name="request">Die Anfrage.</param>
-    /// <returns>Der Kandidat, oder null.</returns>
+    /// <param name="eintrag">The site's entry.</param>
+    /// <param name="sprache">The requested language at the site, or null.</param>
+    /// <param name="request">The request.</param>
+    /// <returns>The candidate, or null.</returns>
     private SourceCandidate? Kandidat(SubsourceEntry eintrag, string? sprache, SourceSearchRequest request)
     {
         string iso = SourceNeutral.CandidateLanguage(eintrag.Language, SubsourceLanguages.FromSite);
@@ -573,21 +573,21 @@ public sealed class SubsourceEngine : ISourceEngine
         {
             (staffel, folge, behaelter) = Deuten(eintrag.ReleaseInfo);
 
-            // Eine Staffel, die eine ANDERE ist als die gefragte, gehört nicht hierher.
+            // A season that is a DIFFERENT one than the requested one does not belong here.
             if (staffel > 0 && request.Season is > 0 && staffel != request.Season)
             {
                 return null;
             }
 
-            // Ohne Folge im Namen ist der Eintrag für eine bestimmte Folge nicht zu gebrauchen —
-            // ausser er ist ein Behälter, aus dem die Folge beim Entpacken gewählt wird (F-M215).
+            // Without an episode in the name the entry is useless for a specific episode —
+            // unless it is a container from which the episode is chosen when unpacking (F-M215).
             if (request.Episode is > 0 && folge != request.Episode && !behaelter)
             {
                 return null;
             }
 
-            // F-M831: ein Behälter zählt nur, wenn der Betreiber ihn will. Steht „Season packs" oder
-            // „Prefer season pack" aus, bleibt er in der Liste der Seite — angeboten wird er nicht.
+            // F-M831: a container only counts when the operator wants it. If "Season packs" or
+            // "Prefer season pack" is off, it stays in the site's list — but it is not offered.
             if (behaelter && !PreferSeasonZip)
             {
                 return null;
@@ -600,7 +600,7 @@ public sealed class SubsourceEngine : ISourceEngine
             + ":"
             + griffFolge.ToString(CultureInfo.InvariantCulture);
 
-        // Der Behälter nennt SEINE Staffel; die Folge nennt er nicht (er deckt viele).
+        // The container names ITS season; it does not name the episode (it covers many).
         return new SourceCandidate(griff, iso, eintrag.HearingImpaired, release, behaelter)
         {
             Season = staffel > 0 ? staffel : request.Season ?? 0,
@@ -617,13 +617,13 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Liest Staffel, Folge und Behälter aus den Releasenamen eines Eintrags. Die Reihenfolge ist die
-    /// der Messung: erst die ausdrückliche Folge (<c>S01E04</c>, <c>1x04</c>), dann die führende
-    /// Folgennummer mit Null (<c>06 In der Hoehle des Loewen</c>), zuletzt die Staffel allein — und
-    /// genau die ist es, die einen Behälter ausmacht (gemessen: <c>Dark.S01</c> trug zehn Dateien).
+    /// Reads season, episode and container from the release names of an entry. The order is the
+    /// one of the measurement: first the explicit episode (<c>S01E04</c>, <c>1x04</c>), then the leading
+    /// episode number with zero (<c>06 In der Hoehle des Loewen</c>), finally the season alone — and
+    /// exactly that is what makes a container (measured: <c>Dark.S01</c> carried ten files).
     /// </summary>
-    /// <param name="releaseInfo">Die Releasenamen des Eintrags.</param>
-    /// <returns>Staffel, Folge (0 = keine) und ob der Eintrag ein Behälter ist.</returns>
+    /// <param name="releaseInfo">The release names of the entry.</param>
+    /// <returns>Season, episode (0 = none) and whether the entry is a container.</returns>
     private static (int Staffel, int Folge, bool Behaelter) Deuten(IReadOnlyList<string> releaseInfo)
     {
         int staffel = 0;
@@ -646,7 +646,7 @@ public sealed class SubsourceEngine : ISourceEngine
             }
         }
 
-        // Keine ausdrückliche Folge: die führende Nummer mit Null ist die Folge.
+        // No explicit episode: the leading number with zero is the episode.
         foreach (string name in releaseInfo)
         {
             Match treffer = LeadingEpisodePattern.Match(name.Trim());
@@ -660,13 +660,13 @@ public sealed class SubsourceEngine : ISourceEngine
 
         staffel = StaffelIn(releaseInfo);
 
-        // Eine Staffel ohne Folge ist ein Behälter über die ganze Staffel.
+        // A season without an episode is a container over the whole season.
         return (staffel, 0, staffel > 0);
     }
 
-    /// <summary>Die Staffel aus den Releasenamen, oder 0.</summary>
-    /// <param name="releaseInfo">Die Releasenamen.</param>
-    /// <returns>Die Staffel.</returns>
+    /// <summary>The season from the release names, or 0.</summary>
+    /// <param name="releaseInfo">The release names.</param>
+    /// <returns>The season.</returns>
     private static int StaffelIn(IReadOnlyList<string> releaseInfo)
     {
         foreach (string name in releaseInfo)
@@ -706,7 +706,7 @@ public sealed class SubsourceEngine : ISourceEngine
                 "subsource.net needs an API key — the source carries none"));
         }
 
-        // F-M845: der Schluessel nennt die QUELLE und den Eintrag — der Griff allein ist nicht eindeutig.
+        // F-M845: the key names the SOURCE and the entry — the handle alone is not unique.
         string ablageSchluessel = "subsource-" + id.ToString(CultureInfo.InvariantCulture) + ".zip";
         bool ausDerAblage = false;
         byte[]? zip = null;
@@ -728,9 +728,9 @@ public sealed class SubsourceEngine : ISourceEngine
 
                 zip = datei.Bytes;
 
-                // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch ein einzelnes
-                // SRT wird abgelegt — der Schluessel nennt die Eintragsnummer, also genau diese Datei,
-                // und die Ablage packt den Koerper in einen Ein-Eintrag-Behälter.
+                // F-M980 (operator instruction 12.12.2026: "we cache everything"): a single
+                // SRT is stored too — the key names the entry number, so exactly this file,
+                // and the store packs the body into a one-entry container.
                 _ablage?.PutBody(ablageSchluessel, zip, request.MemberName, request.Language);
             }
 
@@ -748,26 +748,26 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M845: Ist das ein Archiv (ZIP)? Nur ein Behälter gehört in die Ablage — eine einzelne SRT
-    /// würde dort nur Platz kosten. Erkannt wird das an der Signatur <c>PK\u0003\u0004</c>.
+    /// F-M845: Is this an archive (ZIP)? Only a container belongs in the store — a single SRT
+    /// would only cost space there. It is recognized by the signature <c>PK\u0003\u0004</c>.
     /// </summary>
-    /// <param name="bytes">Die geholten Bytes.</param>
-    /// <returns>Wahr, wenn es ein ZIP ist.</returns>
+    /// <param name="bytes">The fetched bytes.</param>
+    /// <returns>True when it is a ZIP.</returns>
     private static bool IstBehaelter(byte[] bytes)
         => bytes.Length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
 
     /// <summary>
-    /// Entpackt das ZIP und wählt die gewünschte Datei. Die Reihenfolge ist die der Grenze: ein
-    /// genannter Mitgliedsname schlägt alles, dann die Folge (aus dem Griff oder dem Auftrag), dann —
-    /// wenn das Archiv genau EINE Datei führt — diese. Mehrere Dateien ohne Folge ergeben NICHTS: die
-    /// erste zu nehmen hieße, die falsche Folge neben die Videodatei zu legen (F-M215).
+    /// Unpacks the ZIP and selects the wanted file. The order is the one of the boundary: a
+    /// named member name beats everything, then the episode (from the handle or the request), then —
+    /// if the archive carries exactly ONE file — that one. Several files without an episode yield NOTHING:
+    /// taking the first would mean putting the wrong episode next to the video file (F-M215).
     /// </summary>
-    /// <param name="bytes">Das ZIP.</param>
-    /// <param name="id">Die Kennung des Eintrags (für die Antwort).</param>
-    /// <param name="folge">Die gewünschte Folge (0 = keine).</param>
-    /// <param name="behaelter">Wahr, wenn der Griff einen Behälter nennt (nur für das Protokoll).</param>
-    /// <param name="member">Der Mitgliedsname aus dem Auftrag, wenn einer genannt ist.</param>
-    /// <returns>Die Bytes der gewählten Datei, ihr Name, die Kennung und der Inhalts-Hash.</returns>
+    /// <param name="bytes">The ZIP.</param>
+    /// <param name="id">The id of the entry (for the response).</param>
+    /// <param name="folge">The wanted episode (0 = none).</param>
+    /// <param name="behaelter">True when the handle names a container (only for the log).</param>
+    /// <param name="member">The member name from the request, when one is named.</param>
+    /// <returns>The bytes of the selected file, its name, the id and the content hash.</returns>
     private SourceFetchAnswer Unpack(byte[] bytes, int id, int folge, bool behaelter, string? member)
     {
         try
@@ -822,11 +822,11 @@ public sealed class SubsourceEngine : ISourceEngine
                     "the chosen file is empty")) with { Status = 200 };
             }
 
-            // F-M998: der Behälter trägt mehr als die eine gewählte Folge — die Zahl gehört an die
-            // Antwort, sonst zählt die Statistik ein Staffelpack als eine Datei.
-            // Eine 1 ist keine Aussage: liefert der Abruf die entpackte Einzeldatei (der Normalfall bei
-            // subsource), zählt der Körper genau einen Eintrag, obwohl die Suche zehn Mitglieder kennt.
-            // Erst ab zwei Einträgen ist der Körper wirklich ein Behälter (F-M998).
+            // F-M998: the container carries more than the one selected episode — the number belongs in the
+            // response, otherwise the statistics count a season pack as one file.
+            // A 1 is no statement: if the fetch delivers the unpacked single file (the normal case with
+            // subsource), the body counts exactly one entry although the search knows ten members.
+            // Only from two entries on is the body really a container (F-M998).
             int imBehaelter = Api.ArchiveDiskCache.CountSubtitleEntries(bytes);
             if (imBehaelter <= 1)
             {
@@ -842,19 +842,19 @@ public sealed class SubsourceEngine : ISourceEngine
         }
         catch (InvalidDataException ex)
         {
-            // Kein ZIP: die Quelle hat etwas anderes geschickt, als ihre Kopfzeile behauptet.
+            // No ZIP: the source sent something other than its header claims.
             return SourceFetchAnswer.Because(SourceFaultInfo.Transient("not a container: " + ex.Message));
         }
     }
 
     /// <summary>
-    /// Die Datei zu einer Folge: erst nach dem ausdrücklichen Muster im Dateinamen (<c>S01E04</c>,
-    /// <c>1x04</c>), dann nach der führenden Nummer (<c>06 …</c>). Untertitel-Erweiterungen werden
-    /// bevorzugt, damit eine beiliegende <c>.nfo</c> nie gewinnt.
+    /// The file for an episode: first by the explicit pattern in the file name (<c>S01E04</c>,
+    /// <c>1x04</c>), then by the leading number (<c>06 …</c>). Subtitle extensions are
+    /// preferred, so that an accompanying <c>.nfo</c> never wins.
     /// </summary>
-    /// <param name="dateien">Die Dateien des Archivs.</param>
-    /// <param name="folge">Die gewünschte Folge.</param>
-    /// <returns>Die Datei, oder null.</returns>
+    /// <param name="dateien">The files of the archive.</param>
+    /// <param name="folge">The wanted episode.</param>
+    /// <returns>The file, or null.</returns>
     private static ZipArchiveEntry? NachFolge(IReadOnlyList<ZipArchiveEntry> dateien, int folge)
     {
         var untertitel = dateien
@@ -889,10 +889,10 @@ public sealed class SubsourceEngine : ISourceEngine
             }
         }
 
-        // Gemessen 30.11.2026: manche Behälter der Seite benennen ihre Mitglieder NUR mit der Folge —
-        // „1.srt" bis „20.srt" (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb, 20 Dateien,
-        // 405.428 Bytes). Ohne diesen Durchgang fand der Abruf keine Datei und meldete „the container
-        // holds 20 file(s) and none matches the requested episode" — gemessen im Lauf 16:11.
+        // Measured 30.11.2026: some containers of the site name their members ONLY with the episode —
+        // "1.srt" to "20.srt" (The.Rookie.S01.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb, 20 files,
+        // 405,428 bytes). Without this pass the fetch found no file and reported "the container
+        // holds 20 file(s) and none matches the requested episode" — measured in the run at 16:11.
         foreach (ZipArchiveEntry datei in kandidaten)
         {
             string ohneEndung = Path.GetFileNameWithoutExtension(datei.Name).Trim();
@@ -914,8 +914,8 @@ public sealed class SubsourceEngine : ISourceEngine
         ArgumentNullException.ThrowIfNull(request);
         await Task.CompletedTask.ConfigureAwait(false);
 
-        // Kein Abgabe-Weg: die Schnittstelle führt keine Route dafür (gemessen 30.11.2026). Es gibt
-        // also keine Antwort, die ein Urteil wäre — Failed, wie bei einem fehlenden Meldeweg.
+        // No upload route: the interface carries no route for it (measured 30.11.2026). There is
+        // therefore no response that would be a verdict — Failed, as with a missing report route.
         SourceTitleAnswer titel = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null,
@@ -931,18 +931,18 @@ public sealed class SubsourceEngine : ISourceEngine
     {
         await Task.CompletedTask.ConfigureAwait(false);
 
-        // Kein Meldeweg: es gibt keine Antwort, also kein Urteil — Failed.
+        // No report route: there is no response, hence no verdict — Failed.
         return SourceReportAnswer.Failed("subsource.net has no reporting channel");
     }
 
     /// <summary>
-    /// Der normalisierte Fehler zu einem Status der Quelle. 429 ist die Bremse: die Frist aus
-    /// <c>x-ratelimit-reset</c> ist die Wartezeit, die der Lauf bekommt (F-M821 delegiert sie an das
-    /// Recovery-Feuer). 401/403 ist der Zugang, 404 der fehlende Eintrag.
+    /// The normalized error for a status of the source. 429 is the brake: the deadline from
+    /// <c>x-ratelimit-reset</c> is the waiting time the run receives (F-M821 delegates it to the
+    /// recovery fire). 401/403 is the access, 404 the missing entry.
     /// </summary>
-    /// <param name="status">Der HTTP-Status.</param>
-    /// <param name="reason">Der Klartext der Quelle, wenn sie einen mitgibt.</param>
-    /// <returns>Der Fehler.</returns>
+    /// <param name="status">The HTTP status.</param>
+    /// <param name="reason">The source's plain text, when it provides one.</param>
+    /// <returns>The error.</returns>
     private SourceFaultInfo Fault(int status, string? reason)
     {
         if (status == 429)
@@ -957,12 +957,12 @@ public sealed class SubsourceEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Zerlegt den Griff <c>s:&lt;id&gt;:&lt;folge&gt;</c> beziehungsweise
-    /// <c>p:&lt;id&gt;:&lt;folge&gt;</c>. Ein Griff ohne Präfix (nur Ziffern) wird als Einzelfolge
-    /// gelesen — dieselbe Kennung, dieselbe Datei.
+    /// Splits the handle <c>s:&lt;id&gt;:&lt;folge&gt;</c> respectively
+    /// <c>p:&lt;id&gt;:&lt;folge&gt;</c>. A handle without a prefix (only digits) is read as a
+    /// single episode — the same id, the same file.
     /// </summary>
-    /// <param name="handle">Der Griff der Suche.</param>
-    /// <returns>Kennung, Folge und ob der Griff einen Behälter nennt.</returns>
+    /// <param name="handle">The handle of the search.</param>
+    /// <returns>Id, episode and whether the handle names a container.</returns>
     private static (int Id, int Folge, bool Behaelter) ParseHandle(string? handle)
     {
         if (string.IsNullOrWhiteSpace(handle))
@@ -989,8 +989,8 @@ public sealed class SubsourceEngine : ISourceEngine
         return (id, folge, behaelter);
     }
 
-    /// <summary>Die Einträge EINES Titels für EINE Sprache, oder der Grund.</summary>
-    /// <param name="Entries">Die Einträge.</param>
-    /// <param name="Fault">Der Grund, oder null.</param>
+    /// <summary>The entries of ONE title for ONE language, or the reason.</summary>
+    /// <param name="Entries">The entries.</param>
+    /// <param name="Fault">The reason, or null.</param>
     private sealed record Sammlung(IReadOnlyList<SubsourceEntry> Entries, SourceFaultInfo? Fault);
 }

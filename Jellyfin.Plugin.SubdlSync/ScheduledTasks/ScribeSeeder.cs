@@ -46,9 +46,9 @@ public sealed class SeedSnapshot
     public List<QueueItem> Upload { get; } = new();
 
     /// <summary>
-    /// F-M546 (Operator-Frage 16.11.2026: „Wieso machen wir dann nicht eine queue pro quelle?"): die
-    /// Upload-Queue JE QUELLE. <see cref="Upload"/> bleibt die Vereinigung und damit die Liste der
-    /// Items, die der Lauf ueberhaupt anfasst; hier steht, WELCHE Quelle welches Item eingereiht hat.
+    /// F-M546 (operator question 16.11.2026: "So why don't we make a queue per source?"): the
+    /// upload queue PER SOURCE. <see cref="Upload"/> stays the union and therefore the list of
+    /// items the run touches at all; here it says WHICH source queued which item.
     /// </summary>
     public Dictionary<Configuration.SubtitleProvider, HashSet<string>> UploadBySource { get; } = new();
 
@@ -95,12 +95,12 @@ public sealed class QueueItem
     public ItemState State { get; set; } = ItemState.Queued;
 
     /// <summary>
-    /// F-M549: welche Quellen dieses Item eingereiht haben — am Item selbst, damit die Angabe mit der
-    /// gespeicherten Queue den Neustart ueberlebt. Vorher hing sie als Karte neben der Queue und kannte
-    /// nur den letzten Scan; Items aus einem frueheren Scan fielen damit auf „alle Quellen" zurueck,
-    /// und eine tvst-Datei meldete wieder SubDL als offen (gemessen 16.11.2026: 116 Dateien mit
-    /// „subdl offen" gegen 67 SubDL-Eintraege in der Queue). Als Name gespeichert, nicht als Zahl: eine
-    /// Umsortierung der Aufzaehlung darf die gespeicherte Queue nicht umdeuten.
+    /// F-M549: which sources queued this item — on the item itself, so the statement survives a
+    /// restart together with the stored queue. Before, it hung next to the queue as a map and knew
+    /// only the last scan; items from an earlier scan therefore fell back to "all sources",
+    /// and a tvst file again reported SubDL as open (measured 16.11.2026: 116 files with
+    /// "subdl open" against 67 SubDL entries in the queue). Stored as a name, not as a number: a
+    /// reordering of the enumeration must not reinterpret the stored queue.
     /// </summary>
     public List<string> Sources { get; set; } = new();
 
@@ -190,8 +190,8 @@ public sealed class ScribeSeeder
             {
                 if (item is not (Movie or Episode))
                 {
-                    // F-M1103: ein verworfener Eintrag ohne Zeile ist von "nichts gefunden" nicht zu
-                    // unterscheiden — der Grund gehoert ins Log.
+                    // F-M1103: a discarded entry without a row cannot be told from "nothing found"
+                    // — the reason belongs in the log.
                     LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + item.Name + "\" — type " + item.GetType().Name + " is neither movie nor episode");
                     continue;
                 }
@@ -291,9 +291,9 @@ public sealed class ScribeSeeder
                 IsVirtualItem = false
             };
 
-            // F-M1011 (Auftrag 13.12.2026: „inwieweit laesst sich der seeding-prozess optimieren"):
-            // ein Leerlauf kostete 5:51 fuer „0 upload queued" — ohne Messung waere jede Optimierung
-            // geraten. Sieben Zahlen je Scan, eine Zeile am Ende, kein Verhalten geaendert.
+            // F-M1011 (request 13.12.2026: "to what extent can the seeding process be optimised"):
+            // an idle pass cost 5:51 for "0 upload queued" — without a measurement every optimisation
+            // would be guesswork. Seven numbers per scan, one line at the end, no behaviour changed.
             _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
             Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
             var profil = new ScanProfile { AllocatedAtStart = GC.GetTotalAllocatedBytes(false) }; // F-M1088
@@ -306,9 +306,9 @@ public sealed class ScribeSeeder
             {
                 profil.Items++;
 
-                // F-M1013: alle 250 Eintraege den Fortschritt in die laufende Zeile schreiben. Ein Scan
-                // ueber 2 649 Eintraege dauert sechs Minuten; ohne diese Zeile ist „running" von aussen
-                // nicht von einer haengenden Zeile zu unterscheiden.
+                // F-M1013: write progress into the running line every 250 entries. A scan
+                // over 2 649 entries takes six minutes; without this line, "running" cannot be
+                // told from the outside apart from a hung line.
                 if (profil.Items % 250 == 0)
                 {
                     Plugin.Instance?.WorkerRuns.NoteProgress(
@@ -357,11 +357,11 @@ public sealed class ScribeSeeder
                     continue;
                 }
 
-                // F-M1040 (Betreiberentscheidung 15.12.2026: „Dafuer gibt es doch die jf
-                // datenbank"): kein File.Exists auf die Mediendatei. Ob das Item existiert,
-                // sagt Jellyfin — die zweite Meinung von der Platte war eine Notbremse gegen
-                // ein Fenster, in dem die Datenbank ohnehin hinterherhinkt, und kostete
-                // 2.748 Stats je Lauf.
+                // F-M1040 (operator decision 15.12.2026: "The jf database is there for that"): no
+                // File.Exists on the media file. Whether the item exists is
+                // stated by Jellyfin — the second opinion from disk was a panic brake against
+                // a window in which the database lags behind anyway, and cost
+                // 2,748 stats per run.
 
                 var qi = new QueueItem
                 {
@@ -370,20 +370,20 @@ public sealed class ScribeSeeder
                     Name = item.Name ?? System.IO.Path.GetFileName(mediaPath)
                 };
 
-                // F-M725 (gemessen 24.11.2026): EIN Stream-Blick und EIN Verzeichnis-Blick je Item.
-                // Vorher fragte der Scan Jellyfins Stream-Liste bis zu sechsmal pro Item (zweimal hier,
-                // einmal je Quelle in UploadTodoSources, einmal im Download-Gate) und las die losen
-                // .srt-Verzeichnisse bis zu neunmal. Upload-Scan: 209,8 s / 2 500 Items (84 ms), reiner
-                // Download-Scan: 75,1 s (30 ms) — die Differenz war genau diese Mehrfacharbeit.
-                // Die Liste ist innerhalb eines Scans dieselbe: Jellyfin cacht sie, deshalb aendert das
-                // Weiterreichen nichts am Ergebnis (siehe den Hinweis in AllocateMissingLanguageCodes).
-                // F-M971: EIN Verzeichnis-Blick je Item. Ernaehert die Beobachtung (die ihn bisher
-                // selbst las) und das Tor (das bisher einen zweiten las); der Lauf liest danach die
-                // Zeilen aus der Ablage. Gemessen: vier Verzeichnis-Abfragen je Item, drei davon
-                // innerhalb von Sekunden doppelt.
+                // F-M725 (measured 24.11.2026): ONE stream look and ONE directory look per item.
+                // Before, the scan asked Jellyfin's stream list up to six times per item (twice here,
+                // once per source in UploadTodoSources, once in the download gate) and read the loose
+                // .srt directories up to nine times. Upload scan: 209.8 s / 2,500 items (84 ms), pure
+                // download scan: 75.1 s (30 ms) — the difference was exactly that repeated work.
+                // The list is the same within one scan: Jellyfin caches it, which is why passing it
+                // on changes nothing in the result (see the note in AllocateMissingLanguageCodes).
+                // F-M971: ONE directory look per item. It feeds the observation (which read it
+                // itself until now) and the gate (which read a second one); the run then reads the
+                // rows from the store. Measured: four directory queries per item, three of them
+                // duplicated within seconds.
                 long vorSidecar = itemTakt.ElapsedMilliseconds;
-                // F-M1040: die Seitenwagen kommen aus Jellyfins Spuren (externe Untertitel mit
-                // Pfad), nicht aus dem Verzeichnis. Kein Dateisystem-Zugriff im Scan.
+                // F-M1040: the sidecars come from Jellyfin's tracks (external subtitles with a
+                // path), not from the directory. No file system access in the scan.
                 var sidecarListing = Registry.SidecarNaming.FromStreams(
                     _mediaSourceManager.GetMediaStreams(item.Id));
                 profil.SidecarMs += itemTakt.ElapsedMilliseconds - vorSidecar;
@@ -399,7 +399,7 @@ public sealed class ScribeSeeder
                 // F-M313: the pass reports two numbers; the rename count is what the statistics line
                 // shows. `Rows` is not counted there — registry rows are bookkeeping, not work the
                 // operator asked about.
-                _ = ObserveSidecarFacts(mediaPath); // F-M1024: nichts wird mehr umbenannt, also nichts zu zaehlen
+                _ = ObserveSidecarFacts(mediaPath); // F-M1024: nothing is renamed any more, so nothing to count
                 profil.ObserveMs += itemTakt.ElapsedMilliseconds - vorObserve;
 
                 // F-M261 (user decision 30.09.2026): allocate missing language codes BEFORE the
@@ -441,10 +441,10 @@ public sealed class ScribeSeeder
                 // download switch allows it. `downloadAllowed` is that same kind of flag — lowered
                 // by the dispatcher when SubDL has no download allowance left — so a spent limit
                 // keeps items out of the queue the way switching the direction off does.
-                // F-M492: das Einreihen fragt die RICHTUNG, nicht SubDL — sonst fuellt ein Lauf mit
-                // SubDL aus und tvst an eine leere Queue (gemessen 15.11.2026: „0 download queued",
-                // obwohl 27 Folgen ohne ES-Untertitel dastanden). `downloadAllowed` sagt nur, ob das
-                // SubDL-Konto noch darf; ist eine andere Quelle da, haelt es das Einreihen nicht auf.
+                // F-M492: queuing asks the DIRECTION, not SubDL — otherwise a run fills with
+                // SubDL and leaves tvst on an empty queue (measured 15.11.2026: "0 download queued"
+                // although 27 episodes without ES subtitles were sitting there). `downloadAllowed` only says
+                // whether the SubDL account may still; if another source is there, it does not stop queuing.
                 bool downloadQueueable = config.AnyDownloadEnabled
                     && (downloadAllowed || Sources.SourceRegistry.FamilySeriesDownloadOn(config));
                 long vorDownTor = itemTakt.ElapsedMilliseconds;
@@ -472,28 +472,28 @@ public sealed class ScribeSeeder
                 profil.UploadTorStart = upGateGelaufen;
                 if (upGateGelaufen)
                 {
-                    // F-M725: die lose Dateiliste EINMAL je Item — und nur hier, weil nur der
-                    // Upload-Zweig sie braucht (ein reiner Download-Scan soll die Verzeichnisse nicht
-                    // anfassen). Der Zeitpunkt ist Teil der Zusage: NACH dem Umbenennen oben, sonst
-                    // wuerden alte Namen befragt. Vorher fragte jede Quelle (bis zu drei) und jede
-                    // Verzweigung in UploadTodoFor dieselben Verzeichnisse erneut — bis zu neun
-                    // Durchläufe je Item, gemessen 209,8 s gegen 75,1 s bei 2 500 Items.
+                    // F-M725: the loose file list ONCE per item — and only here, because only the
+                    // upload branch needs it (a pure download scan must not touch the directories).
+                    // The moment is part of the promise: AFTER the renaming above, otherwise
+                    // old names would be queried. Before, every source (up to three) and every
+                    // branch in UploadTodoFor asked the same directories again — up to nine
+                    // passes per item, measured 209.8 s against 75.1 s at 2,500 items.
                     long vorLoose = itemTakt.ElapsedMilliseconds;
                     var itemLoose = Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
                     profil.LooseMs += itemTakt.ElapsedMilliseconds - vorLoose;
                     long vorQuellen = itemTakt.ElapsedMilliseconds;
-                    // F-M546: die Queue wird je Quelle gefuellt. Ein Item, das nur tvst noch braucht,
-                    // steht danach nur in der tvst-Queue — SubDL und mst halten es nicht mehr offen.
-                    // F-M1017: EIN Hash je Folge, danach nur noch durchreichen.
+                    // F-M546: the queue is filled per source. An item that only tvst still needs
+                    // then stands only in the tvst queue — SubDL and mst no longer hold it open.
+                    // F-M1017: ONE hash per episode, afterwards only passed through.
                     string? hashDerFolge = null;
                     try
                     {
-                        // F-M1075 (Betreiber 16.12.2026: „Es ist die Verschwendung für eine kleine
-                        // Aufgabe"): der Scan baute je Item einen NEUEN ContentHashRegistry — und jeder
-                        // frische Zugriff liest die Tabelle der Datei-Hashes erneut. F-M1017 hatte das
-                        // schon fuer die Quellenpruefung abgestellt, die Zeile davor aber stehen lassen;
-                        // gemessen kostete der Scan damit 604 s fuer 2.771 Titel (218 ms je Titel, davon
-                        // 489 s in der Quellenpruefung). Jetzt gilt EIN Zugriff je Scan.
+                        // F-M1075 (operator 16.12.2026: "It is a waste for a small
+                        // task"): the scan built a NEW ContentHashRegistry per item — and every
+                        // fresh access reads the file-hash table again. F-M1017 had already stopped
+                        // that for the source check but left the line before it in place;
+                        // measured, the scan thus cost 604 s for 2,771 titles (218 ms per title, of which
+                        // 489 s in the source check). Now ONE access applies per scan.
                         hashDerFolge = (_scanRegistry ??= new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext))
                             .GetMediaHash(mediaPath);
                     }
@@ -572,13 +572,13 @@ public sealed class ScribeSeeder
             // as the ones before a clean end, and dropping them would make the next pass redo them.
             scanDb?.EndBatch();
 
-            // F-M1070: der Scan ist die letzte Arbeit dieses Laufs — also gibt der Kontext hier seine
-            // Zeilen frei und verdichtet. Ohne diesen Aufruf blieb der Speicher nach einem Seeder-Lauf
-            // stehen, waehrend Download und Upload ihn schon zurueckgaben.
+            // F-M1070: the scan is the last work of this run — so the context releases its
+            // rows here and compacts. Without this call, memory stayed allocated after a seeder run
+            // while download and upload had already returned theirs.
             scanDb?.ReleaseTracker();
 
-            // F-M1072: der Index des Scans haengt an keiner Zeile mehr. Blieb er stehen, hielten
-            // Seeder und Registry die Spurtabelle ihrer Generation fuer immer.
+            // F-M1072: the scan's index hangs on no row any more. If it stayed,
+            // seeder and registry would hold the track table of their generation forever.
             _scanRegistry?.ForgetIndexes();
             Qa.QaGates.ReleaseDetector(); // F-M1086
             _scanRegistry = null;
@@ -594,8 +594,8 @@ public sealed class ScribeSeeder
         foreach (var qi in items)
         {
             // Parity: no imdb AND no tmdb id → back of the queue (the pipeline
-            // would spend its 15-min metadata ladder on them). Episoden: Series-Ids
-            // zählen.
+            // would spend its 15-min metadata ladder on them). Episodes: series ids
+            // count.
             var item = GetItem(qi.ItemId);
             var (imdb, tmdb, _, _, _) = ResolveIdsOf(item);
             if (string.IsNullOrWhiteSpace(imdb) && string.IsNullOrWhiteSpace(tmdb))
@@ -775,8 +775,8 @@ public sealed class ScribeSeeder
             var targetRaw = TargetLanguagesOf(config);
             var gateListing = LogGateListing(item, mediaPath, config, sidecarListing, targetRaw);
 
-            // F-M217 (27.09.2026, user decision "die id-Aufloesung aus dem Prefilter
-            // nehmen"): the id gate is GONE. It asked ResolveIdsOf, which for an item
+            // F-M217 (27.09.2026, user decision "take the id resolution out of the
+            // prefilter"): the id gate is GONE. It asked ResolveIdsOf, which for an item
             // Jellyfin typed as a Movie looks up the raw item name ("Reacher.S03E01")
             // and finds nothing — with DownloadRequireImdb on, such an item never
             // reached the queue, so the pipeline's own ladder (file-name parse plus
@@ -787,8 +787,8 @@ public sealed class ScribeSeeder
 
             // F-M47: refetch gate.
             var searchTracker = new Registry.DownloadSearchTracker(db);
-            // F-M950: das Tor fragt die QUELLEN-Stempel. Ohne diese Liste entschiede weiter der alte
-            // Gesamtstempel, und ein Eintrag, den eine Quelle nie gesehen hat, fiele hier schon heraus.
+            // F-M950: the gate asks the SOURCE stamps. Without this list the old
+            // overall stamp would still decide, and an entry that no source ever saw would drop out here already.
             var eingeschaltet = Sources.SourceRegistry.Seats
                 .Where(seat => Sources.SourceSwitches.DownloadOn(seat.Key, config))
                 .Select(seat => seat.Key)
@@ -831,15 +831,15 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M1038 (Diagnose, Betreiber-Anweisung 15.12.2026): eine Debug-Zeile je Item, die GENAU die
-    /// Beweislage zeigt, ueber die das Download-Tor entschieden hat — woher die Dateiliste kam
-    /// (Aufrufer-Snapshot oder Verzeichnis), wie viele Eintraege sie hatte, was jeder Name ergab,
-    /// und in welchem Zustand das Verzeichnis selbst war. Damit ist eine veraltete Liste von einem
-    /// Parser-Fehlgriff zu unterscheiden: die Zeile traegt Zahl UND Namen, eine leere oder
-    /// abgeschnittene Liste ist sichtbar statt vermutet.
+    /// F-M1038 (diagnostics, operator instruction 15.12.2026): one debug line per item that shows EXACTLY the
+    /// evidence on which the download gate decided — where the file list came from
+    /// (caller snapshot or directory), how many entries it had, what each name yielded,
+    /// and in which state the directory itself was. That distinguishes a stale list from a
+    /// parser misfire: the line carries number AND names, an empty or
+    /// truncated list is visible instead of guessed.
     /// <para>
-    /// Der Rueckgabewert ist die Liste, die das Tor benutzt: bei Debug wird EINMAL gelesen und
-    /// weitergereicht, statt hier und in <see cref="OpenPairsOf"/> zweimal.
+    /// The return value is the list the gate uses: under Debug it is read ONCE and
+    /// passed on, instead of twice here and in <see cref="OpenPairsOf"/>.
     /// </para>
     /// </summary>
     private IReadOnlyList<(string Path, string? Lang, bool HearingImpaired, bool Forced)>? LogGateListing(
@@ -854,8 +854,8 @@ public sealed class ScribeSeeder
             return sidecarListing;
         }
 
-        // F-M1040: keine Verzeichnis-Ersatzlesung mehr. Der Scan baut die Liste aus Jellyfins
-        // Spuren; fehlt sie, sagt die Zeile das und raet nicht.
+        // F-M1040: no more fallback directory read. The scan builds the list from Jellyfin's
+        // tracks; if it is missing, the line says so and does not guess.
         bool fromCaller = sidecarListing != null;
         var listing = sidecarListing ?? new List<(string Path, string? Lang, bool HearingImpaired, bool Forced)>();
 
@@ -902,13 +902,13 @@ public sealed class ScribeSeeder
         return listing;
     }
 
-    /// <summary>F-M1038: die Zielsprachen in der Hausform, wie der Vergleich sie sieht.</summary>
+    /// <summary>F-M1038: the target languages in house form, as the comparison sees them.</summary>
     private static string CanonicalTargetList(Configuration.PluginConfiguration config)
         => string.Join(
             ",",
             TargetLanguagesOfStatic(config).Select(l => LanguageMapper.Canonical(l) ?? l));
 
-    /// <summary>F-M1038: die Pflichtpaare, gegen die das Tor prueft (Sprache plus HI-Variante).</summary>
+    /// <summary>F-M1038: the mandatory pairs the gate checks against (language plus HI variant).</summary>
     private static List<Registry.SubtitleRef> RequiredPairs(Configuration.PluginConfiguration config)
         => Registry.SubtitleRef.Required(TargetLanguagesOfStatic(config), config.DownloadHearingImpaired);
 
@@ -922,26 +922,26 @@ public sealed class ScribeSeeder
     /// <summary>
     /// True when the upload pipeline would actually work on this media file FOR AT LEAST ONE SOURCE.
     /// <para>
-    /// F-M499 (gemessen 15.11.2026, 16:04): hier wurde "schon hochgeladen" QUELLENBLIND gefragt —
-    /// <c>ArePositionsTerminal</c> und <c>CountKnownPairs</c> lesen <c>Status=Uploaded</c>, und das heisst
-    /// "irgendwo hochgeladen". Ein Lauf, der 27 eingebettete FR-Spuren ueber SubDL hochgeladen hatte, fand
-    /// danach jede Spur erledigt, reihte 0 Folgen ein ("scan finished (upload) — 0 upload queued"), und
-    /// der zweite Endpunkt bekam seinen eigenen Versuch nie. Jetzt wird JE QUELLE gefragt: das Item ist
-    /// todo, sobald EINE Quelle ihre eigene Marke noch nicht hat (F-M488/F-M490).
+    /// F-M499 (measured 15.11.2026, 16:04): here "already uploaded" was asked SOURCE-BLIND —
+    /// <c>ArePositionsTerminal</c> and <c>CountKnownPairs</c> read <c>Status=Uploaded</c>, and that means
+    /// "uploaded somewhere". A run that had uploaded 27 embedded FR tracks via SubDL found
+    /// every track done afterwards, queued 0 episodes ("scan finished (upload) — 0 upload queued"), and
+    /// the second endpoint never got its own attempt. Now it is asked PER SOURCE: the item is
+    /// todo as soon as ONE source does not yet carry its own mark (F-M488/F-M490).
     /// </para>
     /// <para>
-    /// Die Sprache bleibt Sache der Quelle: hier wird keine Sprach- oder Codec-Zuordnung entschieden
-    /// (Nutzer-Anweisung 15.11.2026: "Aber halt tvst spezifisch. Das andere mapping ist subdl
-    /// spezifisch."). tvst bildet in seinem Client ab, SubDL in seinem — die Kette fragt dort.
+    /// The language stays the source's business: no language or codec mapping is decided
+    /// here (user instruction 15.11.2026: "But keep it tvst specific. The other mapping is subdl
+    /// specific."). tvst maps in its client, SubDL in its own — the chain asks there.
     /// </para>
     /// </summary>
     private bool IsUploadTodo(BaseItem item, string mediaPath, Configuration.PluginConfiguration config) =>
         UploadTodoSources(item, mediaPath, config).Count > 0;
 
     /// <summary>
-    /// F-M546: welche Quellen dieses Item fuer sich eingereiht haetten. Dieselbe Frage wie
-    /// <see cref="IsUploadTodo"/>, nur mit der Antwort statt einem Ja/Nein — die Queue wird je Quelle
-    /// gefuehrt, damit eine Quelle die andere nicht offen haelt.
+    /// F-M546: which sources would have queued this item for themselves. The same question as
+    /// <see cref="IsUploadTodo"/>, only with the answer instead of a yes/no — the queue is kept
+    /// per source so that one source does not hold the item open for another.
     /// </summary>
     /// <param name="item">The library item.</param>
     /// <param name="mediaPath">Path of the media file.</param>
@@ -958,10 +958,10 @@ public sealed class ScribeSeeder
         var offen = new List<Configuration.SubtitleProvider>();
         try
         {
-            // F-M499: nur Quellen, die auch wirklich antreten — Schalter UND Konfiguration (F-M497).
-            // Eine Quelle, die die Kette ohnehin ueberspringt, darf die Queue nicht fuellen.
-            // F-M509/F-M512: und nur die Adresse der Familie, die diese Medienart fuehrt — die Art
-            // kommt aus dem STORE, nicht mehr allein vom Jellyfin-Typ (siehe MediaKindFor).
+            // F-M499: only sources that really take part — switch AND configuration (F-M497).
+            // A source the chain skips anyway must not fill the queue.
+            // F-M509/F-M512: and only the address of the family that carries this media type — the type
+            // comes from the STORE, no longer from the Jellyfin type alone (see MediaKindFor).
             bool? isSeries = MediaKindFor(item, mediaPath);
             foreach (var quelle in UploadSources(config, isSeries))
             {
@@ -971,42 +971,42 @@ public sealed class ScribeSeeder
                 }
             }
 
-            return offen; // leer heisst: jede angetretene Quelle hat ihre Marke
+            return offen; // empty means: every source that took part has its mark
         }
         catch
         {
-            // prefilter failure → treat as todo (pipeline decides) fuer ALLE Quellen
+            // prefilter failure → treat as todo (pipeline decides) for ALL sources
             return UploadSources(config, null);
         }
     }
 
     /// <summary>
-    /// F-M512 (Nutzerentscheidung 15.11.2026: „Ja den typ augrund tmdb bestimmen"): die Medienart für
-    /// die Frage, WELCHE Adresse der tvst-Familie zuständig ist — der STORE zuerst, Jellyfins Typ nur
-    /// als Rückfall.
+    /// F-M512 (user decision 15.11.2026: "Yes, determine the type from tmdb"): the media type for
+    /// the question WHICH address of the tvst family is responsible — the STORE first, Jellyfin's type only
+    /// as a fallback.
     /// <para>
-    /// WARUM DER STORE DIE BESSERE QUELLE IST: die Auflösung der Pipelines überschreibt Jellyfins Typ
-    /// (Dateiname, dann TMDb) und schreibt das Ergebnis über
-    /// <c>ContentHashRegistry.PatchMediaMetadata</c> in die Medienzeile — der Einreiher las bisher nur
-    /// das Item und sah die Korrektur nie. Gemessen 15.11.2026: Jellyfin führt die Folge als Film, TMDb
-    /// sagt Serie → nur die Filmadresse wurde erwogen, eine offene tvst-Quelle bekam das Item nie;
-    /// umgekehrt wurde eine nie erfüllbare Adresse in jedem Scan neu eingereiht (No-op-Läufe).
+    /// WHY THE STORE IS THE BETTER SOURCE: the pipelines' resolution overwrites Jellyfin's type
+    /// (file name, then TMDb) and writes the result via
+    /// <c>ContentHashRegistry.PatchMediaMetadata</c> into the media row — the enqueuer only ever read
+    /// the item and never saw the correction. Measured 15.11.2026: Jellyfin carries the episode as a movie, TMDb
+    /// says series → only the movie address was considered, an open tvst source never got the item;
+    /// conversely an address that could never be served was queued anew in every scan (no-op runs).
     /// </para>
     /// <para>
-    /// DER ZUGRIFF BLEIBT BILLIG: <see cref="Registry.ContentHashRegistry.MediaKindIsSeries"/> ist EINE
-    /// Abfrage über den Primärschlüssel je Item, ohne Netzaufruf und ohne TMDb-Request; der Medien-Hash
-    /// kommt aus demselben OSHash-Cache, den der Einreiher in <see cref="UploadTodoFor"/> ohnehin
-    /// fragt. Was die Zeile nicht belegt, belegt sie nicht — dann antwortet der Store <c>null</c>.
+    /// THE ACCESS STAYS CHEAP: <see cref="Registry.ContentHashRegistry.MediaKindIsSeries"/> is ONE
+    /// query over the primary key per item, without a network call and without a TMDb request; the media hash
+    /// comes from the same OSHash cache that the enqueuer asks anyway in <see cref="UploadTodoFor"/>.
+    /// What the row does not prove, it does not prove — then the store answers <c>null</c>.
     /// </para>
     /// <para>
-    /// UND DIE ZUSAGE BLEIBT: ist die Art weder im Store belegt noch am Item ablesbar, gibt diese
-    /// Methode <c>null</c> zurück, und <see cref="UploadSources"/> lässt dann BEIDE Adressen stehen —
-    /// „lieber ein Item zu viel" (F-M499/F-M509).
+    /// AND THE PROMISE STAYS: if the type is neither proven in the store nor readable on the item, this
+    /// method returns <c>null</c>, and <see cref="UploadSources"/> then leaves BOTH addresses standing —
+    /// "rather one item too many" (F-M499/F-M509).
     /// </para>
     /// </summary>
-    /// <param name="item">Jellyfin-Item, die Rückfall-Quelle.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei, über den OSHash der Schlüssel der Medienzeile.</param>
-    /// <returns>Wahr für eine Serie, falsch für einen Film, null wenn beides nichts sagt.</returns>
+    /// <param name="item">Jellyfin item, the fallback source.</param>
+    /// <param name="mediaPath">Path of the media file; its OSHash forms the key of the media row.</param>
+    /// <returns>True for a series, false for a movie, null when neither says anything.</returns>
     private static bool? MediaKindFor(BaseItem item, string mediaPath)
     {
         var stored = StoredMediaKind(mediaPath);
@@ -1019,14 +1019,14 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M512: die Medienzeile als Auskunft über die Art, ohne Netz und ohne Dateiinhalt.
+    /// F-M512: the media row as a statement about the type, without network and without file content.
     /// <para>
-    /// Ein Fehler hier darf den Scan nicht anhalten und keine Art behaupten: dann gilt „der Store sagt
-    /// nichts", und <see cref="MediaKindFor"/> fällt auf Jellyfins Typ zurück.
+    /// An error here must not stop the scan or claim a type: then "the store says
+    /// nothing" applies, and <see cref="MediaKindFor"/> falls back to Jellyfin's type.
     /// </para>
     /// </summary>
-    /// <param name="mediaPath">Pfad der Mediendatei.</param>
-    /// <returns>Wahr/falsch laut Store, null wenn der Store nichts belegt.</returns>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <returns>True/false per the store, null when the store proves nothing.</returns>
     private static bool? StoredMediaKind(string mediaPath)
     {
         try
@@ -1041,25 +1041,25 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M499: die Quellen, die im Upload wirklich antreten — dieselbe Doppelfrage, die die Kette vor
-    /// dem Start jeder Quelle stellt (<see cref="Configuration.PluginConfiguration.IsUploadEnabled"/>
-    /// und <see cref="Configuration.PluginConfiguration.IsConfiguredForUpload"/>), hier fuer die Queue.
+    /// F-M499: the sources that really take part in the upload — the same double question that the chain asks
+    /// before the start of every source (<see cref="Configuration.PluginConfiguration.IsUploadEnabled"/>
+    /// and <see cref="Configuration.PluginConfiguration.IsConfiguredForUpload"/>), here for the queue.
     /// <para>
-    /// F-M509/F-M512: die Medienart wird mitgefragt — eine Serie geht an tvsubtitles.net, ein Film an
-    /// moviesubtitles.org. Eine Queue, die die fremde Adresse mitzaehlt, reiht dieselbe Datei in jedem
-    /// Lauf wieder ein, obwohl diese Adresse sie nie bekommen kann. Die Art kommt aus dem Store, sonst
-    /// von Jellyfin (<see cref="MediaKindFor"/>); ist sie nirgends belegt, bleiben beide Adressen
-    /// stehen.
+    /// F-M509/F-M512: the media type is asked along — a series goes to tvsubtitles.net, a movie to
+    /// moviesubtitles.org. A queue that counts the foreign address queues the same file in every
+    /// run again, although that address can never get it. The type comes from the store, otherwise
+    /// from Jellyfin (<see cref="MediaKindFor"/>); if it is proven nowhere, both addresses
+    /// stay standing.
     /// </para>
     /// </summary>
     /// <param name="config">Configuration to read the two switches from.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film, null wenn nicht ablesbar.</param>
+    /// <param name="isSeries">True for a series, false for a movie, null when not readable.</param>
     /// <returns>The sources that may take part in this upload direction.</returns>
     private static List<Configuration.SubtitleProvider> UploadSources(
         Configuration.PluginConfiguration config, bool? isSeries = null)
     {
-        // F-M769: die Quellen kommen aus den SITZEN der Registry — Fähigkeit (kann hochladen?), Medienart
-        // und Schalter sagen die Quellen selbst. Eine neue Quelle erscheint hier ohne Aenderung.
+        // F-M769: the sources come from the SEATS of the registry — capability (can upload?), media type
+        // and switch are stated by the sources themselves. A new source appears here without change.
         var quellen = new List<Configuration.SubtitleProvider>();
         foreach (Sources.SourceCapabilities seat in Sources.SourceRegistry.Seats
                      .Where(seat => seat.CanUpload)
@@ -1087,8 +1087,8 @@ public sealed class ScribeSeeder
     /// <param name="quelle">The source this answer is about.</param>
     /// <returns>True when this source still has something to do here.</returns>
     /// <summary>
-    /// F-M546: die Queue je Quelle in der Scan-Zeile — „61 tvsubtitles, 92 subdl" statt einer nackten
-    /// Zahl. Ohne diese Aufschluesselung sagt die Zahl nicht, wen sie meint.
+    /// F-M546: the queue per source in the scan line — "61 tvsubtitles, 92 subdl" instead of a bare
+    /// number. Without this breakdown the number does not say whom it means.
     /// </summary>
     /// <param name="snapshot">The scan result.</param>
     /// <returns>A suffix like " (tvsubtitles 61, subdl 92)", empty when nothing is queued.</returns>
@@ -1122,18 +1122,18 @@ public sealed class ScribeSeeder
         {
             var db = Plugin.Instance!.SharedDbContext;
 
-            // F-M1103: jeder stille Ausgang nennt seinen Grund. Ohne diese Zeile ist "0 upload
-            // queued" von "nichts zu prüfen" nicht zu unterscheiden.
+            // F-M1103: every silent exit names its reason. Without this line, "0 upload
+            // queued" cannot be told from "nothing to check".
             bool Nein(string grund, string datei)
             {
                 LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [F-M1103]");
                 return false;
             }
 
-            // F-M1017: EIN Registry (und damit EIN OshashCache) je Scan. Vorher baute jeder Aufruf
-            // sein eigenes, und jeder frische Cache hat die Tabelle der Datei-Hashes neu gelesen —
-            // bei ~4.000 Aufrufen je Scan ist das der Unterschied zwischen 198 s und unter einer
-            // Sekunde. Der Cache ist DB-gestuetzt, muss aber dieselbe Instanz sein, um zu wirken.
+            // F-M1017: ONE registry (and thus ONE OshashCache) per scan. Before, every call built
+            // its own, and every fresh cache re-read the file-hash table —
+            // at ~4,000 calls per scan that is the difference between 198 s and under one
+            // second. The cache is DB-backed but must be the same instance to have any effect.
             var registry = _scanRegistry ??= new Registry.ContentHashRegistry(db);
 
             var allSubs = (probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))?
@@ -1163,26 +1163,26 @@ public sealed class ScribeSeeder
                 return SidecarsNeedWork(looseOnly, looseHash, quelle);
             }
 
-            // F-M1017: der Medien-Hash wird EINMAL je Folge berechnet (Aufrufer) und hier nur
-            // uebergeben. Vorher holte sich JEDE Quelle einen eigenen ContentHashRegistry mit eigenem,
-            // leerem Oshash-Cache — und jede dieser Instanzen hat die Datei neu gelesen. Gemessen:
-            // 198 s fuer 1.626 Folgen; mit warmem Cache lag derselbe Scan bei 0,8 s.
+            // F-M1017: the media hash is computed ONCE per episode (caller) and only
+            // passed in here. Before, EVERY source fetched its own ContentHashRegistry with its own
+            // empty Oshash cache — and every one of those instances re-read the file. Measured:
+            // 198 s for 1,626 episodes; with a warm cache the same scan took 0.8 s.
             string? mediaHash = knownHash ?? registry.GetMediaHash(mediaPath);
             if (mediaHash == null)
             {
                 return true;
             }
 
-            // F-M557/F-M563 (Operator-Entscheidung 16.11.2026: „Und die queue wird nur aus files
-            // gebildet deren Quellstempel nich zu ist?"): die Queue entsteht aus dem offenen Stempel.
-            // Ist die Datei für diese Quelle zu — Stempel da und Spursignatur unveraendert —, wird sie
-            // hier gar nicht erst eingereiht: kein Eintrag, keine Extraktion, kein API-Aufruf. Genau
-            // das macht den vollen Durchlauf billig, ohne dass es einen zweiten (inkrementellen) Modus
-            // braucht. Die Signatur zaehlt PAARE, nicht Spuren (F-M562), und die Frage ist dieselbe,
-            // die der Kopf des Laufs stellt (IsCompleteFor).
-            // F-M557/F-M562 (Operator-Korrektur 17.11.2026): Signatur und Stempel fragen JE SPUR, nicht je
-            // (Sprache, HI)-Paar — die Urteile im Store haengen an der Position. Dieselbe Signatur wie im
-            // Kopf des Laufs, sonst schreibt der eine, was der andere nicht liest (PositionSignatureOf).
+            // F-M557/F-M563 (operator decision 16.11.2026: "And the queue is only built from files
+            // whose source stamp is not closed?"): the queue arises from the open stamp.
+            // If the file is closed for this source — stamp present and track signature unchanged — it is
+            // not even queued here: no entry, no extraction, no API call. Exactly
+            // that makes the full pass cheap without needing a second (incremental) mode.
+            // The signature counts PAIRS, not tracks (F-M562), and the question is the same
+            // one the head of the run asks (IsCompleteFor).
+            // F-M557/F-M562 (operator correction 17.11.2026): signature and stamp ask PER TRACK, not per
+            // (language, HI) pair — the verdicts in the store hang on the position. The same signature as in the
+            // head of the run, otherwise one writes what the other does not read (PositionSignatureOf).
             var seedPosen = textStreams
                 .Select(s => (
                     Position: allSubs.FindIndex(x => x == s),
@@ -1197,21 +1197,21 @@ public sealed class ScribeSeeder
             }
 
             // ============================================================
-            // F-M540 (Operator-Anweisung 16.11.2026: „Prüfung bereits im seeder ob sprache / sub
-            // bereits als hochgeladen markiert ist. Wenn ja skip. Prüfung für subdl und tvst,
-            // jeweils eine eigene queue"): die Sprache der SEITE gilt schon hier, nicht erst in der
-            // Kette (dort seit F-M538). Führt die Seite KEINE der getaggten Sprachen dieser Datei,
-            // kann sie hier nie etwas bekommen — ihre Marke bleibt für immer leer, und der Eintrag
-            // stand trotzdem in jedem Lauf in ihrer Queue (gemessen 16.11.: Cunk on Cinema
-            // S01E01–E06, 6 Einträge, je 22 Sprachen, 8 davon ID/HE/NO/TH/VI/HR/TL/ET, die tvst
-            // nicht führt — 156 Selbst-Echo-Zeilen, 0 echte Uploads).
-            // Ungetaggte Spuren halten den Eintrag offen: ihre Sprache steht erst nach dem
-            // Extrahieren fest, und geraten wird nicht.
-            // Der Rest der Prüfung bleibt unverändert — die Marken je Quelle liest weiter
+            // F-M540 (operator instruction 16.11.2026: "Check already in the seeder whether language / sub
+            // is already marked as uploaded. If yes skip. Check for subdl and tvst,
+            // each its own queue"): the SITE's language applies here already, not only in the
+            // chain (there since F-M538). If the site carries NONE of the tagged languages of this file,
+            // it can never get anything here — its mark stays empty forever, and the entry
+            // stood in its queue in every run anyway (measured 16.11.: Cunk on Cinema
+            // S01E01–E06, 6 entries, 22 languages each, 8 of them ID/HE/NO/TH/VI/HR/TL/ET, which tvst
+            // does not carry — 156 self-echo lines, 0 real uploads).
+            // Untagged tracks keep the entry open: their language is only known after
+            // extraction, and nothing is guessed.
+            // The rest of the check stays unchanged — the marks per source are still read by
             // ArePositionsTerminalFor/CountKnownPairsFor (F-M499).
             // ============================================================
-            // F-M769: die Pruefung gilt jeder Quelle, die eine GESCHLOSSENE Sprachliste fuehrt — die
-            // Sprachauskunft der Quelle sagt das selbst (SubDL fuehrt keine und bleibt offen).
+            // F-M769: the check applies to every source that carries a CLOSED language list — the
+            // source's language statement says so itself (SubDL carries none and stays open).
             if (Sources.SourceRegistry.Seat(Api.Endpoints.SourceOrder.KeyOf(quelle))?.Language?.Supported is not null)
             {
                 bool anyUntagged = textStreams.Any(s => string.IsNullOrWhiteSpace(s.Language));
@@ -1223,7 +1223,7 @@ public sealed class ScribeSeeder
                     }
 
                     string? mapped = LanguageMapper.MapToSubdl(s.Language) ?? s.Language;
-                    // F-M735: die Sprachauskunft der QUELLE, nicht die Tafel ihres HTTP-Clients.
+                    // F-M735: the SOURCE's language statement, not its HTTP client's table.
                     return Sources.SourceLanguages.NimmtSprache(
                         Api.Endpoints.SourceOrder.KeyOf(quelle), mapped);
                 });
@@ -1239,9 +1239,9 @@ public sealed class ScribeSeeder
             // runs them here too (user request 13.09.2026: seeder decides the
             // sidecars directly). Only a sidecar that is neither uploaded (to THIS
             // source) nor rejected keeps the item as todo.
-            // F-M499: "settled" heisst "fuer DIESE Quelle erledigt" — eine Terminalzeile liest
-            // Status=Uploaded und damit "irgendwo hochgeladen"; ArePositionsTerminalFor fragt die
-            // eigene Marke der Quelle (F-M488/F-M490) und laesst eine verworfene Spur fuer alle gelten.
+            // F-M499: "settled" means "done for THIS source" — a terminal row reads
+            // Status=Uploaded and thus "uploaded somewhere"; ArePositionsTerminalFor asks the
+            // source's own mark (F-M488/F-M490) and lets a discarded track count for all.
             if (registry.ArePositionsTerminalFor(mediaHash, textStreams.Select(s => allSubs.FindIndex(x => x == s)), quelle))
             {
                 var looseHere = loose ?? Pipeline.UploadPipeline.FindLooseSrts(mediaPath);
@@ -1305,11 +1305,11 @@ public sealed class ScribeSeeder
         string mediaHash,
         Configuration.SubtitleProvider quelle)
     {
-        // F-M556 (Befund 16.11.2026): die Regel steht ab jetzt EINMAL in
-        // <see cref="Pipeline.UploadPipeline.SidecarsNeedWorkFor"/> — der Seeder reihte Items ein, deren
-        // lose Seitenwagen offen waren, und der Kopf des Laufs warf sie weg, weil er nur die
-        // eingebetteten Spuren ansah (292 Wegwuerfe, 0 Uploads im 21:28-Zyklus). Zwei Kopien derselben
-        // Frage haetten den Fehler nur wieder erlaubt.
+        // F-M556 (finding 16.11.2026): the rule now stands ONCE in
+        // <see cref="Pipeline.UploadPipeline.SidecarsNeedWorkFor"/> — the seeder queued items whose
+        // loose sidecars were open, and the head of the run threw them away because it only
+        // looked at the embedded tracks (292 discards, 0 uploads in the 21:28 cycle). Two copies of the same
+        // question would only have allowed the error again.
         return Pipeline.UploadPipeline.SidecarsNeedWorkFor(
             loose, mediaHash, quelle, new Registry.ContentHashRegistry(Plugin.Instance!.SharedDbContext));
     }
@@ -1476,10 +1476,10 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-            // F-M1015: NUR erkennen, NICHTS in die Datei schreiben. Die Anweisung vom 13.12.2026 ist
-            // eindeutig („Lass das file unangetastet"): ein Kennzeichen im Container macht aus einer
-            // 55652-Byte-Datei eine andere, aendert ihren Hash und zwingt danach jeden Store-Umzug mit.
-            // Die Sprache ist im Store genauso gut aufgehoben — und der Hash bleibt stabil.
+            // F-M1015: only DETECT, write NOTHING into the file. The instruction of 13.12.2026 is
+            // unambiguous ("Leave the file untouched"): a marker in the container turns a
+            // 55,652-byte file into a different one, changes its hash and afterwards forces every store move.
+            // The language is just as well kept in the store — and the hash stays stable.
             var resolved = gate.RunAsync(
                     mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None,
                     writeToContainer: false)
@@ -1510,10 +1510,10 @@ public sealed class ScribeSeeder
             // rest of this scan. Writing the gate's own verdict is the only way the queue decision
             // below sees the corrected language (the same reason DownloadPipeline keeps
             // _resolvedByPosition alongside its own observation pass).
-            // F-M1015: erst die normale Beobachtung, DANN das Ergebnis der Erkennung. Vorher stand es
-            // umgekehrt, und weil Jellyfin seine Stream-Liste innerhalb eines Scans zwischenspeichert,
-            // konnte der zweite Durchgang die eben notierte Sprache wieder als „unbekannt" ueberschreiben.
-            // Die erkannte Sprache ist die bessere Auskunft und muss zuletzt stehen.
+            // F-M1015: first the normal observation, THEN the result of the detection. Before, it stood
+            // the other way round, and because Jellyfin caches its stream list within a scan,
+            // the second pass could overwrite the language just noted back to "unknown".
+            // The detected language is the better statement and must come last.
             ObserveEmbeddedFacts(item, mediaPath, probe);
 
             string? newHash = resolved.NewHash ?? registry.GetMediaHash(mediaPath);
@@ -1552,26 +1552,26 @@ public sealed class ScribeSeeder
     }
 
     /// <summary>
-    /// F-M725 (gemessen 24.11.2026): EIN Zugriff auf Jellyfins Stream-Liste je Item und Scan.
+    /// F-M725 (measured 24.11.2026): ONE access to Jellyfin's stream list per item and scan.
     /// <para>
-    /// Vorher fragte ein einziger Scan dieselbe Liste bis zu sechsmal ab — zweimal im Rumpf
-    /// (<see cref="ObserveEmbeddedFacts"/>, <see cref="AllocateMissingLanguageCodes"/>), einmal je
-    /// Quelle in <see cref="UploadTodoFor"/> (bis zu drei) und einmal im Download-Gate. Jeder Aufruf
-    /// geht durch <c>IMediaSourceManager</c>; ist der Eintrag nicht mehr im Cache, kostet er einen
-    /// Probe der Datei. Der Upload-Scan lag deshalb bei 84 ms/Item gegen 30 ms/Item im reinen
-    /// Download-Scan (209,8 s gegen 75,1 s bei 2 500 Items).
+    /// Before, a single scan queried the same list up to six times — twice in the body
+    /// (<see cref="ObserveEmbeddedFacts"/>, <see cref="AllocateMissingLanguageCodes"/>), once per
+    /// source in <see cref="UploadTodoFor"/> (up to three) and once in the download gate. Every call
+    /// goes through <c>IMediaSourceManager</c>; if the entry is no longer in the cache, it costs a
+    /// probe of the file. The upload scan was therefore at 84 ms/item against 30 ms/item in a pure
+    /// download scan (209.8 s against 75.1 s at 2,500 items).
     /// </para>
     /// <para>
-    /// WARUM NICHT EINE EINFACH GERECHNETE LISTE: 169 Items je Scan werfen hier
-    /// <c>Cannot access a disposed object</c>, und jeder Aufrufer hat einen EIGENEN Umgang damit —
-    /// <see cref="ObserveEmbeddedFacts"/> und <see cref="AllocateMissingLanguageCodes"/> ueberspringen
-    /// ihre Arbeit, <see cref="UploadTodoFor"/> reiht das Item ein („todo, die Kette entscheidet").
-    /// Ein verschluckter Fehler wuerde die 169 stillschweigend aus der Upload-Queue nehmen. Diese
-    /// Sonde merkt sich den Fehler und wirft ihn bei JEDEM Abruf erneut — ein echter Zugriff,
-    /// unveraendertes Verhalten an jeder Aufrufstelle.
+    /// WHY NOT A SIMPLY COMPUTED LIST: 169 items per scan throw here
+    /// <c>Cannot access a disposed object</c>, and every caller has its OWN handling of it —
+    /// <see cref="ObserveEmbeddedFacts"/> and <see cref="AllocateMissingLanguageCodes"/> skip
+    /// their work, <see cref="UploadTodoFor"/> queues the item ("todo, the chain decides").
+    /// A swallowed error would silently remove the 169 from the upload queue. This
+    /// probe remembers the error and throws it again on EVERY fetch — a real access,
+    /// unchanged behaviour at every call site.
     /// </para>
     /// </summary>
-    /// <summary>F-M1017: der eine Registry-Zugriff eines Scans (siehe UploadTodoFor).</summary>
+    /// <summary>F-M1017: the one registry access of a scan (see UploadTodoFor).</summary>
     private Registry.ContentHashRegistry? _scanRegistry;
 
     private sealed class StreamProbe
@@ -1588,8 +1588,8 @@ public sealed class ScribeSeeder
             _itemId = itemId;
         }
 
-        /// <summary>Ein Zugriff, beliebig oft wiederholt; ein Fehler wird beim ersten Mal gemerkt und
-        /// danach erneut geworfen.</summary>
+        /// <summary>One access, repeated as often as needed; an error is remembered the first time and
+        /// thrown again afterwards.</summary>
         public IReadOnlyList<MediaStream>? Get()
         {
             if (!_done)
@@ -1741,8 +1741,8 @@ public sealed class ScribeSeeder
             }
 
             int written = 0;
-            // F-M725 (gemessen 24.11.2026): die Zeilen der Seitenwagen EINMAL holen, damit die
-            // Stempel-Frage unten nicht je Datei eine Abfrage kostet.
+            // F-M725 (measured 24.11.2026): fetch the sidecar rows ONCE, so that the
+            // stamp question below does not cost a query per file.
             var knownSidecars = registry.GetSidecars(mediaHash);
             // F-M239/F-M259: the shared name reader (SidecarNaming.List), NOT the seeder's own
             // FindLooseSrts below — that copy returns bare paths and carries no language or HI
@@ -1751,12 +1751,12 @@ public sealed class ScribeSeeder
             foreach (var (loosePath, looseLang, looseHi, looseForced) in
                      Pipeline.UploadPipeline.FindLooseSrts(mediaPath, sidecarListing))
             {
-                // F-M725: ein benannter, bereits erfasster und seit dem letzten Sehen unveraenderter
-                // Seitenwagen wird NICHT mehr gelesen. Gemessen: 1 287 Seitenwagen-Zeilen lagen bei jedem
-                // Scan als vollstaendiger File.ReadAllText an — auf einem Netzlager der teuerste Teil
-                // dieses Durchlaufs, obwohl der Hash schon im Store steht. Benannt heisst: es gibt nichts
-                // zu erkennen und nichts umzubenennen, der Inhalt wird also nirgends gebraucht. Die
-                // ObserveSidecar-Zeile unten bleibt und frischt `LastSeen` weiter auf.
+                // F-M725: a named, already recorded sidecar that is unchanged since it was last seen
+                // is NOT read any more. Measured: 1,287 sidecar rows went through a full File.ReadAllText on every
+                // scan — on network storage the most expensive part of
+                // this pass, although the hash already sits in the store. Named means: there is nothing
+                // to detect and nothing to rename, so the content is needed nowhere. The
+                // ObserveSidecar row below stays and keeps refreshing `LastSeen`.
                 string? knownHash = null;
                 if (looseLang != null)
                 {
@@ -1832,15 +1832,15 @@ public sealed class ScribeSeeder
                 }
 
                 // A rename does not touch the content, so this hash is the same before and after it.
-                // F-M725: liegt er schon im Store und die Datei ist unveraendert, wird er nicht neu gerechnet.
+                // F-M725: if it is already in the store and the file is unchanged, it is not recomputed.
                 string contentHash = knownHash ?? Registry.ContentHashRegistry.ComputeHash(content);
                 string factPath = loosePath;
 
-                // F-M1024 (Bediener-Entscheidung 13.12.2026, „Umbenennen ganz lassen"): der Seeder
-                // fasst keine Datei mehr an. Bis hierher bekam eine lose <Film>.srt nach der
-                // Spracherkennung ein Sprachkuerzel in den Namen geschrieben — derselbe Umgang mit
-                // einer fremden Datei, den F-M1015 fuer den Container beendet hat. Die erkannte
-                // Sprache steht im Store; der Name bleibt, wie der Betreiber ihn angelegt hat.
+                // F-M1024 (operator decision 13.12.2026, "leave renaming entirely"): the seeder
+                // no longer touches any file. Up to here a loose <Film>.srt got a
+                // language code written into its name after language detection — the same treatment of
+                // a foreign file that F-M1015 ended for the container. The detected
+                // language sits in the store; the name stays as the operator created it.
                 if (wasUnlabeled)
                 {
                     LogUtil.Detail(
@@ -1876,9 +1876,9 @@ public sealed class ScribeSeeder
     };
 
     /// <summary>
-    /// F-M1011: die Stufen eines Scans, als Zahlen. Anlass: ein Leerlauf-Scan kostete am 13.12.2026
-    /// 5:51 fuer „0 upload queued" (1 159 Filme, 87 Serien, 1 490 Folgen) — ohne diese Zeile waere
-    /// jede Optimierung geraten.
+    /// F-M1011: the stages of a scan, as numbers. Occasion: an idle scan on 13.12.2026 cost
+    /// 5:51 for "0 upload queued" (1,159 movies, 87 series, 1,490 episodes) — without this line
+    /// every optimisation would be guesswork.
     /// </summary>
     private sealed class ScanProfile
     {
@@ -1896,18 +1896,18 @@ public sealed class ScribeSeeder
 
         public long UploadGateMs { get; set; }
 
-        /// <summary>F-M1016: der Verzeichnisblick je Item (FindLooseSrts).</summary>
+        /// <summary>F-M1016: the directory look per item (FindLooseSrts).</summary>
         public long LooseMs { get; set; }
 
-        /// <summary>F-M1016: die Quellenpruefung je Item (UploadTodoSources).</summary>
+        /// <summary>F-M1016: the source check per item (UploadTodoSources).</summary>
         public long QuellenMs { get; set; }
 
-        /// <summary>F-M1016: wie viele Items das Upload-Tor ueberhaupt betreten haben.</summary>
+        /// <summary>F-M1016: how many items even entered the upload gate.</summary>
         public int GateItems { get; set; }
 
         public int Items { get; set; }
 
-        /// <summary>F-M1088: zugeteilte Bytes beim Start des Scans.</summary>
+        /// <summary>F-M1088: bytes allocated at the start of the scan.</summary>
         public long AllocatedAtStart { get; set; }
 
         public int Seen { get; set; }

@@ -18,61 +18,61 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 /// <summary>
-/// Die Sprachen DIESER Seite — sie schreibt sie als ENGLISCHEN NAMEN in Kleinschreibung, nicht als
-/// Kennzeichen: <c>language=german</c>, <c>language=english</c>. Gemessen am 30.11.2026 am
-/// Sprachfeld der Suche und an den Einträgen selbst.
+/// The languages of THIS site — it writes them as ENGLISH NAMES in lower case, not as
+/// codes: <c>language=german</c>, <c>language=english</c>. Measured on 30.11.2026 on the
+/// language field of the search and on the entries themselves.
 /// <para>
-/// WARUM DIE NAMEN SO GENAU STEHEN MÜSSEN. Ein Wert, den die Seite nicht kennt, filtert NICHT auf
-/// „alle Sprachen", sondern liefert NULL Einträge (gemessen: <c>language=de</c> → 0 Zeilen für eine
-/// Staffel mit 338 Untertiteln). Ein ISO-Kennzeichen an dieser Stelle kostet also die ganze Suche,
-/// nicht nur die Filterung. Die Tafel führt deshalb die Namen der Seite, und <see cref="FromSite"/>
-/// liest den Namen, den die Antwort je Eintrag mitbringt, in unsere Schreibweise zurück.
+/// WHY THE NAMES HAVE TO BE THAT EXACT. A value the site does not know does NOT filter to
+/// "all languages", it returns ZERO entries (measured: <c>language=de</c> → 0 rows for a
+/// season with 338 subtitles). An ISO code at this place therefore costs the whole search,
+/// not only the filtering. The table therefore carries the site's names, and <see cref="FromSite"/>
+/// reads the name that the response brings per entry back into our spelling.
 /// </para>
 /// <para>
-/// GEMESSEN sind die Namen, die im ersten Block von <see cref="BySite"/> stehen (aus dem
-/// Neuzugangs-Feed und aus zwei Titeln mit breiter Sprachabdeckung gelesen, 30.11.2026). Der zweite
-/// Block folgt der Systematik der Seite (englischer Sprachname, kleingeschrieben, Unterstriche statt
-/// Leerzeichen) und ist NICHT einzeln gemessen; ein falscher Name kostet dort keine falsche Sprache,
-/// weil der Client die Sprache jedes Eintrags prüft und eine leere Antwort ohne Filter wiederholt
+/// MEASURED are the names that stand in the first block of <see cref="BySite"/> (read from the
+/// new-arrival feed and from two titles with broad language coverage, 30.11.2026). The second
+/// block follows the site's systematics (English language name, lower case, underscores instead of
+/// spaces) and is NOT individually measured; a wrong name there does not cost a wrong language,
+/// because the client checks the language of every entry and repeats an empty response without a filter
 /// (<see cref="SubsourceEngine"/>).
 /// </para>
 /// <para>
-/// Die Seite führt ihre EIGENEN Schreibweisen, und drei davon sind Fehler der Seite, die hier
-/// ausdrücklich stehen: <c>big_5_code</c> (traditionelles Chinesisch, Big5), <c>chinese_bg_code</c>
-/// (vereinfachtes Chinesisch, GB), <c>espranto</c> (Esperanto) und <c>gaelician</c> (Galicisch).
-/// Wer sie „richtig" schreibt, bekommt nichts.
+/// The site keeps its OWN spellings, and three of them are mistakes of the site that are
+/// stated explicitly here: <c>big_5_code</c> (traditional Chinese, Big5), <c>chinese_bg_code</c>
+/// (simplified Chinese, GB), <c>espranto</c> (Esperanto) and <c>gaelician</c> (Galician).
+/// Whoever writes them "correctly" gets nothing.
 /// </para>
 /// </summary>
 public static class SubsourceLanguages
 {
     /// <summary>
-    /// Name der Seite → ISO 639-2 (in der bibliografischen Form, wie sie die Grenze führt). Der erste
-    /// Eintrag einer Sprache gewinnt beim Rückweg; die Regionalformen, die die Seite trennt, stehen
-    /// ausdrücklich daneben.
+    /// Site name → ISO 639-2 (in the bibliographic form, as the boundary keeps it). The first
+    /// entry of a language wins on the way back; the regional forms that the site separates stand
+    /// explicitly next to it.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> BySite = BuildBySite();
 
-    /// <summary>ISO 639-2/T → Name der Seite; der Rückweg der Tafel oben.</summary>
+    /// <summary>ISO 639-2/T → site name; the way back of the table above.</summary>
     private static readonly IReadOnlyDictionary<string, string> ByIso = BuildByIso();
 
     /// <summary>
-    /// Gets die geschlossene Liste der Namen, die diese Seite führt — leer gibt es nicht.
+    /// Gets the closed list of names this site uses — empty does not occur.
     /// </summary>
     public static IReadOnlyList<string> Supported => BySite.Keys.ToList();
 
     /// <summary>
-    /// Der Name, den die Seite versteht — aus einem ISO-Kennzeichen (zwei- oder dreistellig, beide
-    /// Formen), aus einem Namen der Seite selbst oder aus einer Angabe mit Region (<c>pt-BR</c>,
+    /// The name the site understands — from an ISO code (two or three letters, both
+    /// forms), from a name of the site itself or from a value with region (<c>pt-BR</c>,
     /// <c>zh-Hant</c>).
     /// <para>
-    /// Die Region entscheidet nur dort, wo die Seite die Sprache danach trennt: brasilianisches
-    /// Portugiesisch (<c>brazilian_portuguese</c>) gegen europäisches (<c>portuguese</c>),
-    /// traditionelles Chinesisch (<c>big_5_code</c>) gegen vereinfachtes (<c>chinese_bg_code</c>).
-    /// Unbekannt heißt unbekannt: null, nicht der erste Buchstabe (F-M798).
+    /// The region only decides where the site separates the language by it: Brazilian
+    /// Portuguese (<c>brazilian_portuguese</c>) versus European (<c>portuguese</c>),
+    /// traditional Chinese (<c>big_5_code</c>) versus simplified (<c>chinese_bg_code</c>).
+    /// Unknown means unknown: null, not the first letter (F-M798).
     /// </para>
     /// </summary>
-    /// <param name="code">Der ankommende Code, in beliebiger Schreibweise.</param>
-    /// <returns>Ein Name aus <see cref="Supported"/>, oder null.</returns>
+    /// <param name="code">The incoming code, in any spelling.</param>
+    /// <returns>A name from <see cref="Supported"/>, or null.</returns>
     public static string? ToSite(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -82,14 +82,14 @@ public static class SubsourceLanguages
 
         var text = code.Trim().ToLowerInvariant().Replace(' ', '_').Replace('-', '_');
 
-        // Schon ein Name der Seite? (deutsche Schreibweise mit Unterstrichen, oder der Name der Seite
-        // selbst — <c>german</c>, <c>big_5_code</c>.)
+        // Already a name of the site? (German spelling with underscores, or the name of the site
+        // itself — <c>german</c>, <c>big_5_code</c>.)
         if (BySite.ContainsKey(text))
         {
             return text;
         }
 
-        // Die drei Stellen, an denen die REGION die Sprache ist.
+        // The three places where the REGION is the language.
         if (text is "pt_br" or "pob")
         {
             return "brazilian_portuguese";
@@ -105,12 +105,12 @@ public static class SubsourceLanguages
             return "big_5_code";
         }
 
-        // Der Grundcode vor Region oder Skript.
+        // The base code before region or script.
         int schnitt = text.IndexOf('_', StringComparison.Ordinal);
         var basis = schnitt > 0 ? text[..schnitt] : text;
 
-        // Chinesisch ohne Angabe ist die vereinfachte Fassung — dieselbe Entscheidung wie bei den
-        // anderen Quellen (<c>zh-cn</c>).
+        // Chinese without a specifier is the simplified variant — the same decision as with the
+        // other sources (<c>zh-cn</c>).
         if (string.Equals(basis, "zh", StringComparison.Ordinal))
         {
             return "chinese_bg_code";
@@ -125,17 +125,17 @@ public static class SubsourceLanguages
     }
 
     /// <summary>
-    /// Der Rückweg: Name der Seite → ISO 639-2/T in Großbuchstaben (<c>DEU</c>, <c>ENG</c>) — dieselbe
-    /// Schreibweise, die der Bestand führt.
+    /// The way back: site name → ISO 639-2/T in upper case (<c>DEU</c>, <c>ENG</c>) — the same
+    /// spelling that the store keeps.
     /// <para>
-    /// Die Tafel gewinnt; was sie nicht führt, wird über den englischen Sprachnamen der amtlichen
-    /// Liste aufgelöst (<c>german</c> → <c>de</c> → <c>DE</c> → <c>DEU</c>). Was auch das nicht kennt,
-    /// ist null — die Grenze fällt dann auf die amtliche Tabelle zurück und der Lauf sieht ein
-    /// Kennzeichen, das er nicht führt.
+    /// The table wins; what it does not carry is resolved via the English language name of the official
+    /// list (<c>german</c> → <c>de</c> → <c>DE</c> → <c>DEU</c>). What that does not know either
+    /// is null — the boundary then falls back to the official table and the run sees a
+    /// code that it does not carry.
     /// </para>
     /// </summary>
-    /// <param name="siteName">Der Name der Seite, wie ein Eintrag ihn nennt.</param>
-    /// <returns>Das ISO-Kennzeichen, oder null.</returns>
+    /// <param name="siteName">The name of the site, as an entry calls it.</param>
+    /// <returns>The ISO code, or null.</returns>
     public static string? FromSite(string? siteName)
     {
         if (string.IsNullOrWhiteSpace(siteName))
@@ -149,22 +149,22 @@ public static class SubsourceLanguages
             return LanguageMapper.Canonical(iso);
         }
 
-        // Kein Eintrag in der Tafel: der englische Name der amtlichen Liste.
+        // No entry in the table: the English name of the official list.
         return LanguageMapper.MapToSubdlName(text.Replace('_', ' ')) is { } zwei
             ? LanguageMapper.Canonical(zwei)
             : null;
     }
 
     /// <summary>
-    /// Baut die Tafel Name → ISO. Die gemessenen Namen stehen vorn und einzeln; die übrigen folgen der
-    /// Systematik der Seite.
+    /// Builds the table name → ISO. The measured names stand first and individually; the rest follow the
+    /// systematics of the site.
     /// </summary>
-    /// <returns>Die Tafel.</returns>
+    /// <returns>The table.</returns>
     private static IReadOnlyDictionary<string, string> BuildBySite()
     {
         var tafel = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // Gemessen (30.11.2026) — der Kern.
+            // Measured (30.11.2026) — the core.
             ["english"] = "eng",
             ["german"] = "ger",
             ["french"] = "fre",
@@ -220,7 +220,7 @@ public static class SubsourceLanguages
             ["sinhala"] = "sin",
             ["espranto"] = "epo",
 
-            // Systematik der Seite (nicht einzeln gemessen): englischer Sprachname, kleingeschrieben.
+            // Systematics of the site (not individually measured): English language name, lower case.
             ["tamil"] = "tam",
             ["telugu"] = "tel",
             ["marathi"] = "mar",
@@ -253,11 +253,11 @@ public static class SubsourceLanguages
     }
 
     /// <summary>
-    /// Baut den Rückweg aus der Tafel. Zwei Namen dürfen auf dasselbe Kennzeichen zeigen
-    /// (<c>spanish</c>/<c>spanish_spain</c> sind beide Spanisch) — der ERSTE gewinnt; die Fassungen, die
-    /// die Seite trennt, werden ausdrücklich danach gesetzt, damit sie nicht überschrieben werden.
+    /// Builds the way back from the table. Two names may point to the same code
+    /// (<c>spanish</c>/<c>spanish_spain</c> are both Spanish) — the FIRST wins; the variants that
+    /// the site separates are set explicitly afterwards, so that they are not overwritten.
     /// </summary>
-    /// <returns>ISO 639-2/T in Großbuchstaben → Name der Seite.</returns>
+    /// <returns>ISO 639-2/T in upper case → site name.</returns>
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
         var karte = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -269,7 +269,7 @@ public static class SubsourceLanguages
             }
         }
 
-        // Die Ausnahmen, in denen die Regionalform die Sprache ist.
+        // The exceptions in which the regional form is the language.
         karte["POB"] = "brazilian_portuguese";
         karte["POR"] = "portuguese";
         karte["ZHO"] = "chinese_bg_code";

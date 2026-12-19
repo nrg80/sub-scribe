@@ -16,9 +16,9 @@ using Microsoft.Extensions.Hosting;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M1072: eine auslaufende Generation laesst ihren Datenkontext los.
-/// Ohne diesen Schritt halten die statischen Registries ihren Kontext samt vollem
-/// Zeilenspeicher fest; im Speicher lagen neun solcher Generationen nebeneinander.
+/// F-M1072: an expiring generation lets go of its data context.
+/// Without this step the static registries keep their context, and with it the full
+/// row store, alive; nine such generations were sitting side by side in memory.
 /// </summary>
 public sealed class ScribeRegistryUnbinder : IHostedService
 {

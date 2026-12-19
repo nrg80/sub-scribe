@@ -19,8 +19,8 @@ using Jellyfin.Plugin.SubScribe.Configuration;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M483 (operator order 15.11.2026: "im Prinzip möchte ich jetzt 2 download endpoints und 2 upload
-/// endpoints einführen und den rest des plugins gleich lassen"): the direction an endpoint serves.
+/// F-M483 (operator order 15.11.2026: "in principle I want to introduce 2 download endpoints and 2 upload
+/// endpoints now and leave the rest of the plugin as it is"): the direction an endpoint serves.
 /// </summary>
 public enum SubtitleDirection
 {
@@ -42,17 +42,17 @@ public enum SubtitleDirection
 /// <param name="Episode">Episode number.</param>
 /// <param name="Language">Target language, site-independent (two-letter, upper or lower case).</param>
 /// <param name="Year">
-/// F-M507: das Jahr, das eine Suche ohne Id-Index braucht (TMDb-Jahr, nicht das des Dateinamens). 0 heißt
-/// „nicht bekannt" — dann darf eine Quelle, die ohne Jahr nicht sicher trifft, nichts liefern.
+/// F-M507: the year a search without an id index needs (the TMDb year, not the one of the file name). 0
+/// means "not known" — then a source that cannot hit reliably without a year must deliver nothing.
 /// </param>
 /// <param name="MovieId">
-/// F-M507: die Nummer, unter der die Quelle den FILM führt, wenn der Store sie schon kennt
-/// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>). Ist sie gesetzt, wird sie
-/// benutzt statt erneut zu suchen — dieselbe Regel wie <c>UploadTicket.TvstShowId</c> für Serien.
+/// F-M507: the number under which the source carries the MOVIE, when the store already knows it
+/// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>). If it is set, it is
+/// used instead of searching again — the same rule as <c>UploadTicket.TvstShowId</c> for series.
 /// </param>
 /// <param name="PreferSeasonZip">
-/// F-M693: darf die Suche die Staffel-ZIP als Stufe 1 gehen? Vorgabe true, damit jeder vorhandene
-/// Aufrufer unverändert dasselbe tut; tvsubtitles reicht hier den Schalter aus ihrer eigenen Datei durch.
+/// F-M693: may the search go for the season ZIP as stage 1? Default true, so that every existing
+/// caller does the same unchanged; tvsubtitles passes the switch from its own file through here.
 /// </param>
 public sealed record SubtitleQuery(
     string? ShowName,
@@ -77,16 +77,16 @@ public sealed record SubtitleQuery(
 /// <param name="Release">Release name, empty when the source has none.</param>
 /// <param name="FullSeason">True when the offer covers a whole season.</param>
 /// <param name="HearingImpaired">
-/// F-M663: der Treffer ist die HI-Fassung (Ohr-Bild auf der Folgenseite, <c>.HI.</c> im Namen eines
-/// Staffel-ZIP-Eintrags). Der Lauf legt ihn damit auf die HI-Seite und nie auf die regulaere — und
-/// umgekehrt. Vorgabe false, damit jeder vorhandene Aufrufer unveraendert die regulaere Seite meint.
+/// F-M663: the hit is the HI variant (ear icon on the episode page, <c>.HI.</c> in the name of a
+/// season ZIP entry). The run therefore files it on the HI side and never on the regular one — and
+/// vice versa. Default false, so that every existing caller unchanged means the regular side.
 /// </param>
 /// <param name="ContainerFileCount">
-/// F-M760: wie viele Untertitel-Dateien der Behälter dieser Quelle enthält — 0, wenn die Quelle es nicht
-/// sagt. Die Zahl kommt aus dem Behälter SELBST (SubDL: <c>unpack_files</c>, tvsubtitles: der gelesene
-/// Staffel-ZIP), nicht aus dem Dateinamen. Sie dient allein der Statistik (F-M759): ab zwei Dateien ist
-/// die Lieferung ein Season pack. Die MitgliederLISTE bleibt davon getrennt, weil an ihr die Auswahl der
-/// Datei hängt.
+/// F-M760: how many subtitle files the container of this source holds — 0 when the source does not
+/// say. The number comes from the container ITSELF (SubDL: <c>unpack_files</c>, tvsubtitles: the read
+/// season ZIP), not from the file name. It serves statistics alone (F-M759): from two files on,
+/// the delivery is a season pack. The member LIST stays separate from it, because the selection of
+/// the file hangs on it.
 /// </param>
 public sealed record SubtitleHit(
     SubtitleProvider Provider,
@@ -108,10 +108,10 @@ public sealed record SubtitleHit(
 public sealed record SubtitlePayload(string FileName, byte[] Data, string Language)
 {
     /// <summary>
-    /// F-M686: dieselben Bytes unter einem zweiten Namen — der Weg einer QUELLE liest sie so, weil die
-    /// Grenzprüfung „keine Engine-Datei nennt den Store-Namensraum `Data.`" am Text misst und ein
-    /// `payload.Data` dort wie ein Namensraum aussieht. Ein Alias ist ehrlicher als eine Prüfung, die
-    /// auf ein Wort statt auf eine Sache zeigt.
+    /// F-M686: the same bytes under a second name — a SOURCE's path reads them that way, because the
+    /// boundary check "no engine file names the store namespace `Data.`" measures on the text and a
+    /// `payload.Data` there looks like a namespace. An alias is more honest than a check that
+    /// points at a word instead of a thing.
     /// </summary>
     public byte[] Content => Data;
 }
@@ -134,19 +134,19 @@ public sealed record SubtitlePayload(string FileName, byte[] Data, string Langua
 /// <param name="DoubleEpisode">True for a double episode.</param>
 /// <param name="SeasonPack">True when this is a season pack — only the pipeline builds those.</param>
 /// <param name="TvstShowId">
-/// F-M501: die Nummer der Serie bei tvsubtitles.net, wenn der Store sie kennt. Ist sie gesetzt, benutzt
-/// der Endpunkt SIE und holt die Serienliste gar nicht erst — der Titel im Ticket ist dann nur noch
-/// Text für Kommentar und Log.
+/// F-M501: the number of the series at tvsubtitles.net, when the store knows it. If it is set, the
+/// endpoint uses IT and does not even fetch the series list — the title in the ticket is then only
+/// text for the comment and the log.
 /// </param>
 /// <param name="MsubMovieId">
-/// F-M508: die Nummer des FILMS bei moviesubtitles.org, wenn der Store sie kennt
-/// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>) — dieselbe Regel wie
-/// <paramref name="TvstShowId"/>, eine Ebene tiefer. Fehlt sie, löst der Endpunkt über Titel und Jahr
-/// auf (<paramref name="MovieYear"/>).
+/// F-M508: the number of the MOVIE at moviesubtitles.org, when the store knows it
+/// (<see cref="Jellyfin.Plugin.SubScribe.Data.FileEntity.MsubMovieId"/>) — the same rule as
+/// <paramref name="TvstShowId"/>, one level down. If it is missing, the endpoint resolves via title
+/// and year (<paramref name="MovieYear"/>).
 /// </param>
 /// <param name="MovieYear">
-/// F-M508: das Jahr des Films aus dem TMDb-Datensatz. Ohne Jahr ist der Namensvergleich der Seite nicht
-/// eng genug („filter=dune" antwortet fünf Filme) — dann wird nichts geraten.
+/// F-M508: the movie's year from the TMDb record. Without a year the site's name comparison is not
+/// narrow enough ("filter=dune" answers five movies) — then nothing is guessed.
 /// </param>
 public sealed record UploadTicket(
     string? ShowName,
@@ -192,9 +192,9 @@ public sealed record EndpointAnswer(
     /// </summary>
     string? Id = null,
     /// <summary>
-    /// F-M609: der HTTP-Status der Antwort, wenn es eine gab — <c>null</c>, wenn gar nicht gesendet
-    /// wurde (eigene Vorpruefung, Trockenlauf). Die Kette braucht ihn, um „die Seite hat abgelehnt"
-    /// (4xx) von „keine Antwort" (429, 5xx) zu trennen: nur das erste schliesst das Paar.
+    /// F-M609: the HTTP status of the answer, when there was one — <c>null</c> when nothing was sent
+    /// at all (own pre-check, dry run). The chain needs it to tell "the site refused"
+    /// (4xx) from "no answer" (429, 5xx): only the first closes the pair.
     /// </summary>
     int? Status = null);
 
@@ -341,32 +341,32 @@ public sealed class SubtitleEndpointCatalog
         PluginConfiguration.MissingProviderReason(provider) ?? "switched off";
 
     /// <summary>
-    /// F-M507 (Operator-Auflage 15.11.2026: „Bevor wir falsche Sprachen hochladen, laden wir nix hoch."):
-    /// gibt es für diese Quelle in DIESEM Build einen Upload-Weg?
+    /// F-M507 (operator requirement 15.11.2026: "Before we upload wrong languages, we upload nothing."):
+    /// does this source have an upload path in THIS build?
     /// <para>
-    /// Die Frage ist nicht „ist der Schalter an" und nicht „ist sie konfiguriert", sondern „existiert der
-    /// Endpunkt überhaupt". Sie steht hier, weil diese Klasse die Liste der Endpunkte führt: wer eine
-    /// Quelle umsonst in eine Kettenreihenfolge stellt, bekommt später einen Upload-Versuch auf einen Weg,
-    /// den es nicht gibt.
+    /// The question is not "is the switch on" and not "is it configured", but "does the endpoint
+    /// exist at all". It stands here because this class keeps the list of endpoints: whoever puts a
+    /// source into a chain order for nothing gets an upload attempt later on a path that does not
+    /// exist.
     /// </para>
     /// <para>
-    /// F-M508 (Etappe 2b): moviesubtitles.org hat seinen Upload-Endpunkt bekommen, also ist die Antwort
-    /// für ihn jetzt <c>true</c> — der Weg ist verdrahtet. SCHARF IST ER DAMIT NICHT: der Schalter ist
-    /// standardmäßig aus (F-M507: null → aus), und der Upload bleibt gesperrt, bis die Sprachabbildung
-    /// der Seite gegen die echte Seite belegt ist. Diese Methode sagt „der Weg existiert", nicht „er
-    /// läuft" — das entscheidet der Schalter.
+    /// F-M508 (stage 2b): moviesubtitles.org has got its upload endpoint, so the answer for it is now
+    /// <c>true</c> — the path is wired. IT IS NOT LIVE BECAUSE OF THAT: the switch is off by default
+    /// (F-M507: null → off), and the upload stays locked until the language mapping of the site is
+    /// proven against the real site. This method says "the path exists", not "it runs" — the switch
+    /// decides that.
     /// </para>
     /// </summary>
     /// <param name="provider">The source asked about.</param>
     /// <returns>True when this build has an upload endpoint for it.</returns>
     /// <remarks>
-    /// F-M769: die Antwort ist die Fähigkeit der Quelle (<see cref="Sources.SourceCapabilities.CanUpload"/>)
-    /// — bis hierher stand hier eine Aufzählung aller vier Namen, die eine fünfte Quelle vergessen hätte.
+    /// F-M769: the answer is the source's capability (<see cref="Sources.SourceCapabilities.CanUpload"/>)
+    /// — until now an enumeration of all four names stood here, which a fifth source would have forgotten.
     /// </remarks>
     public static bool HasUploadPath(SubtitleProvider provider) =>
         Sources.SourceRegistry.Seat(KeyOf(provider))?.CanUpload ?? false;
 
-    /// <summary>F-M769: derselbe Schlüssel wie in <see cref="Api.Endpoints.SourceOrder.KeyOf"/>.</summary>
+    /// <summary>F-M769: the same key as in <see cref="Api.Endpoints.SourceOrder.KeyOf"/>.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>Its key.</returns>
     private static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);

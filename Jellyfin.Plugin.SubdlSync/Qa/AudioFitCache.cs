@@ -25,31 +25,31 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// F-M912: the envelope the audio fit reads, in its OWN database — three days, 128 MB ceiling.
 /// </summary>
 /// <remarks>
-/// Betreiber-Auftrag 05.12.2026, wörtlich: „Audiosync Aufbereitung cachen für 3 tage 128mb ceiling."
-/// und, nach dem ersten Entwurf mit einer Datei je Folge: „Eigene db für den audiofit cache."
+/// Operator order 05.12.2026, word for word: "Cache the audio sync preparation for 3 days, 128mb ceiling."
+/// and, after the first draft with one file per episode: "Own db for the audiofit cache."
 /// <para>
-/// WARUM ES DAS GIBT: der Tonvergleich dekodiert die Tonspur der Folge bei JEDEM Kandidaten neu —
-/// gemessen am 05.12.2026 dauerte ein Tonvergleich im Median 22 s (min 14 s, max 73 s), und eine
-/// Folge hat mehrere Kandidaten. Die Dekodierung hängt nur an Datei und Spur, nicht am Untertitel:
-/// dieselbe Hüllkurve wird für den zweiten, dritten, vierten Kandidaten derselben Folge erneut
-/// berechnet. Mit dieser Ablage rechnet jede Folge sie einmal und danach drei Tage nicht wieder.
+/// WHY THIS EXISTS: the audio comparison decodes the episode's audio track anew for EVERY candidate —
+/// measured on 05.12.2026, one audio comparison took a median of 22 s (min 14 s, max 73 s), and an
+/// episode has several candidates. The decoding depends only on file and track, not on the subtitle:
+/// the same envelope is computed again for the second, third, fourth candidate of the same episode.
+/// With this store every episode computes it once and then not again for three days.
 /// </para>
 /// <para>
-/// WARUM EINE EIGENE DATEI: <c>&lt;Datenordner&gt;/audio-fit.sqlite</c>, getrennt vom Zustandsbestand
-/// (<c>sub-scribe.sqlite</c>). Die Hüllkurven sind Verbrauchsmaterial — sie dürfen ohne Folgen für
-/// Urteile, Sperren und Zähler verworfen werden, und sie sollen den Zustandsbestand weder aufblähen
-/// noch dessen Sicherung verlangsamen. Ein Reset des Zustands fasst diese Datei nicht an.
+/// WHY A SEPARATE FILE: <c>&lt;Datenordner&gt;/audio-fit.sqlite</c>, separate from the state store
+/// (<c>sub-scribe.sqlite</c>). The envelopes are consumables — they may be discarded without consequences for
+/// verdicts, blocks and counters, and they should neither bloat the state store
+/// nor slow down its backup. A reset of the state does not touch this file.
 /// </para>
 /// <para>
-/// WAS ABGELEGT WIRD: die Hüllkurve selbst (ein Wert je 20-ms-Fenster, 16 kHz, Sprechband) als
-/// kleine Little-Endian-Fließkommazahlen — rund 144 KB je Stunde Material. Der Schlüssel ist der
-/// Inhalt der Datei, nicht ihr Name: Pfad, Größe, Änderungszeit und Spur. Eine ersetzte Folge
-/// (gleicher Name, anderer Inhalt) findet ihren alten Eintrag damit nicht mehr.
+/// WHAT IS STORED: the envelope itself (one value per 20 ms window, 16 kHz, speech band) as
+/// small little-endian floats — around 144 KB per hour of material. The key is the
+/// content of the file, not its name: path, size, modification time and track. A replaced episode
+/// (same name, different content) therefore no longer finds its old entry.
 /// </para>
 /// <para>
-/// DIE ABLAGE IST EINE BEQUEMLICHKEIT, KEINE WAHRHEIT: jeder Lesefehler, jede fehlende Datei und
-/// jede unerwartete Größe gilt als Fehltreffer, und ein Schreibfehler wird verschluckt. Eine
-/// beschädigte Ablage darf den Abruf nie aufhalten.
+/// THE STORE IS A CONVENIENCE, NOT A TRUTH: every read error, every missing file and
+/// every unexpected size counts as a miss, and a write error is swallowed. A
+/// damaged store must never hold up the fetch.
 /// </para>
 /// </remarks>
 public static class AudioFitCache
@@ -57,33 +57,33 @@ public static class AudioFitCache
     private static Microsoft.Extensions.Logging.ILogger? _log;
 
     /// <summary>
-    /// F-M990: haengt das Protokoll ein. Jeder Lese-, Schreib- und Loeschzugriff des Klang-Speichers
-    /// bekommt eine Zeile — aber nur auf Debug, denn ein Lauf liest die Huellkurve je Datei.
+    /// F-M990: attaches the log. Every read, write and delete access of the audio store
+    /// gets a line — but only at Debug, because a run reads the envelope once per file.
     /// </summary>
-    /// <param name="logger">Das Protokoll des Plugins.</param>
+    /// <param name="logger">The plugin's log.</param>
     public static void Attach(Microsoft.Extensions.Logging.ILogger? logger) => _log = logger;
 
     private static void Note(string template, params object?[] args)
         => Pipeline.LogUtil.Detail(_log, "[Sub Scribe-AudioFit] " + template, args);
 
-    /// <summary>Kennung im Kopf jeder Hüllkurve; eine Änderung an der Berechnung hebt sie an.</summary>
+    /// <summary>Identifier in the header of every envelope; a change to the computation raises it.</summary>
     private const string Magic = "SSAF0001";
 
     /// <summary>
-    /// Kennung der gezippten Form (Betreiber-Auftrag 06.12.2026: „Hüllkurve zippen"). Der Inhalt ist
-    /// derselbe Kopf wie in <see cref="Magic"/>, nur gepackt abgelegt; alte Einträge bleiben lesbar.
+    /// Identifier of the zipped form (operator order 06.12.2026: "Zip the envelope"). The content is
+    /// the same header as in <see cref="Magic"/>, only stored packed; old entries stay readable.
     /// </summary>
     private const string MagicGzip = "SSAF0002";
 
-    /// <summary>Länge des Kopfes: 8 Byte Kennung, 4 Byte Anzahl.</summary>
+    /// <summary>Length of the header: 8 byte identifier, 4 byte count.</summary>
     private const int HeaderBytes = 12;
 
     private static readonly object Sync = new();
 
     /// <summary>
-    /// Der Pfad der eigenen Datenbank, oder <c>null</c>, wenn das Plugin (noch) keine Datenablage kennt.
+    /// The path of the own database, or <c>null</c> when the plugin does not (yet) know a data store.
     /// </summary>
-    /// <returns>Pfad, oder <c>null</c>.</returns>
+    /// <returns>Path, or <c>null</c>.</returns>
     public static string? DatabasePath
     {
         get
@@ -101,8 +101,8 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Gültigkeitsdauer in Tagen (Betreiber-Vorgabe 05.12.2026: „3 tage"). Kommt aus der Konfiguration;
-    /// fehlt sie, gilt die Vorgabe 3.
+    /// Validity in days (operator specification 05.12.2026: "3 tage"). Comes from the configuration;
+    /// if it is missing, the default of 3 applies.
     /// </summary>
     public static int TtlDays
     {
@@ -120,8 +120,8 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Obergrenze der Ablage in Bytes (Betreiber-Vorgabe 05.12.2026: „128mb ceiling"). Kommt aus der
-    /// Konfiguration; fehlt sie, gilt 128 MB.
+    /// Upper limit of the store in bytes (operator specification 05.12.2026: "128mb ceiling"). Comes from the
+    /// configuration; if it is missing, 128 MB apply.
     /// </summary>
     public static long MaxBytes
     {
@@ -139,12 +139,12 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Schlüssel eines Eintrags: Pfad, Größe, Änderungszeit und Spur. Der Name allein genügt nicht —
-    /// eine neu geladene Folge trägt denselben Namen und eine andere Hüllkurve.
+    /// Key of an entry: path, size, modification time and track. The name alone is not enough —
+    /// a newly loaded episode carries the same name and a different envelope.
     /// </summary>
-    /// <param name="mediaPath">Die Mediendatei.</param>
-    /// <param name="audioMap">Die gelesene Spur, z. B. <c>0:a:0</c>.</param>
-    /// <returns>Der Schlüssel.</returns>
+    /// <param name="mediaPath">The media file.</param>
+    /// <param name="audioMap">The track that was read, e.g. <c>0:a:0</c>.</param>
+    /// <returns>The key.</returns>
     public static string Key(string mediaPath, string audioMap)
     {
         var info = new FileInfo(mediaPath);
@@ -160,12 +160,12 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Liest die Hüllkurve einer Datei, falls sie innerhalb der Gültigkeit liegt.
+    /// Reads the envelope of a file, provided it lies within the validity period.
     /// </summary>
-    /// <param name="mediaPath">Die Mediendatei.</param>
-    /// <param name="audioMap">Die gelesene Spur.</param>
-    /// <param name="levels">Die Hüllkurve, ein Wert je 20-ms-Fenster.</param>
-    /// <returns>Wahr, wenn ein gültiger Eintrag gelesen wurde.</returns>
+    /// <param name="mediaPath">The media file.</param>
+    /// <param name="audioMap">The track that was read.</param>
+    /// <param name="levels">The envelope, one value per 20 ms window.</param>
+    /// <returns>True when a valid entry was read.</returns>
     public static bool TryRead(string mediaPath, string audioMap, out double[] levels)
     {
         levels = [];
@@ -198,9 +198,9 @@ public static class AudioFitCache
             byte[] blob = (byte[])leser.GetValue(1);
             leser.Close();
 
-            // F-M915: die gezippte Form trägt ihre Kennung erst nach dem Auspacken — gepackt sind es
-            // die GZip-Kopfdaten. Alles andere gilt als Fehltreffer, alte Einträge der Form 0001
-            // werden unverändert gelesen.
+            // F-M915: the zipped form carries its identifier only after unpacking — packed it is
+            // the GZip header data. Everything else counts as a miss; old entries of form 0001
+            // are read unchanged.
             blob = Entpacken(blob);
             if (blob.Length < HeaderBytes
                 || !blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
@@ -227,19 +227,19 @@ public static class AudioFitCache
         }
         catch (Exception)
         {
-            // Eine Ablage, die den Abruf aufhält, ist keine Ablage.
+            // A store that holds up the fetch is no store.
             return false;
         }
     }
 
     /// <summary>
-    /// Legt die Hüllkurve ab und räumt danach auf (älter als die Gültigkeit, dann die ältesten
-    /// Einträge bis unter die Obergrenze).
+    /// Stores the envelope and then cleans up (older than the validity, then the oldest
+    /// entries down below the upper limit).
     /// </summary>
-    /// <param name="mediaPath">Die Mediendatei.</param>
-    /// <param name="audioMap">Die gelesene Spur.</param>
-    /// <param name="levels">Die Hüllkurve.</param>
-    /// <returns>Wahr, wenn der Eintrag geschrieben wurde.</returns>
+    /// <param name="mediaPath">The media file.</param>
+    /// <param name="audioMap">The track that was read.</param>
+    /// <param name="levels">The envelope.</param>
+    /// <returns>True when the entry was written.</returns>
     public static bool Store(string mediaPath, string audioMap, double[] levels)
     {
         if (levels.Length == 0)
@@ -263,9 +263,9 @@ public static class AudioFitCache
                 BinaryPrimitives.WriteSingleLittleEndian(roh.AsSpan(HeaderBytes + (i * 4), 4), (float)levels[i]);
             }
 
-            // F-M915 („Hüllkurve zippen"): abgelegt wird die gepackte Form, gemessen wird auch die
-            // gepackte Größe — die Obergrenze soll den Platz auf der Platte begrenzen, nicht die
-            // Größe vor dem Packen.
+            // F-M915 ("zip the envelope"): the packed form is stored, and the
+            // packed size is what is measured — the upper limit is meant to bound the space on disk, not the
+            // size before packing.
             byte[] blob = Packen(roh);
 
             string schluessel = Key(mediaPath, audioMap);
@@ -291,11 +291,11 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Räumt die Ablage auf: alles älter als die Gültigkeit, danach die ältesten Einträge, bis die
-    /// Summe unter der Obergrenze liegt. Wird beim Schreiben mitgerufen.
+    /// Cleans up the store: everything older than the validity, then the oldest entries until the
+    /// sum lies below the upper limit. Called along with writing.
     /// </summary>
-    /// <param name="cn">Die offene Verbindung.</param>
-    /// <returns>Anzahl der gelöschten Einträge.</returns>
+    /// <param name="cn">The open connection.</param>
+    /// <returns>Number of entries deleted.</returns>
     internal static int Prune(SqliteConnection cn)
     {
         lock (Sync)
@@ -346,7 +346,7 @@ public static class AudioFitCache
             }
             catch (Exception)
             {
-                // Ein Aufräumen, das scheitert, ist kein Fehler des Abrufs.
+                // A cleanup that fails is not a failure of the fetch.
             }
 
             return entfernt;
@@ -354,11 +354,11 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915: packt eine Hüllkurve mit GZip. Bei einem Fehler geht die rohe Form raus — eine
-    /// ungepackte Zeile ist besser als keine.
+    /// F-M915: packs an envelope with GZip. On an error the raw form goes out — an
+    /// unpacked row is better than none.
     /// </summary>
-    /// <param name="roh">Die Hüllkurve mit Kopf.</param>
-    /// <returns>Die abzulegende Form.</returns>
+    /// <param name="roh">The envelope with header.</param>
+    /// <returns>The form to be stored.</returns>
     private static byte[] Packen(byte[] roh)
     {
         try
@@ -378,11 +378,11 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915: packt eine gespeicherte Zeile aus, falls sie gepackt ist, und lässt alles andere, wie
-    /// es ist. Eine unlesbare Zeile gilt als Fehltreffer.
+    /// F-M915: unpacks a stored row if it is packed, and leaves everything else as
+    /// it is. An unreadable row counts as a miss.
     /// </summary>
-    /// <param name="blob">Die gespeicherte Form.</param>
-    /// <returns>Die Hüllkurve mit Kopf, oder eine leere Folge.</returns>
+    /// <param name="blob">The stored form.</param>
+    /// <returns>The envelope with header, or an empty sequence.</returns>
     private static byte[] Entpacken(byte[] blob)
     {
         if (blob.Length >= 8 && blob.AsSpan(0, 8).SequenceEqual(Encoding.ASCII.GetBytes(Magic)))
@@ -405,16 +405,16 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M915 (Betreiber-Auftrag 06.12.2026: „Aufräumen für alle caches zusätzlich in den db refresh.
-    /// Audio cache in den db refresh"): räumt die Ablage auf, ohne dass etwas geschrieben werden muss.
+    /// F-M915 (operator order 06.12.2026: "Also put cleanup for all caches into the db refresh.
+    /// Audio cache into the db refresh"): cleans up the store without anything having to be written.
     /// <para>
-    /// Bis hierher lief das Aufräumen NUR beim Schreiben mit — eine Ablage, die lange nichts Neues
-    /// gesehen hat, hielt ihre alten Einträge also beliebig lange. Der Database Refresh ruft das jetzt
-    /// zusätzlich auf; er läuft auch dann, wenn kein Abruf stattfindet.
+    /// Until now the cleanup ran ONLY along with writing — a store that had seen nothing new
+    /// for a long time therefore kept its old entries indefinitely. The database refresh now calls this
+    /// in addition; it runs even when no fetch takes place.
     /// </para>
     /// </summary>
-    /// <param name="dataFolder">Der Datenordner des Plugins.</param>
-    /// <returns>Anzahl der entfernten Einträge; 0, wenn es nichts zu tun gab.</returns>
+    /// <param name="dataFolder">The plugin's data folder.</param>
+    /// <returns>Number of removed entries; 0 when there was nothing to do.</returns>
     public static int PruneFile(string? dataFolder)
     {
         if (string.IsNullOrWhiteSpace(dataFolder))
@@ -440,16 +440,16 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// F-M983 (Betreiber-Auftrag 12.12.2026: „Lücken schließen"): löscht die Mess-Ablage ganz.
+    /// F-M983 (operator order 12.12.2026: "Close the gaps"): deletes the measurement store entirely.
     /// <para>
-    /// Der Database Refresh prunt nur ABGELAUFENE Zeilen (<see cref="PruneFile"/>); ein „Reset all"
-    /// ließ die Datei bis hierher stehen, obwohl es „alles vergessen" heißt — bis zu 128 MB Messungen
-    /// zu Dateien, die es im Bestand nicht mehr gibt. Die Datei geht mit ihren WAL-Seiten, weil eine
-    /// zurückbleibende <c>-wal</c> sonst auf die nächste Datei angewendet würde.
+    /// The database refresh prunes only EXPIRED rows (<see cref="PruneFile"/>); a "reset all"
+    /// left the file standing until now, although it means "forget everything" — up to 128 MB of measurements
+    /// on files that no longer exist in the store. The file goes with its WAL pages, because a
+    /// leftover <c>-wal</c> would otherwise be applied to the next file.
     /// </para>
     /// </summary>
-    /// <param name="dataFolder">Der Datenordner des Plugins.</param>
-    /// <returns>True, wenn eine Datei entfernt wurde.</returns>
+    /// <param name="dataFolder">The plugin's data folder.</param>
+    /// <returns>True when a file was removed.</returns>
     public static bool Clear(string? dataFolder)
     {
         if (string.IsNullOrWhiteSpace(dataFolder))
@@ -472,7 +472,7 @@ public static class AudioFitCache
             }
             catch (Exception)
             {
-                // Eine gesperrte Datei ist kein Grund, den Reset zu verlieren.
+                // A locked file is no reason to lose the reset.
             }
         }
 
@@ -480,10 +480,10 @@ public static class AudioFitCache
     }
 
     /// <summary>
-    /// Öffnet die eigene Datenbank und stellt das Schema sicher.
+    /// Opens the own database and ensures the schema.
     /// </summary>
-    /// <param name="path">Pfad der Datenbank.</param>
-    /// <returns>Die offene Verbindung.</returns>
+    /// <param name="path">Path of the database.</param>
+    /// <returns>The open connection.</returns>
     private static SqliteConnection Open(string path)
     {
         var bauer = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate };

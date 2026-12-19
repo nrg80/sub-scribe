@@ -17,27 +17,27 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 
 /// <summary>
-/// Die Sprachen DIESER Seite — gemessen an <c>GET /infos/languages</c> am 29.11.2026: 105 Kennzeichen,
-/// jedes mit genau zwei Feldern (<c>language_code</c>, <c>language_name</c>). Die Codes sind die
-/// Zweisteller der Seite, mit eigenen Regionalformen (<c>pt-pt</c>, <c>pt-br</c>, <c>zh-cn</c>,
-/// <c>zh-tw</c>) und einigen Kennzeichen, die keine ISO-639-1-Codes sind (<c>at</c> für Asturisch,
-/// <c>pr</c> für Dari, <c>sp</c>/<c>ea</c> für die beiden spanischen Fassungen, <c>sy</c> für Syrisch).
+/// The languages of THIS site — measured against <c>GET /infos/languages</c> on 29.11.2026: 105 codes,
+/// each with exactly two fields (<c>language_code</c>, <c>language_name</c>). The codes are the
+/// site's two-letter forms, with own regional variants (<c>pt-pt</c>, <c>pt-br</c>, <c>zh-cn</c>,
+/// <c>zh-tw</c>) and some codes that are not ISO 639-1 codes (<c>at</c> for Asturian,
+/// <c>pr</c> for Dari, <c>sp</c>/<c>ea</c> for the two Spanish versions, <c>sy</c> for Syriac).
 /// <para>
-/// Die Umrechnung steht hier und nicht im Client: sie ist ein Datenwert der Quelle, und der Client
-/// bekommt sie fertig gereicht (dieselbe Trennung wie bei den drei anderen Quellen).
+/// The conversion sits here and not in the client: it is a data value of the source, and the client
+/// receives it ready-made (the same separation as with the other three sources).
 /// </para>
 /// <para>
-/// Warum eine eigene Tafel, obwohl <c>/infos/languages</c> existiert: die Sprachauskunft der Grenze
-/// (<see cref="SourceLanguageVoice"/>) ist eine SYNCHRONE Rechnung — sie wird auf der Karte und im Lauf
-/// ohne Netz gefragt. Die Antwort der Seite ist die Prüfung dieser Tafel, nicht ihr Ersatz; die Liste
-/// unten ist gegen sie abgeglichen.
+/// Why a table of its own although <c>/infos/languages</c> exists: the language report of the boundary
+/// (<see cref="SourceLanguageVoice"/>) is a SYNCHRONOUS computation — it is asked on the card and in the run
+/// without a network. The site's answer is the check of this table, not its replacement; the list
+/// below has been reconciled against it.
 /// </para>
 /// </summary>
 public static class OsLanguages
 {
     /// <summary>
-    /// Die geschlossenen Kennzeichen der Seite, wie <c>GET /infos/languages</c> sie am 29.11.2026 nannte
-    /// (105 Stück, in der Reihenfolge der Antwort).
+    /// The closed set of codes of the site, as <c>GET /infos/languages</c> named them on 29.11.2026
+    /// (105 items, in the order of the answer).
     /// </summary>
     private const string SiteCodes =
         "ab,af,sq,am,ar,an,hy,as,at,az-az,eu,be,bn,bs,br,bg,my,ca,ze,zh-ca,zh-cn,zh-tw,hr,cs,da,pr,nl,en,"
@@ -49,10 +49,10 @@ public static class OsLanguages
         new(SiteCodes.Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
 
     /// <summary>
-    /// Kennzeichen der Seite → ISO 639-2/B. Aufgenommen ist, was der Bestand führt und was die Seite
-    /// anders schreibt als die Norm; der Rest wird über den Zweisteller der Norm aufgelöst. Ein Code,
-    /// der hier fehlt, wird NICHT geraten (F-M798) — die Suche lässt die Sprache dann weg und die
-    /// Abgabe wird mit dem Code der Sprache abgelehnt.
+    /// Site code → ISO 639-2/B. Included is what the inventory carries and what the site
+    /// spells differently from the standard; the rest is resolved via the standard's two-letter code. A code
+    /// that is missing here is NOT guessed (F-M798) — the search then leaves the language out and the
+    /// upload is rejected with the language's code.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> BySite =
         new Dictionary<string, string>(StringComparer.Ordinal)
@@ -135,26 +135,26 @@ public static class OsLanguages
         };
 
     /// <summary>
-    /// ISO-Schreibweise → Kennzeichen der Seite. Der Rückweg der Tafel oben; die Regionalformen, die
-    /// keine eigene ISO-Kennung haben, stehen ausdrücklich daneben.
+    /// ISO spelling → site code. The return path of the table above; the regional variants that
+    /// have no ISO code of their own are listed next to it explicitly.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> ByIso = BuildByIso();
 
-    /// <summary>Gets die geschlossene Liste der Kennzeichen, die diese Seite führt — leer gibt es nicht.</summary>
+    /// <summary>Gets the closed list of codes this site carries — there is no empty one.</summary>
     public static IReadOnlyList<string> Supported { get; } = Known.ToList();
 
     /// <summary>
-    /// Der Sprachcode, den die Seite versteht — aus einem ISO-Kennzeichen, dem Kennzeichen der Seite
-    /// selbst oder einer Angabe mit Region (<c>pt-BR</c>, <c>zh-Hans</c>).
+    /// The language code the site understands — from an ISO code, from the site's code
+    /// itself or from a specification with region (<c>pt-BR</c>, <c>zh-Hans</c>).
     /// <para>
-    /// Die Region entscheidet nur dort, wo die Seite die Sprache danach trennt: <c>pt-BR</c> ist
-    /// brasilianisches Portugiesisch (<c>pt-br</c>), <c>pt-PT</c> und <c>pt</c> sind europäisches
-    /// (<c>pt-pt</c>). Bei allen anderen Sprachen fällt die Region weg (<c>zh-Hans</c> → <c>zh-cn</c>).
-    /// Unbekannt heißt unbekannt: null, nicht der erste Buchstabe.
+    /// The region only decides where the site separates the language by it: <c>pt-BR</c> is
+    /// Brazilian Portuguese (<c>pt-br</c>), <c>pt-PT</c> and <c>pt</c> are European
+    /// (<c>pt-pt</c>). For all other languages the region drops out (<c>zh-Hans</c> → <c>zh-cn</c>).
+    /// Unknown means unknown: null, not the first letter.
     /// </para>
     /// </summary>
-    /// <param name="code">Der ankommende Code, in beliebiger Schreibweise.</param>
-    /// <returns>Ein Kennzeichen der Seite, oder null.</returns>
+    /// <param name="code">The incoming code, in any spelling.</param>
+    /// <returns>A code of the site, or null.</returns>
     public static string? ToSite(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -164,7 +164,7 @@ public static class OsLanguages
 
         var text = code.Trim().ToLowerInvariant().Replace('_', '-');
 
-        // Die beiden portugiesischen Fassungen sind die eine Stelle, an der die Region die Sprache IST.
+        // The two Portuguese versions are the one place where the region IS the language.
         if (string.Equals(text, "pt-br", StringComparison.Ordinal)
             || string.Equals(text, "pob", StringComparison.Ordinal))
         {
@@ -176,8 +176,8 @@ public static class OsLanguages
             return "pt-pt";
         }
 
-        // Chinesisch: die Seite führt drei Fassungen; ohne Angabe ist es die vereinfachte (so wie die
-        // Seite selbst ihre Mehrheit führt) — die Region entscheidet, sonst bleibt es <c>zh-cn</c>.
+        // Chinese: the site carries three versions; without a specification it is the simplified one (as the
+        // site itself carries them in the majority) — the region decides, otherwise it stays <c>zh-cn</c>.
         if (string.Equals(text, "zh-tw", StringComparison.Ordinal)
             || string.Equals(text, "zh-hant", StringComparison.Ordinal))
         {
@@ -196,17 +196,17 @@ public static class OsLanguages
             return ziel;
         }
 
-        // Schon ein Kennzeichen der Seite (<c>de</c>, <c>en</c>)?
+        // Already a code of the site (<c>de</c>, <c>en</c>)?
         return Known.Contains(text) ? text : null;
     }
 
     /// <summary>
-    /// Der Rückweg: Kennzeichen der Seite → ISO 639-2/T in Großbuchstaben (<c>DEU</c>, <c>ENG</c>) —
-    /// dieselbe Schreibweise, die der Bestand führt. Unbekanntes ergibt null; die Grenze fällt dann auf
-    /// die amtliche Tabelle zurück.
+    /// The return path: site code → ISO 639-2/T in upper case (<c>DEU</c>, <c>ENG</c>) —
+    /// the same spelling the inventory carries. Unknown yields null; the boundary then falls back to
+    /// the official table.
     /// </summary>
-    /// <param name="siteCode">Das Kennzeichen der Seite.</param>
-    /// <returns>Das ISO-Kennzeichen, oder null.</returns>
+    /// <param name="siteCode">The site's code.</param>
+    /// <returns>The ISO code, or null.</returns>
     public static string? FromSite(string? siteCode)
     {
         if (string.IsNullOrWhiteSpace(siteCode))
@@ -217,7 +217,7 @@ public static class OsLanguages
         var text = siteCode.Trim().ToLowerInvariant().Replace('_', '-');
         if (!BySite.TryGetValue(text, out string? iso))
         {
-            // Kein Eintrag in der Tafel: die amtliche Liste kann den Zweisteller trotzdem kennen.
+            // No entry in the table: the official list may still know the two-letter code.
             return text.Length == 2 && LanguageMapper.KnowsTwoLetter(text)
                 ? LanguageMapper.Canonical(text)
                 : null;
@@ -227,16 +227,16 @@ public static class OsLanguages
     }
 
     /// <summary>
-    /// Das DREI-buchstabige Kennzeichen, das die Abgabe verlangt (<c>sublanguageid</c>: <c>ger</c>,
-    /// <c>eng</c>) — gemessen an der Route und an den Upload-Skripten des Hauses.
+    /// The THREE-letter code the upload requires (<c>sublanguageid</c>: <c>ger</c>,
+    /// <c>eng</c>) — measured against the route and the house's upload scripts.
     /// <para>
-    /// Die Quelle schreibt dort die bibliografische Form, nicht unsere terminologische: aus <c>DEU</c>
-    /// wird <c>ger</c>. Brasilianisches Portugiesisch hat ein eigenes Kennzeichen (<c>pob</c>), weil die
-    /// Seite die beiden portugiesischen Fassungen trennt.
+    /// The source writes the bibliographic form there, not our terminological one: <c>DEU</c>
+    /// becomes <c>ger</c>. Brazilian Portuguese has a code of its own (<c>pob</c>), because the
+    /// site separates the two Portuguese versions.
     /// </para>
     /// </summary>
-    /// <param name="code">Ein Sprachkennzeichen, in beliebiger Schreibweise.</param>
-    /// <returns>Das dreistellige Kennzeichen, oder null, wenn die Seite die Sprache nicht führt.</returns>
+    /// <param name="code">A language code, in any spelling.</param>
+    /// <returns>The three-letter code, or null when the site does not carry the language.</returns>
     public static string? UploadCode(string? code)
     {
         if (ToSite(code) is not { } site)
@@ -255,12 +255,12 @@ public static class OsLanguages
     }
 
     /// <summary>
-    /// Baut den Rückweg aus der Tafel. Zwei Kennzeichen der Seite dürfen auf dasselbe ISO-Kennzeichen
-    /// zeigen (<c>sp</c>/<c>ea</c> sind beide Spanisch); der ERSTE Eintrag gewinnt, und die
-    /// Regionalformen mit eigenem Code werden ausdrücklich danach gesetzt, damit sie nicht überschrieben
-    /// werden.
+    /// Builds the return path from the table. Two site codes may point to the same ISO code
+    /// (<c>sp</c>/<c>ea</c> are both Spanish); the FIRST entry wins, and the
+    /// regional variants with their own code are set explicitly after them, so that they are not
+    /// overwritten.
     /// </summary>
-    /// <returns>ISO-Kennzeichen → Kennzeichen der Seite.</returns>
+    /// <returns>ISO code → site code.</returns>
     private static IReadOnlyDictionary<string, string> BuildByIso()
     {
         var karte = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -269,20 +269,20 @@ public static class OsLanguages
             karte.TryAdd(paar.Value, paar.Key);
         }
 
-        // Die Ausnahmen, in denen die Regionalform die Sprache ist.
+        // The exceptions in which the regional variant is the language.
         karte["pob"] = "pt-br";
         karte["por"] = "pt-pt";
         karte["chi"] = "zh-cn";
 
-        // Kennzeichen, die alte Bestände und ffprobe weiter führen: Norwegisch ist EINE Sprache (die
-        // Seite führt nur <c>no</c>), <c>scc</c> ist das 2017 zurückgezogene Serbokroatisch-Kennzeichen,
-        // <c>mol</c> das 2008 in Rumänisch aufgegangene Moldauisch.
+        // Codes that old inventories and ffprobe still carry: Norwegian is ONE language (the
+        // site carries only <c>no</c>), <c>scc</c> is the Serbo-Croatian code withdrawn in 2017,
+        // <c>mol</c> the Moldavian that merged into Romanian in 2008.
         karte.TryAdd("nob", "no");
         karte.TryAdd("nno", "no");
         karte.TryAdd("scc", "sr");
         karte.TryAdd("mol", "ro");
 
-        // Die amtliche Tabelle kennt beide dreistelligen Formen; die zweite zeigt auf denselben Code.
+        // The official table knows both three-letter forms; the second points to the same code.
         foreach (string form in new[]
         {
             "deu", "fra", "zho", "ces", "ell", "ron", "slk", "isl", "kat", "sqi", "hye", "eus", "mya", "mkd",

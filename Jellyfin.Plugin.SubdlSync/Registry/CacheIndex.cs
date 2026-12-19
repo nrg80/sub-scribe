@@ -7,23 +7,23 @@ using Microsoft.Data.Sqlite;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M1091 (Betreiber-Anweisung 17.12.2026: „Im Prinzip gehoert das dann in eine separate Datenbank.
-/// Ein Index ueber die Cacheinhalte der Extraktionen und der Subtitle-Saves. Der Index muss
-/// regelmaessig zusammen mit dem Loesch- und Zugriffen aktualisiert werden und im Db-Reset und
-/// Refresh (neu schreiben) verankert werden. Und alle Dateizugriffe muessen zuerst in den Index
-/// schauen."): der Bestand des Dateicaches, in einer EIGENEN Datei neben dem Plugin-Store.
+/// F-M1091 (operator order 17.12.2026: "In principle that then belongs in a separate database.
+/// An index over the cache contents of the extractions and of the subtitle saves. The index must
+/// be updated regularly together with the deletions and accesses and be anchored in the db reset and
+/// refresh (rewrite). And all file accesses must look into the index
+/// first."): the inventory of the file cache, in a file of its OWN next to the plugin store.
 /// <para>
-/// Warum getrennt: der Store traegt Urteile ueber Medien (file, sidecar, track), der Cache traegt
-/// geliehene Bytes (Archive, entpackte Spuren). Beides hat verschiedene Lebensdauern — der eine
-/// ueberlebt einen Cache-Purge, der andere nicht. Eine eigene Datei macht den Purge zu einem
-/// einzigen DELETE statt zu einem Verzeichnisdurchlauf.
+/// Why separate: the store carries verdicts about media (file, sidecar, track), the cache carries
+/// borrowed bytes (archives, extracted tracks). Both have different lifetimes — the one
+/// survives a cache purge, the other does not. A file of its own turns the purge into a
+/// single DELETE instead of a directory walk.
 /// </para>
 /// <para>
-/// Jeder Schreibzugriff auf den Cache legt hier eine Zeile an, jeder Treffer zieht
-/// <c>last_used</c> und <c>hits</c> nach, jedes Loeschen und jeder Ablauf entfernt die Zeile.
-/// <see cref="Rebuild"/> schreibt den Index aus dem Verzeichnis neu — der Anker fuer Refresh und
-/// Reset. Fehlt die Datei oder ist sie unlesbar, arbeitet der Cache wie vorher weiter: der Index ist
-/// eine Auskunft, keine Bedingung.
+/// Every write to the cache creates a row here, every hit pulls
+/// <c>last_used</c> and <c>hits</c> along, every deletion and every expiry removes the row.
+/// <see cref="Rebuild"/> rewrites the index from the directory — the anchor for refresh and
+/// reset. If the file is missing or unreadable, the cache keeps working as before: the index is
+/// a report, not a condition.
 /// </para>
 /// </summary>
 public static class CacheIndex
@@ -36,17 +36,17 @@ public static class CacheIndex
     private static string? _lastError;
 
     /// <summary>
-    /// F-M1091: der Index braucht den nativen SQLite-Anbieter, und den startet in diesem Plugin der
-    /// Store (EF). Ohne Store — in Testlaeufen und Diagnosen — bleibt der Index AUS: ein Aufruf des
-    /// Anbieters ohne Start beendet den Prozess, und ein Cache darf niemals den Prozess beenden.
+    /// F-M1091: the index needs the native SQLite provider, and in this plugin the store (EF) starts it.
+    /// Without the store — in test runs and diagnostics — the index stays OFF: a call to the
+    /// provider without a start ends the process, and a cache must never end the process.
     /// </summary>
     public static void MarkHostReady()
     {
         _hostReady = true;
     }
 
-    /// <summary>F-M1091: setzt den Ort der Indexdatei. Ohne Ort bleibt der Index aus.</summary>
-    /// <param name="folder">Der Datenordner des Plugins; null schaltet den Index ab.</param>
+    /// <summary>F-M1091: sets the location of the index file. Without a location the index stays off.</summary>
+    /// <param name="folder">The data folder of the plugin; null switches the index off.</param>
     public static void Configure(string? folder)
     {
         lock (Sync)
@@ -62,8 +62,8 @@ public static class CacheIndex
             {
                 try
                 {
-                    // F-M1091: den nativen Anbieter startet der Store (EF) — siehe MarkHostReady.
-                    // Ein eigener Init-Aufruf hier wuerde Prozesse ohne Anbieter-Bundle beenden.
+                    // F-M1091: the native provider is started by the store (EF) — see MarkHostReady.
+                    // An init call of its own here would end processes without the provider bundle.
                     EnsureSchema();
                     if (!File.Exists(_path))
                     {
@@ -72,7 +72,7 @@ public static class CacheIndex
                 }
                 catch (Exception ex)
                 {
-                    // Ein Index, der sich nicht anlegen laesst, darf den Lauf nicht aufhalten.
+                    // An index that cannot be created must not hold up the run.
                     _lastError = ex.GetType().Name + ": " + ex.Message;
                     _path = null;
                 }
@@ -80,12 +80,12 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: schreibt eine Zeile fuer einen abgelegten Cachekoerper.</summary>
-    /// <param name="kind">Art des Eintrags (archive, extract, sidecar).</param>
-    /// <param name="key">Der logische Schluessel im Cache.</param>
-    /// <param name="path">Die Datei auf der Platte.</param>
-    /// <param name="bytes">Groesse in Bytes.</param>
-    /// <param name="language">Sprache, wenn der Aufrufer sie kennt; sonst aus dem Schluessel.</param>
+    /// <summary>F-M1091: writes a row for a stored cache body.</summary>
+    /// <param name="kind">Kind of the entry (archive, extract, sidecar).</param>
+    /// <param name="key">The logical key in the cache.</param>
+    /// <param name="path">The file on disk.</param>
+    /// <param name="bytes">Size in bytes.</param>
+    /// <param name="language">Language, if the caller knows it; otherwise from the key.</param>
     public static void Record(string kind, string key, string path, long bytes, string? language = null)
     {
         if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(path))
@@ -120,14 +120,14 @@ public static class CacheIndex
             }
             catch (Exception)
             {
-                // siehe Configure: der Index ist Auskunft, keine Bedingung.
+                // see Configure: the index is a report, not a condition.
             }
         }
     }
 
-    /// <summary>F-M1091: ein Treffer — <c>last_used</c> und <c>hits</c> ziehen nach.</summary>
-    /// <param name="kind">Art des Eintrags.</param>
-    /// <param name="key">Der logische Schluessel.</param>
+    /// <summary>F-M1091: a hit — <c>last_used</c> and <c>hits</c> move up.</summary>
+    /// <param name="kind">Kind of the entry.</param>
+    /// <param name="key">The logical key.</param>
     public static void Touch(string kind, string key)
     {
         lock (Sync)
@@ -153,9 +153,9 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: entfernt einen Eintrag, weil die Datei weg ist.</summary>
-    /// <param name="kind">Art des Eintrags.</param>
-    /// <param name="key">Der logische Schluessel.</param>
+    /// <summary>F-M1091: removes an entry because the file is gone.</summary>
+    /// <param name="kind">Kind of the entry.</param>
+    /// <param name="key">The logical key.</param>
     public static void Forget(string kind, string key)
     {
         lock (Sync)
@@ -180,8 +180,8 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: entfernt einen Eintrag ueber seinen Pfad (Loeschen, Ablauf, Trim).</summary>
-    /// <param name="path">Die Datei, die verschwunden ist.</param>
+    /// <summary>F-M1091: removes an entry via its path (deletion, expiry, trim).</summary>
+    /// <param name="path">The file that disappeared.</param>
     public static void ForgetPath(string path)
     {
         lock (Sync)
@@ -205,11 +205,11 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: Groesse und Anzahl aus dem Index — ohne Verzeichnisdurchlauf.</summary>
-    /// <param name="kind">Art des Eintrags; null zaehlt alle.</param>
-    /// <param name="count">Anzahl der Eintraege.</param>
-    /// <param name="bytes">Summe der Groessen.</param>
-    /// <returns>Falsch, wenn der Index fehlt oder leer ist — dann muss der Aufrufer selbst zaehlen.</returns>
+    /// <summary>F-M1091: size and count from the index — without a directory walk.</summary>
+    /// <param name="kind">Kind of the entry; null counts all.</param>
+    /// <param name="count">Number of entries.</param>
+    /// <param name="bytes">Sum of the sizes.</param>
+    /// <returns>False when the index is missing or empty — then the caller has to count itself.</returns>
     public static bool TryTotals(string? kind, out int count, out long bytes)
     {
         count = 0;
@@ -251,12 +251,12 @@ public static class CacheIndex
     }
 
     /// <summary>
-    /// F-M1091: schreibt den Index aus einem Verzeichnis NEU — der Anker fuer Db-Reset und Refresh.
-    /// Zeilen, deren Datei nicht mehr existiert, fallen dabei weg; Dateien ohne Zeile kommen hinzu.
+    /// F-M1091: rewrites the index from a directory — the anchor for db reset and refresh.
+    /// Rows whose file no longer exists drop out; files without a row are added.
     /// </summary>
-    /// <param name="folder">Das Verzeichnis des Caches.</param>
-    /// <param name="pattern">Das Dateimuster (z. B. <c>*.zip</c>).</param>
-    /// <returns>Anzahl der Eintraege nach dem Neuaufbau; -1, wenn der Index nicht bereit ist.</returns>
+    /// <param name="folder">The directory of the cache.</param>
+    /// <param name="pattern">The file pattern (e.g. <c>*.zip</c>).</param>
+    /// <returns>Number of entries after the rebuild; -1 when the index is not ready.</returns>
     public static int Rebuild(string folder, string pattern)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
@@ -341,8 +341,8 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: leert den Index ganz oder je Art — der Anker fuer den Db-Reset.</summary>
-    /// <param name="kind">Art des Eintrags; null leert alles.</param>
+    /// <summary>F-M1091: empties the index entirely or per kind — the anchor for the db reset.</summary>
+    /// <param name="kind">Kind of the entry; null empties everything.</param>
     public static void Clear(string? kind = null)
     {
         lock (Sync)
@@ -370,15 +370,15 @@ public static class CacheIndex
         }
     }
 
-    /// <summary>F-M1091: eine Zeile fuer die Diagnose — Ort, Zeilen je Art, Bytes.</summary>
-    /// <returns>Kurzbeschreibung; "aus", wenn kein Index konfiguriert ist.</returns>
+    /// <summary>F-M1091: a row for diagnostics — location, rows per kind, bytes.</summary>
+    /// <returns>Short description; "off" when no index is configured.</returns>
     public static string Describe()
     {
         lock (Sync)
         {
             if (!Ready())
             {
-                // F-M1091: "off" ohne Grund ist keine Auskunft — hier steht, warum.
+                // F-M1091: "off" without a reason is no report — here it says why.
                 if (!IsServerProcess())
                 {
                     return "cache index: off (not the server process)";
@@ -428,9 +428,9 @@ public static class CacheIndex
     }
 
     /// <summary>
-    /// F-M1092: die Sprache steht in den Schluesseln, die die Quellen selbst bilden — `tvst.12.1.en`,
-    /// `subf2m-&lt;slug&gt;-de-123`. Wo sie fehlt (os-/msub-/subsource-Schluessel), bleibt das Feld leer,
-    /// bis der Aufrufer sie kennt; `Record` nimmt sie dann als Parameter.
+    /// F-M1092: the language stands in the keys that the sources form themselves — `tvst.12.1.en`,
+    /// `subf2m-&lt;slug&gt;-de-123`. Where it is missing (os-/msub-/subsource keys), the field stays empty
+    /// until the caller knows it; `Record` then takes it as a parameter.
     /// </summary>
     private static string? LanguageOfKey(string? key)
     {
@@ -491,13 +491,13 @@ public static class CacheIndex
         => fileName.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
 
     /// <summary>
-    /// F-M1091: ohne die native SQLite-Bibliothek beendet der erste Verbindungsaufbau den Prozess
-    /// (SIGABRT, nicht abfangbar). Testlaeufe kopieren das Plugin ohne seine <c>runtimes/</c> — dort
-    /// bleibt der Index deshalb aus, statt den Prozess zu riskieren.
+    /// F-M1091: without the native SQLite library the first connection setup ends the process
+    /// (SIGABRT, not catchable). Test runs copy the plugin without its <c>runtimes/</c> — there
+    /// the index therefore stays off instead of risking the process.
     /// </summary>
     /// <summary>
-    /// F-M1091: der Index laeuft nur im Serverprozess. Testlaeufe und Werkzeuge laden das Plugin ohne
-    /// seine native SQLite-Ablage; dort bleibt er aus, statt den Prozess zu beenden.
+    /// F-M1091: the index runs only in the server process. Test runs and tools load the plugin without
+    /// its native SQLite store; there it stays off instead of ending the process.
     /// </summary>
     private static bool IsServerProcess()
     {
@@ -518,7 +518,7 @@ public static class CacheIndex
         {
             string basis = AppContext.BaseDirectory;
 
-            // Linux heisst die Bibliothek libe_sqlite3.so, Windows e_sqlite3.dll, macOS libe_sqlite3.dylib.
+            // On Linux the library is called libe_sqlite3.so, on Windows e_sqlite3.dll, on macOS libe_sqlite3.dylib.
             if (System.Linq.Enumerable.Any(Directory.EnumerateFiles(basis, "*e_sqlite3*", SearchOption.TopDirectoryOnly)))
             {
                 return true;
@@ -557,8 +557,8 @@ public static class CacheIndex
             "CREATE INDEX IF NOT EXISTS ix_cache_entry_path ON cache_entry(path);";
         cmd.ExecuteNonQuery();
 
-        // F-M1092: eine Indexdatei aus F-M1091 kennt die Sprachspalte nicht — CREATE TABLE IF NOT
-        // EXISTS aendert keine bestehende Tabelle. Der Zusatz laeuft deshalb als eigener Schritt.
+        // F-M1092: an index file from F-M1091 does not know the language column — CREATE TABLE IF NOT
+        // EXISTS does not change an existing table. The addition therefore runs as its own step.
         using var pruefen = cn.CreateCommand();
         pruefen.CommandText = "SELECT COUNT(*) FROM pragma_table_info('cache_entry') WHERE name='lang'";
         if (Convert.ToInt32(pruefen.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)

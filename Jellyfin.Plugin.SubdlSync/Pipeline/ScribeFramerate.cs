@@ -90,7 +90,7 @@ public static class ScribeFramerate
 
     /// <summary>
     /// Maps the item's video stream to SubDL's code, using the AVERAGE rate first and the REAL one as
-    /// the fallback (operator order 18.10.2026 "dann bauen").
+    /// the fallback (operator order 18.10.2026: "then build it").
     /// </summary>
     /// <remarks>
     /// Neither field is trustworthy on its own — measured over the operator's 2302 video files, they

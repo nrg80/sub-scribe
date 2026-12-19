@@ -54,51 +54,51 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877 (Betreiber-Anweisung 01.12.2026: „nur tvst und mst banner entfernen. Vielleicht nicht
-    /// ganz so scharfe Kriterien"): erkannt wird die Bannerzeile der Sammelseiten allein an
-    /// ihrem Gastgeber-Namen im Text. Nummer und Zeitzeile werden NICHT geprüft — die schreiben beide
-    /// Seiten ohnehin regelwidrig (`00:00:0,500 --> 00:00:2,00`, einstellige Sekunden), also taugen
-    /// sie nicht als Bedingung. Gemessen 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
-    /// `www.moviesubtitles.org` — je Datei genau eine solche Zeile, als letzter Block.
+    /// F-M877 (operator instruction 01.12.2026: "only remove tvst and mst banners. Maybe not
+    /// quite such strict criteria"): the banner line of the aggregator pages is recognised by its
+    /// host name in the text alone. Number and time line are NOT checked — both
+    /// sites write them irregularly anyway (`00:00:0,500 --> 00:00:2,00`, single-digit seconds), so they are
+    /// useless as a condition. Measured 01.12.2026: tvst `www.tvsubtitles.net`, moviesubtitles.org
+    /// `www.moviesubtitles.org` — exactly one such line per file, as the last block.
     /// <para>
-    /// F-M882 (Betreiber-Anweisung 02.12.2026: „Addicte7ed.com bitte ebenfalls zusammen mit mst und
-    /// tvst bannern entfernen"): addic7ed.com steht als dritter Gastgeber auf der Liste. Gemessen
-    /// 02.12.2026 an 31 gespeicherten Untertiteln von opensubtitles.com: genau einer trug eine solche
-    /// Zeile (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). Erkannt wird sie wie die
-    /// anderen am Gastgeber-Namen — die Zeile ist eine Gutschrift, kein Dialog, und sie kam durch,
-    /// weil opensubtitles.com nie auf der Liste stand.
+    /// F-M882 (operator instruction 02.12.2026: "Please also remove Addicte7ed.com together with the mst and
+    /// tvst banners"): addic7ed.com stands as the third host on the list. Measured
+    /// 02.12.2026 on 31 stored subtitles from opensubtitles.com: exactly one carried such a
+    /// line (`Se7enOfNin9 for addic7ed.com`, The Hunting Party S02E06). It is recognised like the
+    /// others by the host name — the line is a credit, not dialogue, and it got through
+    /// because opensubtitles.com never stood on the list.
     /// </para>
     /// <para>
-    /// F-M934 (Betreiber-Anweisung 08.12.2026: „Dann f2m in die bannerliste aufnehmen"): f2m.top steht als
-    /// vierter Gastgeber auf der Liste. Gemessen 08.12.2026 am Testkorpus von subf2m.co: 4 von 329 Dateien
-    /// trugen die Zeile `<font color=#ff0000>[ wWw.F2M.Top ]</font>`, dazu einzelne Gutschriften mit
-    /// Spendenlink. Der Gastgeber steht als Ausdruck mit Punkt (`f2m\.top`), weil der Punkt sonst ein
-    /// beliebiges Zeichen wäre.
+    /// F-M934 (operator instruction 08.12.2026: "Then add f2m to the banner list"): f2m.top stands as the
+    /// fourth host on the list. Measured 08.12.2026 on the test corpus of subf2m.co: 4 of 329 files
+    /// carried the line `<font color=#ff0000>[ wWw.F2M.Top ]</font>`, plus individual credits with a
+    /// donation link. The host stands as an expression with a dot (`f2m\.top`), because otherwise the dot would be
+    /// any character.
     /// </para>
     /// </summary>
     private static readonly string[] SiteBannerHosts =
         { "tvsubtitles.net", "moviesubtitles.org", "addic7ed.com", @"f2m\.top" };
 
     /// <summary>
-    /// F-M883 (Betreiber-Anweisung 02.12.2026: „Wie banner bitte extern in eine json schreiben mit
-    /// regexes, die aus subs zu entfernen sind" und „Bannerzeilen unter expert gui download aus der
-    /// gui editierbar"): die Liste ist eine Einstellung, nicht mehr Code. Hier steht nur noch die
-    /// VORGABE — sie gilt, solange die Einstellung leer ist, und sie ist das, was ein frisch
-    /// installiertes Plugin entfernt.
+    /// F-M883 (operator instruction 02.12.2026: "Please write the banners externally into a json with
+    /// regexes that are to be removed from subs" and "banner lines editable under expert gui download from the
+    /// gui"): the list is a setting, no longer code. Only the
+    /// DEFAULT stands here — it applies as long as the setting is empty, and it is what a freshly
+    /// installed plugin removes.
     /// </summary>
     public static IReadOnlyList<string> DefaultBannerHosts => SiteBannerHosts;
 
-    /// <summary>F-M883: die Vorgabe als kompilierte Ausdrücke (einmal je Prozess).</summary>
+    /// <summary>F-M883: the default as compiled expressions (once per process).</summary>
     private static readonly Regex[] DefaultBannerRegex = CompileBannerPatterns(SiteBannerHosts)!;
 
     /// <summary>
-    /// F-M883: wandelt eine Liste von Mustern in kompilierte Ausdrücke. Ein Muster ohne
-    /// Regex-Sonderzeichen ist ein Teilstring-Vergleich — das ist der Fall der drei Gastgeber.
-    /// Ein unbrauchbares Muster wird EINZELN verworfen, nicht die ganze Liste: ein Tippfehler in
-    /// Zeile 3 darf nicht dazu führen, dass Zeile 1 und 2 nicht mehr greifen.
+    /// F-M883: turns a list of patterns into compiled expressions. A pattern without
+    /// regex metacharacters is a substring comparison — that is the case of the three hosts.
+    /// An unusable pattern is discarded ON ITS OWN, not the whole list: a typo in
+    /// line 3 must not mean that lines 1 and 2 stop matching.
     /// </summary>
-    /// <param name="muster">Muster, je Zeile eines.</param>
-    /// <returns>Die brauchbaren Ausdrücke; leer, wenn keines übrig bleibt.</returns>
+    /// <param name="muster">Patterns, one per line.</param>
+    /// <returns>The usable expressions; empty when none is left.</returns>
     public static Regex[]? CompileBannerPatterns(IEnumerable<string>? muster)
     {
         if (muster is null)
@@ -122,14 +122,14 @@ public static class QaGates
             }
             catch (ArgumentException)
             {
-                // unbrauchbares Muster: überspringen. Der Aufrufer meldet es einmal.
+                // unusable pattern: skip it. The caller reports it once.
             }
         }
 
         return liste.ToArray();
     }
 
-    /// <summary>F-M883: die Vorgabe als Ausdrücke.</summary>
+    /// <summary>F-M883: the default as expressions.</summary>
     public static IReadOnlyList<Regex> DefaultBannerPatterns => DefaultBannerRegex;
 
     private static readonly Regex TagRegex = new(@"<[^>]*>|\{[^}]*\}|\[[^\]]*\]", RegexOptions.Compiled);
@@ -174,18 +174,18 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877: ist dieser Cue-Text eine Werbe-/Bannerzeile? Gemessen wird am Text ohne Markup.
+    /// F-M877: is this cue text an advertising/banner line? The check runs on the text without markup.
     /// </summary>
-    /// <param name="text">Der Text des Cues.</param>
-    /// <returns>True, wenn er ein URL-Token trägt.</returns>
+    /// <param name="text">The text of the cue.</param>
+    /// <returns>True when it carries a URL token.</returns>
     public static bool IsBannerCue(string? text) => IsBannerCue(text, DefaultBannerRegex);
 
     /// <summary>
-    /// F-M883: dieselbe Frage mit einer von außen gereichten Musterliste (Einstellung).
+    /// F-M883: the same question with a pattern list supplied from outside (setting).
     /// </summary>
-    /// <param name="text">Der Text des Cues.</param>
-    /// <param name="muster">Die kompilierten Muster.</param>
-    /// <returns>True, wenn eines der Muster im Text ohne Markup trifft.</returns>
+    /// <param name="text">The text of the cue.</param>
+    /// <param name="muster">The compiled patterns.</param>
+    /// <returns>True when one of the patterns matches the text without markup.</returns>
     public static bool IsBannerCue(string? text, IEnumerable<Regex> muster)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -193,10 +193,10 @@ public static class QaGates
             return false;
         }
 
-        // F-M934: geprueft wird der bereinigte UND der rohe Text. Die Bannerzeile von f2m.top steht
-        // vollstaendig in Markup (`<font …>[ wWw.F2M.Top ]</font>`); die Bereinigung nimmt das `[…]`
-        // mit weg, danach bleibt nur Leerraum — ein Muster auf den Gastgeber haette dort NIE gegriffen
-        // und waere ein toter Eintrag in der Liste. Gemessen 08.12.2026 an der echten Zeile.
+        // F-M934: both the cleaned AND the raw text are checked. The banner line of f2m.top stands
+        // entirely in markup (`<font …>[ wWw.F2M.Top ]</font>`); the cleanup takes the `[…]`
+        // away with it, after which only whitespace is left — a pattern on the host would NEVER have matched
+        // there and would be a dead entry in the list. Measured 08.12.2026 on the real line.
         string klar = TagRegex.Replace(text, " ");
         foreach (Regex ausdruck in muster)
         {
@@ -210,20 +210,20 @@ public static class QaGates
     }
 
     /// <summary>
-    /// F-M877: die Werbe-/Bannerzeilen aus einer SRT entfernen und die Zähler neu vergeben. Was
-    /// übrig bleibt, ist der Dialog; die Datei bleibt sonst unverändert.
+    /// F-M877: remove the advertising/banner lines from an SRT and renumber the counters. What
+    /// is left is the dialogue; the file otherwise stays unchanged.
     /// </summary>
-    /// <param name="content">Die SRT als Text.</param>
-    /// <returns>Der bereinigte Text und die Zahl der entfernten Blöcke.</returns>
+    /// <param name="content">The SRT as text.</param>
+    /// <returns>The cleaned text and the number of removed blocks.</returns>
     public static (string Content, int Removed) StripBanners(string content)
         => StripBanners(content, DefaultBannerRegex);
 
     /// <summary>
-    /// F-M883: dieselbe Bereinigung mit einer von außen gereichten Musterliste (Einstellung).
+    /// F-M883: the same cleanup with a pattern list supplied from outside (setting).
     /// </summary>
-    /// <param name="content">Die SRT als Text.</param>
-    /// <param name="muster">Die kompilierten Muster.</param>
-    /// <returns>Der bereinigte Text und die Zahl der entfernten Blöcke.</returns>
+    /// <param name="content">The SRT as text.</param>
+    /// <param name="muster">The compiled patterns.</param>
+    /// <returns>The cleaned text and the number of removed blocks.</returns>
     public static (string Content, int Removed) StripBanners(string content, IEnumerable<Regex> muster)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -299,14 +299,14 @@ public static class QaGates
     /// <returns>The house form of the detected language (ISO 639-2/T, e.g. "DEU", "ENG"), or null
     /// when undetectable. F-M802: the library speaks ISO 639-1 and nothing else, so its answer is
     /// translated at this seam before any consumer compares it.</returns>
-    /// <summary>F-M1085: ein Erkenner fuer den ganzen Prozess — das Modell kostet rund 45 MB.</summary>
+    /// <summary>F-M1085: one detector for the whole process — the model costs around 45 MB.</summary>
     private static readonly object DetectorGate = new();
     private static global::LanguageDetection.LanguageDetector? _detector;
 
     /// <summary>
-    /// F-M1086: gibt das Modell am Laufende frei. Ein Erkenner kostet rund 45 MB; sie bis zum
-    /// naechsten Neustart zu halten waere billiger als ein Bau je Pruefung, aber immer noch 45 MB,
-    /// die kein Lauf braucht. Der naechste Lauf baut ihn einmal neu.
+    /// F-M1086: releases the model at the end of the run. One detector costs around 45 MB; keeping it until the
+    /// next restart would be cheaper than one build per check, but still 45 MB
+    /// that no run needs. The next run builds it once anew.
     /// </summary>
     public static void ReleaseDetector()
     {
@@ -341,9 +341,9 @@ public static class QaGates
 
         try
         {
-            // F-M1085: der Erkenner wird EINMAL gebaut. Vorher entstand hier je Aufruf ein neuer
-            // LanguageDetector samt AddAllLanguages() — das lud jedes Mal das ganze CLD2-Modell.
-            // Gemessen am 17.12.2026: 44,6 MB je Mitglied, 13 Mitglieder = 580 MB je Staffelpack.
+            // F-M1085: the detector is built ONCE. Before, a new LanguageDetector together with AddAllLanguages()
+            // arose here on every call — that loaded the whole CLD2 model each time.
+            // Measured on 17.12.2026: 44,6 MB per member, 13 members = 580 MB per season pack.
             string detected;
             lock (DetectorGate)
             {

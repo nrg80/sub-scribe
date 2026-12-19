@@ -3,30 +3,30 @@
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M1006: ein gezaehlter Vorgang — eine Zeile, die nie ueberschrieben wird.
+/// F-M1006: a counted operation — a row that is never overwritten.
 /// <para>
-/// Der Anlass: die Summenzeile <c>status_stats</c> wurde direkt fortgeschrieben. Ein Lauf, der seine
-/// Zahlen zweimal meldet (Wiederholung nach einem Fehlschlag, Neustart mitten im Schreiben), zaehlte
-/// sie zweimal — und eine verlorene Zeile liess sich hinterher nicht mehr herstellen, weil es keine
-/// Quelle gab, aus der man sie haette neu bauen koennen.
+/// The reason: the summary row <c>status_stats</c> used to be advanced in place. A run that reports its
+/// numbers twice (a retry after a failure, a restart in the middle of a write) counted
+/// them twice — and a lost row could no longer be reconstructed afterwards, because there was no
+/// source from which one could have rebuilt it.
 /// </para>
 /// <para>
-/// Deshalb steht jedes Delta jetzt als eigene Zeile hier. Die Kennung ist
-/// <c>&lt;vorgang&gt;|&lt;spalte&gt;</c>: derselbe Vorgang kann seine Zahl beliebig oft melden, sie
-/// landet genau einmal. Die Summenzeile ist nur noch die abgeleitete Anzeige davon.
+/// That is why every delta now stands here as its own row. The identifier is
+/// <c>&lt;vorgang&gt;|&lt;spalte&gt;</c>: the same operation may report its number as often as it likes, it
+/// lands exactly once. The summary row is only the derived display of that.
 /// </para>
 /// </summary>
 public class CountEventEntity
 {
-    /// <summary>Kennung des Ereignisses — <c>&lt;Vorgang&gt;|&lt;Spalte&gt;</c>, damit ein Vorgang je Spalte genau einmal zaehlt.</summary>
+    /// <summary>Identifier of the event — <c>&lt;Vorgang&gt;|&lt;Spalte&gt;</c>, so that each operation counts exactly once per column.</summary>
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Die Spalte der Statistik, die dieses Ereignis fortschreibt (z. B. <c>Uploaded</c>).</summary>
+    /// <summary>The statistics column that this event advances (e.g. <c>Uploaded</c>).</summary>
     public string Kind { get; set; } = string.Empty;
 
-    /// <summary>Das Delta dieses Vorgangs in dieser Spalte.</summary>
+    /// <summary>The delta of this operation in this column.</summary>
     public long Units { get; set; }
 
-    /// <summary>Wann der Vorgang gebucht wurde (UTC).</summary>
+    /// <summary>When the operation was booked (UTC).</summary>
     public System.DateTime CreatedAt { get; set; }
 }

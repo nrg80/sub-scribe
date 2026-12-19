@@ -18,49 +18,49 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: die EINE kleine gemeinsame Hilfe für die Einstellungsdateien der Quellen. Sie kennt den
-/// Pfad, das Lesen (fehlende Datei = leere Werte), das atomare Schreiben (temporäre Datei + Verschieben),
-/// die Rechte (0600) und die Vorgaben einer Erklärung — sonst nichts.
+/// F-M683: the ONE small shared helper for the settings files of the sources. It knows the
+/// path, the reading (missing file = empty values), the atomic write (temporary file + move),
+/// the permissions (0600) and the defaults of a declaration — nothing else.
 /// <para>
-/// WARUM DIE REGELN HIER STEHEN UND NICHT DREIMAL. Drei Engines, drei Dateien: läge das Schreiben in
-/// jeder Engine, gäbe es drei Fassungen von „atomar" und drei Chancen, eine Datei halb zu schreiben.
-/// Die Rechte 0600 sind keine Zierde — die Datei führt Zugänge (SubDL-API-Schlüssel), und der
-/// Datenordner eines Jellyfin-Servers ist nicht zwingend nur für den Dienst lesbar.
+/// WHY THE RULES STAND HERE AND NOT THREE TIMES. Three engines, three files: if the writing lay in
+/// every engine, there would be three versions of "atomic" and three chances to write a file half way.
+/// The 0600 permissions are no decoration — the file carries accesses (SubDL API key), and the
+/// data folder of a Jellyfin server is not necessarily readable by the service alone.
 /// </para>
 /// <para>
-/// WARUM EINE KAPUTTE DATEI NUR EINE QUELLE TRIFFT. <see cref="Load"/> wirft nie. Es liefert entweder
-/// Werte oder einen Klartext-Hinweis; der Aufrufer macht daraus „diese Quelle ist nicht eingerichtet".
-/// Die anderen Quellen lesen ihre eigenen Dateien und merken davon nichts.
+/// WHY A BROKEN FILE HITS ONLY ONE SOURCE. <see cref="Load"/> never throws. It returns either
+/// values or a plain-text note; the caller makes "this source is not configured" out of it.
+/// The other sources read their own files and notice nothing of it.
 /// </para>
 /// </summary>
 public static class SourceSettingsFile
 {
-    /// <summary>Der Unterordner im Datenordner, in dem die Dateien der Quellen liegen.</summary>
+    /// <summary>The subfolder in the data folder in which the files of the sources live.</summary>
     public const string FolderName = "sources";
 
-    /// <summary>Die Form der Datei. Steht als <c>schema</c> in der Datei; eine andere Zahl gilt nicht.</summary>
+    /// <summary>The shape of the file. Stands in the file as <c>schema</c>; another number does not count.</summary>
     public const int SchemaVersion = 1;
 
-    /// <summary>F-M683: dieselbe Zahl als Text — sie steht im Namen der Übernahme-Marke (<c>.seed-1</c>).</summary>
+    /// <summary>F-M683: the same number as text — it stands in the name of the takeover mark (<c>.seed-1</c>).</summary>
     public const string SchemaNumber = "1";
 
-    /// <summary>Die Endung der Dateien.</summary>
+    /// <summary>The extension of the files.</summary>
     public const string Extension = ".json";
 
-    /// <summary>F-M683: der Ordner der Quellen-Einstellungen in einem Datenordner.</summary>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <returns>Der Ordner <c>&lt;Datenordner&gt;/sources</c>.</returns>
+    /// <summary>F-M683: the folder of the source settings in a data folder.</summary>
+    /// <param name="dataDir">The data folder of the plugin.</param>
+    /// <returns>The folder <c>&lt;data folder&gt;/sources</c>.</returns>
     public static string DirIn(string dataDir) => Path.Combine(dataDir, FolderName);
 
     /// <summary>
-    /// F-M683: die Datei EINER Quelle — <c>&lt;Datenordner&gt;/sources/&lt;key&gt;.json</c>. Der Schlüssel
-    /// wird geprüft, damit kein Pfad aus ihm herausführen kann und zwei Quellen nie dieselbe Datei
+    /// F-M683: the file of ONE source — <c>&lt;data folder&gt;/sources/&lt;key&gt;.json</c>. The key
+    /// is checked so that no path can lead out of it and two sources never get the same file.
     /// bekommen.
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <returns>Der volle Pfad der Datei.</returns>
-    /// <exception cref="ArgumentException">Der Schlüssel ist leer oder trägt Zeichen, die kein Schlüssel sind.</exception>
+    /// <param name="dataDir">The data folder of the plugin.</param>
+    /// <param name="key">The source key.</param>
+    /// <returns>The full path of the file.</returns>
+    /// <exception cref="ArgumentException">The key is empty or carries characters that are not part of a key.</exception>
     public static string PathIn(string dataDir, string key)
     {
         if (!IsSafeKey(key))
@@ -71,9 +71,9 @@ public static class SourceSettingsFile
         return Path.Combine(DirIn(dataDir), key + Extension);
     }
 
-    /// <summary>F-M683: ist der Schlüssel als Dateiname brauchbar (Buchstaben, Ziffern, <c>-</c>, <c>_</c>)?</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <returns>Wahr, wenn er als Dateiname zulässig ist.</returns>
+    /// <summary>F-M683: is the key usable as a file name (letters, digits, <c>-</c>, <c>_</c>)?</summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>True when it is admissible as a file name.</returns>
     public static bool IsSafeKey(string? key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 64)
@@ -93,19 +93,19 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: liest die Datei einer Quelle. Fehlt sie, sind die Werte leer und die Vorgaben gelten; ist
-    /// sie unlesbar, kaputt oder gehört sie einer anderen Quelle, steht der Grund im Klartext in
-    /// <see cref="SourceSettings.Problem"/> — geworfen wird nie.
+    /// F-M683: reads the file of a source. If it is missing, the values are empty and the defaults apply; if
+    /// it is unreadable, broken or belongs to another source, the reason stands in plain text in
+    /// <see cref="SourceSettings.Problem"/> — nothing is ever thrown.
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins (null/leer = kein Ordner: leere Werte).</param>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="schema">Die erklärten Felder dieser Quelle.</param>
+    /// <param name="dataDir">The data folder of the plugin (null/empty = no folder: empty values).</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="schema">The declared fields of this source.</param>
     /// <param name="logger">
-    /// F-M684: der Logger, der einen LESEFEHLER meldet. Bis F-M683 war ein unlesbares File still — der
-    /// Hinweis stand nur in der Antwort des Endpunkts, und im Log sah eine kaputte Quelldatei wie eine
-    /// nicht eingerichtete Quelle aus.
+    /// F-M684: the logger that reports a READ ERROR. Until F-M683 an unreadable file was silent — the
+    /// note stood only in the endpoint's answer, and in the log a broken source file looked like an
+    /// unconfigured source.
     /// </param>
-    /// <returns>Die Einstellungen dieser Quelle.</returns>
+    /// <returns>The settings of this source.</returns>
     public static SourceSettings Load(
         string? dataDir, string key, IReadOnlyList<SourceField> schema, ILogger? logger = null)
     {
@@ -145,14 +145,14 @@ public static class SourceSettingsFile
             if (!root.TryGetProperty("key", out JsonElement keyElement)
                 || keyElement.ValueKind != JsonValueKind.String)
             {
-                return Broken(key, schema, path, logger, "die Datei nennt ihren Quellenschlüssel nicht");
+                return Broken(key, schema, path, logger, "the file does not name its source key");
             }
 
             string dateiKey = keyElement.GetString() ?? string.Empty;
             if (!string.Equals(dateiKey, key, StringComparison.Ordinal))
             {
-                // Zwei Quellen dürfen nie dieselbe Datei benutzen: eine kopierte Datei gilt nicht.
-                return Broken(key, schema, path, logger, "die Datei gehört zur Quelle '" + dateiKey + "'");
+                // Two sources must never use the same file: a copied file does not count.
+                return Broken(key, schema, path, logger, "the file belongs to source '" + dateiKey + "'");
             }
 
             var werte = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -176,21 +176,21 @@ public static class SourceSettingsFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            // Der Hinweis nennt Art und Grund, NIE den Inhalt: eine Meldung über eine Datei mit
-            // Zugängen darf keinen Zugang tragen (eine JsonException-Zeile kann Text zitieren).
+            // The note names kind and reason, NEVER the content: a message about a file with
+            // accesses must not carry an access (a JsonException line can quote text).
             return Broken(key, schema, path, logger, "die Datei ist nicht lesbar (" + ex.GetType().Name + ")");
         }
     }
 
     /// <summary>
-    /// F-M683: schreibt die Werte EINER Quelle — atomar (temporäre Datei im selben Ordner, dann
-    /// Verschieben) und mit Rechten 0600. Andere Dateien werden nicht angefasst.
+    /// F-M683: writes the values of ONE source — atomically (temporary file in the same folder, then
+    /// a move) and with 0600 permissions. Other files are not touched.
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="schema">Die erklärten Felder — ihre Reihenfolge ist die Reihenfolge in der Datei.</param>
-    /// <param name="values">Die zu schreibenden Werte als Text; fehlende Felder werden nicht geschrieben.</param>
-    /// <returns>Der Pfad der geschriebenen Datei.</returns>
+    /// <param name="dataDir">The data folder of the plugin.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="schema">The declared fields — their order is the order in the file.</param>
+    /// <param name="values">The values to write as text; missing fields are not written.</param>
+    /// <returns>The path of the written file.</returns>
     public static string Save(
         string dataDir, string key, IReadOnlyList<SourceField> schema, IReadOnlyDictionary<string, string> values)
     {
@@ -216,8 +216,8 @@ public static class SourceSettingsFile
                 continue;
             }
 
-            // Ein leeres Geheimnis ist KEIN Wert — es wird nicht geschrieben, damit „nicht gesetzt"
-            // nicht als leerer Eintrag in der Datei steht.
+            // An empty secret is NO value — it is not written, so that "not set"
+            // does not stand in the file as an empty entry.
             if (feld.IsSecret && string.IsNullOrEmpty(roh))
             {
                 continue;
@@ -246,11 +246,11 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: die Vorgaben einer Erklärung als Werte-Map — die Grundlage der Übernahme beim ersten
-    /// Start. Ein Geheimnis trägt keine Vorgabe und steht deshalb nicht darin.
+    /// F-M683: the defaults of a declaration as a value map — the basis of the takeover on the first
+    /// start. A secret carries no default and therefore does not stand in it.
     /// </summary>
-    /// <param name="schema">Die erklärten Felder.</param>
-    /// <returns>Feldname → Vorgabe.</returns>
+    /// <param name="schema">The declared fields.</param>
+    /// <returns>Field name → default.</returns>
     public static Dictionary<string, string> Defaults(IReadOnlyList<SourceField> schema)
     {
         var werte = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -266,19 +266,19 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M691: liest EIN Wahrheitsfeld (einen Schalter) aus der Datei einer Quelle, OHNE deren Erklärung
-    /// zu kennen. Nötig, weil die Richtungsschalter einer Quelle an Stellen gefragt werden, die das
-    /// Schema dieser Quelle nicht zur Hand haben (Aufgaben, Endpunkt-Filter, Ablaufsteuerung).
+    /// F-M691: reads ONE boolean field (a switch) from the file of a source, WITHOUT knowing its declaration.
+    /// Needed because the direction switches of a source are asked at places that do not have the
+    /// schema of that source at hand (tasks, endpoint filters, flow control).
     /// <para>
-    /// Dieselben Bedingungen wie <see cref="Load"/>: Schema-Zahl, Quellenschlüssel, sichere Form. Alles
-    /// andere — keine Datei, kein Feld, ein fremder Wert, eine kaputte Datei — ergibt <c>null</c>, also
-    /// „die Datei sagt nichts". Geworfen wird nie, und gelesen wird nichts außer diesem einen Feld.
+    /// The same conditions as <see cref="Load"/>: schema number, source key, safe shape. Everything
+    /// else — no file, no field, a foreign value, a broken file — yields <c>null</c>, that is
+    /// "the file says nothing". Nothing is ever thrown, and nothing is read but this one field.
     /// </para>
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins (null/leer = kein Ordner: null).</param>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="fieldKey">Der Feldname des Schalters.</param>
-    /// <returns>Der gespeicherte Wahrheitswert, oder null.</returns>
+    /// <param name="dataDir">The data folder of the plugin (null/empty = no folder: null).</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="fieldKey">The field name of the switch.</param>
+    /// <returns>The stored boolean, or null.</returns>
     public static bool? ReadFlag(string? dataDir, string key, string fieldKey)
     {
         if (string.IsNullOrWhiteSpace(dataDir) || string.IsNullOrWhiteSpace(key)
@@ -314,8 +314,8 @@ public static class SourceSettingsFile
                 JsonValueKind.True => true,
                 JsonValueKind.False => false,
 
-                // Ein als Text abgelegter Schalter ("true"/"false") zählt auch — die Datei ist von Hand
-                // lesbar, und ein Bearbeiter soll sie nicht deshalb kaputt machen.
+                // A switch stored as text ("true"/"false") also counts — the file is readable by hand,
+                // and an editor should not break it because of that.
                 JsonValueKind.String => bool.TryParse(flag.GetString(), out bool als)
                     ? als
                     : (bool?)null,
@@ -329,10 +329,10 @@ public static class SourceSettingsFile
     }
 
     /// <summary>
-    /// F-M683: setzt die Rechte des Ordners auf 0700 — nur der Eigentümer betritt ihn. 0600 wäre hier
-    /// falsch: ohne das Ausführungsrecht kommt niemand mehr an die Dateien darin.
+    /// F-M683: sets the permissions of the folder to 0700 — only the owner enters it. 0600 would be
+    /// wrong here: without the execute permission nobody gets to the files inside.
     /// </summary>
-    /// <param name="path">Der Ordner.</param>
+    /// <param name="path">The folder.</param>
     public static void RestrictFolderToOwner(string path)
     {
         if (OperatingSystem.IsWindows())
@@ -346,12 +346,12 @@ public static class SourceSettingsFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // Siehe RestrictToOwner: das Speichern darf daran nicht scheitern.
+            // See RestrictToOwner: saving must not fail because of it.
         }
     }
 
-    /// <summary>F-M683: setzt die Rechte einer Datei auf 0600 (nur der Eigentümer liest und schreibt).</summary>
-    /// <param name="path">Die Datei oder der Ordner.</param>
+    /// <summary>F-M683: sets the permissions of a file to 0600 (only the owner reads and writes).</summary>
+    /// <param name="path">The file or the folder.</param>
     public static void RestrictToOwner(string path)
     {
         if (OperatingSystem.IsWindows())
@@ -365,8 +365,8 @@ public static class SourceSettingsFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // Kein Grund, das Speichern scheitern zu lassen: die Datei ist geschrieben. Der Aufrufer
-            // kann die Rechte prüfen (die Suite tut es).
+            // No reason to let saving fail: the file is written. The caller
+            // can check the permissions (the suite does).
         }
     }
 
@@ -375,7 +375,7 @@ public static class SourceSettingsFile
         WriteIndented = true,
     };
 
-    /// <summary>F-M683: ein Wert in der Form seiner Art — Schalter als wahr/falsch, Zahl als Zahl, sonst Text.</summary>
+    /// <summary>F-M683: a value in the shape of its kind — switch as true/false, number as a number, otherwise text.</summary>
     private static object Typed(SourceField feld, string roh) => feld.Kind switch
     {
         SourceFieldKind.Switch => string.Equals(roh, "true", StringComparison.OrdinalIgnoreCase)
@@ -387,7 +387,7 @@ public static class SourceSettingsFile
         _ => roh,
     };
 
-    /// <summary>F-M683: ein JSON-Wert als Text — Objekte und Listen sind kein Einstellungswert.</summary>
+    /// <summary>F-M683: a JSON value as text — objects and lists are not a setting value.</summary>
     private static string? AsText(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.String => element.GetString() ?? string.Empty,
@@ -399,15 +399,15 @@ public static class SourceSettingsFile
     };
 
     /// <summary>
-    /// F-M684: ein unlesbares File — der Klartext-Grund geht in die Einstellungen, in eine Logzeile und
-    /// in den Zähler dieser Quelle. Die Zeile nennt Quelle und Grund, NIE einen Wert aus der Datei.
+    /// F-M684: an unreadable file — the plain-text reason goes into the settings, into a log line and
+    /// into the counter of this source. The line names source and reason, NEVER a value from the file.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="schema">Die erklärten Felder.</param>
-    /// <param name="path">Der Pfad der Datei.</param>
-    /// <param name="logger">Der Logger, oder null.</param>
-    /// <param name="grund">Der Klartext-Grund.</param>
-    /// <returns>Die Einstellungen mit Hinweis.</returns>
+    /// <param name="key">The source key.</param>
+    /// <param name="schema">The declared fields.</param>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="logger">The logger, or null.</param>
+    /// <param name="grund">The plain-text reason.</param>
+    /// <returns>The settings with a note.</returns>
     private static SourceSettings Broken(
         string key, IReadOnlyList<SourceField> schema, string path, ILogger? logger, string grund)
     {

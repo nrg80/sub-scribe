@@ -20,116 +20,116 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 
 /// <summary>
-/// F-M830 — die Sonderlocke dieser einen Quelle: sie nennt ihre Grenze in jeder Antwort selbst
-/// (<c>x-ratelimit-window</c> und <c>x-ratelimit-reset</c>), also lässt sie sich aussitzen statt
-/// weggeworfen zu werden. Betreiber-Anweisung 30.11.2026: „per minute abwarten plus 0.1 bis 0.25
-/// Sekunden, per hour abwarten plus 30 bis 90 Sekunden, daily abwarten plus 30..300 minuten" und
-/// „Ist ne sonderlocke für subsource".
+/// F-M830 — the special case of this one source: it names its limit in every answer itself
+/// (<c>x-ratelimit-window</c> and <c>x-ratelimit-reset</c>), so it can be waited out instead
+/// of being thrown away. Operator instruction 30.11.2026: "per minute wait plus 0.1 to 0.25
+/// seconds, per hour wait plus 30 to 90 seconds, daily wait plus 30..300 minutes" and
+/// "That is a special case for subsource".
 /// <para>
-/// Je Fenster gilt: bis zum Reset warten, dann eine <b>frisch gewürfelte</b> Zugabe anhängen. Die
-/// Zugabe wird nie gespeichert und bei jedem Ereignis neu gezogen (kryptografisch, wie das Feuer der
-/// Sammelstelle) — sie ist der Puffer gegen die gemeinsame Uhr aller Nutzer, kein zweites Limit.
+/// Per window the rule is: wait until the reset, then append a <b>freshly rolled</b> extra. The
+/// extra is never stored and is drawn anew on every event (cryptographically, like the fire of the
+/// collector) — it is the buffer against the shared clock of all users, not a second limit.
 /// </para>
 /// <para>
-/// Kein Widerspruch zu F-M829: ein erschöpftes Abruf-Kontingent wirft diese Engine weiter aus der
-/// Kette. Gewartet wird ausschließlich auf eine <i>Fenster-Grenze</i> der Schnittstelle.
+/// No contradiction to F-M829: an exhausted fetch quota still throws this engine out of
+/// the chain. Waiting happens exclusively on a <i>window limit</i> of the interface.
 /// </para>
 /// </summary>
 public static class SubsourceBackoff
 {
-    /// <summary>Fenster der Minute, in Sekunden (gemessen: <c>window: 60</c>).</summary>
+    /// <summary>Minute window in seconds (measured: <c>window: 60</c>).</summary>
     public const int MinuteWindowSeconds = 60;
 
-    /// <summary>Fenster der Stunde, in Sekunden (Doku: 1.800 Anfragen je Stunde).</summary>
+    /// <summary>Hour window in seconds (docs: 1,800 requests per hour).</summary>
     public const int HourWindowSeconds = 3600;
 
-    /// <summary>Fenster des Tages, in Sekunden (Doku: 7.200 Anfragen je Tag).</summary>
+    /// <summary>Day window in seconds (docs: 7,200 requests per day).</summary>
     public const int DayWindowSeconds = 86_400;
 
     /// <summary>
-    /// Untere Zugabe im Minutenfenster (3 s). Betreiberansage 01.12.2026: „Minute quota exceeded: wait
+    /// Lower extra in the minute window (3 s). Operator announcement 01.12.2026: "Minute quota exceeded: wait
     /// until reset plus 3 plus 5 seconds".
     /// </summary>
     public static readonly TimeSpan MinuteLow = TimeSpan.FromSeconds(3);
 
-    /// <summary>Obere Zugabe im Minutenfenster (0,25 s).</summary>
+    /// <summary>Upper extra in the minute window (0.25 s).</summary>
     public static readonly TimeSpan MinuteHigh = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// F-M898 (Betreiberanweisung 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -&gt; recovery um 16:05
-    /// bis 16:35… Pauschal nach dieser Politik, ohne auswerten der gemeldeten zeit beim stunden quota"):
-    /// untere Zugabe im Stundenfenster — die festen 5 Minuten, gerechnet ab der ÜBERNÄCHSTEN vollen Stunde.
-    /// Das Minutenfenster wird weiter ausgesessen (3..5 s, F-M830).
+    /// F-M898 (operator instruction 04.12.2026: "Ran into the hour limit at 14:38 -&gt; recovery at 16:05
+    /// to 16:35… flat according to this policy, without evaluating the reported time at the hour quota"):
+    /// lower extra in the hour window — the fixed 5 minutes, counted from the hour after next.
+    /// The minute window is still waited out (3..5 s, F-M830).
     /// </summary>
     public static readonly TimeSpan HourLow = TimeSpan.FromMinutes(5);
 
-    /// <summary>F-M898: obere Zugabe im Stundenfenster — 5 Minuten plus bis zu 30 Minuten Jitter = 35.</summary>
+    /// <summary>F-M898: upper extra in the hour window — 5 minutes plus up to 30 minutes jitter = 35.</summary>
     public static readonly TimeSpan HourHigh = TimeSpan.FromMinutes(35);
 
     /// <summary>
-    /// F-M880 (Betreiberanweisung 02.12.2026: „Jitter für ss bitte ausreichend auf 15 bis 45 Minuten
-    /// wählen. Jitter für os und subdl bleibt bei 30..300 Minuten"): untere Zugabe der fünften Quelle.
+    /// F-M880 (operator instruction 02.12.2026: "Jitter for ss please sufficiently at 15 to 45 minutes
+    /// choose. Jitter for os and subdl stays at 30..300 minutes"): lower extra of the fifth source.
     /// </summary>
     public static readonly TimeSpan DayLow = TimeSpan.FromMinutes(15);
 
-    /// <summary>F-M880: obere Zugabe der fünften Quelle (45 min) — os und subdl behalten 30..300.</summary>
+    /// <summary>F-M880: upper extra of the fifth source (45 min) — os and subdl keep 30..300.</summary>
     public static readonly TimeSpan DayHigh = TimeSpan.FromMinutes(45);
 
     /// <summary>
-    /// Die Zugabe zu einem Fenster. Reine Rechnung, damit sie prüfbar bleibt: <paramref name="dice"/>
-    /// ist eine Zahl aus <c>[0,1)</c>, wie sie <see cref="Dice"/> liefert.
+    /// The extra for a window. Pure arithmetic, so that it stays checkable: <paramref name="dice"/>
+    /// is a number from <c>[0,1)</c> as <see cref="Dice"/> delivers it.
     /// </summary>
-    /// <param name="windowSeconds">Das Fenster aus <c>x-ratelimit-window</c>, in Sekunden.</param>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Die Zugabe; bei einem unbekannten Fenster die des Tages (der längste Fall).</returns>
+    /// <param name="windowSeconds">The window from <c>x-ratelimit-window</c>, in seconds.</param>
+    /// <param name="dice">A random number from <c>[0,1)</c>.</param>
+    /// <returns>The extra; for an unknown window that of the day (the longest case).</returns>
     public static TimeSpan OffsetFor(int windowSeconds, double dice)
     {
         double anteil = Math.Clamp(dice, 0d, 0.999_999_9d);
 
-        // Ein Fenster, das die Quelle nicht nennt, ist der längste Fall — nicht der kürzeste. Wer hier
-        // rät, kommt zwanzig Sekunden später wieder und bekommt dieselbe 429.
+        // A window that the source does not name is the longest case — not the shortest. Whoever guesses
+        // here comes back twenty seconds later and gets the same 429.
         if (windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds)
         {
             return Zugabe(MinuteLow, MinuteHigh, anteil);
         }
 
-        // Betreiberansage 01.12.2026: nur das Minutenfenster wird ausgesessen („wait until reset plus 3
-        // plus 5 seconds"). Ein Stunden- oder Tagesfenster wartet niemand ab — die Quelle geht für den
-        // Rest des Laufs aus der Kette; das Tages-Budget stellt sein Feuer aus DayRecoveryOffset.
+        // Operator announcement 01.12.2026: only the minute window is waited out ("wait until reset plus 3
+        // plus 5 seconds"). Nobody waits out an hour or day window — the source drops out of
+        // the chain for the rest of the run; the day budget sets its fire from DayRecoveryOffset.
         return TimeSpan.Zero;
     }
 
-    // Bis zum 04.12.2026 galt (F-M835): „Subsource hourly quota exceeded: does not participate in run, no
-    // recovery fire." Seit F-M898 stellt die leere Stunde ein Feuer — pauschal auf die ÜBERNÄCHSTE volle
-    // Stunde plus 5 Minuten plus bis zu 30 Minuten Jitter, ohne die gemeldete Zeit zu lesen. Das Verbot
-    // der Teilnahme bleibt: die Quelle fehlt für den Rest des Laufs.
+    // Until 04.12.2026 the rule was (F-M835): "Subsource hourly quota exceeded: does not participate in run, no
+    // recovery fire." Since F-M898 the empty hour sets a fire — flat at the hour after next
+    // plus 5 minutes plus up to 30 minutes of jitter, without reading the reported time. The ban
+    // on participation remains: the source is absent for the rest of the run.
 
     /// <summary>
-    /// F-M898: die gewürfelte Zugabe für das Feuer nach einem erschöpften STUNDEN-Budget (5 bis 35 min:
-    /// die festen 5 Minuten plus bis zu 30 Minuten Jitter), gerechnet ab der übernächsten vollen Stunde.
+    /// F-M898: the rolled extra for the fire after an exhausted HOUR budget (5 to 35 min:
+    /// the fixed 5 minutes plus up to 30 minutes of jitter), counted from the hour after next.
     /// </summary>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Die Zugabe.</returns>
+    /// <param name="dice">A random number from <c>[0,1)</c>.</param>
+    /// <returns>The extra.</returns>
     public static TimeSpan HourRecoveryOffset(double dice)
         => Zugabe(HourLow, HourHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M898: der Anker des Stundenfeuers — die ÜBERNÄCHSTE volle Stunde in UTC. Betreiberanweisung
-    /// 04.12.2026: „Ins Stunden limit um 14:38 gelaufen -&gt; recovery um 16:05 bis 16:35… Pauschal nach
-    /// dieser Politik, ohne auswerten der gemeldeten zeit beim stunden quota" und vorher „Nächste volle
-    /// Stunde ist zu eng". Beispiel: 14:38 → nächste volle Stunde 15:00 wäre zu eng, also 16:00 als Anker,
-    /// plus 5 bis 35 Minuten = 16:05 bis 16:35. Die gemeldete Zeit wird hier bewusst NICHT ausgewertet.
+    /// F-M898: the anchor of the hour fire — the hour after next in UTC. Operator instruction
+    /// 04.12.2026: "Ran into the hour limit at 14:38 -&gt; recovery at 16:05 to 16:35… flat according to
+    /// this policy, without evaluating the reported time at the hour quota" and before that "The next full
+    /// hour is too tight". Example: 14:38 → next full hour 15:00 would be too tight, so 16:00 as anchor,
+    /// plus 5 to 35 minutes = 16:05 to 16:35. The reported time is deliberately NOT evaluated here.
     /// </summary>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <returns>Der Zeitpunkt in UTC.</returns>
+    /// <param name="clock">The clock of the plugin.</param>
+    /// <returns>The point in time in UTC.</returns>
     public static DateTime HourRecoveryAnchor(TimeProvider clock) => NextFullHour(clock).AddHours(1);
 
     /// <summary>
-    /// F-M898: die nächste volle Stunde in UTC — Baustein des Stundenankers und Notanker für jede
-    /// Auskunft, die gar keine Zeit nennt.
+    /// F-M898: the next full hour in UTC — building block of the hour anchor and emergency anchor for every
+    /// answer that names no time at all.
     /// </summary>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <returns>Der Zeitpunkt in UTC.</returns>
+    /// <param name="clock">The clock of the plugin.</param>
+    /// <returns>The point in time in UTC.</returns>
     public static DateTime NextFullHour(TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
@@ -138,13 +138,13 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M898: die Zugabe, die zu einem erschöpften Topf dieser Quelle gehört — 5..35 min für die
-    /// STUNDE (5 fest + bis 30 Jitter), 15..45 min für den TAG (F-M880). <c>null</c> heißt: die allgemeine Zugabe des
-    /// Planers gilt (30..300 min, F-M874) — für jede andere Quelle und jedes andere Fenster.
+    /// F-M898: the extra that belongs to an exhausted pot of this source — 5..35 min for the
+    /// HOUR (5 fixed + up to 30 jitter), 15..45 min for the DAY (F-M880). <c>null</c> means: the general extra of the
+    /// scheduler applies (30..300 min, F-M874) — for every other source and every other window.
     /// </summary>
-    /// <param name="key">Der Schlüssel der Quelle.</param>
-    /// <param name="window">Das Fenster aus der Auskunft (<c>hour</c>/<c>day</c>).</param>
-    /// <returns>Die Grenzen in Minuten oder <c>null</c>.</returns>
+    /// <param name="key">The key of the source.</param>
+    /// <param name="window">The window from the answer (<c>hour</c>/<c>day</c>).</param>
+    /// <returns>The bounds in minutes or <c>null</c>.</returns>
     public static (int Low, int High)? QuotaJitterMinutes(string? key, string? window)
     {
         if (!string.Equals(key, "subsource", StringComparison.Ordinal))
@@ -158,23 +158,23 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M835/F-M880: die gewürfelte Zugabe für das Feuer nach einem erschöpften TAGES-Budget der
-    /// fünften Quelle — 15 bis 45 Minuten (Betreiberansage 02.12.2026: „Jitter für ss bitte ausreichend
-    /// auf 15 bis 45 Minuten wählen. Jitter für os und subdl bleibt bei 30..300 Minuten").
+    /// F-M835/F-M880: the rolled extra for the fire after an exhausted DAY budget of the
+    /// fifth source — 15 to 45 minutes (operator announcement 02.12.2026: "Jitter for ss please sufficiently
+    /// at 15 to 45 minutes choose. Jitter for os and subdl stays at 30..300 minutes").
     /// </summary>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Die Zugabe.</returns>
+    /// <param name="dice">A random number from <c>[0,1)</c>.</param>
+    /// <returns>The extra.</returns>
     public static TimeSpan DayRecoveryOffset(double dice)
         => Zugabe(DayLow, DayHigh, Math.Clamp(dice, 0d, 0.999_999_9d));
 
     /// <summary>
-    /// F-M835: der Termin des Feuers nach einem erschöpften TAGES-Budget. Die Quelle nennt für den Tag
-    /// keine Frist (nur <c>x-ratelimit-reset</c> des Minutenfensters), also gilt die nächste
-    /// UTC-Mitternacht plus die gewürfelte Zugabe von 30 bis 300 Minuten.
+    /// F-M835: the appointment of the fire after an exhausted DAY budget. The source names no
+    /// deadline for the day (only <c>x-ratelimit-reset</c> of the minute window), so the next
+    /// UTC midnight plus the rolled extra of 30 to 300 minutes applies.
     /// </summary>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Der Zeitpunkt in UTC.</returns>
+    /// <param name="clock">The clock of the plugin.</param>
+    /// <param name="dice">A random number from <c>[0,1)</c>.</param>
+    /// <returns>The point in time in UTC.</returns>
     public static DateTime DayFireAt(TimeProvider clock, double dice)
     {
         ArgumentNullException.ThrowIfNull(clock);
@@ -183,24 +183,24 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// F-M835: Wird dieses Fenster ausgesessen? Nur das Minutenfenster. Ein Stunden- oder Tagesfenster
-    /// wartet niemand ab — die Quelle pausiert für den Rest des Laufs, und der nächste Anker holt sie
-    /// wieder (Betreiberansage 30.11.2026).
+    /// F-M835: is this window waited out? Only the minute window. Nobody waits out an hour or day window
+    /// — the source pauses for the rest of the run, and the next anchor picks it up
+    /// again (operator announcement 30.11.2026).
     /// </summary>
-    /// <param name="windowSeconds">Das Fenster aus <c>x-ratelimit-window</c>, in Sekunden.</param>
-    /// <returns>Wahr, wenn gewartet wird — also nur bei einem Minutenfenster.</returns>
+    /// <param name="windowSeconds">The window from <c>x-ratelimit-window</c>, in seconds.</param>
+    /// <returns>True when waiting happens — that is, only for a minute window.</returns>
     public static bool WirdAusgesessen(int windowSeconds)
         => windowSeconds > 0 && windowSeconds <= MinuteWindowSeconds;
 
     /// <summary>
-    /// Die Wartezeit zu einem Ereignis: bis zum Reset (oder bis zur UTC-Mitternacht, wenn die Antwort
-    /// keine Frist nannte) plus die gewürfelte Zugabe des Fensters.
+    /// The wait time for an event: until the reset (or until UTC midnight if the answer
+    /// named no deadline) plus the rolled extra of the window.
     /// </summary>
-    /// <param name="windowSeconds">Das Fenster der Antwort, in Sekunden.</param>
-    /// <param name="resetUtc">Die Frist aus <c>x-ratelimit-reset</c>, wenn die Antwort eine nannte.</param>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <param name="dice">Eine Zufallszahl aus <c>[0,1)</c>.</param>
-    /// <returns>Die Wartezeit, nie negativ.</returns>
+    /// <param name="windowSeconds">The window of the answer, in seconds.</param>
+    /// <param name="resetUtc">The deadline from <c>x-ratelimit-reset</c>, if the answer named one.</param>
+    /// <param name="clock">The clock of the plugin.</param>
+    /// <param name="dice">A random number from <c>[0,1)</c>.</param>
+    /// <returns>The wait time, never negative.</returns>
     public static TimeSpan DelayFor(int windowSeconds, DateTime? resetUtc, TimeProvider clock, double dice)
     {
         ArgumentNullException.ThrowIfNull(clock);
@@ -208,28 +208,28 @@ public static class SubsourceBackoff
         DateTime jetzt = clock.GetUtcNow().UtcDateTime;
         DateTime frist = resetUtc is { } genannt && genannt > jetzt
             ? genannt.ToUniversalTime()
-            : jetzt.Date.AddDays(1); // Notanker: die nächste UTC-Mitternacht
+            : jetzt.Date.AddDays(1); // Emergency anchor: the next UTC midnight
 
         TimeSpan wartezeit = frist - jetzt + OffsetFor(windowSeconds, dice);
         return wartezeit < TimeSpan.Zero ? TimeSpan.Zero : wartezeit;
     }
 
     /// <summary>
-    /// Würfelt eine Zahl aus <c>[0,1)</c> — kryptografisch, nicht aus einem geteilten Generator: die
-    /// Zugabe soll bei zwei gleichzeitigen Aufrufen nicht dieselbe sein.
+    /// Rolls a number from <c>[0,1)</c> — cryptographically, not from a shared generator: the
+    /// extra should not be the same for two simultaneous calls.
     /// </summary>
-    /// <returns>Die Zufallszahl.</returns>
-    // F-M875 (Betreiber-Frage 01.12.2026: „Wieso steht der hourly Zähler auf null aber recovery at
-    // 4am?"): die Zugabe wurde bei JEDER Auskunft neu gewürfelt, sodass ein und dieselbe Quelle je
-    // Abfrage einen anderen Termin nannte (gemessen: 00:32:08, 01:10:56, 04:26 — alle aus derselben
-    // Lage). Sie wird jetzt EINMAL je Installation gewürfelt und behalten; der Anker pro Installation
-    // ist dieselbe Regel wie beim Wartungsanker.
+    /// <returns>The random number.</returns>
+    // F-M875 (operator question 01.12.2026: "Why is the hourly counter at zero but recovery at
+    // 4am?"): the extra was rolled anew on EVERY answer, so that one and the same source named a
+    // different appointment per query (measured: 00:32:08, 01:10:56, 04:26 — all from the same
+    // situation). It is now rolled ONCE per installation and kept; the anchor per installation
+    // is the same rule as with the maintenance anchor.
     private static TimeSpan? _dayOffsetOnce;
 
     /// <summary>
-    /// F-M875: die Zugabe des Tagesfeuers — einmal je Installation gewürfelt, danach fest.
+    /// F-M875: the extra of the day fire — rolled once per installation, fixed afterwards.
     /// </summary>
-    /// <returns>Die Zugabe von 30 bis 300 Minuten.</returns>
+    /// <returns>The extra of 30 to 300 minutes.</returns>
     public static TimeSpan DayRecoveryOffsetOnce()
         => _dayOffsetOnce ??= DayRecoveryOffset(Dice());
 
@@ -242,11 +242,11 @@ public static class SubsourceBackoff
     }
 
     /// <summary>
-    /// Liest das Fenster aus der Kopfzeile <c>x-ratelimit-window</c> — Sekunden, wie die Quelle sie
-    /// schreibt. Ein fehlender oder unlesbarer Wert gilt als Tagesfenster (F-M830: der längste Fall).
+    /// Reads the window from the header <c>x-ratelimit-window</c> — seconds, as the source
+    /// writes them. A missing or unreadable value counts as a day window (F-M830: the longest case).
     /// </summary>
-    /// <param name="windowHeader">Der Wert der Kopfzeile, oder null.</param>
-    /// <returns>Das Fenster in Sekunden.</returns>
+    /// <param name="windowHeader">The value of the header, or null.</param>
+    /// <returns>The window in seconds.</returns>
     public static int WindowOf(string? windowHeader)
         => int.TryParse(windowHeader, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sekunden)
            && sekunden > 0
@@ -254,18 +254,18 @@ public static class SubsourceBackoff
             : DayWindowSeconds;
 
     /// <summary>
-    /// Sitzt eine Fenster-Grenze aus: wartet bis zum Reset plus Zugabe und meldet, was sie tut. Eine
-    /// abgebrochene Wartezeit wird nicht verschluckt — der Aufrufer entscheidet, was mit dem Lauf
-    /// geschieht.
+    /// Sits out a window limit: waits until the reset plus extra and reports what it does. An
+    /// aborted wait is not swallowed — the caller decides what happens
+    /// with the run.
     /// </summary>
-    /// <param name="quelle">Der Name der Quelle für das Protokoll.</param>
-    /// <param name="windowSeconds">Das Fenster der Antwort, in Sekunden.</param>
-    /// <param name="resetUtc">Die Frist der Antwort, wenn sie eine nannte.</param>
-    /// <param name="clock">Die Uhr des Plugins.</param>
-    /// <param name="logger">Der Logger, oder null.</param>
-    /// <param name="dice">Die Zufallszahl; null heißt: frisch würfeln.</param>
+    /// <param name="quelle">The name of the source for the log.</param>
+    /// <param name="windowSeconds">The window of the answer, in seconds.</param>
+    /// <param name="resetUtc">The deadline of the answer, if it named one.</param>
+    /// <param name="clock">The clock of the plugin.</param>
+    /// <param name="logger">The logger, or null.</param>
+    /// <param name="dice">The random number; null means: roll fresh.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die tatsächlich gewartete Zeit.</returns>
+    /// <returns>The time actually waited.</returns>
     public static async Task<TimeSpan> WaitAsync(
         string quelle,
         int windowSeconds,
@@ -288,11 +288,11 @@ public static class SubsourceBackoff
         return wartezeit;
     }
 
-    /// <summary>Die Zugabe zwischen zwei Grenzen, linear gezogen.</summary>
-    /// <param name="low">Die untere Grenze.</param>
-    /// <param name="high">Die obere Grenze.</param>
-    /// <param name="anteil">Eine Zahl aus <c>[0,1)</c>.</param>
-    /// <returns>Die Zugabe.</returns>
+    /// <summary>The extra between two bounds, drawn linearly.</summary>
+    /// <param name="low">The lower bound.</param>
+    /// <param name="high">The upper bound.</param>
+    /// <param name="anteil">A number from <c>[0,1)</c>.</param>
+    /// <returns>The extra.</returns>
     private static TimeSpan Zugabe(TimeSpan low, TimeSpan high, double anteil)
         => low + TimeSpan.FromTicks((long)Math.Round((high - low).Ticks * anteil));
 }

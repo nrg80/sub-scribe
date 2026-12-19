@@ -114,8 +114,8 @@ public static class SubtitleSync
     /// </para>
     /// </summary>
     /// <remarks>
-    /// 1.0 s until 18.10.2026, when the operator weighed the two ends ("1 Sekunde ist zuviel, 0.2
-    /// Sekunden zuwenig") and set 0.7. The measured floor of the reference episode's own in-sync
+    /// 1.0 s until 18.10.2026, when the operator weighed the two ends ("1 second is too much, 0.2
+    /// seconds too little") and set 0.7. The measured floor of the reference episode's own in-sync
     /// subtitle is about 0.5 s, so 0.7 keeps a 0.2 s margin over what is normal and no longer refuses
     /// a real half-cue finding. Do not go below the floor: at 0.20 s the feature MOVED a file that was
     /// already correct (caught by the end-to-end test, not by reasoning).
@@ -123,19 +123,19 @@ public static class SubtitleSync
     public const double MinShiftSec = 0.7;
 
     /// <summary>
-    /// F-M913: die Hürde für einen Fit GEGEN TEXT. Am 07.12.2026 zurück auf 2,0 genommen.
+    /// F-M913: the threshold for a fit AGAINST TEXT. Taken back to 2.0 on 07.12.2026.
     /// </summary>
     /// <remarks>
-    /// Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3". Warum damals: am
-    /// 05.12.2026 kam ein Untertitel einer ANDEREN Folge mit drei Stücken und t = 2,11 durch die
-    /// alte Hürde 2,0.
+    /// Operator decision 06.12.2026, verbatim: "textfit with t greater than 3". Why back then: on
+    /// 05.12.2026 a subtitle of a DIFFERENT episode came through the
+    /// old threshold 2.0 with three segments and t = 2.11.
     /// <para>
-    /// Betreiber-Entscheidung 07.12.2026, wörtlich: „Versatz und segmente kommt auch durch Werbung
-    /// rein. Der fit hat nicht die Aufgabe falsche untertitel auszusortieren." Damit ist die
-    /// Begründung der 3,0 entfallen: Stücke und Versatz entstehen auch bei Werbeeinschnitten in der
-    /// Aufnahme, und einen fremden Untertitel auszusortieren ist Sache der Kandidatenauswahl, nicht
-    /// des Fits. Gemessen am Lauf 07.12.2026 (10:50–11:58) lehnte die Hürde 3,0 dreißig Fälle ab;
-    /// ihre t-Werte lagen bei 0,00 bis 2,71, bei 2,0 wären neun davon durchgekommen.
+    /// Operator decision 07.12.2026, verbatim: "offset and segments also come in through ads.
+    /// The fit's job is not to sort out wrong subtitles." That removes the
+    /// justification for 3.0: segments and offset also arise from ad breaks in the
+    /// recording, and sorting out a foreign subtitle is the candidate selection's job, not
+    /// the fit's. Measured in the run of 07.12.2026 (10:50–11:58), the threshold 3.0 rejected thirty cases;
+    /// their t values lay between 0.00 and 2.71, at 2.0 nine of them would have passed.
     /// </para>
     /// </remarks>
     public const double TextFitZ = 2.0;
@@ -303,20 +303,20 @@ public static class SubtitleSync
             return new Result(false, 0, srtText, null, $"not measured: only {fst.Length} cues");
         }
 
-        // F-M913 (Betreiber-Anweisung 05.12.2026: „Dachte wir machen erst den first subtitle external
-        // subtitle fit ohne non speech cues mit signifikanz Bewertung wieder als Segmentmodell. Erst
-        // wenn das nix ist wird es ein audiofit"): die ERSTE Frage gilt dem eingebetteten Untertitel
-        // derselben Datei. Er ist derselbe Zeuge wie der Kandidat — Zeitmarken für Sprechzeilen — und
-        // braucht keinen Ton. Ist eine Textspur da, entscheidet SIE allein — der Ton wird nur
-        // befragt, wenn die Datei keine brauchbare Textspur hat (Betreiber-Entscheidung 06.12.2026).
+        // F-M913 (operator instruction 05.12.2026: "Thought we first do the first subtitle external
+        // subtitle fit without non speech cues with significance rating again as a segment model. Only
+        // when that is no good does it become an audio fit"): the FIRST question concerns the embedded subtitle
+        // of the same file. It is the same witness as the candidate — time stamps for spoken lines — and
+        // needs no audio. If a text track is there, IT alone decides — the audio is asked
+        // only when the file has no usable text track (operator decision 06.12.2026).
         string dateiName = System.IO.Path.GetFileName(mediaPath);
         string? referenz = await EmbeddedSubtitleReference
             .ReadFirstSubtitleAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
         if (referenz is not null)
         {
-            // F-M913: ZEILENANFÄNGE der Referenz sind die Anker. Eine laut/leise-Maske wäre der
-            // Weg, der schon einmal verworfen wurde (siehe AnchorFit und DriftVerdict).
+            // F-M913: LINE STARTS of the reference are the anchors. A loud/quiet mask would be the
+            // route that was already discarded once (see AnchorFit and DriftVerdict).
             double[] anker = EmbeddedSubtitleReference.BuildAnchors(referenz);
             if (anker.Length > 0)
             {
@@ -326,9 +326,9 @@ public static class SubtitleSync
                     if (refFit.Ran && refFit.TMoved >= TextFitZ && refFit.MovedCues > 0
                         && !AnchorFit.BackedByGain(refFit))
                     {
-                        // Die Signifikanz allein reicht nicht: bei fremden Sprachen ist die Passung
-                        // locker, und der Fit „erklärt" dann auch eine Verschiebung um 20 s
-                        // (gemessen 06.12.2026: konstant +19,90 s bei 0,11 Gewinn).
+                        // Significance alone is not enough: with foreign languages the fit is
+                        // loose, and the fit then "explains" even a shift of 20 s
+                        // (measured 06.12.2026: constant +19.90 s at 0.11 gain).
                         double groessteAblehnung = 0;
                         foreach (double v in refFit.SegmentOffsetsSec)
                         {
@@ -401,13 +401,13 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // F-M928 (Betreiber-Entscheidung 07.12.2026, wörtlich: „Der fit hat nicht die
-                    // Aufgabe falsche untertitel auszusortieren"): verschiebt die Referenz KEINE
-                    // Zeile, ist nichts zu korrigieren — der Untertitel liegt so, wie er liegen
-                    // soll. Vorher fiel dieser Fall in „proves nothing" und landete bei den
-                    // gespeicherten Dateien ohne Signifikanz (gemessen 07.12.2026: vier Fälle mit
-                    // t = 0.00 und 0 bewegten Zeilen). Der Grund beginnt mit „no proven gain", damit
-                    // die vorhandene Regel aus F-M321 greift: die Datei IST die gute Fassung.
+                    // F-M928 (operator decision 07.12.2026, verbatim: "The fit's job is not to
+                    // sort out wrong subtitles"): if the reference moves NO
+                    // line, there is nothing to correct — the subtitle sits where it is meant
+                    // to sit. Before, this case fell into "proves nothing" and landed among the
+                    // stored files without significance (measured 07.12.2026: four cases with
+                    // t = 0.00 and 0 moved lines). The reason begins with "no proven gain" so that
+                    // the existing rule from F-M321 applies: the file IS the good version.
                     if (refFit.Ran && refFit.MovedCues == 0)
                     {
                         return new Result(
@@ -421,10 +421,10 @@ public static class SubtitleSync
                             ViaSubtitleReference: true);
                     }
 
-                    // F-M913: die Textreferenz ist DA und sie beweist NICHTS. Damit ist der Kandidat
-                    // für diese Datei nicht belegt, und der Ton darf das nicht überstimmen.
-                    // Betreiber-Entscheidung 06.12.2026, wörtlich: „textfit mit t groesser 3. Audio
-                    // nur wenn keine Textspur zum Angleich da ist."
+                    // F-M913: the text reference is THERE and it proves NOTHING. That means the candidate
+                    // is not evidenced for this file, and the audio may not outvote that.
+                    // Operator decision 06.12.2026, verbatim: "textfit with t greater 3. Audio
+                    // only when no text track is there for the alignment."
                     string warum = refFit.Ran
                         ? "t = " + refFit.TMoved.ToString("+0.00;-0.00", CultureInfo.InvariantCulture)
                           + ", " + refFit.MovedCues.ToString(CultureInfo.InvariantCulture) + " cue(s) moved"
@@ -481,13 +481,13 @@ public static class SubtitleSync
 
 
     /// <summary>
-    /// F-M913: die Anwendung eines gelungenen Fits — Abweisungen, Grenze, Verschiebung je Zeile und
-    /// die Auskunft. Von beiden Referenzen benutzt (eingebetteter Untertitel und Ton), damit sie
-    /// nicht auseinanderlaufen können.
+    /// F-M913: the application of a successful fit — refusals, limit, shift per line and
+    /// the answer. Used by both references (embedded subtitle and audio) so they
+    /// cannot drift apart.
     /// </summary>
-    /// <param name="fit">Der gelungene Fit.</param>
-    /// <param name="srtText">Der Untertiteltext des Kandidaten.</param>
-    /// <returns>Das Ergebnis für den Aufrufer.</returns>
+    /// <param name="fit">The successful fit.</param>
+    /// <param name="srtText">The candidate's subtitle text.</param>
+    /// <returns>The result for the caller.</returns>
     private static Result Anwenden(OffsetFit.FitResult fit, string srtText, bool viaSubtitleReference = false)
     {
         if (!fit.Ran)
@@ -520,14 +520,14 @@ public static class SubtitleSync
             + "s beyond the " + MaxShiftSec.ToString("0", CultureInfo.InvariantCulture) + "s limit — not applied");
     }
 
-    // F-M916 (Betreiber-Anweisung 06.12.2026, wörtlich: „Hürde auch auf tonweg"): die Gewinn-Hürde gilt
-    // für BEIDE Messarten. Auf dem Tonweg fehlte sie, und so ging am 06.12.2026 auf prod eine
-    // Verschiebung von −20,00 s durch (t = +12,90, Passung 0,4875 → 0,5701) — die Suchgrenze selbst,
-    // getragen von 1203 Zeilen. Der Textweg hätte sie abgelehnt. Gemessen wird wie dort: eine
-    // Verschiebung über GainGateFromSec braucht einen Gewinn von MinGainForLongShift.
-    // F-M930: der Restabgleich belegt seinen Versatz je Fenster (t >= 2 ueber die eigenen Zeilen)
-    // und kann per Konstruktion nur bis 2 s schieben — die Gewinn-Huerde des GANZEN Files wuerde
-    // ihn immer abweisen, weil ein Fehler ueber zwei Minuten den Score der Folge kaum bewegt.
+    // F-M916 (operator instruction 06.12.2026, verbatim: "threshold on the audio route too"): the gain threshold applies
+    // to BOTH measurement routes. It was missing on the audio route, and so on 06.12.2026 in prod a
+    // shift of −20.00 s got through (t = +12.90, fit 0.4875 → 0.5701) — the search limit itself,
+    // carried by 1203 lines. The text route would have rejected it. Measured the same way: a
+    // shift above GainGateFromSec needs a gain of MinGainForLongShift.
+    // F-M930: the residual alignment evidences its offset per window (t >= 2 over its own lines)
+    // and by construction can only shift up to 2 s — the gain threshold of the WHOLE file would
+    // always reject it, because an error over two minutes barely moves the episode's score.
     double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;
     if (!fit.Residual && largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift)
     {
@@ -554,9 +554,9 @@ public static class SubtitleSync
     // code. The operator parses these lines and the mixed form cost him a parser error, so
     // the decimals are an interface now, not decoration. Only the formatting changes; the
     // procedure that produces the numbers is untouched.
-    // F-M930: ein EINZELNES Segment nennt seinen eigenen Versatz. Vorher stand hier der Versatz der
-    // ERSTEN Zeile — beim Restabgleich ist das die 0 vor dem korrigierten Abschnitt, und die Meldung
-    // las sich „corrected constant +0.00s, 39 cue(s) moved" neben einer echten Sekunde.
+    // F-M930: a SINGLE segment names its own offset. Before, the offset of the
+    // FIRST line stood here — in the residual alignment that is the 0 before the corrected section, and the message
+    // read "corrected constant +0.00s, 39 cue(s) moved" next to a real second.
     string how = fit.Segments == 1
         ? "constant " + (-fit.SegmentOffsetsSec[0]).ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + "s"
         : fit.Segments.ToString(CultureInfo.InvariantCulture) + " segments ("

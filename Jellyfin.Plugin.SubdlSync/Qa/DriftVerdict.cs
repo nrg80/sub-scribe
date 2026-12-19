@@ -56,7 +56,7 @@
 // HONEST LIMITS, ALL MEASURED
 //
 // - A control run on a known-clean file must find NOTHING. Two earlier
-//   approaches failed exactly here and were discarded: binärmask cross-
+//   approaches failed exactly here and were discarded: binary mask cross-
 //   correlation (found ±25 s jumps in the clean file, scatter 12.7 s) and raw
 //   window confidence (high everywhere, including where the value was wrong).
 // - A joint optimisation over k windows was measured against the recursive

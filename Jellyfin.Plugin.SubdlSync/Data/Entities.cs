@@ -99,21 +99,21 @@ public static class RejectReason
     public const string UndTooSmall = "und-too-small";
 
     /// <summary>
-    /// F-M577 (Operator-Entscheidung 17.11.2026: Variante B): die Extraktion dieser Spur ist
-    /// gescheitert — kein Urteil über den Untertitel, sondern über den Zugriff auf ihn. Die Ablehnung
-    /// steht im vorhandenen Store (kein eigenes Feld, kein Schema-Schritt) und gilt nach
-    /// sieben Tagen als veraltet: dann bekommt die Spur ihren nächsten Versuch.
+    /// F-M577 (operator decision 17.11.2026: variant B): the extraction of this track
+    /// failed — no verdict about the subtitle, but about access to it. The rejection
+    /// stands in the existing store (no field of its own, no schema step) and counts as
+    /// outdated after seven days: then the track gets its next attempt.
     /// </summary>
     public const string ExtractionFailed = "extraction-failed";
 
     /// <summary>
-    /// F-M586 (Operator-Anweisung 17.11.2026: „Die spur sollte dann für tvsubtitles oder mst geschlossen
-    /// werden, das paar. Unsupported language oder so"): keine der eingeschalteten Quellen führt diese
-    /// Sprache. tvsubtitles.net bietet 24 Sprachen (en, es, fr, de, br, ru, ua, it, gr, ar, hu, pl, tr,
-    /// nl, pt, sv, da, fi, ko, cn, jp, bg, cz, ro) — Norwegisch, Slowakisch oder Estnisch sind nicht
-    /// dabei, weder im Sprachfilter noch als Flagge (gemessen 17.11.2026: <c>sk.gif</c>/<c>no.gif</c>
-    /// antworten 404, <c>de.gif</c> 200). Ohne dieses Urteil nannte das Log das Paar in jedem Lauf
-    /// weiter „still open for tvsubtitles" (1.316 DUE-Zeilen, davon 104 für Norwegisch).
+    /// F-M586 (operator instruction 17.11.2026: "The track should then be closed for tvsubtitles or mst,
+    /// the pair. Unsupported language or so"): none of the enabled sources carries this
+    /// language. tvsubtitles.net offers 24 languages (en, es, fr, de, br, ru, ua, it, gr, ar, hu, pl, tr,
+    /// nl, pt, sv, da, fi, ko, cn, jp, bg, cz, ro) — Norwegian, Slovak or Estonian are not
+    /// among them, neither in the language filter nor as a flag (measured 17.11.2026: <c>sk.gif</c>/<c>no.gif</c>
+    /// answer 404, <c>de.gif</c> 200). Without this verdict the log named the pair in every run
+    /// as still "still open for tvsubtitles" (1.316 DUE rows, 104 of them for Norwegian).
     /// </summary>
     public const string UnsupportedLanguage = "unsupported-language";
 
@@ -177,25 +177,25 @@ public class MetaEntity
 /// the stored ids are the SHOW ids, never episode or season ids.
 /// F-M38: state is split by the kind of thing described - tracks live under their video file,
 /// sidecars carry their own record, and the file record holds path, ids and the derived aggregates.
-/// F-M671: bis Schema 21 war der OSHash der Schlüssel. Ein Hash beschreibt den INHALT; ein neu getaggter
-/// Container bekam damit eine neue Identität samt neuer Spurkennungen, obwohl Datei und Spuren dieselben
-/// waren. Seit Schema 22 ist die Kennung zufällig und unveränderlich, der Hash eine Eigenschaft daneben.
+/// F-M671: until schema 21 the OSHash was the key. A hash describes the CONTENT; a newly tagged
+/// container thereby got a new identity together with new track identifiers, although file and tracks were the same.
+/// Since schema 22 the identifier is random and immutable, the hash a property beside it.
 public class FileEntity
 {
     /// <summary>
-    /// F-M676: der Primärschlüssel — <c>#yyyyy</c>, fünf Zeichen aus dem Alphabet mit vorangestelltem
-    /// <c>#</c>. Zufällig, einmalig, unveränderlich.
+    /// F-M676: the primary key — <c>#yyyyy</c>, five characters from the alphabet with a leading
+    /// <c>#</c>. Random, unique, immutable.
     /// </summary>
     public string FileId { get; set; } = string.Empty;
 
-    // F-M673 (Betreiber-Korrektur 22.11.2026): die DATEI TRÄGT KEIN PACK. Eine Datei enthält Spuren in
-    // vielen Sprachen, und der Pack einer Quelle pflegt EINE Sprache (und HI) — die Zugehörigkeit ist
-    // deshalb die der Spur. F-M676: sie trägt auch keinen Anzeige-String mehr; ihre Id IST der Text.
+    // F-M673 (operator correction 22.11.2026): the FILE CARRIES NO PACK. A file contains tracks in
+    // many languages, and a source's pack maintains ONE language (and HI) — the affiliation is
+    // therefore that of the track. F-M676: it also carries no display string any more; its id IS the text.
 
     /// <summary>
-    /// F-M671: der OSHash (Größe plus erste und letzte 64 KB). Er ist die Eigenschaft, an der die Datei
-    /// WIEDERERKANNT wird — nicht ihre Identität: bleibt der Hash gleich, ist es dieselbe Datei; ändert
-    /// er sich, behält die Zeile ihre Kennung und bekommt einen neuen Hash.
+    /// F-M671: the OSHash (size plus the first and last 64 KB). It is the property by which the file
+    /// is RECOGNISED — not its identity: if the hash stays the same, it is the same file; if it
+    /// changes, the row keeps its identifier and gets a new hash.
     /// </summary>
     public string? OsHash { get; set; }
 
@@ -224,28 +224,28 @@ public class FileEntity
     public string? TmdbId { get; set; }
 
     /// <summary>
-    /// F-M501 (Operator-Anweisung 15.11.2026: „Tvst Seriennummer in den Store, gleiche Ebene wie tvshow
-    /// id von tmdb und tmdb“): die Nummer, unter der die Serie bei tvsubtitles.net geführt wird —
-    /// dieselbe Ebene wie <see cref="TmdbId"/> und <see cref="ImdbId"/>, weil sie dieselbe Frage
-    /// beantwortet: welche Serie IST diese Datei.
+    /// F-M501 (operator instruction 15.11.2026: "Tvst show number into the store, same level as tvshow
+    /// id from tmdb and tmdb"): the number under which the show is listed at tvsubtitles.net —
+    /// the same level as <see cref="TmdbId"/> and <see cref="ImdbId"/>, because it answers the same question:
+    /// which show IS this file.
     /// <para>
-    /// Sie wird EINMAL ermittelt (exakter TMDb-Titel in der Serienliste der Seite oder, wenn die Serie
-    /// dort fehlt, nach dem Anlegen) und danach gelesen statt neu gesucht. Null heißt „noch nicht
-    /// ermittelt“ — nie „keine Nummer vorhanden“: die Auflösung schreibt nur, was sie wirklich gesehen
-    /// hat, und ein Fehlschlag lässt das Feld leer.
+    /// It is determined ONCE (exact TMDb title in the site's show list or, if the show is
+    /// missing there, after creating it) and read afterwards instead of searched again. Null means "not yet
+    /// determined" — never "no number present": the resolution only writes what it has really seen,
+    /// and a failure leaves the field empty.
     /// </para>
     /// </summary>
     public string? TvstShowId { get; set; }
 
     /// <summary>
-    /// F-M507 (Schema 14, Nutzerauftrag 15.11.2026 „Was was ist, Auflösung per tmdb"): die Nummer, unter
-    /// der der FILM bei moviesubtitles.org geführt wird — dieselbe Ebene wie <see cref="TmdbId"/>,
-    /// <see cref="ImdbId"/> und <see cref="TvstShowId"/>, weil sie dieselbe Frage beantwortet: welcher
-    /// Film IST diese Datei.
+    /// F-M507 (schema 14, user order 15.11.2026 "What is what, resolution via tmdb"): the number under
+    /// which the FILM is listed at moviesubtitles.org — the same level as <see cref="TmdbId"/>,
+    /// <see cref="ImdbId"/> and <see cref="TvstShowId"/>, because it answers the same question: which
+    /// film IS this file.
     /// <para>
-    /// Sie wird EINMAL ermittelt (TMDb-Titel plus TMDb-Jahr in der Suche der Seite, eng verglichen) und
-    /// danach gelesen statt neu gesucht. Null heißt „noch nicht ermittelt" — nie „keine Nummer
-    /// vorhanden": geschrieben wird nur, was die Seite wirklich genannt hat.
+    /// It is determined ONCE (TMDb title plus TMDb year in the site's search, compared tightly) and
+    /// read afterwards instead of searched again. Null means "not yet determined" — never "no number
+    /// present": only what the site has really named is written.
     /// </para>
     /// </summary>
     public string? MsubMovieId { get; set; }
@@ -275,10 +275,10 @@ public class FileEntity
     // F-M88c: the upload-side completion mark; a file whose embedded side is complete is skipped.
     public DateTime? SubtitlesUploadedAt { get; set; }
 
-    // F-M668 (21.11.2026): der Zugeh-Stempel je Quelle (F-M557) und die Spursignatur (F-M562) standen
-    // hier als `CompleteSubdl`/`CompleteTvSubtitles`/`CompleteMsub`/`CompleteSignature`. Sie sind in die
-    // Marken-Matrix gewandert (`Kind = file`, Signatur im Feld `Fingerprint`) und werden hier NICHT mehr
-    // geführt: ein Urteil hat genau einen Ort (F-M668).
+    // F-M668 (21.11.2026): the affiliation stamp per source (F-M557) and the track signature (F-M562) stood
+    // here as `CompleteSubdl`/`CompleteTvSubtitles`/`CompleteMsub`/`CompleteSignature`. They have moved into the
+    // marker matrix (`Kind = file`, signature in the field `Fingerprint`) and are NO longer
+    // kept here: a verdict has exactly one place (F-M668).
 
     // F-M283 (user decision 02.10.2026): the download-side completion mark is GONE.
     //
@@ -310,21 +310,21 @@ public class FileEntity
     public DateTime? LastSearchEmptyUtc { get; set; }
 
     /// <summary>
-    /// F-M829: die Quellenmenge, mit der der letzte Suchstempel geschrieben wurde — die Summe der
-    /// eingeschalteten, verdrahteten Quellen beider Medienarten, alphabetisch verbunden
-    /// (`"moviesubtitles,os,subdl,tvsubtitles"`). Der Stempel sagt damit nicht mehr nur „gefragt",
-    /// sondern „gefragt, mit diesen Quellen": kommt eine Quelle dazu, fällt eine weg oder wird eine
-    /// neu eingeschaltet, passt der gespeicherte Fingerabdruck nicht mehr zur Lage und der Takt
-    /// läuft für dieses Item von vorn. Null bei Zeilen aus der Zeit vor dieser Spalte — die werden
-    /// wie bisher nur nach dem Takt behandelt.
+    /// F-M829: the set of sources with which the last search stamp was written — the sum of the
+    /// enabled, wired sources of both media kinds, joined alphabetically
+    /// (`"moviesubtitles,os,subdl,tvsubtitles"`). The stamp therefore no longer says only "asked",
+    /// but "asked, with these sources": if a source is added, one drops out or one is
+    /// switched on anew, the stored fingerprint no longer matches the situation and the cadence
+    /// runs from the start for this item. Null for rows from before this column — those are
+    /// treated by the cadence alone, as before.
     /// </summary>
     public string? LastSearchSources { get; set; }
 
     /// <summary>
-    /// F-M949: je Quelle der Zeitpunkt, an dem SIE diesen Eintrag zuletzt gefragt hat, als
-    /// <c>key=ticks</c> durch Semikolon getrennt. Der Gesamtstempel sagt nur „wann zuletzt" — fehlt in
-    /// einem Lauf eine Quelle, kommt er gar nicht zustande, und niemand weiß, wer den Eintrag schon
-    /// gesehen hat.
+    /// F-M949: per source, the time at which IT last queried this entry, as
+    /// <c>key=ticks</c> separated by semicolons. The overall stamp only says "when last" — if a
+    /// source is missing in a run, it does not come about at all, and nobody knows who has already
+    /// seen the entry.
     /// </summary>
     public string? LastSearchPerSource { get; set; }
 
@@ -385,9 +385,9 @@ public abstract class SubtitleState
     /// <summary>When <see cref="Status"/> was last set.</summary>
     public DateTime StatusAt { get; set; } = DateTime.UtcNow;
 
-    // F-M670 (21.11.2026): `SubdlId` stand hier als „SubDL upload or download id this verdict refers
-    // to". Genau das führt die Marken-Matrix als `SourceId` (Eintrag/Fund) und `UploadId` (Einsendung);
-    // die Spalte war der zweite Bestand derselben Aussage und ist entfernt (F-M668/F-M670).
+    // F-M670 (21.11.2026): `SubdlId` stood here as "SubDL upload or download id this verdict refers
+    // to". Exactly that is kept by the marker matrix as `SourceId` (entry/find) and `UploadId` (submission);
+    // the column was the second copy of the same statement and is removed (F-M668/F-M670).
 
     /// <summary>
     /// F-M486 (operator order 15.11.2026): where this subtitle CAME FROM — <c>subdl</c> or
@@ -402,23 +402,23 @@ public abstract class SubtitleState
     /// <c>170678</c>) or the SubDL entry id. Together with <see cref="Origin"/> it names the original
     /// exactly, so a later check can quote it instead of describing it.
     /// <para>
-    /// F-M672 (Schritt B, 22.11.2026): DIE SPALTE IST FORT. Eine fremde Id steht seit Schema 23 in
-    /// <c>reference</c> (<c>DownloadSourceId</c>), adressiert über die eigene Kennung des Subjekts — sie
-    /// ist damit ein Beleg JE QUELLE statt eines Feldes an der Zeile, und <c>Origin</c> bleibt, was es
-    /// immer war: der Quellenname, also Herkunft, kein Urteil.
+    /// F-M672 (step B, 22.11.2026): THE COLUMN IS GONE. A foreign id stands since schema 23 in
+    /// <c>reference</c> (<c>DownloadSourceId</c>), addressed via the subject's own identifier — it
+    /// is thereby evidence PER SOURCE instead of a field on the row, and <c>Origin</c> remains what it
+    /// always was: the source name, that is origin, not a verdict.
     /// </para>
     /// </summary>
-    // F-M672: `OriginId` stand hier bis Schema 22.
+    // F-M672: `OriginId` stood here until schema 22.
 
-    // F-M668 (21.11.2026): die neun Marken-Spalten je Quelle und Richtung (`SubdlDownloadId`,
-    // `SubdlUploadId`, `SubdlUploadedAt`, dasselbe für tvsubtitles und moviesubtitles) standen hier und
-    // an den Sidecars. Sie sind in die Marken-Matrix gewandert (Anker = Medien-Hash, Art = `track` bzw.
-    // `track-hi`, `SourceId` = Abruf-Id, `UploadId` = Einsende-Id, `ClosedAt` = Einsende-Zeitpunkt) und
-    // werden hier NICHT mehr geführt: ein Urteil hat genau einen Ort (F-M668).
-    // F-M670 (21.11.2026): dasselbe gilt für `SubdlId`. Die Spalte stand hier und an den Sidecars und
-    // wiederholte, was die Matrix als `SourceId`/`UploadId` führt — sie ist samt Feld entfernt. Was
-    // bleibt, ist allein die Herkunft (`Origin`/`OriginId`); sie sagt, WOHER der Text kam, nicht was
-    // die Quelle über ihn geurteilt hat.
+    // F-M668 (21.11.2026): the nine marker columns per source and direction (`SubdlDownloadId`,
+    // `SubdlUploadId`, `SubdlUploadedAt`, the same for tvsubtitles and moviesubtitles) stood here and
+    // on the sidecars. They have moved into the marker matrix (anchor = media hash, kind = `track` or
+    // `track-hi`, `SourceId` = fetch id, `UploadId` = submission id, `ClosedAt` = submission time) and
+    // are NO longer kept here: a verdict has exactly one place (F-M668).
+    // F-M670 (21.11.2026): the same holds for `SubdlId`. The column stood here and on the sidecars and
+    // repeated what the matrix keeps as `SourceId`/`UploadId` — it is removed together with the field. What
+    // remains is the origin alone (`Origin`/`OriginId`); it says WHERE the text came from, not what
+    // the source has judged about it.
 }
 
 /// <summary>
@@ -436,38 +436,38 @@ public abstract class SubtitleState
 public class TrackEntity : SubtitleState
 {
     /// <summary>
-    /// F-M676: der Primärschlüssel — <c>#yyyyy#zzz</c>: die Datei-Id, ein <c>#</c> und drei Zeichen. Die
-    /// drei Zeichen sind innerhalb der Datei eindeutig; die Datei-Id steht in derselben Spalte, also ist
-    /// die Id global eindeutig und lesbar.
+    /// F-M676: the primary key — <c>#yyyyy#zzz</c>: the file id, a <c>#</c> and three characters. The
+    /// three characters are unique within the file; the file id stands in the same column, so
+    /// the id is globally unique and readable.
     /// </summary>
     public string TrackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M676: die Datei, zu der die Spur gehört — ABGELEITET aus <see cref="TrackId"/>, nicht
-    /// gespeichert. Eine eigene Spalte wäre dieselbe Aussage ein zweites Mal, und zwei Aussagen können
-    /// verschieden sein.
+    /// F-M676: the file the track belongs to — DERIVED from <see cref="TrackId"/>, not
+    /// stored. A column of its own would be the same statement a second time, and two statements can
+    /// differ.
     /// </summary>
     public string FileId
     {
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // F-M677 (Betreiber-Korrektur 22.11.2026): DIE MITGLIEDSCHAFT HÄLT DER PACK, nicht die Spur. Ein Feld
-    // `PackId` hier war der Fehler, der alle 315 Spuren in den EN-HI-Pack gezogen hat: es kam von der
-    // DATEI, und eine Datei trägt Spuren in vielen Sprachen. Die Zugehörigkeit steht jetzt in der
-    // Zuordnungstabelle `pack_track` (PackId, TrackId) — das Array des Packs, zeilenweise und abfragbar.
+    // F-M677 (operator correction 22.11.2026): THE PACK HOLDS THE MEMBERSHIP, not the track. A field
+    // `PackId` here was the fault that pulled all 315 tracks into the EN-HI pack: it came from the
+    // FILE, and a file carries tracks in many languages. The affiliation now stands in the
+    // mapping table `pack_track` (PackId, TrackId) — the pack's array, row by row and queryable.
 
     /// <summary>
-    /// F-M671: die SPURNUMMER je Datei — aus EINEM Nummernkreis für eingebettete Spuren und Seitenwagen,
-    /// beim ersten Sehen vergeben, nie neu vergeben und nie wiederverwendet. Sie ist NICHT der
-    /// ffmpeg-Index: ffmpeg zählt nur, was gerade im Container liegt, und Seitenwagen stehen dazwischen.
-    /// Der Index wird zur Laufzeit abgeleitet (<see cref="TrackNumbers.FfmpegIndex"/>).
+    /// F-M671: the TRACK NUMBER per file — from ONE number space for embedded tracks and sidecars,
+    /// assigned on first sight, never issued anew and never reused. It is NOT the
+    /// ffmpeg index: ffmpeg counts only what currently lies in the container, and sidecars stand in between.
+    /// The index is derived at runtime (<see cref="TrackNumbers.FfmpegIndex"/>).
     /// </summary>
     public int TrackNumber { get; set; }
 
     /// <summary>
-    /// Der OSHash der Datei, zu der die Spur gehört — die Adresse, unter der die Aufrufer sie heute
-    /// führen (F-M256). Er ist eine Eigenschaft der Datei und wird beim Neu-Hashen mitgezogen.
+    /// The OSHash of the file the track belongs to — the address under which the callers
+    /// keep it today (F-M256). It is a property of the file and is carried along on a re-hash.
     /// </summary>
     public string MediaHash { get; set; } = string.Empty;
 
@@ -533,28 +533,28 @@ public static class DetectionOutcome
 /// </summary>
 /// F-M199: one record per loose .srt file, addressed by the normalized content hash (F-M186), so a
 /// sidecar stays known after a rename or a move, and two sidecars differing in text stay two rows.
-/// F-M671: die IDENTITÄT ist die Spurkennung, nicht der Inhalt: ein Seitenwagen ist „diese Untertitelspur
-/// dieser Datei", seine Anzeige ist <c>0000-yyyyy-zzz</c> — er trägt bewusst KEIN Pack (aus Seitenwagen
-/// werden keine Packs gebaut), teilt aber den Nummernkreis seiner Datei mit den eingebetteten Spuren.
+/// F-M671: the IDENTITY is the track identifier, not the content: a sidecar is "this subtitle track
+/// of this file", its display is <c>0000-yyyyy-zzz</c> — it deliberately carries NO pack (no packs
+/// are built from sidecars), but shares its file's number space with the embedded tracks.
 public class SidecarEntity : SubtitleState
 {
     /// <summary>
-    /// F-M676: der Primärschlüssel — <c>#yyyyy&amp;zzz</c>: die Datei-Id, ein <c>&amp;</c> und drei Zeichen
-    /// aus dem gemeinsamen Nummernkreis der Datei. Das <c>&amp;</c> ist kein Zeichen des Alphabets, also
-    /// kann ein Seitenwagen nie mit einer eingebetteten Spur derselben Datei kollidieren.
+    /// F-M676: the primary key — <c>#yyyyy&amp;zzz</c>: the file id, a <c>&amp;</c> and three characters
+    /// from the file's shared number space. The <c>&amp;</c> is not a character of the alphabet, so
+    /// a sidecar can never collide with an embedded track of the same file.
     /// </summary>
     public string TrackId { get; set; } = string.Empty;
 
-    /// <summary>F-M676: die Hostdatei — ABGELEITET aus <see cref="TrackId"/>, nicht gespeichert.</summary>
+    /// <summary>F-M676: the host file — DERIVED from <see cref="TrackId"/>, not stored.</summary>
     public string FileId
     {
         get => ScribeIds.FileOf(TrackId);
     }
 
-    // F-M671: ein Seitenwagen gehört zu KEINEM Pack — aus Seitenwagen werden keine Packs gebaut, und
-    // eine `pack_track`-Zeile für ihn würde eine Mitgliedschaft behaupten, die es nicht gibt.
+    // F-M671: a sidecar belongs to NO pack — no packs are built from sidecars, and
+    // a `pack_track` row for it would claim a membership that does not exist.
 
-    /// <summary>F-M671: die Spurnummer aus dem gemeinsamen Nummernkreis der Hostdatei.</summary>
+    /// <summary>F-M671: the track number from the host file's shared number space.</summary>
     public int TrackNumber { get; set; }
 
     /// <summary>When the row was first written (UTC).</summary>
@@ -589,11 +589,11 @@ public class SidecarEntity : SubtitleState
 }
 
 /// <summary>
-/// F-M200/F-M450/F-M672: die verworfenen Download-Kandidaten standen bis Schema 22 in einer eigenen
-/// Tabelle (<c>rejected_candidates</c>, Schlüssel <c>item|language|subdl-id</c>). Sie sind mit F-M672 in
-/// <see cref="BadAppleEntity"/> aufgegangen — dieselbe Aussage („dieser fremde Eintrag war schlecht"),
-/// aber adressiert über das SUBJEKT des Stores statt über eine Jellyfin-Item-Id, und mit der fremden
-/// Kennung an der Stelle, an der sie ausdrücklich erlaubt ist.
+/// F-M200/F-M450/F-M672: the discarded download candidates stood until schema 22 in a separate
+/// table (<c>rejected_candidates</c>, key <c>item|language|subdl-id</c>). They have merged into
+/// <see cref="BadAppleEntity"/> with F-M672 — the same statement ("this foreign entry was bad"),
+/// but addressed via the store's SUBJECT instead of a Jellyfin item id, and with the foreign
+/// identifier in the place where it is explicitly allowed.
 /// </summary>
 /// <summary>F-M450: what a report needs about the candidate that failed, as stored.</summary>
 /// <param name="NId">Subtitle report id.</param>
@@ -699,9 +699,9 @@ public class StatusStatsEntity
     public long Downloaded { get; set; }
 
     /// <summary>
-    /// F-M759 (operator order 26.11.2026: "season packs uploaded unter subtitles uploaded …
-    /// season packs dann nur noch unter seasonpacks, nicht mehr unter subtitles zählen. Ein zip ist
-    /// ein seasonpack"): season packs uploaded since <see cref="SinceUtc"/>. One accepted container is
+    /// F-M759 (operator order 26.11.2026: "Season packs uploaded should count under seasonpacks only,
+    /// no longer under subtitles. A zip is a seasonpack"): season packs uploaded since
+    /// <see cref="SinceUtc"/>. One accepted container is
     /// ONE pack, however many episodes it carries — and those episodes are no longer counted as
     /// subtitles, so the two rows never describe the same delivery twice.
     /// </summary>
@@ -715,29 +715,29 @@ public class StatusStatsEntity
     public long SeasonPacksDownloaded { get; set; }
 
     /// <summary>
-    /// F-M980 (Betreiber-Anweisung 12.12.2026: zwei Zeilen, die ausdruecklich files/subs zeigen):
-    /// die Zahl der UNTERTITEL, die in den abgelegten Einzeldateien steckten. Die Nachbarspalte zaehlt
-    /// die DATEIEN — ein Abruf kann ein Behaelter mit mehreren SRT sein, deshalb laufen die beiden
-    /// Zahlen auseinander und werden als „files/subs" angezeigt.
+    /// F-M980 (operator instruction 12.12.2026: two rows that explicitly show files/subs):
+    /// the number of SUBTITLES that sat in the stored individual files. The neighbouring column counts
+    /// the FILES — one fetch can be a container with several SRTs, which is why the two
+    /// numbers diverge and are shown as "files/subs".
     /// </summary>
     public long DownloadedSubs { get; set; }
 
     /// <summary>
-    /// F-M999: die zweite Zahl der Abgabe-Richtung (Betreiber, 12.12.2026: „Und bei upload bitte
-    /// genauso bilanzieren"). Wie in der Download-Richtung sind Dateien und Untertitel nicht dasselbe:
-    /// ein Staffelpack ist eine Datei mit vielen Untertiteln.
+    /// F-M999: the second number of the upload direction (operator, 12.12.2026: "And please
+    /// balance it the same way for upload"). As in the download direction, files and subtitles are not the same:
+    /// a season pack is one file with many subtitles.
     /// </summary>
     public long UploadedSubs { get; set; }
 
     /// <summary>
-    /// F-M980: dasselbe fuer die Staffelpacks — Untertitel im abgelegten Archiv, nicht bediente
-    /// Folgen.
+    /// F-M980: the same for the season packs — subtitles in the stored archive, not served
+    /// episodes.
     /// </summary>
     public long SeasonPackSubs { get; set; }
 
     /// <summary>
-    /// F-M985: die Untertitel IN den hochgeladenen Behältern — die zweite Zahl der Zeile
-    /// „Season packs uploaded (files/subs)".
+    /// F-M985: the subtitles IN the uploaded containers — the second number of the row
+    /// "Season packs uploaded (files/subs)".
     /// </summary>
     public long SeasonPackSubsUploaded { get; set; }
 
@@ -767,11 +767,11 @@ public class StatusStatsEntity
     public long FittedToAudio { get; set; }
 
     /// <summary>
-    /// F-M928 (Betreiber-Befund 07.12.2026: „0x autosync steht in der Statistik... Zählt das die
-    /// textsyncs mit?"): downloaded subtitles that were FITTED against the file's own embedded
-    /// subtitle track. Die zweite Messart des Fits (F-M913) hatte bis hierher keinen Zähler: die
-    /// Statistik zeigte nur `FittedToAudio`, und ein Lauf mit 24 Textfits und 0 Tonfits meldete
-    /// deshalb 0. Eigener Topf, eigene Zeile — der Leser soll sehen, WELCHE Messung gegriffen hat.
+    /// F-M928 (operator finding 07.12.2026: "0x autosync is in the statistics... does that count the
+    /// textsyncs?"): downloaded subtitles that were FITTED against the file's own embedded
+    /// subtitle track. The second way of measuring the fit (F-M913) had no counter up to here: the
+    /// statistics showed only `FittedToAudio`, and a run with 24 text fits and 0 audio fits therefore
+    /// reported 0. Own bucket, own row — the reader should see WHICH measurement took effect.
     /// </summary>
     public long FittedToSubtitle { get; set; }
 
@@ -787,8 +787,8 @@ public class StatusStatsEntity
     public string RejectedReasons { get; set; } = "{}";
 
     /// <summary>
-    /// F-M455 (operator order 10.11.2026: "Neues Statistikfeld Download: Broken subtitle reported to
-    /// SubDL nach Auto-Sync"): subtitles this run reported to SubDL as broken — a file that failed
+    /// F-M455 (operator order 10.11.2026: "New statistics field download: broken subtitle reported to
+    /// SubDL after Auto-Sync"): subtitles this run reported to SubDL as broken — a file that failed
     /// its content gates or answered empty TWICE, and whose report the portal confirmed. It sits
     /// directly behind the Auto-Sync row because it belongs to the same story: the fit measures the
     /// file, and when the measurement says the upload is broken, this is where the answer goes. Only
@@ -848,7 +848,7 @@ public class WorkerRunEntity
     /// deferred by the global run lock) or <c>never</c> for a worker that has not run yet.
     /// <para>
     /// One word, and the GUI shows it as-is. It used to render as a sentence plus a parenthesised
-    /// detail, which the user rejected outright: "ein worker, eine ampel, ein datum, ein end status"
+    /// detail, which the user rejected outright: "one worker, one indicator, one date, one end status"
     /// (30.09.2026).
     /// </para>
     /// </summary>
@@ -888,35 +888,35 @@ public class WorkerRunEntity
 /// </summary>
 public class PackEntity
 {
-    /// <summary>F-M642: die Quelle, die den Pack traegt — SubDL baut seine Container selbst.</summary>
+    /// <summary>F-M642: the source that carries the pack — SubDL builds its containers itself.</summary>
     public const string SubdlSource = "subdl";
 
-    /// <summary>F-M642: die zweite Quelle, die seit F-M641 Staffel-Packs kennt.</summary>
+    /// <summary>F-M642: the second source that has known season packs since F-M641.</summary>
     public const string TvSubtitlesSource = "tvsubtitles";
 
     /// <summary>
-    /// F-M676: der Primärschlüssel — <c>[xxxx]</c>, vier Zeichen in eckigen Klammern. Zufällig, einmalig,
-    /// unveränderlich. Die Klammern sind die Marke der Ebene und stehen nicht im Alphabet.
+    /// F-M676: the primary key — <c>[xxxx]</c>, four characters in square brackets. Random, unique,
+    /// immutable. The brackets are the mark of the level and are not in the alphabet.
     /// </summary>
     public string PackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M390/F-M642: der STAFFEL-SCHLÜSSEL — „&lt;imdb&gt;|S&lt;season&gt;|&lt;lang&gt;|&lt;hi|plain&gt;|&lt;source&gt;".
-    /// Er ist ab F-M671 NICHT mehr die Identität, sondern die Adresse, unter der die Aufrufer den Behälter
-    /// fragen („gibt es zu dieser Staffel, Sprache, Variante und Quelle eine Zeile?"). Er bleibt eindeutig
-    /// indiziert, damit „ein Behälter je Staffel/Sprache/Variante/Quelle" weiter gilt.
+    /// F-M390/F-M642: the SEASON KEY — "&lt;imdb&gt;|S&lt;season&gt;|&lt;lang&gt;|&lt;hi|plain&gt;|&lt;source&gt;".
+    /// From F-M671 on it is NO longer the identity but the address under which the callers ask for the container
+    /// ("is there a row for this season, language, variant and source?"). It remains uniquely
+    /// indexed, so that "one container per season/language/variant/source" still holds.
     /// <para>
-    /// F-M642: die Quelle steht im Schlüssel. Vorher war der Pack je (Staffel, Sprache, Variante) genau
-    /// einer, weil nur SubDL Container baute; zwei Quellen teilten sich also eine Zeile, und der zweite
-    /// Pack hätte den ersten überschrieben.
+    /// F-M642: the source stands in the key. Before, there was exactly
+    /// one pack per (season, language, variant), because only SubDL built containers; two sources therefore shared one row, and the second
+    /// pack would have overwritten the first.
     /// </para>
     /// </summary>
     public string SeasonKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M642: die Quelle, zu der die Zeile gehoert (<see cref="SubdlSource"/> oder
-    /// <see cref="TvSubtitlesSource"/>). Zeilen aus der Zeit vor der Spalte gelten als
-    /// <see cref="SubdlSource"/> — damals war SubDL die einzige Quelle mit Packs.
+    /// F-M642: the source the row belongs to (<see cref="SubdlSource"/> or
+    /// <see cref="TvSubtitlesSource"/>). Rows from before the column count as
+    /// <see cref="SubdlSource"/> — back then SubDL was the only source with packs.
     /// </summary>
     public string Source { get; set; } = SubdlSource;
 
@@ -942,8 +942,8 @@ public class PackEntity
     public string? TmdbId { get; set; }
 
     /// <summary>
-    /// F-M671: Signatur der Mitglieder (F-M466/F-M650) — „ist das noch dieselbe Staffel?". Sie steht am
-    /// Behälter, weil sie eine Eigenschaft seiner Mitglieder ist; das URTEIL der Quelle steht in
+    /// F-M671: signature of the members (F-M466/F-M650) — "is this still the same season?". It stands on the
+    /// container, because it is a property of its members; the source's VERDICT stands in
     /// <c>upload</c> (F-M672).
     /// </summary>
     public string? Signature { get; set; }
@@ -964,13 +964,13 @@ public class PackEntity
     public string? AbsorbedIds { get; set; }
 
     /// <summary>
-    /// F-M668 (21.11.2026): die Behälter-Kennung der Quelle (`PackId`), der Mitglieder-Fingerabdruck
-    /// (`Fingerprint`), die Ablehnung (`RefusalReason`/`RefusedAt`/`RefusedSignature`) und das Urteil
-    /// `UploadedAt` standen hier. Sie wanderten in die Marken-Matrix (`Kind = pack`, `SourceId` =
-    /// Behälter-Kennung, `ClosedAt` = Urteil, `Fingerprint`, `RefusalReason`/`RefusedAt`/
-    /// `RefusalSignature`) und ab Schema 23 (F-M672) in die Tabelle `upload` beziehungsweise
-    /// `reference`. Diese Zeile trägt nur noch die MITGLIEDER — Release, Folgen, aufgesogene
-    /// Einzel-Ids —, die kein Urteil einer Quelle sind.
+    /// F-M668 (21.11.2026): the container identifier of the source (`PackId`), the members' fingerprint
+    /// (`Fingerprint`), the rejection (`RefusalReason`/`RefusedAt`/`RefusedSignature`) and the verdict
+    /// `UploadedAt` stood here. They moved into the marker matrix (`Kind = pack`, `SourceId` =
+    /// container identifier, `ClosedAt` = verdict, `Fingerprint`, `RefusalReason`/`RefusedAt`/
+    /// `RefusalSignature`) and from schema 23 on (F-M672) into the table `upload` respectively
+    /// `reference`. This row carries only the MEMBERS — release, episodes, absorbed
+    /// individual ids — which are no verdict of a source.
     /// </summary>
 
     /// <summary>When the row was first written (UTC).</summary>
@@ -981,295 +981,295 @@ public class PackEntity
 }
 
 /// <summary>
-/// F-M668: EIN Pack, wie ihn die Leser sehen — die Mitglieder aus der <c>packs</c>-Zeile und das Urteil
-/// aus der Marken-Matrix.
+/// F-M668: ONE pack as the readers see it — the members from the <c>packs</c> row and the verdict
+/// from the marker matrix.
 /// <para>
-/// WARUM EIN EIGENER TYP: das Urteil steht seit F-M668 nur noch in <c>source_matrix</c>, die Mitglieder
-/// (Release, Folgen, aufgesogene Kennungen) weiter in <c>packs</c>. Wer „ist dieser Behälter oben?" oder
-/// „warum wurde er abgelehnt?" fragt, braucht beide — und zwar als EINE Antwort, nicht als zwei Abfragen
-/// an zwei Stellen. Der Typ macht außerdem sichtbar, dass seine Urteils-Felder NICHT schreibbar sind:
-/// geschrieben wird über <c>ContentHashRegistry.RecordPack</c>/<c>RecordPackRefusal</c>.
+/// WHY A TYPE OF ITS OWN: since F-M668 the verdict stands only in <c>source_matrix</c>, the members
+/// (release, episodes, absorbed identifiers) continue in <c>packs</c>. Whoever asks "is this container up?" or
+/// "why was it rejected?" needs both — and as ONE answer, not as two queries
+/// against two places. The type also makes visible that its verdict fields are NOT writable:
+/// writing happens via <c>ContentHashRegistry.RecordPack</c>/<c>RecordPackRefusal</c>.
 /// </para>
 /// </summary>
 public sealed class PackView
 {
-    /// <summary>Der Schlüssel der <c>packs</c>-Zeile (Serie, Staffel, Sprache, Variante, Quelle).</summary>
+    /// <summary>The key of the <c>packs</c> row (show, season, language, variant, source).</summary>
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Die Quelle des Behälters (<see cref="PackEntity.SubdlSource"/> oder <see cref="PackEntity.TvSubtitlesSource"/>).</summary>
+    /// <summary>The source of the container (<see cref="PackEntity.SubdlSource"/> or <see cref="PackEntity.TvSubtitlesSource"/>).</summary>
     public string Source { get; set; } = PackEntity.SubdlSource;
 
-    /// <summary>Serie des Behälters.</summary>
+    /// <summary>Show of the container.</summary>
     public string ImdbId { get; set; } = string.Empty;
 
     /// <summary>Staffel.</summary>
     public int Season { get; set; }
 
-    /// <summary>Sprache des Behälters.</summary>
+    /// <summary>Language of the container.</summary>
     public string Language { get; set; } = string.Empty;
 
-    /// <summary>HI-Variante des Behälters (dreiwertig, F-M285).</summary>
+    /// <summary>HI variant of the container (three-valued, F-M285).</summary>
     public bool? HearingImpaired { get; set; }
 
-    /// <summary>Release, den der Behälter trägt.</summary>
+    /// <summary>Release that the container carries.</summary>
     public string? ReleaseName { get; set; }
 
-    /// <summary>Folgen des Behälters, kommasepariert und aufsteigend.</summary>
+    /// <summary>Episodes of the container, comma-separated and ascending.</summary>
     public string Episodes { get; set; } = string.Empty;
 
-    /// <summary>Die Einzel-Kennungen, die in diesem Behälter aufgegangen sind.</summary>
+    /// <summary>The individual identifiers that have been absorbed into this container.</summary>
     public string? AbsorbedIds { get; set; }
 
-    /// <summary>F-M390/F-M668: die Kennung des Behälters BEI DER QUELLE (Matrix-<c>SourceId</c>); null, solange keine bekannt ist.</summary>
+    /// <summary>F-M390/F-M668: the identifier of the container AT THE SOURCE (matrix <c>SourceId</c>); null while none is known.</summary>
     public string? PackId { get; set; }
 
-    /// <summary>F-M466/F-M668: Fingerabdruck der Mitglieder (Matrix-<c>Fingerprint</c>) — „ist das derselbe Behälter?".</summary>
+    /// <summary>F-M466/F-M668: fingerprint of the members (matrix <c>Fingerprint</c>) — "is this the same container?".</summary>
     public string? Fingerprint { get; set; }
 
-    /// <summary>F-M644/F-M668: der Grund, aus dem die Quelle den Behälter abgelehnt hat; null, solange nichts abgelehnt wurde.</summary>
+    /// <summary>F-M644/F-M668: the reason why the source rejected the container; null while nothing was rejected.</summary>
     public string? RefusalReason { get; set; }
 
-    /// <summary>F-M644/F-M668: wann abgelehnt wurde (UTC).</summary>
+    /// <summary>F-M644/F-M668: when it was rejected (UTC).</summary>
     public DateTime? RefusedAt { get; set; }
 
-    /// <summary>F-M650/F-M668: die Staffel-Signatur, auf der die Ablehnung beruht.</summary>
+    /// <summary>F-M650/F-M668: the season signature the rejection rests on.</summary>
     public string? RefusedSignature { get; set; }
 
-    /// <summary>F-M644/F-M668: wann der Behälter wirklich durchging (Matrix-<c>ClosedAt</c>); null bei Ablehnung.</summary>
+    /// <summary>F-M644/F-M668: when the container really went through (matrix <c>ClosedAt</c>); null on rejection.</summary>
     public DateTime? UploadedAt { get; set; }
 
-    /// <summary>Wahr, wenn es für diesen Behälter überhaupt eine Matrix-Zeile gibt (Urteil oder Absage).</summary>
+    /// <summary>True when a matrix row exists for this container at all (verdict or refusal).</summary>
     public bool HasVerdict { get; set; }
 }
 
 /// <summary>
-/// F-M672 (Betreiber-Konzept §5, 22.11.2026): DAS URTEIL EINER QUELLE ÜBER EIN SUBJEKT — Tabelle
+/// F-M672 (operator concept §5, 22.11.2026): THE VERDICT OF A SOURCE ABOUT A SUBJECT — table
 /// <c>upload</c>.
 /// <para>
-/// WAS EINE ZEILE BEDEUTET: „diese Quelle hat über dieses Subjekt so entschieden". Das Subjekt ist
-/// eines der vier Dinge, die eine Kennung tragen (<c>pack</c>, <c>file</c>, <c>track</c>, <c>sidecar</c>),
-/// und steht als <see cref="SubjectId"/>; die Quelle ist ein WERT im Feld, keine Tabelle je Quelle —
-/// eine vierte Quelle erzeugt Zeilen, keine Spalten.
+/// WHAT A ROW MEANS: "this source decided thus about this subject". The subject is
+/// one of the four things that carry an identifier (<c>pack</c>, <c>file</c>, <c>track</c>, <c>sidecar</c>),
+/// and stands as <see cref="SubjectId"/>; the source is a VALUE in a field, no table per source —
+/// a fourth source produces rows, not columns.
 /// </para>
 /// <para>
-/// WARUM „GESCHLOSSEN" KEIN FELD IST: <c>UploadedAt</c> gesetzt heißt geschlossen, und nichts anderes.
-/// Ein eigenes Ja/Nein-Feld daneben wäre eine zweite Aussage über dieselbe Sache, und zwei Aussagen
-/// können verschieden sein. Eine Absage ist kein Urteil, sondern ihr Gegenteil — sie steht deshalb mit
-/// Grund, Zeitpunkt und der Signatur, auf der sie beruht, in derselben Zeile, und <c>UploadedAt</c>
-/// bleibt leer.
+/// WHY "CLOSED" IS NO FIELD: <c>UploadedAt</c> set means closed, and nothing else.
+/// A yes/no field of its own beside it would be a second statement about the same thing, and two statements
+/// can differ. A refusal is no verdict but its opposite — it therefore stands with
+/// reason, time and the signature it rests on in the same row, and <c>UploadedAt</c>
+/// stays empty.
 /// </para>
 /// </summary>
 public class UploadEntity
 {
     /// <summary>
-    /// Die Kennung des SUBJEKTS — <c>PackId</c> (4 Zeichen), <c>FileId</c> (5) oder <c>TrackId</c> (3).
-    /// Welche Ebene gemeint ist, sagt die Tabelle, in der die Kennung steht; die Ebene in die Kennung
-    /// hineinzuschreiben wäre eine zweite Wahrheit.
+    /// The identifier of the SUBJECT — <c>PackId</c> (4 characters), <c>FileId</c> (5) or <c>TrackId</c> (3).
+    /// Which level is meant is said by the table in which the identifier stands; writing the level into the
+    /// identifier would be a second truth.
     /// </summary>
     public string SubjectId { get; set; } = string.Empty;
 
-    /// <summary>Die Quelle — <c>subdl</c>, <c>tvsubtitles</c> oder <c>moviesubtitles</c>.</summary>
+    /// <summary>The source — <c>subdl</c>, <c>tvsubtitles</c> or <c>moviesubtitles</c>.</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Wann die Quelle das Subjekt angenommen hat (UTC). Gesetzt = geschlossen.</summary>
+    /// <summary>When the source accepted the subject (UTC). Set = closed.</summary>
     public DateTime? UploadedAt { get; set; }
 
-    /// <summary>Wann die Quelle abgelehnt hat (UTC); null, wenn nie abgelehnt wurde.</summary>
+    /// <summary>When the source rejected (UTC); null when it was never rejected.</summary>
     public DateTime? RefusedAt { get; set; }
 
-    /// <summary>Der Grund, den die Quelle genannt hat.</summary>
+    /// <summary>The reason the source named.</summary>
     public string? RefusedReason { get; set; }
 
     /// <summary>
-    /// F-M650: die Signatur, auf der eine ABSAGE beruht (beim Pack die Staffel-Signatur). Sie ist der
-    /// Grund, warum ein abgelehntes Paar nicht bei jedem Lauf neu gesammelt werden muss: ist sie beim
-    /// nächsten Lauf dieselbe, steht das Urteil schon fest.
+    /// F-M650: the signature a REFUSAL rests on (for a pack the season signature). It is the
+    /// reason why a rejected pair does not have to be collected anew on every run: if it is the same
+    /// on the next run, the verdict is already settled.
     /// </summary>
     public string? RefusalSignature { get; set; }
 
     /// <summary>
-    /// Inhaltssignatur, zu der dieses Urteil gehört — bei der Datei die Spursignatur (F-M562), beim Pack
-    /// der Mitglieder-Hash (F-M466). Sie steht am URTEIL, nicht am Subjekt: eine Datei kann für eine
-    /// Quelle geschlossen und für eine andere offen sein, und jede Schließung gilt für einen anderen
-    /// Inhaltsstand.
+    /// Content signature this verdict belongs to — for a file the track signature (F-M562), for a pack
+    /// the members' hash (F-M466). It stands on the VERDICT, not on the subject: a file can be closed for one
+    /// source and open for another, and every closure applies to a different
+    /// content state.
     /// </summary>
     public string? Fingerprint { get; set; }
 
-    /// <summary>Änderungszeit der Datei in Unix-Sekunden, zu der <see cref="Fingerprint"/> gehört.</summary>
+    /// <summary>Modification time of the file in Unix seconds to which <see cref="Fingerprint"/> belongs.</summary>
     public long? MtimeUnix { get; set; }
 
-    /// <summary>Wann die Zeile zuletzt geschrieben wurde (UTC) — Diagnose, kein Urteil.</summary>
+    /// <summary>When the row was last written (UTC) — diagnostics, not a verdict.</summary>
     public DateTime Written { get; set; } = DateTime.UtcNow;
 
-    /// <summary>Der zusammengesetzte Schlüssel der Zeile (Subjekt und Quelle) — nur für den Speicher.</summary>
+    /// <summary>The composite key of the row (subject and source) — only for the store.</summary>
     public string Key => SubjectId + "|" + Source;
 }
 
 /// <summary>
-/// F-M672: DER BELEG EINER QUELLE ÜBER EIN SUBJEKT — Tabelle <c>reference</c>. Der einzige Ort, an dem
-/// eine FREMDE Kennung stehen darf (Ausnahme: <see cref="BadAppleEntity"/>, siehe dort).
+/// F-M672: THE EVIDENCE OF A SOURCE ABOUT A SUBJECT — table <c>reference</c>. The only place where
+/// a FOREIGN identifier may stand (exception: <see cref="BadAppleEntity"/>, see there).
 /// <para>
-/// WARUM GETRENNT VOM URTEIL: „die Quelle hat angenommen" und „der Inhalt kam aus dem Eintrag 3758706"
-/// sind zwei verschiedene Aussagen mit zwei verschiedenen Lebensläufen. Ein Abruf trägt eine Id, lange
-/// bevor irgendetwas hochgeladen ist, und eine Einsendung kann eine Id nachliefern, wenn das Urteil
-/// längst steht. In einer Zeile müsste jede dieser Nachlieferungen die andere überschreiben.
+/// WHY SEPARATE FROM THE VERDICT: "the source accepted" and "the content came from entry 3758706"
+/// are two different statements with two different histories. A fetch carries an id long
+/// before anything is uploaded, and a submission can supply an id afterwards when the verdict
+/// has long been settled. In one row, every such later delivery would have to overwrite the other.
 /// </para>
 /// <para>
-/// DIE FÜNF KENNUNGEN SIND VERSCHIEDENE DINGE: <see cref="DownloadSourceId"/> (fremder Eintrag, aus dem
-/// der Inhalt kam), <see cref="UploadedId"/> (unsere Einsendung), <see cref="ItemId"/> (Jellyfin),
-/// <see cref="SdId"/> (Staffel-/Release-Kennung der Quelle) und <see cref="Url"/> (bei tvsubtitles die
-/// Seite, wenn die Id allein nicht reicht).
+/// THE FIVE IDENTIFIERS ARE DIFFERENT THINGS: <see cref="DownloadSourceId"/> (foreign entry from which
+/// the content came), <see cref="UploadedId"/> (our submission), <see cref="ItemId"/> (Jellyfin),
+/// <see cref="SdId"/> (the source's season/release id) and <see cref="Url"/> (for tvsubtitles the
+/// page, when the id alone is not enough).
 /// </para>
 /// </summary>
 public class ReferenceEntity
 {
-    /// <summary>Die Kennung des Subjekts (siehe <see cref="UploadEntity.SubjectId"/>).</summary>
+    /// <summary>The identifier of the subject (see <see cref="UploadEntity.SubjectId"/>).</summary>
     public string SubjectId { get; set; } = string.Empty;
 
-    /// <summary>Die Quelle, bei der diese Kennungen gelten.</summary>
+    /// <summary>The source at which these identifiers apply.</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Der fremde Eintrag, aus dem der Inhalt kam.</summary>
+    /// <summary>The foreign entry from which the content came.</summary>
     public string? DownloadSourceId { get; set; }
 
-    /// <summary>Unsere Einsendung bei dieser Quelle.</summary>
+    /// <summary>Our submission at this source.</summary>
     public string? UploadedId { get; set; }
 
-    /// <summary>Die Kennung des Jellyfin-Items, zu dem der Inhalt gehört.</summary>
+    /// <summary>The identifier of the Jellyfin item the content belongs to.</summary>
     public string? ItemId { get; set; }
 
-    /// <summary>Die Staffel-/Release-Kennung der Quelle (<c>sd_id</c> bei SubDL).</summary>
+    /// <summary>The source's season/release id (<c>sd_id</c> for SubDL).</summary>
     public string? SdId { get; set; }
 
-    /// <summary>Die Seite des Eintrags, wo eine nackte Kennung nicht reicht (tvsubtitles.net).</summary>
+    /// <summary>The page of the entry, where a bare identifier is not enough (tvsubtitles.net).</summary>
     public string? Url { get; set; }
 
-    /// <summary>Wann die Zeile zuletzt geschrieben wurde (UTC) — Diagnose.</summary>
+    /// <summary>When the row was last written (UTC) — diagnostics.</summary>
     public DateTime Written { get; set; } = DateTime.UtcNow;
 
-    /// <summary>Der zusammengesetzte Schlüssel der Zeile — nur für den Speicher.</summary>
+    /// <summary>The composite key of the row — only for the store.</summary>
     public string Key => SubjectId + "|" + Source;
 }
 
 /// <summary>
-/// F-M672: EIN SCHLECHTER DOWNLOAD — Tabelle <c>badapple</c>. Die einzige Stelle, an der eine fremde
-/// Kennung NEBEN dem Beleg stehen darf.
+/// F-M672: ONE BAD DOWNLOAD — table <c>badapple</c>. The only place where a foreign
+/// identifier may stand BESIDE the evidence.
 /// <para>
-/// WARUM DIE FREMDE ID HIER AUSDRÜCKLICH ERLAUBT IST: die Meldung an die Quelle nennt genau diese
-/// Nummer. „Ein Eintrag von uns ist mangelhaft" ist nicht meldbar; „Eintrag 380011 hat 0 Bytes" ist es.
-/// Deshalb trägt diese Zeile <see cref="SourceId"/> — und nur diese Tabelle, nur für diesen Zweck.
+/// WHY THE FOREIGN ID IS EXPLICITLY ALLOWED HERE: the report to the source names exactly this
+/// number. "One of our entries is flawed" cannot be reported; "entry 380011 has 0 bytes" can.
+/// That is why this row carries <see cref="SourceId"/> — and only this table, only for this purpose.
 /// </para>
 /// <para>
-/// F-M200/F-M450: der Speicher ist zugleich das Gedächtnis der Download-Seite — ein Kandidat, der
-/// einmal geholt und verworfen wurde, wird nicht zweimal geholt. <see cref="Kind"/> hält die alte
-/// Unterscheidung fest: <c>qa</c> schließt den Kandidaten aus, <c>empty</c> merkt nur, dass das Paket
-/// nichts lieferte (ein Aussetzer darf keinen Kandidaten für immer verbrennen).
+/// F-M200/F-M450: the store is at the same time the download side's memory — a candidate that
+/// was fetched once and discarded is not fetched twice. <see cref="Kind"/> keeps the old
+/// distinction: <c>qa</c> excludes the candidate, <c>empty</c> only notes that the package
+/// delivered nothing (a one-off failure must not burn a candidate forever).
 /// </para>
 /// </summary>
 public class BadAppleEntity
 {
-    /// <summary>Der Zustand „noch nicht gemeldet".</summary>
+    /// <summary>The state "not yet reported".</summary>
     public const string ReportStateOpen = "open";
 
-    /// <summary>Der Zustand „die Quelle hat die Meldung angenommen".</summary>
+    /// <summary>The state "the source accepted the report".</summary>
     public const string ReportStateReported = "reported";
 
-    /// <summary>Die Kennung des Subjekts — bei einem verworfenen Kandidaten die Datei, für die er geholt wurde.</summary>
+    /// <summary>The identifier of the subject — for a discarded candidate the file it was fetched for.</summary>
     public string SubjectId { get; set; } = string.Empty;
 
-    /// <summary>Die Quelle, deren Eintrag mangelhaft ist.</summary>
+    /// <summary>The source whose entry is flawed.</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Die Nummer des fremden Eintrags — hier ausdrücklich erlaubt, weil die Meldung sie nennt.</summary>
+    /// <summary>The number of the foreign entry — explicitly allowed here, because the report names it.</summary>
     public string SourceId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M679: der Name des Untertitels INNERHALB des fremden Eintrags — leer bei einem Einzeldownload.
+    /// F-M679: the name of the subtitle WITHIN the foreign entry — empty for a single download.
     /// <para>
-    /// Betreiber-Entscheidung 22.11.2026, wörtlich: „Halt fuer subs einzeln und im pack". Ein schlechter
-    /// Download ist ein EINZELNER Untertitel, gleich ob er allein oder in einem Staffelpack kam: diese
-    /// Spalte nennt die Datei im fremden Behälter (z. B.
-    /// <c>Sample Show - 2x05 - Episode Title.WEB.GRP.en.srt</c>), leer bei einem Einzeldownload.
+    /// Operator decision 22.11.2026, word for word: "Keep it for subs, individually and in the pack". A bad
+    /// download is an INDIVIDUAL subtitle, whether it came alone or in a season pack: this
+    /// column names the file in the foreign container (e.g.
+    /// <c>Sample Show - 2x05 - Episode Title.WEB.GRP.en.srt</c>), empty for a single download.
     /// </para>
     /// <para>
-    /// WARUM SIE ZUM SCHLÜSSEL GEHÖRT: erst damit ist der Verbrauch je SUB möglich statt je EINTRAG —
-    /// zwei kaputte Untertitel desselben Packs sind zwei Zeilen, und ein schlechtes Sub verbrennt nur
-    /// sich selbst, nicht den ganzen Pack.
+    /// WHY IT BELONGS TO THE KEY: only with it is the consumption counted per SUB instead of per ENTRY —
+    /// two broken subtitles of the same pack are two rows, and a bad sub burns only
+    /// itself, not the whole pack.
     /// </para>
     /// </summary>
     public string Member { get; set; } = string.Empty;
 
-    /// <summary>Die Sprache, für die der Eintrag geholt wurde (der Kandidat ist je Sprache verbraucht).</summary>
+    /// <summary>The language for which the entry was fetched (the candidate is spent per language).</summary>
     public string Language { get; set; } = string.Empty;
 
-    /// <summary>Warum er verworfen wurde (eine der Konstanten aus <see cref="RejectReason"/>, Zusätze erlaubt).</summary>
+    /// <summary>Why it was discarded (one of the constants from <see cref="RejectReason"/>, suffixes allowed).</summary>
     public string Reason { get; set; } = string.Empty;
 
-    /// <summary>Der Befund, wie er an die Quelle ginge („downloads with 0 bytes", „no usable cues").</summary>
+    /// <summary>The finding as it would go to the source ("downloads with 0 bytes", "no usable cues").</summary>
     public string Finding { get; set; } = string.Empty;
 
-    /// <summary>F-M450: die Melde-Id des Untertitels bei der Quelle, wenn die Suche eine nannte.</summary>
+    /// <summary>F-M450: the subtitle's report id at the source, when the search named one.</summary>
     public string NId { get; set; } = string.Empty;
 
-    /// <summary>F-M450: der Releasename, wie die Quelle ihn führt — die Meldung nennt das Paket mit beidem.</summary>
+    /// <summary>F-M450: the release name as the source keeps it — the report names the package with both.</summary>
     public string ReleaseName { get; set; } = string.Empty;
 
     /// <summary>
     /// F-M929 (Betreiber-Befund 07.12.2026: „2 you can see the episode impacted. 1 not so much"):
-    /// die Mediendatei, gegen die der Befund gemessen wurde — voller Name, ungekürzt. Ohne sie nennt
-    /// eine Meldung zu einem Staffel-Pack nur den Pack-Namen, und der Empfänger sucht die Folge.
+    /// the media file against which the finding was measured — full name, unabridged. Without it,
+    /// a report about a season pack names only the pack name, and the recipient has to look for the episode.
     /// </summary>
     public string MediaFile { get; set; } = string.Empty;
 
-    /// <summary>F-M450: <c>qa</c> oder <c>empty</c> — die zwei Arten von Verbrauch (siehe Klassenbeschreibung).</summary>
+    /// <summary>F-M450: <c>qa</c> or <c>empty</c> — the two kinds of consumption (see class description).</summary>
     public string Kind { get; set; } = "qa";
 
-    /// <summary>F-M450: wann die Meldung von der Quelle angenommen wurde; null = (noch) nicht gemeldet.</summary>
+    /// <summary>F-M450: when the report was accepted by the source; null = (not yet) reported.</summary>
     public DateTime? ReportedAt { get; set; }
 
-    /// <summary>Der Meldezustand als Wort — <c>open</c> oder <c>reported</c>.</summary>
+    /// <summary>The report state as a word — <c>open</c> or <c>reported</c>.</summary>
     public string ReportState { get; set; } = ReportStateOpen;
 
-    /// <summary>Wann die Zeile zuletzt geschrieben wurde (UTC) — Diagnose.</summary>
+    /// <summary>When the row was last written (UTC) — diagnostics.</summary>
     public DateTime Written { get; set; } = DateTime.UtcNow;
 
     /// <summary>
-    /// Der zusammengesetzte Schlüssel der Zeile (Subjekt, Quelle, fremde Kennung, Member) — nur für den
-    /// Speicher. F-M679: der Member gehört dazu, sonst überschriebe ein schlechter Untertitel aus einem
-    /// Pack den nächsten desselben Eintrags.
+    /// The composite key of the row (subject, source, foreign identifier, member) — only for the
+    /// store. F-M679: the member belongs to it, otherwise a bad subtitle from one
+    /// pack would overwrite the next one of the same entry.
     /// </summary>
     public string Key => SubjectId + "|" + Source + "|" + SourceId + "|" + Member;
 }
 
 /// <summary>
-/// F-M677 (Betreiber-Korrektur 22.11.2026): DIE MITGLIEDSCHAFT EINES PACKS — Tabelle <c>pack_track</c>.
+/// F-M677 (operator correction 22.11.2026): THE MEMBERSHIP OF A PACK — table <c>pack_track</c>.
 /// <para>
-/// Der Betreiber sagt: „Der Pack ist eine eigene Id <c>[xxxx]</c> und besitzt ein Array seiner Spuren."
-/// Ein Array in einer Zeile wäre ein Textfeld, das niemand abfragen kann; als Zuordnungstabelle ist es
-/// dasselbe Array, nur zeilenweise: eine Zeile je (Behälter, Spur), beide als echte Kennungen.
+/// The operator says: "The pack is its own id <c>[xxxx]</c> and owns an array of its tracks."
+/// An array in a row would be a text field nobody can query; as a mapping table it is
+/// the same array, only row by row: one row per (container, track), both as real identifiers.
 /// </para>
 /// <para>
-/// WARUM NICHT EIN FELD AN DER SPUR: ein Feld <c>PackId</c> an <c>track</c> behauptet, eine Spur gehöre
-/// genau einem Behälter — und beim Aufstieg kam dieser Wert von der DATEI, die Spuren in vielen Sprachen
-/// trägt. Gemessen am echten Bestand zog das alle 315 Spuren in den EN-HI-Pack, während die Packs für
-/// FR, PT und ES leer blieben. Die Zugehörigkeit ist eine Aussage des BEHÄLTERS über seine Mitglieder;
-/// deshalb steht sie hier und nicht dort.
+/// WHY NOT A FIELD ON THE TRACK: a field <c>PackId</c> on <c>track</c> claims that a track belongs
+/// to exactly one container — and on the upgrade this value came from the FILE, which carries tracks in many
+/// languages. Measured on the real store, that pulled all 315 tracks into the EN-HI pack, while the packs for
+/// FR, PT and ES stayed empty. The membership is a statement of the CONTAINER about its members;
+/// that is why it stands here and not there.
 /// </para>
 /// </summary>
 public class PackTrackEntity
 {
-    /// <summary>F-M676: die Kennung des Behälters — <c>[xxxx]</c>.</summary>
+    /// <summary>F-M676: the identifier of the container — <c>[xxxx]</c>.</summary>
     public string PackId { get; set; } = string.Empty;
 
     /// <summary>
-    /// F-M676: die Kennung der eingebetteten Spur — <c>#yyyyy#zzz</c>. Ein Seitenwagen ist nie Mitglied
-    /// (aus Seitenwagen werden keine Packs gebaut).
+    /// F-M676: the identifier of the embedded track — <c>#yyyyy#zzz</c>. A sidecar is never a member
+    /// (no packs are built from sidecars).
     /// </summary>
     public string TrackId { get; set; } = string.Empty;
 
-    /// <summary>Wann die Mitgliedschaft eingetragen wurde (UTC).</summary>
+    /// <summary>When the membership was entered (UTC).</summary>
     public DateTime Added { get; set; } = DateTime.UtcNow;
 
-    /// <summary>Der zusammengesetzte Schlüssel der Zeile — nur für den Speicher.</summary>
+    /// <summary>The composite key of the row — only for the store.</summary>
     public string Key => PackId + "|" + TrackId;
 }

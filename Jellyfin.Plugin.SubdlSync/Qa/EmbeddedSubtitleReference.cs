@@ -27,61 +27,61 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// only asked when that reference carries nothing.
 /// </summary>
 /// <remarks>
-/// Betreiber-Anweisung 05.12.2026, wörtlich: „Dachte wir machen erst den first subtitle external
-/// subtitle fit ohne non speech cues mit signifikanz Bewertung wieder als Segmentmodell. Erst wenn
-/// das nix ist wird es ein audiofit."
+/// Operator instruction 05.12.2026, verbatim: "I thought we first do the first subtitle external
+/// subtitle fit without non speech cues with significance rating again as a segment model. Only when
+/// that is nothing does it become an audiofit."
 /// <para>
-/// WARUM DAS DIE BESSERE FRAGE IST: der Ton ist ein Umweg. Untertitel und Untertitel sind dieselbe
-/// Art von Zeugen — beide tragen Zeitmarken für Sprechzeilen. Ein Untertitel, der zum eingebetteten
-/// Untertitel derselben Datei passt, passt zur Datei; dafür braucht es keine Tonspur, keinen
-/// Dekodierlauf und keine Sprecherkennung. Der Tonvergleich kostete am 05.12.2026 im Median 22 s je
-/// Kandidat, dieser Vergleich liest zwei Textdateien.
+/// WHY THAT IS THE BETTER QUESTION: the audio is a detour. A subtitle and a subtitle are the same
+/// kind of witness — both carry time stamps for spoken lines. A subtitle that matches the embedded
+/// subtitle of the same file matches the file; that needs no audio track, no
+/// decode run and no speaker recognition. On 05.12.2026 the audio comparison cost a median of 22 s per
+/// candidate; this comparison reads two text files.
 /// </para>
 /// <para>
-/// DIE REFERENZ IST DIE ERSTE EINGEBETTETE UNTERTITELSPUR (<c>0:s:0</c>), nicht eine gewählte: sie ist
-/// der Untertitel, der mit der Datei ausgeliefert wurde. Zeilen, die nur Geräusche beschreiben
-/// (Musiknoten, <c>[door slams]</c>, <c>GUNSHOT</c>), zählen dabei NICHT als Sprechzeit — sie
-/// beschreiben den Ton, nicht den Dialog, und dürfen die Zuordnung nicht verschieben. Dieselbe
-/// Gewichtung benutzt der Segment-Fit bereits (<c>DriftGate.ParseCuesWeighted</c>).
+/// THE REFERENCE IS THE FIRST EMBEDDED SUBTITLE TRACK (<c>0:s:0</c>), not a chosen one: it is
+/// the subtitle that was shipped with the file. Lines that only describe sounds
+/// (musical notes, <c>[door slams]</c>, <c>GUNSHOT</c>) do NOT count as spoken time here — they
+/// describe the audio, not the dialogue, and must not shift the mapping. The same
+/// weighting is already used by the segment fit (<c>DriftGate.ParseCuesWeighted</c>).
 /// </para>
 /// <para>
-/// DIE BRÜCKE ZUM BESTEHENDEN MODELL: der Fit rechnet gegen eine Hüllkurve. Aus den Sprechzeilen der
-/// Referenz wird deshalb eine erzeugte Hüllkurve gebaut — laut innerhalb einer Sprechzeile, leise
-/// außerhalb. Damit läuft derselbe Segment-Fit, dieselbe Signifikanzprüfung und dieselbe Anwendung
-/// wie beim Tonvergleich; es gibt keinen zweiten Rechenweg, der anders entscheiden könnte.
+/// THE BRIDGE TO THE EXISTING MODEL: the fit computes against an envelope. From the reference's
+/// spoken lines an artificial envelope is therefore built — loud inside a spoken line, quiet
+/// outside. That way the same segment fit, the same significance check and the same application
+/// run as in the audio comparison; there is no second computation path that could decide differently.
 /// </para>
 /// </remarks>
 public static class EmbeddedSubtitleReference
 {
-    /// <summary>Pegel innerhalb einer Sprechzeile (dB).</summary>
+    /// <summary>Level inside a spoken line (dB).</summary>
     private const double LoudDb = 90.0;
 
-    /// <summary>Pegel außerhalb jeder Sprechzeile (dB).</summary>
+    /// <summary>Level outside every spoken line (dB).</summary>
     private const double QuietDb = -90.0;
 
     /// <summary>
-    /// Liest die erste eingebettete Untertitelspur der Datei als Text.
+    /// Reads the file's first embedded subtitle track as text.
     /// </summary>
-    /// <param name="ffmpegPath">ffmpeg, oder <c>null</c>.</param>
-    /// <param name="mediaPath">Die Mediendatei.</param>
-    /// <param name="logger">Logger für den Grund eines Fehlschlags.</param>
-    /// <param name="ct">Abbruchzeichen.</param>
-    /// <returns>Der Untertiteltext, oder <c>null</c>, wenn die Datei keine Textspur hat.</returns>
+    /// <param name="ffmpegPath">ffmpeg, or <c>null</c>.</param>
+    /// <param name="mediaPath">The media file.</param>
+    /// <param name="logger">Logger for the reason of a failure.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The subtitle text, or <c>null</c> when the file has no text track.</returns>
     /// <summary>
-    /// Holt ALLE Untertitelspuren des Behälters in EINEM ffmpeg-Aufruf und legt jede in den Cache.
+    /// Fetches ALL subtitle tracks of the container in ONE ffmpeg call and puts each into the cache.
     /// </summary>
     /// <remarks>
-    /// Betreiber-Anweisung 06.12.2026, wörtlich: „Ruhig alle tracks in einem Rutsch in den cache
-    /// legen." Ein Aufruf je Spur kostete 15–30 s (gemessen); mehrere Ausgaben in einem Aufruf
-    /// dekodieren den Behälter nur einmal und füllen den Cache für alle Spuren.
+    /// Operator instruction 06.12.2026, verbatim: "Just put all tracks into the cache in one go."
+    /// One call per track cost 15–30 s (measured); several outputs in one call
+    /// decode the container only once and fill the cache for all tracks.
     /// </remarks>
-    /// <param name="ffmpegPath">Pfad zu ffmpeg.</param>
-    /// <param name="mediaPath">Der Behälter.</param>
-    /// <param name="logger">Protokoll.</param>
-    /// <param name="ct">Abbruch.</param>
-    /// <param name="itemId">Artikelkennung für den Cache-Schlüssel.</param>
-    /// <param name="trackCache">Der gemeinsame Extraktions-Cache.</param>
-    /// <returns>Der Text je Spur; leere Einträge, wo eine Spur nichts hergab.</returns>
+    /// <param name="ffmpegPath">Path to ffmpeg.</param>
+    /// <param name="mediaPath">The container.</param>
+    /// <param name="logger">Log.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="itemId">Item identifier for the cache key.</param>
+    /// <param name="trackCache">The shared extraction cache.</param>
+    /// <returns>The text per track; empty entries where a track yielded nothing.</returns>
     public static async Task<string?[]> ReadAllSubtitlesAsync(
         string? ffmpegPath,
         string mediaPath,
@@ -124,7 +124,7 @@ public static class EmbeddedSubtitleReference
             psi.ArgumentList.Add(mediaPath);
             for (int i = 0; i < spuren; i++)
             {
-                // Je Spur eine Ausgabe — ffmpeg dekodiert die Datei dabei nur einmal.
+                // One output per track — ffmpeg still decodes the file only once.
                 psi.ArgumentList.Add("-map");
                 psi.ArgumentList.Add("0:s:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add("-f");
@@ -176,19 +176,19 @@ public static class EmbeddedSubtitleReference
                 }
                 catch (Exception)
                 {
-                    // Ein liegengebliebener Rest ist kein Grund, den Fit scheitern zu lassen.
+                    // A leftover remnant is no reason to let the fit fail.
                 }
             }
         }
     }
 
     /// <summary>
-    /// Zählt die Untertitelspuren des Behälters, ohne etwas zu extrahieren.
+    /// Counts the container's subtitle tracks without extracting anything.
     /// </summary>
-    /// <param name="ffmpegPath">Pfad zu ffmpeg.</param>
-    /// <param name="mediaPath">Der Behälter.</param>
-    /// <param name="ct">Abbruch.</param>
-    /// <returns>Zahl der Untertitelspuren.</returns>
+    /// <param name="ffmpegPath">Path to ffmpeg.</param>
+    /// <param name="mediaPath">The container.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <returns>Number of subtitle tracks.</returns>
     private static async Task<int> CountSubtitleStreamsAsync(string ffmpegPath, string mediaPath, CancellationToken ct)
     {
         var psi = new ProcessStartInfo
@@ -199,7 +199,7 @@ public static class EmbeddedSubtitleReference
             UseShellExecute = false
         };
 
-        // Ohne Ausgabedatei bricht ffmpeg nach der Beschreibung ab — das ist hier gewollt.
+        // Without an output file ffmpeg stops after the description — that is intended here.
         psi.ArgumentList.Add("-hide_banner");
         psi.ArgumentList.Add("-i");
         psi.ArgumentList.Add(mediaPath);
@@ -248,10 +248,10 @@ public static class EmbeddedSubtitleReference
             return null;
         }
 
-        // F-M913: Der Extraktions-Cache des Hauses wird auch hier benutzt. Dieselbe Aufgabe — eine
-        // Untertitelspur aus einem Behälter holen — wird vom Upload-Weg schon gecacht
-        // (ExtractedTrackStore, F-M787). Gemessen am 06.12.2026 kostete eine Extraktion 14,9 / 30,2 /
-        // 28,2 s je Lauf; ohne Cache wurde sie für JEDEN Kandidaten derselben Folge wiederholt.
+        // F-M913: the house's extraction cache is used here as well. The same task — fetching
+        // a subtitle track from a container — is already cached by the upload path
+        // (ExtractedTrackStore, F-M787). Measured on 06.12.2026, one extraction cost 14.9 / 30.2 /
+        // 28.2 s per run; without the cache it was repeated for EVERY candidate of the same episode.
         if (Api.ExtractedTrackStore.TryGet(trackCache, itemId, mediaPath, 0, out string? ausCache)
             && !string.IsNullOrWhiteSpace(ausCache))
         {
@@ -263,25 +263,25 @@ public static class EmbeddedSubtitleReference
             return ausCache;
         }
 
-        // Kein Treffer: ALLE Spuren in einem Rutsch holen und dabei den Cache füllen. Die erste Spur
-        // ist die Referenz; die übrigen liegen danach bereit, ohne dass erneut dekodiert wird.
+        // No hit: fetch ALL tracks in one go and fill the cache on the way. The first track
+        // is the reference; the others are then ready without decoding again.
         string?[] alle = await ReadAllSubtitlesAsync(ffmpegPath, mediaPath, logger, ct, itemId, trackCache)
             .ConfigureAwait(false);
         return alle.Length > 0 ? alle[0] : null;
     }
 
     /// <summary>
-    /// Die Anfänge der SPRECHZEILEN der Referenz — die Anker für <see cref="AnchorFit"/>.
+    /// The beginnings of the reference's SPOKEN LINES — the anchors for <see cref="AnchorFit"/>.
     /// </summary>
-    /// <param name="referenceSrt">Der Untertiteltext der Referenz.</param>
-    /// <returns>Anfänge in Sekunden, aufsteigend; leer, wenn keine Sprechzeile übrig bleibt.</returns>
+    /// <param name="referenceSrt">The reference's subtitle text.</param>
+    /// <returns>Beginnings in seconds, ascending; empty when no spoken line remains.</returns>
     public static double[] BuildAnchors(string referenceSrt)
     {
         (double[] starts, _, double[] weights) = DriftGate.ParseCuesWeighted(referenceSrt);
         var anker = new List<double>(starts.Length);
         for (int i = 0; i < starts.Length; i++)
         {
-            // Gewicht 0: Musik- oder Geräuschbeschreibung — kein Anker für Sprechzeit.
+            // Weight 0: music or sound description — no anchor for spoken time.
             if (weights[i] > 0.0)
             {
                 anker.Add(starts[i]);
@@ -293,13 +293,13 @@ public static class EmbeddedSubtitleReference
     }
 
     /// <summary>
-    /// Baut aus den SPRECHZEILEN eines Referenz-Untertitels eine Hüllkurve, gegen die der
-    /// Segment-Fit läuft: laut innerhalb einer Sprechzeile, leise außerhalb.
+    /// Builds from the SPOKEN LINES of a reference subtitle an envelope against which the
+    /// segment fit runs: loud inside a spoken line, quiet outside.
     /// </summary>
-    /// <param name="referenceSrt">Der Untertiteltext der Referenz.</param>
+    /// <param name="referenceSrt">The reference's subtitle text.</param>
     /// <param name="logger">Logger.</param>
-    /// <param name="fileName">Dateiname für die Zeile.</param>
-    /// <returns>Die Hüllkurve, ein Wert je 20-ms-Fenster; leer, wenn keine Sprechzeile übrig bleibt.</returns>
+    /// <param name="fileName">File name for the line.</param>
+    /// <returns>The envelope, one value per 20 ms window; empty when no spoken line remains.</returns>
     public static double[] BuildLevels(string referenceSrt, Microsoft.Extensions.Logging.ILogger? logger, string fileName)
     {
         (double[] starts, double[] ends, double[] weights) = DriftGate.ParseCuesWeighted(referenceSrt);
@@ -308,7 +308,7 @@ public static class EmbeddedSubtitleReference
         int stumm = 0;
         for (int i = 0; i < starts.Length; i++)
         {
-            // Gewicht 0 heisst: Musik oder Geräuschbeschreibung. Das ist keine Sprechzeit.
+            // Weight 0 means: music or sound description. That is no spoken time.
             if (weights[i] <= 0.0)
             {
                 stumm++;

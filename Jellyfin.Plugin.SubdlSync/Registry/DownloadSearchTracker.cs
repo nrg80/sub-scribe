@@ -44,21 +44,21 @@ public sealed class DownloadSearchTracker
     /// <param name="db">Database context.</param>
     /// <param name="logger">Optional logger.</param>
     /// <summary>
-    /// F-M942 (Bediener-Anweisung 09.12.2026: „Der empty gap muesste dann doch auch angepasst werden bzw
-    /// die Funktionen zusammen gefuehrt werden"): EINE Antwort auf „wann wird dieser Eintrag wieder
-    /// gefragt?" — der Takt, der fuer ihn gerade gilt.
+    /// F-M942 (operator instruction 09.12.2026: "The empty gap would then also have to be adjusted or
+    /// the functions merged"): ONE answer to "when is this entry asked again?" — the cadence that
+    /// currently applies to it.
     /// <para>
-    /// Vorher stand die Frage an zwei Stellen: hier als Zeile in <see cref="IsDue"/> und, fuer den neuen
-    /// Staffel-Merker, gar nicht. Bei Weekly schlief ein Eintrag mit leerer Suche 30 Tage, waehrend der
-    /// Merker nach 6 Tagen 21 h abgelaufen waere — er haette fuer genau diese Eintraege nichts getan.
-    /// </para>
+    /// Before, the question stood in two places: here as a line in <see cref="IsDue"/> and, for the
+    /// new season marker, not at all. With Weekly an entry with an empty search slept 30 days, while
+    /// the marker would have expired after 6 days and 21 h — it would have done nothing for exactly
+    /// those entries.</para>
     /// </summary>
     /// <summary>
-    /// F-M959 (Betreiber-Klarstellung 10.12.2026: „Wir haben gar keinen lang stempel mehr"): es gibt
-    /// EINEN Takt, und eine leere Antwort verlaengert ihn nicht mehr. Den Takt je Eintrag entscheiden
-    /// seit F-M950 die Quellen-Zettel: was eine Quelle gesehen hat, wartet auf ihr Fenster, was keine
-    /// gesehen hat, ist faellig. Der Lang-Stempel aus F-M661 haette diesen Zetteln die Entscheidung
-    /// aus der Hand genommen — er schlaeft fuer den ganzen Eintrag, nicht je Quelle.
+    /// F-M959 (operator clarification 10.12.2026: "We have no long stamp at all any more"): there is
+    /// ONE cadence, and an empty answer no longer extends it. Since F-M950 the cadence per entry is
+    /// decided by the source notes: what a source has seen waits for its window, what none has
+    /// seen is due. The long stamp from F-M661 would have taken that decision out of the notes'
+    /// hands — it sleeps for the whole entry, not per source.
     /// </summary>
     /// <param name="gap">Configured refetch gap.</param>
     /// <returns>The stretch until the item is asked again.</returns>
@@ -71,7 +71,7 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>Number of files that carry a search timestamp.</summary>
-    public int Count => _db.Files.Count(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty);   // F-M951: die Quellen-Zettel zählen
+    public int Count => _db.Files.Count(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty);   // F-M951: the source notes count
 
     /// <summary>
     /// True when this Jellyfin item is due for a (re-)search: never searched, searched under a
@@ -85,16 +85,16 @@ public sealed class DownloadSearchTracker
         => IsDue(itemId, gap, currentLanguages, null);
 
     /// <summary>
-    /// F-M829: dieselbe Frage mit der Quellenlage von JETZT. Der Stempel führt seit F-M829 mit, mit
-    /// welcher Quellenmenge er geschrieben wurde; passt sie nicht zur aktuellen, deckt das alte
-    /// Urteil die heutige Frage nicht ab — das Item ist fällig, auch wenn der Takt noch läuft. Null
-    /// auf einer der beiden Seiten (alte Zeile, Aufrufer ohne Quellenlage) heißt „nicht vergleichbar"
-    /// und lässt den Takt allein entscheiden.
+    /// F-M829: the same question with the source situation of NOW. Since F-M829 the stamp records
+    /// with which set of sources it was written; if that does not match the current one, the old
+    /// verdict does not cover today's question — the item is due, even if the cadence is still
+    /// running. Null on either side (old row, caller without a source situation) means "not comparable"
+    /// and leaves the decision to the cadence alone.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="gap">Refetch gap.</param>
     /// <param name="currentLanguages">Languages currently configured.</param>
-    /// <param name="currentSources">Die Quellenlage von jetzt, oder null.</param>
+    /// <param name="currentSources">The source situation of now, or null.</param>
     /// <returns>True when a search should run.</returns>
     public bool IsDue(
         string itemId,
@@ -104,18 +104,18 @@ public sealed class DownloadSearchTracker
         => IsDue(itemId, gap, currentLanguages, currentSources, null);
 
     /// <summary>
-    /// F-M950 (Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann
-    /// eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch
-    /// nicht due"): das Urteil kommt aus den QUELLEN-Stempeln. Hat jede eingeschaltete Quelle ihren
-    /// eigenen Zeitpunkt innerhalb des Fensters, ist der Eintrag nicht fällig — der Gesamtstempel
-    /// entscheidet nicht mehr. Fehlt für eine Quelle der Zeitpunkt, ist der Eintrag fällig, und der
-    /// Lauf fragt nur diese Quelle.
+    /// F-M950 (operator instruction 09.12.2026, verbatim: "We do not actually need the total stamp
+    /// any more. One stamp per source and a skip per source when the item is not yet due"):
+    /// the verdict comes from the SOURCE stamps. If every switched-on source has its own
+    /// timestamp within the window, the entry is not due — the total stamp no longer decides.
+    /// If the timestamp for one source is missing, the entry is due, and the run asks only that
+    /// source.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="gap">Refetch gap.</param>
     /// <param name="currentLanguages">Languages currently configured.</param>
-    /// <param name="currentSources">Die Quellenlage von jetzt, oder null.</param>
-    /// <param name="sourceKeys">Die eingeschalteten Quellen, oder null.</param>
+    /// <param name="currentSources">The source situation of now, or null.</param>
+    /// <param name="sourceKeys">The switched-on sources, or null.</param>
     /// <returns>True when a search should run.</returns>
     public bool IsDue(
         string itemId,
@@ -126,17 +126,17 @@ public sealed class DownloadSearchTracker
         => AnySourceDue(itemId, gap, currentLanguages, sourceKeys);
 
     /// <summary>
-    /// F-M951 (Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er soll
-    /// weg): das Urteil kommt allein aus den QUELLEN-Zetteln. Fällig ist ein Eintrag, sobald EINE
-    /// eingeschaltete Quelle keinen eigenen Zettel hat, auf eine andere Sprachliste lautet oder älter
-    /// ist als das Fenster (Takt minus Toleranz). Der Sammelzettel entscheidet nichts und wird nicht
-    /// mehr geschrieben; ein Sprachwechsel macht den Eintrag von selbst fällig, weil der Zettel die
-    /// Sprache mitführt — niemand muss etwas löschen.
+    /// F-M951 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
+    /// is to go): the verdict comes from the SOURCE notes alone. An entry is due as soon as ONE
+    /// switched-on source has no note of its own, reads for a different language list, or is older
+    /// than the window (cadence minus tolerance). The collective note decides nothing and is no
+    /// longer written; a language change makes the entry due by itself, because the note carries the
+    /// language along — nobody has to delete anything.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="gap">Refetch gap.</param>
     /// <param name="currentLanguages">Languages currently configured.</param>
-    /// <param name="sourceKeys">Die eingeschalteten Quellen, oder null.</param>
+    /// <param name="sourceKeys">The switched-on sources, or null.</param>
     /// <returns>True when a search should run.</returns>
     public bool AnySourceDue(
         string itemId,
@@ -156,12 +156,12 @@ public sealed class DownloadSearchTracker
 
         if (stand.Count == 0)
         {
-            return true;    // niemand hat den Eintrag je gesehen
+            return true;    // nobody has ever seen the entry
         }
 
         if (sourceKeys is not { Count: > 0 })
         {
-            // Ohne Quellenverzeichnis zählt, ob überhaupt noch ein Zettel im Fenster liegt.
+            // Without a source directory, what counts is whether any note is still within the window.
             return stand.Values.All(z => Faellig(z, frist, sprachen));
         }
 
@@ -176,35 +176,35 @@ public sealed class DownloadSearchTracker
         return false;
     }
 
-    /// <summary>F-M951: ist ein einzelner Quellen-Zettel fällig?</summary>
-    /// <param name="zettel">Zeitpunkt und Sprachliste des Zettels.</param>
-    /// <param name="frist">Das Fenster (Takt minus Toleranz).</param>
-    /// <param name="sprachen">Die heute eingestellte Sprachliste.</param>
+    /// <summary>F-M951: is a single source note due?</summary>
+    /// <param name="zettel">Timestamp and language list of the note.</param>
+    /// <param name="frist">The window (cadence minus tolerance).</param>
+    /// <param name="sprachen">The language list set today.</param>
     /// <returns>True when this source is due again.</returns>
     private static bool Faellig((DateTime Wann, string Sprachen) zettel, TimeSpan frist, string sprachen)
         => !string.Equals(zettel.Sprachen, sprachen, StringComparison.OrdinalIgnoreCase)
             || DateTime.UtcNow - zettel.Wann >= frist;
 
     /// <summary>
-    /// F-M949: die Toleranz vor Ablauf der Frist — drei Stunden (Betreiber-Anweisung 09.12.2026: „3
-    /// stunden vor ablauf darf wieder gesucht werden"). Bei einer Frist von drei Stunden oder weniger
-    /// bleibt sie null; eine Toleranz darf eine kurze Frist nicht aufheben.
+    /// F-M949: the tolerance before the deadline expires — three hours (operator instruction
+    /// 09.12.2026: "3 hours before expiry searching may start again"). With a deadline of three
+    /// hours or less it stays null; a tolerance must not cancel a short deadline.
     /// </summary>
-    /// <param name="gap">Der Takt des Eintrags.</param>
-    /// <returns>Die Zugabe, nie größer als der Takt selbst.</returns>
+    /// <param name="gap">The cadence of the entry.</param>
+    /// <returns>The allowance, never larger than the cadence itself.</returns>
     public static TimeSpan Tolerance(TimeSpan gap)
         => gap > TimeSpan.FromHours(3) ? TimeSpan.FromHours(3) : TimeSpan.Zero;
 
     /// <summary>
-    /// F-M949 (Betreiber-Anweisung 09.12.2026: „Evtl kann man die gesuchten quellen die innerhalb der
-    /// refetch frist erfolgreich waren ja überspringen"): merkt sich, dass EINE Quelle diesen Eintrag
-    /// gefragt hat — auch dann, wenn der Gesamtstempel scheitert, weil eine andere Quelle fehlte.
-    /// Ohne diesen Merker weiß niemand, wer den Eintrag schon gesehen hat, und die nächste Runde
-    /// fragt alle erneut.
+    /// F-M949 (operator instruction 09.12.2026: "Maybe one can skip the sources that were
+    /// successful within the refetch deadline"): remembers that ONE source has asked this entry
+    /// — also when the total stamp fails because another source was missing.
+    /// Without this marker nobody knows who has already seen the entry, and the next round
+    /// asks everyone again.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
-    /// <param name="sourceKey">Der Quellenschlüssel, z. B. <c>tvst</c>.</param>
-    /// <param name="languages">Die Sprachliste, für die gefragt wurde (F-M951: sie hängt am Zettel).</param>
+    /// <param name="sourceKey">The source key, e.g. <c>tvst</c>.</param>
+    /// <param name="languages">The language list that was asked for (F-M951: it hangs on the note).</param>
     public void MarkSourceAsked(string itemId, string sourceKey, IReadOnlyList<string>? languages = null)
     {
         var media = FindByItemId(itemId);
@@ -220,14 +220,14 @@ public sealed class DownloadSearchTracker
     }
 
     /// <summary>
-    /// F-M950: ist DIESE Quelle für diesen Eintrag fällig? Kein eigener Zeitpunkt heißt ja; ein
-    /// Zeitpunkt innerhalb des Fensters (Takt minus Toleranz) heißt nein.
+    /// F-M950: is THIS source due for this entry? No timestamp of its own means yes; a
+    /// timestamp within the window (cadence minus tolerance) means no.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
-    /// <param name="gap">Der Takt des Eintrags.</param>
-    /// <param name="sourceKey">Der Quellenschlüssel.</param>
+    /// <param name="gap">The cadence of the entry.</param>
+    /// <param name="sourceKey">The source key.</param>
     /// <returns>True when the source should be asked.</returns>
-    /// <param name="languages">Die heute eingestellte Sprachliste, oder null.</param>
+    /// <param name="languages">The language list set today, or null.</param>
     public bool IsSourceDue(string itemId, TimeSpan gap, string sourceKey, IReadOnlyList<string>? languages = null)
     {
         var media = FindByItemId(itemId);
@@ -241,9 +241,9 @@ public sealed class DownloadSearchTracker
         return !stand.TryGetValue(sourceKey, out var zettel) || Faellig(zettel, frist, Normalize(languages ?? new List<string>()));
     }
 
-    /// <summary>Liest die Quellen-Zeitpunkte aus der gespeicherten Form.</summary>
-    /// <param name="gespeichert">Die gespeicherte Form, z. B. <c>tvst=638...;os=638...</c>.</param>
-    /// <returns>Je Quellenschlüssel der Zeitpunkt (UTC).</returns>
+    /// <summary>Reads the source timestamps from the stored form.</summary>
+    /// <param name="gespeichert">The stored form, e.g. <c>tvst=638...;os=638...</c>.</param>
+    /// <returns>Per source key the timestamp (UTC).</returns>
     private static Dictionary<string, (DateTime Wann, string Sprachen)> ParsePerSource(string? gespeichert)
     {
         var stand = new Dictionary<string, (DateTime Wann, string Sprachen)>(StringComparer.Ordinal);
@@ -260,8 +260,8 @@ public sealed class DownloadSearchTracker
                 continue;
             }
 
-            // F-M951: der Zettel lautet „ticks|LANGS"; die alte Form ohne Sprachen wird weiter gelesen
-            // und gilt als „andere Sprachen" — solche Einträge werden einmal neu gefragt.
+            // F-M951: the note reads "ticks|LANGS"; the old form without languages is still read
+            // and counts as "other languages" — such entries are asked afresh once.
             string wert = teil[(gleich + 1)..];
             int trenner = wert.IndexOf('|', StringComparison.Ordinal);
             string zahl = trenner < 0 ? wert : wert[..trenner];
@@ -277,11 +277,11 @@ public sealed class DownloadSearchTracker
         return stand;
     }
 
-    /// <summary>Schreibt die Quellen-Zeitpunkte in die gespeicherte Form.</summary>
-    /// <param name="stand">Je Quellenschlüssel der Zeitpunkt.</param>
-    /// <returns>Die Form für die Spalte.</returns>
-    /// <param name="stand">Je Quellenschlüssel Zeitpunkt und Sprachliste.</param>
-    /// <returns>Die Form für die Spalte.</returns>
+    /// <summary>Writes the source timestamps into the stored form.</summary>
+    /// <param name="stand">Per source key the timestamp.</param>
+    /// <returns>The form for the column.</returns>
+    /// <param name="stand">Per source key timestamp and language list.</param>
+    /// <returns>The form for the column.</returns>
     private static string WritePerSource(Dictionary<string, (DateTime Wann, string Sprachen)> stand)
         => string.Join(';', stand.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value.Wann.Ticks}|{x.Value.Sprachen}"));
 
@@ -309,8 +309,8 @@ public sealed class DownloadSearchTracker
             return false;
         }
 
-        // F-M951: der Sammelzettel ist abgeloest — fällig wird ein Eintrag, indem seine Quellen-Zettel
-        // verschwinden. Die alten Spalten werden nur noch geleert, damit keine Reste stehen bleiben.
+        // F-M951: the collective note is superseded — an entry becomes due by its source notes
+        // disappearing. The old columns are only cleared so that no leftovers remain.
         media.LastSearchPerSource = null;
         media.LastSearchUtc = null;
         media.LastSearchLanguages = null;
@@ -328,13 +328,13 @@ public sealed class DownloadSearchTracker
         => MarkFound(itemId, currentLanguages, null);
 
     /// <summary>
-    /// F-M829: derselbe Stempel, zusätzlich mit der Quellenlage, mit der er geschrieben wurde. Der
-    /// Aufrufer übergibt sie nur, wenn in diesem Lauf jede geplante Quelle auch wirklich gefragt
-    /// wurde — ein Stempel über einen halben Lauf ist kein Urteil über den ganzen.
+    /// F-M829: the same stamp, additionally with the source situation it was written with. The
+    /// caller passes it only when in this run every planned source was really asked
+    /// — a stamp over half a run is no verdict about the whole.
     /// </summary>
     /// <param name="itemId">Jellyfin item id.</param>
     /// <param name="currentLanguages">Languages searched for.</param>
-    /// <param name="sources">Die Quellenlage, oder null (nicht vergleichbar).</param>
+    /// <param name="sources">The source situation, or null (not comparable).</param>
     public void MarkFound(string itemId, IReadOnlyList<string> currentLanguages, IReadOnlyList<string>? sources)
     {
         var media = FindByItemId(itemId);
@@ -344,10 +344,10 @@ public sealed class DownloadSearchTracker
             return;
         }
 
-        // F-M951 (Betreiber-Entscheidung 09.12.2026: „Wir brauchen den sammelzettel noch?" — „Ja", er
-        // soll weg): hier wird KEIN Sammelzettel mehr geschrieben. Was gefragt wurde, steht in den
-        // Quellen-Zetteln (LastSearchPerSource); dieser Aufruf räumt nur noch den Leer-Merker weg —
-        // ein Treffer heißt, die nächste Frage braucht den langen Takt nicht mehr.
+        // F-M951 (operator decision 09.12.2026: "Do we still need the collective note?" — "Yes", it
+        // is to go): NO collective note is written here any more. What was asked stands in the
+        // source notes (LastSearchPerSource); this call only clears the empty marker —
+        // a hit means the next question no longer needs the long cadence.
         _ = currentLanguages;
         _ = sources;
         media.LastSearchEmptyUtc = null;
@@ -369,7 +369,7 @@ public sealed class DownloadSearchTracker
     /// <returns>Number of stamps cleared.</returns>
     public int ResetAll()
     {
-        // F-M951: gestempelt heißt jetzt „mindestens eine Quelle hat einen Zettel".
+        // F-M951: stamped now means "at least one source has a note".
         var stamped = _db.Files.Find(x => x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty).ToList();
         foreach (var media in stamped)
         {
@@ -418,18 +418,18 @@ public sealed class DownloadSearchTracker
     private FileEntity? FindByItemId(string itemId)
         => _db.Files.FindOne(x => x.JellyfinItemId == itemId);
 
-    // F-M790: der Stempel wird im Kanon geschrieben UND im Kanon verglichen — sonst stuende hier die
-    // Schreibweise der Wunschliste und daneben in den Spuren die des Stores.
+    // F-M790: the stamp is written in the canon AND compared in the canon — otherwise the wish
+    // list's spelling would stand here and, next to it, the store's spelling in the tracks.
     private static string Normalize(IReadOnlyList<string> languages)
         => Language.LanguageMapper.CanonicalList(string.Join(",", languages));
 
     /// <summary>
-    /// F-M829: die Quellenlage als vergleichbarer Fingerabdruck — Quellenschlüssel, alphabetisch,
-    /// kommagetrennt. Sortiert, damit die Frage-Reihenfolge den Vergleich nicht verstellt: dieselbe
-    /// Menge Quellen ist dieselbe Lage, auch wenn sie in anderer Reihenfolge gefragt wird.
+    /// F-M829: the source situation as a comparable fingerprint — source keys, alphabetical,
+    /// comma-separated. Sorted, so that the order of asking does not distort the comparison: the
+    /// same set of sources is the same situation, even if they are asked in a different order.
     /// </summary>
-    /// <param name="sources">Die Quellenschlüssel.</param>
-    /// <returns>Der Fingerabdruck; leer, wenn keine Quelle dabei ist.</returns>
+    /// <param name="sources">The source keys.</param>
+    /// <returns>The fingerprint; empty when no source is in it.</returns>
     private static string NormalizeSources(IReadOnlyList<string> sources)
         => string.Join(",", sources.Where(s => !string.IsNullOrEmpty(s)).Select(s => s.Trim()).OrderBy(s => s, StringComparer.Ordinal));
 }

@@ -12,8 +12,8 @@
 //
 // F-M323 (operator order 08.10.2026): the auto-sync is a WORKER of its own.
 //
-// THE CONTRACT, in the operator's words: "Bekommt dann das sub übergeben und gibt status und
-// output zurück" — it is handed the subtitle, and it hands back a status and its output.
+// THE CONTRACT, in the operator's words: "Then it is handed the sub and it gives status
+// and output back" — it is handed the subtitle, and it hands back a status and its output.
 //
 // WHAT THIS TYPE IS. A worker, not a helper: it owns the decision of what happened per file, it
 // reports its own status and detail, and the caller does not have to re-derive the rules to read
@@ -50,7 +50,7 @@ namespace Jellyfin.Plugin.SubScribe.Qa;
 /// measured here rather than at each call site (F-M310).
 /// </para>
 /// </summary>
-// F-M305: der Echtmaterial-Score wird gegen die TONSPUR genommen, nie gegen eine Untertitelzeile.
+// F-M305: the real-material score is taken against the AUDIO TRACK, never against a subtitle line.
 public static class AutoSyncWorker
 {
     /// <summary>The name of this worker as the GUI lists it.</summary>

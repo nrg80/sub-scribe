@@ -19,30 +19,30 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// Der Formatwechsel beim Start (F-M637, F-M638): die Vorgängerdatei wird zur neuen Datei, geprüft,
-/// und erst dann zur live Datei.
+/// The format switch at start (F-M637, F-M638): the predecessor file becomes the new file, is verified,
+/// and only then becomes the live file.
 /// </summary>
 public static class StoreFileSwitch
 {
-    /// <summary>Was der Wechsel getan hat.</summary>
+    /// <summary>What the switch did.</summary>
     public enum Outcome
     {
-        /// <summary>Es gab keine Vorgängerdatei — der Store startet leer.</summary>
+        /// <summary>There was no predecessor file — the store starts empty.</summary>
         NothingToConvert,
 
-        /// <summary>Die neue Datei war schon da; die Vorgängerdatei bleibt liegen (F-M638).</summary>
+        /// <summary>The new file was already there; the predecessor file stays in place (F-M638).</summary>
         AlreadyCurrent,
 
-        /// <summary>Umgestellt: die neue Datei ist live, die Vorgängerdatei bleibt als Sicherung liegen.</summary>
+        /// <summary>Switched: the new file is live, the predecessor file stays as a backup.</summary>
         Converted,
 
-        /// <summary>Abgebrochen: die Prüfsumme stimmte nicht, die Vorgängerdatei bleibt live.</summary>
+        /// <summary>Aborted: the checksum did not match, the predecessor file stays live.</summary>
         KeptPrevious,
     }
 
     /// <summary>
-    /// Führt den Wechsel aus. Läuft VOR dem Öffnen des Stores und ist der einzige Pfad, der die
-    /// Vorgängerdatei liest.
+    /// Performs the switch. Runs BEFORE the store is opened and is the only path that reads the
+    /// predecessor file.
     /// </summary>
     /// <param name="dataDir">Plugin data directory.</param>
     /// <param name="logger">Optional logger.</param>
@@ -59,15 +59,15 @@ public static class StoreFileSwitch
 
         if (!File.Exists(alt))
         {
-            // F-M639: keine Vorgängerdatei, kein Übernahmepfad — der Store startet leer, und eine
-            // irgendwo liegende ältere Datei wird weder gelesen noch angefasst.
+            // F-M639: no predecessor file, no takeover path — the store starts empty, and an older file
+            // lying anywhere is neither read nor touched.
             return (Outcome.NothingToConvert, neu);
         }
 
         string tmp = neu + ".tmp";
         try
         {
-            // WAL-Punkt vor dem Kopieren: sonst fehlt der kopierten Datei, was noch im Side-File liegt.
+            // WAL checkpoint before copying: otherwise the copied file lacks what still sits in the side file.
             Checkpoint(alt);
             foreach (string suffix in DbFiles.SideSuffixes)
             {
@@ -80,14 +80,14 @@ public static class StoreFileSwitch
 
             File.Copy(alt, tmp, overwrite: true);
 
-            // Der Aufbau der neuen Datei geht denselben Weg wie jeder Start — EnsureCreated, die
-            // Spalten-Nachzüge, die Beleg- und die Marken-Tabelle inklusive. Nur der Wechsel selbst wird
-            // übersprungen, sonst riefe er sich selbst auf.
+            // Building the new file takes the same path as every start — EnsureCreated, the
+            // column catch-ups, the receipt and the marker table included. Only the switch itself is
+            // skipped, otherwise it would call itself.
             using (var db = new ScribeDbContext(dataDir, tmp, logger))
             {
-                // F-M668: die Marken der Vorgängerin müssen in der neuen Datei ankommen — und die
-                // Altspalten müssen dort WEG sein (kein doppelter Datenbestand). Beides wird an der
-                // gebauten Datei geprüft, nicht an den Zahlen des Laufs.
+                // F-M668: the predecessor's markers must arrive in the new file — and the
+                // old columns must be GONE there (no duplicated data). Both are checked on the
+                // built file, not on the run's numbers.
                 var uebernahme = db.MatrixOutcome;
                 var pruefung = SourceMatrixMigration.Inspect(tmp);
 
@@ -124,8 +124,8 @@ public static class StoreFileSwitch
                     string.Join(", ", Belege(pruefung.Marks)));
             }
 
-            // Ein liegengebliebenes Side-File der LIVE-Datei würde nach dem Umbenennen auf die neue Datei
-            // angewendet — es gehört zu der Datei, die dort vorher lag, und wird deshalb vorher entfernt.
+            // A left-over side file of the LIVE file would be applied to the new file after the rename
+            // — it belongs to the file that lay there before and is therefore removed beforehand.
             foreach (string suffix in DbFiles.SideSuffixes)
             {
                 string side = DbFiles.SidePath(neu, suffix);
@@ -196,7 +196,7 @@ public static class StoreFileSwitch
         }
         catch (Exception)
         {
-            // Ein liegengebliebener .tmp ist harmlos; er wird beim nächsten Start überschrieben.
+            // A left-over .tmp is harmless; it is overwritten on the next start.
         }
     }
 }

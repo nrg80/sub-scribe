@@ -13,19 +13,19 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M521 (Operator-Anweisung 17.11.2026: „Und logging für uploads?"): die zwei Zeilen, die eine
-/// Anfrage an eine Seite der tvst-Familie belegen, und die kurze Antwort, die in der Verdichtungszeile
-/// eines Laufs steht.
+/// F-M521 (operator instruction 17.11.2026: "And logging for uploads?"): the two lines that evidence a
+/// request to a site of the tvst family, and the short answer that appears in a run's
+/// condensed line.
 /// <para>
-/// Warum das eine eigene Stelle ist: SubDL schreibt seit jeher „API call" und „API response" ins Log;
-/// tvsubtitles.net und moviesubtitles.org schrieben NICHTS. Damit war „tvst wurde gefragt" eine
-/// Behauptung ohne Beleg — die Zahl „0 tvsubtitles candidate(s)" sah genauso aus wie ein Lauf, in dem
-/// die Adresse überhaupt nicht angesprochen wurde. Die Zeilen sind deshalb für BEIDE Richtungen
-/// dieselben: Suche, Abruf und Hochladen gehen durch denselben Weg.
+/// Why this is a place of its own: SubDL has always written "API call" and "API response" to the log;
+/// tvsubtitles.net and moviesubtitles.org wrote NOTHING. That made "tvst was asked" a
+/// claim without evidence — the number "0 tvsubtitles candidate(s)" looked exactly like a run in which
+/// the address was never contacted at all. The lines are therefore the same for BOTH directions:
+/// search, fetch and upload all go through the same path.
 /// </para>
 /// <para>
-/// Die Stufe ist <b>Debug</b> und sonst keine (Regel F-M24a: je Anfrage zwei Zeilen, nur auf Debug;
-/// Verbose hat seine eigenen Sammelzeilen). Im Normalbetrieb kostet das keine einzige Zeile.
+/// The level is <b>Debug</b> and nothing else (rule F-M24a: two lines per request, Debug only;
+/// Verbose has its own summary lines). In normal operation this costs not a single line.
 /// </para>
 /// </summary>
 public static class SiteTrace
@@ -48,9 +48,9 @@ public static class SiteTrace
         => $"API response {method} {Short(url)} → {status}";
 
     /// <summary>
-    /// F-M814: dieselbe Antwortzeile mit einem Nachtrag, den nur die Quelle kennt — wie viele Einträge
-    /// die Suche ergab, wie viele Bytes ein Abruf brachte, wie viele Abrufe übrig blieben. Der Nachtrag
-    /// steht in Klammern hinter dem Status und macht aus zwei Zeilen je Anfrage keine dritte (F-M24a).
+    /// F-M814: the same response line with a suffix only the source knows — how many entries
+    /// the search yielded, how many bytes a fetch returned, how many fetches remained. The suffix
+    /// sits in parentheses after the status and does not turn two lines per request into a third (F-M24a).
     /// </summary>
     /// <param name="method">HTTP method as sent.</param>
     /// <param name="url">The request URL.</param>
@@ -77,13 +77,13 @@ public static class SiteTrace
     /// <param name="url">The full URL, or a bare path.</param>
     /// <returns>The short form; a bare path with its query already cut off.</returns>
     /// <remarks>
-    /// F-M814: Die Abfrage wird VOR dem Auswerten geschnitten, nicht danach. Gemessen am 29.11.2026 an der
-    /// vierten Quelle: ein relativer Pfad (<c>/subtitles?imdb_id=…</c>) wurde von <see cref="Uri"/> als
-    /// DATEI gelesen, und die Kurzform lautete dann
-    /// <c>file:///subtitles%3Fimdb_id=0101414&amp;type=movie&amp;languages=de</c> — das Fragezeichen war
-    /// Prozent-Kodierung mitten im Pfad, die Abfrage also NICHT entfernt. Für eine Adresse, die ihren
-    /// Schlüssel in der Abfrage trägt (SubDL tut das), wäre das der Weg in die Protokolldatei gewesen,
-    /// den diese Stelle verhindern soll. Erst schneiden, dann deuten: ein relativer Pfad bleibt ein Pfad.
+    /// F-M814: the query is stripped BEFORE parsing, not after. Measured on 29.11.2026 on the
+    /// fourth source: a relative path (<c>/subtitles?imdb_id=…</c>) was read by <see cref="Uri"/> as a
+    /// FILE, and the short form then read
+    /// <c>file:///subtitles%3Fimdb_id=0101414&amp;type=movie&amp;languages=de</c> — the question mark was
+    /// percent-encoding in the middle of the path, so the query was NOT stripped. For an address that carries its
+    /// key in the query (SubDL does), that would have been the road into the log file
+    /// which this place is meant to close. Strip first, then interpret: a relative path stays a path.
     /// </remarks>
     internal static string Short(string url)
     {

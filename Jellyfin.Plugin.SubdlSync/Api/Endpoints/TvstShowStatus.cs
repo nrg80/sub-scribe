@@ -11,29 +11,29 @@
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M516: die Zusagen der Serien-Anlage. Sie sind Datenwerte — kein Code, der etwas entscheidet;
-/// entschieden wird über sie in <see cref="TvstShowLookup.SettleStatus"/>.
+/// F-M516: the outcomes of creating a series. They are data values — no code that decides anything;
+/// they are decided upon in <see cref="TvstShowLookup.SettleStatus"/>.
 /// <para>
-/// Bis F-M734 stand in dieser Datei ein Nachschlageweg, der die Serie auch anlegen konnte und dabei
-/// selbst in den Bestand schrieb. Der Ablauf ruft ihn nicht mehr: die Titel-Frage ist ein Feld des
-/// Sende-Auftrags, gelesen und geschrieben wird der Bestand vom Ablauf. Die Zusagen bleiben, weil die
-/// Antwort der Seite und die Selbstauskunft sie nennen.
+/// Up to F-M734 this file held a lookup path that could also create the series and in doing so
+/// wrote to the library itself. The flow no longer calls it: the title question is a field of the
+/// upload job, and the flow reads and writes the library. The outcomes remain because the
+/// site's response and the self-report name them.
 /// </para>
 /// </summary>
 public static class TvstShowStatus
 {
-    /// <summary>Die Seite hat die Anlage bestätigt und die Nummer steht fest.</summary>
+    /// <summary>The site confirmed creation and the number is settled.</summary>
     public const string Created = "created";
 
-    /// <summary>Angelegt, aber die Nummer ist nicht lesbar.</summary>
+    /// <summary>Created, but the number is not readable.</summary>
     public const string CreatedIdUnknown = "created-id-unknown";
 
-    /// <summary>Die Serie stand schon da — die Nummer ist übernommen, nichts angelegt.</summary>
+    /// <summary>The series was already there — the number was adopted, nothing created.</summary>
     public const string Existed = "existed";
 
-    /// <summary>Ein inhaltliches Nein der Seite.</summary>
+    /// <summary>A substantive no from the site.</summary>
     public const string Refused = "refused";
 
-    /// <summary>Kein Urteil: der Ausgang ist unklar.</summary>
+    /// <summary>No verdict: the outcome is unclear.</summary>
     public const string Unclear = "unclear";
 }

@@ -33,21 +33,21 @@ public sealed class TmdbImdbResolver
     private readonly string? _apiKey;
     private static readonly System.Collections.Generic.Dictionary<(string, bool), string?> _cache = new();
 
-    /// <summary>F-M967: Deckel fuer die Titelsuche — darueber wird die Ablage geleert, nicht verworfen.</summary>
+    /// <summary>F-M967: cap for the title search — beyond it the store is emptied, not discarded.</summary>
     private const int CacheCeiling = 20000;
 
     /// <summary>
-    /// F-M510: ein ABSCHLIESSENDES Klammer-Jahr am Titel — <c>(2023)</c>, <c>(2019–2023)</c>,
-    /// <c>[2023]</c>. Es ist die Schreibweise, in der ein Datei- oder Ordnername sein Jahr mitfuehrt
-    /// (<c>Sample Film (2023).mkv</c>), und es gehoert NICHT zum Titel: TMDb sucht ihn unter
-    /// „Sample Film" und liefert fuer „Sample Film (2023)" keinen Treffer mit dem Jahr 2023 — gemessen
-    /// 15.11.2026 im ersten Film-Lauf auf jf-test (HTTP 200, kein Treffer, „id test: keeping Jellyfin's
+    /// F-M510: a TRAILING bracketed year on the title — <c>(2023)</c>, <c>(2019–2023)</c>,
+    /// <c>[2023]</c>. It is the spelling in which a file or folder name carries its year
+    /// (<c>Sample Film (2023).mkv</c>), and it does NOT belong to the title: TMDb searches it as
+    /// "Sample Film" and for "Sample Film (2023)" returns no hit with the year 2023 — measured
+    /// 15.11.2026 in the first movie run on jf-test (HTTP 200, no hit, "id test: keeping Jellyfin's
     /// ids").
     /// <para>
-    /// Nur ein ABSCHLIESSENDES Klammer-Jahr zaehlt. Ein Titel, der mit einer Klammer BEGINNT oder in
-    /// deren Mitte eine Klammer traegt, bleibt unangetastet: <c>(Ghost) Riders In the Sky (American
-    /// Outlaws_ Live …)</c> ist ein Titel, kein Jahr, und darf nicht zu „Riders In the Sky" werden.
-    /// <c>Blade Runner 2049</c> traegt sein Jahr ohne Klammer und bleibt ebenfalls, wie es ist.
+    /// Only a TRAILING bracketed year counts. A title that BEGINS with a bracket or carries a bracket
+    /// in its middle stays untouched: <c>(Ghost) Riders In the Sky (American
+    /// Outlaws_ Live …)</c> is a title, not a year, and must not become "Riders In the Sky".
+    /// <c>Blade Runner 2049</c> carries its year without brackets and likewise stays as it is.
     /// </para>
     /// </summary>
     private static readonly Regex TrailingYearPattern = new(
@@ -55,15 +55,15 @@ public sealed class TmdbImdbResolver
         RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// F-M510: der Titel, den TMDb VERGLEICHEN soll — ohne ein abschliessendes Klammer-Jahr.
+    /// F-M510: the title TMDb should COMPARE — without a trailing bracketed year.
     /// <para>
-    /// Diese Form ist NUR fuer den Vergleich da (Suchanfrage, Jahr-Treffer, Cache-Schluessel). Der
-    /// Anzeigename, der Dateiname, der Sidecar-Name und jede Pack-Bildung lesen den rohen Namen
-    /// weiterhin unveraendert — hier wird nichts umbenannt, nur die Frage an TMDb richtig gestellt.
+    /// This form exists ONLY for the comparison (search query, year match, cache key). The
+    /// display name, the file name, the sidecar name and every pack formation still read the raw name
+    /// unchanged — nothing is renamed here, only the question to TMDb is asked correctly.
     /// </para>
     /// </summary>
-    /// <param name="title">Der rohe Titel (z. B. aus dem Item-Namen).</param>
-    /// <returns>Der Titel ohne abschliessendes Klammer-Jahr; unveraendert, wenn keins da ist.</returns>
+    /// <param name="title">The raw title (e.g. from the item name).</param>
+    /// <returns>The title without a trailing bracketed year; unchanged when there is none.</returns>
     public static string ComparisonTitle(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -74,7 +74,7 @@ public sealed class TmdbImdbResolver
         var trimmed = title.Trim();
         var cleaned = TrailingYearPattern.Replace(trimmed, string.Empty).TrimEnd();
 
-        // Ein Titel, der NUR aus „(2023)" bestand, ist kein leerer Titel — dann bleibt der rohe Text.
+        // A title that consisted ONLY of "(2023)" is not an empty title — then the raw text stays.
         return cleaned.Length == 0 ? trimmed : cleaned;
     }
 
@@ -174,7 +174,7 @@ public sealed class TmdbImdbResolver
         => ResolveByMultiSearchInternalAsync(title, year, preferSeries, strictYear: false, ct);
 
     /// <summary>
-    /// F-M231 (27.09.2026, user decision "Wir testen jfs id immer gegen tmdb"): the STRICT
+    /// F-M231 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): the STRICT
     /// twin of <see cref="ResolveByMultiSearchAsync"/> — it answers only when a hit's OWN
     /// year equals the year asked for. No year match means NOT FOUND, never a fallback to
     /// the most popular hit.
@@ -198,11 +198,11 @@ public sealed class TmdbImdbResolver
             return (null, null, false, preferSeries);
         }
 
-        // F-M510 (Messung 15.11.2026, erster Film-Lauf auf jf-test): der Vergleich bekommt den Titel
-        // OHNE ein abschliessendes Klammer-Jahr. „Sample Film (2023)" + 2023 fand nichts, weil sowohl
-        // die Suchanfrage als auch der Jahr-Treffer den Namen mit der Jahresangabe tragen — TMDb
-        // fuehrt den Film unter „Sample Film". Abgetrennt wird NUR fuer diese Frage: der Anzeigename
-        // des Items, der Dateiname und jeder Sidecar-Name bleiben unveraendert.
+        // F-M510 (measurement 15.11.2026, first movie run on jf-test): the comparison gets the title
+        // WITHOUT a trailing bracketed year. "Sample Film (2023)" + 2023 found nothing, because both
+        // the search query and the year match carry the name with the year attached — TMDb
+        // carries the movie as "Sample Film". It is stripped ONLY for this question: the item's display
+        // name, the file name and every sidecar name stay unchanged.
         var lookupTitle = ComparisonTitle(title);
         if (!string.Equals(lookupTitle, title.Trim(), StringComparison.Ordinal))
         {
@@ -371,7 +371,7 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M231 (27.09.2026, user decision "Wir testen jfs id immer gegen tmdb"): tests
+    /// F-M231 (27.09.2026, user decision "we always test Jellyfin's id against tmdb"): tests
     /// Jellyfin's ids against TMDb by TITLE and YEAR, and corrects them only when TMDb
     /// answers with a hit whose own year matches exactly.
     /// <para>
@@ -414,9 +414,9 @@ public sealed class TmdbImdbResolver
             return (jfImdb, jfTmdb, isSeries, false);
         }
 
-        // F-M738: das Paar entscheidet, nicht die einzelne Kennung. Vorher hiess "Corrected"
-        // lediglich "TMDb-Kennung weicht ab", und die Rueckgabe mischte bei fehlender IMDb des
-        // Treffers die ALTE IMDb mit der NEUEN TMDb-Kennung — ein Paar aus zwei Serien.
+        // F-M738: the PAIR decides, not the individual id. Before, "Corrected"
+        // merely meant "TMDb id differs", and the return mixed the OLD IMDb with the NEW TMDb id
+        // when the hit had no IMDb — a pair made of two series.
         var entschieden = MergeVerifiedIds(jfImdb, jfTmdb, strict.Imdb, strict.Tmdb, strict.IsSeries, isSeries);
         if (!entschieden.Corrected)
         {
@@ -426,27 +426,27 @@ public sealed class TmdbImdbResolver
             return entschieden;
         }
 
-        // Eine andere Entitaet traegt diesen Titel in diesem Jahr — TMDb gewinnt, Kennungen und Typ.
+        // A different entity carries this title in this year — TMDb wins, ids and type.
         IdMismatch?.Invoke($"ID conflict for \"{title}\" ({wantYear}): Jellyfin says tmdb={jfTmdb ?? "-"} imdb={jfImdb ?? "-"}, TMDb's title+year match says tmdb={strict.Tmdb} imdb={strict.Imdb ?? "-"} — using the TMDb id.");
         Trace?.Invoke($"[TMDB] id test: \"{title}\" ({wantYear}) → tmdb {entschieden.Tmdb} imdb {entschieden.Imdb ?? "-"} (Jellyfin had tmdb {jfTmdb ?? "-"} imdb {jfImdb ?? "-"}) — correcting");
         return entschieden;
     }
 
     /// <summary>
-    /// F-M738: was aus Jellyfins Kennungen und TMDbs Gegenantwort wird — als reine Rechnung, damit
-    /// die Regel prüfbar ist. Drei Sätze: (1) TMDb gewinnt. (2) **Ein Paar bleibt ein Paar:** hat der
-    /// Treffer keine IMDb-Kennung, wird Jellyfins IMDb nicht weitergetragen, sondern **verworfen** —
-    /// sonst stünde die Serie des einen Titels neben der Kennung des anderen. (3) `Corrected` heisst
-    /// „was herauskommt, unterscheidet sich von dem, was hereinkam" — nicht „TMDb hatte eine andere
-    /// Kennung"; vorher meldeten Aufrufer eine Korrektur, bei der sich nichts aenderte.
+    /// F-M738: what becomes of Jellyfin's ids and TMDb's counter-answer — as pure arithmetic, so
+    /// the rule is testable. Three sentences: (1) TMDb wins. (2) **A pair stays a pair:** if the
+    /// hit has no IMDb id, Jellyfin's IMDb is not carried over but **discarded** —
+    /// otherwise the series of one title would stand next to the id of another. (3) `Corrected` means
+    /// "what comes out differs from what came in" — not "TMDb had a different
+    /// id"; before, callers reported a correction where nothing changed.
     /// </summary>
-    /// <param name="jfImdb">IMDb-Kennung, die Jellyfin fuehrt.</param>
-    /// <param name="jfTmdb">TMDb-Kennung, die Jellyfin fuehrt.</param>
-    /// <param name="strictImdb">IMDb-Kennung des TMDb-Treffers (darf fehlen).</param>
-    /// <param name="strictTmdb">TMDb-Kennung des Treffers.</param>
-    /// <param name="strictIsSeries">Typ, den TMDb meldet.</param>
-    /// <param name="isSeries">Typ, mit dem gefragt wurde.</param>
-    /// <returns>Die Kennungen, die gelten, und ob sie sich vom Eingang unterscheiden.</returns>
+    /// <param name="jfImdb">IMDb id that Jellyfin carries.</param>
+    /// <param name="jfTmdb">TMDb id that Jellyfin carries.</param>
+    /// <param name="strictImdb">IMDb id of the TMDb hit (may be missing).</param>
+    /// <param name="strictTmdb">TMDb id of the hit.</param>
+    /// <param name="strictIsSeries">Type that TMDb reports.</param>
+    /// <param name="isSeries">Type that was asked with.</param>
+    /// <returns>The ids that apply, and whether they differ from the input.</returns>
     public static (string? Imdb, string? Tmdb, bool IsSeries, bool Corrected) MergeVerifiedIds(
         string? jfImdb, string? jfTmdb, string? strictImdb, string? strictTmdb, bool strictIsSeries, bool isSeries)
     {
@@ -630,8 +630,8 @@ public sealed class TmdbImdbResolver
             return (null, null);
         }
 
-        // F-M510: dieselbe Abtrennung fuer die typisierte Suche — auch sie fragt TMDb nach einem TITEL,
-        // und „Sample Film (2023)" ist keiner. Der Anzeigename bleibt davon unberuehrt.
+        // F-M510: the same stripping for the typed search — it too asks TMDb for a TITLE,
+        // and "Sample Film (2023)" is not one. The display name stays untouched by this.
         var lookupTitle = ComparisonTitle(title);
 
         var key = ("q:" + lookupTitle.ToUpperInvariant() + "|" + (year?.ToString(CultureInfo.InvariantCulture) ?? string.Empty), isSeries);
@@ -1287,24 +1287,24 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M501 (Operator-Anweisung 15.11.2026: „Tmdb titel führt.“): der TMDb-Serien-Datensatz, auf dem
-    /// die tvst-Auflösung beruht — Titel, Erstausstrahlungsjahr und Staffelzahl, alles aus EINER Antwort
-    /// von <c>/tv/{id}</c>.
+    /// F-M501 (operator instruction 15.11.2026: "Tmdb title leads."): the TMDb series record on which
+    /// the tvst resolution rests — title, first-air year and season count, all from ONE answer
+    /// of <c>/tv/{id}</c>.
     /// <para>
-    /// Warum es diesen Zugriff braucht: bis hierher las die Kette den Seriennamen aus dem DATEINAMEN
-    /// (<c>MediaNameParser</c>), und der ist eine Vermutung über eine Schreibweise. Der TMDb-Name ist
-    /// der Name, den die Serie trägt — er entscheidet, ob die Seite sie schon führt, ob ein Eintrag
-    /// angelegt werden muss und wie er heißt.
+    /// Why this access is needed: up to here the chain read the series name from the FILE NAME
+    /// (<c>MediaNameParser</c>), and that is a guess at a spelling. The TMDb name is
+    /// the name the series bears — it decides whether the site already carries it, whether an entry
+    /// must be created and what it is called.
     /// </para>
     /// <para>
-    /// Der Datensatz wird gecacht wie die übrigen Antworten (ein Lauf fragt dieselbe Serie für jede
-    /// Folge). Ein Fehlschlag ist kein Fehler, sondern null: dann wird tvst für dieses Medium
-    /// übersprungen und die Kette läuft weiter.
+    /// The record is cached like the other answers (one run asks the same series for every
+    /// episode). A failure is not an error but null: then tvst is
+    /// skipped for this media and the chain keeps running.
     /// </para>
     /// </summary>
-    /// <param name="tmdbId">TMDb-Serien-id (tvshow, nie eine Episoden-id).</param>
+    /// <param name="tmdbId">TMDb series id (tvshow, never an episode id).</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Der Datensatz, oder null wenn TMDb nicht antwortet oder nichts hergibt.</returns>
+    /// <returns>The record, or null when TMDb does not answer or yields nothing.</returns>
     public async Task<TmdbSeriesInfo?> SeriesInfoAsync(string tmdbId, CancellationToken ct)
     {
         if (!IsConfigured || AuthBroken || string.IsNullOrWhiteSpace(tmdbId))
@@ -1317,7 +1317,7 @@ public sealed class TmdbImdbResolver
         {
             if (TryCache(key, out var cached))
             {
-                // "name|original|year|seasons"; ein leerer Treffer wird als leerer String abgelegt.
+                // "name|original|year|seasons"; an empty hit is stored as an empty string.
                 var parts = cached?.Split('|');
                 if (parts is { Length: 4 } && parts[0].Length > 0)
                 {
@@ -1408,23 +1408,23 @@ public sealed class TmdbImdbResolver
     }
 
     /// <summary>
-    /// F-M507 (Nutzerauftrag 15.11.2026: „Was was ist, Auflösung per tmdb"): der TMDb-FILM-Datensatz, auf
-    /// dem die Suche bei moviesubtitles.org beruht — Titel und Erscheinungsjahr, aus EINER Antwort von
+    /// F-M507 (user request 15.11.2026: "What is what, resolution via tmdb"): the TMDb MOVIE record on
+    /// which the search at moviesubtitles.org rests — title and release year, from ONE answer of
     /// <c>/movie/{id}</c>.
     /// <para>
-    /// Warum es diesen Zugriff braucht: die Seite hat keinen Id-Index. Sie findet einen Film nur über
-    /// seinen Titel, und ihr Filter ist ein Teilstring-Vergleich — ohne das JAHR ist ein Treffer eine
-    /// Vermutung (`filter=dune` antwortet fünf Filme). Das Jahr aus dem Dateinamen wäre die zweitbeste
-    /// Quelle; TMDb ist die, die auch die Id geliefert hat, auf der die Suche beruht.
+    /// Why this access is needed: the site has no id index. It finds a movie only via
+    /// its title, and its filter is a substring comparison — without the YEAR a hit is a
+    /// guess (`filter=dune` answers five movies). The year from the file name would be the second-best
+    /// source; TMDb is the one that also delivered the id on which the search rests.
     /// </para>
     /// <para>
-    /// Der Datensatz wird gecacht wie die übrigen Antworten. Ein Fehlschlag ist kein Fehler, sondern
-    /// null: dann wird die Quelle für dieses Medium übersprungen und die Kette läuft weiter.
+    /// The record is cached like the other answers. A failure is not an error but
+    /// null: then the source is skipped for this media and the chain keeps running.
     /// </para>
     /// </summary>
-    /// <param name="tmdbId">TMDb-Film-id.</param>
+    /// <param name="tmdbId">TMDb movie id.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Der Datensatz, oder null wenn TMDb nicht antwortet oder nichts hergibt.</returns>
+    /// <returns>The record, or null when TMDb does not answer or yields nothing.</returns>
     public async Task<TmdbMovieInfo?> MovieInfoAsync(string tmdbId, CancellationToken ct)
     {
         if (!IsConfigured || AuthBroken || string.IsNullOrWhiteSpace(tmdbId))
@@ -1437,7 +1437,7 @@ public sealed class TmdbImdbResolver
         {
             if (TryCache(key, out var cached))
             {
-                // "title|original|year"; ein leerer Treffer wird als leerer String abgelegt.
+                // "title|original|year"; an empty hit is stored as an empty string.
                 var parts = cached?.Split('|');
                 if (parts is { Length: 3 } && parts[0].Length > 0)
                 {
@@ -1565,7 +1565,7 @@ public sealed class TmdbImdbResolver
         {
             if (_cache.Count >= CacheCeiling)
             {
-                // F-M967: die dauerhafte Ablage bleibt vollstaendig; nur die Prozess-Kopie beginnt neu.
+                // F-M967: the persistent store stays complete; only the process copy starts over.
                 _cache.Clear();
             }
 
@@ -1577,28 +1577,28 @@ public sealed class TmdbImdbResolver
 }
 
 /// <summary>
-/// F-M501: der TMDb-Serien-Datensatz, mit dem die tvst-Auflösung arbeitet — Name, Originaltitel,
-/// Erstausstrahlungsjahr und Staffelzahl.
+/// F-M501: the TMDb series record the tvst resolution works with — name, original title,
+/// first-air year and season count.
 /// <para>
-/// Bewusst ein eigener, kleiner Datensatz statt eines Verweises auf das JSON: die Auflösung braucht
-/// genau diese vier Angaben, und was sie nicht braucht, darf sie auch nicht versehentlich benutzen.
+/// Deliberately a small record of its own instead of a reference to the JSON: the resolution needs
+/// exactly these four items, and what it does not need it also must not use by accident.
 /// </para>
 /// </summary>
-/// <param name="Name">Der TMDb-Titel der Serie — er führt bei Suche, Anlage und Vergleich.</param>
-/// <param name="OriginalName">Der Originaltitel, nur zur Diagnose (er wird NICHT gesucht).</param>
-/// <param name="FirstAirYear">Erstausstrahlungsjahr, null wenn TMDb keines nennt.</param>
-/// <param name="Seasons">Staffelzahl laut TMDb, null wenn TMDb keine nennt.</param>
+/// <param name="Name">The TMDb title of the series — it leads in search, creation and comparison.</param>
+/// <param name="OriginalName">The original title, for diagnostics only (it is NOT searched).</param>
+/// <param name="FirstAirYear">First-air year, null when TMDb names none.</param>
+/// <param name="Seasons">Season count per TMDb, null when TMDb names none.</param>
 public sealed record TmdbSeriesInfo(string Name, string? OriginalName, int? FirstAirYear, int? Seasons);
 
 /// <summary>
-/// F-M507: der TMDb-Film-Datensatz, mit dem die Suche bei moviesubtitles.org arbeitet — Titel,
-/// Originaltitel und Erscheinungsjahr.
+/// F-M507: the TMDb movie record the search at moviesubtitles.org works with — title,
+/// original title and release year.
 /// <para>
-/// Bewusst ein eigener, kleiner Datensatz statt eines Verweises auf das JSON: die Suche braucht genau
-/// diese drei Angaben, und was sie nicht braucht, darf sie auch nicht versehentlich benutzen.
+/// Deliberately a small record of its own instead of a reference to the JSON: the search needs exactly
+/// these three items, and what it does not need it also must not use by accident.
 /// </para>
 /// </summary>
-/// <param name="Name">Der TMDb-Titel des Films — er führt bei der Suche und beim Vergleich.</param>
-/// <param name="OriginalTitle">Der Originaltitel, nur zur Diagnose (er wird NICHT gesucht).</param>
-/// <param name="ReleaseYear">Erscheinungsjahr, null wenn TMDb keines nennt — dann wird nicht gesucht.</param>
+/// <param name="Name">The TMDb title of the movie — it leads in the search and in the comparison.</param>
+/// <param name="OriginalTitle">The original title, for diagnostics only (it is NOT searched).</param>
+/// <param name="ReleaseYear">Release year, null when TMDb names none — then no search happens.</param>
 public sealed record TmdbMovieInfo(string Name, string? OriginalTitle, int? ReleaseYear);

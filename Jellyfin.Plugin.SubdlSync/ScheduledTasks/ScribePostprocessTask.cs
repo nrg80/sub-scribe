@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 /// F-M176: scheduled cleanup of rejected SubDL dashboard entries. Runs independently
 /// on its own diced anchor. The pipeline method itself holds the global run lock.
 /// </summary>
-// F-M332: der Knopf der Seite startet diese Aufgabe (nicht den Job-Endpunkt) — nur sie schreibt die dauerhafte Statuszeile.
+// F-M332: the page's button starts this task (not the job endpoint) — only that task writes the durable status line.
 public class ScribePostprocessTask : IScheduledTask
 {
     private readonly ILogger<ScribePostprocessTask> _logger;
@@ -61,8 +61,8 @@ public class ScribePostprocessTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubDLPostprocessTask", Name);
 
-        // F-M291 (operator order 08.10.2026: "Nur die automatischen runs vom Postprocessing an den
-        // upload binden, manuell darf immer"): there is deliberately NO UploadEnabled gate here any
+        // F-M291 (operator order 08.10.2026: "Only bind the automatic runs from postprocessing to the
+        // upload, a manual one is always allowed"): there is deliberately NO UploadEnabled gate here any
         // more. The dashboard's own run button reaches the work through THIS task, so a refusal here
         // would inhibit a manual run — exactly what the order forbids. The binding lives in ONE place
         // now, the scheduler's anchor, which is the automatic path.

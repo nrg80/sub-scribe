@@ -53,9 +53,9 @@ public class ScribeDiagnosticsController : ControllerBase
 
             var db = plugin.SharedDbContext;
 
-            // F-M770: dieser Endpunkt LIEST nur. Deshalb nimmt er die Zeilen ohne Verfolgung — sonst
-            // haengt er rund 13.000 Zeilen dauerhaft in den geteilten Kontext (F-M769: 31.117 mitgefuehrte
-            // Zeilen gemessen). Die Uhr daneben ist fuer die Debug-Zeile am Ende.
+            // F-M770: this endpoint only READS. That is why it takes the rows without tracking — otherwise
+            // it would hang around 13,000 rows permanently in the shared context (F-M769: 31,117 tracked
+            // rows measured). The clock beside it is for the debug line at the end.
             var uhr = System.Diagnostics.Stopwatch.StartNew();
             var gelesen = 0;
 
@@ -117,9 +117,9 @@ public class ScribeDiagnosticsController : ControllerBase
                     .Concat(sidecars.Where(s => s.Reason != null).Select(s => s.Reason!))
                     .GroupBy(r => r)
                     .ToDictionary(g => g.Key, g => g.Count()),
-                // F-M670: die Zahl kommt aus der Marken-Matrix — es gibt keine Id-Spalte an `embeds`/
-                // `sidecars` mehr, aus der sie gezählt werden könnte. „Mit Id" heißt: die Marke führt eine
-                // Eintrags- oder Einsende-Id bei SubDL.
+                // F-M670: the number comes from the marker matrix — there is no longer an id column on `embeds`/
+                // `sidecars` from which it could be counted. "With id" means: the marker carries an
+                // entry or submission id at SubDL.
                 WithSubdlId = SourceStore.CountWithId(db, SourceStore.Subdl)
             };
 
@@ -150,23 +150,23 @@ public class ScribeDiagnosticsController : ControllerBase
                     r.ItemsTotal,
                     r.ItemsDone
                 }),
-                // F-M778: der Zustand der TMDb-Ablage — Zeilen und Bytes je Art und die Groesse der Datei.
-                // Ohne diese Zahlen waere eine Decke eine Behauptung.
+                // F-M778: the state of the TMDb store — rows and bytes per kind and the size of the file.
+                // Without these numbers a cover would be a claim.
                 TmdbCache = DescribeTmdbCache(),
                 CacheIndex = CacheIndexText(plugin.DataFolderPath), // F-M1093
                 OshashCacheEntries = oshashes,
                 RejectedCandidateEntries = burnedCandidates,
-                // F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen
-                // ist "das Plugin zieht RAM" eine Behauptung — der Diagnose-Endpunkt war der einzige Ort,
-                // an dem er sich selbst befragen kann, und er sagte bisher nichts dazu.
-                // F-M1044: derselbe Schalter gilt fuer den Diagnose-Abruf — aus heisst kein Memory-Block.
+                // F-M769: our own memory, measured from inside the process. Without these four numbers
+                // "the plugin pulls RAM" is a claim — the diagnostics endpoint was the only place
+                // where it can question itself, and until now it said nothing about it.
+                // F-M1044: the same switch applies to the diagnostics call — off means no memory block.
                 Memory = plugin.Configuration.MemoryReportEnabled ? ReadMemory(db.Context) : null,
                 Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             };
 
-            // F-M770: eine Debug-Zeile je Abruf — wie viele Zeilen gelesen wurden, wie lange es dauerte und
-            // wie viele Zeilen der Kontext danach mitfuehrt. Ohne sie steht im Log nur, DASS jemand berichtet
-            // hat, nicht was der Abruf gekostet hat.
+            // F-M770: one debug line per call — how many rows were read, how long it took and
+            // how many rows the context tracks afterwards. Without it the log only says THAT someone reported,
+            // not what the call cost.
             uhr.Stop();
             Pipeline.LogUtil.Detail(
                 plugin.Configuration.LogMode,
@@ -186,17 +186,17 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1043: nur der Speicherbericht — ohne die Tabellen zu materialisieren.
+    /// F-M1043: only the memory report — without materialising the tables.
     /// <para>
-    /// Der schwere Diagnose-Endpunkt liest Zeile fuer Zeile (Zaehler, Untertitel, Laeufe) und legt
-    /// dabei die Tabellen in den Heap; gemessen am 15.12.2026 waren das 46.862 Zeilen je Abruf, und
-    /// die Speicherzahl, die er danach meldet, hat er selbst verursacht. Wer nur Verbrauch beobachten
-    /// will (waehrend eines Laufs, im Minutentakt), fragt diesen Endpunkt: er liest ausschliesslich
-    /// Prozess- und GC-Zahlen und fasst keine Tabelle an. `TrackedRows` ist deshalb bewusst NICHT
-    /// enthalten — das waere wieder ein Blick in den ChangeTracker und damit eine eigene Messung.
+    /// The heavy diagnostics endpoint reads row for row (counters, subtitles, runs) and thereby
+    /// places the tables in the heap; measured on 15.12.2026 that was 46,862 rows per call, and
+    /// the memory number it reports afterwards was caused by itself. Whoever only wants to observe usage
+    /// will (during a run, once a minute) asks this endpoint: it reads exclusively
+    /// process and GC numbers and touches no table. `TrackedRows` is therefore deliberately NOT
+    /// included — that would again be a look into the ChangeTracker and thus a measurement of its own.
     /// </para>
     /// </summary>
-    /// <returns>Heap, Working Set, Private Bytes und die GC-Zaehler.</returns>
+    /// <returns>Heap, working set, private bytes and the GC counters.</returns>
     [Authorize]
     [HttpGet("Memory")]
     public IActionResult GetMemory()
@@ -207,7 +207,7 @@ public class ScribeDiagnosticsController : ControllerBase
             return StatusCode(503, new { error = "Plugin instance not available" });
         }
 
-        // F-M1044: Default off — der Bericht ist ein Schalter, kein Dauerangebot.
+        // F-M1044: default off — the report is a switch, not a permanent offering.
         if (!plugin.Configuration.MemoryReportEnabled)
         {
             return NotFound(new { error = "memory report is disabled (F-M1044)" });
@@ -221,22 +221,22 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M769: der eigene Speicher, aus dem Prozess heraus gemessen. Ohne diese vier Zahlen ist
-    /// "das Plugin zieht RAM" eine Behauptung.
+    /// F-M769: our own memory, measured from inside the process. Without these four numbers
+    /// "the plugin pulls RAM" is a claim.
     /// </summary>
-    /// <param name="db">Der geteilte Datenbankzugang (nur fuer die Zeilenzahl).</param>
-    /// <returns>Die Messwerte des Prozesses.</returns>
+    /// <param name="db">The shared database access (only for the row count).</param>
+    /// <returns>The measured values of the process.</returns>
     /// <summary>
-    /// F-M1091: der Cachebestand, wie ihn der Index fuehrt. Leer heisst: der Index ist aus (Prozess
-    /// ohne native SQLite-Ablage) oder noch nicht gefuellt.
+    /// F-M1091: the cache inventory as the index keeps it. Empty means: the index is off (process
+    /// without a native SQLite store) or not filled yet.
     /// </summary>
-    /// <returns>Eine Zeile je Art mit Anzahl und Groesse.</returns>
+    /// <returns>One row per kind with count and size.</returns>
     private static string CacheIndexText(string? dataFolder)
     {
         try
         {
-            // F-M1091: die Diagnose ist der Ort, an dem der Betreiber nachsieht — sie darf den Index
-            // nicht "off" nennen, nur weil seit dem Start noch kein Lauf ihn konfiguriert hat.
+            // F-M1091: diagnostics is where the operator looks — it must not call the index
+            // "off" just because no run has configured it since the start.
             Registry.CacheIndex.Configure(dataFolder);
             return Registry.CacheIndex.Describe();
         }
@@ -250,29 +250,29 @@ public class ScribeDiagnosticsController : ControllerBase
     {
         return new
         {
-            // Was der GC als erreichbar ansieht (nach der letzten Sammlung, ohne Collect).
+            // What the GC considers reachable (after the last collection, without Collect).
             GcHeapBytes = GC.GetTotalMemory(false),
-            // Was das Betriebssystem dem Prozess gibt — die Zahl, die im Container zählt.
+            // What the operating system gives the process — the number that counts in the container.
             WorkingSetBytes = Environment.WorkingSet,
             PrivateBytes = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64,
             Gen0 = GC.CollectionCount(0),
             Gen1 = GC.CollectionCount(1),
             Gen2 = GC.CollectionCount(2),
-            // Zeilen, die der geteilte Kontext gerade mitführt — der größte eigene Posten (F-M769).
-            // F-M952: auch diese Zahl wird unter dem gemeinsamen Schloss gelesen, damit sie nicht
-            // mitten in ein Sammelschreiben fällt.
-            // F-M1050: dazu die Aufteilung nach Area — die Summe allein nennt keinen Verursacher.
+            // Rows the shared context currently tracks — the largest item of our own (F-M769).
+            // F-M952: this number is read under the shared lock as well, so that it does not
+            // fall in the middle of a bulk write.
+            // F-M1050: plus the split by area — the sum alone names no culprit.
             TrackedRows = TrackedRowCount(db),
             TrackedByArea = TrackedRowsByArea(db)
         };
     }
 
     /// <summary>
-    /// F-M952: die Zahl der Zeilen, die der geteilte Kontext mitführt — gelesen unter dem gemeinsamen
-    /// Schloss, damit sie nicht mitten in ein Sammelschreiben fällt.
+    /// F-M952: the number of rows the shared context tracks — read under the shared
+    /// lock, so that it does not fall in the middle of a bulk write.
     /// </summary>
-    /// <param name="db">Der geteilte Datenbankzugang.</param>
-    /// <returns>Die Zahl der geführten Zeilen.</returns>
+    /// <param name="db">The shared database access.</param>
+    /// <returns>The number of tracked rows.</returns>
     private static int TrackedRowCount(Data.ScribeSqliteContext db)
     {
         lock (db.Gate)
@@ -282,15 +282,15 @@ public class ScribeDiagnosticsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M1050: welche AREA die Zeilen haelt, nicht nur wie viele es sind.
+    /// F-M1050: which AREA holds the rows, not just how many there are.
     /// <para>
-    /// WARUM ES DIESE AUFTEILUNG GIBT: am 15.12.2026 standen im Upload-Lauf 73.041 gehaltene Zeilen und
-    /// 1,17 GB Heap auf prod, aber niemand konnte sagen, aus welcher Tabelle sie kommen. Ohne diese
-    /// Zahl wird am falschen Ort gespart — die Summe allein nennt keinen Verursacher.
+    /// WHY THIS SPLIT EXISTS: on 15.12.2026 the upload run held 73,041 tracked rows and
+    /// 1.17 GB of heap on prod, but nobody could say which table they came from. Without this
+    /// number one saves in the wrong place — the sum alone names no culprit.
     /// </para>
     /// </summary>
-    /// <param name="db">Der geteilte Datenbankzugang.</param>
-    /// <returns>Zeilen je Entitaetsname, absteigend.</returns>
+    /// <param name="db">The shared database access.</param>
+    /// <returns>Rows per entity name, descending.</returns>
     private static Dictionary<string, int> TrackedRowsByArea(Data.ScribeSqliteContext db)
     {
         lock (db.Gate)

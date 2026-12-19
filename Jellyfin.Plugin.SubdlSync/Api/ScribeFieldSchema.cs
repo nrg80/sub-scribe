@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// F-M530: the documented shape of every field SubDL answers, checked against what actually arrived.
 /// <para>
 /// The operator's rule (17.11.2026): every metadata field must be robust against a wrong entry —
-/// "Meldung und droppen, kein run fail". Robustness here means two things, and this class is the
+/// "report and drop, no run fail". Robustness here means two things, and this class is the
 /// second half of it: the READERS never throw (<see cref="JsonAnomalies"/>, <see cref="JsonFields"/>),
 /// and this table decides what counts as a wrong entry. A field that arrives in a shape its own
 /// documentation does not allow is named, its subtitle is dropped, and the run keeps going.

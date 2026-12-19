@@ -39,9 +39,9 @@ internal static class JsonAnomalies
     private static readonly ConcurrentDictionary<string, JsonAnomalyRecord> Notes = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M967: Deckel fuer die Fundnotizen. Der Schluessel enthaelt die Kennung des Treffers, also
-    /// wuchs der Satz mit jedem Untertitel des Prozesses — ueber 2.000 beginnt er neu. Die Notizen
-    /// eines Laufs liegen weit darunter; was verloren geht, ist eine Zeile im Protokoll, kein Befund.
+    /// F-M967: cap for the hit notes. The key contains the id of the hit, so
+    /// the set grew with every subtitle of the process — above 2,000 it starts over. The notes
+    /// of one run lie far below that; what is lost is one line in the log, not a finding.
     /// </summary>
     private const int NotesCeiling = 2000;
 

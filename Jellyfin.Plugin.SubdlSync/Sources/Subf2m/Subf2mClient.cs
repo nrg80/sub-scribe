@@ -24,25 +24,25 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 
 /// <summary>
-/// Der Client dieser Seite. Sie hat KEINE Schnittstelle — alles ist HTML, und drei Dinge daran sind
-/// gemessen und für den Umbau wichtig:
+/// This site's client. It has NO API — everything is HTML, and three things about that are
+/// measured and important for the rework:
 /// <list type="number">
-/// <item>Die Suche ist ein Freitextfeld (<c>/subtitles/searchbytitle?query=…</c>) und löst eine
-/// <b>IMDb-Kennung</b> (<c>tt…</c>) exakt auf; eine nackte Zahl liefert fremde Titel.</item>
-/// <item>Eine Serie führt ihre Staffeln als eigene Seiten. Die Seite benennt sie aus
-/// (<c>-seventh-season</c>) und gibt sie in beliebiger Reihenfolge zurück — die Staffel wird deshalb
-/// über die Ziffer und, wenn die fehlt, über das Ordinalwort gesucht.</item>
-/// <item>Eine unbekannte Sprachkennung antwortet <b>nicht</b> mit 404, sondern liefert die ganze
-/// Filmliste unter fremden Sprachpfaden. Der Leser findet dort nichts (er prüft den Pfad), und der
-/// Client prüft zusätzlich den ausgeschriebenen Sprachnamen.</item>
+/// <item>The search is a free-text field (<c>/subtitles/searchbytitle?query=…</c>) and resolves an
+/// <b>IMDb id</b> (<c>tt…</c>) exactly; a bare number returns foreign titles.</item>
+/// <item>A series carries its seasons as pages of their own. The site names them
+/// (<c>-seventh-season</c>) and returns them in arbitrary order — the season is therefore
+/// searched via the digit and, when that is missing, via the ordinal word.</item>
+/// <item>An unknown language code does <b>not</b> answer 404 but returns the whole
+/// movie list under foreign language paths. The reader finds nothing there (it checks the path), and the
+/// client additionally checks the spelled-out language name.</item>
 /// </list>
 /// </summary>
 public sealed class Subf2mClient
 {
-    /// <summary>Die Adresse der Seite.</summary>
+    /// <summary>The site's address.</summary>
     public const string BaseUrl = "https://subf2m.co";
 
-    /// <summary>Ordinalwörter der Staffelseiten, wie die Seite sie schreibt.</summary>
+    /// <summary>Ordinal words of the season pages, as the site writes them.</summary>
     private static readonly string[] Ordinal =
     {
         "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"
@@ -65,30 +65,30 @@ public sealed class Subf2mClient
     /// <summary>
     /// Initializes a new instance of the <see cref="Subf2mClient"/> class.
     /// </summary>
-    /// <param name="http">Der HttpClient des Laufs — gereicht, nie selbst gebaut.</param>
-    /// <param name="trace">Optionaler Mitschreiber (nur für Diagnose).</param>
+    /// <param name="http">The run's HttpClient — passed in, never built here.</param>
+    /// <param name="trace">Optional recorder (diagnostics only).</param>
     public Subf2mClient(HttpClient http, Action<string>? trace = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _trace = trace;
     }
 
-    /// <summary>Gets der Status der letzten Antwort (0 = kein Abruf).</summary>
+    /// <summary>Gets the status of the last response (0 = no fetch).</summary>
     public int LastStatus { get; private set; }
 
     /// <summary>
-    /// Setzt den Status auf null. F-M769: ohne diesen Nullpunkt erbt eine Suche, die gar keine Anfrage
-    /// schickt, den Status der letzten und behauptet eine Antwort, die sie nie bekommen hat.
+    /// Sets the status to null. F-M769: without this null point, a search that sends no request at all
+    /// inherits the status of the previous one and claims an answer it never received.
     /// </summary>
     public void ResetStatus() => LastStatus = 0;
 
     /// <summary>
-    /// Sucht Zielseiten zu einem Suchbegriff — Freitext oder IMDb-Kennung. Die Reihenfolge ist die der
-    /// Seite.
+    /// Searches target pages for a search term — free text or IMDb id. The order is the
+    /// site's order.
     /// </summary>
-    /// <param name="begriff">Suchbegriff (bevorzugt <c>tt…</c>).</param>
+    /// <param name="begriff">Search term (prefers <c>tt…</c>).</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Zielseiten; leer, wenn die Suche nichts findet.</returns>
+    /// <returns>The target pages; empty when the search finds nothing.</returns>
     public async Task<IReadOnlyList<Subf2mTreffer>> SearchAsync(string begriff, CancellationToken ct)
     {
         string adresse = BaseUrl + "/subtitles/searchbytitle?query="
@@ -98,11 +98,11 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Liest die Treffer aus der Suchseite. Jeder Block beginnt mit einer Überschrift
-    /// (<c>Exact</c>/<c>Popular</c>) und trägt die Links darunter.
+    /// Reads the hits from the search page. Every block begins with a heading
+    /// (<c>Exact</c>/<c>Popular</c>) and carries the links below it.
     /// </summary>
-    /// <param name="html">Die Seite.</param>
-    /// <returns>Die Treffer in der Reihenfolge der Seite.</returns>
+    /// <param name="html">The page.</param>
+    /// <returns>The hits in the site's order.</returns>
     public static IReadOnlyList<Subf2mTreffer> ParseTreffer(string html)
     {
         var treffer = new List<Subf2mTreffer>();
@@ -127,7 +127,7 @@ public sealed class Subf2mClient
 
         if (treffer.Count == 0)
         {
-            // Rückfall: alle Links der Seite, ohne Gliederung.
+            // Fallback: all links of the page, without structure.
             foreach (Match m in TrefferLinkNur.Matches(html))
             {
                 string slug = m.Groups[1].Value[(m.Groups[1].Value.LastIndexOf('/') + 1)..];
@@ -142,28 +142,28 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Wählt aus den Treffern die Seite zur gewünschten Staffel. Die Seite benennt Staffeln aus und
-    /// gibt sie in beliebiger Reihenfolge zurück — erst zählt die Ziffer, dann das Ordinalwort.
+    /// Picks the page for the wanted season from the hits. The site names seasons and
+    /// returns them in arbitrary order — first the digit counts, then the ordinal word.
     /// </summary>
-    /// <param name="treffer">Die Treffer der Suche.</param>
-    /// <param name="staffel">Die Staffel, oder null für einen Film.</param>
-    /// <param name="name">Der Titelname — für den Rückfall, wenn keine Staffelseite passt.</param>
-    /// <returns>Der Slug der Zielseite, oder null.</returns>
+    /// <param name="treffer">The hits of the search.</param>
+    /// <param name="staffel">The season, or null for a movie.</param>
+    /// <param name="name">The title name — for the fallback when no season page fits.</param>
+    /// <returns>The slug of the target page, or null.</returns>
     public static string? SeiteWaehlen(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
         => SeitenKandidaten(treffer, staffel, name).FirstOrDefault();
 
     /// <summary>
-    /// Alle Seiten, die den gesuchten Film tragen können, in der Reihenfolge, in der sie zu fragen
-    /// sind. Die Seite führt denselben Film zweimal: einmal als <c>the-matrix</c> und einmal als
-    /// <c>the-matrix-1999</c>, wobei eine der beiden eine leere Hülle ohne Einträge ist. Gemessen am
-    /// 09.12.2026: <c>the-matrix-1999</c> hatte 0 Einträge in jeder Sprache, <c>the-matrix</c> 47
-    /// arabische, 4 russische, 100 englische und 4 deutsche. Die Suche listet die leere Hülle zuerst,
-    /// deshalb reicht ein einzelner Slug nicht (F-M937).
+    /// All pages that can carry the wanted movie, in the order in which they are to be
+    /// asked. The site carries the same movie twice: once as <c>the-matrix</c> and once as
+    /// <c>the-matrix-1999</c>, where one of the two is an empty shell without entries. Measured on
+    /// 09.12.2026: <c>the-matrix-1999</c> had 0 entries in every language, <c>the-matrix</c> 47
+    /// Arabic, 4 Russian, 100 English and 4 German. The search lists the empty shell first,
+    /// which is why a single slug is not enough (F-M937).
     /// </summary>
-    /// <param name="treffer">Die Treffer der Suche.</param>
-    /// <param name="staffel">Die Staffel, oder null für einen Film.</param>
-    /// <param name="name">Der Titelname.</param>
-    /// <returns>Die Slugs in Frage-Reihenfolge; leer, wenn keiner passt.</returns>
+    /// <param name="treffer">The hits of the search.</param>
+    /// <param name="staffel">The season, or null for a movie.</param>
+    /// <param name="name">The title name.</param>
+    /// <returns>The slugs in question order; empty when none fits.</returns>
     public static IReadOnlyList<string> SeitenKandidaten(IReadOnlyList<Subf2mTreffer> treffer, int? staffel, string name)
     {
         if (treffer.Count == 0)
@@ -176,7 +176,7 @@ public sealed class Subf2mClient
             var liste = new List<string>();
             string genau = Normalisiert(name);
 
-            // 1. Der Slug, der der Titel ohne Jahreszahl ist: die volle Seite, nicht die Hülle.
+            // 1. The slug that is the title without a year: the full page, not the shell.
             foreach (Subf2mTreffer t in treffer)
             {
                 if (genau.Length > 0 && t.Slug.Equals(genau, StringComparison.OrdinalIgnoreCase) && !liste.Contains(t.Slug))
@@ -185,10 +185,10 @@ public sealed class Subf2mClient
                 }
             }
 
-            // 2. Jeder weitere Slug, der zum Namen passt — der KÜRZESTE zuerst. Gemessen am
-            // 09.12.2026: zu "Matrix" nennt die Seite "matrix-runs-on-windows-xp", "matrix-dezionized"
-            // und "the-matrix-1999"; die volle Seite heißt "the-matrix" und ist der kürzeste Slug mit
-            // dem Wort im Namen. Die Seitenreihenfolge führt hier in die Irre, die Länge nicht.
+            // 2. Every further slug that fits the name — the SHORTEST first. Measured on
+            // 09.12.2026: for "Matrix" the site names "matrix-runs-on-windows-xp", "matrix-dezionized"
+            // and "the-matrix-1999"; the full page is called "the-matrix" and is the shortest slug with
+            // the word in the name. The page order misleads here, the length does not.
             foreach (Subf2mTreffer t in treffer
                 .Where(t => Aehnlich(t.Slug, name) && !liste.Contains(t.Slug))
                 .OrderBy(t => t.Slug.Length)
@@ -197,9 +197,9 @@ public sealed class Subf2mClient
                 liste.Add(t.Slug);
             }
 
-            // 3. Zuletzt der Rest in Seitenreihenfolge (F-M938): gefragt wurde mit der IMDb-Kennung,
-            // die Seite hat also schon geantwortet. Der Name ordnet nur noch, er wirft nichts weg —
-            // sonst faellt eine richtige Seite weg, bloss weil ihr Slug anders heißt als der Titel.
+            // 3. Last the rest in page order (F-M938): the query used the IMDb id,
+            // so the site has already answered. The name only orders now, it discards nothing —
+            // otherwise a correct page would drop out merely because its slug is spelled differently from the title.
             foreach (Subf2mTreffer t in treffer.Where(t => !liste.Contains(t.Slug)))
             {
                 liste.Add(t.Slug);
@@ -231,9 +231,9 @@ public sealed class Subf2mClient
         return Array.Empty<string>();
     }
 
-    /// <summary>Der Slug, den der Titel ohne Jahreszahl und ohne Satzzeichen ergibt.</summary>
-    /// <param name="name">Der Titelname.</param>
-    /// <returns>Der Slug, oder eine leere Zeichenkette.</returns>
+    /// <summary>The slug the title yields without year and without punctuation.</summary>
+    /// <param name="name">The title name.</param>
+    /// <returns>The slug, or an empty string.</returns>
     private static string Normalisiert(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -258,17 +258,17 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Liest die Einträge einer Sprachseite. Die Seite blättert nicht — alles steht auf einer.
+    /// Reads the entries of a language page. The site does not paginate — everything is on one page.
     /// <para>
-    /// Ein unbekannter Slug liefert die ganze Filmliste: der Leser prüft den Pfad
-    /// (<c>&lt;slug&gt;/&lt;sprache&gt;/&lt;id&gt;</c>) und findet dort keinen Eintrag, und der
-    /// ausgeschriebene Sprachname muss zur gewünschten Sprache passen (<see cref="SprachePasst"/>).
+    /// An unknown slug returns the whole movie list: the reader checks the path
+    /// (<c>&lt;slug&gt;/&lt;language&gt;/&lt;id&gt;</c>) and finds no entry there, and the
+    /// spelled-out language name must match the wanted language (<see cref="SprachePasst"/>).
     /// </para>
     /// </summary>
-    /// <param name="slug">Der Slug der Film- oder Staffelseite.</param>
-    /// <param name="siteCode">Die Kennung der Sprache im Pfad.</param>
+    /// <param name="slug">The slug of the movie or season page.</param>
+    /// <param name="siteCode">The language code in the path.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Einträge; leer, wenn die Seite für diese Sprache nichts führt.</returns>
+    /// <returns>The entries; empty when the page carries nothing for this language.</returns>
     public async Task<IReadOnlyList<Subf2mEintrag>> EntriesAsync(
         string slug, string siteCode, CancellationToken ct)
     {
@@ -278,13 +278,13 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Liest die Einträge aus dem HTML einer Sprachseite.
+    /// Reads the entries from the HTML of a language page.
     /// </summary>
-    /// <param name="html">Die Seite.</param>
-    /// <param name="slug">Der Slug der Film- oder Staffelseite.</param>
-    /// <param name="siteCode">Die Kennung der Sprache im Pfad.</param>
-    /// <returns>Die Einträge in der Reihenfolge der Seite.</returns>
-    /// <summary>F-M1087: die drei festen Muster der Seite — einmal gebaut.</summary>
+    /// <param name="html">The page.</param>
+    /// <param name="slug">The slug of the movie or season page.</param>
+    /// <param name="siteCode">The language code in the path.</param>
+    /// <returns>The entries in the site's order.</returns>
+    /// <summary>F-M1087: the site's three fixed patterns — built once.</summary>
     private static readonly Regex NamenMuster = new("<li>([^<]{3,200})</li>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex BewertungMuster = new("class='rate ([a-z ]+)'", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     private static readonly Regex SpracheMuster = new("class='language[^']*'>([^<]+)<", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -333,11 +333,11 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Stimmt der ausgeschriebene Sprachname der Einträge mit der gewünschten Sprache überein?
+    /// Does the entries' spelled-out language name match the wanted language?
     /// </summary>
-    /// <param name="eintraege">Die gelesenen Einträge.</param>
-    /// <param name="siteCode">Die gewünschte Kennung im Pfad.</param>
-    /// <returns>Wahr, wenn die Seite diese Sprache führt (auch bei leerer Liste).</returns>
+    /// <param name="eintraege">The entries read.</param>
+    /// <param name="siteCode">The wanted code in the path.</param>
+    /// <returns>True when the page carries this language (also for an empty list).</returns>
     public static bool SprachePasst(IReadOnlyList<Subf2mEintrag> eintraege, string siteCode)
     {
         if (eintraege.Count == 0)
@@ -356,15 +356,15 @@ public sealed class Subf2mClient
     }
 
     /// <summary>
-    /// Holt den Download eines Eintrags. Er ist ein ZIP (ein oder mehrere Untertitel) oder — selten —
-    /// eine lose Datei; das entscheidet der Inhalt, nicht die Endung.
+    /// Fetches the download of an entry. It is a ZIP (one or more subtitles) or — rarely —
+    /// a loose file; the content decides, not the extension.
     /// </summary>
-    /// <param name="eintrag">Der Eintrag.</param>
+    /// <param name="eintrag">The entry.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// Die Untertiteldateien (Name, Bytes), die Zahl der ZIP-Einträge, der Status — und das ROHE
-    /// Behälterband, sobald es ein echtes ZIP mit mehr als einer Datei war (F-M933 l: nur so kann die
-    /// Engine es in die gemeinsame Ablage legen; ein Einzelabruf bekommt hier <c>null</c>).
+    /// The subtitle files (name, bytes), the number of ZIP entries, the status — and the RAW
+    /// container bytes as soon as it was a real ZIP with more than one file (F-M933 l: only then can the
+    /// engine place it in the shared store; a single fetch gets <c>null</c> here).
     /// </returns>
     public async Task<(IReadOnlyList<Subf2mDatei> Dateien, int ImZip, int Status, byte[]? Archiv)> DownloadAsync(
         Subf2mEintrag eintrag, CancellationToken ct)
@@ -379,7 +379,7 @@ public sealed class Subf2mClient
             return (Array.Empty<Subf2mDatei>(), 0, LastStatus, null);
         }
 
-        // F-M968: Grenze statt ungebremstem Lesen — ein 2-GB-Rumpf tötet den Prozess.
+        // F-M968: a limit instead of unthrottled reading — a 2 GB body kills the process.
         byte[]? roh = await Jellyfin.Plugin.SubScribe.Api.BodyLimit.ReadAsync(
             antwort, Jellyfin.Plugin.SubScribe.Api.BodyLimit.SingleSubtitle, ct).ConfigureAwait(false);
         if (roh is null)
@@ -422,7 +422,7 @@ public sealed class Subf2mClient
             }
             catch (InvalidDataException)
             {
-                // Kein lesbares ZIP: als lose Datei behandeln, der Inhalt entscheidet.
+                // Not a readable ZIP: treat as a loose file, the content decides.
                 return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
             }
         }
@@ -430,18 +430,18 @@ public sealed class Subf2mClient
         return (new[] { new Subf2mDatei(eintrag.Labelfrei(), roh) }, 1, LastStatus, null);
     }
 
-    /// <summary>Ist die Endung eine Untertiteldatei?</summary>
-    /// <param name="name">Der Dateiname.</param>
-    /// <returns>Wahr für srt, ass, ssa, sub, vtt, smi, txt.</returns>
+    /// <summary>Is the extension a subtitle file?</summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>True for srt, ass, ssa, sub, vtt, smi, txt.</returns>
     public static bool IstUntertitel(string name)
     {
         string endung = Path.GetExtension(name ?? string.Empty).ToLowerInvariant();
         return endung is ".srt" or ".ass" or ".ssa" or ".sub" or ".vtt" or ".smi" or ".idx" or ".txt";
     }
 
-    /// <summary>Alle Folgenkennungen eines Releasenamens als <c>S01E03</c>.</summary>
-    /// <param name="text">Der Releasename.</param>
-    /// <returns>Die Kennungen in der Reihenfolge des Textes.</returns>
+    /// <summary>All episode codes of a release name as <c>S01E03</c>.</summary>
+    /// <param name="text">The release name.</param>
+    /// <returns>The codes in the order of the text.</returns>
     public static IEnumerable<string> FolgenAus(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -462,9 +462,9 @@ public sealed class Subf2mClient
         }
     }
 
-    /// <summary>Prüft die Erreichbarkeit der Seite (eine Suchseite, keine Zugangsdaten).</summary>
+    /// <summary>Checks the site's reachability (a search page, no credentials).</summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Der Status, oder 0 ohne Antwort.</returns>
+    /// <returns>The status, or 0 without a response.</returns>
     public async Task<int> ProbeAsync(CancellationToken ct)
     {
         try
@@ -515,11 +515,11 @@ public sealed class Subf2mClient
 
     private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)
     {
-        // F-M967 (CodeQL cs/local-not-disposed): die Anfrage wurde nie freigegeben. Nach dem
-        // Abschluss von SendAsync haelt sie nur noch Kopfzeilen und Adresse — genau dann ist sie
-        // entbehrlich, und `using` gibt sie frei.
+        // F-M967 (CodeQL cs/local-not-disposed): the request was never released. After
+        // SendAsync completes it holds only headers and address — exactly then it is
+        // dispensable, and `using` releases it.
         using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
-        // Die Seite liefert ohne Browserkennung eine andere Fassung; gemessen ist diese hier tragfähig.
+        // Without a browser user agent the site serves a different version; measured, this one is workable.
         anfrage.Headers.TryAddWithoutValidation(
             "User-Agent",
             "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36");
@@ -529,22 +529,22 @@ public sealed class Subf2mClient
     }
 }
 
-/// <summary>Eine Zielseite der Suche.</summary>
-/// <param name="Slug">Der Slug der Film- oder Staffelseite.</param>
-/// <param name="Name">Der Name, wie die Seite ihn schreibt.</param>
-/// <param name="Art">Die Überschrift des Blocks (<c>Exact</c>, <c>Popular</c>).</param>
+/// <summary>A target page of the search.</summary>
+    /// <param name="Slug">The slug of the movie or season page.</param>
+    /// <param name="Name">The name as the site writes it.</param>
+    /// <param name="Art">The heading of the block (<c>Exact</c>, <c>Popular</c>).</param>
 public sealed record Subf2mTreffer(string Slug, string Name, string Art);
 
-/// <summary>Ein Eintrag einer Sprachseite.</summary>
+/// <summary>An entry of a language page.</summary>
 public sealed class Subf2mEintrag
 {
     /// <summary>Initializes a new instance of the <see cref="Subf2mEintrag"/> class.</summary>
-    /// <param name="id">Die Kennung im Pfad des Downloads.</param>
-    /// <param name="slug">Der Slug der Film- oder Staffelseite.</param>
-    /// <param name="siteCode">Die Sprachkennung im Pfad.</param>
-    /// <param name="releases">Die Namen, die der Eintrag auflistet.</param>
-    /// <param name="bewertung">Die Bewertung der Seite (<c>good</c>, <c>bad</c>, leer).</param>
-    /// <param name="spracheText">Die Sprache, ausgeschrieben wie die Seite sie nennt.</param>
+    /// <param name="id">The code in the download's path.</param>
+    /// <param name="slug">The slug of the movie or season page.</param>
+    /// <param name="siteCode">The language code in the path.</param>
+    /// <param name="releases">The names the entry lists.</param>
+    /// <param name="bewertung">The site's rating (<c>good</c>, <c>bad</c>, empty).</param>
+    /// <param name="spracheText">The language spelled out as the site names it.</param>
     public Subf2mEintrag(
         string id,
         string slug,
@@ -561,45 +561,45 @@ public sealed class Subf2mEintrag
         SpracheText = spracheText;
     }
 
-    /// <summary>Gets die Kennung im Pfad des Downloads.</summary>
+    /// <summary>Gets the code in the download's path.</summary>
     public string Id { get; }
 
-    /// <summary>Gets der Slug der Film- oder Staffelseite.</summary>
+    /// <summary>Gets the slug of the movie or season page.</summary>
     public string Slug { get; }
 
-    /// <summary>Gets die Sprachkennung im Pfad.</summary>
+    /// <summary>Gets the language code in the path.</summary>
     public string SiteCode { get; }
 
-    /// <summary>Gets die Namen, die der Eintrag auflistet.</summary>
+    /// <summary>Gets the names the entry lists.</summary>
     public IReadOnlyList<string> Releases { get; }
 
-    /// <summary>Gets die Bewertung der Seite (<c>good</c>, <c>bad</c> oder leer).</summary>
+    /// <summary>Gets the site's rating (<c>good</c>, <c>bad</c> or empty).</summary>
     public string Bewertung { get; }
 
-    /// <summary>Gets die Sprache, ausgeschrieben wie die Seite sie nennt.</summary>
+    /// <summary>Gets the language spelled out as the site names it.</summary>
     public string SpracheText { get; }
 
-    /// <summary>Gets oder setzt die Folgenkennungen der Namen (<c>S01E03</c>).</summary>
+    /// <summary>Gets or sets the episode codes of the names (<c>S01E03</c>).</summary>
     public IReadOnlyList<string> Folgen { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// Gets or sets ein Hinweis auf einen Behälter — MEHR ALS EIN NAME oder ein Staffelwort. Der
-    /// Beweis ist erst das ZIP (mehr als eine Untertiteldatei), der Hinweis entscheidet nichts.
+    /// Gets or sets a hint at a container — MORE THAN ONE NAME or a season word. The
+    /// proof is only the ZIP (more than one subtitle file); the hint decides nothing.
     /// </summary>
     public bool PackHinweis { get; init; }
 
-    /// <summary>Gets die Sprache des Eintrags als ISO-Kennzeichen des Bestands.</summary>
-    /// <returns>Das Kennzeichen, oder null.</returns>
+    /// <summary>Gets the entry's language as the store's ISO code.</summary>
+    /// <returns>The code, or null.</returns>
     public string? LanguageOf()
         => Subf2mLanguages.FromSite(SpracheText.Length > 0 ? SpracheText : SiteCode);
 
-    /// <summary>Ein Name für Logzeilen, wenn die Seite keinen Releasenamen führt.</summary>
-    /// <returns>Der erste Release-Name oder die Kennung.</returns>
+    /// <summary>A name for log lines when the site carries no release name.</summary>
+    /// <returns>The first release name or the code.</returns>
     public string Labelfrei()
         => Releases.Count > 0 ? Releases[0] : Slug + " " + Id;
 }
 
-/// <summary>Eine Untertiteldatei aus einem Download.</summary>
-/// <param name="Name">Der Name im Archiv.</param>
-/// <param name="Bytes">Der Inhalt, unverändert.</param>
+    /// <summary>A subtitle file from a download.</summary>
+    /// <param name="Name">The name inside the archive.</param>
+    /// <param name="Bytes">The content, unchanged.</param>
 public sealed record Subf2mDatei(string Name, byte[] Bytes);

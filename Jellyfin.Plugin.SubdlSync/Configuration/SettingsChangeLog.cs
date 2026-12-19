@@ -23,38 +23,38 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Configuration;
 
 /// <summary>
-/// F-M750: jede Einstellung, die geschrieben wird, nennt sich selbst — welche Datei, welches Feld,
-/// welcher Wert vorher und nachher.
+/// F-M750: every setting that is written names itself — which file, which field,
+/// which value before and after.
 /// <para>
-/// Betreiberwunsch 25.11.2026: „Evtl sollte das ins debug. Welche konfi wann geändert wird". Der Anlass
-/// war eine Frage, die sich aus den Protokollen nicht beantworten liess: um 12:15:23 urteilte die
-/// Upload-Aufgabe „keine Quelle hat Upload an", 32 Sekunden später lief der Zyklus — weil in der
-/// Zwischenzeit gespeichert worden war. Ohne eine Zeile je Schreibung ist im Nachhinein nicht zu
-/// entscheiden, ob ein Schalter falsch gelesen wurde oder der Betreiber ihn gerade umgestellt hat.
+/// Operator request 25.11.2026: "Maybe that should go into debug. Which config is changed when". The occasion
+/// was a question that could not be answered from the logs: at 12:15:23 the
+/// upload task judged "no source has upload on", 32 seconds later the cycle ran — because in the
+/// meantime something had been saved. Without one line per write it cannot be
+/// decided afterwards whether a switch was read wrongly or the operator had just changed it.
 /// </para>
 /// <para>
-/// F-M751 (Betreiberanweisung 25.11.2026: „Passwörter und api keys jetzt vielleicht nicht ins log
-/// schreiben, auch nicht als debug"): in der Zeile steht NUR der Wert von Schaltern, Zahlen und
-/// Auswahlen. Jede Zeichenkette — Kennwort, Schlüssel, Adresse, Pfad, Bibliotheksname — erscheint als
-/// „gesetzt" oder „leer", ohne Länge und ohne Auszug. Geändert heisst geändert: steht ein anderer Wert
-/// da als vorher, sagt die Zeile „gesetzt -> gesetzt (neu)", damit ein ausgetauschter Schlüssel nicht
-/// wie „nichts passiert" aussieht.
+/// F-M751 (operator instruction 25.11.2026: "Passwords and api keys maybe not into the log
+/// now, not even as debug"): the line contains ONLY the value of switches, numbers and
+/// selections. Every string — password, key, address, path, library name — appears as
+/// "set" or "empty", without length and without an excerpt. Changed means changed: if a different value
+/// stands there than before, the line says "set -> set (new)", so that an exchanged key does not
+/// look like "nothing happened".
 /// </para>
 /// </summary>
 public static class SettingsChangeLog
 {
     /// <summary>
-    /// F-M750: eine Zeile für ein geändertes Feld der Quelldatei. Unveränderte Felder schweigen, damit
-    /// ein Speichern ohne Änderung keine Zeile kostet.
+    /// F-M750: one line for a changed field of the source file. Unchanged fields stay silent, so that
+    /// a save without a change costs no line.
     /// </summary>
-    /// <param name="logger">Der Logger des Plugins.</param>
-    /// <param name="sourceKey">Der Quellenschlüssel, z. B. <c>subdl</c>.</param>
-    /// <param name="field">Das Feld, wie die Quelle es erklärt (Art entscheidet über die Anzeige).</param>
-    /// <param name="oldValue">Der Wert, der in der Datei stand, oder null.</param>
-    /// <param name="newValue">Der Wert, der jetzt in der Datei steht.</param>
+    /// <param name="logger">The plugin's logger.</param>
+    /// <param name="sourceKey">The source key, e.g. <c>subdl</c>.</param>
+    /// <param name="field">The field as the source declares it (its kind decides the display).</param>
+    /// <param name="oldValue">The value that stood in the file, or null.</param>
+    /// <param name="newValue">The value that now stands in the file.</param>
     /// <param name="mode">
-    /// Der LogMode, gegen den die Zeile läuft; null heisst: den laufenden Modus des Plugins fragen
-    /// (der Prüfstand gibt ihn mit, weil es dort keine Plugin-Instanz gibt).
+    /// The LogMode against which the line runs; null means: ask the plugin's running mode
+    /// (the test bench passes it in, because there is no plugin instance there).
     /// </param>
     public static void SourceField(ILogger? logger, string sourceKey, SourceField field, string? oldValue, string newValue, LogLevelMode? mode = null)
     {
@@ -75,20 +75,20 @@ public static class SettingsChangeLog
             neu += " (neu)";
         }
 
-        // F-M226/F-M751: eine Detail-Zeile — sie steht auf Information, damit der Server-Pegel nie
-        // angehoben werden muss, und sie erscheint, sobald der Plugin-Modus Debug ist. Den Marker "[D]"
-        // setzt LogUtil.
+        // F-M226/F-M751: a detail line — it stands at Information, so that the server level never
+        // has to be raised, and it appears as soon as the plugin mode is Debug. The marker "[D]"
+        // is set by LogUtil.
         Zeile(logger, mode, "[Sub Scribe] setting written: {Source}/{Field} {Old} -> {New}", sourceKey, field.Key, alt, neu);
     }
 
     /// <summary>
-    /// F-M750: die Zeilen für ein geschriebenes Plugin-Einstellungsobjekt — eine je geändertem
-    /// Eigenschaftswert, Vergleiche in der Reihenfolge der Eigenschaften.
+    /// F-M750: the lines for a written plugin settings object — one per changed
+    /// property value, comparisons in the order of the properties.
     /// </summary>
-    /// <param name="logger">Der Logger des Plugins.</param>
-    /// <param name="before">Der Stand vor dem Schreiben, oder null bei der ersten Schreibung.</param>
-    /// <param name="after">Der Stand, der jetzt gilt.</param>
-    /// <param name="mode">Der LogMode; null heisst: den laufenden Modus des Plugins fragen.</param>
+    /// <param name="logger">The plugin's logger.</param>
+    /// <param name="before">The state before writing, or null on the first write.</param>
+    /// <param name="after">The state that now applies.</param>
+    /// <param name="mode">The LogMode; null means: ask the plugin's running mode.</param>
     public static void PluginSettings(ILogger? logger, PluginConfiguration? before, PluginConfiguration? after, LogLevelMode? mode = null)
     {
         if (logger is null || after is null)
@@ -166,13 +166,13 @@ public static class SettingsChangeLog
     }
 
     /// <summary>
-    /// F-M862: die Plugin-Einstellungen, deren WERT im Protokoll stehen darf.
+    /// F-M862: the plugin settings whose VALUE may stand in the log.
     /// <para>
-    /// Betreiberbefund 01.12.2026: „Wieso ist die endpoint order schon wieder anders als ich sie
-    /// eingestellt habe" — die Antwort war nicht zu geben, weil jede Zeichenkette als „gesetzt"
-    /// protokolliert wurde. Eine Reihenfolge ist kein Geheimnis; sie muss im Protokoll stehen, sonst
-    /// lässt sich ein Wechsel nicht nachweisen. Was hier NICHT steht (Schlüssel, Konten, Passwörter,
-    /// Token), bleibt bei „gesetzt".
+    /// Operator finding 01.12.2026: "Why is the endpoint order different again from how I
+    /// set it" — the answer could not be given, because every string was logged as "set".
+    /// An order is no secret; it must stand in the log, otherwise a change cannot be
+    /// proven. What does NOT stand here (keys, accounts, passwords,
+    /// tokens) stays at "set".
     /// </para>
     /// </summary>
     private static readonly HashSet<string> WertSichtbar = new(StringComparer.Ordinal)

@@ -11,42 +11,42 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M968: liest eine Antwort nur bis zu einer festen Grenze. Vorher lasen zehn Stellen den ganzen
-/// Rumpf mit <c>ReadAsByteArrayAsync</c> in den Speicher, ohne Deckel: eine fehlerhafte oder
-/// boesartige Quelle konnte den Prozess mit einem einzigen 2-GB-Rumpf umbringen (der Container hat
-/// 2 GB). Gelesen wird in Stuecken; sobald die Summe die Grenze ueberschreitet, endet der Lesevorgang.
+/// F-M968: reads a response only up to a fixed limit. Before, ten places read the whole
+/// body with <c>ReadAsByteArrayAsync</c> into memory, without a cap: a faulty or
+/// malicious source could kill the process with a single 2 GB body (the container has
+/// 2 GB). Reading happens in chunks; as soon as the sum exceeds the limit, reading ends.
 /// </summary>
 public static class BodyLimit
 {
-    /// <summary>Ein einzelner Untertitel: 8 MB ist reichlich (die groesste gemessene Datei lag unter 1 MB).</summary>
+    /// <summary>A single subtitle: 8 MB is plenty (the largest measured file was below 1 MB).</summary>
     public const long SingleSubtitle = 8L * 1024 * 1024;
 
-    /// <summary>Ein Staffel- oder Pack-Archiv: 200 MB.</summary>
+    /// <summary>A season or pack archive: 200 MB.</summary>
     public const long Pack = 200L * 1024 * 1024;
 
-    /// <summary>Eine JSON- oder HTML-Antwort: 8 MB.</summary>
+    /// <summary>A JSON or HTML response: 8 MB.</summary>
     public const long Text = 8L * 1024 * 1024;
 
-    /// <summary>Zwischenspeicher fuer einen Wiederholungsversuch (eigener Rumpf, nicht fremd): 200 MB.</summary>
+    /// <summary>Buffer for a retry (own body, not foreign): 200 MB.</summary>
     public const long RetryBody = 200L * 1024 * 1024;
 
     private const int Chunk = 64 * 1024;
 
     /// <summary>
-    /// F-M970: hoechstens zwei grosse Rumpfe gleichzeitig. Der Deckel je Aufruf verhindert die eine
-    /// Bombe, nicht die Summenlast: zehn parallele 200-MB-Archive waeren wieder 2 GB. Bei einem
-    /// 2-GB-Container ist die Summe die Groesse, die zaehlt.
+    /// F-M970: at most two large bodies at the same time. The per-call cap prevents the single
+    /// bomb, not the aggregate load: ten parallel 200 MB archives would be 2 GB again. With a
+    /// 2 GB container the sum is the size that counts.
     /// </summary>
     private static readonly SemaphoreSlim LargeSlots = new(2, 2);
 
-    /// <summary>Bis zu dieser Grenze gilt ein Rumpf als klein und belegt keinen der zwei grossen Plaetze.</summary>
+    /// <summary>Up to this limit a body counts as small and occupies none of the two large slots.</summary>
     private const long LargeThreshold = 8L * 1024 * 1024;
 
     /// <summary>
-    /// Liest den Rumpf, oder gibt <c>null</c> zurueck, wenn er die Grenze ueberschreitet. Eine
-    /// vorhandene Laengenangabe entscheidet sofort; fehlt sie, entscheidet das Lesen. Grosse Rumpfe
-    /// laufen durch ein gemeinsames Tor, damit parallele Antworten den Prozess nicht gemeinsam
-    /// umbringen.
+    /// Reads the body, or returns <c>null</c> when it exceeds the limit. An
+    /// existing length indication decides immediately; if it is missing, reading decides. Large bodies
+    /// pass through a shared gate, so that parallel responses do not jointly
+    /// kill the process.
     /// </summary>
     public static async Task<byte[]?> ReadAsync(HttpResponseMessage response, long max, CancellationToken ct)
     {
@@ -87,8 +87,8 @@ public static class BodyLimit
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
 
-        // F-M970: den Puffer vorab auf die angekuendigte Groesse legen (hoechstens 8 MB), damit
-        // MemoryStream nicht wiederholt verdoppelt und am Ende noch einmal voll kopiert.
+        // F-M970: size the buffer up front to the announced size (at most 8 MB), so that
+        // MemoryStream does not double repeatedly and copy fully one more time at the end.
         int capacity = announced is long known && known > 0
             ? (int)Math.Min(known, LargeThreshold)
             : Chunk;
@@ -116,9 +116,9 @@ public static class BodyLimit
         return buffer.ToArray();
     }
 
-    /// <summary>Beschreibt eine Grenze fuer eine Protokollzeile.</summary>
-    /// <param name="max">Die Grenze in Bytes.</param>
-    /// <returns>Die Grenze als Text.</returns>
+    /// <summary>Describes a limit for a log line.</summary>
+    /// <param name="max">The limit in bytes.</param>
+    /// <returns>The limit as text.</returns>
     public static string Describe(long max)
         => (max / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MB";
 }

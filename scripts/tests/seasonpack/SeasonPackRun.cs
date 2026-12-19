@@ -559,7 +559,7 @@ internal static class Program
             "nothing is held back for a pack: the packable set is empty and every position goes single first");
         Check(!pipeline.Contains("items = OrderForClosure(items, packable);", StringComparison.Ordinal),
             "the run no longer re-orders the queue around a pack");
-        Check(pipeline.Contains("Erst packbildung dann Einzeluploads", StringComparison.Ordinal),
+        Check(pipeline.Contains("Pack building first, then single uploads", StringComparison.Ordinal),
             "F-M429: the pack phase runs before the single uploads, stated where it is enforced");
         Check(pipeline.Contains("PlanPacksFromStore(completeSeasons, sources: slotQuellen)", StringComparison.Ordinal),
             "and the plan is made from the queue, before any single went up — for every source of the slot (F-M647)");

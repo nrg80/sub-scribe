@@ -19,22 +19,22 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// Die vierte Quelle als DOWNLOAD-Endpunkt: opensubtitles.com. Der Endpunkt ist ein DÜNNER Adapter auf
-/// die Engine derselben Quelle — er hat keine eigene Suche und keinen eigenen Client.
+/// The fourth source as a DOWNLOAD endpoint: opensubtitles.com. The endpoint is a THIN adapter onto
+/// that source's engine — it has no search of its own and no client of its own.
 /// <para>
-/// WARUM ES IHN TROTZDEM GIBT. Der Lauf führt zwei Dinge getrennt: die FRAGE-Reihenfolge und den
-/// Katalog der Endpunkte. <c>DownloadQueryOrder</c> nimmt eine Quelle nur auf, wenn ihr Endpunkt
-/// verdrahtet ist (<see cref="IDownloadEndpoint.Wired"/>) — das ist die eine Auskunft „diese Quelle
-/// ist Teil dieses Builds und darf angetreten werden". Ohne diesen Eintrag wäre die Engine gebaut,
-/// aber nie gefragt worden. Suche und Abruf selbst gehen unverändert über die vier Aufträge der
-/// Engine (<see cref="ISourceEngine.SearchAsync"/>, <see cref="ISourceEngine.FetchAsync"/>) — dieser
-/// Adapter wird vom Lauf nur als Tor und als Reihenfolge-Eintrag benutzt.
+/// WHY IT EXISTS ANYWAY. The run keeps two things apart: the QUERY order and the
+/// catalog of endpoints. <c>DownloadQueryOrder</c> only includes a source if its endpoint
+/// is wired (<see cref="IDownloadEndpoint.Wired"/>) — that is the single statement "this source
+/// is part of this build and may be entered". Without this entry the engine would have been built
+/// but never asked. Search and fetch themselves still go unchanged through the engine's four
+/// jobs (<see cref="ISourceEngine.SearchAsync"/>, <see cref="ISourceEngine.FetchAsync"/>) — this
+/// adapter is used by the run only as a gate and as an ordering entry.
 /// </para>
 /// <para>
-/// Der Griff der Suche (<see cref="SourceCandidate.Handle"/>) geht unverändert als
-/// <see cref="SubtitleHit.Id"/> zurück in den Abruf; die Sprache eines Kandidaten ist bereits die
-/// ISO-Form der Grenze. Es wird nichts neu berechnet — zwei Rechnungen für dieselbe Sache wären zwei
-/// Wahrheiten.
+/// The search's handle (<see cref="SourceCandidate.Handle"/>) goes back into the fetch unchanged as
+/// <see cref="SubtitleHit.Id"/>; a candidate's language already is the
+/// ISO form of the boundary. Nothing is recomputed — two computations of the same thing would be two
+/// truths.
 /// </para>
 /// </summary>
 public sealed class OsDownloadEndpoint : IDownloadEndpoint
@@ -45,13 +45,13 @@ public sealed class OsDownloadEndpoint : IDownloadEndpoint
     /// Initializes a new instance of the <see cref="OsDownloadEndpoint"/> class.
     /// </summary>
     /// <param name="engine">
-    /// Die Engine der vierten Quelle aus der Registry dieses Laufs. Null heißt: dieser Build baut sie
-    /// nicht — dann ist der Endpunkt nicht verdrahtet und der Lauf fragt ihn nicht.
+    /// The fourth source's engine from this run's registry. Null means: this build does not build it
+    /// — then the endpoint is not wired and the run does not ask it.
     /// </param>
     /// <param name="provider">
-    /// F-M769: der Aufzählungswert, den der Katalog für diesen Endpunkt führt — er kommt aus dem Schlüssel
-    /// der Engine und nicht mehr aus einer Konstante dieser Klasse. Die Klasse selbst ist ein Alt-Adapter;
-    /// ihr Name fällt in Schritt B.
+    /// F-M769: the enum value that the catalog keeps for this endpoint — it comes from the engine's
+    /// key and no longer from a constant of this class. The class itself is a legacy adapter;
+    /// its name falls in step B.
     /// </param>
     public OsDownloadEndpoint(ISourceEngine? engine, SubtitleProvider provider = SubtitleProvider.OpenSubtitles)
     {
@@ -78,8 +78,8 @@ public sealed class OsDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // Die Anfrage der Grenze trägt alles, was der Lauf über den Titel weiß. Die Sprache kommt in
-        // unserer ISO-Form hinein (der Lauf führt Zweisteller, die Quelle rechnet selbst um).
+        // The boundary request carries everything the run knows about the title. The language comes in
+        // in our ISO form (the run keeps two-letter codes, the source converts them itself).
         var request = new SourceSearchRequest
         {
             ImdbId = query.ImdbId,

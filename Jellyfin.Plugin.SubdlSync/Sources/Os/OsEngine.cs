@@ -20,64 +20,64 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 
 /// <summary>
-/// Die vierte Quelle hinter der Grenze: OpenSubtitles.com über seine REST-Schnittstelle. Dünner Adapter
-/// auf <see cref="OpenSubtitlesClient"/> — dieselben vier Aufträge wie die drei anderen Engines, dieselbe
-/// Grenze, kein eigener HttpClient (er kommt aus dem <see cref="SourceEngineContext"/>).
+/// The fourth source behind the boundary: OpenSubtitles.com over its REST interface. Thin adapter
+/// on <see cref="OpenSubtitlesClient"/> — the same four orders as the three other engines, the same
+/// boundary, no HttpClient of its own (it comes from the <see cref="SourceEngineContext"/>).
 /// <para>
-/// WAS DIESE QUELLE ANDERS MACHT ALS DIE DREI ANDEREN. Sie wird über KENNUNGEN gefunden und nicht über
-/// einen Namen: <c>imdb_id</c> (ohne <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdb_id</c> für Serien und
-/// <c>moviehash</c> für eine konkrete Videodatei — alle vier am 29.11.2026 gemessen. Die Namenssuche
-/// (<c>query</c> + <c>year</c>) geht auch, ist aber der letzte Weg, weil sie rät. Sie führt Filme UND
-/// Serien, sie führt kein Staffelpack (die Schnittstelle kennt keins), sie hat keinen Meldeweg (die
-/// Probe auf <c>/subtitles/{id}/report</c> und <c>/rate</c> antwortete 404), und sie führt ein
-/// Tageskontingent (20 Abrufe, VIP 1000, Zurücksetzen 00:00 UTC).
+/// WHAT THIS SOURCE DOES DIFFERENTLY FROM THE THREE OTHERS. It is found via IDENTIFIERS and not via
+/// a name: <c>imdb_id</c> (without <c>tt</c>), <c>tmdb_id</c>, <c>parent_imdb_id</c> for series and
+/// <c>moviehash</c> for a concrete video file — all four measured on 29.11.2026. The name search
+/// (<c>query</c> + <c>year</c>) works as well, but is the last way because it guesses. It carries films AND
+/// series, it carries no season pack (the interface knows none), it has no report path (the
+/// probe on <c>/subtitles/{id}/report</c> and <c>/rate</c> answered 404), and it has a
+/// daily quota (20 fetches, VIP 1000, reset 00:00 UTC).
 /// </para>
 /// <para>
-/// DER GRIFF IST ZWEITEILIG, weil die Quelle zwei Kennungen führt: die Satz-Kennung
-/// (<c>data[].id</c>, die Herkunft im Bestand) und die Datei-Kennung
-/// (<c>data[].attributes.files[0].file_id</c>, die einzige, die <c>POST /download</c> einlöst). Der
-/// Griff trägt beide — <c>f:&lt;file_id&gt;:&lt;satz_id&gt;</c> —, damit der Abruf nicht raten muss und
-/// die Antwort trotzdem die Satz-Kennung als <c>reference</c> meldet.
+/// THE HANDLE IS TWO-PART because the source carries two identifiers: the set identifier
+/// (<c>data[].id</c>, the provenance in the inventory) and the file identifier
+/// (<c>data[].attributes.files[0].file_id</c>, the only one that <c>POST /download</c> redeems). The
+/// handle carries both — <c>f:&lt;file_id&gt;:&lt;set_id&gt;</c> —, so that the fetch does not have to guess and
+/// the answer still reports the set identifier as <c>reference</c>.
 /// </para>
 /// </summary>
 public sealed class OsEngine : ISourceEngine
 {
-    /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
+    /// <summary>The key of this source — the same value that the inventory carries.</summary>
     public const string SourceKey = "os";
 
-    /// <summary>Der Griff trägt seine Herkunft: <c>f:</c> + Datei-Kennung + <c>:</c> + Satz-Kennung.</summary>
+    /// <summary>The handle carries its provenance: <c>f:</c> + file identifier + <c>:</c> + set identifier.</summary>
     private const string HandlePrefix = "f:";
 
-    /// <summary>F-M691: der Upload-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the upload switch in the own file of this source.</summary>
     public const string FieldUploadEnabled = SourceSwitches.UploadField;
 
-    /// <summary>F-M691: der Download-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the download switch in the own file of this source.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M683: der Schlüssel des Verbraucher-Schlüssels (<c>Api-Key</c>) in der eigenen Datei.</summary>
+    /// <summary>F-M683: the key of the consumer key (<c>Api-Key</c>) in the own file.</summary>
     public const string FieldApiKey = "apiKey";
 
-    /// <summary>F-M694: der Schlüssel des Kontonamens in der eigenen Datei.</summary>
+    /// <summary>F-M694: the key of the account name in the own file.</summary>
     public const string FieldAccount = "account";
 
-    /// <summary>F-M694: der Schlüssel des Kontopassworts in der eigenen Datei.</summary>
+    /// <summary>F-M694: the key of the account password in the own file.</summary>
     public const string FieldPassword = "password";
 
     /// <summary>
-    /// Der Schlüssel des Schalters „maschinenübersetzte Untertitel zulassen" in der eigenen Datei.
-    /// Er bildet die dokumentierte Suche-Einstellung <c>ai_translated</c> ab (Vorgabe der Seite:
-    /// <c>include</c>) — hier mit Vorgabe AUS, weil die Plugin-Einstellung dieselbe Frage für SubDL
-    /// schon mit AUS beantwortet: was der Betreiber dort ausschaltet, soll nicht über eine zweite
-    /// Quelle hereinkommen.
+    /// The key of the switch "allow machine-translated subtitles" in the own file.
+    /// It maps the documented search setting <c>ai_translated</c> (the site's default:
+    /// <c>include</c>) — here with default OFF, because the plugin setting answers the same question for SubDL
+    /// already with OFF: what the operator switches off there should not come in via a second
+    /// source.
     /// </summary>
     public const string FieldAllowAiTranslatedSubs = "allowAiTranslatedSubs";
 
     /// <summary>
-    /// Die Felder, die DIESE Quelle erklärt. Der Verbraucher-Schlüssel ist Pflicht — ohne ihn antwortet
-    /// die Schnittstelle auf keine Anfrage —, Konto und Passwort sind der Zugang, der das Kontingent von
-    /// 5 auf 20 Abrufe am Tag hebt und die Abgabe erst möglich macht. Die Adresse ist KEIN Feld: sie
-    /// steht als Konstante im Client dieses Builds (dieselbe Entscheidung wie bei den beiden anderen
-    /// Seiten ohne Adressfeld).
+    /// The fields that THIS source declares. The consumer key is required — without it
+    /// the interface answers no request —, account and password are the access that lifts the quota from
+    /// 5 to 20 fetches a day and makes the submission possible at all. The address is NO field: it
+    /// stands as a constant in the client of this build (the same decision as with the two other
+    /// sites without an address field).
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
@@ -95,8 +95,8 @@ public sealed class OsEngine : ISourceEngine
             Help: null,
             VisibleWhen: new SourceFieldVisibility(FieldApiKey, "set")),
 
-        // Die dokumentierte Suche-Einstellung `ai_translated` als Schalter dieser Quelle. Vorgabe AUS
-        // (die Seite selbst hat `include`) — dieselbe Antwort, die die Plugin-Einstellung für SubDL gibt.
+        // The documented search setting `ai_translated` as a switch of this source. Default OFF
+        // (the site itself has `include`) — the same answer that the plugin setting gives for SubDL.
         new(FieldAllowAiTranslatedSubs, "Allow AI translated subs", SourceFieldKind.Switch,
             Default: "false", Group: SourceField.Badges, Help: null),
     };
@@ -107,16 +107,16 @@ public sealed class OsEngine : ISourceEngine
     /// <summary>
     /// Initializes a new instance of the <see cref="OsEngine"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger, Zeitgeber, Datenordner).</param>
-    /// <param name="settings">F-M683: die Einstellungen aus der eigenen Datei dieser Quelle.</param>
+    /// <param name="context">What the plugin hands over (HttpClient, logger, clock, data folder).</param>
+    /// <param name="settings">F-M683: the settings from the own file of this source.</param>
     public OsEngine(SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // Der Client wird mit dem GERECHTEN HttpClient gebaut (Grenzregel b) und trägt den Zugang aus der
-        // eigenen Datei — an genau einer Stelle gesetzt, damit Suche, Abruf, Abgabe und Selbstauskunft
-        // nicht drei Wahrheiten über denselben Zugang bekommen.
+        // The client is built with the RIGHT HttpClient (boundary rule b) and carries the access from the
+        // own file — set in exactly one place, so that search, fetch, submission and self-report
+        // do not get three truths about the same access.
         _client = new OpenSubtitlesClient(context.Http, context.Clock)
         {
             ApiKey = Settings.Secret(FieldApiKey),
@@ -124,22 +124,22 @@ public sealed class OsEngine : ISourceEngine
             Password = Settings.Secret(FieldPassword),
         };
 
-        // F-M814: der Lauf reicht seinen Debug-Kanal in den Kontext, die Engine hängt ihn an den Client —
-        // dieselbe Stelle, an der die drei anderen Clients ihr `DebugTrace += OnApiTrace` bekommen. Fehlt
-        // der Kanal (Statusabfrage, Testgerüst), bleibt das Abonnement aus und es kostet keine Zeile.
+        // F-M814: the run passes its debug channel into the context, the engine attaches it to the client —
+        // the same place where the three other clients get their `DebugTrace += OnApiTrace`. If
+        // the channel is missing (status query, test rig), the subscription stays off and it costs no line.
         if (context.Trace is not null)
         {
             _client.DebugTrace += context.Trace;
         }
 
-        // F-M866: die eigene Selbstauskunft — der Status der letzten Suchantwort, damit eine leere
-        // Antwort als Antwort gilt und nicht als Systemstörung.
+        // F-M866: the own self-report — the status of the last search answer, so that an empty
+        // answer counts as an answer and not as a system fault.
         Capabilities = Seat with { Diagnostics = new OsDiagnostics(_client) };
     }
 
     /// <summary>
-    /// F-M866: die Selbstauskunft dieser Quelle über ihren eigenen Weg; der Lauf sieht nur die
-    /// Schnittstelle. Was die Quelle nicht führt, bleibt leer (0 bzw. null).
+    /// F-M866: the self-report of this source about its own path; the run only sees the
+    /// interface. What the source does not carry stays empty (0 or null).
     /// </summary>
     private sealed class OsDiagnostics : ISourceDiagnostics
     {
@@ -159,10 +159,10 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: was opensubtitles.com IST — ein eigener Sitz (keine Familie), für Filme UND Serien, mit
-    /// Kontingent, ohne Nachlauf, ohne Meldeweg, ohne Staffelbehälter.
-    /// F-M769: <see cref="SourceCapabilities.SendsMediaHash"/> ist ihre Eigenheit — sie ordnet eine Abgabe
-    /// über den Hash der Videodatei und ihre Größe einer Datei zu.
+    /// F-M768: what opensubtitles.com IS — a session of its own (no family), for films AND series, with
+    /// quota, without follow-up, without a report path, without a season container.
+    /// F-M769: <see cref="SourceCapabilities.SendsMediaHash"/> is its peculiarity — it assigns a submission
+    /// via the hash of the video file and its size to a file.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
@@ -171,49 +171,49 @@ public sealed class OsEngine : ISourceEngine
         TabName = "opensubtitles",   // Betreiberansage 30.11.2026: im Reiter ausgeschrieben
         ShortName = "os",
 
-        // DIE ABGABE IST EIN BETA-WAGNIS, und zwar ausdrücklich: die offizielle Dokumentation der
-        // Quelle führt KEINEN Upload-Endpunkt (weder in der API-Referenz noch in der OpenAPI-Datei,
-        // gelesen 29.11.2026) — die Route ist gemessen (201), aber nicht zugesagt.
+        // THE SUBMISSION IS A BETA RISK, and explicitly so: the official documentation of the
+        // source carries NO upload endpoint (neither in the API reference nor in the OpenAPI file,
+        // read 29.11.2026) — the route is measured (201), but not promised.
         //
-        // F-M810 (gemessen 29.11.2026, korrigiert eine frühere Lesart): der Eintrag KOMMT an — eine am
-        // 16.08.2026 abgegebene Datei war über ihren moviehash und über parent_imdb_id+Staffel+Folge
-        // wiederzufinden (Eintrag 11822640, feature_id 1048273, Episode „Into the Abyss"). Was fehlt,
-        // ist die ZUORDNUNG: uploader = „Anonymous", uploader_id = null — also keine eigene Liste, keine
-        // Gutschrift, kein Rang. Die Fähigkeit steht, weil der Betreiber Parität mit den Upload-Skripten
-        // will; der Schalter in sources/os.json ist mit Vorgabe AUS. Wer sie einschaltet, gibt ab, ohne
-        // etwas zurückzubekommen.
+        // F-M810 (measured 29.11.2026, corrects an earlier reading): the entry DOES arrive — a file
+        // submitted on 16.08.2026 was findable again via its moviehash and via parent_imdb_id+season+episode
+        // (entry 11822640, feature_id 1048273, episode "Into the Abyss"). What is missing
+        // is the ASSIGNMENT: uploader = "Anonymous", uploader_id = null — so no list of its own, no
+        // credit, no rank. The capability stands because the operator wants parity with the upload scripts;
+        // the switch in sources/os.json is OFF by default. Whoever turns it on submits without
+        // getting anything back.
         CanUpload = true,
 
-        // Kein Nachlauf: die Quelle nennt zu einer Abgabe keine Einsendungs-Kennung, die man später
-        // nachsehen könnte. Was nicht nachschaubar ist, ist kein Nachlauf.
+        // No follow-up: the source names no submission identifier for a submission that one could look up
+        // later. What cannot be looked up is no follow-up.
         CanPostprocess = false,
 
-        // Kein Meldeweg: /subtitles/{id}/report und /subtitles/{id}/rate antworten 404 (gemessen).
+        // No report path: /subtitles/{id}/report and /subtitles/{id}/rate answer 404 (measured).
         CanReport = false,
 
-        // hearing_impaired ist ein Feld der Suche UND ein Feld der Abgabe (gemessen).
+        // hearing_impaired is a field of the search AND a field of the submission (measured).
         CanHearingImpaired = true,
 
-        // F-M996: die Suche nennt kein HI-Merkmal, sie liefert beide Seiten und markiert jeden Treffer
-        // (gemessen: `hearing_impaired` steht im Attribut des Eintrags, nicht in der Abfrage).
+        // F-M996: the search names no HI trait, it delivers both sides and marks each hit
+        // (measured: `hearing_impaired` stands in the attribute of the entry, not in the query).
         SearchSweepsBothHiSides = true,
 
-        // F-M809: /download nimmt in_fps und out_fps entgegen und rechnet auf dem Server um
-        // (dokumentiert in der OpenAPI-Datei; die Felder stehen dort seit dem ersten Abzug). Damit ist
-        // ein Kandidat mit 25 fps fuer eine Datei mit 23,976 fps kein Ausschluss mehr, sondern ein
-        // Auftrag — die drei Altquellen koennen das nicht und verwerfen weiter.
+        // F-M809: /download accepts in_fps and out_fps and converts on the server
+        // (documented in the OpenAPI file; the fields have stood there since the first export). Thereby
+        // a candidate at 25 fps for a file at 23.976 fps is no longer an exclusion but a
+        // job — the three legacy sources cannot do that and keep discarding.
         CanConvertFramerate = true,
 
-        // Die Schnittstelle kennt keine Staffel-Behälter: die Suche liefert je Folge, die Abgabe
-        // nimmt eine Datei. Also weder Fähigkeit noch Slot.
+        // The interface knows no season containers: the search delivers per episode, the submission
+        // takes one file. So neither capability nor slot.
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
         TakesPrebuiltPack = false,
 
-        // Titel werden über Kennungen gefunden; die Schnittstelle hat keinen Weg, einen anzulegen.
+        // Titles are found via identifiers; the interface has no way to create one.
         CanCreateTitle = false,
 
-        // F-M625: 20 Abrufe am Tag (VIP 1000), Zurücksetzen 00:00 UTC — gemessen an /infos/user.
+        // F-M625: 20 fetches a day (VIP 1000), reset 00:00 UTC — measured on /infos/user.
         CanQuota = true,
 
         ServesSeries = true,
@@ -221,19 +221,19 @@ public sealed class OsEngine : ISourceEngine
 
         SendsMediaHash = true,   // F-M769: moviehash + moviebytesize bei der Abgabe
 
-        // F-M769: die vierte Quelle hat KEINEN Alt-Client dieses Builds — sie hängt im Endpunkt-Katalog
-        // am allgemeinen Engine-Endpunkt. Bis Schritt B die Alt-Endpunkte verschmilzt, ist das die eine
-        // Zeile, an der dieser Unterschied steht (und nicht ein Namensvergleich im Ablauf).
+        // F-M769: the fourth source has NO legacy client of this build — it hangs in the endpoint catalogue
+        // on the general engine endpoint. Until step B merges the legacy endpoints, that is the one
+        // line where this difference stands (and not a name comparison in the flow).
         UsesEngineEndpoint = true,
 
-        // Gemessen am 29.11.2026: imdb_id 7 Treffer (Hook DE), tmdb_id 4, query+year 9,
-        // moviehash 1 (echte Datei), parent_imdb_id+season+episode 1.
+        // Measured on 29.11.2026: imdb_id 7 hits (Hook DE), tmdb_id 4, query+year 9,
+        // moviehash 1 (real file), parent_imdb_id+season+episode 1.
         SearchesByImdb = true,
         SearchesByTmdb = true,
         SearchesByName = true,
         SearchesByHash = true,
 
-        // Die Quelle nennt in ihrer Dokumentation keine Taktgrenze für Anfragen; erfunden wird keine.
+        // The source names no pacing limit for requests in its documentation; none is invented.
         Pace = new SourcePace(),
 
         Language = SourceLanguages.Voice(SourceKey),
@@ -245,10 +245,10 @@ public sealed class OsEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: die Einstellungen, die diese Engine aus ihrer Datei gelesen hat.</summary>
+    /// <summary>Gets F-M683: the settings that this engine has read from its file.</summary>
     public SourceSettings Settings { get; }
 
-    /// <summary>Gets der Client dieser Quelle — für Prüfungen und die Selbstauskunft.</summary>
+    /// <summary>Gets the client of this source — for tests and the self-report.</summary>
     public OpenSubtitlesClient Client => _client;
 
     /// <inheritdoc />
@@ -269,13 +269,13 @@ public sealed class OsEngine : ISourceEngine
 
         if (request.WantsPack)
         {
-            // Die Quelle führt keine Behälter; ein Pack-Auftrag ist hier keine Frage, sondern ein Nein.
+            // The source carries no containers; a pack order is not a question here but a no.
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "opensubtitles.com keeps no season containers"));
         }
 
-        // Die Sprachen der Anfrage in der Schreibweise der Seite. Führt sie eine Sprache nicht, fällt sie
-        // weg — das ist ein Ergebnis und kein Fehler (wie bei den anderen Engines).
+        // The languages of the request in the site's spelling. If it does not carry a language, it
+        // drops out — that is a result and not an error (as with the other engines).
         IReadOnlyList<string> sprachen = SourceNeutral.MapLanguages(request.Languages, OsLanguages.ToSite);
         if (request.Languages.Count > 0 && sprachen.Count == 0)
         {
@@ -290,40 +290,40 @@ public sealed class OsEngine : ISourceEngine
         var fragen = new List<OsQuery>();
         if (request.IsSeries)
         {
-            // F-M826 (Betreiber-Frage 30.11.2026: „Wieso haben wir keine hash suche für Serien bei os?
-            // Ladder: hash, imdb, tmdb, name?"): der Datei-Hash wurde bei JEDER Anfrage mitgegeben
-            // (`osHash: mediaHash` im Ablauf), aber nur im Film-Zweig gefragt — bei einer Folge
-            // identifiziert derselbe Hash die Folgen-Datei genauso. Er steht jetzt bei beiden Medienarten
-            // an erster Stelle. Gemessen ist, dass die Quelle `moviehash` annimmt und ohne `type` fragt;
-            // ein echter Folgen-Hash lag hier nicht vor (die Testbibliothek führt nur synthetische
-            // Dateien), der Treffer für Serien ist also NICHT gemessen.
+            // F-M826 (operator question 30.11.2026: "Why do we have no hash search for series at os?
+            // Ladder: hash, imdb, tmdb, name?"): the file hash was passed along with EVERY request
+            // (`osHash: mediaHash` in the flow), but only asked in the film branch — with an episode
+            // the same hash identifies the episode file just as well. It now stands first for both media kinds.
+            // What is measured: the source accepts `moviehash` and asks without `type`;
+            // a real episode hash was not available here (the test library carries only synthetic
+            // files), so the hit for series is NOT measured.
             if (hash is not null)
             {
                 fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen));
             }
 
-            // Gemessen: die IMDb-Kennung der FOLGE allein liefert ihre Einträge (1 für DE, 5 für EN),
-            // MIT season_number/episode_number daneben liefert sie 0. Also erst die Folge ohne Filter ...
+            // Measured: the IMDb identifier of the EPISODE alone delivers its entries (1 for DE, 5 for EN),
+            // WITH season_number/episode_number next to it it delivers 0. So first the episode without filter ...
             if (imdb.Length > 0)
             {
                 fragen.Add(new OsQuery(OsSearchBy.Imdb, imdb, Series: true, Languages: sprachen));
             }
             else if (tmdb.Length > 0)
             {
-                // F-M825 (Betreiber-Anweisung 30.11.2026: „Dann Rueckfall einbauen"): der Serienweg kannte
-                // NUR die IMDb-Kennung und fiel ohne sie auf den Namen zurueck. Gemessen am 30.11.2026 an
-                // Breaking Bad (TMDb 1396): `tmdb_id` mit `type=episode` und Staffel/Folge liefert die
-                // Eintraege der Serie (37 fuer DE) — die Kennung der SERIE ist ein gueltiger Suchschluessel,
-                // genau wie parent_imdb_id. Die Quelle filtert Staffel und Folge dabei NICHT mit (dieselben
-                // 37 Treffer fuer S01E01 wie fuer die Serie allein); der Weg wirft unten weg, was eine
-                // andere Folge nennt.
+                // F-M825 (operator order 30.11.2026: "Then build in a fallback"): the series path knew
+                // ONLY the IMDb identifier and fell back to the name without it. Measured on 30.11.2026 on
+                // Breaking Bad (TMDb 1396): `tmdb_id` with `type=episode` and season/episode delivers the
+                // entries of the series (37 for DE) — the identifier of the SERIES is a valid search key,
+                // exactly like parent_imdb_id. The source does NOT filter season and episode along (the same
+                // 37 hits for S01E01 as for the series alone); the path below throws away what names
+                // another episode.
                 fragen.Add(new OsQuery(
                     OsSearchBy.Tmdb, tmdb, Series: true,
                     Season: request.Season, Episode: request.Episode, Languages: sprachen));
             }
             else if (!string.IsNullOrWhiteSpace(request.Name))
             {
-                // Ohne Kennung bleibt der Name mit Staffel und Folge (gemessen: 3 Treffer für S01E01).
+                // Without an identifier the name remains with season and episode (measured: 3 hits for S01E01).
                 fragen.Add(new OsQuery(
                     OsSearchBy.Name, request.Name, Series: true,
                     Season: request.Season, Episode: request.Episode, Languages: sprachen));
@@ -331,8 +331,8 @@ public sealed class OsEngine : ISourceEngine
         }
         else
         {
-            // Ein Datei-Hash ist die genaueste Frage, die diese Quelle kennt — er identifiziert die
-            // Videodatei und nicht nur den Film.
+            // A file hash is the most precise question that this source knows — it identifies the
+            // video file and not only the film.
             if (hash is not null)
             {
                 fragen.Add(new OsQuery(OsSearchBy.MovieHash, hash, Languages: sprachen));
@@ -359,9 +359,9 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com is searched by id, hash or name — the request carries none"));
         }
 
-        // Die dokumentierte Suche-Einstellung `ai_translated` (Vorgabe der Seite: include). Was der
-        // Betreiber für SubDL ausschaltet, kommt auch hier nicht herein: der Schalter dieser Quelle
-        // steht mit Vorgabe AUS, dann geht `exclude` hinaus. Er gilt für JEDE Frage dieser Anfrage.
+        // The documented search setting `ai_translated` (the site's default: include). What the
+        // operator switches off for SubDL does not come in here either: the switch of this source
+        // stands with default OFF, then `exclude` goes out. It applies to EVERY question of this request.
         string aiFilter = Settings.Switch(FieldAllowAiTranslatedSubs) ? "include" : "exclude";
         fragen = fragen.Select(frage => frage with { AiTranslated = aiFilter }).ToList();
 
@@ -374,13 +374,13 @@ public sealed class OsEngine : ISourceEngine
         var treffer = new List<OsHit>(erste.Hits);
         SourceFaultInfo? fehler = erste.Fault;
 
-        // DER SERIENWEG ZWEISTUFIG, weil die Anfrage nur EINE IMDb-Kennung trägt und niemand sagt, ob es
-        // die der Folge oder die der Serie ist:
-        //   1. die Folge-Kennung liefert Einträge, und deren feature_details nennen parent_imdb_id — die
-        //      Kennung der Serie. Damit ist der zweite Weg zu stellen (gemessen: 6 statt 5 Treffer, weil
-        //      parent_imdb_id + Staffel + Folge mehr Einträge findet als die Folge-Kennung allein).
-        //   2. Liefert die Folge-Kennung NICHTS, kann die eingegangene Kennung die der Serie sein — dann
-        //      wird sie direkt als parent_imdb_id versucht.
+        // THE SERIES PATH IN TWO STAGES, because the request carries only ONE IMDb identifier and nobody says whether it is
+        // the one of the episode or the one of the series:
+        //   1. the episode identifier delivers entries, and their feature_details name parent_imdb_id — the
+        //      identifier of the series. That is how the second way can be set up (measured: 6 instead of 5 hits, because
+        //      parent_imdb_id + season + episode finds more entries than the episode identifier alone).
+        //   2. If the episode identifier delivers NOTHING, the incoming identifier can be the one of the series — then
+        //      it is tried directly as parent_imdb_id.
         if (request.IsSeries && (imdb.Length > 0 || tmdb.Length > 0) && request.Season is > 0 && request.Episode is > 0)
         {
             string? eltern = treffer
@@ -409,10 +409,10 @@ public sealed class OsEngine : ISourceEngine
             }
         }
 
-        // F-M825: der TMDb-Weg fragt die SERIE, und die Quelle filtert Staffel und Folge nicht mit
-        // (gemessen: 37 Treffer fuer S01E01, erster Treffer S01E07). Ein Eintrag, der eine ANDERE Folge
-        // nennt, ist nicht diese Folge — er faellt hier heraus. Weiss ein Eintrag nichts, bleibt er:
-        // gefiltert wird nur, was sich widerspricht.
+        // F-M825: the TMDb way asks the SERIES, and the source does not filter season and episode along
+        // (measured: 37 hits for S01E01, first hit S01E07). An entry that names an OTHER episode
+        // is not this episode — it drops out here. If an entry knows nothing, it stays:
+        // only what contradicts itself is filtered.
         if (request.IsSeries && request.Season is > 0 && request.Episode is > 0)
         {
             int vorher = treffer.Count;
@@ -437,8 +437,8 @@ public sealed class OsEngine : ISourceEngine
         var gesehen = new HashSet<string>(StringComparer.Ordinal);
         foreach (OsHit t in treffer)
         {
-            // Der Eintrag kann in zwei Abrufen auftauchen (Folgen- und Serienweg) — die Satz-Kennung ist
-            // seine Identität.
+            // The entry can appear in two fetches (episode and series path) — the set identifier is
+            // its identity.
             if (t.SrtId.Length > 0 && !gesehen.Add(t.SrtId))
             {
                 continue;
@@ -460,11 +460,11 @@ public sealed class OsEngine : ISourceEngine
                 OriginalName = t.FileName.Length > 0 ? t.FileName : null,
                 EntryId = t.SrtId,
 
-                // F-M808: die ADRESSE ist die Seite des Eintrags, nicht seine Kennung. Hier stand die
-                // Satz-Kennung, und weil der Ablauf die Adresse als Griff benutzte, holte er damit eine
-                // fremde Datei (gemessen: 8077308 → „Sanford and Son", 647 Cues, kroatisch, statt
-                // „dir com" mit 1861 Cues, deutsch). Eine falsche Adresse scheitert jetzt laut (406),
-                // statt still einen anderen Film zu liefern.
+                // F-M808: the ADDRESS is the page of the entry, not its identifier. Here stood the
+                // set identifier, and because the flow used the address as a handle, it fetched a
+                // foreign file with it (measured: 8077308 → "Sanford and Son", 647 cues, Croatian, instead of
+                // "dir com" with 1861 cues, German). A wrong address now fails loudly (406)
+                // instead of silently delivering another film.
                 Address = t.SrtId.Length > 0
                     ? "https://www.opensubtitles.com/en/subtitles/" + t.SrtId
                     : null,
@@ -474,8 +474,8 @@ public sealed class OsEngine : ISourceEngine
 
         if (kandidaten.Count == 0)
         {
-            // Ohne Treffer ist die Aussage: die Quelle hat für diese Frage nichts. Der letzte Fehler, wenn
-            // es einen gab, ist die bessere Auskunft als ein leeres „nichts".
+            // Without a hit the statement is: the source has nothing for this question. The last error, if
+            // there was one, is the better report than an empty "nothing".
             return fehler is null
                 ? new SourceSearchAnswer(Array.Empty<SourceCandidate>())
                 : SourceSearchAnswer.Because(fehler);
@@ -485,13 +485,13 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Stellt eine Reihe von Fragen und sammelt die Treffer. Ein Fehler, der die ganze Anfrage erledigt
-    /// (Anmeldung, Kontingent, Drosselung), wird als <see cref="Ask.Fatal"/> gemeldet — dann sind weitere
-    /// Abrufe derselben Anfrage sinnlos.
+    /// Poses a series of questions and collects the hits. An error that settles the whole request
+    /// (login, quota, throttling) is reported as <see cref="Ask.Fatal"/> — then further
+    /// fetches of the same request are pointless.
     /// </summary>
-    /// <param name="fragen">Die Fragen, in der Reihenfolge, in der sie gestellt werden.</param>
+    /// <param name="fragen">The questions, in the order in which they are asked.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Treffer aller Fragen, der letzte Fehler und ob er die Anfrage beendet.</returns>
+    /// <returns>The hits of all questions, the last error and whether it ends the request.</returns>
     private async Task<Ask> AskAsync(IReadOnlyList<OsQuery> fragen, CancellationToken ct)
     {
         var treffer = new List<OsHit>();
@@ -520,7 +520,7 @@ public sealed class OsEngine : ISourceEngine
                 fehler = grund;
                 if (grund.Kind is SourceFault.AuthFailed or SourceFault.RateLimited)
                 {
-                    // Anmeldung, Kontingent oder Drosselung: die nächste Frage scheitert genauso.
+                    // Login, quota or throttling: the next question fails the same way.
                     return new Ask(treffer, grund, Fatal: true);
                 }
 
@@ -550,10 +550,10 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
-        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles … alles was wir runterladen"):
-        // erst die Ablage fragen. Ein Treffer kostet KEINEN Abruf — und damit auch keine Einheit des
-        // Tageskontingents. Der Schluessel nennt die Datei selbst (file_id), nicht die Seite: die
-        // Quelle liefert je Datei einen Koerper, und zwei Dateien duerfen sich nicht eine Zeile teilen.
+        // F-M980 (operator order 12.12.2026: "we cache everything … everything we download"):
+        // ask the shelf first. A hit costs NO fetch — and thereby no unit of the
+        // daily quota. The key names the file itself (file_id), not the page: the
+        // source delivers one body per file, and two files must not share a row.
         string cacheKey = "os-" + dateiId;
         if (_context.ArchiveCache is { } ablage
             && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out int subsInAblage)
@@ -574,11 +574,11 @@ public sealed class OsEngine : ISourceEngine
 
         try
         {
-            // GEMESSEN: hier MUSS die Datei-Kennung stehen. Mit der Satz-Kennung antwortet die Quelle
-            // ebenfalls 200 mit gültigem SRT, zieht das Kontingent ab und liefert einen völlig fremden
-            // Untertitel — der Fehler sieht wie ein Erfolg aus.
-            // F-M809: die Umrechnung steht im Auftrag (nur Quellen mit dieser Faehigkeit bekommen sie
-            // gefuellt). Ohne sie geht der Abruf unveraendert raus.
+            // MEASURED: the file identifier MUST stand here. With the set identifier the source
+            // also answers 200 with a valid SRT, deducts the quota and delivers a completely foreign
+            // subtitle — the error looks like a success.
+            // F-M809: the conversion stands in the order (only sources with this capability get it
+            // filled in). Without it the fetch goes out unchanged.
             OsTicket ticket = await _client
                 .DownloadAsync(dateiId, request.InFps, request.OutFps, ct)
                 .ConfigureAwait(false);
@@ -599,9 +599,9 @@ public sealed class OsEngine : ISourceEngine
                 ? ticket.FileName
                 : "os-" + dateiId + ".srt";
 
-            // F-M980: der Koerper wandert in die Ablage — auch ein einzelnes SRT, das dafuer in
-            // einen Ein-Eintrag-Behälter gepackt wird. Beim naechsten Mal kostet dieselbe Datei
-            // weder Abruf noch Kontingent.
+            // F-M980: the body moves into the shelf — even a single SRT, which is packed into
+            // a one-entry container for that. Next time the same file costs
+            // neither a fetch nor quota.
             _context.ArchiveCache?.PutBody(cacheKey, bytes, name, request.Language);
 
             return new SourceFetchAnswer(bytes, name, satzId.Length > 0 ? satzId : dateiId,
@@ -656,17 +656,17 @@ public sealed class OsEngine : ISourceEngine
                 with { Title = titel };
         }
 
-        // WAS DIE GRENZE TRÄGT: der Abruf verlangt den Hash und die Größe der VIDEODATEI
-        // (moviehash, moviebytesize). Beide stehen im Auftrag (MediaHash/MediaBytes) und
-        // werden hier nur noch weitergereicht. Fehlt einer, geht er NICHT geraten hinaus (der Hash nur,
-        // wenn er die Form eines OpenSubtitles-Hashs hat): dann ordnet die Quelle den Eintrag keinem
-        // Film zu — wie bisher.
+        // WHAT THE BOUNDARY CARRIES: the submission requires the hash and the size of the VIDEO FILE
+        // (moviehash, moviebytesize). Both stand in the order (MediaHash/MediaBytes) and
+        // are only passed on here. If one is missing, it does NOT go out guessed (the hash only
+        // when it has the shape of an OpenSubtitles hash): then the source assigns the entry to no
+        // film — as before.
         OsUpload abgabe = BuildUpload(request, sprache, imdb);
 
         if (request.DryRun)
         {
-            // Ein Trockenlauf baut, was er senden würde, und sendet nichts. Er ist KEIN Urteil über
-            // die Sache — deshalb scheitert er hier, statt „angenommen" zu melden.
+            // A dry run builds what it would send and sends nothing. It is NO verdict about
+            // the matter — therefore it fails here instead of reporting "accepted".
             return SourceSendAnswer.Failed("dry run — the payload was built and not sent") with { Title = titel };
         }
 
@@ -686,22 +686,22 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Baut die Abgabe aus dem Auftrag — die EINE Stelle, an der die Felder der Grenze auf die
-    /// Felder der Seite abgebildet werden. Sie ist öffentlich, weil genau hier die zwei Felder
-    /// ankommen, die nur DIESE Quelle liest (<see cref="SourceSendRequest.MediaHash"/>,
-    /// <see cref="SourceSendRequest.MediaBytes"/>), und weil eine Prüfung das Ergebnis sehen muss, ohne
-    /// eine Abgabe zu senden.
+    /// Builds the submission from the order — the ONE place where the fields of the boundary are mapped
+    /// onto the fields of the site. It is public because exactly here the two fields
+    /// arrive that only THIS source reads (<see cref="SourceSendRequest.MediaHash"/>,
+    /// <see cref="SourceSendRequest.MediaBytes"/>), and because a test must see the result without
+    /// sending a submission.
     /// <para>
-    /// Der Hash geht nur hinaus, wenn er die Form eines OpenSubtitles-Hashs hat (16 Hex-Zeichen) —
-    /// unser eigener Bestands-Hash ist kein solcher Hash. Die Größe geht mit, wenn sie bekannt ist
-    /// (&gt; 0). Was fehlt, bleibt <c>null</c>: die Route nimmt das an und ordnet den Eintrag keinem
-    /// Film zu. Geraten wird nichts.
+    /// The hash goes out only when it has the shape of an OpenSubtitles hash (16 hex characters) —
+    /// our own inventory hash is no such hash. The size goes along when it is known
+    /// (&gt; 0). What is missing stays <c>null</c>: the route accepts that and assigns the entry to no
+    /// film. Nothing is guessed.
     /// </para>
     /// </summary>
-    /// <param name="request">Der Auftrag des Laufs.</param>
-    /// <param name="subLanguageId">Das dreistellige Sprachkennzeichen der Seite.</param>
-    /// <param name="imdb">Die IMDb-Nummer ohne <c>tt</c>.</param>
-    /// <returns>Die Abgabe, wie sie hinausgehen würde.</returns>
+    /// <param name="request">The order of the run.</param>
+    /// <param name="subLanguageId">The three-letter language tag of the site.</param>
+    /// <param name="imdb">The IMDb number without <c>tt</c>.</param>
+    /// <returns>The submission as it would go out.</returns>
     public static OsUpload BuildUpload(SourceSendRequest request, string subLanguageId, string imdb)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -724,19 +724,19 @@ public sealed class OsEngine : ISourceEngine
     {
         await Task.CompletedTask.ConfigureAwait(false);
 
-        // Kein Meldeweg: /subtitles/{id}/report und /subtitles/{id}/rate antworten 404 (gemessen
-        // 29.11.2026). Es gibt also keine Antwort, die ein Urteil wäre.
+        // No report path: /subtitles/{id}/report and /subtitles/{id}/rate answer 404 (measured
+        // 29.11.2026). So there is no answer that would be a verdict.
         return SourceReportAnswer.Failed("opensubtitles.com has no reporting channel");
     }
 
     /// <summary>
-    /// F-M685: das Urteil der Quelle in den EINEN Ausgang der Grenze. Am gemessenen Verhalten:
-    /// 200/201 ist angenommen, 409 „already in database" ist ebenfalls angenommen (die Datei liegt schon
-    /// dort — mehr wollte der Lauf nicht), 401 ist fehlgeschlagen (Anmeldung), 406/429 ist beschäftigt
-    /// (Kontingent bzw. Drosselung), 400 ist eine Absage mit dem Klartext der Quelle.
+    /// F-M685: the verdict of the source into the ONE outcome of the boundary. On the measured behaviour:
+    /// 200/201 is accepted, 409 "already in database" is accepted as well (the file lies there already
+    /// — more the run did not want), 401 is failed (login), 406/429 is busy
+    /// (quota or throttling), 400 is a refusal with the plain text of the source.
     /// </summary>
-    /// <param name="ergebnis">Die Antwort der Quelle.</param>
-    /// <returns>Die Antwort der Grenze.</returns>
+    /// <param name="ergebnis">The answer of the source.</param>
+    /// <returns>The answer of the boundary.</returns>
     public static SourceSendAnswer Translate(OsUploadResult ergebnis)
     {
         ArgumentNullException.ThrowIfNull(ergebnis);
@@ -754,17 +754,17 @@ public sealed class OsEngine : ISourceEngine
 
         if (ergebnis.Status == 409)
         {
-            // „already in database" ist ein Ja: der Untertitel liegt dort, nur eben schon.
+            // "already in database" is a yes: the subtitle lies there, only already.
             return SourceSendAnswer.Accepted(reason: "already in database");
         }
 
-        // F-M815 (gemessen 29.11.2026, 21:34): Ein 403 ist hier KEIN vorübergehender Fehler, sondern ein
-        // Nein mit Namen. Der Klartext der Quelle lautete
+        // F-M815 (measured 29.11.2026, 21:34): a 403 here is NO transient error but a
+        // no with a name. The plain text of the source read
         // {"error_code":"uploads_not_enabled","message":"Uploads are not enabled for this API consumer.
-        // Please contact us to request upload access."} — dieser Verbraucherschlüssel darf gar nicht
-        // abgeben. Als „fehlgeschlagen" verbucht, sieht das im Lauf wie ein Netzfehler aus und wird beim
-        // nächsten Mal wieder versucht; als Absage mit dem Satz der Quelle steht die Wahrheit im Bericht,
-        // und der Lauf lässt es bleiben.
+        // Please contact us to request upload access."} — this consumer key may not submit at all.
+        // Booked as "failed", that looks like a network error in the run and is retried next time;
+        // as a refusal with the sentence of the source the truth stands in the report,
+        // and the run leaves it.
         if (ergebnis.Status == 403
             && ergebnis.Response is { } ruhig
             && ruhig.Contains("uploads_not_enabled", StringComparison.OrdinalIgnoreCase))
@@ -792,18 +792,18 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Der normalisierte Fehler zu einem Status der Quelle.
+    /// The normalised error for a status of the source.
     /// <para>
-    /// 406 ist bei dieser Quelle ZWEIERLEI (beides gemessen): „Kontingent/Drosselung" — dann nennt die
-    /// Antwort eine Frist oder spricht von <c>rate limit</c> — und „die Anfrage war falsch"
-    /// (<c>406 Invalid file_id</c>, als eine Datei-Kennung übergeben wurde, die es nicht gibt). Nur das
-    /// Erste ist eine Bremse; das Zweite ist eine Absage und darf den Lauf nicht warten lassen.
+    /// 406 is TWO THINGS with this source (both measured): "quota/throttling" — then the
+    /// answer names a deadline or speaks of <c>rate limit</c> — and "the request was wrong"
+    /// (<c>406 Invalid file_id</c>, when a file identifier was passed that does not exist). Only the
+    /// first is a brake; the second is a refusal and must not make the run wait.
     /// </para>
     /// </summary>
-    /// <param name="status">Der HTTP-Status.</param>
-    /// <param name="resetUtc">Die Frist der Quelle, wenn sie eine genannt hat.</param>
-    /// <param name="reason">Der Klartext der Quelle, wenn sie einen mitgibt.</param>
-    /// <returns>Der Fehler.</returns>
+    /// <param name="status">The HTTP status.</param>
+    /// <param name="resetUtc">The deadline of the source, when it named one.</param>
+    /// <param name="reason">The plain text of the source, when it passes one along.</param>
+    /// <returns>The error.</returns>
     private SourceFaultInfo Fault(int status, DateTime? resetUtc, string? reason)
     {
         if (status == 406)
@@ -819,10 +819,10 @@ public sealed class OsEngine : ISourceEngine
                ?? SourceFaultInfo.Rejected(reason);
     }
 
-    /// <summary>Steht einer der Sätze im Klartext der Quelle?</summary>
-    /// <param name="reason">Der Klartext.</param>
-    /// <param name="worte">Die Sätze, nach denen gesucht wird.</param>
-    /// <returns>Wahr, wenn einer vorkommt.</returns>
+    /// <summary>Does one of the sentences stand in the plain text of the source?</summary>
+    /// <param name="reason">The plain text.</param>
+    /// <param name="worte">The sentences that are searched for.</param>
+    /// <returns>True when one occurs.</returns>
     private static bool Mentions(string? reason, params string[] worte)
     {
         if (string.IsNullOrWhiteSpace(reason))
@@ -834,11 +834,11 @@ public sealed class OsEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Zerlegt den Griff <c>f:&lt;file_id&gt;:&lt;satz_id&gt;</c>. Ein Griff ohne Präfix (nur Ziffern) wird
-    /// weiter gelesen: die Datei-Kennung allein nennt dieselbe Datei.
+    /// Splits the handle <c>f:&lt;file_id&gt;:&lt;set_id&gt;</c>. A handle without a prefix (digits only) is
+    /// read on: the file identifier alone names the same file.
     /// </summary>
-    /// <param name="handle">Der Griff der Suche.</param>
-    /// <returns>Datei-Kennung und Satz-Kennung.</returns>
+    /// <param name="handle">The handle of the search.</param>
+    /// <returns>File identifier and set identifier.</returns>
     private static (string FileId, string SrtId) ParseHandle(string? handle)
     {
         if (string.IsNullOrWhiteSpace(handle))
@@ -855,35 +855,35 @@ public sealed class OsEngine : ISourceEngine
         return (datei, satz);
     }
 
-    /// <summary>Nur die Ziffern einer Kennung — die Quelle will IMDb-Nummern ohne <c>tt</c>.</summary>
-    /// <param name="value">Die Kennung.</param>
-    /// <returns>Die Ziffern, oder leer.</returns>
+    /// <summary>Only the digits of an identifier — the source wants IMDb numbers without <c>tt</c>.</summary>
+    /// <param name="value">The identifier.</param>
+    /// <returns>The digits, or empty.</returns>
     private static string DigitsOf(string? value)
         => value is null ? string.Empty : new string(value.Where(char.IsDigit).ToArray());
 
     /// <summary>
-    /// Sieht der Wert wie ein OpenSubtitles-Hash aus? Er ist sechzehn Hex-Zeichen lang (gemessen an einer
-    /// echten Datei: <c>8d2dd2be936615f3</c>). Unser eigener Bestands-Hash ist KEIN solcher Hash — er
-    /// wird deshalb nicht als <c>moviehash</c> verschickt, sondern nur, wenn er die Form hat.
+    /// Does the value look like an OpenSubtitles hash? It is sixteen hex characters long (measured on a
+    /// real file: <c>8d2dd2be936615f3</c>). Our own inventory hash is NO such hash — it
+    /// is therefore not sent as <c>moviehash</c>, but only when it has the shape.
     /// </summary>
-    /// <param name="value">Der Hash aus der Anfrage.</param>
-    /// <returns>Wahr, wenn er als <c>moviehash</c> taugt.</returns>
+    /// <param name="value">The hash from the request.</param>
+    /// <returns>True when it is good for <c>moviehash</c>.</returns>
     private static bool LooksLikeMovieHash(string? value)
         => value is { Length: 16 } && value.All(zeichen => Uri.IsHexDigit(zeichen));
 
-    /// <summary>Das Ergebnis einer Reihe von Fragen: Treffer, letzter Fehler und ob er alles beendet.</summary>
-    /// <param name="Hits">Die Treffer aller gestellten Fragen.</param>
-    /// <param name="Fault">Der letzte Fehler, oder null.</param>
-    /// <param name="Fatal">Wahr, wenn der Fehler weitere Fragen sinnlos macht.</param>
+    /// <summary>The result of a series of questions: hits, last error and whether it ends everything.</summary>
+    /// <param name="Hits">The hits of all questions asked.</param>
+    /// <param name="Fault">The last error, or null.</param>
+    /// <param name="Fatal">True when the error makes further questions pointless.</param>
     private sealed record Ask(IReadOnlyList<OsHit> Hits, SourceFaultInfo? Fault, bool Fatal);
 
     /// <summary>
-    /// Trägt der Qualitätsname eine HD-Angabe? Die Route kennt dafür ein eigenes Feld
-    /// (<c>high_definition</c>); welcher unserer Werte hineingeht, entscheidet die Quelle nicht — hier
-    /// steht die schmale Zuordnung, die der Lauf schon berechnet hat.
+    /// Does the quality name carry an HD statement? The route knows a field of its own for that
+    /// (<c>high_definition</c>); which of our values goes in is not decided by the source — here
+    /// stands the narrow mapping that the run has already computed.
     /// </summary>
-    /// <param name="quality">Der Qualitäts-/Release-Name.</param>
-    /// <returns>Wahr für 720p und darüber.</returns>
+    /// <param name="quality">The quality/release name.</param>
+    /// <returns>True for 720p and above.</returns>
     private static bool LooksHighDefinition(string? quality)
     {
         string q = (quality ?? string.Empty).ToUpperInvariant();

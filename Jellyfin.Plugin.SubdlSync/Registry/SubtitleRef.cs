@@ -71,9 +71,9 @@ public readonly record struct SubtitleRef
     /// <param name="forced">True for a forced track (foreign-language scenes only, F-M246).</param>
     public SubtitleRef(string? language, bool hearingImpaired, bool forced = false)
     {
-        // F-M790: der Kanon, nicht die Schreibweise des Zulieferers — eine Seitendatei, eine
-        // Speicherzeile und eine Wunschliste sollen dieselbe Sprache unter demselben Schluessel
-        // treffen. B (ger/cze/dut) wird hierherein uebersetzt.
+        // F-M790: the canon, not the supplier's spelling — a sidecar file, a
+        // store row and a wish list should hit the same language under the same key.
+        // Group B (ger/cze/dut) is translated into this form here.
         Language = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(language) ?? (language ?? string.Empty).Trim().ToUpperInvariant();
         HearingImpaired = hearingImpaired;
         Forced = forced;

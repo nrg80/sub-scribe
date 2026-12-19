@@ -23,17 +23,17 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M998: Prüfstand für die Statistik-Zählung, direkt auf einem laufenden Server.
+/// F-M998: a test bench for the statistics counting, directly on a running server.
 /// <para>
-/// Betreiber-Anweisung 12.12.2026: „Ich dachte das wäre einfach zu zählen ist es offensichtlich aber
-/// nicht. Bitte ein testsetup auf jf prod für die Statistik Zählung." Deshalb läuft dieser Prüfstand
-/// auf dem Server selbst und ruft GENAU die Funktion, die im Lauf zählt
-/// (<see cref="DownloadPipeline.SubtitleCountOf"/>) — kein Nachbau, keine Kopie der Regel.
+/// Operator instruction 12.12.2026: "I thought this would be easy to count, but it obviously
+/// is not. Please set up a test setup on jf prod for the statistics counting." That is why this bench
+/// runs on the server itself and calls EXACTLY the function that counts during a run
+/// (<see cref="DownloadPipeline.SubtitleCountOf"/>) — no re-implementation, no copy of the rule.
 /// </para>
 /// <para>
-/// Vier Formen, die im Betrieb vorkommen: ein Staffelpack, dessen Abruf eine einzelne Folge liefert;
-/// eine einzelne Datei; ein Körper mit zwei Untertiteln (opensubtitles: HI und non-HI in einem ZIP);
-/// und ein Behälter, dessen Mitgliederzahl nur die Suche kennt (tvsubtitles-Staffel-ZIP).
+/// Four shapes that occur in operation: a season pack whose fetch delivers a single episode;
+/// a single file; a body with two subtitles (opensubtitles: HI and non-HI in one ZIP);
+/// and a container whose member count only the search knows (tvsubtitles season ZIP).
 /// </para>
 /// </summary>
 [ApiController]
@@ -48,10 +48,10 @@ public class StatsProbe : ControllerBase
     }
 
     /// <summary>
-    /// Zählt vier erfundene Behälter durch die echte Zählfunktion und meldet Soll und Ist je Form.
-    /// Schreibt nichts in die Statistik und lädt nichts herunter.
+    /// Counts four invented containers through the real counting function and reports expected and actual per shape.
+    /// Writes nothing to the statistics and downloads nothing.
     /// </summary>
-    /// <param name="confirm">Muss exakt "true" sein.</param>
+    /// <param name="confirm">Must be exactly "true".</param>
     [Authorize(Policy = "RequiresElevation")]
     [HttpPost]
     public IActionResult Probe([FromQuery] string confirm = "")
@@ -74,7 +74,7 @@ public class StatsProbe : ControllerBase
                 name, expected, actual, pass ? "ok" : "WRONG", note);
         }
 
-        // 1) Staffelpack: der Abruf liefert die gewählte Folge, der Behälter hatte zehn.
+        // 1) Season pack: the fetch delivers the chosen episode, the container had ten.
         byte[] season = Zip(10, "S01E{n:00}.srt");
         var seasonCand = new SubtitleCandidate { ReleaseName = "PACK.S01.1080p", FullSeason = true };
         Row(
@@ -83,7 +83,7 @@ public class StatsProbe : ControllerBase
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", Content = Encoding.UTF8.GetBytes(Subtitle("pack member")) }, seasonCand, season),
             "one fetch, ten subtitles in the container; the body is only the member the pipeline picked");
 
-        // 2) Einzelne Datei.
+        // 2) A single file.
         byte[] single = Encoding.UTF8.GetBytes(Subtitle("single"));
         Row(
             "single-file",
@@ -91,7 +91,7 @@ public class StatsProbe : ControllerBase
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", Content = single }, new SubtitleCandidate { ReleaseName = "FILM.1080p" }, single),
             "one body, one subtitle");
 
-        // 3) opensubtitles: HI und non-HI in einem Körper.
+        // 3) opensubtitles: HI and non-HI in one body.
         byte[] pair = Zip(2, "film.{n:00}.srt");
         Row(
             "hi-and-plain",
@@ -99,7 +99,7 @@ public class StatsProbe : ControllerBase
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", Content = Encoding.UTF8.GetBytes(Subtitle("hi")) }, new SubtitleCandidate { ReleaseName = "FILM.1080p.HI" }, pair),
             "one file, two subtitles — hearing impaired and plain in one body");
 
-        // 4) tvsubtitles-Staffel-ZIP: die Mitgliederzahl kennt nur die Suche.
+        // 4) tvsubtitles season ZIP: only the search knows the member count.
         byte[] tvstZip = Zip(8, "Episode.{n:00}.srt");
         var tvstCand = new SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true, ContainerFileCount = 8 };
         Row(
@@ -108,14 +108,14 @@ public class StatsProbe : ControllerBase
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", Content = Encoding.UTF8.GetBytes(Subtitle("episode")) }, tvstCand, tvstZip),
             "the fetch returns one episode, the search said eight members");
 
-        // 5) subsource: die Quelle nennt die Behälterzahl selbst.
+        // 5) subsource: the source names the container count itself.
         Row(
             "container-count-from-source",
             10,
             DownloadPipeline.SubtitleCountOf(new DownloadOutcome { Status = 200, Route = "probe", ContainerSubtitles = 10, Content = Encoding.UTF8.GetBytes(Subtitle("episode")) }, new SubtitleCandidate { ReleaseName = "SHOW.S01", FullSeason = true }, season),
             "the source reported ten subtitles in the container it came from");
 
-        // 6) Der Befund aus dem Lauf 13.12. 08:49: die Quelle sagte 1, die Suche kannte zehn.
+        // 6) The finding from the run of 13.12. 08:49: the source said 1, the search knew ten.
         Row(
             "source-says-one-search-says-ten",
             10,
@@ -125,8 +125,8 @@ public class StatsProbe : ControllerBase
                 Encoding.UTF8.GetBytes(Subtitle("episode"))),
             "a source that returns the unpacked episode says one; the search knows ten, and ten wins");
 
-        // F-M1002: die Upload-Seite im selben Aufruf. Bis hierher bewies der Pruefstand nur die
-        // Download-Zeilen, und die Abgabe-Seite fiel erst im Panel auf ("21/0").
+        // F-M1002: the upload side in the same call. Until then the bench proved only the
+        // download lines, and the submission side only showed up in the panel ("21/0").
         void RowPaar(string name, (int Files, int Subs) erwartet, (int Files, int Subs) gezaehlt, string note)
         {
             bool pass = erwartet == gezaehlt;
@@ -139,8 +139,8 @@ public class StatsProbe : ControllerBase
 
         RowPaar("upload-single-one-source", (1, 1), UploadCount.ForSingle(1), "one subtitle accepted by one source: one file, one subtitle");
         RowPaar("upload-single-two-sources", (2, 2), UploadCount.ForSingle(2), "the same subtitle accepted by two sources: two files, two subtitles");
-        // F-M1030 (Betreiber, 14.12.2026: „Zip datei nehmen inhalte zählen"): gezaehlt wird der
-        // abgegebene Koerper. Ein Einzelkoerper mit HI und Klartext ist ZWEI Untertitel, nicht einer.
+        // F-M1030 (operator, 14.12.2026: "take zip file, count contents"): what is counted is the
+        // submitted body. A single body with HI and plain text is TWO subtitles, not one.
         RowPaar(
             "upload-single-hi-and-plain",
             (1, 2),

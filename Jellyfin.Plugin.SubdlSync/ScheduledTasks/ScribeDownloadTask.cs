@@ -107,7 +107,7 @@ public class ScribeDownloadTask : IScheduledTask
         var config = plugin.Configuration;
         if (!config.AnyDownloadEnabled)
         {
-            // F-M366 (operator decision 20.10.2026: "Wir haben kein disabled in der Ampel").
+            // F-M366 (operator decision 20.10.2026: "We have no disabled in the traffic light").
             // The lamps know run/ok/fail/cancel/skip/defer — a disabled direction rendered as a
             // grey "skip", which reads like a run that skipped something. Nothing ran, so nothing
             // is claimed: the log carries the line, the row stays as it is.
@@ -115,13 +115,13 @@ public class ScribeDownloadTask : IScheduledTask
             return;
         }
 
-        // F-M886 ist am 30.11.2026 gestrichen (Betreiber-Entscheid: „Dann geht die Funktion mit weg").
-        // Der Anker trat zurueck, solange fuer diese Richtung ein Wiederanlauf-Feuer anstand — gemessen
-        // am 03.12.2026 fuenfmal, jedes Mal fuer einen Termin gut 20 Stunden in der Zukunft. Der
-        // Ruecktritt sparte nichts: eine erschoepfte Quelle laesst sich im Lauf selbst aus (F-M238,
-        // F-M844, F-M835), der Anker fragt dann nur die uebrigen Engines. Dafuer laeuft die Bibliothek
-        // weiter. F-M897: ein Feuer bringt seinen Umfang mit (nur die erschoepften Engines) und wird hier
-        // einmalig abgeholt.
+        // F-M886 was dropped on 30.11.2026 (operator decision: "Then the feature goes away with it").
+        // The anchor stepped back as long as a restart fire was pending for this direction — measured
+        // on 03.12.2026 five times, every time for an appointment a good 20 hours in the future. The
+        // step-back saved nothing: an exhausted source switches itself off within the run (F-M238,
+        // F-M844, F-M835), the anchor then only asks the remaining engines. In return the library keeps
+        // running. F-M897: a fire brings its scope along (only the exhausted engines) and is picked up
+        // here once.
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: false);
 
         // F-M111 (user decision 12.09.2026): the task hands over to the event
@@ -134,8 +134,8 @@ public class ScribeDownloadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
-        // F-M1025: der Beginn dieser Aufgabe, damit ein spaeterer Abschluss nur die Zeile schliesst,
-        // die dieser Lauf selbst angelegt hat.
+        // F-M1025: the start of this task, so that a later completion closes only the row
+        // this run created itself.
         DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-download", scope);
         if (!started)
@@ -151,11 +151,11 @@ public class ScribeDownloadTask : IScheduledTask
             // The cycle's real end. A false return means the wait cap expired while the cycle was
             // still working — the seeder, not this task, is the honest status source then. This task
             // does no work of its own: it starts the cycle and waits.
-            // F-M919 (Betreiber-Auftrag 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
-            // total queue"): dieser Task tut keine eigene Arbeit - er wartet auf den Zyklus. Damit der
-            // Balken in Jellyfins Aufgabenliste trotzdem wandert, meldet der Wartende den Live-Stand der
-            // Richtung alle drei Sekunden. Vorher blieb der Balken ohne Wert, weil der Verteiler seinen
-            // Fortschritt an ein Progress-Objekt ohne Empfaenger gab.
+            // F-M919 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
+            // total queue"): this task does no work of its own — it waits for the cycle. So that the
+            // bar in Jellyfin's task list moves anyway, the waiting side reports the live state of the
+            // direction every three seconds. Before that the bar stayed without a value, because the dispatcher
+            // gave its progress to a progress object without a receiver.
             var warte = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
             progress?.Report(1);
             while (!warte.IsCompleted)
@@ -240,12 +240,12 @@ public class ScribeDownloadTask : IScheduledTask
         }
         finally
         {
-            // F-M1025 (Bediener 14.12.2026: „Ja. Wie upload bitte"): dieselbe Zusicherung, die der
-            // Upload mit F-M1013 bekommen hat. Endet diese Aufgabe, waehrend ihre Zeile noch auf
-            // „run" steht, wird sie hier mit dem Ergebnis des Laufs geschlossen. Gemessen am
-            // 13.12.2026: der Download lief um 22:32:07 sauber zu Ende („download: finished — lock
-            // released"), die Ampel zeigte aber „failed" mit „the row was still open at the next
-            // start — no end was recorded", weil niemand das Ende an DIESE Zeile geschrieben hatte.
+            // F-M1025 (operator 14.12.2026: "Yes. Like upload please"): the same assurance the
+            // upload got with F-M1013. If this task ends while its row still says
+            // "run", it is closed here with the result of the run. Measured on
+            // 13.12.2026: the download finished cleanly at 22:32:07 ("download: finished — lock
+            // released"), but the traffic light showed "failed" with "the row was still open at the next
+            // start — no end was recorded", because nobody had written the end to THIS row.
             try
             {
                 var zeile = plugin.WorkerRuns.List()
