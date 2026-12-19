@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.226",
-        "changelog": "v12.4.2.226: replacing a track row no longer tracks the same id twice — upload runs no longer stop part-way when an older row had to be rewritten.",
+        "version": "12.4.2.227",
+        "changelog": "v12.4.2.227: the \"already uploaded\" note now belongs to the episode and language, not to the single file — a second release of the same episode is no longer sent again.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.226-dev/Jellyfin.Plugin.SubdlSync_12.4.2.226.zip",
-        "checksum": "af8b8e37e40bf5eb3b7a15eb091970ab",
-        "timestamp": "2026-12-19T11:22:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.227-dev/Jellyfin.Plugin.SubdlSync_12.4.2.227.zip",
+        "checksum": "19dc3cb10fe37d71cad977f0e7f38a72",
+        "timestamp": "2026-12-19T13:28:44Z"
       }
     ]
   }
