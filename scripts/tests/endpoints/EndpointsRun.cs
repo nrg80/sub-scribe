@@ -7291,7 +7291,7 @@ internal static class Program
         string registryQuelle1104 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check(
             "F-M1104: die Spurzeile bekommt ihre TrackId beim Anlegen",
-            registryQuelle1104.Contains("existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment)", StringComparison.Ordinal),
+            registryQuelle1104.Contains("string neueId = ScribeIds.TrackIdOf(datei.FileId, segment);", StringComparison.Ordinal),
             "MarkTrack legt die Zeile weiter ohne Kennung an");
         Check(
             "F-M1104: die Kennung wird auch nachgetragen, wenn die Zeile schon da war",
@@ -7323,7 +7323,7 @@ internal static class Program
         // Upload-Lauf ist am 19.12.2026 auf prod genau daran gestorben).
         int f1107 = registryQuelle1104.IndexOf("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal);
         string f1107Block = f1107 >= 0
-            ? registryQuelle1104.Substring(f1107, Math.Min(900, registryQuelle1104.Length - f1107))
+            ? registryQuelle1104.Substring(f1107, Math.Min(1600, registryQuelle1104.Length - f1107))
             : string.Empty;
         Check(
             "F-M1107: eine Altzeile ohne Kennung wird ersetzt, nicht beschrieben",
@@ -7331,7 +7331,7 @@ internal static class Program
             "die Altzeile wird weiter in place repariert");
         int f1107Neu = f1107Block.IndexOf("if (gefunden is null)", StringComparison.Ordinal);
         int f1107Sonst = f1107Neu >= 0 ? f1107Block.IndexOf("else", f1107Neu, StringComparison.Ordinal) : -1;
-        int f1107Zuw = f1107Block.IndexOf("existing.TrackId =", StringComparison.Ordinal);
+        int f1107Zuw = f1107Block.IndexOf("existing.TrackId = neueId", StringComparison.Ordinal);
         Check(
             "F-M1107: die Kennung wird nur einer NEUEN Zeile zugewiesen",
             f1107Neu >= 0 && f1107Sonst > f1107Neu && f1107Zuw > f1107Neu && f1107Zuw < f1107Sonst,
@@ -7364,6 +7364,12 @@ internal static class Program
             "F-M1109: ohne Zeile wird am Schluessel geschrieben",
             storeQuelle1109.Contains("subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };", StringComparison.Ordinal),
             "der Schreibpfad kennt den Schluessel nicht");
+        // T690 / F-M1110: eine ersetzte Spurzeile wird nicht als zweite Instanz verfolgt.
+        var registryQuelle1110 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check(
+            "F-M1110: der Ersatzpfad schlaegt die Kennung nach",
+            registryQuelle1110.Contains("existing = _db.Tracks.FindById(neueId) ?? new TrackEntity", StringComparison.Ordinal),
+            "der Ersatzpfad legt eine zweite Instanz derselben Kennung an");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

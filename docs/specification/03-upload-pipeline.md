@@ -596,3 +596,5 @@ Therefore there is exactly **one** place that fetches the track list — `Contai
 
 **F-M1109 [M]:** **Die Spursmarke wird notfalls am reinen Schluessel gefuehrt** (`h:<Medium-Hash>|n|hi|<Sprache>`, Quelle daneben) — so wie vor Schema 20, wo eine Marke keine Zeile brauchte. Gibt es weder Spur- noch Dateizeile, verfaellt die Quittung nicht mehr, sondern wird unter diesem Schluessel geschrieben und von dort gelesen.
 
+**F-M1110 [M]:** **Eine Spurzeile wird im Kontext nur einmal verfolgt.** Wird eine Altzeile ohne Kennung ersetzt, schlaegt der Schreibpfad die neue Kennung erst nach (`Tracks.FindById`) und fuehrt die vorhandene Instanz weiter, statt eine zweite anzulegen. Vorher brach EF Core mit „another instance with the same key value ... is already being tracked" ab, und der Upload-Lauf endete mitten drin.
+

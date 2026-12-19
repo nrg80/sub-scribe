@@ -885,16 +885,23 @@ public sealed class ContentHashRegistry : IDisposable
             var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
             string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
                 string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
+            // F-M1110 (gemessen 19.12.2026 auf prod): die neue Zeile wurde als ZWEITE Instanz
+            // derselben Kennung verfolgt — EF Core bricht dann mit "another instance with the same key
+            // value is already being tracked" ab, und der Upload-Lauf stirbt bei der ersten Marke, die
+            // eine Altzeile ersetzt. Darum wird die Kennung erst nachgeschlagen: existiert die Zeile
+            // schon im Kontext, wird SIE weitergefuehrt, statt eine zweite anzulegen.
+            string neueId = ScribeIds.TrackIdOf(datei.FileId, segment);
             if (gefunden is null)
             {
-                existing.TrackId = ScribeIds.TrackIdOf(datei.FileId, segment);
+                existing = _db.Tracks.FindById(neueId) ?? existing;
+                existing.TrackId = neueId;
             }
             else
             {
                 _db.Tracks.Remove(gefunden);
-                existing = new TrackEntity
+                existing = _db.Tracks.FindById(neueId) ?? new TrackEntity
                 {
-                    TrackId = ScribeIds.TrackIdOf(datei.FileId, segment),
+                    TrackId = neueId,
                     MediaHash = mediaHash,
                     SubPos = subPos
                 };
@@ -1087,7 +1094,8 @@ public sealed class ContentHashRegistry : IDisposable
             var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
             string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
                 string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
-            row = new TrackEntity
+            // F-M1110: dieselbe Kennung darf im Kontext nur EINMAL verfolgt sein — erst nachschlagen.
+            row = _db.Tracks.FindById(ScribeIds.TrackIdOf(angelegteDatei.FileId, segment)) ?? new TrackEntity
             {
                 TrackId = ScribeIds.TrackIdOf(angelegteDatei.FileId, segment), // F-M1104
                 MediaHash = mediaHash,

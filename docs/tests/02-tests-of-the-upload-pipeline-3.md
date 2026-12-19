@@ -107,3 +107,5 @@
 
 **T689:** Die Quittung lebt notfalls am reinen Schluessel (F-M1109). **2 Pruefungen** in `endpoints`: der Schluessel wird gebildet, und ohne Spur- oder Dateizeile wird er als Subjekt geschrieben.
 
+**T690:** Eine ersetzte Spurzeile wird nicht doppelt verfolgt (F-M1110). **1 Pruefung** in `endpoints`: der Ersatzpfad schlaegt die Kennung nach, bevor er eine Instanz anlegt.
+

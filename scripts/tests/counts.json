@@ -2715,6 +2715,12 @@
       "checks": 2,
       "requirement": "F-M1109",
       "title": "Quittung am reinen Schlüssel"
+    },
+    "T690": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1110",
+      "title": "Ersetzte Spurzeile nur einmal verfolgt"
     }
   }
 }
