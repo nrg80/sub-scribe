@@ -7370,6 +7370,16 @@ internal static class Program
             "F-M1110: der Ersatzpfad schlaegt die Kennung nach",
             registryQuelle1110.Contains("existing = _db.Tracks.FindById(neueId) ?? new TrackEntity", StringComparison.Ordinal),
             "der Ersatzpfad legt eine zweite Instanz derselben Kennung an");
+        // T691 / F-M1111: die Quittung haengt an der FOLGE, nicht an der Datei.
+        var storeQuelle1111 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1111: der Folgenschluessel wird gebildet",
+            storeQuelle1111.Contains("internal static string? EpisodeKey(ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired)", StringComparison.Ordinal),
+            "ohne Folgenschluessel bleibt die Quittung an der Datei haengen");
+        Check(
+            "F-M1111: die Skip-Frage liest die Folge zuerst",
+            storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
+            "die Skip-Frage kennt die Folge nicht");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -569,6 +569,19 @@ public static class SourceStore
             return PairMark(db, SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true), source, kind);
         }
 
+        // F-M1111: zuerst die Quittung der FOLGE — unabhaengig davon, aus welcher Release-Datei der
+        // Untertitel kommt. Erst danach die Datei-Ebene.
+        string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge1109 != null)
+        {
+            Mark folgeMark = MarkOf(db, folge1109, source) with { Kind = kind };
+            if (folgeMark.IsClosed)
+            {
+                TraceRead(source, mediaHash, language, hearingImpaired, subPos, folgeMark);
+                return folgeMark;
+            }
+        }
+
         var subjects = SubjectsAt(db, mediaHash, subPos);
         Mark ergebnis = subjects.Count == 0
             ? MarkOf(db, AnchorKey(mediaHash, language, hearingImpaired), source) with { Kind = kind }
@@ -595,6 +608,16 @@ public static class SourceStore
         ScribeDbContext db, string? mediaHash, string source, string? language, bool hearingImpaired)
     {
         string kind = MarkKind.ForTrack(hearingImpaired);
+        string? folge1111 = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge1111 != null)
+        {
+            Mark folgeMark = MarkOf(db, folge1111, source) with { Kind = kind };
+            if (folgeMark.IsClosed)
+            {
+                return folgeMark;
+            }
+        }
+
         var subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: false)
             .Concat(SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true))
             .ToList();
@@ -823,6 +846,14 @@ public static class SourceStore
         // F-M1109 (Betreiber 19.12.2026: „altes lesen, verstehen, anwenden") — vor Schema 20 war die
         // Marke ein reiner Schluessel (Medium, Art, Sprache, HI) und brauchte keine Zeile. Gibt es
         // weder Spur noch Datei, wird sie unter genau diesem Schluessel abgelegt, statt zu verfallen.
+        // F-M1111: die Quittung haengt an der FOLGE. Sie wird zusaetzlich zum Datei-Subjekt geschrieben,
+        // damit auch eine andere Release-Datei derselben Folge sie findet.
+        string? folge = EpisodeKey(db, mediaHash, language, hearingImpaired);
+        if (folge != null && !subjects.Contains(folge))
+        {
+            subjects.Add(folge);
+        }
+
         if (subjects.Count == 0)
         {
             subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };
@@ -1459,6 +1490,31 @@ public static class SourceStore
     /// <param name="language">Die Sprache der Spur.</param>
     /// <param name="hearingImpaired">True fuer die HI-Variante.</param>
     /// <returns>Der Schluessel, wie ihn die Markentabelle als SubjectId traegt.</returns>
+    /// <summary>
+    /// F-M1111 (Betreiberregel: „eine Quittung je Folge und Sprache", docs/QUITTUNG.md): der Schluessel
+    /// der FOLGE — Serie, Staffel, Nummer, Sprache, Variante. Dieselbe Folge aus einer anderen
+    /// Release-Datei hat einen anderen Datei-Hash, aber denselben Folgenschluessel; genau daran scheiterte
+    /// der Doppelschutz bisher. Filme tragen statt Staffel/Nummer „film".
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="mediaHash">Der Medien-Hash der Datei.</param>
+    /// <param name="language">Sprache der Spur.</param>
+    /// <param name="hearingImpaired">True fuer die HI-Variante.</param>
+    /// <returns>Der Folgenschluessel, oder null, wenn die Folge unbekannt ist.</returns>
+    internal static string? EpisodeKey(ScribeDbContext db, string? mediaHash, string? language, bool hearingImpaired)
+    {
+        var datei = FileByHash(db, mediaHash);
+        if (datei == null || string.IsNullOrEmpty(datei.ImdbId))
+        {
+            return null;
+        }
+
+        string folge = datei.IsSeries
+            ? $"{datei.Season ?? 0}x{datei.Episode ?? 0}"
+            : "film";
+        return $"e:{datei.ImdbId}|{folge}|{(hearingImpaired ? "hi" : "n")}|{Normalise(language)}";
+    }
+
     internal static string AnchorKey(string? mediaHash, string? language, bool hearingImpaired)
         => $"h:{(mediaHash ?? string.Empty).ToLowerInvariant()}|{(hearingImpaired ? "hi" : "n")}|{(string.IsNullOrEmpty(language) ? "?" : language)}";
 

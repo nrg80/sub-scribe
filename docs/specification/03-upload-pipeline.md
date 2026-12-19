@@ -598,3 +598,5 @@ Therefore there is exactly **one** place that fetches the track list — `Contai
 
 **F-M1110 [M]:** **Eine Spurzeile wird im Kontext nur einmal verfolgt.** Wird eine Altzeile ohne Kennung ersetzt, schlaegt der Schreibpfad die neue Kennung erst nach (`Tracks.FindById`) und fuehrt die vorhandene Instanz weiter, statt eine zweite anzulegen. Vorher brach EF Core mit „another instance with the same key value ... is already being tracked" ab, und der Upload-Lauf endete mitten drin.
 
+**F-M1111 [M]:** **Die Quittung haengt an der Folge.** Gelesen und geschrieben wird ueber `e:<IMDb>|<Staffel>x<Nummer>|<Variante>|<Sprache>` (Filme: `film` statt Staffel/Nummer) — zusaetzlich zur Dateiebene, die weiter bestehen bleibt. Damit findet auch eine andere Release-Datei derselben Folge die Quittung; vorher wurde derselbe Untertitel aus einem zweiten Release erneut gesendet und von der Quelle als Dublette abgelehnt.
+

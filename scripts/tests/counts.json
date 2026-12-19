@@ -2721,6 +2721,12 @@
       "checks": 1,
       "requirement": "F-M1110",
       "title": "Ersetzte Spurzeile nur einmal verfolgt"
+    },
+    "T691": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1111",
+      "title": "Quittung je Folge und Sprache"
     }
   }
 }

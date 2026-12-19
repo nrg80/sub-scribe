@@ -109,3 +109,5 @@
 
 **T690:** Eine ersetzte Spurzeile wird nicht doppelt verfolgt (F-M1110). **1 Pruefung** in `endpoints`: der Ersatzpfad schlaegt die Kennung nach, bevor er eine Instanz anlegt.
 
+**T691:** Die Quittung haengt an der Folge (F-M1111). **2 Pruefungen** in `endpoints`: der Folgenschluessel wird gebildet, und die Skip-Frage liest ihn vor der Dateiebene.
+
