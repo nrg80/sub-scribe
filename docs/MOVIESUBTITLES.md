@@ -217,6 +217,22 @@ Formular. Damit gibt es zwei Wege:
   nach und prueft die neue Nummer genauso. Erst wenn auch das scheitert, bleibt es beim Nein — mit dem Grund
   der Seite. Ein Trockenlauf fragt nichts.
 
+### Wie sich die beiden Wege im Lauf verhalten (Pruefstand 19.12.2026)
+
+Dieselbe Fassung lief auf dem Pruefstand ueber drei echte Filme, mit SubDL-Upload aus und
+moviesubtitles.org als einzigem Ziel. Der Weg ohne Eintrag ging vollstaendig durch: die Suche nannte fuer
+„Forgotten Island" (2026) nichts, `add-movie.php` legte den Film an, die Nachsuche nannte die Nummer **26267**,
+die Formularseite trug den Sprachwaehler, und **146.499 Bytes** englischer Text wurden **angenommen**. Die
+Nummer steht seitdem im Titel-Speicher, sodass der naechste Lauf sie nur noch prueft.
+
+Der Weg mit Eintrag braucht kein Anlegen: „Hotel Transylvania 3" (2018) wurde geprueft und beim Herunterladen
+aus derselben Quelle gespeist — eine Datei mit **876 Cues**, in **26,5 s** geschrieben und auf die Tonspur
+gefittet.
+
+Der Gegentest zeigt, warum die Suche vor dem Anlegen bleibt. Fuer „Lilo & Stitch" (2025) fuehrt die Seite den
+Titel nur mit dem Jahr **2002**. Der Lauf legte deshalb nichts an, merkte sich die Ablehnung und pausiert den
+Titel fuer fuenf Tage — ein zweiter Eintrag mit gleichem Namen und anderem Jahr entsteht so nicht.
+
 
 
 ## Languages
