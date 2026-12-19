@@ -803,6 +803,15 @@ public static class SourceStore
             ? SubjectsOf(db, mediaHash, language, hearingImpaired, loose: true)
             : SubjectsAt(db, mediaHash, subPos);
 
+        // F-M1108 (Betreiber 19.12.2026: „den alten funktionierenden Stand wieder adaptieren") —
+        // die Paar-Regel gilt wieder: findet die Position keine Zeile, wird die Marke am PAAR
+        // (Medium, Sprache, HI) geschrieben, genau wie vor Schema 20. Ohne diesen Rueckfall schrieb
+        // der Lauf `subjects=0 → NOTHING` und die Quittung fehlte beim naechsten Lauf.
+        if (subjects.Count == 0)
+        {
+            subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition);
+        }
+
         // F-M1103: ohne diese Zeile ist "recorded right away" im Log nicht von "nichts geschrieben"
         // zu unterscheiden — bei 0 Subjekten schreibt die Schleife darunter keinen einzigen Eintrag.
         Trace?.Invoke($"write {source} h={Kurz(mediaHash)} pos={subPos} lang={language} hi={(hearingImpaired ? 1 : 0)} subjects={subjects.Count} closedAt={(closedAt.HasValue ? closedAt.Value.ToString("O") : "null")} id={uploadId ?? "-"} → {(subjects.Count == 0 ? "NOTHING" : "ok")}");

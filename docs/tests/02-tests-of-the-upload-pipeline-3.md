@@ -103,3 +103,5 @@
 
 **T687:** Die Kennung einer Spurzeile wird nie geaendert (F-M1107). **3 Pruefungen** in `endpoints`: der Reparaturzweig ersetzt die Zeile statt sie zu beschreiben, keine Zuweisung an `existing.TrackId` im Altzeilen-Zweig, und Kapitel 03 nennt die Regel.
 
+**T688:** Die Quittung wird als Paar geschrieben und gelesen (F-M1108). **3 Pruefungen** in `endpoints`: der Schreibpfad faellt auf das Paar zurueck, die Skip-Frage liest die Paar-Marke, und Kapitel 03 nennt die Regel.
+

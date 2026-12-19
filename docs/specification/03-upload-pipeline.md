@@ -592,3 +592,5 @@ Therefore there is exactly **one** place that fetches the track list — `Contai
 
 **F-M1107 [M]:** **Die Kennung einer Spurzeile wird nie nachträglich geändert — eine Altzeile ohne Kennung wird ersetzt.** Gemessen am 19.12.2026 auf prod: der Upload-Lauf brach mit „The property 'TrackEntity.TrackId' is part of a key and so cannot be modified" ab, nachdem F-M1104 die fehlende Kennung in einer bereits vorhandenen Zeile nachtragen wollte. Der Primärschlüssel ist unveränderlich; eine Zeile ohne Kennung wird deshalb gelöscht und mit frischer Kennung neu angelegt, eine neue Zeile bekommt sie vor dem Einfügen.
 
+**F-M1108 [M]:** **Die Quittung wird wieder als Paar geschrieben und gelesen — eine je Folge, Sprache und Quelle.** Betreiberauftrag 19.12.2026: „den alten funktionierenden Stand wieder adaptieren". Seit Schema 20 (21.11.2026) hing die Marke an der Trackposition; fand die Position keine Zeile, schrieb der Lauf `subjects=0 → NOTHING` und die Quittung fehlte. Jetzt fällt das Schreiben auf das Paar (Medium, Sprache, Variante) zurück, und die Skip-Frage liest nach der Position dieselbe Paar-Marke. Verbindliche Fassung: `docs/QUITTUNG.md`.
+

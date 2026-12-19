@@ -7340,6 +7340,20 @@ internal static class Program
             "F-M1107: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1107", StringComparison.Ordinal),
             "F-M1107 fehlt in Kapitel 03");
+        // T688 / F-M1108: die Quittung wird als PAAR geschrieben und gelesen (Regel von vor Schema 20).
+        var storeQuelle1108 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        Check(
+            "F-M1108: der Schreibpfad faellt auf das Paar zurueck",
+            storeQuelle1108.Contains("subjects = SubjectsOf(db, mediaHash, language, hearingImpaired, loose: subPos == SidecarPosition)", StringComparison.Ordinal),
+            "ohne Zeile an der Position wird nichts geschrieben");
+        Check(
+            "F-M1108: die Skip-Frage liest die Paar-Marke",
+            registryQuelle1104.Contains("if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)", StringComparison.Ordinal),
+            "die Skip-Frage liest nur die Position");
+        Check(
+            "F-M1108: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1108", StringComparison.Ordinal),
+            "F-M1108 fehlt in Kapitel 03");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

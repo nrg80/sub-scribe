@@ -1596,6 +1596,15 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
+        // F-M1108 (Betreiber 19.12.2026: „den alten funktionierenden Stand wieder adaptieren"):
+        // dieselbe Quittung auch als PAAR lesen — Medium, Sprache, Variante, Quelle. Das ist die Regel
+        // von vor Schema 20; ohne sie schreibt der Lauf die Marke am Paar und die Skip-Frage sieht sie
+        // nicht, also ginge derselbe Untertitel beim naechsten Lauf wieder raus.
+        if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)
+        {
+            return true;
+        }
+
         // F-M670: kein Altbeleg aus einer Id-Spalte mehr — die Übernahme hat ihn in die Matrix gehoben
         // (siehe IsUploadedTo).
         return false;
