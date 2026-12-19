@@ -7301,6 +7301,24 @@ internal static class Program
             "F-M1104: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1104", StringComparison.Ordinal),
             "F-M1104 fehlt in Kapitel 03");
+        // T686 / F-M1106: der Nachlauf haelt abgelehnte Zeilen nicht mehr gegen alle eigenen
+        // Uploads (18,4 s je Zeile, null Treffer in 1.244 gemessenen Zeilen).
+        var ppFenster = upload1101;
+        int ppStart = ppFenster.IndexOf("Upload postprocessing: fetched", StringComparison.Ordinal);
+        int ppEnde = ppFenster.IndexOf("Upload postprocessing DONE", ppStart, StringComparison.Ordinal);
+        string ppBlock = ppStart >= 0 && ppEnde > ppStart ? ppFenster.Substring(ppStart, ppEnde - ppStart) : string.Empty;
+        Check(
+            "F-M1106: der Loeschpfad liest keine Kandidatenmenge mehr",
+            ppBlock.Length > 0 && !ppBlock.Contains("GetUploadedEmbeds", StringComparison.Ordinal),
+            "der Nachlauf liest weiter alle eigenen Uploads");
+        Check(
+            "F-M1106: der Loeschpfad markiert keine DuplicateRemote-Treffer mehr",
+            ppBlock.Length > 0 && !ppBlock.Contains("DuplicateRemote", StringComparison.Ordinal),
+            "der Treffer-Zweig steht noch im Loeschpfad");
+        Check(
+            "F-M1106: die Spezifikation nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("F-M1106", StringComparison.Ordinal),
+            "F-M1106 fehlt in Kapitel 03");
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

@@ -2691,6 +2691,12 @@
       "checks": 3,
       "requirement": "F-M1105",
       "title": "Statuszeile malt aus eigenem Abruf"
+    },
+    "T686": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1106",
+      "title": "Nachlauf loescht ohne Gegenprobe"
     }
   }
 }

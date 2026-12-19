@@ -98,3 +98,6 @@
 **T682:** Der Upload-Beleg wird auch ohne Trackposition gefunden (F-M1101). **3 Pruefungen** in `endpoints`: die Skip-Frage prueft zuerst die Position, danach dieselbe Marke als Paar, und der Code kennt keinen zweiten Speicherort fuer dieselbe Quittung.
 
 **T684:** Eine neu angelegte Spurzeile traegt ihre Kennung, bevor eine Marke sie sucht (F-M1104). **3 Pruefungen** in `endpoints`: `MarkTrack` setzt die `TrackId` beim Anlegen, eine vorhandene leere Kennung wird nachgetragen, und Kapitel 03 nennt die Regel.
+
+**T686:** Der Nachlauf löscht abgelehnte Uploads ohne Gegenprobe (F-M1106). **3 Pruefungen** in `endpoints`: der Löschpfad liest keine Kandidatenmenge mehr, markiert keine `DuplicateRemote`-Treffer mehr, und Kapitel 03 nennt die Regel.
+
