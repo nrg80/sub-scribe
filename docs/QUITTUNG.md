@@ -1,6 +1,7 @@
 # Die Quittung — eine Regel, ein Feld
 
-Diese Seite ist die verbindliche Fassung. Wo ältere Nummern (F-M669, F-M977, F-M1101, F-M1104,
+Zentrale Übersicht beider Richtungen: [MARKEN.md](MARKEN.md). Diese Seite ist die verbindliche Fassung
+für den Upload. Wo ältere Nummern (F-M669, F-M977, F-M1101, F-M1104,
 F-M1106, F-M1107, F-M1108, F-M1109, F-M1110) etwas anderes sagen, gilt diese Seite; die Nummern bleiben nur als Geschichte
 stehen.
 

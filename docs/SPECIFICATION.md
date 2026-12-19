@@ -64,3 +64,6 @@ home — the chapter file — and its `F-M` number never moves, even when a chap
 
 The body of a chapter is never copied here. A reader follows the contents, a script reads the chapter
 files in numeric order. Both see the same text.
+
+Die Marken beider Richtungen (Quittung, Download-Marke, verbrannt, Striche, Feuer-Umfang, Licht)
+stehen zentral in [MARKEN.md](MARKEN.md).
