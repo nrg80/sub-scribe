@@ -55,7 +55,7 @@ public sealed class SkipFilter
             {
                 continue;
             }
-            // Fix 13.09.2026 (user decision "ok für Endung"): dot-patterns are file
+            // Fix 13.09.2026 (user decision "ok for extension"): dot-patterns are file
             // EXTENSIONS (".part", ".tmp", ".!qb") and must match as suffix only —
             // substring matching produced false positives like "The.Hunting.Party"
             // (".party" contains ".part"). Bare-word patterns ("sample", "trailer",

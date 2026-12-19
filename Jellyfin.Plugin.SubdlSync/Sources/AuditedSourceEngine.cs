@@ -21,22 +21,22 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M684: die Hülle, die JE AUFTRAG spricht. Sie liegt zwischen Ablauf und Engine und tut dreierlei,
-/// ohne die Antwort zu verändern: sie schreibt eine Debug-Zeile je Auftrag (Quelle, Griff, Sprache,
-/// HI, Dauer, Ergebnis), sie schreibt eine sichtbare Zeile je Fehlerfall, und sie zählt den Auftrag in
-/// <see cref="SourceTraffic"/>.
+/// F-M684: the wrapper that speaks PER REQUEST. It sits between the run and the engine and does
+/// three things without changing the answer: it writes one debug line per request (source, handle,
+/// language, HI, duration, result), it writes a visible line per error case, and it counts the
+/// request in <see cref="SourceTraffic"/>.
 /// <para>
-/// WARUM EINE HÜLLE UND NICHT VIER ZEILEN IN JEDER ENGINE. Drei Engines, vier Aufträge: in den Engines
-/// wären es zwölf Stellen, die dieselbe Zeile bauen — und die dreizehnte, die jemand später hinzufügt,
-/// wäre die, an der es fehlt. Hier steht die Zeile EINMAL, jede Engine wird beim Bau der Registry
-/// hindurchgereicht, und der Ablauf merkt nichts davon: die Hülle gibt Fähigkeiten und Felder unverändert
-/// weiter.
+/// WHY A WRAPPER AND NOT FOUR LINES IN EVERY ENGINE. Three engines, four requests: in the engines
+/// that would be twelve places building the same line — and the thirteenth, added by somebody later,
+/// would be the one where it is missing. Here the line stands ONCE, every engine is passed through
+/// it when the registry is built, and the run notices nothing: the wrapper passes capabilities and
+/// fields through unchanged.
 /// </para>
 /// <para>
-/// KEIN GEHEIMWERT: die Zeilen nennen Quellenschlüssel, Griff, Sprache, HI, Dauer, Größe, Ergebnis —
-/// niemals Bytes, niemals einen Schlüssel, niemals die Adresse mit Anfrage. Der Grund einer Abweisung
-/// kommt aus der Grenze (<see cref="SourceFaultInfo.Reason"/>), und der ist der Klartext der Quelle, nicht
-/// ihr Inhalt.
+/// NO SECRET: the lines name source key, handle, language, HI, duration, size, result —
+/// never bytes, never a key, never the URL together with the request. The reason of a refusal
+/// comes from the boundary (<see cref="SourceFaultInfo.Reason"/>), and that is the source's plain
+/// text, not its content.
 /// </para>
 /// </summary>
 public sealed class AuditedSourceEngine : ISourceEngine
@@ -46,11 +46,11 @@ public sealed class AuditedSourceEngine : ISourceEngine
     private readonly Configuration.LogLevelMode _mode;
 
     /// <summary>Initializes a new instance of the <see cref="AuditedSourceEngine"/> class.</summary>
-    /// <param name="inner">Die Engine, die die Arbeit tut.</param>
-    /// <param name="logger">Der Logger des Laufs.</param>
+    /// <param name="inner">The engine that does the work.</param>
+    /// <param name="logger">The run's logger.</param>
     /// <param name="mode">
-    /// F-M684: der LogMode dieses Laufs. Ohne ihn löste die Hülle den Schalter erst beim Schreiben auf —
-    /// und eine Prüfung ohne laufende Plugin-Instanz sähe dann nie eine Auftragszeile.
+    /// F-M684: the LogMode of this run. Without it the wrapper resolved the switch only while writing
+    /// — and a check without a running plugin instance would then never see a request line.
     /// </param>
     public AuditedSourceEngine(ISourceEngine inner, ILogger logger, Configuration.LogLevelMode mode = Configuration.LogLevelMode.Normal)
     {
@@ -65,7 +65,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => _inner.Fields;
 
-    /// <summary>Gets die umhüllte Engine — für Prüfungen und für Aufrufer, die sie ausdrücklich brauchen.</summary>
+    /// <summary>Gets the wrapped engine — for checks and for callers that explicitly need it.</summary>
     public ISourceEngine Inner => _inner;
 
     /// <inheritdoc />
@@ -175,8 +175,8 @@ public sealed class AuditedSourceEngine : ISourceEngine
         ArgumentNullException.ThrowIfNull(request);
         string key = Key;
 
-        // „Quelle kann nicht hochladen" ist ein Fehlerfall, den die Fähigkeit selbst ansagt — er wird
-        // gemeldet, bevor die Engine überhaupt gefragt wird (die Antwort bleibt ihre).
+        // "source cannot upload" is an error case the capability itself announces — it is
+        // reported before the engine is even asked (the answer stays its own).
         if (!Capabilities.CanUpload)
         {
             _logger.LogWarning(
@@ -239,9 +239,9 @@ public sealed class AuditedSourceEngine : ISourceEngine
 
         if (!Capabilities.CanReport)
         {
-            // F-M876: „der Auftrag wird nicht gesendet" stand hier als Text, gesendet wurde er
-            // trotzdem — die Warnung fiel durch, der Aufruf lief weiter. Jetzt gilt es: keine
-            // Antwort, kein Auftrag.
+            // F-M876: "the request is not sent" stood here as text, and it was sent
+            // anyway — the warning fell through, the call ran on. Now it holds: no
+            // answer, no request.
             _logger.LogWarning(
                 "[Sub Scribe-Q] {Source} Melde — diese Quelle hat keinen Meldeweg (CanReport=false); der Auftrag wird nicht gesendet.",
                 key);
@@ -293,23 +293,23 @@ public sealed class AuditedSourceEngine : ISourceEngine
     private string Key => _inner.Capabilities.Key;
 
     /// <summary>
-    /// F-M685: die sichtbare Zeile eines Ausgangs. „Angenommen" braucht keine — die Debug-Zeile sagt es
-    /// schon; „abgelehnt", „beschäftigt" (MIT Wartezeit) und „fehlgeschlagen" stehen sichtbar auf WRN,
-    /// weil sie den nächsten Schritt bestimmen.
+    /// F-M685: the visible line of one outcome. "Accepted" needs none — the debug line already
+    /// says it; "refused", "busy" (WITH the wait time) and "failed" stand visibly on WRN,
+    /// because they determine the next step.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="auftrag">Der Auftrag (Sende, Melde).</param>
-    /// <param name="ausgang">Der eine Ausgang.</param>
-    /// <param name="reason">Der Klartext der Quelle, wenn sie einen nennt.</param>
-    /// <param name="retryAfterSeconds">Die Wartezeit bei „beschäftigt", wenn die Quelle eine nennt.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="auftrag">The request (send, report).</param>
+    /// <param name="ausgang">The single outcome.</param>
+    /// <param name="reason">The source's plain text, when it names one.</param>
+    /// <param name="retryAfterSeconds">The wait time for "busy", when the source names one.</param>
     private void Outcome(string key, string auftrag, SourceOutcome ausgang, string? reason, int? retryAfterSeconds)
     {
         string grund = Short(reason);
         switch (ausgang)
         {
             case SourceOutcome.Busy:
-                // Mit Zeitpunkt: die Quelle nennt die Wartezeit, und der Lauf soll sagen, ab wann es
-                // weitergeht — ein „429" ohne Zeit ist eine Zeile, mit der niemand planen kann.
+                // With a timestamp: the source names the wait time, and the run should say from
+                // when it continues — a "429" without a time is a line nobody can plan with.
                 DateTime ab = DateTime.UtcNow.AddSeconds(retryAfterSeconds ?? 0);
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} {Task} — beschäftigt: {Seconds} s warten, nächster Versuch ab {From:HH:mm:ss}Z ({Reason})",
@@ -332,19 +332,19 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 break;
 
             default:
-                // Accepted: die Quelle hat angenommen. Das steht in der Debug-Zeile; eine Warnung wäre
-                // hier eine Störung, die keine ist.
+                // Accepted: the source has accepted. That stands in the debug line; a warning here
+                // would be a disturbance where there is none.
                 break;
         }
     }
 
     /// <summary>
-    /// F-M685: der Ausgang in einem Wort für die Auftragszeile — bei „beschäftigt" mit der Wartezeit,
-    /// damit die Zeile auch ohne die WRN-Zeile lesbar bleibt.
+    /// F-M685: the outcome in one word for the request line — for "busy" together with the wait
+    /// time, so that the line stays readable even without the WRN line.
     /// </summary>
-    /// <param name="ausgang">Der eine Ausgang.</param>
-    /// <param name="retryAfterSeconds">Die Wartezeit, wenn die Quelle eine genannt hat.</param>
-    /// <returns>Der Text.</returns>
+    /// <param name="ausgang">The single outcome.</param>
+    /// <param name="retryAfterSeconds">The wait time, when the source named one.</param>
+    /// <returns>The text.</returns>
     private static string Ausgang(SourceOutcome ausgang, int? retryAfterSeconds)
         => ausgang switch
         {
@@ -356,21 +356,21 @@ public sealed class AuditedSourceEngine : ISourceEngine
         };
 
     /// <summary>
-    /// F-M684: die sichtbare Zeile eines Fehlerfalls. Vier Fälle sind ausdrücklich verlangt — kein
-    /// Zugang/unlesbare Quelldatei, abgewiesenes Feld, Bremse (mit Zeitpunkt), keine Suchgrundlage —,
-    /// und ein Netzfehler gehört dazu, weil er den Lauf sonst nur als Zähler erreichte.
+    /// F-M684: the visible line of an error case. Four cases are explicitly required — no
+    /// access/unreadable source file, rejected field, brake (with timestamp), no search basis —,
+    /// and a network error belongs with them, because otherwise it reached the run only as a counter.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="auftrag">Der Auftrag (Suche, Hole, Sende, Melde).</param>
-    /// <param name="fault">Der Fehler der Grenze.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="auftrag">The request (search, fetch, send, report).</param>
+    /// <param name="fault">The fault of the boundary.</param>
     private void Fault(string key, string auftrag, SourceFaultInfo fault)
     {
         string grund = Short(fault.Reason);
         switch (fault.Kind)
         {
             case SourceFault.RateLimited:
-                // Mit Zeitpunkt: die Quelle nennt die Wartezeit, und der Lauf soll sagen, ab wann es
-                // weitergeht — ein „429" ohne Zeit ist eine Zeile, mit der niemand planen kann.
+                // With a timestamp: the source names the wait time, and the run should say from
+                // when it continues — a "429" without a time is a line nobody can plan with.
                 DateTime ab = DateTime.UtcNow.AddSeconds(fault.RetryAfterSeconds ?? 0);
                 _logger.LogWarning(
                     "[Sub Scribe-Q] {Source} {Task} — Rate begrenzt: {Seconds} s warten, nächster Versuch ab {From:HH:mm:ss}Z ({Reason})",
@@ -405,7 +405,7 @@ public sealed class AuditedSourceEngine : ISourceEngine
                 break;
 
             default:
-                // NotFound: der Eintrag ist fort, die Quelle hat geantwortet. Ein Hinweis, kein Alarm.
+                // NotFound: the entry is gone, the source has answered. A hint, not an alarm.
                 LogUtil.Detail(
                     _mode,
                     _logger,
@@ -415,9 +415,9 @@ public sealed class AuditedSourceEngine : ISourceEngine
         }
     }
 
-    /// <summary>Die Anfrage in einer Zeile: was wir über den Titel wissen, ohne Geheimnis.</summary>
-    /// <param name="request">Die Suchanfrage.</param>
-    /// <returns>Der Text.</returns>
+    /// <summary>The request in one line: what we know about the title, without a secret.</summary>
+    /// <param name="request">The search request.</param>
+    /// <returns>The text.</returns>
     private static string Beschreibung(SourceSearchRequest request)
     {
         string ids = "imdb=" + (string.IsNullOrWhiteSpace(request.ImdbId) ? "-" : request.ImdbId)
@@ -433,9 +433,9 @@ public sealed class AuditedSourceEngine : ISourceEngine
         return ids + " " + titel + staffel + " sprachen=" + sprachen + " hi=" + hi + pack;
     }
 
-    /// <summary>Das Ziel einer Abgabe in einer Zeile.</summary>
-    /// <param name="target">Das Ziel.</param>
-    /// <returns>Der Text.</returns>
+    /// <summary>The target of a submission in one line.</summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The text.</returns>
     private static string Ziel(SourceSendTarget target)
     {
         string art = target.IsSeries
@@ -446,9 +446,9 @@ public sealed class AuditedSourceEngine : ISourceEngine
         return titel + " " + art;
     }
 
-    /// <summary>Ein Text in einer Zeile: höchstens 120 Zeichen, Zeilenumbrüche werden zu Leerzeichen.</summary>
-    /// <param name="text">Der Text.</param>
-    /// <returns>Der gekürzte Text.</returns>
+    /// <summary>One text in one line: at most 120 characters, line breaks become spaces.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The shortened text.</returns>
     private static string Short(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))

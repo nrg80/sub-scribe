@@ -18,66 +18,66 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M671 (Betreiber-Entscheidung 21.11.2026): die eigenen Kennungen — drei Felder, ein Anzeige-String.
+/// F-M671 (operator decision 21.11.2026): the own identifiers — three fields, one display string.
 /// <para>
-/// WARUM EIGENE KENNUNGEN: bis Schema 21 war die Kennung eines Mediums sein OSHash und die einer Spur
-/// „&lt;hash&gt;|&lt;position&gt;". Beides ist eine Aussage über den INHALT, nicht über das DING: ein
-/// neu getaggter Container bekommt einen neuen Hash, also eine neue Identität, und jede Spur darunter
-/// eine neue Kennung — obwohl es dieselbe Datei und dieselbe Spur ist. Eine Kennung, die sich ändert,
-/// während das Ding bleibt, ist keine Kennung. Ab Schema 22 ist sie zufällig, einmalig und unveränderlich.
+/// WHY OWN IDENTIFIERS: until schema 21 the identifier of a medium was its OSHash and that of a track
+/// "&lt;hash&gt;|&lt;position&gt;". Both are a statement about the CONTENT, not about the THING: a
+/// newly tagged container gets a new hash, hence a new identity, and every track below it
+/// a new identifier — although it is the same file and the same track. An identifier that changes
+/// while the thing stays is no identifier. From schema 22 on it is random, unique and immutable.
 /// </para>
 /// <para>
-/// F-M676 (Betreiber-Korrektur 22.11.2026): DIE ID IST EINE LESBARE TEXTSÄULE, und ihre MARKE sagt die
-/// Ebene — <c>[xxxx]</c> Pack, <c>#yyyyy</c> Datei, <c>#yyyyy#zzz</c> eingebettete Spur,
-/// <c>#yyyyy&amp;zzz</c> Seitenwagen. Die Datei-Id steckt in der Spur-Id, ein zweites Feld daneben wäre
-/// eine zweite Aussage über dieselbe Sache. Kapazität: 61^4 = 13 845 841 Packs, 61^5 = 844 596 301
-/// Dateien, 61^3 = 226 981 Spuren je Datei.
+/// F-M676 (operator correction 22.11.2026): THE ID IS A READABLE TEXT COLUMN, and its MARK says the
+/// level — <c>[xxxx]</c> pack, <c>#yyyyy</c> file, <c>#yyyyy#zzz</c> embedded track,
+/// <c>#yyyyy&amp;zzz</c> sidecar. The file id is contained in the track id; a second field beside it would be
+/// a second statement about the same thing. Capacity: 61^4 = 13 845 841 packs, 61^5 = 844 596 301
+/// files, 61^3 = 226 981 tracks per file.
 /// </para>
 /// <para>
-/// DAS ALPHABET: <c>1-9a-zA-Z</c> — 61 Zeichen. Die <c>0</c> fehlt ABSICHTLICH: sie ist reiner Füller für
-/// ein leeres Segment. Damit ist „leer" von „vergeben" unterscheidbar, ohne dass eine Null in einem
-/// echten Segment stehen kann, und eine Id lässt sich eindeutig zurücklesen.
+/// THE ALPHABET: <c>1-9a-zA-Z</c> — 61 characters. The <c>0</c> is missing DELIBERATELY: it is a pure filler for
+/// an empty segment. That makes "empty" distinguishable from "assigned", without a zero ever being able to
+/// stand in a real segment, and an id can be read back unambiguously.
 /// </para>
 /// </summary>
 public static class ScribeIds
 {
-    /// <summary>Das Alphabet der echten Segmente: <c>1-9a-zA-Z</c> (61 Zeichen), ohne die Null.</summary>
+    /// <summary>The alphabet of real segments: <c>1-9a-zA-Z</c> (61 characters), without the zero.</summary>
     public const string Alphabet = "123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-    /// <summary>Länge des Pack-Segments (<c>xxxx</c>).</summary>
+    /// <summary>Length of the pack segment (<c>xxxx</c>).</summary>
     public const int PackSegment = 4;
 
-    /// <summary>Länge des Datei-Segments (<c>yyyyy</c>).</summary>
+    /// <summary>Length of the file segment (<c>yyyyy</c>).</summary>
     public const int FileSegment = 5;
 
-    /// <summary>Länge des Spur-Segments (<c>zzz</c>).</summary>
+    /// <summary>Length of the track segment (<c>zzz</c>).</summary>
     public const int TrackSegment = 3;
 
     /// <summary>
-    /// F-M676: die drei Marken, die eine Id traegt. Keine von ihnen steht im Alphabet <c>1-9a-zA-Z</c>,
-    /// also ist keine Form mit einer anderen verwechselbar.
+    /// F-M676: the three marks an id carries. None of them is in the alphabet <c>1-9a-zA-Z</c>,
+    /// so no form can be confused with another.
     /// </summary>
     public const char PackOpen = '[';
 
-    /// <summary>F-M676: die schliessende Klammer einer Pack-Id.</summary>
+    /// <summary>F-M676: the closing bracket of a pack id.</summary>
     public const char PackClose = ']';
 
-    /// <summary>F-M676: die Marke der Datei-Ebene und der eingebetteten Spur.</summary>
+    /// <summary>F-M676: the mark of the file level and of the embedded track.</summary>
     public const char FileMark = '#';
 
-    /// <summary>F-M676: das Zeichen, das im dritten Feld eine Spur als SEITENWAGEN ausweist.</summary>
+    /// <summary>F-M676: the character that marks a track as a SIDECAR in the third field.</summary>
     public const char SidecarMark = '&';
 
-    /// <summary>Der Füller eines leeren Segments (ein ganzes Segment aus Nullen).</summary>
+    /// <summary>The filler of an empty segment (a whole segment of zeros).</summary>
     public const char Filler = '0';
 
-    /// <summary>Kapazität des Pack-Segments (61^4 = 13 845 841).</summary>
+    /// <summary>Capacity of the pack segment (61^4 = 13 845 841).</summary>
     public static readonly long PackCapacity = Capacity(PackSegment);
 
-    /// <summary>Kapazität des Datei-Segments (61^5 = 844 596 301).</summary>
+    /// <summary>Capacity of the file segment (61^5 = 844 596 301).</summary>
     public static readonly long FileCapacity = Capacity(FileSegment);
 
-    /// <summary>Kapazität des Spur-Segments (61^3 = 226 981) — je Datei.</summary>
+    /// <summary>Capacity of the track segment (61^3 = 226 981) — per file.</summary>
     public static readonly long TrackCapacity = Capacity(TrackSegment);
 
     private static long Capacity(int length)
@@ -91,7 +91,7 @@ public static class ScribeIds
         return n;
     }
 
-    /// <summary>Wahr, wenn das Segment die richtige Länge hat und nur Zeichen des Alphabets trägt.</summary>
+    /// <summary>True when the segment has the right length and carries only characters of the alphabet.</summary>
     /// <param name="segment">The segment to test.</param>
     /// <param name="length">Expected length.</param>
     /// <returns>True for a real (non-empty) segment.</returns>
@@ -113,7 +113,7 @@ public static class ScribeIds
         return true;
     }
 
-    /// <summary>Wahr, wenn das Segment leer ist (<c>""</c> oder der Füller des Segments).</summary>
+    /// <summary>True when the segment is empty (<c>""</c> or the filler of the segment).</summary>
     /// <param name="segment">The segment to test.</param>
     /// <param name="length">Length of the segment's level.</param>
     /// <returns>True for an empty segment.</returns>
@@ -121,20 +121,20 @@ public static class ScribeIds
         => string.IsNullOrEmpty(segment) || segment == new string(Filler, length);
 
     /// <summary>
-    /// F-M676 (Betreiber-Korrektur 22.11.2026): DIE ID IST DER TEXT — vier Formen, und die Marken
-    /// <c>[ ] # &amp;</c> sagen die Ebene:
+    /// F-M676 (operator correction 22.11.2026): THE ID IS THE TEXT — four forms, and the marks
+    /// <c>[ ] # &amp;</c> say the level:
     /// <list type="bullet">
     /// <item><description>Pack: <c>[xxxx]</c> — vier Zeichen in eckigen Klammern.</description></item>
-    /// <item><description>Datei: <c>#yyyyy</c> — fünf Zeichen mit vorangestelltem <c>#</c>.</description></item>
-    /// <item><description>Eingebettete Spur: <c>#yyyyy#zzz</c> — Datei-Id, <c>#</c>, drei Zeichen.</description></item>
-    /// <item><description>Seitenwagen: <c>#yyyyy&amp;zzz</c> — Datei-Id, <c>&amp;</c>, drei Zeichen.</description></item>
+    /// <item><description>File: <c>#yyyyy</c> — five characters with a leading <c>#</c>.</description></item>
+    /// <item><description>Embedded track: <c>#yyyyy#zzz</c> — file id, <c>#</c>, three characters.</description></item>
+    /// <item><description>Sidecar: <c>#yyyyy&amp;zzz</c> — file id, <c>&amp;</c>, three characters.</description></item>
     /// </list>
     /// <para>
-    /// WARUM DIE FORM SELBST SPRICHT: eine Kennung, die man nicht lesen kann, braucht ein zweites Feld,
-    /// das sie erklärt — und das zweite Feld ist eine zweite Wahrheit über dieselbe Sache. Hier steht die
-    /// Ebene in der Id, die Datei-Id steckt in Spur- und Seitenwagen-Id, und ein <c>FileId</c>-Feld daneben
-    /// wäre eine Wiederholung. <c>#</c> und <c>&amp;</c> sind nicht im Alphabet <c>1-9a-zA-Z</c>, also
-    /// können sie nie mit einem echten Zeichen verwechselt werden.
+    /// WHY THE FORM SPEAKS FOR ITSELF: an identifier that cannot be read needs a second field
+    /// that explains it — and the second field is a second truth about the same thing. Here the
+    /// level stands in the id, the file id is contained in the track and sidecar id, and a <c>FileId</c> field beside it
+    /// would be a repetition. <c>#</c> and <c>&amp;</c> are not in the alphabet <c>1-9a-zA-Z</c>, so
+    /// they can never be confused with a real character.
     /// </para>
     /// </summary>
     /// <param name="packId">The four-character pack segment.</param>
@@ -142,14 +142,14 @@ public static class ScribeIds
     public static string PackIdOf(string? packId) => PackOpen + PackPart(packId) + PackClose;
 
     /// <summary>
-    /// F-M680: das PACK-SEGMENT einer Angabe, die ein Segment oder schon eine volle Id sein darf. Wer
-    /// eine Id hineingibt, bekommt ihr Segment — sonst entsteht aus <c>[FrEI]</c> die Id <c>[[FrEI]]</c>.
-    /// Genau das passierte beim Aufstieg eines Schema-23-Stores: dort stehen die Kennungen bereits in
-    /// der lesbaren Form, und der Umbau hüllte sie ein zweites Mal ein — der Fremdschlüssel von
-    /// <c>pack_track</c> schlug zu und der ganze Aufstieg fiel in die Rolle zurück.
+    /// F-M680: the PACK SEGMENT of a value that may be a segment or already a full id. Whoever
+    /// passes an id gets its segment — otherwise <c>[FrEI]</c> produces the id <c>[[FrEI]]</c>.
+    /// Exactly that happened in a schema 23 store upgrade: there the identifiers already stand in
+    /// readable form, and the conversion wrapped them a second time — the foreign key of
+    /// <c>pack_track</c> fired and the whole upgrade fell back into its rollback.
     /// </summary>
-    /// <param name="packId">Segment oder volle Pack-Id.</param>
-    /// <returns>Das vierstellige Segment.</returns>
+    /// <param name="packId">Segment or full pack id.</param>
+    /// <returns>The four-character segment.</returns>
     private static string PackPart(string? packId)
     {
         string wert = packId ?? string.Empty;
@@ -161,28 +161,28 @@ public static class ScribeIds
         return Fill(wert, PackSegment);
     }
 
-    /// <summary>F-M676: die Id einer DATEI — <c>#yyyyy</c>.</summary>
+    /// <summary>F-M676: the id of a FILE — <c>#yyyyy</c>.</summary>
     /// <param name="fileId">The five-character file segment, or a full file id.</param>
     /// <returns>The file id.</returns>
     public static string FileIdOf(string? fileId) => "#" + FilePart(fileId);
 
-    /// <summary>F-M676: die Id einer eingebetteten SPUR — <c>#yyyyy#zzz</c>.</summary>
-    /// <param name="fileId">Das Datei-Segment oder eine volle Datei-Id.</param>
-    /// <param name="trackId">Das Spur-Segment oder eine volle Spur-Id (dann wird ihr Segment genommen).</param>
+    /// <summary>F-M676: the id of an embedded TRACK — <c>#yyyyy#zzz</c>.</summary>
+    /// <param name="fileId">The file segment or a full file id.</param>
+    /// <param name="trackId">The track segment or a full track id (then its segment is taken).</param>
     /// <returns>The track id.</returns>
     public static string TrackIdOf(string? fileId, string? trackId)
         => "#" + FilePart(fileId) + "#" + TrackPart(trackId);
 
-    /// <summary>F-M676: die Id eines SEITENWAGENS — <c>#yyyyy&amp;zzz</c>.</summary>
-    /// <param name="fileId">Das Datei-Segment oder eine volle Datei-Id.</param>
-    /// <param name="trackId">Das Spur-Segment oder eine volle Id.</param>
+    /// <summary>F-M676: the id of a SIDECAR — <c>#yyyyy&amp;zzz</c>.</summary>
+    /// <param name="fileId">The file segment or a full file id.</param>
+    /// <param name="trackId">The track segment or a full id.</param>
     /// <returns>The sidecar id.</returns>
     public static string SidecarIdOf(string? fileId, string? trackId)
         => "#" + FilePart(fileId) + "&" + TrackPart(trackId);
 
     /// <summary>
-    /// Das DATEI-SEGMENT einer Angabe, die ein Segment oder schon eine volle Id sein darf. Wer eine Id
-    /// hineingibt, bekommt ihr Segment — so entsteht aus <c>#yyyyy</c> nicht <c>##yyyyy</c>.
+    /// The FILE SEGMENT of a value that may be a segment or already a full id. Whoever passes an id
+    /// gets its segment — so <c>#yyyyy</c> does not become <c>##yyyyy</c>.
     /// </summary>
     /// <param name="fileId">Segment or full file id.</param>
     /// <returns>The five-character segment.</returns>
@@ -197,7 +197,7 @@ public static class ScribeIds
         return Fill(wert, FileSegment);
     }
 
-    /// <summary>Das SPUR-SEGMENT einer Angabe, die ein Segment oder schon eine volle Id sein darf.</summary>
+    /// <summary>The TRACK SEGMENT of a value that may be a segment or already a full id.</summary>
     /// <param name="trackId">Segment or full track id.</param>
     /// <returns>The three-character segment.</returns>
     private static string TrackPart(string? trackId)
@@ -208,8 +208,8 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// F-M676: die DATEI-ID, die in einer Spur- oder Seitenwagen-Id steckt (<c>#yyyyy</c>) — oder die Id
-    /// selbst, wenn sie schon eine Datei-Id ist. Leer, wenn die Form nicht passt.
+    /// F-M676: the FILE ID contained in a track or sidecar id (<c>#yyyyy</c>) — or the id
+    /// itself when it already is a file id. Empty when the form does not fit.
     /// </summary>
     /// <param name="id">A track, sidecar or file id.</param>
     /// <returns>The file id, or an empty string.</returns>
@@ -224,7 +224,7 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// F-M676: das SPUR-SEGMENT einer Spur- oder Seitenwagen-Id (<c>zzz</c>), leer für eine Datei-Id.
+    /// F-M676: the TRACK SEGMENT of a track or sidecar id (<c>zzz</c>), empty for a file id.
     /// </summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>The three-character segment, or an empty string.</returns>
@@ -239,21 +239,21 @@ public static class ScribeIds
         return marke == '#' || marke == SidecarMark ? id.Substring(FileSegment + 2) : string.Empty;
     }
 
-    /// <summary>F-M676: wahr, wenn die Id die Form eines Seitenwagens hat (<c>#yyyyy&amp;zzz</c>).</summary>
+    /// <summary>F-M676: true when the id has the form of a sidecar (<c>#yyyyy&amp;zzz</c>).</summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>True for a sidecar id.</returns>
     public static bool IsSidecarId(string? id)
         => !string.IsNullOrEmpty(id) && id.Length == 2 + FileSegment + TrackSegment
            && id[0] == '#' && id[FileSegment + 1] == SidecarMark;
 
-    /// <summary>F-M676: wahr, wenn die Id die Form einer eingebetteten Spur hat (<c>#yyyyy#zzz</c>).</summary>
+    /// <summary>F-M676: true when the id has the form of an embedded track (<c>#yyyyy#zzz</c>).</summary>
     /// <param name="id">A track or sidecar id.</param>
     /// <returns>True for an embedded track id.</returns>
     public static bool IsTrackId(string? id)
         => !string.IsNullOrEmpty(id) && id.Length == 2 + FileSegment + TrackSegment
            && id[0] == '#' && id[FileSegment + 1] == '#';
 
-    /// <summary>F-M676: wahr, wenn die Id die Form eines Packs hat (<c>[xxxx]</c>).</summary>
+    /// <summary>F-M676: true when the id has the form of a pack (<c>[xxxx]</c>).</summary>
     /// <param name="id">A pack id.</param>
     /// <returns>True for a pack id.</returns>
     public static bool IsPackId(string? id)
@@ -261,7 +261,7 @@ public static class ScribeIds
            && id[0] == '[' && id[^1] == ']'
            && IsSegment(id.Substring(1, PackSegment), PackSegment);
 
-    /// <summary>F-M676: wahr, wenn die Id die Form einer Datei hat (<c>#yyyyy</c>).</summary>
+    /// <summary>F-M676: true when the id has the form of a file (<c>#yyyyy</c>).</summary>
     /// <param name="id">A file id.</param>
     /// <returns>True for a file id.</returns>
     public static bool IsFileId(string? id)
@@ -269,8 +269,8 @@ public static class ScribeIds
            && id[0] == '#' && IsSegment(id.Substring(1), FileSegment);
 
     /// <summary>
-    /// F-M676: liest eine Spur- oder Seitenwagen-Id in ihre Teile. Eine Datei-Id liefert Datei und eine
-    /// leere Spur; ein Pack liefert nichts.
+    /// F-M676: reads a track or sidecar id into its parts. A file id yields the file and an
+    /// empty track; a pack yields nothing.
     /// </summary>
     /// <param name="id">The id.</param>
     /// <param name="fileId">The file part, empty when the id is not of that shape.</param>
@@ -305,14 +305,14 @@ public static class ScribeIds
         return true;
     }
 
-    /// <summary>Füllt ein Segment auf seine Breite; ein leeres wird zur Nullenfolge.</summary>
+    /// <summary>Pads a segment to its width; an empty one becomes the run of zeros.</summary>
     /// <param name="segment">The segment.</param>
     /// <param name="length">Its width.</param>
     /// <returns>The padded segment.</returns>
     public static string Fill(string? segment, int length)
         => string.IsNullOrEmpty(segment) ? new string(Filler, length) : segment;
 
-    /// <summary>Ein zufälliges Segment der genannten Breite aus dem Alphabet (kryptografisch).</summary>
+    /// <summary>A random segment of the stated width from the alphabet (cryptographic).</summary>
     /// <param name="length">Segment width.</param>
     /// <returns>A fresh segment.</returns>
     public static string NewSegment(int length)
@@ -322,9 +322,9 @@ public static class ScribeIds
         RandomNumberGenerator.Fill(puffer);
         for (int i = 0; i < length; i++)
         {
-            // 256 ist kein Vielfaches von 61; der Modulo neigt die ersten Zeichen leicht. Für eine
-            // Kennung, die nur eindeutig sein muss, ist das ohne Belang — und der Aufrufer prüft
-            // ohnehin gegen den Bestand.
+            // 256 is not a multiple of 61; the modulo leans slightly towards the first characters. For an
+            // identifier that only has to be unique, that does not matter — and the caller checks
+            // against the store anyway.
             sb.Append(Alphabet[puffer[i] % Alphabet.Length]);
         }
 
@@ -332,10 +332,10 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// Eine frische Pack-Kennung, geprüft gegen den Bestand. Die Prüfung ist kein Formalismus: 4 Zeichen
-    /// sind 13,8 Millionen Möglichkeiten, und eine doppelte Kennung wäre zwei Packs unter einem Namen.
+    /// A fresh pack identifier, checked against the store. The check is no formality: 4 characters
+    /// are 13.8 million possibilities, and a duplicate identifier would be two packs under one name.
     /// </summary>
-    /// <param name="besetzt">Prüft, ob eine Kennung schon vergeben ist.</param>
+    /// <param name="besetzt">Checks whether an identifier is already taken.</param>
     /// <returns>A fresh, unused pack segment.</returns>
     public static string NewPackId(Func<string, bool> besetzt)
     {
@@ -351,8 +351,8 @@ public static class ScribeIds
         throw new InvalidOperationException("no free pack id after 1000 attempts");
     }
 
-    /// <summary>Eine frische Datei-Kennung, geprüft gegen den Bestand.</summary>
-    /// <param name="besetzt">Prüft, ob eine Kennung schon vergeben ist.</param>
+    /// <summary>A fresh file identifier, checked against the store.</summary>
+    /// <param name="besetzt">Checks whether an identifier is already taken.</param>
     /// <returns>A fresh, unused file segment.</returns>
     public static string NewFileId(Func<string, bool> besetzt)
     {
@@ -369,11 +369,11 @@ public static class ScribeIds
     }
 
     /// <summary>
-    /// Eine frische Spur-Kennung INNERHALB einer Datei, geprüft gegen den Bestand dieser Datei. Der
-    /// Nummernkreis ist je Datei; 226 981 Möglichkeiten stehen für die Spuren und Seitenwagen EINER
-    /// Datei zur Verfügung, und keine Kennung wird je wiederverwendet.
+    /// A fresh track identifier WITHIN a file, checked against this file's store. The
+    /// number space is per file; 226 981 possibilities are available for the tracks and sidecars of ONE
+    /// file, and no identifier is ever reused.
     /// </summary>
-    /// <param name="besetzt">Prüft, ob eine Kennung in dieser Datei schon vergeben ist.</param>
+    /// <param name="besetzt">Checks whether an identifier is already taken in this file.</param>
     /// <returns>A fresh, unused track segment.</returns>
     public static string NewTrackId(Func<string, bool> besetzt)
     {
@@ -389,7 +389,7 @@ public static class ScribeIds
         throw new InvalidOperationException("no free track id after 1000 attempts");
     }
 
-    /// <summary>Die Kapazität eines Segments als Text, für Doku und Diagnose.</summary>
+    /// <summary>The capacity of a segment as text, for documentation and diagnostics.</summary>
     /// <param name="length">Segment width.</param>
     /// <returns>The capacity.</returns>
     public static string CapacityText(int length)

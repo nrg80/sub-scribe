@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.145
-**Status:** Implementation — v12.4.2.227.
+**Status:** Implementation — v12.4.2.229.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -36,7 +36,7 @@ states the rule, its constants, its ground and its test.**
 - [7. OSHash Refresh](specification/07-oshash-refresh.md) — 3 requirements
 - [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
 
-- [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 89 requirements
+- [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 90 requirements
 - [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 45 requirements
 - [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 30 requirements
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
@@ -64,3 +64,6 @@ home — the chapter file — and its `F-M` number never moves, even when a chap
 
 The body of a chapter is never copied here. A reader follows the contents, a script reads the chapter
 files in numeric order. Both see the same text.
+
+Die Marken beider Richtungen (Quittung, Download-Marke, verbrannt, Striche, Feuer-Umfang, Licht)
+stehen zentral in [MARKEN.md](MARKEN.md).

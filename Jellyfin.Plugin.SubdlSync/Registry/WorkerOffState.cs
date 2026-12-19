@@ -66,8 +66,8 @@ public static class WorkerOffState
             // F-M445 (operator decision 02.11.2026): the postprocessing has no cadence of its own any
             // more — it is armed by every finished upload run. It is therefore exactly as far "off" as
             // the upload direction is: no uploads means nothing to resolve.
-            // F-M769: „ist der Upload aus" ist die Frage nach dem Schalter der HAUPTSUCHE — sie wird
-            // über ihre Fähigkeit gewählt (IsMainSearch), nicht über ihren Namen.
+            // F-M769: "is the upload off" is the question about the switch of the MAIN SEARCH — it is
+            // chosen by its capability (IsMainSearch), not by its name.
             return !Sources.SourceRegistry.MainSearchUploadOn(config);
         }
 

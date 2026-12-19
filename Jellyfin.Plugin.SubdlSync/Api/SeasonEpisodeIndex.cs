@@ -34,7 +34,7 @@ public static class SeasonEpisodeIndex
     /// <summary>One answer per (imdb id, season) per plugin lifetime — a season never changes.</summary>
     private static readonly Dictionary<(string ImdbId, int Season), IReadOnlyList<int>> Cache = new();
 
-    /// <summary>F-M967: Deckel fuer die Staffel-Antworten; darueber beginnt der Prozess-Cache neu.</summary>
+    /// <summary>F-M967: cap for the season answers; beyond it the in-process cache starts over.</summary>
     private const int CacheCeiling = 5000;
 
     /// <summary>
@@ -93,9 +93,9 @@ public static class SeasonEpisodeIndex
     }
 
     /// <summary>
-    /// F-M1087: EIN Client fuer den Staffel-Index. Vorher baute jede Frage einen eigenen HttpClient
-    /// samt Handler-Kette — je Serie und Staffel einer. Der Handler traegt den Verbindungspool, also
-    /// kostete jeder Aufruf Pool, Handler und Puffer, und die Verbindungen wurden nie wiederverwendet.
+    /// F-M1087: ONE client for the season index. Previously every question built its own HttpClient
+    /// plus a handler chain — one per series and season. The handler carries the connection pool, so
+    /// every call cost a pool, a handler and a buffer, and the connections were never reused.
     /// </summary>
     private static readonly Lazy<HttpClient> IndexHttp = new(
         () =>
@@ -190,13 +190,13 @@ public static class SeasonEpisodeIndex
 
         try
         {
-            // F-M779: der Staffel-Index baute sich einen EIGENEN HttpClient und ging damit an der Ablage
-            // vorbei — dieselbe Staffel wurde also zweimal geholt, einmal aus dem Regal und einmal am Regal
-            // vorbei. Jetzt haengt die Kette am selben Handler (F-M555): Schluessel ist die Adresse ohne
-            // api_key, abgelegt wird nur ein Status 200.
-            // F-M547/F-M783: die Ablage sitzt AUSSEN, der Takt INNEN. Ein Treffer wird von der Ablage
-            // beantwortet, bevor die Kette den Takt ueberhaupt erreicht — er kostet also keine Pause. Erst
-            // ein echter Abruf geht durch PacingHandler und Retry, genau wie im Haupt-Client.
+            // F-M779: the season index built an HttpClient of its OWN and thereby walked past the
+            // shelf — the same season was fetched twice, once from the shelf and once past
+            // the shelf. Now the chain hangs on the same handler (F-M555): the key is the address without
+            // api_key, and only a status 200 is stored.
+            // F-M547/F-M783: the shelf sits OUTSIDE, the pacing INSIDE. A hit is answered by the
+            // shelf before the chain even reaches the pacer — so it costs no pause. Only
+            // a real fetch goes through PacingHandler and retry, exactly as in the main client.
             var http = IndexHttp.Value; // F-M1087
             string url = $"{TmdbBase}/tv/{tmdbId}/season/{season}?api_key={Uri.EscapeDataString(tmdbApiKey)}";
             using var resp = await http.GetAsync(url, ct).ConfigureAwait(false);

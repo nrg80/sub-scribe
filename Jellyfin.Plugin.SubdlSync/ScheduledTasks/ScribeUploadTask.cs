@@ -96,10 +96,10 @@ public class ScribeUploadTask : IScheduledTask
             return;
         }
 
-        // F-M886 gestrichen (Betreiber-Entscheid 30.11.2026, siehe ScribeDownloadTask): der Anker tritt
-        // nicht mehr zurueck, solange ein Feuer ansteht. F-M897: der Umfang des Feuers wird abgeholt —
-        // beim Upload dient er der Statuszeile, geschnitten wird keine Engine-Liste (die Abgabe waehlt
-        // ihre Quelle je Untertitel).
+        // F-M886 dropped (operator decision 30.11.2026, see ScribeDownloadTask): the anchor no longer
+        // steps back while a firing is pending. F-M897: the scope of the firing is fetched —
+        // on upload it serves the status line, no engine list is cut (the submission chooses
+        // its source per subtitle).
         var scope = ScribeSchedulerCoordinator.Instance?.TakeFiredScope(upload: true);
 
         // F-M111 (user decision 12.09.2026): the task hands over to the event
@@ -114,8 +114,8 @@ public class ScribeUploadTask : IScheduledTask
             RecordWorker(plugin, Registry.WorkerRunRegistry.Outcome.Failed, "dispatcher unavailable");
             return;
         }
-        // F-M1027: der Beginn dieser Aufgabe, damit ein spaeterer Abschluss nur die Zeile schliesst,
-        // die dieser Lauf selbst angelegt hat.
+        // F-M1027: the start of this task, so that a later completion only closes the row
+        // that this run created itself.
         DateTime startUtc = DateTime.UtcNow;
         var started = dispatcher.TriggerCycle("scheduled-upload", scope);
         if (!started)
@@ -129,11 +129,11 @@ public class ScribeUploadTask : IScheduledTask
             // The cycle's real end. A false return means the wait cap expired while the cycle was
             // still working — the seeder, not this task, is the honest status source then. This task
             // does no work of its own: it starts the cycle and waits.
-            // F-M919 (Betreiber-Auftrag 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
-            // total queue"): dieser Task tut keine eigene Arbeit - er wartet auf den Zyklus. Damit der
-            // Balken in Jellyfins Aufgabenliste trotzdem wandert, meldet der Wartende den Live-Stand der
-            // Richtung alle drei Sekunden. Vorher blieb der Balken ohne Wert, weil der Verteiler seinen
-            // Fortschritt an ein Progress-Objekt ohne Empfaenger gab.
+            // F-M919 (operator order 06.12.2026: "the bar, run the correct percentage ... as a ratio of the
+            // total queue"): this task does no work of its own - it waits for the cycle. So that the
+            // bar in Jellyfin's task list still moves, the waiting task reports the live state of the
+            // direction every three seconds. Previously the bar stayed without a value because the dispatcher gave its
+            // progress to a progress object without a receiver.
             var warte = dispatcher.WaitForCycleAsync(TimeSpan.FromMinutes(30), cancellationToken);
             progress?.Report(1);
             while (!warte.IsCompleted)
@@ -201,10 +201,10 @@ public class ScribeUploadTask : IScheduledTask
         }
         finally
         {
-            // F-M1027 (Bediener 14.12.2026: „Jetzt ist upload und download kaputt"): dieselbe Zusicherung
-            // fuer die Upload-Zeile. Endet diese Aufgabe, waehrend ihre Zeile noch auf „run" steht, wird
-            // sie mit dem Ergebnis des Laufs geschlossen — sonst faerbt der naechste Neustart sie rot,
-            // obwohl der Lauf fertig wurde.
+            // F-M1027 (operator 14.12.2026: "Now upload and download are broken"): the same assurance
+            // for the upload row. If this task ends while its row still says "run", it is
+            // closed with the result of the run — otherwise the next restart paints it red,
+            // although the run did finish.
             try
             {
                 var zeile = plugin.WorkerRuns.List()

@@ -50,3 +50,9 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T618:** Ein geholter Behaelter ohne passende Folge zaehlt (F-M1033), in `subf2m`. **2 Pruefungen**. Ein frisch geladenes Staffel-ZIP ohne die gewuenschte Folge meldet sich als Behaelter mit zwei Eintraegen und ohne Fehler; derselbe Fall kommt danach aus der Ablage, ohne zweite Anfrage.
 
+**T692:** Die Vorpruefung fragt die falsche Adresse (F-M606), in `moviesubtitles`. **2 Pruefungen**. Auf der Buchstabenseite (`add.php?let=…`) steht kein Upload-Formular, und die Formularseite (`add.php?tvid=…`) traegt den Sprachwaehler, aber kein `movie-`. Damit ist belegt, dass die heutige Pruefung (let-Adresse mit drei Merkmalen) nie zustimmen kann; geaendert wird hier nichts.
+
+**T693:** Die Vorpruefung fragt das Formular selbst (F-M1112), in `moviesubtitles`. **2 Pruefungen**. Mit vorhandenem Eintrag wird `add.php?tvid=<Nummer>` gefragt und die Formularseite als Ja gelesen; antwortet dieselbe Adresse mit der Buchstabenseite, gilt das als Nein. Der Code fragt damit nie mehr `let`.
+
+**T694:** Untere und obere Grenze fuer den Datei-Cache (F-M1113), in `archivecache`. **5 Pruefungen**. Die Grenzen stehen als Konstanten (1/90 Tage, 8/1024 MB); `Days(0)` und `Megabytes(0)` fallen auf die Untergrenze, `Days(91)` und `Megabytes(2048)` auf die Obergrenze. Der Download-Lauf gibt die gedeckelten Werte an die Ablage, die beiden Felder tragen die Grenzen als `min`/`max`, und der GUI-Text nennt die Extrakte als Mitverbraucher.
+

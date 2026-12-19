@@ -19,9 +19,9 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M730: die Selbstauskunft von SubDL — zwei Lichter (API und Anmeldung) und die Zahlen des
-/// Kontingents. Vorher baute die Statusseite dafür zwei eigene Clients und las Schlüssel, Konto und
-/// Passwort aus der Plugin-Konfiguration; jetzt fragt sie diese Engine.
+/// F-M730: SubDL's self-report — two lights (API and login) and the numbers of the
+/// quota. Previously the status page built two clients of its own for this and read key, account and
+/// password from the plugin configuration; now it asks this engine.
 /// </summary>
 public sealed class SubdlStatus : ISourceStatus
 {
@@ -35,8 +35,8 @@ public sealed class SubdlStatus : ISourceStatus
     /// <summary>
     /// Initializes a new instance of the <see cref="SubdlStatus"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger).</param>
-    /// <param name="settings">Die Einstellungen aus der eigenen Datei dieser Quelle.</param>
+    /// <param name="context">What the plugin hands over (HttpClient, logger).</param>
+    /// <param name="settings">The settings from this source's own file.</param>
     public SubdlStatus(SourceEngineContext context, SourceSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -81,19 +81,19 @@ public sealed class SubdlStatus : ISourceStatus
                 QuotaRead.Spent => SourceQuotaState.Spent,
                 _ => SourceQuotaState.Unreadable,
             },
-            // F-M811: der Tarif gehört zur Auskunft — dieselbe /me-Antwort, die die Zähler liefert.
+            // F-M811: the plan belongs to the report — the same /me answer that delivers the counters.
             Plan: zahlen?.PlanName,
             Limit: (forDownload ? zahlen?.DownloadsLimit : zahlen?.SearchLimit) ?? 0,
             Remaining: (forDownload ? zahlen?.DownloadsRemaining : zahlen?.SearchRemaining) ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                // F-M894: die Frist kommt aus der Antwort der Quelle — eine Umrechnung darf den Lauf nicht toeten.
+                // F-M894: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null)
         {
             KeepsQuota = true,
-            // F-M1045: die Antwort von /me nennt ihr Fenster selbst (`"period": "day"` bei `search` und
-            // `downloads`). Vorher las die Zeile „SubDL.com downloads 16 / 50" ohne Einheit, obwohl die
-            // Einheit in derselben Antwort stand (Betreiberbefund 15.12.2026: „no hour or day").
+            // F-M1045: the /me answer names its window itself (`"period": "day"` for `search` and
+            // `downloads`). Previously the line read "SubDL.com downloads 16 / 50" without a unit, although the
+            // unit stood in the same answer (operator finding 15.12.2026: "no hour or day").
             Period = (forDownload ? zahlen?.DownloadsPeriod : zahlen?.SearchPeriod),
         };
     }
@@ -139,9 +139,9 @@ public sealed class SubdlStatus : ISourceStatus
                 "SubDL.com API",
                 gelesen == QuotaRead.Unreadable ? SourceHealth.Bad : SourceHealth.Good,
                 Configured: true,
-                // F-M742: „reachable" — und KEINE Zahlen. Was das Kontingent verbraucht hat, steht in
-                // den Balken darüber; die Ampel sagt nur, ob die Adresse antwortet. Vorher stand hier
-                // „Suche 201/2000, Downloads 50/50" und damit dieselbe Aussage ein zweites Mal.
+                // F-M742: "reachable" — and NO numbers. What the quota consumed stands in
+                // the bars above; the light only says whether the address answers. Previously this read
+                // "search 201/2000, downloads 50/50", the same statement a second time.
                 Message: gelesen == QuotaRead.Unreadable
                     ? "not reachable"
                     : "reachable"));
@@ -176,9 +176,9 @@ public sealed class SubdlStatus : ISourceStatus
             {
                 licht = SourceHealth.Bad;
 
-                // F-M742: die Meldung der Ampel ist die alte, englische und sagt, was zu tun ist —
-                // nicht die Ausnahmebotschaft der Engine. Drei Faelle, die der Betreiber
-                // unterscheiden muss: falsches Passwort, falscher Schluessel, zu schnell.
+                // F-M742: the light's message is the old, English one and says what to do —
+                // not the engine's exception message. Three cases the operator
+                // has to tell apart: wrong password, wrong key, too fast.
                 meldung = ex.Message.Contains("credentials wrong", StringComparison.OrdinalIgnoreCase)
                     ? "wrong username/password"
                     : ex.Message.Contains("not authorized", StringComparison.OrdinalIgnoreCase)
@@ -201,7 +201,7 @@ public sealed class SubdlStatus : ISourceStatus
             DownloadLimit: zahlen?.DownloadsLimit ?? 0,
             DownloadRemaining: zahlen?.DownloadsRemaining ?? -1,
             ResetAtUtc: zahlen?.ResetAtUtc is { } r
-                // F-M894: die Frist kommt aus der Antwort der Quelle — eine Umrechnung darf den Lauf nicht toeten.
+                // F-M894: the deadline comes from the source's answer — a conversion must not kill the run.
                 ? UtcGuard.ToOffset(r)
                 : null,
             LatencyMs: uhr.ElapsedMilliseconds);

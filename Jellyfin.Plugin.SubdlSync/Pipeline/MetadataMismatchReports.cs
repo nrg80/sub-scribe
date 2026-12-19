@@ -16,8 +16,8 @@ namespace Jellyfin.Plugin.SubScribe.Pipeline;
 /// <summary>
 /// F-M531: the report about a metadata format mismatch — the attribute, the subtitle, nothing else.
 /// <para>
-/// Operator wording (17.11.2026): "Nur was verkehrt ist: Metadata format mismatch. Das betroffene
-/// attribut und betroffene sub. Automated report by…. Keine Geschichten erzählen." So the text is a
+/// Operator wording (17.11.2026): "Only what is wrong: Metadata format mismatch. The affected
+/// attribute and affected sub. Automated report by…. No telling stories." So the text is a
 /// heading, one attribute line, one subtitle line, the attribution. No cause, no history, no
 /// suggestion — the reader at SubDL sees what is wrong and where, and that is the whole report.
 /// </para>

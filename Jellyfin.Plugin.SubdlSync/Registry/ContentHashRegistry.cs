@@ -290,34 +290,34 @@ public sealed class ContentHashRegistry : IDisposable
     // ------------------------------------------------------------ media (area 2)
 
     /// <summary>
-    /// F-M512: die Medienart, die der STORE für dieses Medium festhält — wahr = Serie, falsch = Film,
-    /// <c>null</c> = die Zeile sagt nichts.
+    /// F-M512: the media kind that the STORE holds for this medium — true = series, false = movie,
+    /// <c>null</c> = the row says nothing.
     /// <para>
-    /// WARUM DIESE QUELLE ZULÄSSIG IST: <see cref="FileEntity.IsSeries"/> ist der einzige Ort, an dem
-    /// ein früherer Lauf die TMDb-korrigierte Art hinterlegt hat — <see cref="PatchMediaMetadata"/>
-    /// schreibt sie zusammen mit den Kennungen, und <c>true</c> kann nur entstehen, wenn Staffel oder
-    /// Folge wirklich aufgelöst wurden. Die Datei-Auflösung der Pipelines darf Jellyfins Typ
-    /// überschreiben (UploadPipeline: Dateiname, dann TMDb); ohne diese Zeile würde der Einreiher die
-    /// überschriebene Art nicht sehen und die Adresse der Familie am falschen Typ wählen.
+    /// WHY THIS SOURCE IS PERMISSIBLE: <see cref="FileEntity.IsSeries"/> is the only place where
+    /// an earlier run deposited the TMDb-corrected kind — <see cref="PatchMediaMetadata"/>
+    /// writes it together with the identifiers, and <c>true</c> can only arise when season or
+    /// episode were really resolved. The file resolution of the pipelines may override
+    /// Jellyfin's type (UploadPipeline: file name, then TMDb); without this row the enqueuer would
+    /// not see the overridden kind and would choose the family address at the wrong type.
     /// </para>
     /// <para>
-    /// ES IST EINE ABFRAGE, KEIN NETZZUGRIFF: ein Nachschlagen über den Primärschlüssel
-    /// (<c>media.Id</c> = der Medien-Hash), kein TMDb-Aufruf, kein Dateizugriff — der Hash kommt vom
-    /// Aufrufer. Deshalb darf die Frage im Scan je Item gestellt werden.
+    /// IT IS A QUERY, NOT A NETWORK ACCESS: a lookup via the primary key
+    /// (<c>media.Id</c> = the media hash), no TMDb call, no file access — the hash comes from the
+    /// caller. That is why the question may be asked per item in the scan.
     /// </para>
     /// <para>
-    /// <c>false</c> TRÄGT NUR MIT BELEG. Die Spalte ist ein <c>bool</c> ohne „unbekannt": jede Zeile,
-    /// die irgendein Lauf anlegt (<c>EnsureMedia</c> in der Beobachtung, <c>MarkSearched</c>, ein
-    /// Seitenträger), steht auf <c>false</c>, ohne dass je jemand die Art geprüft hätte. Eine Serie
-    /// mit einer solchen Zeile als Film zu lesen wäre genau der Fehler, den F-M512 schliesst — nur
-    /// andersherum. Als Film zählt die Zeile deshalb erst, wenn ein Lauf sie WIRKLICH aufgelöst hat:
-    /// dann stehen IMDb-/TMDb-Kennungen da (derselbe Patch, derselbe Aufruf), und die Art ist
-    /// <c>false</c>, weil sie keine Serie ist. Fehlt beides, antwortet diese Methode <c>null</c> —
-    /// „lieber ein Item zu viel" (F-M499/F-M509): der Aufrufer fällt dann auf Jellyfins Typ zurück.
+    /// <c>false</c> CARRIES ONLY WITH EVIDENCE. The column is a <c>bool</c> without "unknown": every row
+    /// that some run creates (<c>EnsureMedia</c> in the observation, <c>MarkSearched</c>, a
+    /// page carrier) stands at <c>false</c>, without anyone ever having checked the kind. To read a series
+    /// with such a row as a movie would be exactly the error that F-M512 closes — only
+    /// the other way round. That is why the row counts as a movie only once a run has REALLY resolved it:
+    /// then the IMDb/TMDb identifiers stand there (the same patch, the same call), and the kind is
+    /// <c>false</c>, because it is no series. If both are missing, this method answers <c>null</c> —
+    /// "rather one item too many" (F-M499/F-M509): the caller then falls back on Jellyfin's type.
     /// </para>
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash (OSHash) des Mediums; leer heisst „kein Medium bekannt".</param>
-    /// <returns>Wahr für eine Serie, falsch für einen aufgelösten Film, null wenn die Zeile nichts sagt.</returns>
+    /// <param name="mediaHash">Media hash (OSHash) of the medium; empty means "no medium known".</param>
+    /// <returns>True for a series, false for a resolved movie, null when the row says nothing.</returns>
     public bool? MediaKindIsSeries(string? mediaHash)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -331,14 +331,14 @@ public sealed class ContentHashRegistry : IDisposable
             return null;
         }
 
-        // Staffel/Episode sind der zweite, unabhängige Beleg derselben Aussage — sie stehen nur bei
-        // einer Serie, und ein Bestand aus älteren Builds kann sie ohne IsSeries tragen.
+        // Season/episode are the second, independent evidence of the same statement — they exist only for
+        // a series, and an inventory from older builds can carry them without IsSeries.
         if (row.IsSeries || row.Season is > 0 || row.Episode is > 0)
         {
             return true;
         }
 
-        // Aufgelöst und trotzdem keine Serie: die Kennungen beweisen den Lauf, nicht die Schreibweise.
+        // Resolved and still no series: the identifiers prove the run, not the spelling.
         return !string.IsNullOrWhiteSpace(row.ImdbId) || !string.IsNullOrWhiteSpace(row.TmdbId)
             ? false
             : (bool?)null;
@@ -358,22 +358,22 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>Record or null.</returns>
     public FileEntity? GetMedia(string mediaHash) => _db.Files.FindById(mediaHash);
 
-    // ------------------------------------------------- F-M517: die Zeile über den PFAD
-    // Der Medien-Hash ist die Identität einer Zeile — aber er ist nicht immer zu haben: eine Datei,
-    // die (noch) nicht gelesen werden kann (fehlendes Ziel eines Symlinks, Rechte, ein Lauf, der die
-    // Datei nach dem Schreiben eines Tags noch nicht wieder gehasht hat), liefert `GetMediaHash`
-    // = null. Die ZEILE existiert dann trotzdem, denn sie wurde von einem früheren Lauf über ihren
-    // Hash angelegt und trägt ihren Pfad. Genau diese Zeile ist über `Path` eindeutig adressierbar.
+    // ------------------------------------------------- F-M517: the row via the PATH
+    // The media hash is the identity of a row — but it is not always available: a file
+    // that cannot (yet) be read (missing target of a symlink, permissions, a run that has not
+    // re-hashed the file after writing a tag) delivers `GetMediaHash`
+    // = null. The ROW still exists then, because an earlier run created it via its
+    // hash and it carries its path. Exactly this row is uniquely addressable via `Path`.
     //
-    // Geschrieben wird dieselbe Spalte (MsubMovieId/TvstShowId) — es gibt keinen zweiten Speicherweg,
-    // nur einen zweiten Weg, die Zeile zu FINDEN. Ist der Pfad nicht eindeutig (keine Zeile, oder
-    // mehrere), wird NICHTS geschrieben: geraten wird hier nicht.
+    // What is written is the same column (MsubMovieId/TvstShowId) — there is no second storage path,
+    // only a second way to FIND the row. If the path is not unique (no row, or
+    // several), NOTHING is written: no guessing happens here.
 
     /// <summary>
-    /// F-M517: alle Medienzeilen, die diesen Pfad tragen — die Grundlage der Pfad-Adressierung.
+    /// F-M517: all media rows that carry this path — the basis of the path addressing.
     /// </summary>
-    /// <param name="mediaPath">Der Pfad der Mediendatei.</param>
-    /// <returns>Die Zeilen; leer, wenn keine den Pfad trägt.</returns>
+    /// <param name="mediaPath">The path of the media file.</param>
+    /// <returns>The rows; empty when none carries the path.</returns>
     public List<FileEntity> MediaAtPath(string? mediaPath)
     {
         if (string.IsNullOrWhiteSpace(mediaPath))
@@ -385,12 +385,12 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M517: die Filmnummer der dritten Quelle, gelesen über den PFAD — für den Fall, dass kein
-    /// Medien-Hash bekannt ist. Nur eine EINDEUTIGE Zeile antwortet; bei mehreren sagt der Store
-    /// nichts, statt eine der Zeilen zu wählen.
+    /// F-M517: the movie number of the third source, read via the PATH — for the case that no
+    /// media hash is known. Only a UNIQUE row answers; with several the store says
+    /// nothing instead of choosing one of the rows.
     /// </summary>
-    /// <param name="mediaPath">Der Pfad der Mediendatei.</param>
-    /// <returns>Die gespeicherte Nummer, oder null.</returns>
+    /// <param name="mediaPath">The path of the media file.</param>
+    /// <returns>The stored number, or null.</returns>
     public string? MsubMovieIdAtPath(string? mediaPath)
     {
         var rows = MediaAtPath(mediaPath);
@@ -398,11 +398,11 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M517: die Seriennummer von tvsubtitles, gelesen über den PFAD — dieselbe Regel wie
+    /// F-M517: the show number of tvsubtitles, read via the PATH — the same rule as
     /// <see cref="MsubMovieIdAtPath"/>.
     /// </summary>
-    /// <param name="mediaPath">Der Pfad der Mediendatei.</param>
-    /// <returns>Die gespeicherte Nummer, oder null.</returns>
+    /// <param name="mediaPath">The path of the media file.</param>
+    /// <returns>The stored number, or null.</returns>
     public string? TvstShowIdAtPath(string? mediaPath)
     {
         var rows = MediaAtPath(mediaPath);
@@ -410,13 +410,13 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M517: schreibt die Filmnummer der dritten Quelle ans Medium — über den Hash, sonst über den
-    /// Pfad. Dieselbe Spalte in beiden Fällen.
+    /// F-M517: writes the movie number of the third source to the medium — via the hash, otherwise via the
+    /// path. The same column in both cases.
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei (die zweite Adresse der Zeile).</param>
-    /// <param name="movieId">Die Nummer des Films bei moviesubtitles.org.</param>
-    /// <returns>Wie geschrieben wurde — oder <see cref="MediaNumberWrite.None"/>.</returns>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file (the second address of the row).</param>
+    /// <param name="movieId">The number of the movie at moviesubtitles.org.</param>
+    /// <returns>How it was written — or <see cref="MediaNumberWrite.None"/>.</returns>
     public MediaNumberWrite SetMsubMovieId(string? mediaHash, string? mediaPath, int movieId)
         => SetMediaNumber(
             mediaHash,
@@ -424,13 +424,13 @@ public sealed class ContentHashRegistry : IDisposable
             media => media.MsubMovieId = movieId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// F-M517: schreibt die Seriennummer von tvsubtitles ans Medium — dieselbe Regel wie
+    /// F-M517: writes the show number of tvsubtitles to the medium — the same rule as
     /// <see cref="SetMsubMovieId"/>.
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei.</param>
-    /// <param name="showId">Die Nummer der Serie bei tvsubtitles.net.</param>
-    /// <returns>Wie geschrieben wurde — oder <see cref="MediaNumberWrite.None"/>.</returns>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <param name="showId">The number of the show at tvsubtitles.net.</param>
+    /// <returns>How it was written — or <see cref="MediaNumberWrite.None"/>.</returns>
     public MediaNumberWrite SetTvstShowId(string? mediaHash, string? mediaPath, int showId)
         => SetMediaNumber(
             mediaHash,
@@ -438,14 +438,14 @@ public sealed class ContentHashRegistry : IDisposable
             media => media.TvstShowId = showId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// F-M769: die Nummer, die DIESES Medium bei einer Quelle hat — gelesen über den Hash, sonst über den
-    /// Pfad, in dem Feld, das die Quelle nennt (<c>tvst</c>, <c>mst</c>). Das ist der quellenneutrale Weg
-    /// für den Satz „was die Quelle gerade selbst aufgelöst hat, merken wir uns".
+    /// F-M769: the number that THIS medium has at a source — read via the hash, otherwise via the
+    /// path, in the field that the source names (<c>tvst</c>, <c>mst</c>). This is the source-neutral path
+    /// for the sentence "what the source has just resolved itself, we remember".
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei.</param>
-    /// <param name="field">Das Feld (<c>tvst</c> oder <c>mst</c>).</param>
-    /// <returns>Die gespeicherte Nummer, oder null.</returns>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <param name="field">The field (<c>tvst</c> or <c>mst</c>).</param>
+    /// <returns>The stored number, or null.</returns>
     public string? MediaNumberAt(string? mediaHash, string? mediaPath, string field)
     {
         if (string.IsNullOrEmpty(field))
@@ -470,15 +470,15 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M769: schreibt die Nummer, die eine Quelle selbst aufgelöst hat, in ihr Feld — derselbe eine
-    /// Schreibweg wie <see cref="SetTvstShowId"/> und <see cref="SetMsubMovieId"/>, nur mit dem Feldnamen,
-    /// den die Quelle nennt.
+    /// F-M769: writes the number that a source resolved itself into its field — the same single
+    /// write path as <see cref="SetTvstShowId"/> and <see cref="SetMsubMovieId"/>, only with the field name
+    /// that the source names.
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei.</param>
-    /// <param name="field">Das Feld (<c>tvst</c> oder <c>mst</c>).</param>
-    /// <param name="number">Die Nummer.</param>
-    /// <returns>Wie geschrieben wurde — oder <see cref="MediaNumberWrite.None"/>.</returns>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <param name="field">The field (<c>tvst</c> or <c>mst</c>).</param>
+    /// <param name="number">The number.</param>
+    /// <returns>How it was written — or <see cref="MediaNumberWrite.None"/>.</returns>
     public MediaNumberWrite SetMediaNumber(string? mediaHash, string? mediaPath, string field, int number)
     {
         string wert = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -491,20 +491,20 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M517: der eine Schreibweg für beide Nummern. Hash zuerst (die Zeile ist dann per Id
-    /// adressiert), Pfad als zweite Adresse — und nur, wenn genau EINE Zeile ihn trägt.
+    /// F-M517: the one write path for both numbers. Hash first (the row is then addressed
+    /// by id), path as the second address — and only if exactly ONE row carries it.
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash, wenn bekannt.</param>
-    /// <param name="mediaPath">Pfad der Mediendatei.</param>
-    /// <param name="write">Die Mutation (eine Spalte).</param>
-    /// <returns>Wie geschrieben wurde — oder <see cref="MediaNumberWrite.None"/>.</returns>
+    /// <param name="mediaHash">Media hash, if known.</param>
+    /// <param name="mediaPath">Path of the media file.</param>
+    /// <param name="write">The mutation (one column).</param>
+    /// <returns>How it was written — or <see cref="MediaNumberWrite.None"/>.</returns>
     private MediaNumberWrite SetMediaNumber(string? mediaHash, string? mediaPath, Action<FileEntity> write)
     {
         ArgumentNullException.ThrowIfNull(write);
 
         if (!string.IsNullOrEmpty(mediaHash))
         {
-            // Der Pfad geht mit: eine neu angelegte Zeile ist danach auch über ihn zu finden.
+            // The path comes along: a newly created row can afterwards also be found via it.
             EnsureFile(
                 mediaHash,
                 path: string.IsNullOrWhiteSpace(mediaPath) ? null : mediaPath,
@@ -521,8 +521,8 @@ public sealed class ContentHashRegistry : IDisposable
             return MediaNumberWrite.ByPath;
         }
 
-        // Kein Hash, und der Pfad ist keine Adresse: keine Zeile oder mehrere. Hier wird nichts
-        // geschrieben und nichts gewählt — der Aufrufer sagt dann die Wahrheit ins Log.
+        // No hash, and the path is no address: no row, or several. Nothing is
+        // written and nothing chosen here — the caller then tells the truth to the log.
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-DB] media number NOT written: no media hash, and {Reason} ({Path})",
@@ -576,15 +576,15 @@ public sealed class ContentHashRegistry : IDisposable
 
         int moved = 0;
 
-        // 1. file — F-M671: die DATEI BEHÄLT IHRE KENNUNG. Ein neuer Hash ist eine neue Eigenschaft
-        // derselben Datei, nicht eine neue Datei; die Zeile wird umgehängt statt ersetzt. Trägt eine
-        // zweite Zeile den neuen Hash schon (ein Lauf hat die umgeschriebene Datei vorher gesehen), ist
-        // das derselbe Fall zweimal — die jüngere Zeile bleibt, ihre Spuren wandern mit.
+        // 1. file — F-M671: the FILE KEEPS ITS IDENTIFIER. A new hash is a new property
+        // of the same file, not a new file; the row is re-hung instead of replaced. If a
+        // second row already carries the new hash (a run has seen the rewritten file before), that is
+        // the same case twice — the younger row stays, its tracks move along.
         var alt = _db.Files.FindById(oldHash);
         if (alt == null)
         {
-            // Keine Zeile unter dem alten Hash: es gibt nichts umzuhängen. Ein neuer Hash ohne alte
-            // Zeile ist ein Neuanfang, keine Umbenennung.
+            // No row under the old hash: there is nothing to re-hang. A new hash without an old
+            // row is a fresh start, not a rename.
             return 0;
         }
 
@@ -593,9 +593,9 @@ public sealed class ContentHashRegistry : IDisposable
 
         if (!zusammenlegen)
         {
-            // DIESELBE ZEILE, neuer Hash. F-M671: die Kennung bleibt — ein neuer Hash ist eine neue
-            // Eigenschaft der Datei, nicht eine neue Datei. Die Spuren und Seitenwagen hängen an der
-            // DATEI; ihr Schlüssel (Datei, Spur) ist von der Adresse unberührt.
+            // THE SAME ROW, new hash. F-M671: the identifier stays — a new hash is a new
+            // property of the file, not a new file. The tracks and sidecars hang on the
+            // FILE; their key (file, track) is untouched by the address.
             alt.OsHash = newHash;
             alt.LastSeen = DateTime.UtcNow;
             _db.Files.Upsert(alt);
@@ -626,10 +626,10 @@ public sealed class ContentHashRegistry : IDisposable
             return moved;
         }
 
-        // ZWEI ZEILEN TRAGEN DANACH DENSELBEN HASH: die alte (der Stand von vor dem Umschreiben) und
-        // die Zeile, die ein Lauf für die umgeschriebene Datei schon angelegt hat. Die jüngere bleibt —
-        // sie kennt die Datei nach dem Schreiben. Die Spuren der alten ziehen unter sie um; ihr
-        // Schlüssel ist (Datei, Spur), und unter einer ANDEREN Datei ist eine Spur eine andere Spur.
+        // TWO ROWS CARRY THE SAME HASH AFTERWARDS: the old one (the state from before the rewrite) and
+        // the row that a run already created for the rewritten file. The younger one stays —
+        // it knows the file after the write. The tracks of the old one move under it; their
+        // key is (file, track), and under a DIFFERENT file a track is a different track.
         kollision.JellyfinItemId ??= alt.JellyfinItemId;
         kollision.Path ??= alt.Path;
         kollision.FileName ??= alt.FileName;
@@ -643,7 +643,7 @@ public sealed class ContentHashRegistry : IDisposable
         kollision.Season ??= alt.Season;
         kollision.Episode ??= alt.Episode;
         kollision.SubtitlesUploadedAt ??= alt.SubtitlesUploadedAt;
-        // F-M951: die Quellen-Zettel beider Zeilen zusammenführen — je Quelle gewinnt der jüngere.
+        // F-M951: merge the source notes of both rows — per source the younger one wins.
         kollision.LastSearchPerSource = MergePerSource(kollision.LastSearchPerSource, alt.LastSearchPerSource);
         kollision.LastSearchUtc ??= alt.LastSearchUtc;
         kollision.LastSearchLanguages ??= alt.LastSearchLanguages;
@@ -652,7 +652,7 @@ public sealed class ContentHashRegistry : IDisposable
         _db.Files.Upsert(kollision);
         moved++;
 
-        // F-M1056: die Suche nach den Spuren EINER Datei fragt die Datenbank (Praefix der TrackId).
+        // F-M1056: the search for the tracks of ONE file asks the database (prefix of the TrackId).
         var zielSpuren = _db.Tracks.FindWhere(t => t.TrackId.StartsWith(kollision.FileId));
         var zielWagen = _db.Sidecars.FindWhere(s => s.TrackId.StartsWith(kollision.FileId));
 
@@ -661,16 +661,16 @@ public sealed class ContentHashRegistry : IDisposable
             _db.Tracks.Remove(spur);
             moved++;
 
-            // Dieselbe Container-Spur ist unter dem neuen Hash schon beschrieben: ein Umschreiben fügt
-            // keine Spuren hinzu, die Position ist die Identität der Spur INNERHALB der Datei. Die
-            // jüngere Zeile gilt, die alte fällt — nichts geht verloren, was nicht schon dort steht.
+            // The same container track is already described under the new hash: a rewrite adds
+            // no tracks, the position is the identity of the track WITHIN the file. The
+            // younger row applies, the old one drops — nothing is lost that does not already stand there.
             if (zielSpuren.Any(t => t.SubPos == spur.SubPos))
             {
                 continue;
             }
 
-            // F-M676/F-M677: die Spur-Id trägt ihre Datei, und die Mitgliedschaft hält der Behälter —
-            // beides wandert nicht mit einer Kopie, es wird unten nachgezogen.
+            // F-M676/F-M677: the track id carries its file, and the container holds the membership —
+            // neither travels with a copy, it is pulled along below.
             string segment = ScribeIds.TrackPartOf(spur.TrackId);
             var kopie = new TrackEntity
             {
@@ -692,8 +692,8 @@ public sealed class ContentHashRegistry : IDisposable
                 LastSeen = spur.LastSeen,
             };
 
-            // Die Kennung ist im Nummernkreis der ZIELDATEI nur dann frei, wenn sie dort noch nicht
-            // vergeben ist. Der Nummernkreis ist je Datei; eine Nummer wird nie wiederverwendet.
+            // In the number range of the TARGET file the identifier is free only if it has not yet
+            // been assigned there. The number range is per file; a number is never reused.
             if (string.IsNullOrEmpty(segment)
                 || zielSpuren.Any(t => string.Equals(ScribeIds.TrackPartOf(t.TrackId), segment, StringComparison.Ordinal))
                 || zielWagen.Any(w => string.Equals(ScribeIds.TrackPartOf(w.TrackId), segment, StringComparison.Ordinal)))
@@ -719,8 +719,8 @@ public sealed class ContentHashRegistry : IDisposable
             _db.Sidecars.Remove(wagen);
             moved++;
 
-            // Derselbe Inhalt liegt unter der Zieldatei schon: ein Seitenwagen ist durch seinen Text
-            // adressiert, und derselbe Text ist derselbe Seitenwagen. Die alte Zeile fällt.
+            // The same content already lies under the target file: a sidecar is addressed by its text,
+            // and the same text is the same sidecar. The old row drops.
             if (zielWagen.Any(w => string.Equals(w.ContentHash, wagen.ContentHash, StringComparison.Ordinal)))
             {
                 continue;
@@ -788,7 +788,7 @@ public sealed class ContentHashRegistry : IDisposable
     public (int subtitles, int media) PruneDeadMediaAndSubtitles(IEnumerable<string> aliveItemIds)
     {
         var alive = aliveItemIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        // F-M1060: an answer instead of objects — only the hash is needed.
         var dead = _db.Files.Project(m => new { m.JellyfinItemId, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId) && !alive.Contains(m.JellyfinItemId!))
             .Select(m => m.OsHash ?? string.Empty)
@@ -809,7 +809,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>Counts of removed rows.</returns>
     public (int subtitles, int media) PruneMissingPathMediaAndSubtitles()
     {
-        // F-M1060: Auskunft statt Objekte — gebraucht wird nur der Hash.
+        // F-M1060: an answer instead of objects — only the hash is needed.
         var gone = _db.Files.Project(m => new { m.Path, m.OsHash })
             .Where(m => !string.IsNullOrEmpty(m.Path) && !File.Exists(m.Path!))
             .Select(m => m.OsHash ?? string.Empty)
@@ -841,9 +841,9 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="reason">Rejection reason when rejected.</param>
     /// <param name="forced">F-M284: true when the track is forced (never counts as coverage).</param>
     /// <remarks>
-    /// F-M670: der Parameter <c>subdlId</c> ist entfallen. Die Id, auf die sich das Urteil bezieht,
-    /// steht als <c>SourceId</c>/<c>UploadId</c> an der Spur-Marke der Matrix — dafür sind die
-    /// Parameter <paramref name="subdlDownloadId"/> und <paramref name="subdlUploadId"/> da.
+    /// F-M670: the parameter <c>subdlId</c> is gone. The id that the verdict refers to
+    /// stands as <c>SourceId</c>/<c>UploadId</c> on the track marker of the matrix — that is what the
+    /// parameters <paramref name="subdlDownloadId"/> and <paramref name="subdlUploadId"/> are for.
     /// </remarks>
     public void MarkEmbed(string? mediaHash, int subPos, string language, bool hearingImpaired,
                           string status, string? contentHash = null, string? reason = null,
@@ -855,7 +855,7 @@ public sealed class ContentHashRegistry : IDisposable
                           string? osUploadId = null, DateTime? osUploadedAt = null,
                           string? ssDownloadId = null)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(mediaHash) || subPos < 0)
         {
@@ -863,7 +863,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var datei = _db.EnsureFile(mediaHash);
-        // F-M1053: die Spurensuche fragt die Datenbank nach Hash und Position, nicht nach der Area.
+        // F-M1053: the track lookup asks the database for hash and position, not for the area.
         var gefunden = _db.Tracks.FindOneWhere(x => x.MediaHash == mediaHash && x.SubPos == subPos);
         var existing = gefunden ?? new TrackEntity
         {
@@ -871,25 +871,25 @@ public sealed class ContentHashRegistry : IDisposable
             SubPos = subPos
         };
 
-        // F-M1104 (gemessen 19.12.2026 auf jf-test): eine hier NEU angelegte Spurzeile bekam keine
-        // TrackId. SubjectsAt sucht das Subjekt einer Marke über den Praefix der Datei — ohne Id fand
-        // es nichts, und die Marke wurde als "subjects=0 → NOTHING" geschrieben, obwohl das Log
-        // "recorded right away" meldete. Die Folge war genau der Fall aus prod: die Quittung fehlte
-        // beim naechsten Lauf. Die Id gehoert an die Zeile, sobald es die Datei gibt.
-        // F-M1107 (gemessen 19.12.2026 auf prod): `TrackId` ist der Primaerschluessel der Zeile —
-        // EF Core verweigert jede Aenderung daran ("part of a key and so cannot be modified"), und
-        // genau daran ist der Upload-Lauf gestorben. Eine Altzeile ohne Kennung wird deshalb
-        // geloescht und neu angelegt; eine NEUE Zeile bekommt die Kennung vor dem Einfuegen.
+        // F-M1104 (measured 19.12.2026 on jf-test): a track row NEWLY created here got no
+        // TrackId. SubjectsAt looks up the subject of a marker via the prefix of the file — without an id it
+        // found nothing, and the marker was written as "subjects=0 → NOTHING", although the log
+        // reported "recorded right away". The consequence was exactly the case from prod: the receipt was
+        // missing on the next run. The id belongs on the row as soon as the file exists.
+        // F-M1107 (measured 19.12.2026 on prod): `TrackId` is the primary key of the row —
+        // EF Core refuses every change to it ("part of a key and so cannot be modified"), and
+        // exactly that killed the upload run. A legacy row without an identifier is therefore
+        // deleted and created anew; a NEW row gets the identifier before insertion.
         if (string.IsNullOrEmpty(existing.TrackId))
         {
             var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
             string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
                 string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
-            // F-M1110 (gemessen 19.12.2026 auf prod): die neue Zeile wurde als ZWEITE Instanz
-            // derselben Kennung verfolgt — EF Core bricht dann mit "another instance with the same key
-            // value is already being tracked" ab, und der Upload-Lauf stirbt bei der ersten Marke, die
-            // eine Altzeile ersetzt. Darum wird die Kennung erst nachgeschlagen: existiert die Zeile
-            // schon im Kontext, wird SIE weitergefuehrt, statt eine zweite anzulegen.
+            // F-M1110 (measured 19.12.2026 on prod): the new row was tracked as a SECOND instance
+            // of the same identifier — EF Core then aborts with "another instance with the same key
+            // value is already being tracked", and the upload run dies at the first marker that
+            // replaces a legacy row. That is why the identifier is looked up first: if the row already
+            // exists in the context, IT is continued instead of a second one being created.
             string neueId = ScribeIds.TrackIdOf(datei.FileId, segment);
             if (gefunden is null)
             {
@@ -919,20 +919,20 @@ public sealed class ContentHashRegistry : IDisposable
             existing.ContentHash = contentHash;
         }
 
-        // F-M488/F-M490/F-M507 — F-M668: die Marken je Quelle und Richtung stehen NICHT mehr als Spalten
-        // an dieser Zeile, sondern als Zeilen der Marken-Matrix (`Kind = track`/`track-hi`, Anker =
-        // Medien-Hash). Geschrieben wird ausschließlich dort; ein Doppelschreiben gibt es nicht.
-        // Eine Spur-Marke gilt je (Medium, Quelle, Sprache, Variante, POSITION) — zwei Spuren derselben
-        // Sprache sind zwei Marken (F-M669, vorher dampfte der Schluessel sie zu einer ein).
-        // F-M672: DIE ZEILE ZUERST. Das Subjekt einer Marke ist die Kennung der Spur, und die entsteht mit
-        // dieser Zeile — wer die Marke vorher schreibt, schreibt sie an eine Spur, die es noch nicht
-        // gibt, und sie fällt stillschweigend aus.
+        // F-M488/F-M490/F-M507 — F-M668: the markers per source and direction no longer stand as columns
+        // on this row, but as rows of the marker matrix (`Kind = track`/`track-hi`, anchor =
+        // media hash). Writing happens exclusively there; there is no double write.
+        // A track marker applies per (medium, source, language, variant, POSITION) — two tracks of the same
+        // language are two markers (F-M669, before that the key boiled them down into one).
+        // F-M672: THE ROW FIRST. The subject of a marker is the identifier of the track, and that arises with
+        // this row — whoever writes the marker beforehand writes it to a track that does not yet
+        // exist, and it silently drops out.
         _db.Tracks.Upsert(existing);
         InvalidateCaches();
 
         var media = _db.Files.FindById(mediaHash);
-        // F-M669: die Marke trägt die POSITION dieser Spur. Zwei Spuren derselben Sprache sind zwei
-        // Marken; die Position ist die des Aufrufers, nicht eine aus der Zeile abgeleitete.
+        // F-M669: the marker carries the POSITION of this track. Two tracks of the same language are two
+        // markers; the position is that of the caller, not one derived from the row.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subdl, language, hearingImpaired, subPos,
             subdlUploadedAt, subdlDownloadId, subdlUploadId);
         InvalidateCaches();
@@ -942,16 +942,16 @@ public sealed class ContentHashRegistry : IDisposable
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired, subPos,
             moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
         InvalidateCaches();
-        // F-M824 (Betreiber-Anweisung 30.11.2026: „Wenn zu hochgeladen muss auch fuer os mark ein uploaded
-        // mark rein damit er beim naechsten Mal nicht das gleiche macht"): die vierte Quelle bekommt ihre
-        // Marke wie die drei Altquellen — der Speicher fuehrt Marken je QUELLE (`MarkSources`), die Marke
-        // selbst ist quellenunabhaengig. Vorher schrieb sie niemand, weil das Alt-Schema nur drei Spalten
-        // hatte: ein an opensubtitles.com abgegebener Untertitel blieb fuer den naechsten Lauf offen und
-        // ging erneut raus.
+        // F-M824 (operator instruction 30.11.2026: "When too uploaded must also for os an uploaded
+        // mark in so that next time it does not do the same"): the fourth source gets its
+        // mark like the three legacy sources — the store keeps marks per SOURCE (`MarkSources`), the mark
+        // itself is source-independent. Before, nobody wrote it, because the legacy schema had only three
+        // columns: a subtitle submitted to opensubtitles.com stayed open for the next run and
+        // went out again.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired, subPos,
             osUploadedAt, null, osUploadId);
         InvalidateCaches();
-        // F-M838: die Marke der fuenften Quelle im Einbettungs-Zweig — dieselbe Luecke wie im Seitenwagen-Zweig.
+        // F-M838: the mark of the fifth source in the embedding branch — the same gap as in the sidecar branch.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired, subPos,
             null, ssDownloadId, null);
         InvalidateCaches();
@@ -983,7 +983,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>True when a row was created or its facts changed.</returns>
     public bool ObserveEmbed(string? mediaHash, int subPos, string language, bool hearingImpaired, bool forced = false)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(mediaHash) || subPos < 0)
         {
@@ -995,10 +995,10 @@ public sealed class ContentHashRegistry : IDisposable
         // embedded track, so a file with 44 tracks paid 44 commits to record a fact it had already
         // recorded. Measured live (08.10.2026): 9 644 writes for 1 201 items and a store that ended
         // the pass with exactly the rows it started with (media 1 201 -> 1 201).
-        // F-M1065: fragen, ohne zu behalten. Der Seeder sieht JEDE Datei (1.697) und jede Spur
-        // (13.431) — verfolgt hiess das: der Kontext hielt die halbe Datenbank bis zum Laufende.
-        // Wer nur nachsieht, ob es die Zeile gibt, braucht sie nicht im Kontext; angehaengt wird
-        // erst, wenn wirklich geschrieben wird.
+        // F-M1065: ask without keeping. The seeder sees EVERY file (1,697) and every track
+        // (13,431) — tracked meant: the context held half the database until the end of the run.
+        // Whoever only checks whether the row exists does not need it in the context; attaching happens
+        // only when something is really written.
         if (_db.Files.CountWhere(f => f.FileId == mediaHash) == 0)
         {
             _db.EnsureFile(mediaHash);
@@ -1053,8 +1053,8 @@ public sealed class ContentHashRegistry : IDisposable
             return null;
         }
 
-        // F-M1020: ueber den Index statt per Einzelzugriff. Der Seeder fragt je Folge mehrfach nach
-        // denselben Spuren; der Einzelzugriff schlug jedes Mal in der ganzen Tabelle nach.
+        // F-M1020: via the index instead of per single access. The seeder asks for the same tracks
+        // several times per episode; the single access searched the whole table every time.
         return TracksByHash().TryGetValue(mediaHash!, out var spuren)
             ? spuren.Find(x => x.SubPos == subPos)
             : null;
@@ -1094,7 +1094,7 @@ public sealed class ContentHashRegistry : IDisposable
             var geschwister = _db.Tracks.FindWhere(t => t.MediaHash == mediaHash);
             string segment = ScribeIds.NewTrackId(id => geschwister.Any(t =>
                 string.Equals(ScribeIds.TrackPartOf(t.TrackId), id, StringComparison.Ordinal)));
-            // F-M1110: dieselbe Kennung darf im Kontext nur EINMAL verfolgt sein — erst nachschlagen.
+            // F-M1110: the same identifier may be tracked only ONCE in the context — look it up first.
             row = _db.Tracks.FindById(ScribeIds.TrackIdOf(angelegteDatei.FileId, segment)) ?? new TrackEntity
             {
                 TrackId = ScribeIds.TrackIdOf(angelegteDatei.FileId, segment), // F-M1104
@@ -1166,18 +1166,18 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M977: die Quittungen EINER Folge — jede Seitenwagen-Zeile mit gefuelltem Status
-    /// <c>uploaded</c>, abgefragt ueber Serie, Staffel und Folge statt ueber einen Hash.
+    /// F-M977: the receipts of ONE episode — every sidecar row with a filled status
+    /// <c>uploaded</c>, queried via series, season and episode instead of via a hash.
     /// <para>
-    /// Die Zeile ist die Quittung: steht etwas darin, ist die Sprache hochgeladen; ist sie leer,
-    /// nicht (Betreiber-Regel 11.12.2026). Der Medien-Hash taugt dafuer nicht — die Zeile haengt am
-    /// Hash der Untertiteldatei, nicht am Hash der MKV.
+    /// The row is the receipt: if something stands in it, the language is uploaded; if it is empty,
+    /// it is not (operator rule 11.12.2026). The media hash is no good for that — the row hangs on the
+    /// hash of the subtitle file, not on the hash of the MKV.
     /// </para>
     /// </summary>
-    /// <param name="imdbId">Serie.</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="episode">Folge.</param>
-    /// <returns>Die hochgeladenen (Sprache, HI)-Paare dieser Folge.</returns>
+    /// <param name="imdbId">Series.</param>
+    /// <param name="season">Season.</param>
+    /// <param name="episode">Episode.</param>
+    /// <returns>The uploaded (language, HI) pairs of this episode.</returns>
     public List<(string Language, bool HearingImpaired)> UploadedPairsOfEpisode(string imdbId, int season, int episode)
     {
         if (string.IsNullOrWhiteSpace(imdbId) || season <= 0 || episode <= 0)
@@ -1372,16 +1372,16 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M499: dieselbe Frage wie <see cref="ArePositionsTerminal"/>, aber JE QUELLE. "Erledigt" heisst
-    /// hier "fuer DIESE Quelle erledigt": die Terminalzeile allein liest <c>Status=Uploaded</c> und damit
-    /// "irgendwo hochgeladen" — gemessen am 15.11.2026 hielt genau das den Seeder davon ab, die zweite
-    /// Quelle ueberhaupt in die Queue zu legen (27 SubDL-Uploads, danach "0 upload queued").
+    /// F-M499: the same question as <see cref="ArePositionsTerminal"/>, but PER SOURCE. "Done" means
+    /// here "done FOR THIS source": the terminal row alone reads <c>Status=Uploaded</c> and hence
+    /// "uploaded somewhere" — measured on 15.11.2026 exactly that kept the seeder from putting the second
+    /// source into the queue at all (27 SubDL uploads, afterwards "0 upload queued").
     /// </summary>
     /// <param name="mediaHash">Parent media hash.</param>
     /// <param name="positions">Stream positions to check.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>True when all positions are terminal FOR THIS SOURCE.</returns>
-    /// <summary>F-M1019: die Frage, ob die Positionen erledigt sind.</summary>
+    /// <summary>F-M1019: the question whether the positions are done.</summary>
     public bool ArePositionsTerminalFor(string? mediaHash, IEnumerable<int> positions, SubtitleProvider provider)
     {
         long takt = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1413,14 +1413,14 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M499: ist diese Spur fuer DIESE Quelle erledigt? Zwei Antworten zaehlen, und nur eine davon ist
+    /// F-M499: is this track done FOR THIS source? Two answers count, and only one of them is
     /// quellenabhaengig:
     /// <para>
-    /// (1) <c>rejected</c> gilt fuer JEDE Quelle — die Ablehnung ist ein Urteil ueber den Untertitel
-    /// (Struktur, Laufzeit, Sprachpruefung), nicht ueber den Endpunkt, und wird vor jeder Quellenwahl
-    /// geschrieben. Sie hier quellenweise zu lesen wuerde die Spur fuer die andere Quelle ewig offen
-    /// halten. (2) Alles andere kommt aus der eigenen Marke der Quelle (F-M488/F-M490) — gefragt ueber
-    /// <see cref="IsUploadedTo"/>, damit es nur EINE Leseregel fuer "diese Quelle hat ihn" gibt.
+    /// (1) <c>rejected</c> applies to EVERY source — the rejection is a verdict on the subtitle
+    /// (structure, runtime, language check), not on the endpoint, and is written before every source
+    /// choice. Reading it per source here would keep the track open for the other source
+    /// forever. (2) Everything else comes from the source's own mark (F-M488/F-M490) — asked via
+    /// <see cref="IsUploadedTo"/>, so that there is only ONE reading rule for "this source has it".
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Parent media hash.</param>
@@ -1440,29 +1440,29 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // F-M500 (Operator-Anweisung 15.11.2026: "Herkunft subdl: nie zurueck zu subdl, nie zu tvst"):
-        // ein bekannter FUND geht nirgends hoch — weder zurueck zur eigenen Quelle noch zur anderen. Fuer
-        // JEDE Quelle ist diese Spur damit erledigt; sonst stellte der Seeder sie in jedem Lauf erneut hin
-        // und die Pipeline koennte ihr Urteil nie loswerden. Kosten: ein Zeilenzugriff (Sidecar per Hash).
+        // F-M500 (operator instruction 15.11.2026: "Origin subdl: never back to subdl, never to tvst"):
+        // a known FIND is not uploaded anywhere — neither back to its own source nor to the other. For
+        // EVERY source this track is thereby done; otherwise the seeder would put it up again in every run
+        // and the pipeline could never get rid of its verdict. Cost: one row access (sidecar by hash).
         if (!string.IsNullOrEmpty(track.ContentHash) && GetOrigin(track.ContentHash).Origin is not null)
         {
             return true;
         }
 
-        // F-M728 (Operator-Entscheidung 24.11.2026: „Code: eine mst-Ablehnung … schliesst die Spur
-        // dauerhaft“): das gemerkte NEIN einer Quelle (F-M605/F-M609) schliesst die Spur fuer GENAU
-        // diese Quelle. Bis heute schrieb es nur der Versand — die Ablehnung verhinderte den zweiten
-        // Aufruf, die Spur blieb aber offen: jede Datei meldete „14 of 37 track(s) open“ und wurde in
-        // JEDEM Lauf erneut entpackt und in einem ffmpeg-Pass ausgelesen (gemessen 24.11.2026 an
-        // „Resident.Evil.2026“: 06:30, 08:12, 09:04, 09:52 je 37 Spuren, 112 DUE-Zeilen, 0 Uploads).
-        // Die andere Quelle bleibt offen — das Nein gilt nur fuer den, der es gesagt hat.
+        // F-M728 (operator decision 24.11.2026: "Code: an mst rejection … closes the track
+        // permanently"): the remembered NO of a source (F-M605/F-M609) closes the track for EXACTLY
+        // this source. Until now only the sending wrote it — the rejection prevented the second
+        // call, but the track stayed open: every file reported "14 of 37 track(s) open" and was
+        // extracted again in EVERY run and read out in an ffmpeg pass (measured 24.11.2026 on
+        // "Resident.Evil.2026": 06:30, 08:12, 09:04, 09:52 with 37 tracks each, 112 DUE rows, 0 uploads).
+        // The other source stays open — the no applies only to the one that said it.
         if (SourceRefusalStore.RefusedAtPosition(mediaHash, track.SubPos, provider, track.ContentHash, out _))
         {
             return true;
         }
 
-        // F-M669: die Spur IST eine Position — gefragt wird IHRE Marke, nicht die irgendeiner anderen
-        // Spur derselben Sprache.
+        // F-M669: the track IS a position — what is asked is ITS marker, not that of any other
+        // track of the same language.
         return IsUploadedToPosition(mediaHash, track.SubPos, track.Language, track.HearingImpaired ?? false, provider);
     }
 
@@ -1477,7 +1477,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>True when an uploaded stream of that pair exists.</returns>
     public bool IsUploaded(string? mediaHash, string language, bool hearingImpaired = false)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(mediaHash))
         {
@@ -1506,17 +1506,17 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="provider">The source in question.</param>
     /// <returns>True when that source already has the subtitle.</returns>
     /// <summary>
-    /// F-M1020: Merkliste fuer die Frage „hat diese Quelle das schon?". Der Seeder stellt sie waehrend
-    /// eines Scans mehrfach fuer dieselbe Spur — gemessen 100 ms je Aufruf bei 378 Aufrufen. Die
-    /// Merkliste lebt so lange wie dieser Zugriff (ein Scan) und wird bei jedem Schreibvorgang dieses
-    /// Zugriffs geleert, damit sie nie eine eben geschriebene Marke ueberholt.
+    /// F-M1020: memo list for the question "does this source have that already?". The seeder poses it several
+    /// times during a scan for the same track — measured 100 ms per call with 378 calls. The
+    /// memo list lives as long as this access (one scan) and is cleared on every write of this
+    /// access, so that it never overtakes a marker that was just written.
     /// </summary>
     private readonly System.Collections.Generic.Dictionary<string, bool> _uploadedMemo = new(StringComparer.Ordinal);
 
-    /// <summary>F-M1020: leert die Merkliste (nach Schreibvorgaengen).</summary>
+    /// <summary>F-M1020: clears the memo list (after writes).</summary>
     private void MemoLeeren() => _uploadedMemo.Clear();
 
-    /// <summary>F-M1020: beide Zwischenspeicher verwerfen, sobald dieser Zugriff etwas schreibt.</summary>
+    /// <summary>F-M1020: discard both caches as soon as this access writes something.</summary>
     private void InvalidateCaches()
     {
         _uploadedMemo.Clear();
@@ -1538,44 +1538,44 @@ public sealed class ContentHashRegistry : IDisposable
 
     private bool IsUploadedToGemessen(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(mediaHash))
         {
             return false;
         }
 
-        // F-M507 (Operator-Auflage 15.11.2026: „Bevor wir falsche Sprachen hochladen, laden wir nix
-        // hoch."): eine Quelle ohne UPLOAD-Weg haelt nie etwas. Ohne diese Zeile fiele sie unten in den
-        // SubDL-Zweig und meldete dessen Marken als die ihren — „diese Quelle hat ihn schon" fuer einen
-        // Weg, den es nicht gibt.
+        // F-M507 (operator requirement 15.11.2026: "Before we upload wrong languages, we upload
+        // nothing"): a source without an UPLOAD path never holds anything. Without this row it would fall
+        // into the SubDL branch below and report its marks as its own — "this source already has it" for a
+        // path that does not exist.
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
             return false;
         }
 
-        // F-M668: DIE Marke dieser Quelle ist eine Zeile der Matrix (`track` bzw. `track-hi`), keine
-        // Spalte an der Zeile. Sie ist geschlossen, sobald ein Zeitpunkt ODER eine Einsende-Id daran
-        // haengt — eine bloße Abruf-Id belegt einen Fund, keine Einsendung.
-        // F-M669: das ist die PAAR-Frage (irgendeine Position dieses Paares). Sie bleibt für Aufrufer
-        // ohne Position — Seitenwagen-Listen, Inhaltsfragen. Eine Spur fragt `IsUploadedToPosition`.
+        // F-M668: THE mark of this source is a row of the matrix (`track` or `track-hi`), not a
+        // column on the row. It is closed as soon as a timestamp OR a submission id hangs
+        // on it — a bare fetch id proves a find, not a submission.
+        // F-M669: this is the PAIR question (any position of this pair). It remains for callers
+        // without a position — sidecar lists, content questions. A track asks `IsUploadedToPosition`.
         if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)
         {
             return true;
         }
 
-        // F-M670: der Altbeleg „Status=uploaded plus SubdlId" (Schema 11, F-M489) braucht keinen eigenen
-        // Zweig mehr — die Übernahme hat jede solche Id in die Matrix gebracht (`UploadId`, also
-        // geschlossen). Bliebe hier eine Spaltenlesung, wäre sie ein zweiter Lesepfad auf eine Spalte,
-        // die es nicht mehr gibt.
+        // F-M670: the legacy evidence "Status=uploaded plus SubdlId" (schema 11, F-M489) needs no own
+        // branch any more — the migration has brought every such id into the matrix (`UploadId`, hence
+        // closed). A column read here would be a second read path onto a column
+        // that no longer exists.
         return false;
     }
 
     /// <summary>
-    /// F-M669: hat DIESE Quelle die Spur an DIESER POSITION schon? Dieselbe Regel wie
-    /// <see cref="IsUploadedTo"/> — geschlossen, sobald ein Zeitpunkt oder eine Einsende-Id an der Marke
-    /// haengt —, aber mit der Position im Schluessel. Zwei Spuren derselben Sprache sind zwei Marken;
-    /// die eine hochzuladen sagt nichts ueber die andere.
+    /// F-M669: does THIS source already have the track at THIS POSITION? The same rule as
+    /// <see cref="IsUploadedTo"/> — closed as soon as a timestamp or a submission id hangs on the
+    /// marker —, but with the position in the key. Two tracks of the same language are two markers;
+    /// uploading the one says nothing about the other.
     /// </summary>
     /// <param name="mediaHash">Parent media hash.</param>
     /// <param name="subPos">Stream position (see <see cref="SourceStore.PositionOf"/>).</param>
@@ -1586,14 +1586,14 @@ public sealed class ContentHashRegistry : IDisposable
     public bool IsUploadedToPosition(
         string? mediaHash, int subPos, string language, bool hearingImpaired, SubtitleProvider provider)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(mediaHash) || subPos < SourceStore.SidecarPosition)
         {
             return false;
         }
 
-        // F-M507: eine Quelle ohne UPLOAD-Weg haelt nie etwas — dieselbe Zeile wie in IsUploadedTo.
+        // F-M507: a source without an UPLOAD path never holds anything — the same row as in IsUploadedTo.
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
             return false;
@@ -1604,30 +1604,30 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // F-M1108 (Betreiber 19.12.2026: „den alten funktionierenden Stand wieder adaptieren"):
-        // dieselbe Quittung auch als PAAR lesen — Medium, Sprache, Variante, Quelle. Das ist die Regel
-        // von vor Schema 20; ohne sie schreibt der Lauf die Marke am Paar und die Skip-Frage sieht sie
-        // nicht, also ginge derselbe Untertitel beim naechsten Lauf wieder raus.
+        // F-M1108 (operator 19.12.2026: "adapt the old working state again"):
+        // read the same receipt as a PAIR too — medium, language, variant, source. That is the rule
+        // from before schema 20; without it the run writes the marker at the pair and the skip question
+        // does not see it, so the same subtitle would go out again on the next run.
         if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)
         {
             return true;
         }
 
-        // F-M670: kein Altbeleg aus einer Id-Spalte mehr — die Übernahme hat ihn in die Matrix gehoben
+        // F-M670: no legacy evidence from an id column any more — the migration has lifted it into the matrix
         // (siehe IsUploadedTo).
         return false;
     }
 
-    /// <summary>F-M668: der Quellenname einer Marke — dieselben Werte, die die Matrix im Feld <c>Source</c> führt.</summary>
+    /// <summary>F-M668: the source name of a marker — the same values that the matrix keeps in the field <c>Source</c>.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The source's mark name.</returns>
     /// <summary>
-    /// F-M769: ist das die Hauptsuche? Für die F-M500-Regel („eine `uploaded`-Zeile ohne Quellenmarke
-    /// stammt aus der Zeit VOR der Mehrquellen-Kette und damit von der Hauptsuche") ist das die richtige
-    /// Frage — sie wird über die Fähigkeit beantwortet, nicht über den Namen.
+    /// F-M769: is this the main search? For the F-M500 rule ("an `uploaded` row without a source marker
+    /// comes from the time BEFORE the multi-source chain and hence from the main search") that is the right
+    /// question — it is answered via the capability, not via the name.
     /// </summary>
-    /// <param name="provider">Die Quelle.</param>
-    /// <returns>Wahr, wenn diese Quelle die Hauptsuche führt.</returns>
+    /// <param name="provider">The source.</param>
+    /// <returns>True when this source is the main search.</returns>
     private static bool IstHauptsuche(SubtitleProvider provider)
         => Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.IsMainSearch ?? false;
 
@@ -1636,15 +1636,15 @@ public sealed class ContentHashRegistry : IDisposable
             ?? SourceStore.MovieSubtitles;
 
     /// <summary>
-    /// F-M668/F-M653: die Einsende-Id, die diese Quelle an dieser Spur hinterlassen hat — die Kennung,
-    /// mit der ein aufgegangener Einzelupload später gelöscht werden kann. Sie steht an der Spur-Marke
-    /// der Matrix; null heißt „die Antwort nannte keine".
+    /// F-M668/F-M653: the submission id that this source left on this track — the identifier
+    /// with which a merged single upload can be deleted later. It stands on the track marker
+    /// of the matrix; null means "the answer named none".
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash der Datei.</param>
-    /// <param name="language">Sprache der Spur.</param>
-    /// <param name="hearingImpaired">HI-Variante der Spur.</param>
-    /// <param name="provider">Die Quelle, deren Einsende-Id gefragt ist.</param>
-    /// <returns>Die Id der Einsendung, oder null.</returns>
+    /// <param name="mediaHash">Media hash of the file.</param>
+    /// <param name="language">Language of the track.</param>
+    /// <param name="hearingImpaired">HI variant of the track.</param>
+    /// <param name="provider">The source whose submission id is asked for.</param>
+    /// <returns>The id of the submission, or null.</returns>
     public string? UploadIdFor(string? mediaHash, string language, bool hearingImpaired, SubtitleProvider provider)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -1659,13 +1659,13 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M668: hat IRGENDEINE Quelle dieses Paar geschlossen? Die Frage, die eine Zeile ohne eigene
-    /// Quellenmarke braucht (F-M500) — ohne sie wäre „hochgeladen, Quelle unbekannt" nicht mehr ablesbar.
+    /// F-M668: has ANY source closed this pair? The question that a row without its own
+    /// source marker needs (F-M500) — without it "uploaded, source unknown" would no longer be readable.
     /// </summary>
-    /// <param name="mediaHash">Der Medien-Hash der Datei.</param>
-    /// <param name="language">Die Sprache des Paars.</param>
-    /// <param name="hearingImpaired">Die HI-Variante des Paars.</param>
-    /// <returns>Wahr, wenn mindestens eine Quelle das Paar geschlossen hat.</returns>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="language">The language of the pair.</param>
+    /// <param name="hearingImpaired">The HI variant of the pair.</param>
+    /// <returns>True when at least one source has closed the pair.</returns>
     private bool AnySourceClosed(string? mediaHash, string language, bool hearingImpaired)
         => SourceStore.MarkSources.Any(quelle =>
             SourceStore.TrackMark(_db, mediaHash, quelle, language, hearingImpaired).IsClosed);
@@ -1709,24 +1709,24 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M499: wie <see cref="CountKnownPairs"/>, aber JE QUELLE. Ein Paar zaehlt als bekannt, wenn es
-    /// VERWORFEN ist (quellenneutral, siehe <see cref="IsEmbedTerminalFor"/>) oder wenn DIESE Quelle ihre
-    /// eigene Marke darauf hat. Die quellenblinde Fassung liest <c>Status=Uploaded</c> und laesst damit
-    /// einen SubDL-Upload die zweite Quelle als "fertig" erscheinen.
+    /// F-M499: like <see cref="CountKnownPairs"/>, but PER SOURCE. A pair counts as known when it is
+    /// REJECTED (source-neutral, see <see cref="IsEmbedTerminalFor"/>) or when THIS source has its
+    /// own marker on it. The source-blind version reads <c>Status=Uploaded</c> and thereby lets
+    /// a SubDL upload make the second source appear as "done".
     /// </summary>
     /// <param name="mediaHash">Parent media hash.</param>
     /// <param name="provider">The source in question.</param>
     /// <returns>Count of distinct pairs this source is done with.</returns>
     /// <summary>
-    /// F-M1018: die Spuren einer Datei, einmal je Registry-Zugriff als Verzeichnis gebaut. Vorher
-    /// lief je Aufruf ein <c>Find</c> ueber ALLE Spuren (~35.000 Zeilen) — bei rund 16.000 Aufrufen
-    /// je Scan war das der Rest der 149 Sekunden in der Quellenpruefung.
+    /// F-M1018: the tracks of a file, built once per registry access as a directory. Before,
+    /// a <c>Find</c> over ALL tracks (~35,000 rows) ran per call — with around 16,000 calls
+    /// per scan that was the rest of the 149 seconds in the source check.
     /// </summary>
     private System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<TrackEntity>>? _tracksByHash;
 
     /// <summary>
-    /// F-M1072: der Index lebt einen Lauf. Er haelt jede Spur in einer zweiten Struktur; bleibt er
-    /// stehen, haelt er die Zeilen aller Generationen fest — gemessen fuenf Kopien der Spurtabelle.
+    /// F-M1072: the index lives for one run. It holds every track in a second structure; if it
+    /// stays, it holds the rows of all generations — measured, five copies of the track table.
     /// </summary>
     public void ForgetIndexes()
     {
@@ -1762,7 +1762,7 @@ public sealed class ContentHashRegistry : IDisposable
         return map;
     }
 
-    /// <summary>F-M1019: die Frage, wie viele Paare bekannt sind.</summary>
+    /// <summary>F-M1019: the question how many pairs are known.</summary>
     public int CountKnownPairsFor(string? mediaHash, SubtitleProvider provider)
     {
         long takt = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1815,13 +1815,13 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="season">Season number.</param>
     /// <returns>Language and HI variant, unordered.</returns>
     /// <summary>
-    /// F-M575: **alle** Sprachen aller Staffeln in EINEM Zug. Die Einzelfrage
-    /// (<see cref="LanguagesInSeason"/>) läuft jedes Mal über sämtliche Untertitel-Zeilen des Stores —
-    /// bei 125 Staffeln sind das 125 volle Durchläufe. Diese Fassung liest die zwei Tabellen einmal und
-    /// gruppiert sie im Speicher; gemessen sind es 1.415 Datei-Zeilen und 9.385 Untertitel-Zeilen (4,7 MB
-    /// Store), also ein Wimpernschlag statt Minuten.
+    /// F-M575: **all** languages of all seasons in ONE access. The single question
+    /// (<see cref="LanguagesInSeason"/>) runs over all subtitle rows of the store every time —
+    /// with 125 seasons that is 125 full passes. This version reads the two tables once and
+    /// groups them in memory; measured, that is 1,415 file rows and 9,385 subtitle rows (4.7 MB
+    /// store), hence a blink instead of minutes.
     /// </summary>
-    /// <returns>Sprachen je (Serie, Staffel).</returns>
+    /// <returns>Languages per (series, season).</returns>
     public Dictionary<(string ImdbId, int Season), HashSet<(string Language, bool HearingImpaired)>> LanguagePairsBySeason()
     {
         var staffelVon = new Dictionary<string, (string ImdbId, int Season)>(StringComparer.Ordinal);
@@ -1835,7 +1835,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var karte = new Dictionary<(string, int), HashSet<(string, bool)>>();
-        // F-M1060: Auskunft statt Objekte — 13.431 Spuren im Kontext fuer drei Felder.
+        // F-M1060: an answer instead of objects — 13,431 tracks in the context for three fields.
         foreach (var embed in _db.Tracks.Project(x => new { x.MediaHash, x.Language, x.HearingImpaired }))
         {
             if (embed.MediaHash is null || string.IsNullOrEmpty(embed.Language)
@@ -1859,16 +1859,16 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M575: **alle** Pack-Paare aller Staffeln in EINEM Zug — Gegenstück zu
+    /// F-M575: **all** pack pairs of all seasons in ONE access — the counterpart to
     /// <see cref="PacksInSeason"/>.
     /// </summary>
-    /// <returns>Gepackte (Sprache, HI)-Paare je (Serie, Staffel).</returns>
+    /// <returns>Packed (language, HI) pairs per (series, season).</returns>
     public Dictionary<(string ImdbId, int Season), HashSet<(string Language, bool HearingImpaired)>> PacksBySeason()
     {
         var karte = new Dictionary<(string, int), HashSet<(string, bool)>>();
 
-        // F-M668: das Urteil steht in der Matrix (Kind = pack); die `packs`-Zeile trägt nur die
-        // Mitglieder. Gelesen wird die Matrix — eine Absage ist kein Pack (F-M644).
+        // F-M668: the verdict stands in the matrix (Kind = pack); the `packs` row carries only the
+        // members. What is read is the matrix — a refusal is no pack (F-M644).
         foreach (var (pack, marke) in SourceStore.PackMarks(_db, null))
         {
             if (string.IsNullOrWhiteSpace(pack.ImdbId) || pack.Season is not > 0)
@@ -1876,8 +1876,8 @@ public sealed class ContentHashRegistry : IDisposable
                 continue;
             }
 
-            // F-M644: eine abgelehnte Zeile ist kein Pack — sonst haette die Absage die Staffel fuer
-            // immer als „gepackt" gefuehrt, und ein geaenderter Inhalt waere nie wieder versucht worden.
+            // F-M644: a rejected row is no pack — otherwise the refusal would have carried the season for
+            // ever as "packed", and a changed content would never have been tried again.
             if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)
             {
                 continue;
@@ -1897,13 +1897,13 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M643 (Betreiber-Vorgabe 20.11.2026): dieselbe Karte, aber fuer EINE Quelle. Seit tvsubtitles.net
-    /// ebenfalls Packs baut, beantwortet die ungefilterte Karte die Frage falsch: sie nennt auch Paare,
-    /// die nur bei der ANDEREN Quelle gepackt sind — der tvst-Plan haette dann eine Staffel fuer erledigt
-    /// gehalten, fuer die tvst nie einen Behälter gesehen hat.
+    /// F-M643 (operator specification 20.11.2026): the same map, but for ONE source. Since tvsubtitles.net
+    /// builds packs as well, the unfiltered map answers the question wrongly: it also names pairs
+    /// that are packed only at the OTHER source — the tvst plan would then have held a season for done
+    /// for which tvst never saw a container.
     /// </summary>
-    /// <param name="source">Die Quelle, deren Packs gemeint sind (<see cref="PackEntity.SubdlSource"/> oder <see cref="PackEntity.TvSubtitlesSource"/>).</param>
-    /// <returns>Gepackte (Sprache, HI)-Paare je (Serie, Staffel), nur diese Quelle.</returns>
+    /// <param name="source">The source whose packs are meant (<see cref="PackEntity.SubdlSource"/> or <see cref="PackEntity.TvSubtitlesSource"/>).</param>
+    /// <returns>Packed (language, HI) pairs per (series, season), this source only.</returns>
     public Dictionary<(string ImdbId, int Season), HashSet<(string Language, bool HearingImpaired)>> PacksBySeason(string source)
     {
         var karte = new Dictionary<(string, int), HashSet<(string, bool)>>();
@@ -1915,8 +1915,8 @@ public sealed class ContentHashRegistry : IDisposable
                 continue;
             }
 
-            // F-M644: eine abgelehnte Zeile ist kein Pack — sonst haette die Absage die Staffel fuer
-            // immer als „gepackt" gefuehrt, und ein geaenderter Inhalt waere nie wieder versucht worden.
+            // F-M644: a rejected row is no pack — otherwise the refusal would have carried the season for
+            // ever as "packed", and a changed content would never have been tried again.
             if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)
             {
                 continue;
@@ -1965,7 +1965,7 @@ public sealed class ContentHashRegistry : IDisposable
 
     public List<int> EpisodesWithLanguage(string? imdbId, int season, string language, bool hearingImpaired)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrWhiteSpace(imdbId))
         {
@@ -1973,7 +1973,7 @@ public sealed class ContentHashRegistry : IDisposable
         }
 
         var episodes = new Dictionary<string, int>(StringComparer.Ordinal);
-        // F-M1066: auch die Folgen dieser Staffel kommen als Auskunft, nicht als Objekte.
+        // F-M1066: the episodes of this season come as an answer too, not as objects.
         foreach (var media in _db.Files
             .Project(f => f.ImdbId == imdbId && f.Season == season, f => new { f.OsHash, f.Episode }))
         {
@@ -1983,9 +1983,9 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
-        // F-M1066: die Frage nach einer Sprache ist eine Auskunft. `FindWhere` holte jede passende
-        // Spur verfolgt in den Kontext — bei einer Bibliothek mit vielen Folgen je Sprache die halbe
-        // Spurtabelle, und der Seeder fragt das je Serie. Gelesen wird nur der Medien-Hash.
+        // F-M1066: the question for a language is an answer. `FindWhere` pulled every matching
+        // track into the context tracked — with a library of many episodes per language that is half the
+        // track table, and the seeder asks that per series. Only the media hash is read.
         var numbers = new HashSet<int>();
         foreach (var hash in _db.Tracks
             .Project(e => e.Language == language && e.HearingImpaired == hearingImpaired, e => e.MediaHash))
@@ -1996,12 +1996,12 @@ public sealed class ContentHashRegistry : IDisposable
             }
         }
 
-        // F-M977: auch die Quittungszeilen eines Seitenwagens zaehlen. Sie haengen an der Folge
-        // (Serie, Staffel, Folge), nicht am Medien-Hash — der Weg oben sieht sie deshalb nie. Ohne
-        // diesen Zeugen galt eine Staffel, deren Texte als Seitenwagen hochgingen, als "keine Sprache
-        // in der Datei" (gemessen 11.12.2026 auf jf-test an Better Call Saul S01).
-        // F-M1066: Serie, Staffel, Zwang und Quittung sucht die Datenbank; die Sprachform vergleicht
-        // der Speicher auf den Treffern.
+        // F-M977: the receipt rows of a sidecar count as well. They hang on the episode
+        // (series, season, episode), not on the media hash — the path above therefore never sees them. Without
+        // this witness a season whose texts went up as sidecars counted as "no language
+        // in the file" (measured 11.12.2026 on jf-test on Better Call Saul S01).
+        // F-M1066: series, season, forced and receipt are looked up by the database; the language form
+        // the memory compares on the hits.
         foreach (var wagen in _db.Sidecars
             .Project(
                 x => x.ImdbId == imdbId && x.Season == season && x.Forced != true
@@ -2054,19 +2054,19 @@ public sealed class ContentHashRegistry : IDisposable
                             string? osUploadId = null, DateTime? osUploadedAt = null,
                             string? osDownloadId = null, string? ssDownloadId = null)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(contentHash))
         {
             return;
         }
 
-        // F-M514: der Medien-Hash ist eine PFLICHTSPALTE (`NOT NULL`), und „kein Medium bekannt" ist
-        // hier der LEERE Wert — genau das reicht der beobachtende Aufrufer (`RecordSkippedContent`)
-        // schon immer so herein. Vorher ging ein null bis in `EnsureMedia` und baute dort eine
-        // Medienzeile ohne Schlüssel; seit EF Core 10 vergiftete die abgewiesene Instanz danach den
-        // ganzen Kontext (siehe `ScribeDbContext.EnsureMedia`). Die Zeile selbst bleibt richtig: ein
-        // Seitenträger ist über seinen INHALT adressiert, nicht über die Datei.
+        // F-M514: the media hash is a MANDATORY column (`NOT NULL`), and "no medium known" is
+        // here the EMPTY value — exactly that is how the observing caller (`RecordSkippedContent`)
+        // has always passed it in. Before, a null went as far as `EnsureMedia` and built a
+        // media row without a key there; since EF Core 10 the rejected instance then poisoned the
+        // whole context (see `ScribeDbContext.EnsureMedia`). The row itself stays correct: a
+        // sidecar is addressed via its CONTENT, not via the file.
         mediaHash ??= string.Empty;
 
         var media = _db.EnsureFile(mediaHash);
@@ -2084,8 +2084,8 @@ public sealed class ContentHashRegistry : IDisposable
         existing.Status = status;
         existing.Reason = reason;
         existing.StatusAt = DateTime.UtcNow;
-        // F-M486: nur schreiben, wenn jemand die Herkunft kennt. Ein leerer Wert darf keine Angabe
-        // löschen — sonst machte ein späterer Schreiber aus „tvsubtitles" wieder „unbekannt".
+        // F-M486: only write when someone knows the origin. An empty value must not delete
+        // a statement — otherwise a later writer would turn "tvsubtitles" back into "unknown".
         if (!string.IsNullOrEmpty(origin))
         {
             existing.Origin = origin;
@@ -2110,24 +2110,24 @@ public sealed class ContentHashRegistry : IDisposable
 
         _db.Sidecars.Upsert(existing);
 
-        // F-M672: die fremde Id steht seit Schema 23 in `reference` — hier wird sie an den Beleg der
-        // Spur geschrieben, nicht mehr an die Zeile. Das geht erst NACH dem Upsert: vorher gibt es die
-        // Zeile (und damit ihr Subjekt) noch nicht, und der Beleg fiele stillschweigend aus.
+        // F-M672: the foreign id stands in `reference` since schema 23 — here it is written to the
+        // evidence of the track, no longer to the row. That only works AFTER the upsert: before, the
+        // row (and hence its subject) does not exist yet, and the evidence would silently drop out.
         if (!string.IsNullOrEmpty(originId))
         {
             SourceStore.SetDownloadSourceId(_db, existing.TrackId, origin, originId);
-        // F-M827: die Abruf-Kennung der vierten Quelle steht zusaetzlich in IHREM Feld — dieselbe Spur wie
-        // die drei Altquellen, damit „diese Quelle hat ihn schon" (F-M488) auch fuer sie antwortet.
+        // F-M827: the fetch identifier of the fourth source stands additionally in ITS field — the same track as
+        // the three legacy sources, so that "this source has it already" (F-M488) answers for it too.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, null, osDownloadId, null);
         InvalidateCaches();
         }
 
-        // F-M488/F-M490/F-M507 — F-M668: die Marken je Quelle und Richtung stehen nicht mehr als Spalten
-        // an dieser Zeile, sondern als Zeilen der Quellen-Tabellen (Subjekt = Spur-Id). Geschrieben wird
-        // ausschließlich dort, und erst nach dem Upsert — sonst existiert das Subjekt noch nicht.
-        // F-M669: ein Seitenwagen hat KEINE Videospur-Position; seine Marke trägt die feste
-        // `SidecarPosition` (−1), damit sie nicht mit der Spur 0 kollidiert.
+        // F-M488/F-M490/F-M507 — F-M668: the markers per source and direction no longer stand as columns
+        // on this row, but as rows of the source tables (subject = track id). Writing happens
+        // exclusively there, and only after the upsert — otherwise the subject does not exist yet.
+        // F-M669: a sidecar has NO video track position; its marker carries the fixed
+        // `SidecarPosition` (−1), so that it does not collide with track 0.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subdl, language, hearingImpaired,
             SourceStore.SidecarPosition, subdlUploadedAt, subdlDownloadId, subdlUploadId);
         InvalidateCaches();
@@ -2137,14 +2137,14 @@ public sealed class ContentHashRegistry : IDisposable
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.MovieSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, moviesubtitlesUploadedAt, moviesubtitlesDownloadId, moviesubtitlesUploadId);
         InvalidateCaches();
-        // F-M824: die vierte Quelle schreibt ihre Marke im Seitenwagen-Zweig genauso.
+        // F-M824: the fourth source writes its mark in the sidecar branch in the same way.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.OpenSubtitles, language, hearingImpaired,
             SourceStore.SidecarPosition, osUploadedAt, null, osUploadId);
         InvalidateCaches();
-        // F-M838 (Betreiberansage 30.11.2026: „Und bitte prüfen das auch für ss die download marks geschrieben
-        // werden"): die fuenfte Quelle schrieb bisher GAR KEINE Marke — WriteTrackMark steigt aus, wenn
-        // Zeitpunkt, Abruf- und Abgabe-Kennung alle leer sind (gemessen im Quelltext, nicht im Lauf), und
-        // ss hatte keine der drei. Folge: derselbe Untertitel wurde im naechsten Lauf erneut geholt.
+        // F-M838 (operator announcement 30.11.2026: "And please check that the download marks are
+        // written for ss as well"): the fifth source wrote NO mark AT ALL until now — WriteTrackMark exits when
+        // timestamp, fetch and submission identifier are all empty (measured in the source code, not in the run), and
+        // ss had none of the three. Effect: the same subtitle was fetched again on the next run.
         SourceStore.WriteTrackMark(_db, media, mediaHash, SourceStore.Subsource, language, hearingImpaired,
             SourceStore.SidecarPosition, null, ssDownloadId, null);
         InvalidateCaches();
@@ -2182,7 +2182,7 @@ public sealed class ContentHashRegistry : IDisposable
     public bool ObserveSidecar(string? contentHash, string mediaHash, string language, bool hearingImpaired,
                                bool forced, string? fileName = null, string? path = null)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(contentHash) || string.IsNullOrEmpty(mediaHash))
         {
@@ -2302,14 +2302,14 @@ public sealed class ContentHashRegistry : IDisposable
         => GetSidecar(contentHash)?.Status == SubtitleStatus.Uploaded;
 
     /// <summary>
-    /// F-M499: hat DIESE Quelle diesen Inhalt schon? Dieselben Marken wie <see cref="IsUploadedTo"/>
-    /// (F-M488/F-M490), nur auf eine einzelne Sidecar-Zeile angewendet — die Zeile IST der Inhalt, ihr
-    /// Schluessel der Content-Hash. Die quellenblinde <see cref="IsSidecarUploaded"/> liest
-    /// <c>Status=Uploaded</c> und haelt damit die zweite Quelle aus der Queue.
+    /// F-M499: does THIS source already have this content? The same markers as <see cref="IsUploadedTo"/>
+    /// (F-M488/F-M490), only applied to a single sidecar row — the row IS the content, its
+    /// key the content hash. The source-blind <see cref="IsSidecarUploaded"/> reads
+    /// <c>Status=Uploaded</c> and thereby keeps the second source out of the queue.
     /// <para>
-    /// Fuer SubDL zaehlt zusaetzlich die Altzeile „<c>Uploaded</c> ohne jede Quellenmarke" (F-M500). Der
-    /// frueher noetige Beleg „<c>SubdlId</c> plus <c>Uploaded</c>" (F-M489) steckt seit F-M670 in der
-    /// Matrix: die Uebernahme hat jede solche Id als <c>UploadId</c> eingetragen.
+    /// For SubDL the legacy row "<c>Uploaded</c> without any source marker" counts as well (F-M500). The
+    /// previously required evidence "<c>SubdlId</c> plus <c>Uploaded</c>" (F-M489) has sat in the
+    /// matrix since F-M670: the migration entered every such id as <c>UploadId</c>.
     /// </para>
     /// </summary>
     /// <param name="contentHash">Content hash of the sidecar.</param>
@@ -2323,20 +2323,20 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // F-M668: die Antwort kommt aus der Marke des Paares, zu dem die Zeile gehört — eine Sidecar
-        // trägt keine eigenen Marken-Spalten mehr. Eine Sidecar ohne Medienbezug hat kein Paar und
-        // damit keine Marke; sie ist dann für jede Quelle offen.
-        // F-M669: bewusst die PAAR-Frage (irgendeine Position). Ein Seitenwagen hat keine Videospur-
-        // Position; seine eigene Marke steht unter `SidecarPosition`, und die Frage „hat diese Datei
-        // diese Sprache bei dieser Quelle schon" soll eine hochgeladene Spur derselben Sprache
-        // weiterhin mitzählen — genau das war die Antwort vor der Positions-Trennung.
+        // F-M668: the answer comes from the marker of the pair that the row belongs to — a sidecar
+        // no longer carries marker columns of its own. A sidecar without a media reference has no pair and
+        // hence no marker; it is then open for every source.
+        // F-M669: deliberately the PAIR question (any position). A sidecar has no video track
+        // position; its own marker stands under `SidecarPosition`, and the question "does this file
+        // already have this language at this source" should still count an uploaded track of the same
+        // language — exactly that was the answer before the position split.
         if (IsUploadedTo(row.MediaHash, row.Language, row.HearingImpaired ?? false, provider))
         {
             return true;
         }
 
-        // F-M500: eine `uploaded`-Zeile OHNE jede Quellenmarke stammt aus der Zeit vor der
-        // Zwei-Quellen-Kette und damit von SubDL — für tvst zaehlt sie nicht.
+        // F-M500: an `uploaded` row WITHOUT any source marker comes from the time before the
+        // two-source chain and hence from SubDL — for tvst it does not count.
         return IstHauptsuche(provider)
                && row.Status == SubtitleStatus.Uploaded
                && !AnySourceClosed(row.MediaHash, row.Language, row.HearingImpaired ?? false);
@@ -2390,9 +2390,9 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="absorbedIds">SubDL ids of single uploads folded into this pack, when known.</param>
     /// <param name="fingerprint">F-M466: hash over the pack's member contents — the memo's key.</param>
     /// <param name="source">
-    /// F-M642: die Quelle, die den Container traegt (<see cref="PackEntity.SubdlSource"/> per Vorgabe).
-    /// Sie steht im Schluessel: SubDL und tvst fuehren je ihre eigene Zeile fuer dieselbe Staffel, und
-    /// ein Pack der einen Quelle ueberschreibt den der anderen nicht.
+    /// F-M642: the source that carries the container (<see cref="PackEntity.SubdlSource"/> by default).
+    /// It stands in the key: SubDL and tvst each keep their own row for the same season, and
+    /// a pack of the one source does not overwrite that of the other.
     /// </param>
     public void RecordPack(
         string imdbId,
@@ -2416,11 +2416,11 @@ public sealed class ContentHashRegistry : IDisposable
         string id = ScribeDbContext.PackKey(imdbId, season, language, hearingImpaired, source);
         var existing = _db.Packs.FindById(id);
 
-        // F-M668: die MITGLIEDER stehen weiter an der `packs`-Zeile (Release, Folgen, aufgesogene
-        // Einzel-Ids) — das ist kein Urteil einer Quelle. Das URTEIL (angenommen, Behälter-Kennung,
-        // Fingerabdruck) steht ausschließlich in der Matrix; die Urteils-Spalten dieser Tabelle gibt es
-        // nicht mehr.
-        // F-M895: die FOLGEN einmal zaehlen, nicht zweimal aufzaehlen — EpisodeCount und Episodes
+        // F-M668: the MEMBERS still stand on the `packs` row (release, episodes, absorbed
+        // single ids) — that is no verdict of a source. The VERDICT (accepted, container identifier,
+        // fingerprint) stands exclusively in the matrix; the verdict columns of this table no longer
+        // exist.
+        // F-M895: count the EPISODES once, not enumerate them twice — EpisodeCount and Episodes
         // beschreiben dieselben Mitglieder.
         var folgen = episodes?.ToList() ?? new List<int>();
 
@@ -2432,13 +2432,13 @@ public sealed class ContentHashRegistry : IDisposable
             Season = season,
             Language = language,
             HearingImpaired = hearingImpaired,
-            // F-M681: eine Ablehnung oder ein neuer Pack-Beleg loescht eine bekannte TMDb-Kennung nicht.
+            // F-M681: a refusal or new pack evidence does not delete a known TMDb identifier.
             TmdbId = existing?.TmdbId,
             ReleaseName = releaseName,
-            // F-M895: DIE FASSUNG DER STAFFEL steht an der Mitglieder-Zeile. Sie ist der Vergleichswert
-            // des Tores: gleiche Fassung = derselbe Behaelter, andere Fassung = der Zettel gilt nicht
-            // mehr (dann wird er zurueckgesetzt, nicht geloescht). Eine unbekannte Fassung ueberschreibt
-            // eine bekannte nicht.
+            // F-M895: THE VERSION OF THE SEASON stands on the members row. It is the comparison value
+            // of the gate: same version = the same container, other version = the note no longer
+            // applies (then it is reset, not deleted). An unknown version does not overwrite
+            // a known one.
             Signature = seasonSignature ?? existing?.Signature,
             EpisodeCount = folgen.Count,
             Episodes = string.Join(",", folgen.OrderBy(e => e).Select(e => e.ToString(System.Globalization.CultureInfo.InvariantCulture))),
@@ -2447,8 +2447,8 @@ public sealed class ContentHashRegistry : IDisposable
             Updated = DateTime.UtcNow,
         });
 
-        // Der Beleg: die Quelle hat den Behälter angenommen. Er räumt eine frühere Absage derselben Zeile
-        // weg (F-M644) und trägt den Fingerabdruck der Mitglieder (F-M466).
+        // The evidence: the source accepted the container. It clears an earlier refusal of the same row
+        // away (F-M644) and carries the fingerprint of the members (F-M466).
         SourceStore.WritePackMark(
             _db,
             imdbId,
@@ -2465,22 +2465,22 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M681: traegt die TMDb-Kennung des Titels an die Zeile eines PACKS nach.
+    /// F-M681: writes the TMDb identifier of the title onto the row of a PACK.
     /// <para>
-    /// WARUM EIN EIGENER SCHREIBER: `pack.TmdbId` war eine Spalte ohne Schreiber — die Matrix
-    /// „Quelle × Form × Sprache × Richtung" fand die Kennung an **jedem** Pack leer, obwohl Kapitel 14
-    /// die Titel-Ids an der Pack-Zeile fuehrt. `RecordPack` hat seinen Parametersatz (er wird von
-    /// Suiten und vom Koordinator positional gefuehrt), deshalb steht das Nachziehen hier: eine Zeile,
-    /// ein Feld, und nur wenn die Kennung wirklich bekannt ist. Ein leerer Wert loescht nichts.
+    /// WHY A WRITER OF ITS OWN: `pack.TmdbId` was a column without a writer — the matrix
+    /// "source × form × language × direction" found the identifier empty on **every** pack, although chapter 14
+    /// keeps the title ids on the pack row. `RecordPack` keeps its parameter set (it is passed
+    /// positionally by suites and by the coordinator), which is why the catch-up stands here: one row,
+    /// one field, and only when the identifier is really known. An empty value deletes nothing.
     /// </para>
     /// </summary>
-    /// <param name="imdbId">Serie.</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="language">Sprache des Behälters.</param>
-    /// <param name="hearingImpaired">HI-Variante des Behälters.</param>
-    /// <param name="source">Die Quelle, deren Zeile spricht.</param>
-    /// <param name="tmdbId">Die TMDb-Kennung, oder null/leer wenn unbekannt.</param>
-    /// <returns>True, wenn die Zeile die Kennung jetzt traegt.</returns>
+    /// <param name="imdbId">Series.</param>
+    /// <param name="season">Season.</param>
+    /// <param name="language">Language of the container.</param>
+    /// <param name="hearingImpaired">HI variant of the container.</param>
+    /// <param name="source">The source whose row speaks.</param>
+    /// <param name="tmdbId">The TMDb identifier, or null/empty when unknown.</param>
+    /// <returns>True when the row carries the identifier now.</returns>
     public bool SetPackTmdbId(
         string? imdbId, int season, string? language, bool hearingImpaired, string source, string? tmdbId)
     {
@@ -2508,35 +2508,35 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M644 (Betreiber-Vorgabe 20.11.2026): merkt, dass die QUELLE diesen Behälter abgelehnt hat —
-    /// mit dem Fingerabdruck seines Inhalts.
+    /// F-M644 (operator specification 20.11.2026): records that the SOURCE rejected this container —
+    /// with the fingerprint of its content.
     /// <para>
-    /// WARUM DIE ZEILE UND NICHT EIN EIGENES FELD: der Pack hat seine Zeile, sobald er gebaut ist; die
-    /// Absage betrifft genau diesen Behälter. Sie steht deshalb auf derselben Zeile, und der
-    /// Fingerabdruck ist die Bedingung, unter der sie gilt: derselbe Inhalt wird nicht erneut angeboten,
-    /// ein geänderter (eine Folge dazu, eine andere Sprache, eine andere Variante) hat einen anderen
-    /// Fingerabdruck und wird wieder versucht.
+    /// WHY THE ROW AND NOT A FIELD OF ITS OWN: the pack has its row as soon as it is built; the
+    /// refusal concerns exactly this container. It therefore stands on the same row, and the
+    /// fingerprint is the condition under which it applies: the same content is not offered again,
+    /// a changed one (one episode more, a different language, a different variant) has a different
+    /// fingerprint and is tried again.
     /// </para>
     /// <para>
-    /// Die Felder des vorhandenen Packs (Kennung, Folgen, Release) bleiben stehen: eine Ablehnung
-    /// löscht keinen Beleg. Sie wird nur von <see cref="RecordPack"/> aufgehoben, wenn derselbe
-    /// Behälter später doch durchgeht, und vom Reset einer Einzeldatei
-    /// (<see cref="ReopenPackRefusals"/>), wenn der Bediener die Staffel neu anlaufen lassen will.
+    /// The fields of the existing pack (identifier, episodes, release) stay: a refusal
+    /// deletes no evidence. It is lifted only by <see cref="RecordPack"/> when the same
+    /// container does go through later, and by the reset of a single file
+    /// (<see cref="ReopenPackRefusals"/>), when the operator wants the season to run again.
     /// </para>
     /// </summary>
-    /// <param name="imdbId">Serie.</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="language">Sprache des Behälters.</param>
-    /// <param name="hearingImpaired">HI-Variante des Behälters.</param>
-    /// <param name="reason">Der Grund, den die Quelle genannt hat.</param>
-    /// <param name="fingerprint">Fingerabdruck der Mitglieder (<see cref="Pipeline.SeasonPack.PackHash"/>).</param>
-    /// <param name="source">F-M642: die Quelle, deren Zeile hier spricht.</param>
+    /// <param name="imdbId">Series.</param>
+    /// <param name="season">Season.</param>
+    /// <param name="language">Language of the container.</param>
+    /// <param name="hearingImpaired">HI variant of the container.</param>
+    /// <param name="reason">The reason that the source named.</param>
+    /// <param name="fingerprint">Fingerprint of the members (<see cref="Pipeline.SeasonPack.PackHash"/>).</param>
+    /// <param name="source">F-M642: the source whose row speaks here.</param>
     /// <param name="signature">
-    /// F-M650: die Staffel-Signatur, auf der die Absage beruht
-    /// (<see cref="Pipeline.SeasonPackCoordinator.SeasonSignature"/>). Sie ist der Grund, warum ein
-    /// abgelehntes Paar nicht mehr gesammelt werden muss: ist sie beim nächsten Lauf dieselbe, steht
-    /// das Urteil schon fest, ohne dass ein einziger Mitgliedstext entpackt wurde. Leer bleibt möglich
-    /// (ein Aufrufer ohne Signatur) — dann gilt die Absage wie bisher über den Fingerabdruck.
+    /// F-M650: the season signature on which the refusal rests
+    /// (<see cref="Pipeline.SeasonPackCoordinator.SeasonSignature"/>). It is the reason why a
+    /// rejected pair no longer has to be collected: if it is the same on the next run, the
+    /// verdict is already fixed without a single member text having been extracted. Empty remains possible
+    /// (a caller without a signature) — then the refusal applies via the fingerprint as before.
     /// </param>
     public void RecordPackRefusal(
         string imdbId,
@@ -2557,8 +2557,8 @@ public sealed class ContentHashRegistry : IDisposable
         string id = ScribeDbContext.PackKey(imdbId, season, language, hearingImpaired, source);
         var existing = _db.Packs.FindById(id);
 
-        // F-M668: die Mitglieder bleiben an der `packs`-Zeile — eine Absage löscht keinen Beleg. Das
-        // URTEIL (Ablehnung mit Grund, Datum und Signatur) steht ausschließlich in der Matrix.
+        // F-M668: the members stay on the `packs` row — a refusal deletes no evidence. The
+        // VERDICT (refusal with reason, date and signature) stands exclusively in the matrix.
         _db.Packs.Upsert(new PackEntity
         {
             SeasonKey = id,
@@ -2567,7 +2567,7 @@ public sealed class ContentHashRegistry : IDisposable
             Season = season,
             Language = language,
             HearingImpaired = hearingImpaired,
-            // F-M681: eine Absage loescht keine bekannte TMDb-Kennung der Zeile.
+            // F-M681: a refusal does not delete a known TMDb identifier of the row.
             TmdbId = existing?.TmdbId,
             ReleaseName = existing?.ReleaseName,
             Episodes = existing?.Episodes ?? string.Empty,
@@ -2592,18 +2592,18 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M644: hebt die Ablehnung der Staffel auf, in der diese DATEI liegt — der Weg „diese eine Datei
-    /// noch einmal" aus der GUI (<c>Plugins/SubdlReset/ResetPath</c>, F-M620) muss auch die Absage des
-    /// Behälters mitnehmen.
+    /// F-M644: lifts the refusal of the season in which this FILE lies — the path "this one file
+    /// again" from the GUI (<c>Plugins/SubdlReset/ResetPath</c>, F-M620) must take the refusal of the
+    /// container along as well.
     /// <para>
-    /// Ohne das bliebe eine Staffel für immer gesperrt, obwohl der Bediener die Datei ausdrücklich
-    /// wieder geöffnet hat: der Stempel fällt, die Folge geht erneut hoch — und der Pack wird an der
-    /// gemerkten Absage vorbeigeschickt, obwohl sich an seinem Inhalt nichts geändert hat. Genau das
-    /// erwartet niemand, der den Reset drückt.
+    /// Without that a season would stay locked forever, although the operator has explicitly
+    /// reopened the file: the stamp falls, the episode goes up again — and the pack is sent past
+    /// the remembered refusal, although nothing about its content has changed. Exactly that
+    /// is what nobody pressing the reset expects.
     /// </para>
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash der Datei, die geöffnet wird.</param>
-    /// <returns>Wie viele Zeilen ihre Ablehnung verloren haben.</returns>
+    /// <param name="mediaHash">Media hash of the file that is opened.</param>
+    /// <returns>How many rows lost their refusal.</returns>
     public int ReopenPackRefusals(string? mediaHash)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -2619,15 +2619,15 @@ public sealed class ContentHashRegistry : IDisposable
             return 0;
         }
 
-        // Beide Quellen: der Reset gilt der STAFFEL, nicht einer Quelle. Was danach gebaut wird,
-        // entscheidet die Pack-Phase selbst (F-M644 ueber den Fingerabdruck). F-M668: die Absagen stehen
-        // in der Matrix (Kind = pack), die `packs`-Zeile trägt sie nicht mehr.
+        // Both sources: the reset applies to the SEASON, not to one source. What is built afterwards
+        // the pack phase decides itself (F-M644 via the fingerprint). F-M668: the refusals stand
+        // in the matrix (Kind = pack), the `packs` row no longer carries them.
         return SourceStore.ClearPackRefusals(_db, media.ImdbId, media.Season.Value);
     }
 
     /// <summary>
-    /// F-M660: nimmt die Staffel-Urteile der Pack-Phase fuer die Staffel zurueck, in der diese Datei
-    /// liegt. Gegenstueck zu <see cref="ReopenPackRefusals"/>, das nur die <c>packs</c>-Zeile kennt.
+    /// F-M660: takes back the season verdicts of the pack phase for the season in which this file
+    /// lies. Counterpart to <see cref="ReopenPackRefusals"/>, which only knows the <c>packs</c> row.
     /// </summary>
     /// <param name="mediaHash">Media hash of a file of the season.</param>
     /// <returns>Number of season verdicts removed.</returns>
@@ -2662,11 +2662,11 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="entryId">The published entry id the account reports for the same upload.</param>
     /// <returns>Number of rewritten rows.</returns>
     /// <summary>
-    /// F-M588: traegt eine zurueckgestellte SubDL-Id in die Zeile ein, die der Upload geschrieben hat.
-    /// Die Marke wird beim Upload ohne Id gesetzt (die Antwort nennt keine), und am Laufende holt EIN
-    /// Listenabruf die Ids fuer alle offenen Uploads nach. Getroffen wird die Zeile ueber ihren
-    /// eigenen Schluessel: eingebettet = (Medien-Hash, Position), Sidecar = Dateiname — dazu Sprache
-    /// und HI, damit HI/Non-HI-Paare derselben Spur nicht vertauscht werden.
+    /// F-M588: enters a deferred SubDL id into the row that the upload wrote.
+    /// The marker is set during upload without an id (the answer names none), and at the end of the run ONE
+    /// list fetch catches up the ids for all open uploads. The row is matched via its
+    /// own key: embedded = (media hash, position), sidecar = file name — plus language
+    /// and HI, so that HI/non-HI pairs of the same track are not swapped.
     /// </summary>
     /// <param name="mediaHash">Media hash of the mark.</param>
     /// <param name="subPos">Stream position (embedded).</param>
@@ -2684,10 +2684,10 @@ public sealed class ContentHashRegistry : IDisposable
             return 0;
         }
 
-        // F-M670: die Id steht an der Spur-Marke der Matrix (`UploadId`) — es gibt keine Spalte mehr, in
-        // die sie nachgetragen werden könnte, und keinen zweiten Ort, an dem sie stehen dürfte. Getroffen
-        // wird dieselbe Marke, die der Upload geschrieben hat: (Medium, Sprache, HI, Position); ein
-        // Seitenwagen trägt die feste Position −1.
+        // F-M670: the id stands on the track marker of the matrix (`UploadId`) — there is no column left into
+        // which it could be added, and no second place where it would be allowed to stand. What is matched
+        // is the same marker that the upload wrote: (medium, language, HI, position); a
+        // sidecar carries the fixed position −1.
         int position = loose ? SourceStore.SidecarPosition : subPos;
         return SourceStore.SetDeferredUploadId(
             _db, mediaHash, position, language, hearingImpaired, SourceStore.Subdl, subdlId);
@@ -2701,10 +2701,10 @@ public sealed class ContentHashRegistry : IDisposable
             return 0;
         }
 
-        // F-M670: die Kennung steht nur noch in der Matrix — dort schreibt `RemapId` BEIDE Zellen einer
-        // Marke um (`SourceId` und `UploadId`), weil die zwei Nummernkreise derselben Einsendung
-        // (F-M435) beide von der Upload- auf die Eintrags-Id wandern. Die zwei Schleifen über
-        // `embeds.SubdlId`/`sidecars.SubdlId` sind mit der Spalte entfallen.
+        // F-M670: the identifier stands only in the matrix now — there `RemapId` rewrites BOTH cells of a
+        // marker (`SourceId` and `UploadId`), because the two number ranges of the same submission
+        // (F-M435) both move from the upload to the entry id. The two loops over
+        // `embeds.SubdlId`/`sidecars.SubdlId` have gone with the column.
         return SourceStore.RemapId(_db, uploadId, entryId);
     }
 
@@ -2718,9 +2718,9 @@ public sealed class ContentHashRegistry : IDisposable
     /// </para>
     /// </summary>
     /// <summary>
-    /// F-M397/F-M800: kam dieser Text aus einem Download IRGENDEINER unserer Quellen? Der Name sagt die
-    /// Regel — bis 12.3.8.89 hiess die Methode <c>IsSubdlOrigin</c>, geprueft hat sie immer schon alle
-    /// Quellen: sie liest nur <c>Status == Downloaded</c> und fragt keine Quelle.
+    /// F-M397/F-M800: did this text come from a download of ANY of our sources? The name states the
+    /// rule — until 12.3.8.89 the method was called <c>IsSubdlOrigin</c>, but it always checked all
+    /// sources: it only reads <c>Status == Downloaded</c> and asks no source.
     /// </summary>
     /// <param name="contentHash">Content hash of the subtitle.</param>
     /// <returns>True when a download row of any source carries this content.</returns>
@@ -2736,20 +2736,20 @@ public sealed class ContentHashRegistry : IDisposable
                       && string.Equals(x.Status, SubtitleStatus.Downloaded, StringComparison.Ordinal));
     }
 
-    // F-M895 (Betreiber-Entscheidung 03.12.2026): HIER STAND DER AUFRAEUMER.
+    // F-M895 (operator decision 03.12.2026): THE CLEANUP STOOD HERE.
     //
-    // `PruneOrphanedPacks` (F-M396/F-M404/F-M670) loeschte jede Pack-Zeile, deren Behaelter-Kennung
-    // keine Untertitelzeile trug — mit ihr das Urteil und den Beleg der Quelle (`ForgetSubject`). Der
-    // Massstab war falsch: eine Kennung fehlt auch dann, wenn das Ruecklesen der veroeffentlichten
-    // Liste noch nicht gelaufen ist (F-M894) oder wenn die Quelle keine Kennung nennt (F-M421: dann
-    // steht dort der NAME). Gemessen an drei Tagen 01.-03.12.2026: der Lauf verwies auf Packs, die
-    // oben standen, weil `HasPack` nur "Marke da und keine Absage" fragt — und der Aufraeumer nahm
-    // sie danach weg, sodass die Staffel wieder offen war und erneut gepackt wurde.
+    // `PruneOrphanedPacks` (F-M396/F-M404/F-M670) deleted every pack row whose container identifier
+    // carried no subtitle row — and with it the verdict and the evidence of the source (`ForgetSubject`). The
+    // measure was wrong: an identifier is also missing when the read-back of the published
+    // list has not run yet (F-M894) or when the source names no identifier (F-M421: then
+    // the NAME stands there). Measured over three days 01.–03.12.2026: the run referred to packs that
+    // stood above, because `HasPack` only asks "marker there and no refusal" — and the cleanup took
+    // them away afterwards, so that the season was open again and was packed anew.
     //
-    // Die Ordnung ist jetzt: DER ZETTEL FUEHRT (Urteil `upload` je Subjekt und Quelle). Er traegt die
-    // Fassung der Staffel; das Tor vergleicht sie (`HasPack(..., signature)`), und bei einer anderen
-    // Fassung wird der Zettel dieser Quelle zurueckgesetzt statt geloescht. Nummer und Folgenliste
-    // bleiben Beiwerk. Keine Stelle schliesst mehr aus einer fehlenden Kennung auf Nichtexistenz.
+    // The order is now: THE NOTE LEADS (verdict `upload` per subject and source). It carries the
+    // version of the season; the gate compares it (`HasPack(..., signature)`), and with a different
+    // version the note of this source is reset instead of deleted. Number and episode list
+    // remain accessories. No place concludes non-existence from a missing identifier any more.
 
     /// <summary>
     /// F-M390: the pack recorded for this season, language and variant, or null when there is none.
@@ -2774,9 +2774,9 @@ public sealed class ContentHashRegistry : IDisposable
         var mitglieder = _db.Packs.FindById(
             ScribeDbContext.PackKey(imdbId!, season, language!, hearingImpaired, source));
 
-        // F-M668: das URTEIL steht in der Matrix (Kind = pack) — die `packs`-Zeile trägt nur die
-        // Mitglieder. Beides wird hier zu EINER Antwort zusammengeführt; gibt es weder Zeile noch Marke,
-        // ist der Behälter unbekannt.
+        // F-M668: the VERDICT stands in the matrix (Kind = pack) — the `packs` row carries only the
+        // members. Both are merged here into ONE answer; if there is neither a row nor a marker,
+        // the container is unknown.
         var marke = SourceStore.PackMark(_db, imdbId, season, language, hearingImpaired, source);
         bool hatMarke = marke.Exists;
 
@@ -2819,30 +2819,30 @@ public sealed class ContentHashRegistry : IDisposable
     public bool HasPack(
         string? imdbId, int season, string? language, bool hearingImpaired,
         string source, string? signature = null)
-        // F-M644: eine Zeile mit Ablehnung ist KEIN Pack. Sie belegt, dass die Quelle diesen Behaelter
-        // abgelehnt hat - nicht, dass er oben ist. Wer "ist die Staffel gepackt?" fragt, bekommt hier
-        // deshalb ein Nein; wer den Grund braucht, nimmt `GetPack` und liest `RefusalReason`.
+        // F-M644: a row with a refusal is NO pack. It proves that the source rejected this container
+        // - not that it is up. Whoever asks "is the season packed?" therefore gets a no
+        // here; whoever needs the reason takes `GetPack` and reads `RefusalReason`.
         //
-        // F-M895 (Betreiber-Entscheidung 03.12.2026): DER ZETTEL FUEHRT, und er traegt die Fassung.
-        // Liegt fuer diese Quelle ein Urteil vor und die Staffel hat sich seither geaendert, gilt das
-        // Urteil fuer DIESEN Lauf nicht mehr - die Staffel ist wieder offen. Unbekannt (leer) heisst
-        // nicht "anders": eine Zeile aus der Zeit vor der Spalte sperrt weiterhin, sonst wuerde eine
-        // Umstellung jede Staffel der Bibliothek erneut hochladen.
+        // F-M895 (operator decision 03.12.2026): THE NOTE LEADS, and it carries the version.
+        // If a verdict exists for this source and the season has changed since, the
+        // verdict no longer applies for THIS run — the season is open again. Unknown (empty) does
+        // not mean "different": a row from before the column keeps blocking, otherwise a
+        // migration would upload every season of the library again.
         => GetPack(imdbId, season, language, hearingImpaired, source) is { } row
            && string.IsNullOrWhiteSpace(row.RefusalReason)
            && Belegbar(source, row)
            && FassungPasst(imdbId, season, language, hearingImpaired, source, signature);
 
     /// <summary>
-    /// F-M975 (Betreiber-Korrektur 11.12.2026: „Gilt als hochgeladen, wenn das Feld ausgefuellt
-    /// wurde"): Fuer SubDL entscheidet das Hochlade-Feld, nicht die Kennung.
+    /// F-M975 (operator correction 11.12.2026: "Counts as uploaded when the field was
+    /// filled in"): for SubDL the upload field decides, not the identifier.
     /// <para>
-    /// Der Einzel-Upload holt seine Kennung am Laufende aus der eigenen Liste nach (F-M588); der Pack
-    /// tat das nie. Eine Annahme ohne Kennung (F-M603) wurde damit zum Beweis, den niemand nachsehen
-    /// kann — und das Tor schloss die Staffel dauerhaft. Ohne Kennung wird der Behaelter jetzt erneut
-    /// angeboten: nimmt ihn die Quelle an, ist es ein echter Beleg; lehnt sie mit „duplicate" ab, ist
-    /// die Absage der echte Beleg. tvsubtitles ist ausgenommen — dort ist der Behaelter die Datei
-    /// selbst, und die Quelle nennt keine Kennung (F-M687).
+    /// The single upload catches up its identifier at the end of the run from its own list (F-M588); the pack
+    /// never did that. An acceptance without an identifier (F-M603) thereby became a proof that nobody can
+    /// verify — and the gate closed the season permanently. Without an identifier the container is now
+    /// offered again: if the source accepts it, that is real evidence; if it refuses with "duplicate", the
+    /// refusal is the real evidence. tvsubtitles is excluded — there the container is the file
+    /// itself, and the source names no identifier (F-M687).
     /// </para>
     /// </summary>
     /// <param name="source">The source whose note is being read.</param>
@@ -2853,7 +2853,7 @@ public sealed class ContentHashRegistry : IDisposable
            || row.UploadedAt is not null;
 
     /// <summary>
-    /// F-M895: traegt die Mitglieder-Zeile dieselbe Fassung der Staffel wie dieser Lauf?
+    /// F-M895: does the members row carry the same version of the season as this run?
     /// </summary>
     private bool FassungPasst(
         string? imdbId, int season, string? language, bool hearingImpaired, string source, string? signature)
@@ -2872,16 +2872,16 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M895: setzt den Zettel EINER Quelle zurueck — Urteil und Beleg fallen, die Mitglieder-Zeile
-    /// bleibt. Der Anlass ist ein geaenderter Inhalt der Staffel; geloescht wird nichts, was den
-    /// Behaelter selbst beschreibt.
+    /// F-M895: resets the note of ONE source — verdict and evidence fall, the members row
+    /// stays. The cause is a changed content of the season; nothing is deleted that describes
+    /// the container itself.
     /// </summary>
-    /// <param name="imdbId">Serie.</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="language">Sprache des Behaelters.</param>
+    /// <param name="imdbId">Series.</param>
+    /// <param name="season">Season.</param>
+    /// <param name="language">Language of the container.</param>
     /// <param name="hearingImpaired">HI-Variante.</param>
-    /// <param name="source">Die Quelle, deren Zettel faellt.</param>
-    /// <returns>True, wenn ein Zettel zurueckgesetzt wurde.</returns>
+    /// <param name="source">The source whose note falls.</param>
+    /// <returns>True when a note was reset.</returns>
     public bool ResetPackMark(
         string? imdbId, int season, string? language, bool hearingImpaired, string source)
     {
@@ -2901,29 +2901,29 @@ public sealed class ContentHashRegistry : IDisposable
         return true;
     }
     /// <summary>
-    /// F-M650: steht die Ablehnung dieser Quelle noch — auf DERSELBEN Staffel-Signatur?
+    /// F-M650: does the refusal of this source still stand — on the SAME season signature?
     /// <para>
-    /// Die Frage, die vor dem Sammeln beantwortet werden kann. Der Fingerabdruck einer Absage
-    /// beschreibt die Mitglieder und ist erst nach dem Entpacken vergleichbar; die Signatur der Staffel
-    /// (Luftzahl plus Größe und Speicherdatum jeder Folgedatei, F-M611) steht vorher fest. Ist sie
-    /// dieselbe wie bei der Absage und hat die Quelle den Behälter nicht, gilt das Paar für diese
-    /// Quelle als geschlossen: kein Sammeln, kein Entpacken, ein Versuch weniger.
+    /// The question that can be answered before collecting. The fingerprint of a refusal
+    /// describes the members and is only comparable after extraction; the signature of the season
+    /// (runtime plus size and stored date of every episode file, F-M611) is fixed beforehand. If it is
+    /// the same as at the refusal and the source does not have the container, the pair counts as
+    /// closed for this source: no collecting, no extracting, one attempt fewer.
     /// </para>
     /// <para>
-    /// Drei Aussagen gehören zusammen, deshalb wird die Zeile als Ganzes geprüft: eine Ablehnung steht
-    /// (Grund), ihr Beleg fehlt (<see cref="PackEntity.UploadedAt"/> ist leer — Beleg und Absage
-    /// schließen sich aus), und die Signatur ist bekannt und gleich. Eine leere oder unbekannte Signatur
-    /// ist ein <c>false</c>: im Zweifel wird lieber einmal zu viel gesammelt als eine Staffel
-    /// stillgelegt, deren Signatur niemand kennt (Zeilen aus der Zeit vor der Spalte).
+    /// Three statements belong together, which is why the row is checked as a whole: a refusal stands
+    /// (reason), its evidence is missing (<see cref="PackEntity.UploadedAt"/> is empty — evidence and refusal
+    /// exclude each other), and the signature is known and equal. An empty or unknown signature
+    /// is a <c>false</c>: in doubt one collects once too often rather than shutting down a season
+    /// whose signature nobody knows (rows from before the column).
     /// </para>
     /// </summary>
-    /// <param name="imdbId">Serie.</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="language">Sprache des Behälters.</param>
-    /// <param name="hearingImpaired">HI-Variante des Behälters.</param>
-    /// <param name="source">F-M642: die Quelle, deren Zeile hier spricht.</param>
-    /// <param name="signature">F-M611/F-M650: die Signatur der Staffel in diesem Lauf.</param>
-    /// <returns>True, wenn die Ablehnung mit genau dieser Signatur steht.</returns>
+    /// <param name="imdbId">Series.</param>
+    /// <param name="season">Season.</param>
+    /// <param name="language">Language of the container.</param>
+    /// <param name="hearingImpaired">HI variant of the container.</param>
+    /// <param name="source">F-M642: the source whose row speaks here.</param>
+    /// <param name="signature">F-M611/F-M650: the signature of the season in this run.</param>
+    /// <returns>True when the refusal stands with exactly this signature.</returns>
     public bool PackRefusalStands(
         string? imdbId, int season, string? language, bool hearingImpaired,
         string source, string? signature)
@@ -2941,17 +2941,17 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M571 (Operator-Anweisung 17.11.2026: „Already up as a pack ist doch etwas das kann man mit dem
-    /// ersten file prüfen und den rest dann überspringen"): alle Pack-Paare EINER Staffel in EINER Frage.
+    /// F-M571 (operator instruction 17.11.2026: "Already up as a pack is something you can check with the
+    /// first file and then skip the rest"): all pack pairs of ONE season in ONE question.
     /// <para>
-    /// F-M668: gelesen wird die Matrix (Kind = pack) — dort steht das Urteil, und eine Ablehnung ist
-    /// kein Pack (F-M644). Die `packs`-Zeile trägt nur die Mitglieder.
+    /// F-M668: what is read is the matrix (Kind = pack) — there the verdict stands, and a refusal is
+    /// no pack (F-M644). The `packs` row carries only the members.
     /// </para>
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
-    /// <param name="source">F-M642: die Quelle, deren Packs gefragt sind; muss ausdruecklich genannt werden (F-M655).</param>
-    /// <returns>Die bereits gepackten (Sprache, HI)-Paare dieser Staffel.</returns>
+    /// <param name="source">F-M642: the source whose packs are asked for; must be named explicitly (F-M655).</param>
+    /// <returns>The already packed (language, HI) pairs of this season.</returns>
     public HashSet<(string Language, bool HearingImpaired)> PacksInSeason(
         string? imdbId, int season, string source)
     {
@@ -2965,7 +2965,7 @@ public sealed class ContentHashRegistry : IDisposable
                      _db, string.IsNullOrWhiteSpace(source) ? PackEntity.SubdlSource : source)
                      .Where(x => string.Equals(x.Pack.ImdbId, imdbId, StringComparison.Ordinal)
                                  && x.Pack.Season == season
-                                 // F-M644: eine Ablehnung ist kein Pack.
+                                 // F-M644: a refusal is no pack.
                                  && string.IsNullOrWhiteSpace(x.Mark.RefusalReason)
                                  && x.Mark.ClosedAt != null)
                      .ToList())
@@ -3008,8 +3008,8 @@ public sealed class ContentHashRegistry : IDisposable
     /// accepted row stays behind under the previous identity, and the text is still the same text.
     /// </para>
     /// <para>
-    /// F-M500: quellenblind, und das bleibt sie — sie beantwortet "liegt dieser Text irgendwo oben", nicht
-    /// "hat DIESE Quelle ihn". Im Upload-Pfad wird sie deshalb nicht mehr gelesen; dort lautet die Frage
+    /// F-M500: source-blind, and that it stays — it answers "does this text lie somewhere above", not
+    /// "does THIS source have it". In the upload path it is therefore no longer read; there the question is
     /// <see cref="IsContentUploadedFor"/>.
     /// </para>
     /// </summary>
@@ -3034,24 +3034,24 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M500: hat DIESE Quelle diesen Inhalt schon? Die quellenweise Fassung von
-    /// <see cref="IsContentUploaded"/> — dieselbe Frage, aber mit der Quelle im Urteil.
+    /// F-M500: does THIS source already have this content? The per-source version of
+    /// <see cref="IsContentUploaded"/> — the same question, but with the source in the verdict.
     /// <para>
-    /// Gemessen 15.11.2026, 16:24 im scharfen Lauf: 27 eingebettete FR-Spuren endeten als
-    /// "identical subtitle already uploaded earlier (F-M298)", weil der Inhalt bei SubDL lag. tvsubtitles
-    /// bekam auf diesen Dateien nie einen Versuch, und der Lauf meldete "0 uploaded | 34 rejected,
-    /// 61 stream(s) skipped". Die Frage war quellenblind: "hochgeladen" heisst hier "von DIESER Quelle
-    /// hochgeladen" — die Gegenrichtung (Herkunft) entscheidet weiterhin das Tor im Uploader (F-M487),
-    /// nicht diese Frage.
+    /// Measured 15.11.2026, 16:24 in the live run: 27 embedded FR tracks ended as
+    /// "identical subtitle already uploaded earlier (F-M298)", because the content lay at SubDL. tvsubtitles
+    /// never got an attempt on these files, and the run reported "0 uploaded | 34 rejected,
+    /// 61 stream(s) skipped". The question was source-blind: "uploaded" means here "uploaded by THIS
+    /// source" — the opposite direction (origin) is still decided by the gate in the uploader (F-M487),
+    /// not by this question.
     /// </para>
     /// <para>
-    /// Fuer SubDL werden dieselben drei Belege gelesen wie in <see cref="IsUploadedTo"/> (F-M488/F-M490):
-    /// Zeitstempel, eigene Id, und die Altzeile aus Schema 11 (<c>Uploaded</c> ohne Quellenmarke). Dazu
-    /// kommt die <c>Uploaded</c>-Zeile OHNE jede Quellenmarke: so sehen die Settles von vor F-M500 und die
-    /// Pack-Zeilen aus, und vor der Zwei-Quellen-Kette (F-M495) war SubDL das einzige Ziel — sie zaehlt
-    /// deshalb als SubDL-Beleg, damit dieser Inhalt nicht ein zweites Mal zu SubDL geht. Fuer tvsubtitles
-    /// zaehlt eine markenlose Zeile NICHT: dort waere sie der Fehler selbst, und tvst soll seinen Versuch
-    /// bekommen. Neue Settles schreiben ihre Marke (F-M500), damit die Blindstelle nicht nachwaechst.
+    /// For SubDL the same three pieces of evidence are read as in <see cref="IsUploadedTo"/> (F-M488/F-M490):
+    /// timestamp, own id, and the legacy row from schema 11 (<c>Uploaded</c> without a source marker). In addition
+    /// there is the <c>Uploaded</c> row WITHOUT any source marker: that is how the settles from before F-M500 and the
+    /// pack rows look, and before the two-source chain (F-M495) SubDL was the only target — it therefore
+    /// counts as SubDL evidence, so that this content does not go to SubDL a second time. For tvsubtitles
+    /// a row without a marker does NOT count: there it would be the defect itself, and tvst should get its
+    /// attempt. New settles write their marker (F-M500), so that the blind spot does not grow back.
     /// </para>
     /// </summary>
     /// <param name="contentHash">Content hash of the text.</param>
@@ -3064,26 +3064,26 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // Fuer tvsubtitles zaehlt NUR seine eigene Marke. Eine Uploaded-Zeile ohne Marke ist dort kein
-        // Beleg: sie stammt aus der Zeit vor der Zwei-Quellen-Kette und damit von SubDL. Sie hier
-        // mitzaehlen wuerde genau den Defekt fortschreiben, der gemessen wurde — tvst bekaeme nie einen Versuch.
-        // F-M507: dieselbe Regel wie in IsUploadedTo — eine Quelle ohne Upload-Weg haelt nichts.
+        // For tvsubtitles ONLY its own marker counts. An Uploaded row without a marker is no
+        // evidence there: it comes from the time before the two-source chain and hence from SubDL. Counting it
+        // here would perpetuate exactly the defect that was measured — tvst would never get an attempt.
+        // F-M507: the same rule as in IsUploadedTo — a source without an upload path holds nothing.
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
             return false;
         }
 
-        // F-M668: gefragt wird die Marke des PAARES, zu dem die Zeile mit diesem Inhalt gehoert. Die
-        // Frage bleibt inhaltlich global (derselbe Text kann unter einem anderen Medien-Hash liegen),
-        // aber sie liest keinen Spaltenbesitz mehr: die Marke ist die der Quelle, und die Spur-Zeile
-        // liefert nur, WELCHES Paar gemeint ist.
-        // F-M1067: der Inhalt ist der Schluessel der Frage — die Datenbank sucht ihn, nicht der Speicher
-        // in einer geladenen Tabelle. Vorher holte diese Frage je Aufruf alle Spuren in den Kontext.
+        // F-M668: what is asked is the marker of the PAIR to which the row with this content belongs. The
+        // question stays globally about content (the same text can lie under another media hash),
+        // but it no longer reads a column ownership: the marker is that of the source, and the track row
+        // only delivers WHICH pair is meant.
+        // F-M1067: the content is the key of the question — the database searches it, not the memory
+        // in a loaded table. Before, this question pulled all tracks into the context per call.
         foreach (var zeile in _db.Tracks.Project(x => x.ContentHash == contentHash,
                      x => new { x.MediaHash, x.SubPos, x.Language, x.HearingImpaired, x.Status }))
         {
-            // F-M669: die Zeile nennt ihre POSITION — gefragt wird genau deren Marke. Der Inhalt bleibt
-            // global (derselbe Text kann unter einem anderen Medien-Hash liegen).
+            // F-M669: the row names its POSITION — exactly its marker is asked. The content stays
+            // global (the same text can lie under another media hash).
             if (ZeileIstFuerQuelleBelegt(zeile.MediaHash, zeile.SubPos, zeile.Language, zeile.HearingImpaired ?? false,
                     zeile.Status, provider))
             {
@@ -3094,8 +3094,8 @@ public sealed class ContentHashRegistry : IDisposable
         foreach (var zeile in _db.Sidecars.Project(x => x.ContentHash == contentHash,
                      x => new { x.MediaHash, x.Language, x.HearingImpaired, x.Status }))
         {
-            // Ein Seitenwagen traegt keine Videospur-Position; seine Marke steht unter
-            // `SidecarPosition`, die Frage bleibt hier die des Paares (F-M669).
+            // A sidecar carries no video track position; its marker stands under
+            // `SidecarPosition`, the question here stays that of the pair (F-M669).
             if (ZeileIstFuerQuelleBelegt(zeile.MediaHash, null, zeile.Language, zeile.HearingImpaired ?? false,
                     zeile.Status, provider))
             {
@@ -3107,17 +3107,17 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M668: ist dieser Text für DIESE Quelle schon oben? Die Antwort kommt aus der Marke des Paares;
-    /// dazu die zwei Altregeln, die eine Zeile ohne Marke braucht (Schema 11: <c>Uploaded</c> plus
-    /// F-M500: <c>Uploaded</c> ohne jede Quellenmarke zählt für SubDL).
+    /// F-M668: is this text already up for THIS source? The answer comes from the marker of the pair;
+    /// plus the two legacy rules that a row without a marker needs (schema 11: <c>Uploaded</c> plus
+    /// F-M500: <c>Uploaded</c> without any source marker counts for SubDL).
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash der Zeile.</param>
-    /// <param name="subPos">Position der Zeile (F-M669), oder null fuer eine Sidecar-Zeile.</param>
-    /// <param name="language">Sprache der Zeile.</param>
-    /// <param name="hearingImpaired">HI-Variante der Zeile.</param>
-    /// <param name="status">Status der Zeile.</param>
-    /// <param name="provider">Die fragende Quelle.</param>
-    /// <returns>Wahr, wenn diese Quelle den Text hält.</returns>
+    /// <param name="mediaHash">Media hash of the row.</param>
+    /// <param name="subPos">Position of the row (F-M669), or null for a sidecar row.</param>
+    /// <param name="language">Language of the row.</param>
+    /// <param name="hearingImpaired">HI variant of the row.</param>
+    /// <param name="status">Status of the row.</param>
+    /// <param name="provider">The asking source.</param>
+    /// <returns>True when this source holds the text.</returns>
     private bool ZeileIstFuerQuelleBelegt(
         string? mediaHash, int? subPos, string language, bool hearingImpaired, string status,
         SubtitleProvider provider)
@@ -3130,10 +3130,10 @@ public sealed class ContentHashRegistry : IDisposable
             return true;
         }
 
-        // F-M670: die Hälfte „oder eine SubdlId steht an der Zeile" ist entfallen — eine solche Id hat
-        // die Übernahme in die Matrix gehoben, wo sie die Marke oben schon schließt. Was bleibt, ist die
-        // F-M500-Regel: eine `uploaded`-Zeile ohne jede Quellenmarke zählt für SubDL (vor der
-        // Zwei-Quellen-Kette war SubDL das einzige Ziel).
+        // F-M670: the half "or a SubdlId stands on the row" is gone — such an id has
+        // the migration lifted into the matrix, where it already closes the marker above. What remains is the
+        // F-M500 rule: an `uploaded` row without any source marker counts for SubDL (before the
+        // two-source chain SubDL was the only target).
         if (!IstHauptsuche(provider) || !string.Equals(status, SubtitleStatus.Uploaded, StringComparison.Ordinal))
         {
             return false;
@@ -3143,8 +3143,8 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M500: haelt irgendeine ANDERE Quelle diesen Inhalt? Die Frage der Queue (F-M499): ein Upload bei
-    /// der anderen Quelle ist kein Erledigt-Grund fuer diese. Die Herkunft bleibt davon unberuehrt.
+    /// F-M500: does any OTHER source hold this content? The question of the queue (F-M499): an upload at
+    /// the other source is no reason for this one to be done. The origin remains untouched by it.
     /// </summary>
     /// <param name="contentHash">Content hash of the text.</param>
     /// <param name="provider">The source that is asking.</param>
@@ -3152,8 +3152,8 @@ public sealed class ContentHashRegistry : IDisposable
     public bool IsContentUploadedForAnotherSource(string? contentHash, SubtitleProvider provider)
         => Enum.GetValues<SubtitleProvider>()
 
-            // F-M507: „eine andere Quelle" heisst eine, die ueberhaupt hochladen kann. Eine Quelle ohne
-            // Upload-Weg kann nichts halten; sie zu fragen waere eine Frage ohne Adressat.
+            // F-M507: "another source" means one that can upload at all. A source without an
+            // upload path can hold nothing; asking it would be a question without an addressee.
             .Where(Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath)
             .Any(other => other != provider && IsContentUploadedFor(contentHash, other));
 
@@ -3167,11 +3167,11 @@ public sealed class ContentHashRegistry : IDisposable
     /// 0 uploaded against 39 rejected, after a container tag write moved the media hash and carried the
     /// accepted rows onto the new identity).
     /// <para>
-    /// F-M500: das Urteil nimmt die QUELLE mit. Uebergeben wird, WELCHE Quellen den Inhalt nachweislich
-    /// halten (<see cref="IsContentUploadedFor"/>); nur sie bekommen die <c>Uploaded</c>-Zeile mit ihrer
-    /// eigenen Marke. Eine Quelle, die ihn NICHT hat, wird dadurch nicht erledigt — sie behaelt ihren
-    /// offenen Versuch, und der Aufrufer entscheidet, ob der Kandidat weiter an die Kette geht. Ohne
-    /// Quellenbeleg bleibt es bei der quellenneutralen Ablehnung, wie bisher.
+    /// F-M500: the verdict takes the SOURCE along. What is passed in is WHICH sources demonstrably
+    /// hold the content (<see cref="IsContentUploadedFor"/>); only they get the <c>Uploaded</c> row with their
+    /// own marker. A source that does NOT have it is not thereby done — it keeps its
+    /// open attempt, and the caller decides whether the candidate continues into the chain. Without
+    /// source evidence it stays with the source-neutral rejection, as before.
     /// </para>
     /// <para>
     /// Every skip path goes through here so the rule lives once instead of at each call site.
@@ -3194,17 +3194,17 @@ public sealed class ContentHashRegistry : IDisposable
         IEnumerable<SubtitleProvider> settledSources,
         string? fileName = null, string? path = null)
     {
-        // F-M500: die Quelle wird nicht behauptet, sondern geprueft — wer hier steht, hat den Inhalt wirklich.
+        // F-M500: the source is not assumed but checked — whoever stands here really has the content.
         var quellen = (settledSources ?? Array.Empty<SubtitleProvider>())
             .Distinct()
             .Where(quelle => IsContentUploadedFor(contentHash, quelle))
             .ToList();
 
-        // F-M500: WELCHE Gruende ein Inhaltsurteil sind, entscheidet der Aufrufer (eine QA-Ablehnung ist
-        // keine). Hier zaehlt nur noch der Beleg: wer genannt ist, hat den Inhalt wirklich.
+        // F-M500: WHICH reasons are a content verdict is decided by the caller (a QA rejection is
+        // none). Here only the evidence counts: whoever is named really has the content.
         bool settledAsUploaded = quellen.Count > 0;
 
-        // F-M490: die Marke JE QUELLE — nur fuer die Quelle, die den Inhalt haelt; die andere bleibt offen.
+        // F-M490: the marker PER SOURCE — only for the source that holds the content; the other stays open.
         DateTime? subdlAt = settledAsUploaded && quellen.Contains(SubtitleProvider.Subdl) ? DateTime.UtcNow : null;
         DateTime? tvAt = settledAsUploaded && quellen.Contains(SubtitleProvider.TvSubtitles) ? DateTime.UtcNow : null;
         DateTime? msubAt = settledAsUploaded && quellen.Contains(SubtitleProvider.MovieSubtitles) ? DateTime.UtcNow : null;
@@ -3260,8 +3260,8 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="fileName">Written file name.</param>
     /// <param name="path">Written path.</param>
     /// <remarks>
-    /// F-M670: der Parameter <c>subdlId</c> ist entfallen — die Kennung des Funds geht als
-    /// <c>subdlDownloadId</c> in die Marke (Matrix <c>SourceId</c>), nicht mehr in eine eigene Spalte.
+    /// F-M670: the parameter <c>subdlId</c> is gone — the identifier of the find goes as
+    /// <c>subdlDownloadId</c> into the marker (matrix <c>SourceId</c>), no longer into a column of its own.
     /// </remarks>
     public void MarkDownloaded(string contentHash, string mediaHash, string language, bool hearingImpaired = false,
                                string? fileName = null, string? path = null,
@@ -3306,15 +3306,15 @@ public sealed class ContentHashRegistry : IDisposable
     /// <param name="reason">Why it was discarded.</param>
     public void RecordRejectedCandidate(string itemId, string language, string subdlId, string reason)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         if (string.IsNullOrEmpty(itemId) || string.IsNullOrEmpty(subdlId))
         {
             return;
         }
 
-        // F-M672: der verbrauchte Kandidat hängt an der DATEI des Items (Tabelle `badapple`) — die
-        // Nummer des fremden Eintrags ist dort erlaubt, weil eine Meldung sie nennt.
+        // F-M672: the consumed candidate hangs on the FILE of the item (table `badapple`) — the
+        // number of the foreign entry is allowed there, because a message names it.
         SourceStore.RecordBadApple(
             _db, SourceStore.FileSubjectOfItem(_db, itemId), SourceStore.Subdl, subdlId, language, reason);
     }
@@ -3325,7 +3325,7 @@ public sealed class ContentHashRegistry : IDisposable
     /// <returns>Discarded release ids.</returns>
     public List<string> GetRejectedCandidates(string itemId, string language)
     {
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
         // Compared in LINQ-to-objects rather than in the query: the stored value is normalised on
         // write, and the caller may pass either case.
@@ -3367,31 +3367,31 @@ public sealed class ContentHashRegistry : IDisposable
         => !string.IsNullOrEmpty(mediaHash) && _db.Files.FindById(mediaHash)?.SubtitlesUploadedAt != null;
 
     /// <summary>
-    /// F-M499 (gemessen 15.11.2026, 16:17 im scharfen Lauf): dieselbe Frage wie
-    /// <see cref="IsSubtitlesUploaded"/>, aber JE QUELLE — "fertig" heisst hier "fuer DIESE Quelle
-    /// fertig".
+    /// F-M499 (measured 15.11.2026, 16:17 in the live run): the same question as
+    /// <see cref="IsSubtitlesUploaded"/>, but PER SOURCE — "done" means here "for THIS source
+    /// done".
     /// <para>
-    /// Der Anlass: der Seeder hatte nach dem ersten Teil von F-M499 27 Folgen quellenweise in die
-    /// Queue gelegt, und die Pipeline warf sie alle wieder weg mit
-    /// "[Sub Scribe] SKIP {File} — upload file-complete". Die Dateimarke stand von den SubDL-Uploads,
-    /// tvsubtitles hatte auf diesen Dateien noch keine einzige Spur und bekam so nie seinen Versuch;
-    /// der Lauf endete mit "0 uploaded". Die quellenblinde Frage war also im Pipeline-Kopf genau
-    /// derselbe Defekt, den F-M499 in der Queue schon behoben hatte.
+    /// The cause: after the first part of F-M499 the seeder had put 27 episodes per source into the
+    /// queue, and the pipeline threw them all away again with
+    /// "[Sub Scribe] SKIP {File} — upload file-complete". The file marker stood from the SubDL uploads,
+    /// tvsubtitles had not a single track on these files yet and so never got its attempt;
+    /// the run ended with "0 uploaded". The source-blind question in the pipeline head was thus exactly
+    /// the same defect that F-M499 had already fixed in the queue.
     /// </para>
     /// <para>
-    /// Die Marke selbst bleibt quellenblind, denn sie beschreibt die DATEI und nicht den Endpunkt: sie
-    /// sagt "alle Spuren sind erledigt", nicht "wer sie erledigt hat". Deshalb wird sie hier nur als
-    /// Vorbedingung gelesen, und die Quellenfrage wird darunter an den Spuren entschieden — ueber
-    /// <see cref="IsEmbedTerminalFor"/>, also mit derselben Regel wie der Upload selbst (eigene Marke
-    /// der Quelle, Ablehnung quellenneutral). So gibt es auch hier nur EINE Leseregel fuer "diese
-    /// Quelle hat ihn", und die Ablehnung bleibt ein Urteil ueber den Untertitel, das keine Quelle
-    /// ewig offen haelt.
+    /// The marker itself stays source-blind, because it describes the FILE and not the endpoint: it
+    /// says "all tracks are done", not "who did them". That is why it is read here only as a
+    /// precondition, and the source question is decided below it on the tracks — via
+    /// <see cref="IsEmbedTerminalFor"/>, that is with the same rule as the upload itself (own marker
+    /// of the source, refusal source-neutral). So there is only ONE reading rule here as well for "this
+    /// source has it", and the refusal stays a verdict on the subtitle that no source
+    /// keeps open forever.
     /// </para>
     /// <para>
-    /// Ohne Spurbeleg (Datei ohne eingebettete Untertitel) bleibt die Antwort <c>false</c>: die Marke
-    /// laesst sich dann auf keine Quelle abbilden, und "nicht ueberspringen" ist die vorsichtige
-    /// Seite — der Lauf arbeitet das Item, und die Kette entscheidet dort je Quelle, statt die Datei
-    /// auf Verdacht fuer alle zu erledigen.
+    /// Without track evidence (file without embedded subtitles) the answer stays <c>false</c>: the marker
+    /// can then be mapped to no source, and "do not skip" is the cautious
+    /// side — the run works the item, and the chain decides there per source, instead of finishing the file
+    /// on suspicion for all.
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
@@ -3404,8 +3404,8 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // Die Marke sagt "diese Datei ist fertig" — ohne sie ist nichts zu ueberspringen, und der
-        // teure Weg (Spuren lesen) faellt damit fuer den Normalfall weg.
+        // The marker says "this file is done" — without it there is nothing to skip, and the
+        // expensive path (reading tracks) falls away for the normal case.
         if (_db.Files.FindById(mediaHash)?.SubtitlesUploadedAt == null)
         {
             return false;
@@ -3414,23 +3414,23 @@ public sealed class ContentHashRegistry : IDisposable
         var tracks = _db.Tracks.FindWhere(x => x.MediaHash == mediaHash).ToList();
         if (tracks.Count == 0)
         {
-            return false; // kein Spurbeleg, an dem sich die Marke auf eine Quelle abbilden liesse
+            return false; // no track evidence to which the marker could be mapped to a source
         }
 
-        // Dieselbe Frage, die auch die Kette je Spur stellt: hat DIESE Quelle diese Spur erledigt?
-        // Kosten: eine Zeilenlesung je Spur — einmal je Item im Kopf des Laufs, nicht je Kandidat.
+        // The same question that the chain also poses per track: has THIS source finished this track?
+        // Cost: one row read per track — once per item in the head of the run, not per candidate.
         return tracks.All(track => IsEmbedTerminalFor(mediaHash, track.SubPos, provider));
     }
 
     /// <summary>
-    /// F-M562: die Spursignatur einer Datei — die VERSCHIEDENEN (Sprache, HI)-Paare, sortiert und
-    /// verkettet. Nicht die Zahl der Textspuren: liegt eine Sprache zweimal in der Datei, ist sie EINE
-    /// Upload-Einheit. Gemessen an „His &amp; Hers" S01E06 am 16.11.2026: 38 Textspuren, vier Sprachen
-    /// doppelt (FRA, POR, SPA, ZHO) → 34 Einheiten; mit der Spurenzahl als Nenner stünde die Datei
-    /// fälschlich für immer offen.
+    /// F-M562: the track signature of a file — the DIFFERENT (language, HI) pairs, sorted and
+    /// concatenated. Not the number of text tracks: if a language lies twice in the file, it is ONE
+    /// upload unit. Measured on "His &amp; Hers" S01E06 on 16.11.2026: 38 text tracks, four languages
+    /// twice (FRA, POR, SPA, ZHO) → 34 units; with the track count as denominator the file would
+    /// wrongly stand as open forever.
     /// </summary>
-    /// <param name="pairs">Die Paare der Datei.</param>
-    /// <returns>Die Signatur, leer wenn die Datei keine Dialogspur hat.</returns>
+    /// <param name="pairs">The pairs of the file.</param>
+    /// <returns>The signature, empty when the file has no dialogue track.</returns>
     public static string SignatureOf(IEnumerable<(string Language, bool HearingImpaired)> pairs) =>
         string.Join(
             "|",
@@ -3439,29 +3439,29 @@ public sealed class ContentHashRegistry : IDisposable
                 .OrderBy(x => x, StringComparer.Ordinal));
 
     /// <summary>
-    /// F-M557 (Operator-Entscheidung 16.11.2026: „Alle spuren bearbeitet im durchlauf oder übersprungen
-    /// ist zu für die Quelle?"): ist die Datei für DIESE Quelle zu? Stempel vorhanden **und** Signatur
-    /// unverändert. Die Frage wird bei jedem Nachsehen neu gestellt — der Stempel ist die Antwort eines
-    /// Durchlaufs, keine Vorbedingung, die man glauben muss (F-M563).
+    /// F-M557 (operator decision 16.11.2026: "All tracks processed in the run or skipped
+    /// is done for the source?"): is the file done for THIS source? Stamp present **and** signature
+    /// unchanged. The question is posed anew on every check — the stamp is the answer of one
+    /// run, not a precondition one has to believe (F-M563).
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <param name="provider">Die Quelle, für die gefragt wird.</param>
-    /// <param name="signature">Die aktuelle Spursignatur der Datei; leer = nur der Stempel zählt.</param>
-    /// <returns>Wahr, wenn diese Quelle nichts mehr zu tun hat.</returns>
-    /// <summary>F-M1019: die Frage, ob die Folge vollstaendig ist.</summary>
-    // F-M1019: Selbstmessung der drei Fragen der Quellenpruefung. Nach F-M1017/F-M1018 blieben 145 s
-    // in diesem Block, ohne dass eine der drei als Ursache belegt war. Die Wrapper unten messen NUR
-    // (Ticks je Frage und Aufrufzahl); sie aendern kein Verhalten.
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="provider">The source that is asked for.</param>
+    /// <param name="signature">The current track signature of the file; empty = only the stamp counts.</param>
+    /// <returns>True when this source has nothing left to do.</returns>
+    /// <summary>F-M1019: the question whether the episode is complete.</summary>
+    // F-M1019: self-measurement of the three questions of the source check. After F-M1017/F-M1018, 145 s
+    // remained in this block without any of the three being proven as the cause. The wrappers below measure ONLY
+    // (ticks per question and call count); they change no behaviour.
     private static long _completeTicks, _completeN, _terminalTicks, _terminalN, _pairsTicks, _pairsN;
 
-    /// <summary>F-M1019: setzt die Selbstmessung zurueck (Beginn eines Scans).</summary>
+    /// <summary>F-M1019: resets the self-measurement (start of a scan).</summary>
     public static void ResetGateStats()
     {
         _completeTicks = _completeN = _terminalTicks = _terminalN = _pairsTicks = _pairsN = 0;
     }
 
-    /// <summary>F-M1019: die Selbstmessung als Text fuer die Profilzeile.</summary>
-    /// <returns>Zahlen, oder null wenn nichts gemessen wurde.</returns>
+    /// <summary>F-M1019: the self-measurement as text for the profile line.</summary>
+    /// <returns>Numbers, or null when nothing was measured.</returns>
     public static string? GateStats()
     {
         static long Ms(long ticks) => (long)(ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
@@ -3495,9 +3495,9 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // F-M668: der Zugeh-Stempel EINER Quelle ist eine `file`-Zeile der Matrix; die Spursignatur, zu
-        // der er gehört, steht als Fingerabdruck daneben. Damit gehört die Signatur JE QUELLE — vorher
-        // war sie eine gemeinsame Spalte an der Medienzeile.
+        // F-M668: the closure stamp of ONE source is a `file` row of the matrix; the track signature to
+        // which it belongs stands beside it as a fingerprint. Thereby the signature belongs PER SOURCE — before,
+        // it was a common column on the media row.
         var marke = SourceStore.FileMark(_db, mediaHash, Quelle(provider));
         if (marke.ClosedAt == null)
         {
@@ -3513,29 +3513,29 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M620 (Operator-Anweisung 19.11.2026): oeffnet EINE Datei fuer einen neuen Anlauf — die
-    /// Zugeh-Stempel der Quellen und die abgelehnten Spur-Urteile, sonst nichts.
+    /// F-M620 (operator instruction 19.11.2026): opens ONE file for a new attempt — the
+    /// closure stamps of the sources and the rejected track verdicts, nothing else.
     /// <para>
-    /// WARUM ES DAS BRAUCHT: die Queue entsteht nur aus offenen Stempeln (F-M557/F-M563). Steht ein
-    /// Stempel, wird die Datei nie wieder angesehen — auch dann nicht, wenn fuer sie nachweislich
-    /// nichts veroeffentlicht wurde. Gemessen am 18.11.2026: elf Folgen (Eyes, Taylor Swift) standen
-    /// als "complete" im Store, waehrend weder SubDL noch tvsubtitles etwas von ihnen hatte, und im
-    /// Log stand fuer sie keine einzige Zeile, die das Urteil erklaerte. Der einzige vorhandene
-    /// Ausweg war der Ganz-Store-Reset — fuer elf Dateien unverhaeltnismaessig.
+    /// WHY THIS IS NEEDED: the queue arises only from open stamps (F-M557/F-M563). If a
+    /// stamp stands, the file is never looked at again — not even when demonstrably
+    /// nothing was published for it. Measured on 18.11.2026: eleven episodes (Eyes, Taylor Swift) stood
+    /// as "complete" in the store, while neither SubDL nor tvsubtitles had anything of them, and in
+    /// the log there was not a single line for them that explained the verdict. The only available
+    /// way out was the whole-store reset — disproportionate for eleven files.
     /// </para>
     /// <para>
-    /// WAS NICHT ANGEFASST WIRD: echte Uploads (<see cref="SubtitleStatus.Uploaded"/>) und die
-    /// Herkunft eines Funds (<c>SidecarEntity.Origin</c>). Beides ist ein Beleg, kein Urteil — wer
-    /// ihn loescht, laedt dieselbe Datei ein zweites Mal hoch. Entfernt werden nur Zeilen mit
-    /// <see cref="SubtitleStatus.Rejected"/>; die Zeile verschwindet ganz, denn "keine Zeile heisst
-    /// offen" ist die Regel des Stores, und ein geleerter Status waere eine Zeile, die niemand mehr
-    /// erklaeren kann.
+    /// WHAT IS NOT TOUCHED: real uploads (<see cref="SubtitleStatus.Uploaded"/>) and the
+    /// origin of a find (<c>SidecarEntity.Origin</c>). Both are evidence, not a verdict — whoever
+    /// deletes it uploads the same file a second time. Only rows with
+    /// <see cref="SubtitleStatus.Rejected"/> are removed; the row disappears entirely, because "no row means
+    /// open" is the rule of the store, and an emptied status would be a row that nobody can
+    /// explain any more.
     /// </para>
     /// </summary>
-    /// <param name="mediaHash">Medien-Hash der Datei.</param>
-    /// <param name="stamps">Wahr, wenn die Zugeh-Stempel der Quellen fallen sollen.</param>
-    /// <param name="verdicts">Wahr, wenn die abgelehnten Spur-Urteile fallen sollen.</param>
-    /// <returns>Wie viele Stempel und wie viele Urteile entfernt wurden.</returns>
+    /// <param name="mediaHash">Media hash of the file.</param>
+    /// <param name="stamps">True when the closure stamps of the sources should fall.</param>
+    /// <param name="verdicts">True when the rejected track verdicts should fall.</param>
+    /// <returns>How many stamps and how many verdicts were removed.</returns>
     public (int Stamps, int Verdicts) ReopenForRetry(string? mediaHash, bool stamps, bool verdicts)
     {
         if (string.IsNullOrEmpty(mediaHash) || GetMedia(mediaHash) == null)
@@ -3546,8 +3546,8 @@ public sealed class ContentHashRegistry : IDisposable
         int stempel = 0;
         if (stamps)
         {
-            // F-M668: die Zugeh-Stempel sind `file`-Zeilen der Matrix — je Quelle eine, mit der Signatur
-            // im Fingerabdruck. Sie fallen mit ihrer Signatur, weil die Signatur zu ihnen gehört.
+            // F-M668: the closure stamps are `file` rows of the matrix — one per source, with the signature
+            // in the fingerprint. They fall with their signature, because the signature belongs to them.
             stempel = SourceStore.ClearFileMarks(_db, mediaHash);
         }
 
@@ -3559,44 +3559,44 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M723 (Betreiberanweisung 24.11.2026: „drop down für alle Einträge des files aus der plugin db
-    /// resetten"): ALLES vergessen, was der Store über EINE Mediendatei sagt — Spur-Urteile jedes
-    /// Status (nicht nur die abgelehnten), ihre Seitenwagen, die Zugeh-Stempel und die Marken der
-    /// Subjekte (Urteil, Beleg, schlechter Download). Der nächste Scan sieht die Datei als neu.
+    /// F-M723 (operator instruction 24.11.2026: "reset drop down for all entries of the file from the
+    /// plugin db"): forget EVERYTHING that the store says about ONE media file — track verdicts of every
+    /// status (not only the rejected ones), their sidecars, the closure stamps and the markers of the
+    /// subjects (verdict, evidence, bad download). The next scan sees the file as new.
     /// <para>
-    /// Warum das nicht <see cref="ReopenForRetry"/> ist: jenes oeffnet nur Absagen und Stempel und
-    /// laesst „echte" Urteile stehen (Reup-Schutz). Hier ist das Gegenteil gewollt und ausdruecklich
-    /// vom Bediener angestossen — deshalb ein eigener Weg und keine Erweiterung des Retry-Pfads.
+    /// Why this is not <see cref="ReopenForRetry"/>: that one opens only refusals and stamps and
+    /// leaves "real" verdicts standing (re-up protection). Here the opposite is wanted and explicitly
+    /// triggered by the operator — hence a path of its own and no extension of the retry path.
     /// </para>
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
+    /// <param name="mediaHash">The media hash of the file.</param>
     /// <returns>
-    /// Wie viele Spur-Zeilen, Seitenwagen, Stempel und Marken gefallen sind — und wie viele VORHER da
-    /// waren (<c>Found…</c>, F-M727). Ohne die Fund-Zahlen ist „0 geloescht" nicht von „nichts da" zu
-    /// unterscheiden; genau daran hing die offene S01-Frage.
+    /// How many track rows, sidecars, stamps and markers fell — and how many were there BEFORE
+    /// (<c>Found…</c>, F-M727). Without the found numbers "0 deleted" cannot be distinguished from
+    /// "nothing there"; exactly that is what the open S01 question hung on.
     /// </returns>
     public (int Tracks, int Sidecars, int Stamps, int Marks, int FoundTracks, int FoundSidecars, bool Known) ForgetMedia(string? mediaHash)
     {
         if (string.IsNullOrEmpty(mediaHash) || GetMedia(mediaHash) is not { } media)
         {
-            // F-M727: die Datei ist dem Store UNBEKANNT — das ist eine Auskunft, keine Null.
+            // F-M727: the file is UNKNOWN to the store — that is an answer, not a zero.
             return (0, 0, 0, 0, 0, 0, false);
         }
 
-        // F-M723a (Befund 24.11.2026 am Prod-Lauf): der verlaessliche Schluessel ist die DATEI-Kennung,
-        // nicht der Medienhash. `TrackId = TrackIdOf(FileId, segment)` — die Zeilen haengen an der Datei.
-        // Der Medienhash einer Zeile kann von dem der Datei abweichen (die Datei wurde neu gepackt und
-        // traegt seither einen anderen OsHash), dann lief die Suche nach `MediaHash` leer: 244 Marken
-        // fielen, 0 Spur- und 0 Seitenwagen-Zeilen. Beide Schluessel werden deshalb gefragt.
+        // F-M723a (finding 24.11.2026 on the prod run): the reliable key is the FILE identifier,
+        // not the media hash. `TrackId = TrackIdOf(FileId, segment)` — the rows hang on the file.
+        // The media hash of a row can differ from that of the file (the file was repacked and
+        // has carried a different OsHash since), then the search by `MediaHash` ran empty: 244 markers
+        // fell, 0 track and 0 sidecar rows. Both keys are therefore asked.
         var spuren = _db.Tracks.FindAll()
             .Where(t => string.Equals(t.MediaHash, mediaHash, StringComparison.Ordinal)
                         || string.Equals(t.FileId, media.FileId, StringComparison.Ordinal))
             .ToList();
-        // F-M727 (Betreiber-Anweisung 24.11.2026 „Alle 4"): der DRITTE Schluessel. Seitenwagen tragen
-        // ihren eigenen Pfad, und der beginnt mit Verzeichnis + Dateiname-Stamm der Mediendatei
-        // ("<Ordner>/<Stamm>.<sprache>.<nn>.srt"). Liegt eine Zeile unter einer Kennung, die keine
-        // Datei-Zeile mehr hat (Datei neu gepackt, neu eingelesen), faengt dieser Vergleich sie —
-        // ohne ihn blieb der Lauf bei 0 Zeilen stehen, obwohl die .srt neben der Datei lag.
+        // F-M727 (operator instruction 24.11.2026 "All 4"): the THIRD key. Sidecars carry
+        // their own path, and it begins with the directory + file stem of the media file
+        // ("<Folder>/<Stem>.<language>.<nn>.srt"). If a row lies under an identifier that has no
+        // file row any more (file repacked, re-read), this comparison catches it —
+        // without it the run stopped at 0 rows, although the .srt lay beside the file.
         string? stamm = null;
         if (!string.IsNullOrWhiteSpace(media.Path))
         {
@@ -3619,8 +3619,8 @@ public sealed class ContentHashRegistry : IDisposable
                         || GehoertZurDatei(w.Path))
             .ToList();
 
-        // Die Subjekte zuerst: die Marken haengen an Spur-, Seitenwagen- und Datei-Kennung. Waeren die
-        // Zeilen schon weg, liesse sich keine Marke mehr zuordnen.
+        // The subjects first: the markers hang on track, sidecar and file identifiers. If the
+        // rows were already gone, no marker could be assigned any more.
         var subjekte = new List<string> { media.FileId };
         subjekte.AddRange(spuren.Select(t => t.TrackId));
         subjekte.AddRange(wagen.Select(w => w.TrackId));
@@ -3633,11 +3633,11 @@ public sealed class ContentHashRegistry : IDisposable
 
         int stempel = SourceStore.ClearFileMarks(_db, mediaHash);
 
-        // F-M727a (Befund 24.11.2026 am Prod-Lauf von 12.3.8.32): `Delete(id)` vergleicht gegen den
-        // SCHLUESSEL der Menge, nicht gegen die Kennung — Spuren sind ueber `MediaHash + "|" + SubPos`
-        // verschluesselt, Seitenwagen ueber ihren Inhalts-Hash. Mit `spur.TrackId` traf der Aufruf nie
-        // und gab still `false` zurueck: 24 Spuren und 123 Seitenwagen GEFUNDEN, 0 geloescht. `Remove`
-        // nimmt die Zeile selbst und trifft sie ueber diesen Schluessel.
+        // F-M727a (finding 24.11.2026 on the prod run of 12.3.8.32): `Delete(id)` compares against the
+        // KEY of the set, not against the identifier — tracks are keyed via `MediaHash + "|" + SubPos`,
+        // sidecars via their content hash. With `track.TrackId` the call never matched
+        // and silently returned `false`: 24 tracks and 123 sidecars FOUND, 0 deleted. `Remove`
+        // takes the row itself and matches it via this key.
         int spurWeg = 0;
         foreach (var spur in spuren)
         {
@@ -3670,14 +3670,14 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M576: der jüngste Zugeh-Stempel dieser Datei, egal welcher Quelle — die Zeit, zu der die
-    /// Datei zuletzt als erledigt vermerkt wurde. Der billige Kopf-Ausstieg braucht sie für EINE
-    /// Frage: kann seitdem ein loser Seitenwagen dazugekommen sein? Ist das Verzeichnis älter als
-    /// dieser Stempel, ist die Verzeichnisliste unnötig (F-M88c: „settled files skip directory
-    /// listings too"), und der Kopf kostet wieder einen Blick statt eines Stream-Abrufs.
+    /// F-M576: the most recent closure stamp of this file, whatever the source — the time at which the
+    /// file was last noted as done. The cheap head exit needs it for ONE
+    /// question: could a loose sidecar have been added since? If the directory is older than
+    /// this stamp, the directory listing is unnecessary (F-M88c: "settled files skip directory
+    /// listings too"), and the head costs a glance again instead of a stream fetch.
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <returns>Der jüngste Stempel, null wenn keine Quelle die Datei je abgeschlossen hat.</returns>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <returns>The most recent stamp, null when no source has ever finished the file.</returns>
     public DateTime? NewestCompletionStamp(string? mediaHash)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -3699,15 +3699,15 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M577 (Variante B): ist die Ablehnung dieser Spur ein Extraktions-Fehlschlag, der alt genug
-    /// fuer einen neuen Versuch ist? Die Ablehnung selbst steht im vorhandenen Store
-    /// (<see cref="RejectReason.ExtractionFailed"/>) — kein eigenes Feld, kein Schema-Schritt. Der
-    /// Zeitpunkt ist der der Urteils-Zeile (<c>StatusAt</c>), den jeder Schreibpfad ohnehin setzt.
+    /// F-M577 (variant B): is the rejection of this track an extraction failure that is old enough
+    /// for a new attempt? The rejection itself stands in the existing store
+    /// (<see cref="RejectReason.ExtractionFailed"/>) — no field of its own, no schema step. The
+    /// point in time is that of the verdict row (<c>StatusAt</c>), which every write path sets anyway.
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <param name="subPos">Die Stream-Position der Spur.</param>
-    /// <param name="ttl">Wie lange eine solche Ablehnung gilt.</param>
-    /// <returns>Wahr, wenn die Spur erneut versucht werden darf.</returns>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="subPos">The stream position of the track.</param>
+    /// <param name="ttl">How long such a rejection applies.</param>
+    /// <returns>True when the track may be tried again.</returns>
     public bool ExtractRejectIsStale(string? mediaHash, int subPos, TimeSpan ttl)
     {
         if (string.IsNullOrEmpty(mediaHash) || subPos < 0)
@@ -3721,10 +3721,10 @@ public sealed class ContentHashRegistry : IDisposable
             && DateTime.UtcNow - urteilAm >= ttl;
     }
 
-    /// <summary>F-M557: setzt den Zugeh-Stempel dieser Quelle samt der Signatur, zu der er gehört.</summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <param name="provider">Die Quelle, die fertig ist.</param>
-    /// <param name="signature">Die Spursignatur des Durchlaufs.</param>
+    /// <summary>F-M557: sets the closure stamp of this source together with the signature it belongs to.</summary>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="provider">The source that is finished.</param>
+    /// <param name="signature">The track signature of the run.</param>
     public void MarkCompleteFor(string? mediaHash, SubtitleProvider provider, string? signature)
     {
         if (string.IsNullOrEmpty(mediaHash))
@@ -3732,30 +3732,30 @@ public sealed class ContentHashRegistry : IDisposable
             return;
         }
 
-        // F-M668: das Zugeh-Urteil ist eine `file`-Zeile der Matrix, je Quelle eine, mit der Spursignatur
-        // als Fingerabdruck (F-M557/F-M562). Geschrieben wird ausschließlich dort.
+        // F-M668: the closure verdict is a `file` row of the matrix, one per source, with the track signature
+        // as fingerprint (F-M557/F-M562). Writing happens exclusively there.
         SourceStore.WriteFileMark(_db, _db.Files.FindById(mediaHash), mediaHash, Quelle(provider), DateTime.UtcNow, signature);
     }
 
     /// <summary>
-    /// F-M557/F-M559 (Operator-Korrektur 17.11.2026: „Ist das nicht generell das ziel das verdict zu
-    /// schreiben? Jetzt schon wieder ne Lücke?"): die Abrechnung einer Datei für eine Quelle — **je Spur**,
-    /// nicht je (Sprache, HI)-Paar.
+    /// F-M557/F-M559 (operator correction 17.11.2026: "Is that not generally the goal, to write the
+    /// verdict? A gap again already?"): the billing of a file for a source — **per track**,
+    /// not per (language, HI) pair.
     /// <para>
-    /// DER FEHLER der Paar-Fassung: die Urteile im Store stehen je Position (<see cref="MarkEmbed"/>),
-    /// die Abrechnung fragte aber nach Sprache und HI. Zwei Schluessel auf denselben Zeilen sind zwei
-    /// Wahrheiten: der Kopf konnte per Position beweisen, dass jede Textspur abgelehnt war (F-M541), und
-    /// die Abrechnung fand fuer dieselbe Datei neun offene Paare, weil das neunte kein Kennzeichen trug
-    /// (gemessen 17.11. an „Resident.Evil.2026": 9 offene Paare, 8 Sprachen gelistet, alle 22 mst-Dateien
-    /// mit offenen Paaren endeten im F-M541-Ausstieg). Deshalb gibt es hier keinen zweiten Urteilsraum:
-    /// gefragt wird <see cref="IsEmbedTerminalFor"/> — dieselbe Regel, die auch der Ausstieg und der
-    /// Einreiher benutzen.
+    /// THE BUG of the pair version: the verdicts in the store stand per position (<see cref="MarkEmbed"/>),
+    /// but the billing asked by language and HI. Two keys on the same rows are two
+    /// truths: the head could prove per position that every text track was rejected (F-M541), and
+    /// the billing found nine open pairs for the same file, because the ninth carried no tag
+    /// (measured 17.11. on "Resident.Evil.2026": 9 open pairs, 8 languages listed, all 22 mst files
+    /// ended in the F-M541 exit with open pairs). That is why there is no second verdict space here:
+    /// what is asked is <see cref="IsEmbedTerminalFor"/> — the same rule that the exit and the
+    /// enqueuer use.
     /// </para>
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <param name="provider">Die Quelle, für die abgerechnet wird.</param>
-    /// <param name="positions">Die Positionen der Dialogspuren dieser Datei.</param>
-    /// <returns>Die Positionen, für die diese Quelle noch nichts Endgueltiges hat.</returns>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="provider">The source for which the billing happens.</param>
+    /// <param name="positions">The positions of the dialogue tracks of this file.</param>
+    /// <returns>The positions for which this source has nothing final yet.</returns>
     public List<int> OpenPositionsFor(string? mediaHash, SubtitleProvider provider, IEnumerable<int> positions)
     {
         var offen = new List<int>();
@@ -3764,7 +3764,7 @@ public sealed class ContentHashRegistry : IDisposable
             return positions.ToList();
         }
 
-        // F-M560: eine Quelle ohne Upload-Weg haelt nichts offen.
+        // F-M560: a source without an upload path holds nothing open.
         if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
         {
             return offen;
@@ -3782,13 +3782,13 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M562: die Spursignatur — Position, Sprachkennzeichen und HI je Dialogspur, in Positionsfolge.
-    /// Weicht sie bei einem spaeteren Besuch ab (Spur dazu, Sprache getauscht, Remux), ist die Datei
-    /// offen, auch wenn der Stempel noch steht. Positionen statt Paare, aus demselben Grund wie
-    /// <see cref="OpenPositionsFor"/>: das Urteil haengt an der Spur.
+    /// F-M562: the track signature — position, language tag and HI per dialogue track, in position order.
+    /// If it deviates on a later visit (track added, language swapped, remux), the file is
+    /// open even if the stamp still stands. Positions instead of pairs, for the same reason as
+    /// <see cref="OpenPositionsFor"/>: the verdict hangs on the track.
     /// </summary>
-    /// <param name="positions">Position, Sprache und HI der Dialogspuren.</param>
-    /// <returns>Eine stabile Zeichenkette fuer den Vergleich.</returns>
+    /// <param name="positions">Position, language and HI of the dialogue tracks.</param>
+    /// <returns>A stable string for the comparison.</returns>
     public static string PositionSignatureOf(
         IEnumerable<(int Position, string Language, bool HearingImpaired)> positions)
     {
@@ -3802,28 +3802,28 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M554 (Befund 16.11.2026, „Warum wird nichts gesendet?"): dieselbe Frage wie
-    /// <see cref="IsSubtitlesUploadedFor(string?, SubtitleProvider)"/>, aber gegen die Spuren, die
-    /// WIRKLICH in der Datei liegen.
+    /// F-M554 (finding 16.11.2026, "Why is nothing sent?"): the same question as
+    /// <see cref="IsSubtitlesUploadedFor(string?, SubtitleProvider)"/>, but against the tracks that
+    /// REALLY lie in the file.
     /// <para>
-    /// DER FEHLER: die Fassung ohne Positionen urteilte ueber die Zeilen, die der Store KENNT
-    /// (<c>Embeds.Find(MediaHash)</c>). Kennt er nur einen Teil — etwa weil eine fruehere Fassung an
-    /// dieser Datei abgebrochen ist oder weil spaeter Spuren hinzukamen —, dann sind alle bekannten
-    /// Zeilen erledigt und die Datei galt als „fertig", obwohl die meisten Spuren nie angesehen wurden.
-    /// Der Einreiher fragt dagegen die echten Positionen und sagt „offen"; der Kopf warf das Item
-    /// daraufhin in JEDEM Zyklus weg. Gemessen im 21:09-Zyklus: 285 Dateien mit
+    /// THE BUG: the version without positions judged the rows that the store KNOWS
+    /// (<c>Embeds.Find(MediaHash)</c>). If it knows only a part — for instance because an earlier version broke off
+    /// on this file or because tracks were added later —, then all known
+    /// rows are done and the file counted as "finished", although most tracks were never looked at.
+    /// The enqueuer, by contrast, asks the real positions and says "open"; the head then threw the item
+    /// away in EVERY cycle. Measured in the 21:09 cycle: 285 files with
     /// <c>upload file-complete for every upload source</c>, 0 Uploads.
     /// </para>
     /// <para>
-    /// Die Zusicherung bleibt: ohne Dateimarke ist nichts zu ueberspringen (die Marke ist die
-    /// Vorbedingung), und ohne Spurbeleg ebenso wenig. Zusaetzlich muss JEDE geforderte Position fuer
-    /// diese Quelle erledigt sein — die Regel fuer „erledigt" ist unveraendert
+    /// The assurance remains: without a file marker there is nothing to skip (the marker is the
+    /// precondition), and without track evidence neither. In addition EVERY required position must be
+    /// done for this source — the rule for "done" is unchanged
     /// <see cref="IsEmbedTerminalFor"/>.
     /// </para>
     /// </summary>
     /// <param name="mediaHash">Media hash.</param>
     /// <param name="provider">The source in question.</param>
-    /// <param name="requiredPositions">Die Spuren, die die Datei wirklich hat.</param>
+    /// <param name="requiredPositions">The tracks that the file really has.</param>
     /// <returns>True when this source has nothing left to do on this file.</returns>
     public bool IsSubtitlesUploadedFor(string? mediaHash, SubtitleProvider provider, IEnumerable<int> requiredPositions)
     {
@@ -3835,7 +3835,7 @@ public sealed class ContentHashRegistry : IDisposable
         var need = requiredPositions.Where(p => p >= 0).Distinct().ToList();
         if (need.Count == 0)
         {
-            // Keine Spur bekannt: dann entscheidet die alte Lesart (Zeilenbeleg), nicht der Zufall.
+            // No track known: then the old reading (row evidence) decides, not chance.
             return IsSubtitlesUploadedFor(mediaHash, provider);
         }
 
@@ -3844,8 +3844,8 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // Eine Datei ist erst fertig, wenn die Marke steht UND jede vorhandene Spur fuer diese Quelle
-        // erledigt ist. Zeilen, die der Store zusaetzlich kennt, stoeren nicht — sie sind erledigt.
+        // A file is finished only when the marker stands AND every existing track for this source is
+        // done. Rows that the store knows additionally do not disturb — they are done.
         return need.All(p => IsEmbedTerminalFor(mediaHash, p, provider));
     }
 
@@ -4182,22 +4182,22 @@ public sealed class ContentHashRegistry : IDisposable
     // --------------------------------------------------------------- plumbing
 
     /// <summary>
-    /// F-M602 (Operator-Freigabe 18.11.2026: „Ja"): oeffnet eine Schreibklammer auf dem Store. Gemessen
-    /// am 18.11.2026 im Upload-Lauf: 320 <c>media upsert</c> + 123 <c>embed</c>-Schreibvorgaenge mit
-    /// Median 99 ms / Mittel 238 ms — 105 s von 257 s Laufzeit (41 %) gingen fuer einzelne Commits weg.
-    /// Der Store kann das laengst buendeln (<c>ScribeSqliteContext.BeginBatch</c>, Grenze 500 Zeilen);
-    /// die Laeufe haben die Klammer nur nie geoeffnet.
+    /// F-M602 (operator approval 18.11.2026: "Yes"): opens a write bracket on the store. Measured
+    /// on 18.11.2026 in the upload run: 320 <c>media upsert</c> + 123 <c>embed</c> writes with
+    /// median 99 ms / mean 238 ms — 105 s of 257 s runtime (41 %) went for single commits.
+    /// The store has long been able to bundle that (<c>ScribeSqliteContext.BeginBatch</c>, limit 500 rows);
+    /// the runs simply never opened the bracket.
     /// </summary>
     public void BeginBatch() => _db.BeginBatch();
 
-    /// <summary>F-M602: schliesst die Schreibklammer und schreibt, was sie gesammelt hat.</summary>
+    /// <summary>F-M602: closes the write bracket and writes what it collected.</summary>
     public void EndBatch() => _db.EndBatch();
 
     /// <summary>No-op flush: the store persists at the point of the write.</summary>
     /// <summary>
-    /// F-M614: schreibt, was im Speicher offen ist, sofort in die Datei. Bis 18.11.2026 war das eine
-    /// leere Methode — die Aufrufer glaubten an einen Flush, und die Zeilen lagen bis zum Laufende in
-    /// der F-M602-Klammer. Ein Neustart mitten im Lauf rollte sie zurueck.
+    /// F-M614: writes what is open in memory to the file immediately. Until 18.11.2026 that was an
+    /// empty method — the callers believed in a flush, and the rows lay until the end of the run in
+    /// the F-M602 bracket. A restart in the middle of the run rolled them back.
     /// </summary>
     public void Flush() => _db.FlushPending();
 
@@ -4209,18 +4209,18 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M580 (Operator-Anweisung 17.11.2026: „Die absicht wurde bereits mehrfach kommuniziert. Es ist ein
-    /// verdict, paar schließen."): ein gespeichertes Urteil schließt das Paar — auch bei einer
-    /// Sidecar-Datei, deren Spruch am INHALT hängt und nicht an einer Position. F-M557 hat denselben
-    /// Endzustand für eingebettete Spuren längst festgelegt; der Paar-Frage fehlte die Entsprechung, weil
-    /// sie nur Hochlade-Marken las. Folge in Produktion (17.11.2026, `Best.Medicine.S02E06`): fünfmal
-    /// „still open: tvsubtitles, subdl" → SKIP als „identical subtitle already known in this file" →
-    /// „no stream survived local screening", jede Runde erneut gezählt, nie gesendet.
+    /// F-M580 (operator instruction 17.11.2026: "The intention has already been communicated several
+    /// times. It is a verdict, close pair."): a stored verdict closes the pair — also for a
+    /// sidecar file whose ruling hangs on the CONTENT and not on a position. F-M557 long ago fixed the
+    /// same final state for embedded tracks; the pair question lacked the counterpart because
+    /// it only read upload markers. Consequence in production (17.11.2026, `Best.Medicine.S02E06`): five times
+    /// "still open: tvsubtitles, subdl" → SKIP as "identical subtitle already known in this file" →
+    /// "no stream survived local screening", counted anew every round, never sent.
     /// </summary>
-    /// <param name="mediaHash">Der Medienhash der Datei.</param>
-    /// <param name="language">Die Sprache des Paars.</param>
-    /// <param name="hearingImpaired">Das HI-Kennzeichen des Paars.</param>
-    /// <returns>Wahr, wenn ein gespeichertes Inhalts-Urteil das Paar entschieden hat.</returns>
+    /// <param name="mediaHash">The media hash of the file.</param>
+    /// <param name="language">The language of the pair.</param>
+    /// <param name="hearingImpaired">The HI tag of the pair.</param>
+    /// <returns>True when a stored content verdict has decided the pair.</returns>
     public bool PairIsDecided(string? mediaHash, string language, bool hearingImpaired)
     {
         if (string.IsNullOrEmpty(mediaHash) || string.IsNullOrWhiteSpace(language))
@@ -4228,21 +4228,21 @@ public sealed class ContentHashRegistry : IDisposable
             return false;
         }
 
-        // F-M557: der Store fuehrt ISO (ENG), nicht den Code der Quelle (EN).
+        // F-M557: the store keeps ISO (ENG), not the code of the source (EN).
         language = Language.LanguageMapper.Canonical(language) ?? language;
 
-        // F-M582 (Operator-Anweisung 17.11.2026: „Es muss schon zur selben Quelle duplicate sein. Es soll bei
-        // tvst hochgeladen werden auch wenn es bei subdl schon vorliegt."): ein Inhalts-Urteil schliesst das
-        // Paar nur, wenn der Text NIRGENDS mehr hochgehen darf — also nur bei bekannter Herkunft (er wurde
-        // heruntergeladen, F-M487). Ist die Herkunft unbekannt, ist „in dieser Datei nochmal vorhanden" kein
-        // Duplikat fuer eine Quelle, sondern ein Kandidat: das Paar bleibt offen und die Kette bekommt ihn.
+        // F-M582 (operator instruction 17.11.2026: "It must be duplicate to the same source. It should
+        // be uploaded to tvst even if it already exists at subdl."): a content verdict closes the
+        // pair only when the text must go up NOWHERE any more — that is, only with a known origin (it was
+        // downloaded, F-M487). If the origin is unknown, "present again in this file" is no
+        // duplicate for a source but a candidate: the pair stays open and the chain gets it.
         bool DarfNirgendsHoch(string? contentHash) =>
             !string.IsNullOrEmpty(contentHash) && GetOrigin(contentHash).Origin is not null;
 
-        // F-M586: ein Sprachurteil schliesst das Paar ohne Inhaltsfrage — es sagt nicht „wir haben den
-        // Text", sondern „keine Quelle führt diese Sprache". Geschrieben wird es nur, wenn das Paar
-        // ohnehin belegt ist (siehe SettleDuplicateContent), damit ein spaeter eingeschalteter SubDL
-        // nicht auf einem Urteil sitzt, das nur aus der Schalterstellung entstand.
+        // F-M586: a language verdict closes the pair without a content question — it does not say "we have
+        // the text", but "no source carries this language". It is written only when the pair
+        // is covered anyway (see SettleDuplicateContent), so that a SubDL switched on later
+        // does not sit on a verdict that arose only from the switch position.
         bool spracheNirgends = GetEmbeds(mediaHash).Any(x => x.Language == language
                 && x.HearingImpaired == hearingImpaired
                 && x.Status == SubtitleStatus.Rejected
@@ -4266,25 +4266,25 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M583 (Operator-Anweisung 17.11.2026: „Einmal im Store duplicate self und duplicate content
-    /// zurücksetzen, danach wieder normalisieren"): verwirft Urteile, die KEINEN Beleg haben.
+    /// F-M583 (operator instruction 17.11.2026: "Once in the store reset duplicate self and duplicate
+    /// content, then normalise again"): discards verdicts that have NO evidence.
     /// <para>
-    /// Ein Urteil ist hier <c>duplicate-self-echo</c> oder <c>duplicate-content</c>. Es hat nur dann
-    /// Bestand, wenn irgendeine Quelle den Text nachweislich haelt (Upload-Kennzeichen oder
-    /// Upload-Zeitpunkt) oder wenn die Herkunft bekannt ist (heruntergeladen — der Text darf nirgends
-    /// hoch, F-M487). Fehlt beides, war der Spruch eine Behauptung: er entstand aus Queue- und
-    /// Sprachpruefungen (F-M581) oder aus einem Beleg, der sich nicht wiederfindet. Die Zeile wird
-    /// geloescht — „geloescht" heisst „unbekannt", und der naechste Lauf urteilt neu.
+    /// A verdict here is <c>duplicate-self-echo</c> or <c>duplicate-content</c>. It only has
+    /// standing if some source demonstrably holds the text (upload marker or
+    /// upload timestamp) or if the origin is known (downloaded — the text must not go up
+    /// anywhere, F-M487). If both are missing, the ruling was a claim: it arose from queue and
+    /// language checks (F-M581) or from evidence that cannot be found again. The row is
+    /// deleted — "deleted" means "unknown", and the next run judges anew.
     /// </para>
     /// <para>
-    /// Idempotent: was einmal weg ist, kommt nicht wieder; ein Lauf ohne solche Zeilen meldet 0.
+    /// Idempotent: what is gone once does not come back; a run without such rows reports 0.
     /// </para>
     /// </summary>
-    /// <returns>Anzahl der verworfenen Zeilen (eingebettet + Sidecar).</returns>
+    /// <returns>Number of discarded rows (embedded + sidecar).</returns>
     public int ClearVerdictsWithoutEvidence()
     {
-        // F-M583/F-M668: ein Urteil hat nur Bestand, wenn irgendeine Quelle das Paar geschlossen hat
-        // (Marke mit Zeitpunkt oder Einsende-Id in der Matrix) oder wenn die Herkunft bekannt ist.
+        // F-M583/F-M668: a verdict only has standing if some source has closed the pair
+        // (marker with timestamp or submission id in the matrix) or if the origin is known.
         bool OhneBeleg(string? mediaHash, string language, bool? hearingImpaired, string status, string? reason,
             (string? Origin, string? OriginId) herkunft)
         {
@@ -4304,9 +4304,9 @@ public sealed class ContentHashRegistry : IDisposable
             return !marke && herkunft.Origin is null;
         }
 
-        // F-M1057: die Pruefung liest eine AUSKUNFT (Schluessel und die Felder, die sie braucht), keine
-        // 13.431 Objekte. Entfernt wird nur, was die Pruefung beanstandet — und diese Zeile wird einzeln
-        // geholt, weil nur die verfolgte Instanz geloescht werden kann.
+        // F-M1057: the check reads an ANSWER (key and the fields it needs), no
+        // 13,431 objects. Only what the check objects to is removed — and that row is fetched
+        // individually, because only the tracked instance can be deleted.
         int entfernt = 0;
         var spurAuskunft = _db.Tracks.Project(x => new
         {
@@ -4354,12 +4354,12 @@ public sealed class ContentHashRegistry : IDisposable
     {
     }
     /// <summary>
-    /// F-M951: führt die Quellen-Zettel zweier Zeilen zusammen, die als dieselbe Datei erkannt wurden.
-    /// Je Quelle gewinnt der jüngere Zeitpunkt — ein älterer Zettel darf einen neueren nicht ersetzen.
+    /// F-M951: merges the source notes of two rows that were recognised as the same file.
+    /// Per source the more recent time wins — an older note must not replace a newer one.
     /// </summary>
-    /// <param name="links">Der Zettel der bleibenden Zeile, oder null.</param>
-    /// <param name="rechts">Der Zettel der verschwindenden Zeile, oder null.</param>
-    /// <returns>Die zusammengeführte Form für die Spalte.</returns>
+    /// <param name="links">The note of the remaining row, or null.</param>
+    /// <param name="rechts">The note of the disappearing row, or null.</param>
+    /// <returns>The merged form for the column.</returns>
     private static string? MergePerSource(string? links, string? rechts)
     {
         static Dictionary<string, string> Teile(string? roh)

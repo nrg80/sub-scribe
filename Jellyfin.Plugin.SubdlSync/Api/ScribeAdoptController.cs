@@ -116,8 +116,8 @@ public class ScribeAdoptController : ControllerBase
 
             // The id is the whole point of the row: without it the single could never be deleted when a
             // pack replaces it, and a pack would leave a duplicate behind.
-            // F-M670: die Kennung ist eine EINSENDUNG — sie gehört als `UploadId` an die Spur-Marke der
-            // Matrix. Die Spalte, in die sie früher zusätzlich ging (`embeds.SubdlId`), gibt es nicht mehr.
+            // F-M670: the identifier is a SUBMISSION — it belongs on the track mark of the matrix
+            // as `UploadId`. The column it used to go into as well (`embeds.SubdlId`) no longer exists.
             registry.MarkEmbed(
                 mediaHash,
                 entry.SubPos,

@@ -49,10 +49,10 @@ public class ScribeQuota : ControllerBase
     private static (DateTime ExpiresUtc, DateTime FetchedUtc, string Key, JsonElement Body)? _cached;
     private static readonly object CacheLock = new();
 
-    // F-M811: Die Zeilen je Quelle tragen die Zahlen, die die Quellen SELBST nennen (SubDL zwei
-    // Zähler, opensubtitles.com einen). Sie werden getrennt zwischengespeichert, weil sie einen
-    // anderen Weg gehen (Kontingent-Abfrage je Quelle statt ein /me-Aufruf) — und mit derselben
-    // Fünf-Minuten-Frist, damit ein Neuladen der Seite keine Fremdaufrufe auslöst.
+    // F-M811: the rows per source carry the numbers that the sources name THEMSELVES (SubDL two
+    // counters, opensubtitles.com one). They are cached separately because they take a
+    // different path (quota query per source instead of one /me call) — and with the same
+    // five-minute deadline, so that reloading the page triggers no third-party calls.
     private static (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)? _cachedRows;
     private static readonly object RowsLock = new();
 
@@ -72,8 +72,8 @@ public class ScribeQuota : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        // F-M730: der Schlüssel kommt aus der Datei der Quelle (`sources/subdl.json`), nicht mehr aus der
-        // Plugin-Konfiguration — dieselbe eine Ablage wie für die vier Aufträge und die Konto-Pflege.
+        // F-M730: the key comes from the source's file (`sources/subdl.json`), no longer from the
+        // plugin configuration — the same single store as for the four jobs and the account maintenance.
         var plugin = Plugin.Instance;
         string? key = Jellyfin.Plugin.SubScribe.Sources.SourceSettingsFile
             .Load(
@@ -88,9 +88,9 @@ public class ScribeQuota : ControllerBase
             return Ok(new { error = "no-api-key", sources = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false) });
         }
 
-        // F-M811: die Zeilen aller Quellen stehen neben der alten Antwort. Sie werden VOR dem Schloss
-        // geholt — ein await im lock-Body ist in C# nicht erlaubt (CS1996), und das Schloss soll
-        // ohnehin nur den Zwischenspeicher schützen, nicht einen Netzzugriff umklammern.
+        // F-M811: the rows of all sources stand beside the old answer. They are fetched BEFORE the lock
+        // — an await in a lock body is not allowed in C# (CS1996), and the lock should
+        // anyway protect only the cache, not wrap a network call.
         var zeilen = await QuotaRowsAsync(cancellationToken).ConfigureAwait(false);
 
         lock (CacheLock)
@@ -188,7 +188,7 @@ public class ScribeQuota : ControllerBase
             return coord.PendingFireReason(upload: true);
         }
 
-        // F-M475 (operator order 15.11.2026, "das sollte laengst so sein"): the maintenance slots carry
+        // F-M475 (operator order 15.11.2026, "that should have been the case long ago"): the maintenance slots carry
         // their reason the same way. They deferred for one cause only — a busy run lock — but they used
         // to print the previous run's text beside a fresh moment, exactly like the direction rows did.
         if (string.Equals(workerKey, "SubdlSyncDatabaseRefreshTask", StringComparison.Ordinal))
@@ -214,7 +214,7 @@ public class ScribeQuota : ControllerBase
         var entries = new System.Collections.Generic.List<object>();
 
         // F-M352 (operator order 19.10.2026): the switched-off directions belong on the SAME line as the
-        // deferral ("als statustext da wo auch das deferred fire at x pm steht"), so they travel in the
+        // deferral ("as status text where the deferred fire at x pm also stands"), so they travel in the
         // same payload. Read before any early return — a page with nothing deferred still has to state
         // that a direction is off.
         var offEntries = StatusNotes();
@@ -256,8 +256,8 @@ public class ScribeQuota : ControllerBase
                     continue;
                 }
 
-                // F-M475 (operator finding 15.11.2026, "defer um 15 min taucht nirgendwo auf,
-                // stattdessen defer auf den alten anchor"): the reason is taken from the PENDING FIRE,
+                // F-M475 (operator finding 15.11.2026, "defer by 15 min appears nowhere,
+                // instead defer to the old anchor"): the reason is taken from the PENDING FIRE,
                 // not from the worker row. The row is the last run's verdict and — by design, F-M436 —
                 // keeps its text until the next successful run; pairing it with a fresh moment printed
                 // "download quota/rate limit — rescheduled — next attempt 4:24 AM" while the real wait
@@ -288,7 +288,7 @@ public class ScribeQuota : ControllerBase
                     reason = fireReason ?? string.Empty;
                 }
 
-                // F-M470 (operator 11.11.2026, "wieso wird postprocessing jetzt 2x gemeldet?"): the armed
+                // F-M470 (operator 11.11.2026, "why is postprocessing now reported 2x?"): the armed
                 // postprocessing order has its OWN line on the page ("Postprocessing due <when>", F-M445),
                 // so it must not be repeated here — the same moment stood twice, once as "Postprocessing
                 // due 9:04 PM" and once as "Upl. Postproc.: schedule — next attempt Wed 9:04 PM".
@@ -302,10 +302,10 @@ public class ScribeQuota : ControllerBase
                     continue;
                 }
 
-                // F-M918: stehen für die Richtung BEIDE Töpfe an, nennt die Zeile den zweiten mit. Bisher
-                // zeigte sie nur den früheren (F-M902) — das Tagesfeuer war damit unsichtbar, obwohl es in
-                // der Datei stand und die Worker-Zeile es trug. Die Richtungszuordnung steht im Helfer,
-                // damit diese Schleife richtungsblind bleibt (F-M436, F-M470).
+                // F-M918: if BOTH pots are pending for the direction, the line names the second as well. Until now
+                // it showed only the earlier one (F-M902) — the daily fire was thereby invisible, although it stood
+                // in the file and the worker line carried it. The direction assignment lives in the helper,
+                // so that this loop stays direction-blind (F-M436, F-M470).
                 var zweites = SecondFireForWorker(coord, worker.Key);
 
                 entries.Add(new
@@ -331,13 +331,13 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M918: der ZWEITE anstehende Termin einer Richtung — der, den <see cref="Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.TryDirectionFires"/>
-    /// zusätzlich kennt. Leer, wenn nur ein Topf ansteht oder der Worker keine Richtung ist. Die
-    /// Richtungszuordnung gehört hierher und nicht in die Schleife, die über ALLE Worker läuft (F-M436).
+    /// F-M918: the SECOND pending appointment of a direction — the one that <see cref="Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.TryDirectionFires"/>
+    /// knows in addition. Empty when only one pot is pending or the worker is no direction. The
+    /// direction assignment belongs here and not in the loop that runs over ALL workers (F-M436).
     /// </summary>
-    /// <param name="coord">Der Zeitplan, oder null während eines Neustarts.</param>
-    /// <param name="workerKey">Der Schlüssel des Workers.</param>
-    /// <returns>ISO-Zeit des zweiten Termins und seine Art, sonst zwei leere Zeichenketten.</returns>
+    /// <param name="coord">The schedule, or null during a restart.</param>
+    /// <param name="workerKey">The key of the worker.</param>
+    /// <returns>ISO time of the second appointment and its kind, otherwise two empty strings.</returns>
     private static (string Iso, string Kind) SecondFireForWorker(
         Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator? coord,
         string workerKey)
@@ -371,13 +371,13 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M879 (Betreiberanweisung 02.12.2026: „Recovery fire (latest der single daily recovery fires
-    /// inklusive jitter von ss, os, subdl)"): das EINE Wiederanlauf-Feuer des Abrufs, so wie der
-    /// Zeitplan es führt — die Sammelstelle behält den spätesten aller anstehenden Termine (F-M822),
-    /// und jede Quelle bringt ihre gewürfelte Zugabe schon mit (30..300 min, F-M874). Die Balken zeigen
-    /// dagegen nur, was die Quelle selbst meldet: ihr Zähler und ihre eigene Frist.
+    /// F-M879 (operator instruction 02.12.2026: "Recovery fire (latest of the single daily recovery fires
+    /// including jitter from ss, os, subdl)"): the ONE restart fire of the fetch, as the
+    /// schedule keeps it — the collector keeps the latest of all pending appointments (F-M822),
+    /// and every source brings its rolled extra along (30..300 min, F-M874). The bars show
+    /// by contrast only what the source reports itself: its counter and its own deadline.
     /// </summary>
-    /// <returns>Der Zeitpunkt in UTC, oder null, wenn kein Feuer ansteht.</returns>
+    /// <returns>The point in time in UTC, or null when no fire is pending.</returns>
 
     /// <summary>
     /// F-M352: what the status line says about directions and maintenance workers that do not run on
@@ -423,8 +423,8 @@ public class ScribeQuota : ControllerBase
                 notes.Add("upload manual");
             }
 
-            // F-M352 (operator order 19.10.2026, "Upload Postprocessing off bitte komplett durch manual
-            // ersetzen"): the postprocessing has exactly ONE wording — "manual". Whether the upload switch
+            // F-M352 (operator order 19.10.2026, "Upload Postprocessing off please replace completely with manual
+            // setting"): the postprocessing has exactly ONE wording
             // is off or the cadence sits on Manual, the fact is the same: it does not run by itself, and
             // its button does. No "off" for this worker.
             if (!config.IsUploadEnabled(SubtitleProvider.Subdl) || manual(postKey, config))
@@ -460,23 +460,23 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M811 (Betreiber-Auftrag 29.11.2026: „Da haben wir ein Balkendiagramm in der GUI … muss jetzt
-    /// SubDL plan: free, Opensubtitles plan: XXX"): die Balken JE QUELLE.
+    /// F-M811 (operator order 29.11.2026: "We have a bar chart in the GUI there … must now
+    /// SubDL plan: free, Opensubtitles plan: XXX"): the bars PER SOURCE.
     /// <para>
-    /// Der Weg ist quellenblind: die Registrierung wird gebaut, jede Quelle wird nach ihrem Kontingent
-    /// gefragt, und wer keines führt, sagt das selbst („this source keeps no quota"). Hier steht kein
-    /// Name einer Quelle und keine Verzweigung über einen Quellenschlüssel — eine fünfte Quelle
-    /// erscheint im Diagramm, sobald sie <c>CanQuota</c> setzt und ihr Kontingent beantwortet.
+    /// The path is source-blind: the registry is built, every source is asked for its quota,
+    /// and whoever keeps none says so itself ("this source keeps no quota"). Here stands no
+    /// name of a source and no branching over a source key — a fifth source
+    /// appears in the chart as soon as it sets <c>CanQuota</c> and answers its quota.
     /// </para>
     /// <para>
-    /// Zwei Zeilen je Quelle: die Abrufe (<c>forDownload: true</c>) und die Anfragen
-    /// (<c>forDownload: false</c>). SubDL zählt beides, opensubtitles.com nur die Abrufe und sagt das
-    /// für die Anfragen ausdrücklich — eine Zeile, die es nicht gibt, wird deshalb weggelassen und
-    /// nicht mit einer Null gefüllt. Der Tarif steht an jeder Zeile, weil er zur Auskunft gehört.
+    /// Two rows per source: the fetches (<c>forDownload: true</c>) and the searches
+    /// (<c>forDownload: false</c>). SubDL counts both, opensubtitles.com only the fetches and says so
+    /// explicitly for the searches — a row that does not exist is therefore omitted and
+    /// not filled with a zero. The plan stands on every row, because it belongs to the answer.
     /// </para>
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Eine Zeile je Zähler und Quelle; leer, solange die Registrierung nicht steht.</returns>
+    /// <returns>One row per counter and source; empty as long as the registry does not stand.</returns>
     private async Task<System.Collections.Generic.List<object>> QuotaRowsAsync(CancellationToken ct)
     {
         lock (RowsLock)
@@ -505,11 +505,11 @@ public class ScribeQuota : ControllerBase
                     DataFolder: plugin.DataFolderPath),
                 plugin.Configuration ?? new PluginConfiguration());
 
-            // F-M867 (Betreiberanweisung 01.12.2026: „Die qouta balken auf gui status bitte auch in
-            // die Reihenfolge subsouce, subdl, os bringen"): die Balken folgen derselben Reihenfolge wie
-            // Karten, Reiter und Läufe — der gespeicherten Liste des Betreibers, sonst den Sitzen. Die
-            // Reihenfolge der Selbstauskunft ist dafür NICHT maßgeblich: sie führt SubDL zuerst, weil
-            // dort das Konto sitzt, und die Balken liefen der Seite damit hinterher.
+            // F-M867 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
+            // the order subsouce, subdl, os"): the bars follow the same order as
+            // cards, tabs and runs — the operator's stored list, otherwise the seats. The
+            // order of the self-report is NOT authoritative for that: it leads with SubDL, because
+            // that is where the account sits, and the bars would thereby lag behind the page.
             var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
                 .DisplayKeys(plugin.Configuration)
                 .ToList();
@@ -530,9 +530,9 @@ public class ScribeQuota : ControllerBase
                     catch (Exception ex)
                     {
                         _logger.LogDebug("[Sub Scribe-Q] {Source} quota row ({Direction}): {Msg}", quelle.Key, richtung ? "downloads" : "requests", ex.Message);
-                        // F-M839: ein Fehler beim Lesen ist keine Auskunft über das Kontingent — die
-                        // Zeile bleibt stehen und nennt ihn. Vorher verschwand mit der Ausnahme auch
-                        // der ganze Block der Quelle.
+                        // F-M839: an error while reading is no statement about the quota — the
+                        // row stays and names it. Before, the whole block of the source disappeared
+                        // together with the exception.
                         rows.Add(new
                         {
                             key = quelle.Key,
@@ -549,9 +549,9 @@ public class ScribeQuota : ControllerBase
                         continue;
                     }
 
-                    // F-M839: nur eine Quelle OHNE Kontingent bekommt keine Zeile. Eine, die eines
-                    // führt und es gerade nicht lesen kann, behält ihre Zeile — sonst nimmt eine
-                    // gescheiterte Anmeldung (HTTP 503, gemessen 30.11.2026) den Balken mit.
+                    // F-M839: only a source WITHOUT a quota gets no row. One that
+                    // keeps one and just cannot read it at the moment keeps its row — otherwise a
+                    // failed login (HTTP 503, measured 30.11.2026) takes the bar with it.
                     if (!antwort.KeepsQuota)
                     {
                         continue;
@@ -561,12 +561,12 @@ public class ScribeQuota : ControllerBase
                     {
                         key = quelle.Key,
                         name = quelle.Name,
-                        // F-M839: eine Quelle ohne eigenes Abruf-Kontingent nennt ihre Zeile nach dem
-                        // Fenster ihrer Rate ("requests (hour)"), nicht nach einer Richtung, die es dort
-                        // nicht gibt.
-                        // F-M1045: ein echtes Kontingent behaelt seine Richtung und bekommt das Fenster
-                        // dahinter („downloads (day)") — die fruehere Form setzte das Fenster AN STELLE
-                        // der Richtung, was bei subdl.com aus „downloads" ein „requests" gemacht haette.
+                        // F-M839: a source without its own fetch quota names its row after the
+                        // window of its rate ("requests (hour)"), not after a direction that does
+                        // not exist there.
+                        // F-M1045: a real quota keeps its direction and gets the window
+                        // behind it ("downloads (day)") — the earlier form put the window IN PLACE OF
+                        // the direction, which at subdl.com would have turned "downloads" into "requests".
                         direction = antwort.Window is { Length: > 0 } fenster839
                             ? "requests (" + fenster839 + ")"
                             : (richtung ? "downloads" : "requests")
@@ -588,8 +588,8 @@ public class ScribeQuota : ControllerBase
         }
         catch (Exception ex)
         {
-            // Die Zeilen sind eine Zugabe zur alten Antwort — sie dürfen das Kontingent selbst nie
-            // scheitern lassen. Was fehlt, fehlt sichtbar: dann steht kein Balken da.
+            // The rows are an addition to the old answer — they must never let the quota itself
+            // fail. What is missing is visibly missing: then no bar stands there.
             _logger.LogDebug("[Sub Scribe-Q] quota rows failed: {Msg}", ex.Message);
         }
 
@@ -601,9 +601,9 @@ public class ScribeQuota : ControllerBase
         return rows;
     }
 
-    // F-M811: die alte Antwort (Plan/Suche/Abrufe von SubDL) plus die Zeilen aller Quellen. Die alten
-    // Felder bleiben unverändert, weil die Seite sie schon liest und die Abschaffung ein eigener
-    // Schritt wäre — die neuen Zeilen stehen daneben.
+    // F-M811: the old answer (plan/search/fetches from SubDL) plus the rows of all sources. The old
+    // fields stay unchanged, because the page already reads them and removing them would be its own
+    // step — the new rows stand beside them.
     private static object WrapWithSources(JsonElement me, DateTime fetchedUtc, bool cached, System.Collections.Generic.List<object> rows)
     {
         var alt = (System.Collections.Generic.IDictionary<string, object?>)ToDictionary(Wrap(me, fetchedUtc, cached));
@@ -645,12 +645,12 @@ public class ScribeQuota : ControllerBase
     }
 
     /// <summary>
-    /// F-M867: der Platz einer Quelle in der Anzeigereihenfolge; was die Reihenfolge nicht nennt,
-    /// steht hinten.
+    /// F-M867: the place of a source in the display order; what the order does not name
+    /// stands at the back.
     /// </summary>
-    /// <param name="reihe">Die Anzeigereihenfolge als Schlüssel.</param>
-    /// <param name="key">Der Schlüssel der Quelle.</param>
-    /// <returns>Der Platz, oder <see cref="int.MaxValue"/>.</returns>
+    /// <param name="reihe">The display order as keys.</param>
+    /// <param name="key">The key of the source.</param>
+    /// <returns>The place, or <see cref="int.MaxValue"/>.</returns>
     private static int Rang(System.Collections.Generic.List<string> reihe, string key)
     {
         int platz = reihe.FindIndex(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));

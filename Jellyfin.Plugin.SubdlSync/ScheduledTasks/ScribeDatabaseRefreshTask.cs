@@ -52,7 +52,7 @@ namespace Jellyfin.Plugin.SubScribe.ScheduledTasks;
 /// - No TTL/age-based pruning here by design (decided 11.09.2026): age proves nothing about item
 ///   existence; the existence checks above are the truth source.
 /// </summary>
-// F-M274/F-M275: fester Schrittlauf in EINEM Lauf unter dem globalen Lock, gearbeitet wird auf einem Schnappschuss des Caches, entschieden je Eintrag am Fingerabdruck der Datei.
+// F-M274/F-M275: fixed step sequence in ONE run under the global lock, work happens on a snapshot of the cache, decided per entry on the file fingerprint.
 public class ScribeDatabaseRefreshTask : IScheduledTask
 {
     private readonly ILibraryManager _libraryManager;
@@ -107,16 +107,16 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         plugin.WorkerRuns.Start("SubdlSyncDatabaseRefreshTask", Name);
 
-        // F-M891 (Betreiberanweisung 03.12.2026: „Database in den database reset und refresh mit
-        // aufnehmen"): die Meldedatenbank wird hier gepflegt, weil dieser Task auch dann läuft, wenn
-        // kein Download stattfindet — Vorhaltezeit 65 Tage für jeden Zustand, erledigt oder nicht.
+        // F-M891 (operator instruction 03.12.2026: "Include the database in the database reset and refresh"):
+        // the report database is maintained here, because this task also runs when
+        // no download takes place — retention time 65 days for every state, done or not.
         try
         {
             var meldungen = new Data.ReportStore(plugin.DataFolderPath, _logger);
             meldungen.Ensure();
             int weg = meldungen.PurgeExpired(DateTime.UtcNow);
-            // F-M921: die Kandidatensperren („Inhalt schon bekannt") leben in derselben Datei und
-            // teilen die Vorhaltezeit — sie werden hier mit abgeräumt.
+            // F-M921: the candidate locks ("content already known") live in the same file and
+            // share the retention time — they are cleared here as well.
             int sperren = meldungen.PurgeDuplicates(DateTime.UtcNow);
             (int offen, int erledigt, int aufgegeben) = meldungen.Counts();
             LogUtil.Normal(_logger,
@@ -157,24 +157,24 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
         try
         {
-            // F-M915 (Betreiber-Auftrag 06.12.2026, wörtlich: „Aufräumen für alle caches zusätzlich in
-            // den db refresh. Audio cache in den db refresh"): jede Ablage räumte bisher nur BEIM
-            // SCHREIBEN auf. Eine Ablage, die lange nichts Neues sieht, hielt ihre alten Einträge also
-            // beliebig lange — der Refresh läuft auch dann, wenn nichts abgerufen wird, und räumt jetzt
-            // jede Ablage nach ihren eigenen Regeln: Hüllkurven (3 Tage / 128 MB), Archiv und
-            // Extraktionsspuren (15 Tage / 256 MB), TMDB-Fakten und Rohantworten (F-M772).
+            // F-M915 (operator order 06.12.2026, verbatim: "Additionally clean up for all caches in
+            // the db refresh. Audio cache in the db refresh"): every store previously cleaned up only ON
+            // WRITE. A store that sees nothing new for a long time therefore kept its old entries
+            // indefinitely — the refresh also runs when nothing is fetched, and now cleans
+            // every store by its own rules: envelopes (3 days / 128 MB), archive and
+            // extraction tracks (15 days / 256 MB), TMDB facts and raw answers (F-M772).
             try
             {
                 var cfg = plugin.Configuration;
                 int audioWeg = Qa.AudioFitCache.PruneFile(dataDir);
 
                 var archiv = new Jellyfin.Plugin.SubScribe.Api.ArchiveDiskCache(_logger, LogLevelMode.Normal);
-                archiv.Configure(dataDir, cfg.DownloadArchiveCacheDays, cfg.DownloadArchiveCacheMaxMb);
+                archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
                 int archivWeg = archiv.Trim();
 
-                // F-M1091: der Cache-Index wird hier NEU GESCHRIEBEN. Die Platte ist die Wahrheit, der
-                // Index folgt ihr: verschwundene Dateien fallen aus ihm heraus, neue kommen hinein.
-                // Ohne diesen Anker wuerde der Index nach einem Reset nie wieder vollstaendig.
+                // F-M1091: the cache index is RE-WRITTEN here. The disk is the truth, the
+                // index follows it: vanished files drop out of it, new ones enter.
+                // Without this anchor the index would never become complete again after a reset.
                 int indexZeilen = Registry.CacheIndex.Rebuild(
                     archiv.DirectoryPath ?? string.Empty, "*.zip");
                 LogUtil.Normal(
@@ -184,9 +184,9 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
 
                 int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
-                // F-M963: die alte TMDb-Ablage wird sieben Tage nach dem Umzug entfernt. Sie ist die
-                // Rückfallebene; solange sie liegt, kostet sie nur Platz, und ihr Alter sagt, wann der
-                // Umzug stattfand (nach dem Umzug schreibt niemand mehr hinein).
+                // F-M963: the old TMDb store is removed seven days after the move. It is the
+                // fallback level; as long as it lies there it only costs space, and its age tells when the
+                // move happened (after the move nobody writes into it any more).
                 string legacy = System.IO.Path.Combine(dataDir, "tmdb-cache.sqlite");
                 if (System.IO.File.Exists(legacy)
                     && System.IO.File.GetLastWriteTimeUtc(legacy) < DateTime.UtcNow.AddDays(-7))
@@ -283,7 +283,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 // row. `collectRoots` is the same helper phase 3 already uses for the OSHash cache.
                 if (registry != null)
                 {
-                    // F-M1059: nur die Pfade lesen — vorher ging die ganze Datei-Tabelle in den Kontext.
+                    // F-M1059: read the paths only — before, the whole file table went into the context.
                     var mediaRoots = Registry.OshashCache.RootsFromPaths(db.Files
                         .Project(m => m.Path)
                         .Where(p => !string.IsNullOrEmpty(p))
@@ -312,19 +312,19 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 progress.Report(50);
 
                 // ---- Phase 3: oshash cache paths ----
-                // F-M1037 (Betreiber 14.12.2026: "Debug level bitte"): der Aufraeumer lief ohne Logger und
-                // schwieg deshalb ueber seinen Bestand — 1.691 Saetze waren da, das Log sagte nichts.
+                // F-M1037 (operator 14.12.2026: "Debug level please"): the cleaner ran without a logger and
+                // therefore stayed silent about its inventory — 1,691 records were there, the log said nothing.
                 var oshash = new Registry.OshashCache(db, _logger);
                 removedOshash = oshash.PruneStalePaths(collectRoots(oshash));
 
-                // F-M895 (Betreiber-Entscheidung 03.12.2026): der Aufraeumer der Pack-Zeilen ist weg.
-                // Er schloss aus einer fehlenden Behaelter-Kennung auf Nichtexistenz und nahm dabei
-                // Urteil und Beleg echter Packs mit; das Tor vergleicht jetzt die Fassung der Staffel
-                // und setzt den Zettel der Quelle zurueck, statt ihn zu loeschen. Hier bleibt nichts.
+                // F-M895 (operator decision 03.12.2026): the cleaner of the pack rows is gone.
+                // It inferred non-existence from a missing container id and took
+                // verdict and proof of real packs with it; the gate now compares the version of the season
+                // and resets the source note instead of deleting it. Nothing remains here.
 
-                // F-M583: Urteile ohne Beleg (duplicate-self-echo / duplicate-content, ohne Marke und
-                // ohne bekannte Herkunft) werden verworfen — die Paare sind damit wieder offen und der
-                // naechste Lauf urteilt neu. Idempotent: 0, sobald nichts mehr da ist.
+                // F-M583: verdicts without proof (duplicate-self-echo / duplicate-content, without a mark and
+                // without a known origin) are discarded — the pairs are open again and the
+                // next run judges anew. Idempotent: 0 as soon as nothing is left.
                 removedUnbackedVerdicts = registry.ClearVerdictsWithoutEvidence();
 
                 progress.Report(65);
@@ -401,8 +401,8 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                             // F-M237: the release failed, so the file was rewritten from its own
                             // rows. Reporting this as "compacted" would hide that the release
                             // broke; staying silent would hide that housekeeping worked again.
-                            // The accepted path, not a defect (user decision 30.09.2026: "Kompaktierung
-                            // werden wir nicht mehr lösen, dafür gibt es den rebuild") — but the worker
+                            // The accepted path, not a defect (user decision 30.09.2026: "Compaction we will not solve
+                            // any more, that is what the rebuild is for") — but the worker
                             // row must say WHICH path ran, otherwise a fallback reads as a clean run.
                             compactNote = $"compaction failed — rebuilt from own rows ({before} -> {after} bytes)";
                             LogUtil.Normal(_logger, "[Sub Scribe-Refresh] rebuild failed — the data file was rebuilt from its own rows: {Before} -> {After} bytes (previous state kept as one .bak).", before, after);
@@ -432,8 +432,8 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                     _logger.LogWarning("[Sub Scribe-Refresh] compaction skipped ({Msg}).", ex.Message);
                 }
 
-                // F-M782: dieselbe Behandlung fuer die TMDb-Ablage. Sie ist eine eigene Datei, also
-                // braucht sie ihr eigenes Falten — sonst haelt sie Zeilen weg, die laengst geloescht sind.
+                // F-M782: the same treatment for the TMDb store. It is its own file, so
+                // it needs its own folding — otherwise it holds back rows that were long deleted.
                 try
                 {
                     var (cacheBefore, cacheAfter) = Api.ApiSearchCache.Compact();
@@ -454,10 +454,10 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 _logger.LogError(ex, "[Sub Scribe-Refresh] Refresh aborted mid-run — already-flushed parts stay, remainder untouched.");
             }
 
-            // F-M622 (gemessen 19.11.2026): die verworfenen Urteile ohne Beleg gehoeren in dieselbe
-            // Summe. Sie fehlten hier, also meldete die Worker-Zeile "removed 532 dead state",
-            // waehrend die Logzeile darunter 968 Urteile nannte — zwei Zahlen fuer einen Lauf, und
-            // die sichtbare war die falsche.
+            // F-M622 (measured 19.11.2026): the discarded verdicts without proof belong in the same
+            // sum. They were missing here, so the worker line reported "removed 532 dead state"
+            // while the log line below it named 968 verdicts — two numbers for one run, and
+            // the visible one was the wrong one.
             int removedTotal = removedSearch + removedQa + removedOshash
                                + removedPrunedSubtitles + removedPrunedMedia
                                + removedGonePathSubtitles + removedGonePathMedia
@@ -577,8 +577,8 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
         int updated = 0;
         var changed = new List<Data.SidecarEntity>();
 
-        // F-M1059: erst die Kennungen der Zeilen, die noch nichts sagen (in der Datenbank gefiltert),
-        // dann jede einzeln holen. Vorher lagen alle 1.833 Beistellungen im Kontext.
+        // F-M1059: first the ids of the rows that say nothing yet (filtered in the database),
+        // then fetch each one individually. Before that all 1,833 attachments lay in the context.
         var ohneAussage = db.Sidecars.Project(x => !x.Forced.HasValue, x => x.ContentHash!);
         foreach (string kennung in ohneAussage)
         {
@@ -755,7 +755,7 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
             targets, Plugin.Instance?.Configuration.DownloadHearingImpaired == true);
 
         int open = 0;
-        // F-M1059: Auskunft statt Objekte — die Schleife liest nur und schreibt nichts.
+        // F-M1059: information instead of objects — the loop only reads and writes nothing.
         foreach (var media in db.Files
                      .Project(m => new { m.Path, m.JellyfinItemId })
                      .Where(m => !string.IsNullOrEmpty(m.JellyfinItemId)

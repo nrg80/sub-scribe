@@ -16,18 +16,18 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M1077: Speicher und Zeit je Abschnitt eines Upload-Gegenstands.
+/// F-M1077: memory and time per section of one upload item.
 /// <para>
-/// WARUM ES DAS GIBT: am 16.12.2026 lief ein Upload mit 19 Eintraegen auf 1.004 MB Heap
-/// (Container-Limit 2.048 MB) — und niemand konnte sagen, welcher Abschnitt den Speicher
-/// haelt. Die vorhandene Zeile (F-M598) nannte nur die Dauer des vorigen Gegenstands. Vier
-/// Marken je Gegenstand — Start, Kopf, Extraktion, Versand — machen aus der Vermutung eine
-/// Zahl; die Zeilen stehen im Detail-Log und aendern kein Verhalten.
+/// WHY THIS EXISTS: on 16.12.2026 an upload with 19 entries ran to 1,004 MB of heap
+/// (container limit 2,048 MB) — and nobody could say which section holds the memory.
+/// The existing line (F-M598) named only the duration of the previous item. Four
+/// marks per item — start, header, extraction, send — turn the guess into a
+/// number; the lines go to the detail log and change no behaviour.
 /// </para>
 /// <para>
-/// Die Zeilenzahl kommt aus dem Change-Tracker des geteilten Kontexts (dieselbe Zahl, die
-/// <c>GET /Plugins/SubdlSync/Memory</c> als <c>TrackedRows</c> meldet), damit sichtbar wird,
-/// ob der Speicher in Datenbankzeilen oder in etwas anderem steckt.
+/// The row count comes from the change tracker of the shared context (the same number that
+/// <c>GET /Plugins/SubdlSync/Memory</c> reports as <c>TrackedRows</c>), so that it becomes visible
+/// whether the memory sits in database rows or in something else.
 /// </para>
 /// </summary>
 internal static class PhaseProbe
@@ -36,11 +36,11 @@ internal static class PhaseProbe
     private static long _alloc;
     private static long _takt;
 
-    /// <summary>Beginnt die Messung eines Gegenstands und nennt den Stand beim Betreten.</summary>
-    /// <param name="logger">Der Logger des Laufs.</param>
-    /// <param name="index">Der wievielte Gegenstand (1-basiert).</param>
-    /// <param name="count">Wie viele Gegenstaende der Lauf hat.</param>
-    /// <param name="name">Der Name des Gegenstands.</param>
+    /// <summary>Starts the measurement of one item and names the state on entry.</summary>
+    /// <param name="logger">The logger of the run.</param>
+    /// <param name="index">Which item this is (1-based).</param>
+    /// <param name="count">How many items the run has.</param>
+    /// <param name="name">The name of the item.</param>
     public static void Start(Microsoft.Extensions.Logging.ILogger? logger, int index, int count, string name)
     {
         _heap = GC.GetTotalMemory(false);
@@ -57,12 +57,12 @@ internal static class PhaseProbe
             Rows());
     }
 
-    /// <summary>Seit Beginn des Gegenstands zugeteilte Bytes — die Zahl, die der Code angefordert hat.</summary>
+    /// <summary>Bytes allocated since the start of the item — the number the code asked for.</summary>
     public static long AllocSinceItemStart => GC.GetTotalAllocatedBytes(false) - _alloc;
 
-    /// <summary>Schliesst einen Abschnitt ab: Dauer, Heap und Differenz seit der letzten Marke.</summary>
-    /// <param name="logger">Der Logger des Laufs.</param>
-    /// <param name="phase">Der Name des Abschnitts.</param>
+    /// <summary>Closes a section: duration, heap and the difference since the last mark.</summary>
+    /// <param name="logger">The logger of the run.</param>
+    /// <param name="phase">The name of the section.</param>
     public static void Mark(Microsoft.Extensions.Logging.ILogger? logger, string phase)
     {
         long heap = GC.GetTotalMemory(false);

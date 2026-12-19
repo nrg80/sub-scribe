@@ -6,28 +6,28 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M574 (Operator-Vorgabe 17.11.2026, zweimal nachgeschärft: „Imdb/tmdb bitte in der offiziellen
-/// groß/Kleinschreibung"):
+/// F-M574 (operator requirement 17.11.2026, sharpened twice: "Imdb/tmdb please in the official
+/// upper/lower case"):
 /// <code>
 /// IMDb: tt15875168 / TMDb: 201124 — S01E05: Mo / Tombstone — 2022
 /// </code>
-/// Die Seite macht aus jedem Zeilenumbruch ein Leerzeichen (am 17.11.2026 in Produktion gesehen), also
-/// trennt ein sichtbarer Gedankenstrich die drei Teile.
-/// Der Kommentar ist der einzige Ort, an dem der richtige Folgentitel mitkommt — den Dateinamen baut die
-/// Seite aus ihrem eigenen Folgeneintrag (an „Mo" S01E05 gemessen: Bibliothek „Tombstone", Seite
-/// „Episode 5"). Eine Zeile fällt weg, wenn ihr Inhalt fehlt; geraten wird nichts.
+/// The site turns every line break into a space (seen in production on 17.11.2026), so a visible
+/// dash separates the three parts.
+/// The comment is the only place where the correct episode title travels along — the file name is
+/// built by the site from its own episode entry (measured on "Mo" S01E05: library "Tombstone",
+/// site "Episode 5"). A line is dropped when its content is missing; nothing is guessed.
 /// </summary>
 public static class UploadComment
 {
-    /// <summary>Baut den Kommentar für eine Folge.</summary>
-    /// <param name="imdbId">IMDb-Kennung (Serie).</param>
-    /// <param name="tmdbId">TMDb-Kennung (Serie).</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="episode">Folge.</param>
-    /// <param name="showTitle">Serientitel.</param>
-    /// <param name="episodeTitle">Folgentitel, null bei einem Platzhalter.</param>
-    /// <param name="year">Jahr des Titels, 0 wenn unbekannt.</param>
-    /// <returns>Der mehrzeilige Kommentar.</returns>
+    /// <summary>Builds the comment for an episode.</summary>
+    /// <param name="imdbId">IMDb id (series).</param>
+    /// <param name="tmdbId">TMDb id (series).</param>
+    /// <param name="season">Season.</param>
+    /// <param name="episode">Episode.</param>
+    /// <param name="showTitle">Series title.</param>
+    /// <param name="episodeTitle">Episode title, null for a placeholder.</param>
+    /// <param name="year">Year of the title, 0 when unknown.</param>
+    /// <returns>The multi-line comment.</returns>
     public static string Series(
         string? imdbId, string? tmdbId, int season, int episode,
         string? showTitle, string? episodeTitle, int year)
@@ -52,17 +52,17 @@ public static class UploadComment
     }
 
     /// <summary>
-    /// Baut den Kommentar für einen Staffel-Pack (tvst): die Zeile nennt die Staffel statt der Folge,
-    /// der Folgentitel entfällt. Dieselbe Handschrift wie <see cref="Series"/>, damit Einzel- und
-    /// Pack-Upload nebeneinander lesbar bleiben — Beispiel:
+    /// Builds the comment for a season pack (tvst): the line names the season instead of the
+    /// episode, the episode title is dropped. Same style as <see cref="Series"/>, so that a single
+    /// and a pack upload read side by side — example:
     /// <c>IMDb: tt33246591 / TMDb: 271087 — S02: The Assassin — 2025</c>.
     /// </summary>
-    /// <param name="imdbId">IMDb-Kennung (Serie).</param>
-    /// <param name="tmdbId">TMDb-Kennung (Serie).</param>
-    /// <param name="season">Staffel.</param>
-    /// <param name="showTitle">Serientitel.</param>
-    /// <param name="year">Jahr des Titels, 0 wenn unbekannt.</param>
-    /// <returns>Der Kommentar.</returns>
+    /// <param name="imdbId">IMDb id (series).</param>
+    /// <param name="tmdbId">TMDb id (series).</param>
+    /// <param name="season">Season.</param>
+    /// <param name="showTitle">Series title.</param>
+    /// <param name="year">Year of the title, 0 when unknown.</param>
+    /// <returns>The comment.</returns>
     public static string Season(string? imdbId, string? tmdbId, int season, string? showTitle, int year)
     {
         var zeile = "S" + season.ToString("D2", CultureInfo.InvariantCulture);
@@ -74,12 +74,12 @@ public static class UploadComment
         return Build(imdbId, tmdbId, zeile, year);
     }
 
-    /// <summary>Baut den Kommentar für einen Film (die Folgezeile entfällt).</summary>
-    /// <param name="imdbId">IMDb-Kennung.</param>
-    /// <param name="tmdbId">TMDb-Kennung.</param>
-    /// <param name="movieTitle">Filmtitel.</param>
-    /// <param name="year">Jahr, 0 wenn unbekannt.</param>
-    /// <returns>Der mehrzeilige Kommentar.</returns>
+    /// <summary>Builds the comment for a movie (the episode line is dropped).</summary>
+    /// <param name="imdbId">IMDb id.</param>
+    /// <param name="tmdbId">TMDb id.</param>
+    /// <param name="movieTitle">Movie title.</param>
+    /// <param name="year">Year, 0 when unknown.</param>
+    /// <returns>The multi-line comment.</returns>
     public static string Movie(string? imdbId, string? tmdbId, string? movieTitle, int year)
         => Build(imdbId, tmdbId, movieTitle, year);
 
@@ -112,7 +112,7 @@ public static class UploadComment
             zeilen.Add(year.ToString(CultureInfo.InvariantCulture));
         }
 
-        // Operator-Entscheidung 17.11.2026: „Gedankenstrich bitte" — die Seite kennt keine Umbrüche.
+        // Operator decision 17.11.2026: "a dash please" — the site knows no line breaks.
         return string.Join(" — ", zeilen);
     }
 }

@@ -126,27 +126,27 @@ public sealed class SubtitleCoverage
         // 1. The files beside the media file. Each name states its own data — including forced,
         //    which is why the listing carries all three parts (F-M284).
         //
-        //    F-M452 (operator order 09.11.2026: "ok ist erst wenn eine Version vorliegt die die
-        //    Signifikanz bestanden hat … natürlich nur wenn auto sync ein ist. Wenn aus können wir
-        //    mit dem ersten 51er download schließen"): while the audio fit is ON, a file from the
+        // F-M452 (operator order 09.11.2026: "ok is only once a version exists that passed the
+        // significance … of course only if auto sync is on. If off we can close
+        // with the first 51 download"): while the audio fit is ON, a file from the
         //    reserved ORIGINAL block (51–99) is NOT evidence. An original is the untouched download kept beside a correction — it exists
         //    because the alignment was refused, so counting it would report a language as covered
         //    by the very file that proved it wrong. The pair stays open and a later candidate gets
         //    its chance; the original keeps sitting there as the fallback it is. Names without a
         //    slot (written before F-M316) are not in either block and still count.
-        // F-M971: der Aufrufer kann die Namensliste EINMAL je Item lesen und hier hereinreichen;
-        // dann faellt das Verzeichnis weg. Im Lauf selbst ist sie sogar ganz abgeschaltet
-        // (`listDirectory: false`) — die Zeilen hat der Seeder Sekunden vorher geschrieben.
+        // F-M971: the caller can read the name list ONCE per item and pass it in here;
+        // then the directory listing drops away. During a run it is even switched off entirely
+        // (`listDirectory: false`) — the seeder wrote those rows seconds earlier.
         //
-        // F-M971 (b) — bis 15.12.2026 nur behauptet, nicht umgesetzt: fehlten Liste UND Verzeichnis,
-        // stand hier GAR KEIN Beweis zur Verfuegung, die Zeilen des Stores wurden nirgends gelesen
-        // (nur Schritt 0, der Modus `onlyOwnDownloads`, tat das). Am 14.12. kostete das byte-identische
-        // Doppel-Downloads: *Punisher* S02E01 hatte `.eng.01` (08:54) und `.deu.01` auf der Platte, die
-        // Pipeline sah um 11:43 keine davon, hielt ENG und DEU fuer offen und schrieb dieselben Bytes
-        // als `.eng.02`/`.deu.02` erneut. Jetzt gilt: fehlt die Liste, sind die Zeilen des Stores der
-        // Beweis. `rejected` zaehlt nicht (Urteil gegen die Datei), alles andere — `downloaded`,
-        // `uploaded`, `observed` — nennt eine Datei, die es gibt. Der Original-Block (51–99) bleibt
-        // aussen vor, solange der Auto-Sync ihn nicht zulaesst (F-M452).
+        // F-M971 (b) — until 15.12.2026 only asserted, not implemented: if BOTH the list and the directory
+        // were missing, NO evidence at all was available here, the store rows were read nowhere
+        // (only step 0, the `onlyOwnDownloads` mode, did that). On 14.12. that cost byte-identical
+        // double downloads: *Punisher* S02E01 had `.eng.01` (08:54) and `.deu.01` on disk, the
+        // pipeline saw neither of them at 11:43, held ENG and DEU to be open and wrote the same bytes
+        // again as `.eng.02`/`.deu.02`. Now the rule is: if the list is missing, the store rows are the
+        // evidence. `rejected` does not count (a verdict against the file), everything else — `downloaded`,
+        // `uploaded`, `observed` — names a file that exists. The original block (51–99) stays
+        // out of it as long as auto-sync does not allow it (F-M452).
         else if (!string.IsNullOrEmpty(mediaPath) && listing == null && !listDirectory && registry != null)
         {
             string? storedHash = registry.GetMediaHash(mediaPath);

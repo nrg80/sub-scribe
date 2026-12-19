@@ -193,6 +193,52 @@ GET /add.php?tvid=24811           →  <b>Movie:</b> Sample Film (2023)   … fo
 `filter=The Matrix` (1999) → 0 hits, `filter=Matrix` → 5 hits, of which `Sample Film, The (1999)` = `tvid=4`. The
 path leads over the **core** of the title and then over the year comparison, not over the full TMDb title.
 
+### The pre-check asks the form itself (corrected 19.12.2026, F-M1112)
+
+Before a send, the upload path asks whether the site offers a form for this film. Measured on 19.12.2026 this
+question went to `add.php?let=<number>` — and `let` is the site's **letter filter** (`add.php?let=B` lists the
+films starting with B). The answer was therefore always the general "Add subtitles" page with the A–Z list,
+never a form:
+
+```
+GET /add.php?let=26262    → "Add subtitles" + A–Z list;  0 × name="lang"
+GET /add.php?tvid=26262   → <b>Movie:</b> Kill Code (2026);  1 × name="lang", 1 × tvid
+```
+
+On top of that the check demanded the `movie-` marker, which the form page no longer carries. A film whose
+number the run already had was therefore refused as a matter of principle — and the refusal was remembered.
+
+Since F-M1112 the check asks `add.php?tvid=<number>` and reads the language picker and the film id as a form.
+That leaves two paths:
+
+- **With an entry:** the number stands in the request, is only checked, and the subtitle goes out.
+- **Without an entry** (or when the check refuses the number): the title goes through the site's search
+  **once**. A film it finds is taken with its number; if it is missing, the site creates it (`add-movie.php`),
+  the search runs again and the new number is checked the same way. Only when that fails as well does it stay
+  a no — with the site's reason. A dry run asks nothing.
+
+### What a no costs (the memory behind it)
+
+A source's no is remembered per content, keyed on the subtitle's content hash with position, language and
+source, and it carries **no deadline**: the same text is skipped in every run until the text itself changes.
+Only a success at that source forgets the entry. The five-day title pause of F-M771 is a different lock — it
+holds the title, not the text, and it comes back by itself.
+
+### How the two paths behave in a run (test bench 19.12.2026)
+
+The same build ran on the test bench over three real films, with the SubDL upload off and
+moviesubtitles.org as the only target. The path without an entry went through completely: the search named
+nothing for "Forgotten Island" (2026), `add-movie.php` created the film, the follow-up search named the
+number **26267**, the form page carried the language picker, and **146,499 bytes** of English text were
+**accepted**. The number has stood in the title store since, so the next run only checks it.
+
+The path with an entry needs no creation: "Hotel Transylvania 3" (2018) was checked and served from the same
+source when downloading — one file with **876 cues**, written in **26.5 s** and fitted to the audio track.
+
+The counter-test shows why the search stays in front of the creation. For "Lilo & Stitch" (2025) the site
+carries the title only under the year **2002**. The run therefore created nothing, remembered the refusal and
+pauses the title for five days — a second entry with the same name and another year cannot arise that way.
+
 ## Languages
 
 ### The 13 values of `<select name="lang">`

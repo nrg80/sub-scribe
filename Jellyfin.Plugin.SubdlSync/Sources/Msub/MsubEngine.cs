@@ -20,109 +20,109 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 
 /// <summary>
-/// F-M682: die Film-Adresse der zweiten Quelle hinter der Grenze. Dünner Adapter auf
+/// F-M682: the movie address of the second source behind the boundary. Thin adapter on
 /// <see cref="MovieSubtitlesClient"/>.
 /// <para>
-/// Diese Quelle kennt nur Filme: sie sucht über den Namen (und vergleicht Titel UND Jahr eng), sie
-/// kennt keine Staffel-Behälter, und sie hat keinen Meldeweg — <see cref="SourceCapabilities.CanReport"/>
-/// ist deshalb falsch, und <see cref="ReportAsync"/> antwortet nur, es gehe nicht.
+/// This source knows movies only: it searches by name (and compares title AND year strictly), it
+/// knows no season containers, and it has no report route — <see cref="SourceCapabilities.CanReport"/>
+/// is therefore false, and <see cref="ReportAsync"/> only answers that it is not possible.
 /// </para>
 /// </summary>
 public sealed class MsubEngine : ISourceEngine
 {
-    /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
+    /// <summary>The key of this source — the same value the inventory carries.</summary>
     public const string SourceKey = "moviesubtitles";
 
     /// <summary>
-    /// F-M871 (Betreiberanweisung 01.12.2026: „Wie reagiert mst denn generell auf not found, error, not
-    /// available. Dementsprechend den Status anpassen"): was diese Quelle zuletzt geantwortet hat, in einem
-    /// Satz fuer die Statuszeile. Drei Faelle, drei Bedeutungen: „films only" (die Quelle wurde gar nicht
-    /// gefragt — Serien fuehrt sie nicht), ein Fehler der Seite („HTTP 500"), und sonst nichts — „nichts
-    /// gefunden" ist eine Antwort und braucht keinen Vermerk.
+    /// F-M871 (operator instruction 01.12.2026: "How does mst react in general to not found, error, not
+    /// available. Adjust the status accordingly"): what this source answered last, in one
+    /// sentence for the status line. Three cases, three meanings: "films only" (the source was not
+    /// asked at all — it does not carry series), an error of the site ("HTTP 500"), and otherwise nothing —
+    /// "nothing found" is an answer and needs no note.
     /// </summary>
     public static string? LetzteAntwort => _letzteAntwort;
 
     private static volatile string? _letzteAntwort;
 
-    /// <summary>Der Griff trägt seine Herkunft: <c>m:</c> + Filmnummer + <c>:</c> + Eintrags-Kennung.</summary>
+    /// <summary>The handle carries its origin: <c>m:</c> + movie number + <c>:</c> + entry id.</summary>
     private const string HandlePrefix = "m:";
 
     /// <summary>
-    /// F-M712 (Betreiberbefund 22.11.2026: „Wir haben schon auf mst hochgeladen"): der Upload dieser
-    /// Quelle ist belegt — der Weg steht seit F-M508 (Etappe 2b) im Code
-    /// (<see cref="Api.Endpoints.MovieSubtitlesUploadEndpoint"/>), und es wurde bereits dorthin
-    /// abgegeben. Die Vorgabe ist AUS: hochgeladen wird nur, wer den Schalter setzt.
+    /// F-M712 (operator finding 22.11.2026: "We have already uploaded to mst"): the upload of this
+    /// source is proven — the route has been in the code since F-M508 (stage 2b)
+    /// (<see cref="Api.Endpoints.MovieSubtitlesUploadEndpoint"/>), and files have already been
+    /// handed over there. The default is OFF: only whoever sets the switch uploads.
     /// </summary>
     public const string FieldUploadEnabled = SourceSwitches.UploadField;
 
-    /// <summary>F-M691: der Download-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the download switch in the own file of this source.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M683: der Schlüssel der Adresse in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M683: the key of the address in the own file of this source.</summary>
     public const string FieldBaseUrl = "baseUrl";
 
-    /// <summary>F-M683: der Schlüssel des Zugangs in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M683: the key of the access in the own file of this source.</summary>
     public const string FieldAccess = "access";
 
     /// <summary>
-    /// F-M683: die Felder, die DIESE Quelle erklärt — in dieser Reihenfolge. Die Adresse mit der
-    /// Vorgabe, die der Client dieses Builds wirklich benutzt (<see cref="MovieSubtitlesClient.BaseUrl"/>),
-    /// und ein Geheimfeld „Zugang", das HEUTE LEER IST: die Seite verlangt keinen (gemessen 15.11.2026 —
-    /// <c>/login.php</c>, <c>/panel.php</c> und <c>/upload.php</c> antworten mit 302 auf <c>/</c>).
+    /// F-M683: the fields THIS source declares — in this order. The address with the
+    /// default the client of this build really uses (<see cref="MovieSubtitlesClient.BaseUrl"/>),
+    /// and a secret field "access" that is EMPTY TODAY: the site requires none (measured 15.11.2026 —
+    /// <c>/login.php</c>, <c>/panel.php</c> and <c>/upload.php</c> answer with 302 to <c>/</c>).
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // F-M712: Upload und Download als Badges wie bei den anderen Quellen — der Upload ist echt (schon
-        // benutzt), steht aber auf AUS, bis der Betreiber ihn einschaltet.
+        // F-M712: upload and download as badges like the other sources — the upload is real (already
+        // used) but stands at OFF until the operator switches it on.
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false",
             Group: SourceField.Badges, Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
-        // F-M692: die Adresse ist kein Feld mehr — sie steht fest im Client dieses Builds.
-        // F-M695 (Betreiberbefund 22.11.2026: „Not sure what access means for mst."): auch das Feld
-        // "Access" ist weg. Es war von Anfang an leer und sein Hilfetext sagte selbst, dass die Seite
-        // keinen Zugang verlangt (gemessen 15.11.2026: /login.php, /panel.php und /upload.php antworten
-        // mit 302 auf /). Ein Feld, das nichts abfragt und nichts bewirkt, ist eine Frage ohne Antwort.
+        // F-M692: the address is no longer a field — it is fixed in the client of this build.
+        // F-M695 (operator finding 22.11.2026: "Not sure what access means for mst."): the field
+        // "Access" is gone as well. It was empty from the start and its help text itself said that the site
+        // requires no access (measured 15.11.2026: /login.php, /panel.php and /upload.php answer
+        // with 302 to /). A field that asks nothing and achieves nothing is a question without an answer.
     };
 
     private readonly MovieSubtitlesClient _client;
     private readonly SourceEngineContext _context;
 
     /// <summary>
-    /// F-M686: der Such- und Holweg dieser Quelle — SIE hält ihn, nicht mehr der Ablauf. Die Instanz
-    /// lebt so lange wie die Engine, damit ihr Seitenmerker (15 Minuten, F-M507) für den ganzen Lauf
-    /// gilt und eine Seite je Film EINMAL geholt wird, auch wenn sechs Sprachen fehlen.
+    /// F-M686: the search and fetch route of this source — IT holds it now, no longer the run. The instance
+    /// lives as long as the engine, so that its page memo (15 minutes, F-M507) applies to the whole run
+    /// and a page is fetched ONCE per movie, even when six languages are missing.
     /// </summary>
     private readonly Api.Endpoints.MovieSubtitlesDownloadEndpoint _weg;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MsubEngine"/> class.
     /// </summary>
-    /// <param name="client">Der Film-Client des Laufs, oder null — dann baut ihn die Engine über den
-    /// gereichten HttpClient.</param>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger, Zeitgeber).</param>
-    /// <param name="settings">F-M683: die Einstellungen aus der eigenen Datei dieser Quelle.</param>
+    /// <param name="client">The run's movie client, or null — then the engine builds it via the
+    /// supplied HttpClient.</param>
+    /// <param name="context">What the plugin supplies (HttpClient, logger, timer).</param>
+    /// <param name="settings">F-M683: the settings from the own file of this source.</param>
     public MsubEngine(MovieSubtitlesClient? client, SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _client = client ?? new MovieSubtitlesClient(context.Http);
         _weg = new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_client, context.Logger);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
-        // F-M695: die Seite verlangt keinen Zugang — es gibt nichts zu lesen.
+        // F-M695: the site requires no access — there is nothing to read.
         HasAccess = false;
 
-        // F-M692: kein Adressvergleich mehr — die Adresse ist kein Feld. `Settings.Url` läse sonst den
-        // Vorgabewert eines nicht erklärten Feldes ("") und meldete bei jedem Aufruf eine leere Adresse.
+        // F-M692: no address comparison any more — the address is not a field. `Settings.Url` would
+        // otherwise read the default of an undeclared field ("") and report an empty address on every call.
 
         Capabilities = Seat with
         {
-            // F-M769: die Selbstauskunft dieser Quelle — der Ablauf liest den Status ihres Weges,
-            // ohne den Film-Client zu kennen.
+            // F-M769: the self-report of this source — the run reads the status of its route
+            // without knowing the movie client.
             Diagnostics = new MsubDiagnostics(_client),
         };
     }
 
-    /// <summary>F-M769: die Selbstauskunft der Film-Adresse — sie liest nur den Status ihres Weges.</summary>
+    /// <summary>F-M769: the self-report of the movie address — it reads only the status of its route.</summary>
     private sealed class MsubDiagnostics : ISourceDiagnostics
     {
         private readonly MovieSubtitlesClient _client;
@@ -141,24 +141,24 @@ public sealed class MsubEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M768: was moviesubtitles.org IST. Der SITZ ist <c>tvst</c> — gemeinsam mit der Serien-Adresse,
-    /// und die Medienart entscheidet, welche von beiden ihn einnimmt.
-    /// F-M769: <see cref="SourceCapabilities.NeedsFilmRecord"/> ist ihre Eigenheit: sie sucht über Titel
-    /// und Jahr eines TMDb-Films und braucht vorher die Nummer, unter der die Seite den Film führt.
+    /// F-M768: what moviesubtitles.org IS. The SEAT is <c>tvst</c> — shared with the series address,
+    /// and the media kind decides which of the two occupies it.
+    /// F-M769: <see cref="SourceCapabilities.NeedsFilmRecord"/> is its peculiarity: it searches by title
+    /// and year of a TMDb movie and needs the number under which the site carries the movie beforehand.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
         Key = SourceKey,
         DisplayName = "moviesubtitles.org",
-        TabName = "mst",   // F-M746: Beschriftung des Reiters
-        Family = "tvst",   // F-M768: ein Sitz, zwei Adressen
+        TabName = "mst",   // F-M746: label of the tab
+        Family = "tvst",   // F-M768: one seat, two addresses
 
-        // F-M712: Upload ist eine Fähigkeit DIESER Quelle. Der Betreiber hat sie eingefordert
-        // („Wir haben schon auf mst hochgeladen"); die Sperre ist nicht die Fähigkeit, sondern der
-        // Schalter in der eigenen Datei — seine Vorgabe ist AUS (F-M508: „Bevor wir falsche Sprachen
-        // hochladen, laden wir nix hoch.").
+        // F-M712: upload is a capability of THIS source. The operator demanded it
+        // ("We have already uploaded to mst"); the block is not the capability but the
+        // switch in the own file — its default is OFF (F-M508: "Before we upload wrong languages,
+        // we upload nothing.").
         CanUpload = true,
-        // F-M696: moviesubtitles.org fuehrt ausschliesslich Filme.
+        // F-M696: moviesubtitles.org carries movies exclusively.
         ServesSeries = false,
         ServesMovies = true,
         CanReport = false,
@@ -166,7 +166,7 @@ public sealed class MsubEngine : ISourceEngine
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
         CanCreateTitle = true,
-        NeedsFilmRecord = true,   // F-M769: Titel/Jahr aus TMDb + Filmnummer aus dem Bestand
+        NeedsFilmRecord = true,   // F-M769: title/year from TMDb + movie number from the inventory
         SearchesByImdb = false,
         SearchesByTmdb = false,
         SearchesByName = true,
@@ -181,13 +181,13 @@ public sealed class MsubEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: die Einstellungen, die diese Engine aus ihrer Datei gelesen hat (Vorgaben, wo nichts steht).</summary>
+    /// <summary>Gets F-M683: the settings this engine read from its file (defaults where nothing is set).</summary>
     public SourceSettings Settings { get; }
 
-    /// <summary>Gets F-M683: die Adresse aus der eigenen Datei.</summary>
+    /// <summary>Gets F-M683: the address from the own file.</summary>
     public string BaseUrl { get; }
 
-    /// <summary>Gets F-M683: ist ein Zugang abgelegt? (Die Seite verlangt heute keinen — der Wert wird nur geführt.)</summary>
+    /// <summary>Gets F-M683: is an access stored? (The site requires none today — the value is only carried.)</summary>
     public bool HasAccess { get; }
 
     /// <inheritdoc />
@@ -197,7 +197,7 @@ public sealed class MsubEngine : ISourceEngine
 
         if (!Settings.IsConfigured)
         {
-            // F-M683: die eigene Datei gilt nicht — diese Quelle ist nicht eingerichtet.
+            // F-M683: the own file does not apply — this source is not configured.
             _letzteAntwort = "not configured";
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(Settings.Problem));
         }
@@ -215,16 +215,16 @@ public sealed class MsubEngine : ISourceEngine
                 "moviesubtitles.org is searched by name — the request carries none"));
         }
 
-        // F-M686: EIN Auftrag, je gewünschter Sprache EIN Abruf über den Weg dieser Quelle. Die Nummer
-        // des Films, wenn der Bestand sie schon kennt (<see cref="SourceSearchRequest.MediaNumber"/>),
-        // führt — dann wird nicht gesucht; sonst löst der Weg sie über Titel und Jahr auf.
+        // F-M686: ONE task, one fetch per wanted language via the route of this source. The number
+        // of the movie, if the inventory already knows it (<see cref="SourceSearchRequest.MediaNumber"/>),
+        // leads — then nothing is searched; otherwise the route resolves it via title and year.
         var kandidaten = new List<SourceCandidate>();
         foreach (string sprache in request.Languages.Count > 0 ? request.Languages : new[] { string.Empty })
         {
             string? code = MovieSubtitlesClient.SiteLanguage(sprache);
             if (code is null)
             {
-                // Führt die Seite die Sprache nicht, hat sie nichts anzubieten — ein Ergebnis, kein Fehler.
+                // If the site does not carry the language, it has nothing to offer — a result, not an error.
                 continue;
             }
 
@@ -249,8 +249,8 @@ public sealed class MsubEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                // F-M871: ein Fehler der Seite ist eine Antwort — die Zeile nennt ihn, und im Lauf kostet er
-                // einen Streich, nicht den ganzen Lauf.
+                // F-M871: an error of the site is an answer — the line names it, and in the run it costs
+                // one strike, not the whole run.
                 _letzteAntwort = Kurz(ex.Message);
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
@@ -259,9 +259,9 @@ public sealed class MsubEngine : ISourceEngine
             {
                 kandidaten.Add(new SourceCandidate(
                     h.Id,
-                    // F-M908: die Bruecke der Seite gehoert an diesen Aufruf — ohne sie wurde aus dem
-                    // Kuerzel "br" (Brasilianisch) ueber die amtliche Tafel "BRE", also Bretonisch.
-                    // Dieselbe Grenze wie tvst/os/subsource benutzen.
+                    // F-M908: the bridge of the site belongs on this call — without it the code
+                    // "br" (Brazilian) became "BRE", i.e. Breton, via the official table.
+                    // Use the same boundary as tvst/os/subsource.
                     SourceNeutral.CandidateLanguage(h.Language, MsubLanguages.FromSite),
                     false,
                     h.Release,
@@ -274,12 +274,12 @@ public sealed class MsubEngine : ISourceEngine
             }
         }
 
-        _letzteAntwort = null;   // F-M871: „nichts gefunden" ist eine Antwort, kein Zustand
+        _letzteAntwort = null;   // F-M871: "nothing found" is an answer, not a state
 
         if (kandidaten.Count == 0 && request.MediaNumber is null)
         {
-            // Ohne Nummer und ohne Treffer: die Quelle kennt den Film nicht. Der Grund ist eine Aussage
-            // über die Quelle, keine über die Anfrage.
+            // Without a number and without a hit: the source does not know the movie. The reason is a statement
+            // about the source, not about the request.
             return SourceSearchAnswer.Because(SourceFaultInfo.NotFound(
                 "no film record for '" + request.Name + "' at moviesubtitles.org"));
         }
@@ -288,10 +288,10 @@ public sealed class MsubEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M871: eine Meldung der Seite auf Zeilenlänge bringen — die Statuszeile ist kein Fehlerbericht.
+    /// F-M871: bring a message of the site down to line length — the status line is no error report.
     /// </summary>
-    /// <param name="text">Was die Quelle oder der Client gesagt hat.</param>
-    /// <returns>Der erste Satz, höchstens 48 Zeichen.</returns>
+    /// <param name="text">What the source or the client said.</param>
+    /// <returns>The first sentence, at most 48 characters.</returns>
     private static string Kurz(string? text)
     {
         string satz = (text ?? string.Empty).Split('\n')[0].Trim();
@@ -317,9 +317,9 @@ public sealed class MsubEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle of this source"));
         }
 
-        // F-M686: der Griff ist die Kennung, die die Suche ausgegeben hat (die Eintragsnummer der
-        // Seite). Die alte Schreibweise <c>m:film:eintrag</c> wird weiter gelesen — sie nennt dieselbe
-        // Nummer, und ein Griff von vorher soll nicht plötzlich unlesbar sein.
+        // F-M686: the handle is the id the search emitted (the entry number of the
+        // site). The old spelling <c>m:film:entry</c> is still read — it names the same
+        // number, and a handle from before must not suddenly become unreadable.
         string kennung = request.Handle;
         if (request.Handle.StartsWith(HandlePrefix, StringComparison.Ordinal))
         {
@@ -335,8 +335,8 @@ public sealed class MsubEngine : ISourceEngine
 
         try
         {
-            // F-M980: erst die Ablage fragen — ein Treffer kostet keinen Abruf. Schluessel nennt die
-            // Eintragsnummer der Filmseite, also genau diese eine Datei.
+            // F-M980: ask the store first — a hit costs no fetch. The key names the
+            // entry number of the movie page, i.e. exactly this one file.
             string cacheKey = "msub-" + kennung;
             if (_context.ArchiveCache is { } ablage
                 && ablage.TryGetBody(cacheKey, out byte[]? ausAblage, out _)
@@ -355,15 +355,15 @@ public sealed class MsubEngine : ISourceEngine
                 };
             }
 
-            // F-M686: derselbe Holweg wie bisher — die Filmseite braucht die Eintragsnummer, nicht die
-            // Filmnummer.
+            // F-M686: the same fetch route as before — the movie page needs the entry number, not the
+            // movie number.
             Api.Endpoints.SubtitlePayload? payload = await _weg.FetchAsync(
                 new Api.Endpoints.SubtitleHit(
                     Configuration.SubtitleProvider.MovieSubtitles,
                     kennung,
 
-                    // F-M686: die Sprache der Frage reist mit — bei einer geschnittenen Datei wählt die
-                    // Quelle danach ihren Teil (F-M507).
+                    // F-M686: the language of the request travels along — for a cut file the
+                    // source then chooses its part (F-M507).
                     request.Language,
                     string.Empty,
                     string.Empty,
@@ -375,7 +375,7 @@ public sealed class MsubEngine : ISourceEngine
                 return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("the download delivered nothing"));
             }
 
-            // F-M980: der Koerper wandert in die Ablage (einzelnes SRT wird dafuer gepackt).
+            // F-M980: the body goes into the store (a single SRT is packed for that).
             _context.ArchiveCache?.PutBody(cacheKey, payload.Content, payload.FileName, request.Language);
 
             return new SourceFetchAnswer(
@@ -422,9 +422,9 @@ public sealed class MsubEngine : ISourceEngine
 
         try
         {
-            // F-M687: die Filmnummer, die der Lauf schon aufgelöst hat (F-M508), führt — der Versand
-            // sucht nicht ein zweites Mal und legt hier nichts an. Nur ohne Nummer (direkter Aufruf)
-            // wird über Titel und Jahr gesucht, genau wie im Endpunkt zuvor.
+            // F-M687: the movie number the run has already resolved (F-M508) leads — the sending
+            // does not search a second time and creates nothing here. Only without a number (direct call)
+            // is the search done via title and year, exactly as in the endpoint before.
             int film = int.TryParse(
                 request.Target.MediaId,
                 NumberStyles.Integer,
@@ -434,9 +434,9 @@ public sealed class MsubEngine : ISourceEngine
                 ? vorhandene
                 : 0;
 
-            // F-M734: steht „leg den Titel an" im Auftrag, ist das die Titel-Frage der Seite — suchen,
-            // Doppeleintrag vermeiden, anlegen, nachsehen. Der Ablauf schreibt die Kennung in den Bestand;
-            // hier wird sie nur benutzt und zurückgemeldet.
+            // F-M734: if "create the title" is in the request, that is the title question of the site — search,
+            // avoid a duplicate entry, create, look up. The run writes the id into the inventory;
+            // here it is only used and reported back.
             SourceTitleAnswer titel = SourceTitleAnswer.NotAsked;
             if (request.EnsureTitle)
             {
@@ -479,17 +479,39 @@ public sealed class MsubEngine : ISourceEngine
                     with { Title = titel };
             }
 
-            // F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden. Die Vorpruefung gehoert zur
-            // Seite, also hierher — der Ablauf fragt den Client nicht mehr selbst. Gefragt wird auf dem
-            // Weg, der den Titel selbst beschafft (EnsureTitle, F-M734): dort hat der Lauf die Nummer
-            // nicht vorher geprueft. Ein Trockenlauf fragt nicht, er sendet ohnehin nichts.
-            if (request.EnsureTitle
-                && !request.DryRun
-                && !await _client.FilmUsableForUploadAsync(film, ct).ConfigureAwait(false))
+            // F-M1112: the movie number is checked BEFORE sending, namely on the form itself
+            // (add.php?tvid=…, not ?let=). If it cannot be filled in, the title gets ONE second
+            // chance via the site search: with an entry the number is only checked, without an entry it is
+            // searched for and — if the request allows it — created (F-M734). Then it is checked again.
+            // A dry run does not ask, it sends nothing anyway.
+            if (!request.DryRun && !await _client.FilmUsableForUploadAsync(film, ct).ConfigureAwait(false))
             {
-                return SourceSendAnswer
-                    .Rejected("the film id is not usable for an upload (no form on add.php?let=…)")
-                    with { Title = titel };
+                if (!request.EnsureTitle)
+                {
+                    return SourceSendAnswer
+                        .Rejected("the film id is not usable for an upload (no form on add.php?tvid=…)")
+                        with { Title = titel };
+                }
+
+                titel = await new Api.Endpoints.MsubMovieLookup(_client, _context.Logger)
+                    .FindOrCreateAsync(request.Target.Title, request.Target.Year, dryRun: false, ct)
+                    .ConfigureAwait(false);
+
+                int zweite = int.TryParse(titel.TitleId, NumberStyles.Integer, CultureInfo.InvariantCulture, out int gefunden)
+                              && gefunden > 0
+                    ? gefunden
+                    : 0;
+
+                if (zweite <= 0
+                    || !await _client.FilmUsableForUploadAsync(zweite, ct).ConfigureAwait(false))
+                {
+                    return SourceSendAnswer
+                        .Rejected(titel.Reason ?? "no usable film entry for '" + request.Target.Title + "'")
+                        with { Title = titel };
+                }
+
+                // The search found another, fillable number — that one leads now.
+                film = zweite;
             }
 
             long? tmdb = long.TryParse(request.Target.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long zahl)
@@ -503,15 +525,15 @@ public sealed class MsubEngine : ISourceEngine
                 request.FileName,
                 request.Bytes,
 
-                // F-M511: die Seite kennt ihre neun Rip-Werte und sonst nichts — die Abbildung von
-                // unserem Qualitätsnamen auf ihr Auswahlfeld ist ihre eigene Tabelle (F-M506) und steht
-                // deshalb HIER, nicht im Ablauf.
+                // F-M511: the site knows its nine rip values and nothing else — the mapping from
+                // our quality name to its selection field is its own table (F-M506) and therefore sits
+                // HERE, not in the run.
                 rip: MovieSubtitlesClient.RipFromQuality(request.Quality),
                 author: null,
                 tmdbId: tmdb,
                 imdbId: request.Target.ImdbId,
 
-                // Der Kommentar ist der TEXT DES PLUGINS — die Kennungszeile baut der Client.
+                // The comment is the TEXT OF THE PLUGIN — the client builds the id line.
                 commentExtra: request.Comment,
                 movieTitle: request.Target.Title,
                 year: request.Target.Year ?? 0);
@@ -541,32 +563,32 @@ public sealed class MsubEngine : ISourceEngine
     {
         await Task.CompletedTask.ConfigureAwait(false);
 
-        // Diese Seite hat keinen Meldeweg: es gibt keine Antwort, also kein Urteil — Failed.
+        // This site has no report route: there is no answer, so no verdict — Failed.
         return SourceReportAnswer.Failed("moviesubtitles.org has no reporting channel");
     }
 
     /// <summary>
-    /// F-M685: das Urteil der Seite in den EINEN Ausgang der Grenze. Am echten Verhalten der Seite:
-    /// „Film nicht hochladbar" heißt abgelehnt (im Wortlaut der Seite), ein 429 heißt beschäftigt, ein
-    /// Anmeldefehler oder Serverfehler heißt fehlgeschlagen.
+    /// F-M685: the verdict of the site into the ONE outcome of the boundary. Based on the real behaviour of the site:
+    /// "movie cannot be uploaded" means rejected (in the wording of the site), a 429 means busy, a
+    /// login error or server error means failed.
     /// </summary>
-    /// <param name="ergebnis">Die Antwort der Seite.</param>
-    /// <returns>Die Antwort der Grenze.</returns>
+    /// <param name="ergebnis">The answer of the site.</param>
+    /// <returns>The answer of the boundary.</returns>
     private static SourceSendAnswer Verdict(MovieSubtitlesUploadResult ergebnis)
         => Translate(ergebnis);
 
     /// <summary>
-    /// F-M685: die Übersetzung selbst — als reine Funktion, damit sie ohne Netz prüfbar ist.
+    /// F-M685: the translation itself — as a pure function, so that it can be checked without a network.
     /// </summary>
-    /// <param name="ergebnis">Die Antwort der Seite.</param>
-    /// <returns>Die Antwort der Grenze.</returns>
+    /// <param name="ergebnis">The answer of the site.</param>
+    /// <returns>The answer of the boundary.</returns>
     public static SourceSendAnswer Translate(MovieSubtitlesUploadResult ergebnis)
     {
         ArgumentNullException.ThrowIfNull(ergebnis);
 
         if (!ergebnis.Sent)
         {
-            // Nichts ging hinaus: keine Antwort der Seite, also kein Ausgang.
+            // Nothing went out: no answer of the site, so no outcome.
             return SourceSendAnswer.Failed("nothing was sent");
         }
 
@@ -599,8 +621,8 @@ public sealed class MsubEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M685: die Sätze, mit denen die Seite eine Abgabe ABLEHNT („Film nicht hochladbar" und seine
-    /// englischen Fassungen). Steht einer davon in der Antwort, ist es eine Absage, kein Netzfehler.
+    /// F-M685: the sentences with which the site REJECTS a submission ("movie cannot be uploaded" and its
+    /// English versions). If one of them is in the answer, it is a refusal, not a network error.
     /// </summary>
     private static readonly string[] Refusals =
     {
@@ -613,9 +635,9 @@ public sealed class MsubEngine : ISourceEngine
         "denied",
     };
 
-    /// <summary>Der Ablehnungssatz der Seite, wenn einer in der Antwort steht.</summary>
-    /// <param name="response">Der Text der Antwort.</param>
-    /// <returns>Der Satz der Seite, oder null.</returns>
+    /// <summary>The refusal sentence of the site, when one is in the answer.</summary>
+    /// <param name="response">The text of the answer.</param>
+    /// <returns>The sentence of the site, or null.</returns>
     private static string? Refusal(string? response)
     {
         if (string.IsNullOrWhiteSpace(response))
@@ -634,10 +656,10 @@ public sealed class MsubEngine : ISourceEngine
         return null;
     }
 
-    /// <summary>Der Grund einer Absage: der Text der Seite, sonst der Status.</summary>
-    /// <param name="response">Der Text der Antwort.</param>
-    /// <param name="status">Der HTTP-Status.</param>
-    /// <returns>Der Grund.</returns>
+    /// <summary>The reason of a refusal: the text of the site, otherwise the status.</summary>
+    /// <param name="response">The text of the answer.</param>
+    /// <param name="status">The HTTP status.</param>
+    /// <returns>The reason.</returns>
     private static string Text(string? response, int? status)
         => string.IsNullOrWhiteSpace(response)
             ? "HTTP " + status?.ToString(CultureInfo.InvariantCulture)

@@ -48,10 +48,10 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// <see cref="CheckForAddAsync"/> is the one search that both resolves and guards against a duplicate.
 /// </para>
 /// <para>
-/// WAS UNBELEGT BLEIBT: die ANTWORT der Seite auf einen POST (<c>add.php</c> wie
-/// <c>add-movie.php</c>) — sie wird nicht gedeutet, sondern nachgesehen. Und die Sprachabbildung ist
-/// weiterhin nicht gegen die echte Seite belegt; solange gilt die Auflage „Bevor wir falsche Sprachen
-/// hochladen, laden wir nix hoch", und der Upload-Schalter der Quelle bleibt die Sperre.
+/// WHAT STAYS UNPROVEN: the site's RESPONSE to a POST (<c>add.php</c> as well as
+/// <c>add-movie.php</c>) — it is not interpreted but looked up. And the language mapping is
+/// still not proven against the real site; as long as that holds, the condition applies: "before we
+/// upload wrong languages, we upload nothing", and the source's upload switch remains the lock.
 /// </para>
 /// <para>
 /// Every parser is static and takes the HTML as a string, so the suite under
@@ -65,17 +65,17 @@ public sealed class MovieSubtitlesClient
     public const string BaseUrl = "https://www.moviesubtitles.org";
 
     /// <summary>
-    /// F-M735: die Sprachtafel der Seite wohnt bei der Quelle (<c>Sources.Msub.MsubLanguages</c>). Hier steht
-    /// nur noch die Brücke für die Aufrufer, die den Abruf ohnehin in der Hand halten.
+    /// F-M735: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
+    /// only the bridge remains for the callers that hold the fetch in hand anyway.
     /// </summary>
     public static IReadOnlyDictionary<string, MovieSubtitlesLanguage> Languages =>
         Sources.Msub.MsubLanguages.Site;
 
     /// <summary>
-    /// F-M735: die Umrechnung selbst steht bei der Quelle — der Abruf reicht weiter.
+    /// F-M735: the conversion itself lives with the source — the fetch only passes it on.
     /// </summary>
-    /// <param name="code">Ein Sprachkennzeichen, in beliebiger Schreibweise.</param>
-    /// <returns>Ein Kürzel der Seite, oder null.</returns>
+    /// <param name="code">A language code, in any spelling.</param>
+    /// <returns>An abbreviation of the site, or null.</returns>
     public static string? SiteLanguage(string? code) => Sources.Msub.MsubLanguages.ToSite(code);
 
     /// <summary>
@@ -89,30 +89,30 @@ public sealed class MovieSubtitlesClient
         new[] { "DVDRip", "BluRay", "BrRip", "BDRip", "HDRip", "WEB", "WEBRip", "WEB-DL", string.Empty };
 
     /// <summary>
-    /// F-M506: die Qualitaetsangabe eines Dateinamens auf einen Rip-Wert DIESER Seite ziehen — Quelle
-    /// vor Codec, erster Treffer gewinnt.
+    /// F-M506: pull the quality statement of a file name onto a rip value of THIS site — source
+    /// before codec, first match wins.
     /// <para>
-    /// DER UNTERSCHIED ZU <see cref="TvSubtitlesClient.RipFromQuality"/> IST ABSICHT: dort endet die
-    /// Zuordnung bei <c>HEVC</c>, weil das Auswahlfeld der Seite <c>HEVC</c> kennt. Hier kennt es keinen
-    /// Codec — und deshalb gibt es hier auch KEINEN Codec-Rueckfall: <c>x265</c> allein ergibt den leeren
-    /// Wert, nicht <c>HEVC</c>. Ein Codec als Rip waere eine Behauptung ueber die Quelle, die die Seite
-    /// nicht macht. Aus demselben Grund bleibt <c>HDTV</c> leer (die Seite kennt es nicht), waehrend
-    /// <c>BluRay.x265</c> → <c>BluRay</c> und <c>WEB-DL.x265</c> → <c>WEB-DL</c> ergibt: die QUELLE steht
-    /// vor dem Codec.
+    /// THE DIFFERENCE FROM <see cref="TvSubtitlesClient.RipFromQuality"/> IS DELIBERATE: there the
+    /// mapping ends at <c>HEVC</c>, because the site's select offers <c>HEVC</c>. Here it knows no
+    /// codec — and therefore there is also NO codec fallback here: <c>x265</c> alone yields the empty
+    /// value, not <c>HEVC</c>. A codec as rip would be a claim about the source that the site
+    /// does not make. For the same reason <c>HDTV</c> stays empty (the site does not know it), while
+    /// <c>BluRay.x265</c> → <c>BluRay</c> and <c>WEB-DL.x265</c> → <c>WEB-DL</c>: the SOURCE stands
+    /// before the codec.
     /// </para>
     /// <para>
-    /// Der leere Wert ist ein erlaubter Wert — die Seite speichert dann keinen Rip, und die Mehrheit
-    /// ihrer Eintraege steht so da.
+    /// The empty value is a permitted value — the site then stores no rip, and the majority
+    /// of its entries look like that.
     /// </para>
     /// </summary>
-    /// <param name="quality">Qualitaets-/Release-Angabe, wie sie im Dateinamen steht.</param>
-    /// <returns>Ein Wert aus <see cref="Rips"/>; leer, wenn die Angabe keine Quelle dieser Seite nennt.</returns>
+    /// <param name="quality">Quality/release statement as it stands in the file name.</param>
+    /// <returns>A value from <see cref="Rips"/>; empty when the statement names no source of this site.</returns>
     public static string RipFromQuality(string? quality)
     {
         var q = (quality ?? string.Empty).ToUpperInvariant();
 
-        // Reihenfolge ist Absicht: die genaueren Schreibweisen zuerst, "WEB" allein zuletzt — sonst
-        // verschluckt es "WEB-DL" und "WEBRip", die die Seite getrennt fuehrt.
+        // Order is deliberate: the more precise spellings first, "WEB" alone last — otherwise
+        // it swallows "WEB-DL" and "WEBRip", which the site keeps separate.
         if (q.Contains("WEB-DL", StringComparison.Ordinal) || q.Contains("WEBDL", StringComparison.Ordinal)
             || q.Contains("WEB.DL", StringComparison.Ordinal))
         {
@@ -157,7 +157,7 @@ public sealed class MovieSubtitlesClient
             return "WEB";
         }
 
-        // Kein Codec-Rueckfall (siehe oben), kein HDTV, nichts geraten.
+        // No codec fallback (see above), no HDTV, nothing guessed.
         return string.Empty;
     }
 
@@ -250,7 +250,7 @@ public sealed class MovieSubtitlesClient
         "^(.*),\\s*(the|a|an)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // F-M507: the article the site moves to the back — only the English ones, because only those are
-    // what it inverts ("Sample Film, The", not "Sample Film, Der"). A German/French title keeps its article.
+    // F-M507: the article the site moves to the back — only the English ones, because it inverts only those
     private static readonly Regex LeadingArticle = new(
         "^(the|a|an)\\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -346,26 +346,26 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M507 (Etappe 2a): der FILM zu einem TMDb-Titel und einem TMDb-Jahr — gesucht, eng verglichen,
-    /// ohne Raten.
+    /// F-M507 (stage 2a): the FILM for a TMDb title and a TMDb year — searched, compared tightly,
+    /// without guessing.
     /// <para>
-    /// Die Suche der Seite ist ein Teilstring-Filter, kein Namensvergleich: <c>search.php?q=The
-    /// <c>The Matrix</c> findet <c>Sample Film, The</c> NICHT, weil die Seite den Artikel hinter den Komma stellt.
-    /// Deshalb werden die Schreibweisen der Reihe nach gefragt (<see cref="SearchTerms"/>: der Titel, der
-    /// Titel ohne führenden Artikel, die invertierte Form) und jede Antwort durch
-    /// <see cref="ResolveMovie"/> geschickt, das Titel UND Jahr vergleicht und bei Mehrdeutigkeit nichts
-    /// liefert.
+    /// The site's search is a substring filter, not a name comparison: <c>search.php?q=The
+    /// <c>The Matrix</c> does NOT find <c>Sample Film, The</c>, because the site puts the article behind the comma.
+    /// Therefore the spellings are queried one after the other (<see cref="SearchTerms"/>: the title, the
+    /// title without a leading article, the inverted form) and every response is passed through
+    /// <see cref="ResolveMovie"/>, which compares title AND year and, in ambiguity, returns
+    /// nothing.
     /// </para>
     /// <para>
-    /// Gelesen wird ausschließlich die Suche (<c>search.php</c>), nie das Upload-Formular
-    /// (<c>add.php</c>): der Download-Pfad betritt die Anlege-Seite nicht, auch nicht lesend mit einem
-    /// Filter.
+    /// Only the search is read (<c>search.php</c>), never the upload form
+    /// (<c>add.php</c>): the download path does not enter the create page, not even read-only with a
+    /// filter.
     /// </para>
     /// </summary>
-    /// <param name="title">Der TMDb-Titel des Films.</param>
-    /// <param name="year">Das TMDb-Jahr, oder null/0 wenn es unbekannt ist.</param>
+    /// <param name="title">The TMDb title of the film.</param>
+    /// <param name="year">The TMDb year, or null/0 when it is unknown.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Die Filmnummer, oder null (kein Treffer, mehr als ein Treffer, kein Titel).</returns>
+    /// <returns>The film number, or null (no hit, more than one hit, no title).</returns>
     public async Task<int?> FindMovieAsync(
         string? title, int? year, CancellationToken cancellationToken = default)
     {
@@ -382,8 +382,8 @@ public sealed class MovieSubtitlesClient
             }
             catch (Exception)
             {
-                // Eine unlesbare Antwort ist kein Treffer — die nächste Schreibweise bekommt ihren
-                // Versuch, und wenn keine trifft, bleibt es bei null. Der Aufrufer protokolliert.
+                // An unreadable response is no hit — the next spelling gets its
+                // attempt, and if none matches it stays at null. The caller logs.
                 continue;
             }
 
@@ -397,17 +397,17 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M507: die Schreibweisen, die für einen Titel gefragt werden — in der Reihenfolge ihres
+    /// F-M507: the spellings that are queried for a title — in the order of their
     /// Versuchs.
     /// <para>
-    /// <c>The Matrix</c> → <c>The Matrix</c>, <c>Matrix</c> (ohne führenden Artikel, weil der
-    /// Teilstring-Filter der Seite <c>Sample Film, The</c> so findet), <c>Sample Film, The</c>
-    /// (die Inversion, die die Seite selbst schreibt). Leer, wenn der Titel nichts hergibt — dann wird
-    /// gar nicht gesucht.
+    /// <c>The Matrix</c> → <c>The Matrix</c>, <c>Matrix</c> (without the leading article, because the
+    /// site's substring filter finds <c>Sample Film, The</c> that way), <c>Sample Film, The</c>
+    /// (the inversion the site itself writes). Empty when the title yields nothing — then there is
+    /// no search at all.
     /// </para>
     /// </summary>
-    /// <param name="title">Der Titel, wie er geschrieben steht.</param>
-    /// <returns>Die Suchbegriffe, erster zuerst; leer ohne brauchbaren Titel.</returns>
+    /// <param name="title">The title as it is written.</param>
+    /// <returns>The search terms, first one first; empty without a usable title.</returns>
     public static IReadOnlyList<string> SearchTerms(string? title)
     {
         var terms = new List<string>();
@@ -434,7 +434,7 @@ public sealed class MovieSubtitlesClient
             var rest = name[leading.Length..].Trim().TrimStart(',');
             Add(rest);
 
-            // Die Schreibweise der Seite: "Sample Film, The".
+            // The site's spelling: "Sample Film, The".
             Add(rest + ", " + leading.Groups[1].Value);
         }
 
@@ -444,15 +444,14 @@ public sealed class MovieSubtitlesClient
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page as parsed. A film without subtitles answers HTTP 200 with an empty entry list.</returns>
     /// <summary>
-    /// F-M606 (Operator-Frage 18.11.2026: „Erst fragen ob die id bespielbar ist, vor dem hochladen geht
-    /// nicht?"): fragt VOR dem Hochladen, ob die Filmkennung ueberhaupt bespielbar ist — also ob
-    /// <c>add.php?let=&lt;tvid&gt;</c> das Upload-Formular liefert. Antwortet die Seite mit einer Fehlerseite
-    /// oder ohne Formular, wird nichts gesendet.
+    /// F-M1112 (operator finding 19.12.2026: "The pre-check queries the wrong address"): asks, BEFORE
+    /// uploading, whether the upload form really exists for this <c>tvid</c>.
     /// <para>
-    /// Gemessen am 18.11.2026 an „The End Of Oak Street": der Film steht dort nicht, <c>add-movie.php</c>
-    /// antwortet trotzdem <c>200</c> und die Kennung ist nicht lesbar — der Versuch landete in einem SKIP
-    /// ohne Beleg, und die Datei kam in jedem Lauf wieder. Die Frage „ist die Kennung bespielbar" wird
-    /// jetzt gestellt, BEVOR gesendet wird.
+    /// The early version of this question went to <c>add.php?let=&lt;number&gt;</c> — but <c>let</c> is the
+    /// site's letter filter (<c>add.php?let=B</c> lists the films with B), so the answer was always
+    /// the general A–Z page without a form. In addition it required the <c>movie-</c> marker, which the
+    /// form page no longer carries. Both are corrected here: the address is <c>tvid</c>, and the
+    /// response counts as a form when the language selector and the film id stand in it.
     /// </para>
     /// </summary>
     /// <param name="movieId">The film's tvid.</param>
@@ -468,17 +467,16 @@ public sealed class MovieSubtitlesClient
         try
         {
             string html = await GetTextAsync(
-                string.Format(CultureInfo.InvariantCulture, "{0}/add.php?let={1}", BaseUrl, movieId),
+                string.Format(CultureInfo.InvariantCulture, "{0}/add.php?tvid={1}", BaseUrl, movieId),
                 null,
                 cancellationToken).ConfigureAwait(false);
             return html.Contains("name=\"lang\"", StringComparison.OrdinalIgnoreCase)
-                   && html.Contains("tvid", StringComparison.OrdinalIgnoreCase)
-                   && html.Contains("movie-", StringComparison.OrdinalIgnoreCase);
+                   && html.Contains("tvid", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception)
         {
-            // Eine Seite, die nicht antwortet, ist kein Beleg fuer „nicht bespielbar" — dann wird gesendet
-            // wie bisher, und das Ergebnis der Kette entscheidet.
+            // A page that does not answer is no evidence for "not usable" — then it is sent
+            // as before, and the chain's result decides.
             return true;
         }
     }
@@ -617,15 +615,15 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: alle Filme einer Liste, deren Titel dem gesuchten entspricht — nach
-    /// <see cref="TitleKey"/>, also mit rueckgaengig gemachter Artikelstellung (<c>Sample Film, The</c> =
-    /// <c>The Matrix</c>) und ohne ein wiederholtes Jahr. Die Liste ist die gemeinsame Grundlage beider
-    /// Entscheidungen: <see cref="ResolveMovie"/> nimmt daraus die eindeutige Nummer, und der
-    /// Doppeleintrag-Schutz (<see cref="ResolveForAdd"/>) sieht daraus, ob es den Titel schon gibt.
+    /// F-M513: all films of a list whose title matches the one searched for — according to
+    /// <see cref="TitleKey"/>, that is with the article order undone (<c>Sample Film, The</c> =
+    /// <c>The Matrix</c>) and without a repeated year. The list is the shared basis of both
+    /// decisions: <see cref="ResolveMovie"/> takes the unambiguous number from it, and the
+    /// duplicate-entry guard (<see cref="ResolveForAdd"/>) sees from it whether the title already exists.
     /// </summary>
     /// <param name="candidates">The films from <see cref="ParseMovieList"/>.</param>
-    /// <param name="title">Der gesuchte Titel, in beliebiger Artikelstellung.</param>
-    /// <returns>Die Treffer in der Reihenfolge der Liste; leer, wenn keiner passt.</returns>
+    /// <param name="title">The title searched for, in any article order.</param>
+    /// <returns>The hits in the order of the list; empty when none matches.</returns>
     public static IReadOnlyList<MovieSubtitlesMovie> TitleMatches(
         IReadOnlyList<MovieSubtitlesMovie> candidates, string? title)
     {
@@ -642,15 +640,15 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M506: der Film zu einem Titel und einem Jahr — eng verglichen, nach derselben Normalisierung,
-    /// die <see cref="TvSubtitlesClient.NormalizeShowName"/> fuer Serien anwendet (Gross-/Kleinschreibung
-    /// egal, <c>&amp;</c>/<c>and</c>/<c>und</c> als dasselbe Wort, Leerraum zu einem Leerzeichen), dazu
-    /// die Artikel-Inversion der Seite (<c>Sample Film, The</c> = <c>The Sample Film</c>) und das Jahr.
+    /// F-M506: the film for a title and a year — compared tightly, after the same normalisation
+    /// that <see cref="TvSubtitlesClient.NormalizeShowName"/> applies for series (case does not
+    /// matter, <c>&amp;</c>/<c>and</c>/<c>und</c> as the same word, whitespace to one space), plus
+    /// the site's article inversion (<c>Sample Film, The</c> = <c>The Sample Film</c>) and the year.
     /// <para>
-    /// DIE REGEL BEI MEHRDEUTIGKEIT: bleibt nach Titel UND Jahr mehr als ein Kandidat, wird NICHTS
-    /// geliefert. Die Seite hat keine Suche nach Jahr und keine Wunsch-Id; <c>filter=dune</c> antwortet
-    /// fuenf Filme. Ein geratener Treffer waere eine Nummer, die im Store steht und einen anderen Film
-    /// meint.
+    /// THE RULE ON AMBIGUITY: if more than one candidate remains after title AND year, NOTHING is
+    /// delivered. The site has no search by year and no desired id; <c>filter=dune</c> answers
+    /// five films. A guessed hit would be a number that stands in the store and
+    /// means another film.
     /// </para>
     /// </summary>
     /// <param name="candidates">The films from <see cref="ParseMovieList"/>.</param>
@@ -664,7 +662,7 @@ public sealed class MovieSubtitlesClient
         var hits = 0;
         foreach (var film in TitleMatches(candidates, title))
         {
-            // Ein falsches Jahr ist kein Treffer — auch nicht "ungefaehr".
+            // A wrong year is no hit — not even an "approximate" one.
             if (year is > 0 && film.Year != year.Value)
             {
                 continue;
@@ -678,24 +676,24 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: die Entscheidung VOR dem Anlegen — aus einer Trefferliste, ohne Netz, ohne Store.
+    /// F-M513: the decision BEFORE creating — from a hit list, without network, without store.
     /// <para>
-    /// DIE DREI FAELLE, und nur diese:
+    /// THE THREE CASES, and only these:
     /// <list type="bullet">
-    /// <item><description><b>gleiches Jahr</b> — der Titel steht mit <b>genau einer</b> Zeile dieses
-    /// Jahres da: diese Nummer wird genommen, nichts angelegt.</description></item>
-    /// <item><description><b>anderes Jahr</b> — der Titel steht da, aber nicht mit diesem Jahr (oder mit
-    /// unbekanntem Jahr, oder mit mehr als einer Zeile): es wird <b>nichts</b> angelegt. Ein zweiter
-    /// Eintrag fuer denselben Titel waere genau das Doppel, das der Nutzer nicht will.</description></item>
-    /// <item><description><b>kein Treffer</b> — der Titel steht gar nicht da (und die Suche hat lesbar
-    /// geantwortet): anlegen.</description></item>
+    /// <item><description><b>same year</b> — the title stands with <b>exactly one</b> row of this
+    /// year: that number is taken, nothing is created.</description></item>
+    /// <item><description><b>different year</b> — the title stands there, but not with this year (or with
+    /// an unknown year, or with more than one row): <b>nothing</b> is created. A second
+    /// entry for the same title would be exactly the duplicate the user does not want.</description></item>
+    /// <item><description><b>no hit</b> — the title does not stand there at all (and the search answered
+    /// readably): create.</description></item>
     /// </list>
     /// </para>
     /// </summary>
-    /// <param name="candidates">Die Filme aus <see cref="ParseMovieList"/> — die Antwort EINER Suche.</param>
-    /// <param name="title">Der Titel, wie er angelegt werden soll.</param>
-    /// <param name="year">Das Jahr, das angelegt werden soll; 0 ist keine Angabe und wird abgewiesen.</param>
-    /// <returns>Die Entscheidung samt Nummer bzw. gefundenem Jahr.</returns>
+    /// <param name="candidates">The films from <see cref="ParseMovieList"/> — the response of ONE search.</param>
+    /// <param name="title">The title as it is to be created.</param>
+    /// <param name="year">The year to be created; 0 is no statement and is rejected.</param>
+    /// <returns>The decision together with the number or the year found.</returns>
     public static MovieSubtitlesAddCheck ResolveForAdd(
         IReadOnlyList<MovieSubtitlesMovie> candidates, string? title, int year)
     {
@@ -705,19 +703,19 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("year missing — without it the comparison is not narrow", nameof(year));
         }
 
-        // Eine Liste IST eine Antwort, auch die leere: sie kommt aus einer gelesenen Seite.
+        // A list IS an answer, the empty one too: it comes from a page that was read.
         return ClassifyForAdd(TitleMatches(candidates, title), year, answers: 1);
     }
 
     /// <summary>
-    /// F-M513: die eine Stelle, an der aus den Titeltreffern eine Entscheidung wird — damit die
-    /// Listen-Fassung (<see cref="ResolveForAdd"/>) und die Netz-Fassung
-    /// (<see cref="CheckForAddAsync"/>) nicht auseinanderlaufen koennen.
+    /// F-M513: the one place where title hits become a decision — so that the
+    /// list version (<see cref="ResolveForAdd"/>) and the network version
+    /// (<see cref="CheckForAddAsync"/>) cannot drift apart.
     /// </summary>
-    /// <param name="matches">Die Titel-Treffer, dublettenfrei.</param>
-    /// <param name="year">Das gewuenschte Jahr.</param>
-    /// <param name="answers">Wie viele Suchbegriffe lesbar geantwortet haben.</param>
-    /// <returns>Die Entscheidung.</returns>
+    /// <param name="matches">The title hits, deduplicated.</param>
+    /// <param name="year">The wanted year.</param>
+    /// <param name="answers">How many search terms answered readably.</param>
+    /// <returns>The decision.</returns>
     private static MovieSubtitlesAddCheck ClassifyForAdd(
         IReadOnlyList<MovieSubtitlesMovie> matches, int year, int answers)
     {
@@ -730,16 +728,16 @@ public sealed class MovieSubtitlesClient
 
         if (matches.Count > 0)
         {
-            // Kein EINDEUTIGER Treffer mit diesem Jahr, aber der Titel steht da: nicht anlegen. Das
-            // gefundene Jahr geht mit, damit die Logzeile sagen kann, WAS da steht — bei mehreren
-            // Zeilen desselben Jahres ist das Jahr selbst der Befund, und `Hits` nennt die Anzahl.
+            // No UNAMBIGUOUS hit with this year, but the title stands there: do not create. The
+            // year found comes along so that the log line can say WHAT stands there — with several
+            // rows of the same year, the year itself is the finding, and `Hits` names the count.
             var foundYear = sameYear.Length > 1 ? year : matches[0].Year;
             return new MovieSubtitlesAddCheck(
                 MovieSubtitlesAddStatus.Refuse, null, foundYear, matches.Count, answers);
         }
 
-        // Gar kein Titeltreffer — aber nur dann, wenn die Suche ueberhaupt lesbar geantwortet hat.
-        // Eine Seite, die nicht antwortet, sagt nicht "gibt es nicht".
+        // No title hit at all — but only when the search answered readably at all.
+        // A page that does not answer does not say "does not exist".
         return new MovieSubtitlesAddCheck(
             answers > 0 ? MovieSubtitlesAddStatus.Create : MovieSubtitlesAddStatus.Unclear,
             null, 0, 0, answers);
@@ -762,8 +760,8 @@ public sealed class MovieSubtitlesClient
         var inverted = InvertedArticle.Match(name);
         if (inverted.Success)
         {
-            // "Sample Film, The" -> "The Sample Film". Der Artikel wandert nach vorn, sonst vergleicht die
-            // Seite eine Schreibweise gegen eine andere.
+            // "Sample Film, The" -> "The Sample Film". The article moves to the front, otherwise the
+            // site compares one spelling against another.
             name = inverted.Groups[2].Value + " " + inverted.Groups[1].Value;
         }
 
@@ -935,8 +933,8 @@ public sealed class MovieSubtitlesClient
         var movieId = back.Success ? ToInt(back.Groups[1].Value) : 0;
         var link = DownloadLink.Match(html);
 
-        // Die Muellseite erkennt man an allem drei zusammen: keine Kennung, kein Dateiname, keine
-        // Sprache. Fehlt nur eines davon, ist die Seite lesbar und der Aufrufer entscheidet (IsUsable).
+        // The junk page is recognisable by all three together: no identifier, no file name, no
+        // language. If only one of them is missing, the page is readable and the caller decides (IsUsable).
         if (movieId <= 0 && fileNames.Count == 0 && language.Length == 0)
         {
             return null;
@@ -987,8 +985,8 @@ public sealed class MovieSubtitlesClient
             return null;
         }
 
-        // Kein Endungs-Katalog: was die Seite schickt, entscheiden die Bytes (Zip oder nackte .srt).
-        // Ein Ziel ohne Namen ist dagegen keine Datei.
+        // No extension catalogue: what the site sends is decided by the bytes (zip or bare .srt).
+        // A target without a name, by contrast, is no file.
         var cut = target.LastIndexOf('/');
         var name = cut >= 0 ? target[(cut + 1)..] : target;
         return name.Trim().Length == 0 ? null : target;
@@ -1082,20 +1080,20 @@ public sealed class MovieSubtitlesClient
         else
         {
             response.EnsureSuccessStatusCode();
-            // F-M968: nur bis zur Grenze lesen.
+            // F-M968: read only up to the limit.
             payload = await BodyLimit.ReadAsync(response, BodyLimit.SingleSubtitle, cancellationToken).ConfigureAwait(false)
                       ?? throw new InvalidOperationException(
                           "the subtitle file exceeds " + BodyLimit.Describe(BodyLimit.SingleSubtitle));
 
-            // Ein Handler, der die Weiterleitung selbst folgt, liefert hier die Bytes der Datei — dann
-            // nennt die letzte Adresse den Namen.
+            // A handler that follows the redirect itself delivers the bytes of the file here — then
+            // the last address names the file.
             var final = response.RequestMessage?.RequestUri?.OriginalString;
             name = ParseDownloadTarget(final) is { } resolved ? FileNameOf(resolved) : null;
         }
 
         if (!IsZip(payload))
         {
-            // Nackte .srt: nichts auszupacken, der Name kommt aus der Adresse.
+            // Bare .srt: nothing to unpack, the name comes from the address.
             var raw = name ?? ("subtitle-" + subtitleId.ToString(CultureInfo.InvariantCulture) + ".srt");
             return new MovieSubtitlesDownload(raw, payload, new[] { raw }, false);
         }
@@ -1143,8 +1141,8 @@ public sealed class MovieSubtitlesClient
     /// <returns>The comment line, e.g. <c>TMDB 872585 / IMDb tt15398776 / Sub Scribe 12.1.12.394</c>.</returns>
     public static string Comment(long? tmdbId, string? imdbId, string? extra = null)
     {
-        // F-M574: es gibt EINEN Kommentar-Bauer (Api.Endpoints.UploadComment). Diese Fassung bleibt fuer
-        // Aufrufer ohne Titel und liefert dieselbe Schreibweise: Kennungen, dann der Zusatz, kein Client-Tag.
+        // F-M574: there is ONE comment builder (Api.Endpoints.UploadComment). This version remains for
+        // callers without a title and delivers the same spelling: identifiers, then the suffix, no client tag.
         return Api.Endpoints.UploadComment.Movie(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0);
     }
@@ -1259,7 +1257,7 @@ public sealed class MovieSubtitlesClient
             MovieSubtitlesUploadPart.Field("release", group),
         };
 
-        // Fehlt, wenn leer: ein fehlender Teil ueberschreibt keine Vorbelegung der Seite.
+        // Missing when empty: a missing part does not overwrite a prefill of the site.
         if (!string.IsNullOrWhiteSpace(author))
         {
             parts.Add(MovieSubtitlesUploadPart.Field("author", author.Trim()));
@@ -1276,7 +1274,7 @@ public sealed class MovieSubtitlesClient
             parts.Add(MovieSubtitlesUploadPart.File("UFile3", extras[1].FileName.Trim(), extras[1].Data));
         }
 
-        // F-M574: Kennungen, Filmtitel, Jahr — beim Film entfaellt die Folgenzeile.
+        // F-M574: identifiers, film title, year — for a film the episode line drops away.
         parts.Add(MovieSubtitlesUploadPart.Field("comments", Api.Endpoints.UploadComment.Movie(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), movieTitle, year)));
         parts.Add(MovieSubtitlesUploadPart.Field("go", "1"));
@@ -1358,43 +1356,43 @@ public sealed class MovieSubtitlesClient
             true, LastStatus, plain.Trim(), body.Length, boundary);
     }
 
-    // ---- F-M513: einen FILM anlegen ---------------------------------------------------------------
+    // ---- F-M513: create a FILM ---------------------------------------------------------------
     //
-    // Nutzerauftrag 16.11.2026 („Dann einmal mit neu anlegen testen"): ein Film, den die Seite NICHT
-    // fuehrt, soll beim Upload angelegt und der Untertitel dazu hochgeladen werden.
+    // User order 16.11.2026 ("Then test creating one once"): a film that the site does NOT
+    // carry should be created on upload and the subtitle uploaded along with it.
     //
-    // BELEGT ist nur das Formular (aufgenommen 15.11.2026, docs/MOVIESUBTITLES.md): GET /add-movie.php
-    // liefert es, POST /add-movie.php nimmt `name`, `year` (maxlength=4) und `go`. UNBELEGT ist die
-    // ANTWORT auf diesen POST — ob die Seite eine Film-Id zurueckgibt, ob sie weiterleitet, ob sie ueber
-    //haupt annimmt. Deshalb wird hier NICHTS geraten: nach dem POST wird nachgesehen
-    // (CheckForAddAsync, dieselbe enge Suche wie vorher), und wenn die Nachsuche den Film nicht nennt,
-    // heisst das Ergebnis „angelegt, Id nicht lesbar" — mit dem Text der Antwort daneben.
+    // PROVEN is only the form (recorded 15.11.2026, docs/MOVIESUBTITLES.md): GET /add-movie.php
+    // delivers it, POST /add-movie.php accepts `name`, `year` (maxlength=4) and `go`. UNPROVEN is the
+    // RESPONSE to this POST — whether the site returns a film id, whether it redirects, whether it accepts
+    // at all. Therefore NOTHING is guessed here: after the POST it is looked up
+    // (CheckForAddAsync, the same tight search as before), and if the follow-up search does not name the film,
+    // the result is "created, id not readable" — with the text of the response beside it.
 
     /// <summary>
-    /// F-M513: das aelteste Jahr, das als Filmjahr plausibel ist — 1888 (der erste Film).
+    /// F-M513: the oldest year that is plausible as a film year — 1888 (the first film).
     /// </summary>
     public const int MinAddMovieYear = 1888;
 
     /// <summary>
-    /// F-M513: das juengste Jahr, das das Formular annimmt — das laufende Jahr plus drei. Filme werden
-    /// angekuendigt, bevor sie laufen; „+3" deckt diesen Vorlauf ab und laesst die Pruefung trotzdem
-    /// eine Zahl bleiben statt einer offenen Tuer. Das Formular selbst sagt nur <c>maxlength=4</c>.
+    /// F-M513: the most recent year the form accepts — the current year plus three. Films are
+    /// announced before they run; "+3" covers that lead time and still keeps the check
+    /// a number instead of an open door. The form itself only says <c>maxlength=4</c>.
     /// </summary>
     public static int MaxAddMovieYear => DateTime.UtcNow.Year + 3;
 
     /// <summary>
-    /// F-M513: baut das Anlege-Formular (<c>add-movie.php</c>) — die Felder in der Reihenfolge der Seite:
-    /// <c>name</c>, <c>year</c>, <c>go</c>. Nichts wird gesendet, keine Nummer erfunden.
+    /// F-M513: builds the create form (<c>add-movie.php</c>) — the fields in the site's order:
+    /// <c>name</c>, <c>year</c>, <c>go</c>. Nothing is sent, no number invented.
     /// <para>
-    /// GEPRUEFT WIRD VOR DEM SENDEN: ein leerer Name und ein Jahr ausserhalb
-    /// <see cref="MinAddMovieYear"/>..<see cref="MaxAddMovieYear"/> werden mit
-    /// <see cref="ArgumentException"/> abgewiesen — dann entsteht keine Anfrage. Ein einbuchstabiger
-    /// Titel ist erlaubt (es gibt Filme, die so heissen).
+    /// WHAT IS CHECKED BEFORE SENDING: an empty name and a year outside
+    /// <see cref="MinAddMovieYear"/>..<see cref="MaxAddMovieYear"/> are rejected with
+    /// <see cref="ArgumentException"/> — then no request arises. A one-letter
+    /// title is allowed (there are films called like that).
     /// </para>
     /// </summary>
-    /// <param name="name">Der Filmtitel, wie er angelegt werden soll.</param>
-    /// <param name="year">Das Jahr, vierstellig, plausibel.</param>
-    /// <returns>Die fertige Nutzlast.</returns>
+    /// <param name="name">The film title as it is to be created.</param>
+    /// <param name="year">The year, four digits, plausible.</param>
+    /// <returns>The finished payload.</returns>
     public static MovieSubtitlesAddMovie BuildAddMovie(string name, int year)
     {
         var problems = new List<string>();
@@ -1426,12 +1424,12 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: der multipart-Rumpf des Anlege-Formulars, mit seinem Boundary. Herausgeloest, damit eine
-    /// Suite die Bytes ohne Netz pruefen kann — und damit Trockenlauf und Ernstfall denselben Rumpf
-    /// bauen (er wird EINMAL gebaut, vor der Trockenlauf-Weiche).
+    /// F-M513: the multipart body of the create form, with its boundary. Extracted so that a
+    /// suite can check the bytes without network — and so that dry run and the real case build the same
+    /// body (it is built ONCE, before the dry-run branch).
     /// </summary>
-    /// <param name="addMovie">Die Nutzlast aus <see cref="BuildAddMovie"/>.</param>
-    /// <returns>Der Rumpf und sein Boundary.</returns>
+    /// <param name="addMovie">The payload from <see cref="BuildAddMovie"/>.</param>
+    /// <returns>The body and its boundary.</returns>
     public static (byte[] Body, string Boundary) BuildAddMovieBody(MovieSubtitlesAddMovie addMovie)
     {
         ArgumentNullException.ThrowIfNull(addMovie);
@@ -1450,42 +1448,42 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M515: der Wortlaut der Seite, wenn sie einen Film WIRKLICH angelegt hat. LIVE BELEGT am
-    /// 16.11.2026 (ein echter POST, multipart, <c>go=1</c>, <c>/add-movie.php</c>): HTTP 200,
-    /// 8467 Bytes, im Rumpf
+    /// F-M515: the site's wording when it REALLY created a film. PROVEN LIVE on
+    /// 16.11.2026 (a real POST, multipart, <c>go=1</c>, <c>/add-movie.php</c>): HTTP 200,
+    /// 8467 bytes, in the body
     /// <c>&lt;div class="subtitle2"&gt;&lt;b&gt;Movie has been added. Thank you.&lt;/b&gt;&lt;/div&gt;</c> —
-    /// kein <c>Location</c>-Kopf, keine Film-Id, kein Link auf den neuen Film.
+    /// no <c>Location</c> header, no film id, no link to the new film.
     /// </summary>
     public const string AddMovieCreatedMarker = "Movie has been added";
 
     /// <summary>
-    /// F-M515: der Wortlaut, mit dem die Seite ein ZWEITES Anlegen desselben Titels abweist. LIVE
-    /// BELEGT am 16.11.2026 (zweiter POST desselben Namens): HTTP 200, 8459 Bytes,
-    /// <c>&lt;div class="subtitle2"&gt;&lt;b&gt;This Movie already exist&lt;/b&gt;&lt;/div&gt;</c>. Die Seite
-    /// schreibt „exist", nicht „exists" — der Marker ist der ihre.
+    /// F-M515: the wording with which the site rejects a SECOND creation of the same title. PROVEN
+    /// LIVE on 16.11.2026 (second POST of the same name): HTTP 200, 8459 bytes,
+    /// <c>&lt;div class="subtitle2"&gt;&lt;b&gt;This Movie already exist&lt;/b&gt;&lt;/div&gt;</c>. The site
+    /// writes "exist", not "exists" — the marker is theirs.
     /// <para>
-    /// DIESER SATZ IST KEIN BELEG DAFÜR, DASS DER FILM AUFFINDBAR IST: derselbe Satz kam für einen Film,
-    /// den Suche, Buchstabenliste und <c>add.php?filter=</c> nicht führen (live gemessen). Er belegt nur,
-    /// dass die Seite die Anlage verweigert — die Nummer kommt deshalb weiter aus der Nachsuche, nie aus
-    /// dieser Antwort.
+    /// THIS SENTENCE IS NO PROOF THAT THE FILM CAN BE FOUND: the same sentence came for a film
+    /// that search, letter list and <c>add.php?filter=</c> do not carry (measured live). It only proves
+    /// that the site refuses the creation — the number therefore still comes from the follow-up search, never from
+    /// this response.
     /// </para>
     /// </summary>
     public const string AddMovieExistsMarker = "This Movie already exist";
 
     /// <summary>
-    /// F-M515: was die Antwort auf <c>POST /add-movie.php</c> BESAGT — und nur das, was die zwei
-    /// belegten Marker besagen.
+    /// F-M515: what the response to <c>POST /add-movie.php</c> STATES — and only what the two
+    /// proven markers state.
     /// <para>
-    /// <see cref="MovieSubtitlesAddOutcome.Created"/> nur beim Marker „Movie has been added“;
-    /// <see cref="MovieSubtitlesAddOutcome.Exists"/> beim Marker „This Movie already exist“;
-    /// <b>alles andere</b> ist <see cref="MovieSubtitlesAddOutcome.Rejected"/> — auch ein 200 mit dem
-    /// unveränderten Formular (live gemessen: 8399 Bytes, keine Meldung, kein Eintrag). Es gibt keinen
-    /// dritten belegten Satz; eine Ablehnung wird deshalb nicht erfunden, sondern als „kein Marker“
-    /// gemeldet, mit dem Textauszug daneben.
+    /// <see cref="MovieSubtitlesAddOutcome.Created"/> only with the marker "Movie has been added";
+    /// <see cref="MovieSubtitlesAddOutcome.Exists"/> with the marker "This Movie already exist";
+    /// <b>everything else</b> is <see cref="MovieSubtitlesAddOutcome.Rejected"/> — including a 200 with the
+    /// unchanged form (measured live: 8399 bytes, no message, no entry). There is no
+    /// third proven sentence; a rejection is therefore not invented but reported as "no marker"
+    /// with the text excerpt beside it.
     /// </para>
     /// </summary>
-    /// <param name="plainText">Der Antworttext, Tags und Leerraum zusammengezogen.</param>
-    /// <returns>Einer der Werte aus <see cref="MovieSubtitlesAddOutcome"/>.</returns>
+    /// <param name="plainText">The response text, tags and whitespace collapsed.</param>
+    /// <returns>One of the values from <see cref="MovieSubtitlesAddOutcome"/>.</returns>
     public static string ClassifyAddMovieAnswer(string? plainText)
     {
         var text = plainText ?? string.Empty;
@@ -1502,7 +1500,7 @@ public sealed class MovieSubtitlesClient
         return MovieSubtitlesAddOutcome.Rejected;
     }
 
-    /// <summary>F-M515: der Anfang des Antworttexts, damit eine Ablehnung ihren Grund mitbringt.</summary>
+    /// <summary>F-M515: the beginning of the response text, so that a rejection carries its reason.</summary>
     private static string Excerpt(string? text)
     {
         var clean = (text ?? string.Empty).Trim();
@@ -1510,38 +1508,38 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513/F-M515: legt einen Film an (<c>POST /add-movie.php</c>), deutet die Antwort an ihren
-    /// belegten Markern und sieht danach nach, welche Nummer er bekommen hat.
+    /// F-M513/F-M515: creates a film (<c>POST /add-movie.php</c>), reads the response by its
+    /// proven markers and then looks up which number it got.
     /// <para>
-    /// DIESE METHODE PRUEFT NICHT, OB ES DEN FILM SCHON GIBT — das tut <see cref="CheckForAddAsync"/>,
-    /// und der Aufrufer fragt sie vorher. Sie legt an, was man ihr gibt.
+    /// THIS METHOD DOES NOT CHECK WHETHER THE FILM ALREADY EXISTS — <see cref="CheckForAddAsync"/> does
+    /// that, and the caller asks it beforehand. This method creates what it is given.
     /// </para>
     /// <para>
-    /// DIE ANTWORT WIRD GELESEN, NICHT GEDEUTET (F-M515, live belegt): „Movie has been added“ heißt
-    /// angelegt, „This Movie already exist“ heißt verweigert. Bei BEIDEN läuft genau EINE Nachsuche —
-    /// dieselbe enge Suche wie vorher (Titel und Jahr, alle Schreibweisen) —, und die Nummer kommt aus
-    /// ihrer Trefferliste, nie aus der Antwort (die nennt keine). Ein zweiter POST fällt nie: „existiert
-    /// schon“ führt zur Suche, nicht zu einem zweiten Anlage-Versuch und nicht zu einem Fehler.
+    /// THE RESPONSE IS READ, NOT INTERPRETED (F-M515, proven live): "Movie has been added" means
+    /// created, "This Movie already exist" means refused. In BOTH cases exactly ONE follow-up search runs —
+    /// the same tight search as before (title and year, all spellings) —, and the number comes from
+    /// its hit list, never from the response (which names none). A second POST never happens: "already
+    /// exists" leads to the search, not to a second creation attempt and not to an error.
     /// </para>
     /// <para>
-    /// KEIN MARKER IST KEINE ANLAGE: alles, was weder der eine noch der andere Satz ist — das
-    /// unveränderte Formular eingeschlossen —, ist
-    /// <see cref="MovieSubtitlesAddOutcome.Rejected"/> mit <c>Ok = false</c> und dem Textauszug als
-    /// Grund. Ein HTTP-Fehler ist <see cref="MovieSubtitlesAddOutcome.HttpError"/> mit dem Status als
-    /// Grund.
+    /// NO MARKER IS NO CREATION: everything that is neither the one nor the other sentence — including
+    /// the unchanged form — is
+    /// <see cref="MovieSubtitlesAddOutcome.Rejected"/> with <c>Ok = false</c> and the text excerpt as
+    /// the reason. An HTTP error is <see cref="MovieSubtitlesAddOutcome.HttpError"/> with the status as
+    /// the reason.
     /// </para>
     /// <para>
-    /// ANNAHME, DIE DER LIVE-TEST GEPRUEFT HAT UND DIE NICHT HIELT: dass die Seite einen angenommenen
-    /// Film sofort unter demselben Titel in ihrer Suche führt. Gemessen am 16.11.2026 führte sie ihn
-    /// NICHT (Suche, Buchstabenliste und <c>add.php?filter=</c> blieben leer) — das Ergebnis ist dann
-    /// <see cref="MovieSubtitlesAddOutcome.CreatedIdUnknown"/>: „angelegt, Id nicht lesbar“, mit dem
-    /// Text der Antwort daneben und ohne Nummer.
+    /// ASSUMPTION THAT THE LIVE TEST CHECKED AND THAT DID NOT HOLD: that the site carries an accepted
+    /// film in its search immediately under the same title. Measured on 16.11.2026, it did
+    /// NOT carry it (search, letter list and <c>add.php?filter=</c> stayed empty) — the result is then
+    /// <see cref="MovieSubtitlesAddOutcome.CreatedIdUnknown"/>: "created, id not readable", with the
+    /// text of the response beside it and without a number.
     /// </para>
     /// </summary>
-    /// <param name="addMovie">Die Nutzlast aus <see cref="BuildAddMovie"/>.</param>
-    /// <param name="dryRun">True (Vorgabe) baut den Rumpf und sendet nichts.</param>
+    /// <param name="addMovie">The payload from <see cref="BuildAddMovie"/>.</param>
+    /// <param name="dryRun">True (default) builds the body and sends nothing.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Das Ergebnis: angelegt, angelegt-ohne-lesbare-Id, existiert-schon oder abgelehnt.</returns>
+    /// <returns>The result: created, created-without-readable-id, already-exists or rejected.</returns>
     public async Task<MovieSubtitlesAddMovieResult> AddMovieAsync(
         MovieSubtitlesAddMovie addMovie, bool dryRun = true, CancellationToken cancellationToken = default)
     {
@@ -1549,7 +1547,7 @@ public sealed class MovieSubtitlesClient
         var (body, boundary) = BuildAddMovieBody(addMovie);
         if (dryRun)
         {
-            // Derselbe Rumpf wie im Ernstfall, kein Byte auf der Leitung.
+            // The same body as in the real case, not a byte on the wire.
             return new MovieSubtitlesAddMovieResult(
                 false, null, null, null, body.Length, boundary, MovieSubtitlesAddOutcome.DryRun, null);
         }
@@ -1579,21 +1577,21 @@ public sealed class MovieSubtitlesClient
         var verdict = ClassifyAddMovieAnswer(plain);
         if (verdict == MovieSubtitlesAddOutcome.Rejected)
         {
-            // Kein Marker: die Seite hat NICHT angelegt — dann wird auch nicht nachgesehen, denn es gibt
-            // nichts zu finden. „Angelegt“ behauptet nur, wer den Satz der Seite gelesen hat.
+            // No marker: the site did NOT create — so nothing is looked up either, because there is
+            // nothing to find. "Created" is only claimed by whoever read the site's sentence.
             return new MovieSubtitlesAddMovieResult(
                 false, (int)response.StatusCode, "no creation marker — " + Excerpt(plain), plain,
                 body.Length, boundary, MovieSubtitlesAddOutcome.Rejected, null);
         }
 
-        // Beide belegten Antworten fuehren zu GENAU EINER Nachsuche — und zu keinem zweiten POST.
+        // Both proven responses lead to EXACTLY ONE follow-up search — and to no second POST.
         var check = await TryCheckForAddAsync(addMovie, cancellationToken).ConfigureAwait(false);
         var id = check.Status == MovieSubtitlesAddStatus.Take ? check.MovieId : null;
 
         if (verdict == MovieSubtitlesAddOutcome.Exists)
         {
-            // Die Seite verweigert die Anlage. Ob sie den Film fuehrt, sagt allein die Nachsuche; nennt
-            // sie ihn nicht, bleibt es bei „existiert schon, Id nicht lesbar“ — kein zweiter Versuch.
+            // The site refuses the creation. Whether it carries the film is stated by the follow-up search alone; if
+            // it does not name it, it stays at "already exists, id not readable" — no second attempt.
             return new MovieSubtitlesAddMovieResult(
                 false, (int)response.StatusCode, AddMovieExistsMarker, plain, body.Length, boundary,
                 id is > 0 ? MovieSubtitlesAddOutcome.Exists : MovieSubtitlesAddOutcome.ExistsUnknownId,
@@ -1612,8 +1610,8 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M515: die Nachsuche nach dem Anlegen — einmal, für beide belegten Antworten. Eine gescheiterte
-    /// Suche ist keine Nummer: sie ergibt <see cref="MovieSubtitlesAddStatus.Unclear"/>.
+    /// F-M515: the follow-up search after creating — once, for both proven responses. A failed
+    /// search is no number: it yields <see cref="MovieSubtitlesAddStatus.Unclear"/>.
     /// </summary>
     private async Task<MovieSubtitlesAddCheck> TryCheckForAddAsync(
         MovieSubtitlesAddMovie addMovie, CancellationToken cancellationToken)
@@ -1633,26 +1631,26 @@ public sealed class MovieSubtitlesClient
     }
 
     /// <summary>
-    /// F-M513: die eine Suche VOR dem Anlegen — und zugleich die Aufloesung. Sie fragt die
-    /// Schreibweisen aus <see cref="SearchTerms"/> der Reihe nach (der Titel, der Titel ohne fuehrenden
-    /// Artikel, die invertierte Form <c>Sample Film, The</c>), sammelt die Titeltreffer ein und entscheidet
-    /// nach <see cref="ResolveForAdd"/>.
+    /// F-M513: the one search BEFORE creating — and at the same time the resolution. It queries the
+    /// spellings from <see cref="SearchTerms"/> one after the other (the title, the title without a leading
+    /// article, the inverted form <c>Sample Film, The</c>), collects the title hits and decides
+    /// by <see cref="ResolveForAdd"/>.
     /// <para>
-    /// WARUM EINE SUCHRUNDE UND NICHT ZWEI: „vor dem Anlegen genau einmal suchen" heisst, dass die
-    /// Frage „welche Nummer hat der Film" und die Frage „gibt es ihn schon" dieselbe Antwort benutzen.
-    /// Zwei Runden waeren zwei Antworten, und die zweite koennte die erste widerlegen.
+    /// WHY ONE SEARCH ROUND AND NOT TWO: "search exactly once before creating" means that the
+    /// question "which number does the film have" and the question "does it exist already" use the same answer.
+    /// Two rounds would be two answers, and the second could refute the first.
     /// </para>
     /// <para>
-    /// EINE UNLESBARE ANTWORT IST KEINE ANTWORT: erst wenn mindestens eine Schreibweise lesbar
-    /// geantwortet hat, darf „gibt es nicht" gelten (<see cref="MovieSubtitlesAddStatus.Create"/>).
-    /// Antwortet keine, ist das Ergebnis <see cref="MovieSubtitlesAddStatus.Unclear"/> — und dann wird
-    /// nichts angelegt.
+    /// AN UNREADABLE RESPONSE IS NO ANSWER: only once at least one spelling has answered
+    /// readably may "does not exist" hold (<see cref="MovieSubtitlesAddStatus.Create"/>).
+    /// If none answers, the result is <see cref="MovieSubtitlesAddStatus.Unclear"/> — and then
+    /// nothing is created.
     /// </para>
     /// </summary>
-    /// <param name="title">Der Filmtitel.</param>
-    /// <param name="year">Das Jahr; 0 ist keine Angabe und wird abgewiesen.</param>
+    /// <param name="title">The film title.</param>
+    /// <param name="year">The year; 0 is no statement and is rejected.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Die Entscheidung; <see cref="MovieSubtitlesAddCheck.Answers"/> nennt die lesbaren Antworten.</returns>
+    /// <returns>The decision; <see cref="MovieSubtitlesAddCheck.Answers"/> names the readable answers.</returns>
     public async Task<MovieSubtitlesAddCheck> CheckForAddAsync(
         string? title, int year, CancellationToken cancellationToken = default)
     {
@@ -1683,8 +1681,8 @@ public sealed class MovieSubtitlesClient
             }
             catch (Exception)
             {
-                // Diese Schreibweise war nicht lesbar. Sie zaehlt NICHT als Antwort — die naechste
-                // bekommt ihren Versuch, und ob ueberhaupt etwas lesbar war, sagt `answers`.
+                // This spelling was not readable. It does NOT count as an answer — the next one
+                // gets its attempt, and whether anything was readable at all is stated by `answers`.
                 continue;
             }
 
@@ -1697,8 +1695,8 @@ public sealed class MovieSubtitlesClient
                 }
             }
 
-            // Ein Treffer mit DIESEM Jahr beendet die Suche: eine weitere Schreibweise kann die Antwort
-            // nur wiederholen, und die Seite ist ein Nebenamt, kein Cache.
+            // A hit with THIS year ends the search: a further spelling can only repeat the answer,
+            // and the site is a side job, not a cache.
             if (matches.Any(f => f.Year == year))
             {
                 break;
@@ -1718,7 +1716,7 @@ public sealed class MovieSubtitlesClient
         or System.Net.HttpStatusCode.SeeOther or System.Net.HttpStatusCode.TemporaryRedirect
         or System.Net.HttpStatusCode.PermanentRedirect;
 
-    /// <summary>Der Dateiname aus einem Ziel — Klammern, Punkte und Umlaute bleiben, wie sie stehen.</summary>
+    /// <summary>The file name from a target — brackets, dots and umlauts stay as they stand.</summary>
     private static string FileNameOf(string target)
     {
         var cut = target.LastIndexOf('/');
@@ -1733,7 +1731,7 @@ public sealed class MovieSubtitlesClient
         }
     }
 
-    /// <summary>Traegt der Dateiname das Sprachkuerzel als eigenes Segment (<c>…MA.en.srt</c>, <c>…part1.ru.srt</c>)?</summary>
+    /// <summary>Does the file name carry the language code as its own segment (<c>…MA.en.srt</c>, <c>…part1.ru.srt</c>)?</summary>
     private static bool CarriesLanguage(string fileName, string? code)
     {
         if (string.IsNullOrEmpty(code))
@@ -1768,7 +1766,7 @@ public sealed class MovieSubtitlesClient
         return builder.ToString();
     }
 
-    /// <summary>"O Beautiful (2002) (2002)" -> ("O Beautiful", 2002) — die LETZTE Jahresklammer zaehlt.</summary>
+    /// <summary>"O Beautiful (2002) (2002)" -> ("O Beautiful", 2002) — the LAST year bracket counts.</summary>
     private static (string Name, int Year) SplitTitleYear(string? text)
     {
         var name = Clean(text ?? string.Empty);
@@ -1781,7 +1779,7 @@ public sealed class MovieSubtitlesClient
 
         name = name[..m.Index].Trim();
 
-        // Steht dasselbe Jahr ein zweites Mal davor, ist es die Wiederholung des Titels, nicht sein Text.
+        // If the same year stands a second time in front, it is the repetition of the title, not its text.
         var again = TrailingYear.Match(name);
         if (again.Success && again.Groups[1].Value == m.Groups[1].Value)
         {
@@ -1815,7 +1813,7 @@ public sealed class MovieSubtitlesClient
             response.EnsureSuccessStatusCode();
         }
 
-        // F-M968: eine Seite wird nur bis 8 MB gelesen.
+        // F-M968: a page is read only up to 8 MB.
         byte[]? bytes = await BodyLimit.ReadAsync(response, BodyLimit.Text, cancellationToken).ConfigureAwait(false)
                         ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
         return Encoding.UTF8.GetString(bytes);
@@ -1999,16 +1997,16 @@ public sealed record MovieSubtitlesUploadResult(
     bool Sent, int? Status, string? Response, int BodyBytes, string Boundary);
 
 /// <summary>
-/// F-M513: die Nutzlast des Anlege-Formulars (<c>add-movie.php</c>) — <c>name</c>, <c>year</c>,
-/// <c>go</c>, in der Reihenfolge der Seite.
+/// F-M513: the payload of the create form (<c>add-movie.php</c>) — <c>name</c>, <c>year</c>,
+/// <c>go</c>, in the site's order.
 /// </summary>
-/// <param name="Name">Der Titel, wie er gesendet wird (getrimmt).</param>
-/// <param name="Year">Das Jahr, wie es gesendet wird.</param>
-/// <param name="Parts">Die Feldteile in der Reihenfolge des Formulars.</param>
+/// <param name="Name">The title as it is sent (trimmed).</param>
+/// <param name="Year">The year as it is sent.</param>
+/// <param name="Parts">The field parts in the order of the form.</param>
 public sealed record MovieSubtitlesAddMovie(
     string Name, int Year, IReadOnlyList<MovieSubtitlesUploadPart> Parts)
 {
-    /// <summary>Die Textfelder in Reihenfolge — was eine Pruefung liest, um Namen und Ordnung zu belegen.</summary>
+    /// <summary>The text fields in order — what a check reads to prove names and order.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Fields =>
         Parts.Where(p => p.FileName is null)
             .Select(p => new KeyValuePair<string, string>(p.Name, p.Value))
@@ -2016,85 +2014,85 @@ public sealed record MovieSubtitlesAddMovie(
 }
 
 /// <summary>
-/// F-M513/F-M515: die Ausgaenge eines Anlege-Versuchs.
+/// F-M513/F-M515: the outcomes of a create attempt.
 /// </summary>
 public static class MovieSubtitlesAddOutcome
 {
-    /// <summary>Trockenlauf: der Rumpf wurde gebaut, nichts gesendet.</summary>
+    /// <summary>Dry run: the body was built, nothing was sent.</summary>
     public const string DryRun = "dry-run";
 
-    /// <summary>Die Seite sagte „Movie has been added“, und die Nachsuche nannte die Nummer des neuen Films.</summary>
+    /// <summary>The site said "Movie has been added", and the follow-up search named the new film's number.</summary>
     public const string Created = "created";
 
-    /// <summary>Die Seite sagte „Movie has been added“, die Nachsuche nannte keine Nummer: „angelegt, Id nicht lesbar“.</summary>
+    /// <summary>The site said "Movie has been added", the follow-up search named no number: "created, id not readable".</summary>
     public const string CreatedIdUnknown = "created-id-unknown";
 
     /// <summary>
-    /// F-M515: die Seite sagte „This Movie already exist“ — sie hat NICHTS angelegt, und die Nachsuche
-    /// nannte trotzdem eine Nummer (der Film ist also auffindbar). Kein zweiter Anlage-Versuch.
+    /// F-M515: the site said "This Movie already exist" — it created NOTHING, and the follow-up search
+    /// nevertheless named a number (the film is therefore findable). No second create attempt.
     /// </summary>
     public const string Exists = "exists";
 
     /// <summary>
-    /// F-M515: die Seite sagte „This Movie already exist“, die Nachsuche nannte aber keine Nummer. Live
-    /// gemessen: genau das passiert bei einem eben angelegten Film, den die Seite (noch) nirgends führt.
+    /// F-M515: the site said "This Movie already exist", but the follow-up search named no number. Measured
+    /// live: exactly that happens with a film just created that the site does not (yet) carry anywhere.
     /// </summary>
     public const string ExistsUnknownId = "exists-id-not-readable";
 
     /// <summary>
-    /// F-M515: HTTP 2xx, aber KEIN belegter Marker — die Seite hat nicht angelegt (live gemessen: das
-    /// unveraenderte Formular, 8399 Bytes, ohne Meldung). <c>Ok = false</c>, der Textauszug ist der Grund.
+    /// F-M515: HTTP 2xx, but NO proven marker — the site did not create (measured live: the
+    /// unchanged form, 8399 bytes, without a message). <c>Ok = false</c>, the text excerpt is the reason.
     /// </summary>
     public const string Rejected = "rejected";
 
-    /// <summary>Kein 2xx — der Status ist der Grund, der Text der Seite geht mit.</summary>
+    /// <summary>No 2xx — the status is the reason, the site's text comes along.</summary>
     public const string HttpError = "http-error";
 }
 
 /// <summary>
-/// F-M513: was ein Anlege-Versuch ergeben hat — einschliesslich der Frage, ob die Nummer lesbar war.
+/// F-M513: what a create attempt yielded — including the question whether the number was readable.
 /// </summary>
-/// <param name="Ok">True nur bei HTTP 2xx. Ein 2xx sagt NICHT, dass die Id bekannt ist — das sagt
+/// <param name="Ok">True only on HTTP 2xx. A 2xx does NOT say that the id is known — that is said by
 /// <paramref name="Outcome"/>.</param>
-/// <param name="Status">Der HTTP-Status; null im Trockenlauf.</param>
-/// <param name="Reason">Der Grund einer Ablehnung (<c>HTTP 503</c>), sonst null.</param>
-/// <param name="Response">Der Text der Antwort, Tags und Leerraum zusammengezogen; null im Trockenlauf.</param>
-/// <param name="BodyBytes">Die Groesse des Rumpfs, der (oder im Trockenlauf: der haette) gesendet wurde.</param>
-/// <param name="Boundary">Das Multipart-Boundary.</param>
-/// <param name="Outcome">Einer der Werte aus <see cref="MovieSubtitlesAddOutcome"/>.</param>
-/// <param name="MovieId">Die Nummer des neuen Films — nur gesetzt, wenn die Nachsuche sie nannte.</param>
+/// <param name="Status">The HTTP status; null in the dry run.</param>
+/// <param name="Reason">The reason of a rejection (<c>HTTP 503</c>), otherwise null.</param>
+/// <param name="Response">The text of the response, tags and whitespace collapsed; null in the dry run.</param>
+/// <param name="BodyBytes">The size of the body that was (or in the dry run: would have been) sent.</param>
+/// <param name="Boundary">The multipart boundary.</param>
+/// <param name="Outcome">One of the values from <see cref="MovieSubtitlesAddOutcome"/>.</param>
+/// <param name="MovieId">The number of the new film — set only when the follow-up search named it.</param>
 public sealed record MovieSubtitlesAddMovieResult(
     bool Ok, int? Status, string? Reason, string? Response, int BodyBytes, string Boundary,
     string Outcome, int? MovieId);
 
 /// <summary>
-/// F-M513: die drei Ausgaenge der Frage „darf ich den Film anlegen?" — plus den Fall, dass die Frage
-/// nicht beantwortbar war. Der Aufrufer entscheidet daran, ob gesendet wird.
+/// F-M513: the three outcomes of the question "may I create the film?" — plus the case that the question
+/// could not be answered. The caller decides from that whether it sends.
 /// </summary>
 public static class MovieSubtitlesAddStatus
 {
-    /// <summary>Der Titel steht mit DIESEM Jahr da: diese Nummer nehmen, nichts anlegen.</summary>
+    /// <summary>The title stands there with THIS year: take that number, create nothing.</summary>
     public const string Take = "take";
 
-    /// <summary>Der Titel steht da, aber nicht mit diesem Jahr: nichts anlegen, nicht hochladen.</summary>
+    /// <summary>The title stands there, but not with this year: create nothing, do not upload.</summary>
     public const string Refuse = "refuse";
 
-    /// <summary>Kein Titeltreffer, und die Suche hat lesbar geantwortet: anlegen.</summary>
+    /// <summary>No title hit, and the search answered readably: create.</summary>
     public const string Create = "create";
 
-    /// <summary>Keine lesbare Antwort — „gibt es nicht" ist damit nicht belegt: nichts anlegen.</summary>
+    /// <summary>No readable answer — "does not exist" is therefore not proven: create nothing.</summary>
     public const string Unclear = "unclear";
 }
 
 /// <summary>
-/// F-M513: die Entscheidung vor dem Anlegen — sie gehoert ins Ergebnis, nicht nur ins Log.
+/// F-M513: the decision before creating — it belongs in the result, not only in the log.
 /// </summary>
-/// <param name="Status">Einer der Werte aus <see cref="MovieSubtitlesAddStatus"/>.</param>
-/// <param name="MovieId">Die zu nehmende Nummer — nur bei <see cref="MovieSubtitlesAddStatus.Take"/>.</param>
-/// <param name="FoundYear">Das Jahr, unter dem der Titel schon steht (0 = die Seite nennt keines);
-/// nur bei <see cref="MovieSubtitlesAddStatus.Refuse"/> von Bedeutung.</param>
-/// <param name="Hits">Wie viele Zeilen den Titel tragen — 2 und mehr heisst „nicht eindeutig", und
-/// auch dann wird nichts angelegt.</param>
-/// <param name="Answers">Wie viele Suchbegriffe lesbar geantwortet haben.</param>
+/// <param name="Status">One of the values from <see cref="MovieSubtitlesAddStatus"/>.</param>
+/// <param name="MovieId">The number to take — only with <see cref="MovieSubtitlesAddStatus.Take"/>.</param>
+/// <param name="FoundYear">The year under which the title already stands (0 = the site names none);
+/// only of significance with <see cref="MovieSubtitlesAddStatus.Refuse"/>.</param>
+/// <param name="Hits">How many rows carry the title — 2 and more means "not unambiguous", and
+/// then nothing is created either.</param>
+/// <param name="Answers">How many search terms answered readably.</param>
 public sealed record MovieSubtitlesAddCheck(
     string Status, int? MovieId, int FoundYear, int Hits, int Answers);

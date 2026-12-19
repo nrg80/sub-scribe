@@ -21,57 +21,57 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 /// <summary>
-/// F-M682: die Serie-Adresse der zweiten Quelle hinter der Grenze. Dünner Adapter auf
+/// F-M682: the series address of the second source behind the boundary. A thin adapter on
 /// <see cref="TvSubtitlesClient"/>.
 /// <para>
-/// Diese Quelle kennt KEINE IMDb-Kennung: gesucht wird über den Namen, und deshalb darf EIN
-/// Suchauftrag hier mehrere Abrufe machen — Serie finden, Staffel, Folgenseite, Einträge. Genau das ist
-/// der Grund, warum die Grenze Aufträge zählt und nicht Anfragen.
+/// This source knows NO IMDb id: it is searched by name, and that is why ONE
+/// search job may make several fetches here — find the series, season, episode page, entries. Exactly that is
+/// the reason why the boundary counts jobs and not requests.
 /// </para>
 /// <para>
-/// Den Client baut die Engine NICHT selbst: er kommt aus dem <see cref="SourceEngineContext"/> (der
-/// bereits aufgebaute des Laufs, sonst einer über den gereichten HttpClient und denselben
-/// Archiv-Cache). Ein eigener Client mit eigenem Cookie-Container war genau der Fehler, an dem der
-/// Staffel-Abruf scheiterte.
+/// The engine does NOT build the client itself: it comes from the <see cref="SourceEngineContext"/> (the
+/// one already built for the run, otherwise one via the passed HttpClient and the same
+/// archive cache). An own client with its own cookie container was exactly the fault at which the
+/// season fetch failed.
 /// </para>
 /// </summary>
 public sealed class TvstEngine : ISourceEngine
 {
-    /// <summary>Der Schlüssel dieser Quelle — derselbe Wert, den der Bestand führt.</summary>
+    /// <summary>The key of this source — the same value the inventory keeps.</summary>
     public const string SourceKey = "tvsubtitles";
 
-    /// <summary>Der Griff trägt seine Herkunft: <c>s:</c> + Eintrags-Kennung der Seite.</summary>
+    /// <summary>The handle carries its origin: <c>s:</c> + entry id of the site.</summary>
     private const string HandlePrefix = "s:";
 
-    /// <summary>F-M691: der Upload-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the upload switch in this source's own file.</summary>
     public const string FieldUploadEnabled = SourceSwitches.UploadField;
 
-    /// <summary>F-M691: der Download-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M691: the download switch in this source's own file.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
-    /// <summary>F-M693: der Staffelpack-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M693: the season pack switch in this source's own file.</summary>
     public const string FieldPacksEnabled = SourceSwitches.PacksField;
 
-    /// <summary>F-M693: der Melde-Schalter in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M693: the report switch in this source's own file.</summary>
     public const string FieldReportEnabled = SourceSwitches.ReportField;
 
-    /// <summary>F-M693: Staffel-ZIPs bevorzugen — auch diese Seite liefert sie (Stufe 1 der Suche).</summary>
+    /// <summary>F-M693: prefer season ZIPs — this site delivers them too (level 1 of the search).</summary>
     public const string FieldPreferSeasonZip = "preferSeasonZip";
 
-    /// <summary>F-M683: der Schlüssel der Adresse in der eigenen Datei dieser Quelle.</summary>
+    /// <summary>F-M683: the key of the address in this source's own file.</summary>
     public const string FieldBaseUrl = "baseUrl";
 
     /// <summary>
-    /// F-M683: die Felder, die DIESE Quelle erklärt. Es ist GENAU EINES — die Adresse, und ihre Vorgabe
-    /// ist die Adresse, die der Client dieses Builds wirklich benutzt
-    /// (<see cref="TvSubtitlesClient.BaseUrl"/>). Die Seite verlangt keinen Zugang: ein Geheimfeld wäre
-    /// hier eine Behauptung über die Quelle, die niemand belegen kann.
+    /// F-M683: the fields THIS source declares. It is EXACTLY ONE — the address, and its default
+    /// is the address the client of this build really uses
+    /// (<see cref="TvSubtitlesClient.BaseUrl"/>). The site requires no access: a secret field would
+    /// be a claim about the source here that nobody can substantiate.
     /// </summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
-        // F-M693: die vier Möglichkeiten als Reihe oben auf der Karte, jede mit ihrem eigenen Schalter.
-        // Die Vorgaben sind die des Betreibers vom 15.11.2026 (F-M503): Download an, Upload aus — ein
-        // Upload verlässt den Rechner und ist deshalb opt-in.
+        // F-M693: the four options as a row at the top of the card, each with its own switch.
+        // The defaults are the operator's from 15.11.2026 (F-M503): download on, upload off — an
+        // upload leaves the machine and is therefore opt-in.
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false", Group: SourceField.Badges,
             Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
@@ -81,85 +81,85 @@ public sealed class TvstEngine : ISourceEngine
         new(FieldReportEnabled, "Report", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: "Sends a report for a broken subtitle of this source. Default: on."),
 
-        // F-M693 (Betreiberansage 22.11.2026: „Seadon zip toggle also for tvst"): Stufe 1 der Suche ist
-        // die Staffel-ZIP — EIN Abruf für die ganze Staffel statt einer je Folge. Der Schalter sagt, ob
-        // dieser Weg zuerst gegangen wird; aus heißt: nur der Einzelweg der Folgenseite.
-        // Betreiberanweisung 25.11.2026: "Die gui Beschreibung zu prefer season zips bitte auch zum
-        // tvst fenster. Und wording in beiden zu prefer season pack aendern" — gleicher Name, gleiche
-        // Zeile Hilfe wie auf der SubDL-Karte (F-M745: hoechstens 80 Zeichen).
+        // F-M693 (operator announcement 22.11.2026: "Season zip toggle also for tvst"): level 1 of the search is
+        // the season ZIP — ONE fetch for the whole season instead of one per episode. The switch says whether
+        // this path is taken first; off means: only the single-episode path of the episode page.
+        // Operator instruction 25.11.2026: "Please also take the gui description for prefer season zips to the
+        // tvst window. And change the wording in both to prefer season pack" — same name, same
+        // help line as on the SubDL card (F-M745: at most 80 characters).
         new(FieldPreferSeasonZip, "Prefer season pack", SourceFieldKind.Switch, Default: "true",
             Help: "Takes the season pack instead of single episodes."),
-        // F-M692: die Adresse ist kein Feld mehr — sie steht fest im Client dieses Builds.
+        // F-M692: the address is no longer a field — it is fixed in this build's client.
     };
 
     private readonly TvSubtitlesClient _client;
     private readonly SourceEngineContext _context;
 
     /// <summary>
-    /// F-M686: der Such- und Holweg dieser Quelle — SIE hält ihn, nicht mehr der Ablauf. Die Instanz
-    /// lebt so lange wie die Engine, damit ihr Merker (die Staffel-ZIP, F-M663) und ihre Zähler für den
-    /// ganzen Lauf gelten; der Ablauf sieht sie nie.
+    /// F-M686: the search and fetch path of this source — SHE holds it, no longer the flow. The instance
+    /// lives as long as the engine, so that its marker (the season ZIP, F-M663) and its counters apply to
+    /// the whole run; the flow never sees it.
     /// </summary>
     private readonly Api.Endpoints.TvSubtitlesDownloadEndpoint _weg;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TvstEngine"/> class.
     /// </summary>
-    /// <param name="client">Der tvst-Client des Laufs, oder null — dann baut ihn die Engine über den
-    /// gereichten HttpClient.</param>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Archiv-Cache, Logger, Zeitgeber).</param>
-    /// <param name="seasonPacks">Steht diese Quelle in diesem Lauf im Pack-Slot?</param>
-    /// <param name="settings">F-M683: die Einstellungen aus der eigenen Datei dieser Quelle.</param>
+    /// <param name="client">The run's tvst client, or null — then the engine builds it via the
+    /// passed HttpClient.</param>
+    /// <param name="context">What the plugin passes (HttpClient, archive cache, logger, clock).</param>
+    /// <param name="seasonPacks">Is this source in the pack slot in this run?</param>
+    /// <param name="settings">F-M683: the settings from this source's own file.</param>
     public TvstEngine(
         TvSubtitlesClient? client, SourceEngineContext context, bool seasonPacks, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _client = client ?? new TvSubtitlesClient(context.Http, context.ArchiveCache);
-        // F-M944: eine Zeile je Anfrage dieser Quelle — ohne sie ist im Log nicht zu sehen, welche
-        // Seite geholt wurde und ob der Merker der Staffel gegriffen hat.
+        // F-M944: one line per request of this source — without it the log does not show which
+        // page was fetched and whether the season marker took effect.
         _client.Logger = context.Logger;
         _weg = new Api.Endpoints.TvSubtitlesDownloadEndpoint(_client);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
-        // F-M719: der Schalter "Packs" gilt fuer beide Richtungen — steht er aus, wird auch beim
-        // Holen kein Staffel-Archiv verlangt (die Vorliebe bleibt zusaetzlich ihr eigener Schalter).
+        // F-M719: the "Packs" switch applies to both directions — if it is off, no
+        // season archive is requested when fetching either (the preference stays its own switch).
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks)
             && Settings.Switch(FieldPreferSeasonZip);
 
-        // F-M692: kein Adressvergleich mehr — die Adresse ist kein Feld.
+        // F-M692: no address comparison any more — the address is not a field.
 
         Capabilities = Seat with
         {
-            // F-M693: Meldung und Staffelpack sind Schalter DIESER Quelle — die Datei antwortet zuerst.
+            // F-M693: report and season pack are switches of THIS source — the file answers first.
             CanReport = SourceSwitches.Flag(SourceKey, FieldReportEnabled) ?? Seat.CanReport,
             CanSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? seasonPacks,
 
-            // F-M769: die eigene Selbstauskunft — Status, verworfene Einträge, Behälterfehler und die
-            // selbst aufgelöste Seriennummer. Der Ablauf fragt sie, statt den tvst-Client zu kennen.
+            // F-M769: the own self-report — status, discarded entries, container errors and the
+            // self-resolved series number. The flow asks it instead of knowing the tvst client.
             Diagnostics = new TvstDiagnostics(_client),
         };
     }
 
     /// <summary>
-    /// F-M768: was tvsubtitles.net IST. Der SITZ ist <c>tvst</c>, gemeinsam mit der Film-Adresse —
-    /// die Medienart entscheidet, welche der beiden ihn einnimmt (F-M768/F-M509).
+    /// F-M768: what tvsubtitles.net IS. The SEAT is <c>tvst</c>, shared with the film address —
+    /// the media type decides which of the two occupies it (F-M768/F-M509).
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
         Key = SourceKey,
         DisplayName = "tvsubtitles.net",
-        TabName = "tvst",   // F-M746: Beschriftung des Reiters
-        ShortName = "tvst",   // F-M731: der Kurzname der Zeile je Paar (F-M648)
-        Family = "tvst",    // F-M768: ein Sitz, zwei Adressen
+        TabName = "tvst",   // F-M746: label of the tab
+        ShortName = "tvst",   // F-M731: the short name of the per-pair row (F-M648)
+        Family = "tvst",    // F-M768: one seat, two addresses
         CanUpload = true,
-        // F-M696: tvsubtitles.net fuehrt ausschliesslich Serien.
+        // F-M696: tvsubtitles.net carries series exclusively.
         ServesSeries = true,
         ServesMovies = false,
         CanReport = true,
         CanHearingImpaired = true,
         CanOfferSeasonPacks = true,
 
-        // F-M687: der Staffel-Slot dieser Seite nimmt EIN Archiv — die Behälterform ist eine
-        // Eigenschaft der Quelle, keine Frage an ihren Namen.
+        // F-M687: this site's season slot takes ONE archive — the container form is a
+        // property of the source, not a question about its name.
         TakesPrebuiltPack = true,
         CanCreateTitle = true,
         SearchesByImdb = false,
@@ -167,18 +167,18 @@ public sealed class TvstEngine : ISourceEngine
         SearchesByName = true,
         SearchesByHash = false,
 
-        // Die Seite nennt keine Zahl; den Takt hält der Lauf. Eine erfundene Grenze wäre eine
-        // Behauptung über die Quelle, die niemand gemessen hat.
+        // The site names no number; the run keeps the pace. An invented limit would be a
+        // claim about the source that nobody has measured.
         Pace = new SourcePace(),
 
-        // F-M502: die Brücke von ISO auf die Kürzel der Seite steht im Client — hier wird sie nur
-        // durchgereicht, damit es keine zweite Tabelle gibt.
+        // F-M502: the bridge from ISO to the site's codes sits in the client — here it is only
+        // passed through, so that there is no second table.
         Language = SourceLanguages.Voice(SourceKey),
     };
 
     /// <summary>
-    /// F-M769: die Selbstauskunft dieser Quelle — sie liest den Client, den sie ohnehin hält. Der
-    /// Ablauf sieht nur die Schnittstelle.
+    /// F-M769: the self-report of this source — it reads the client it holds anyway. The
+    /// flow sees only the interface.
     /// </summary>
     private sealed class TvstDiagnostics : ISourceDiagnostics
     {
@@ -203,13 +203,13 @@ public sealed class TvstEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets F-M683: die Einstellungen, die diese Engine aus ihrer Datei gelesen hat (Vorgaben, wo nichts steht).</summary>
+    /// <summary>Gets F-M683: the settings this engine has read from its file (defaults where nothing is set).</summary>
     public SourceSettings Settings { get; }
 
-    /// <summary>Gets F-M683: die Adresse aus der eigenen Datei.</summary>
+    /// <summary>Gets F-M683: the address from the own file.</summary>
     public string BaseUrl { get; }
 
-    /// <summary>Gets F-M693: Staffel-ZIPs bevorzugen (Vorgabe an).</summary>
+    /// <summary>Gets F-M693: prefer season ZIPs (default on).</summary>
     public bool PreferSeasonZip { get; private set; } = true;
 
     /// <inheritdoc />
@@ -219,7 +219,7 @@ public sealed class TvstEngine : ISourceEngine
 
         if (!Settings.IsConfigured)
         {
-            // F-M683: die eigene Datei gilt nicht — diese Quelle ist nicht eingerichtet.
+            // F-M683: the own file does not apply — this source is not configured.
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(Settings.Problem));
         }
 
@@ -244,13 +244,13 @@ public sealed class TvstEngine : ISourceEngine
                 TvSubtitlesClient.MaxEpisode.ToString(CultureInfo.InvariantCulture)));
         }
 
-        // F-M686: EIN Auftrag, je gewünschter Sprache EIN Abruf — und zwar durch den Weg, den diese
-        // Quelle schon hatte (Staffel-ZIP, Folgenseite, HI; F-M663/F-M664). Die Reihenfolge der Sprachen
-        // ist die der Anfrage, und innerhalb einer Sprache bleibt die Reihenfolge der Seite. Was der
-        // Ablauf je Sprache bekommt, hängt an GENAU dieser Sprache: er fragt, er gruppiert, und keine
-        // Sprache füllt die Liste einer anderen.
-        // F-M942: die Frist fuer den Staffel-Merker kommt vom Ablauf (Takt des Eintrags minus drei
-        // Stunden) — der Client fuehrt sie, weil er der Ort ist, an dem der Griff scheitert.
+        // F-M686: ONE job, one fetch per wanted language — and via the path this
+        // source already had (season ZIP, episode page, HI; F-M663/F-M664). The order of the languages
+        // is the one of the request, and within a language the site's order stays. What the
+        // flow receives per language depends on EXACTLY that language: it asks, it groups, and no
+        // language fills another one's list.
+        // F-M942: the deadline for the season marker comes from the flow (entry interval minus three
+        // hours) — the client keeps it, because it is the place where the handle fails.
         _client.SeasonMissTtl = request.SeasonMissTtl;
 
         var kandidaten = new List<SourceCandidate>();
@@ -260,8 +260,8 @@ public sealed class TvstEngine : ISourceEngine
                 .FirstOrDefault() ?? string.Empty;
             if (code.Length == 0)
             {
-                // Führt die Seite die Sprache nicht, ist das ein ERGEBNIS und kein Fehler — genau der
-                // Satz, den der Weg dieser Quelle schon wirft.
+                // If the site does not carry the language, that is a RESULT and not an error — exactly the
+                // sentence this source's path already throws.
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                     "tvsubtitles.net has no language '" + sprache + "'"));
             }
@@ -282,15 +282,15 @@ public sealed class TvstEngine : ISourceEngine
             }
             catch (Exception ex)
             {
-                // F-M591: ein Ausfall DIESER Quelle ist ihre eigene Zeile; der Ablauf führt die
-                // Fehlerart weiter und fragt die anderen.
+                // F-M591: a failure of THIS source is its own row; the flow passes the
+                // error type on and asks the others.
                 return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
             }
 
             foreach (Api.Endpoints.SubtitleHit h in treffer)
             {
-                // F-M686: der Releasename mit demselben Rückfall wie bisher (Rip), die Sprache in
-                // unserer Schreibweise, die Behälter-Marke aus der Kennung selbst.
+                // F-M686: the release name with the same fallback as before (Rip), the language in
+                // our spelling, the container mark from the id itself.
                 string release = h.Release.Length > 0
                     ? h.Release
                     : Api.Endpoints.Provenance.Name(Configuration.SubtitleProvider.TvSubtitles) + " " + h.Rip;
@@ -308,7 +308,7 @@ public sealed class TvstEngine : ISourceEngine
                     EntryId = h.Id,
                     Address = h.Id,
                     ReportId = h.Id,
-                    ContainerFileCount = h.ContainerFileCount, // F-M760: aus dem gelesenen Staffel-ZIP
+                    ContainerFileCount = h.ContainerFileCount, // F-M760: from the read season ZIP
                 });
             }
         }
@@ -326,10 +326,10 @@ public sealed class TvstEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M686: der Griff ist die Kennung, die die Suche ausgegeben hat — ein Eintrag der Folgenseite
-        // oder ein Mitglied der Staffel-ZIP. Beide gehen durch DENSELBEN Weg wie bisher; die alte
-        // Schreibweise mit <c>s:</c> wird weiter gelesen, damit ein Griff von vorher nicht plötzlich
-        // unlesbar ist.
+        // F-M686: the handle is the id the search has emitted — an entry of the episode page
+        // or a member of the season ZIP. Both go through the SAME path as before; the old
+        // spelling with <c>s:</c> is still read, so that a handle from before does not suddenly
+        // become unreadable.
         string kennung = request.Handle.StartsWith(HandlePrefix, StringComparison.Ordinal)
             ? request.Handle[HandlePrefix.Length..]
             : request.Handle;
@@ -358,9 +358,9 @@ public sealed class TvstEngine : ISourceEngine
                 SourceNeutral.ContentHash(payload.Content))
             {
                 Status = _client.LastStatus,
-                // F-M998: lag die Staffel-ZIP schon auf der Platte („written 0.0 h ago"), war dieser
-                // Griff kein Abruf. Ohne das Kennzeichen stand dieselbe Staffel je Folge erneut als
-                // Download in der Statistik.
+                // F-M998: if the season ZIP already lay on disk ("written 0.0 h ago"), this
+                // handle was no fetch. Without the marker the same season appeared again as a
+                // download in the statistics for every episode.
                 ServedFromCache = _client.LastSeasonArchiveFromCache,
             };
         }
@@ -394,9 +394,9 @@ public sealed class TvstEngine : ISourceEngine
 
         try
         {
-            // F-M687: die Nummer, die der LAUF schon aufgelöst hat, führt (F-M501) — der Versand sucht
-            // nicht ein zweites Mal. Nur ohne Nummer (direkter Aufruf, ältere Zeile) wird der Name
-            // gesucht, und dann mit demselben engen Vergleich wie dort.
+            // F-M687: the number the RUN has already resolved leads (F-M501) — the send does
+            // not search a second time. Only without a number (direct call, older row) is the name
+            // searched, and then with the same narrow comparison as there.
             int? showId = int.TryParse(
                 request.Target.MediaId,
                 NumberStyles.Integer,
@@ -406,9 +406,9 @@ public sealed class TvstEngine : ISourceEngine
                 ? vorhandene
                 : null;
 
-            // F-M734: steht „leg den Titel an" im Auftrag, ist das die Serien-Frage der Seite — Liste,
-            // anlegen, nachsehen. Der Ablauf schreibt die Kennung in den Bestand; hier wird sie benutzt
-            // und zurückgemeldet.
+            // F-M734: if "create the title" stands in the request, that is the site's series question — list,
+            // create, look up. The flow writes the id into the inventory; here it is used
+            // and reported back.
             SourceTitleAnswer titel = SourceTitleAnswer.NotAsked;
             if (request.EnsureTitle)
             {
@@ -483,14 +483,14 @@ public sealed class TvstEngine : ISourceEngine
                     tmdbId: tmdb,
                     imdbId: request.Target.ImdbId,
 
-                    // Der Kommentar ist der TEXT DES PLUGINS; die Kennungszeile der Seite baut der
-                    // Client, weil das Formular sie in dieser Form erwartet.
+                    // The comment is the PLUGIN'S TEXT; the site's id line is built by the
+                    // client, because the form expects it in that shape.
                     commentExtra: request.Comment,
                     hearingImpaired: request.HearingImpaired,
                     showTitle: request.Target.Title,
 
-                    // F-M572: der Folgentitel steht im Kommentar — den Dateinamen baut die Seite aus
-                    // ihrem eigenen Folgeneintrag, das ist kein Feld, das wir senden.
+                    // F-M572: the episode title stands in the comment — the file name is built by the site from
+                    // its own episode entry, that is not a field we send.
                     episodeTitle: request.EpisodeTitle,
                     year: request.Target.Year ?? 0);
 
@@ -506,8 +506,8 @@ public sealed class TvstEngine : ISourceEngine
         }
         catch (ArgumentException ex)
         {
-            // Die Seite lehnt den Payload selbst ab (Staffel, Folge, Endung, Kennungen) — das ist eine
-            // Absage, kein Netzfehler. „season must be 1..22" kommt genau hier an.
+            // The site rejects the payload itself (season, episode, extension, ids) — that is a
+            // rejection, not a network error. "season must be 1..22" arrives exactly here.
             return SourceSendAnswer.Rejected(ex.Message);
         }
         catch (Exception ex)
@@ -532,7 +532,7 @@ public sealed class TvstEngine : ISourceEngine
                 .ReportBadAsync(request.RemoteId, request.Text, ct)
                 .ConfigureAwait(false);
 
-            // F-M878: der Grund kommt aus dem Versuch selbst.
+            // F-M878: the reason comes from the attempt itself.
             return ergebnis.Outcome switch
             {
                 ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
@@ -551,12 +551,12 @@ public sealed class TvstEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M480: die Serie zu einem Namen — erst über die Serienliste, dann über die Seitensuche; der
-    /// Vergleich ist beide Male derselbe enge (Groß-/Kleinschreibung und Leerraum zählen nicht).
+    /// F-M480: the series for a name — first via the series list, then via the site search; the
+    /// comparison is the same narrow one both times (case and whitespace do not count).
     /// </summary>
-    /// <param name="name">Der Name, wie er geschrieben steht.</param>
+    /// <param name="name">The name, as it is written.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Seriennummer der Seite, oder null.</returns>
+    /// <returns>The site's series number, or null.</returns>
     private async Task<int?> ResolveShowAsync(string? name, int? jahr, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -567,10 +567,10 @@ public sealed class TvstEngine : ISourceEngine
         var liste = await _client.ShowsAsync(ct).ConfigureAwait(false);
         var genau = TvSubtitlesClient.ResolveShow(liste, name);
 
-        // F-M892: die Serienliste fuehrt KEIN Jahr — „Trinity“ von 2009 und „Trinity“ von 2026 sehen
-        // dort gleich aus. Erst die Seitensuche schreibt den Zeitraum dazu; nur sie kann sagen, ob der
-        // Namensvetter unser Jahr ueberhaupt fuehrt. Fuehrt er es nicht, wird NICHT hochgeladen: das
-        // waere eine fremde Serie (gemessen 03.12.2026: „Trinity Blood“ bekam so die Jahresangabe 2026).
+        // F-M892: the series list carries NO year — "Trinity" from 2009 and "Trinity" from 2026 look
+        // the same there. Only the site search adds the period; only it can say whether the
+        // namesake carries our year at all. If it does not, there is NO upload: that
+        // would be a foreign series (measured 03.12.2026: "Trinity Blood" was given the year 2026 this way).
         if (jahr is int unser)
         {
             var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
@@ -593,48 +593,48 @@ public sealed class TvstEngine : ISourceEngine
             return genau;
         }
 
-        // F-M480: die Seitensuche ist weich — ihr Ergebnis geht durch denselben engen Vergleich.
+        // F-M480: the site search is soft — its result goes through the same narrow comparison.
         var gesucht = await _client.SearchShowsAsync(name, ct).ConfigureAwait(false);
         return TvSubtitlesClient.ResolveShow(gesucht, name);
     }
 
-    /// <summary>F-M482/F-M502: der ISO-Code zu einem Kürzel der Seite, wenn die Tabelle es kennt.</summary>
-    /// <param name="siteCode">Das Kürzel der Seite.</param>
-    /// <returns>Der ISO-639-2/B-Code, oder null.</returns>
+    /// <summary>F-M482/F-M502: the ISO code for a site code, when the table knows it.</summary>
+    /// <param name="siteCode">The site's code.</param>
+    /// <returns>The ISO-639-2/B code, or null.</returns>
     private static string? IsoOf(string? siteCode)
         => !string.IsNullOrWhiteSpace(siteCode) && TvSubtitlesClient.Languages.TryGetValue(siteCode, out var sprache)
             ? sprache.Iso3
             : null;
 
     /// <summary>
-    /// F-M685: das Urteil der Seite in den EINEN Ausgang der Grenze. Am echten Verhalten der Seite
-    /// gemessen: eine Seite mit „thank" heißt angenommen, „Your request could not be served … cookies
-    /// disabled" und „season must be 1..22" heißen abgelehnt (im Wortlaut der Seite), ein 429 heißt
-    /// beschäftigt, ein Anmeldefehler (401/403) oder ein Serverfehler heißt fehlgeschlagen.
+    /// F-M685: the site's verdict in the ONE outcome of the boundary. Measured on the site's
+    /// real behaviour: a page containing "thank" means accepted, "Your request could not be served … cookies
+    /// disabled" and "season must be 1..22" mean rejected (in the site's wording), a 429 means
+    /// busy, a login error (401/403) or a server error means failed.
     /// </summary>
-    /// <param name="ergebnis">Die Antwort der Seite.</param>
-    /// <returns>Die Antwort der Grenze.</returns>
+    /// <param name="ergebnis">The site's response.</param>
+    /// <returns>The boundary's response.</returns>
     private static SourceSendAnswer Verdict(TvSubtitlesUploadResult ergebnis)
         => Translate(ergebnis);
 
     /// <summary>
-    /// F-M685: die Übersetzung selbst — als reine Funktion, damit sie ohne Netz prüfbar ist.
+    /// F-M685: the translation itself — as a pure function, so that it can be checked without a network.
     /// </summary>
-    /// <param name="ergebnis">Die Antwort der Seite.</param>
-    /// <returns>Die Antwort der Grenze.</returns>
+    /// <param name="ergebnis">The site's response.</param>
+    /// <returns>The boundary's response.</returns>
     public static SourceSendAnswer Translate(TvSubtitlesUploadResult ergebnis)
     {
         ArgumentNullException.ThrowIfNull(ergebnis);
 
         if (!ergebnis.Sent)
         {
-            // Nichts ging hinaus: es gibt keine Antwort der Seite, also auch keinen Ausgang.
+            // Nothing went out: there is no response from the site, hence no outcome either.
             return SourceSendAnswer.Failed("nothing was sent");
         }
 
         if (ergebnis.Status is 429)
         {
-            // Die Seite nennt keine Wartezeit — dann steht am Ausgang keine (F-M685).
+            // The site names no waiting time — then none stands on the outcome (F-M685).
             return SourceSendAnswer.Busy(null, "HTTP 429");
         }
 
@@ -662,8 +662,8 @@ public sealed class TvstEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M685: die Sätze, mit denen die Seite eine Abgabe ABLEHNT — gemessen bzw. belegt. Steht einer
-    /// davon in der Antwort, ist es eine Absage und kein Netzfehler; der Satz ist der Grund.
+    /// F-M685: the sentences with which the site REJECTS an upload — measured resp. evidenced. If one
+    /// of them is in the response, it is a rejection and not a network error; the sentence is the reason.
     /// </summary>
     private static readonly string[] Refusals =
     {
@@ -675,9 +675,9 @@ public sealed class TvstEngine : ISourceEngine
         "denied",
     };
 
-    /// <summary>Der Ablehnungssatz der Seite, wenn einer in der Antwort steht.</summary>
-    /// <param name="response">Der Text der Antwort.</param>
-    /// <returns>Der Satz der Seite, oder null.</returns>
+    /// <summary>The site's rejection sentence, when one is in the response.</summary>
+    /// <param name="response">The text of the response.</param>
+    /// <returns>The site's sentence, or null.</returns>
     private static string? Refusal(string? response)
     {
         if (string.IsNullOrWhiteSpace(response))
@@ -696,10 +696,10 @@ public sealed class TvstEngine : ISourceEngine
         return null;
     }
 
-    /// <summary>Der Grund einer Absage: der Text der Seite, sonst der Status.</summary>
-    /// <param name="response">Der Text der Antwort.</param>
-    /// <param name="status">Der HTTP-Status.</param>
-    /// <returns>Der Grund.</returns>
+    /// <summary>The reason of a rejection: the site's text, otherwise the status.</summary>
+    /// <param name="response">The text of the response.</param>
+    /// <param name="status">The HTTP status.</param>
+    /// <returns>The reason.</returns>
     private static string Text(string? response, int? status)
         => string.IsNullOrWhiteSpace(response)
             ? "HTTP " + status?.ToString(CultureInfo.InvariantCulture)

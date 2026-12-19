@@ -53,19 +53,19 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             _loggerFactory?.CreateLogger("SubDL-Lock")
                 ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
 
-        // F-M621 (Operator-Anweisung 19.11.2026): derselbe Leichen-Gedanke fuer die Worker-Zeilen. Das
-        // Ende einer Zeile schreiben nur Finish und MarkCancelled, und beide brauchen den laufenden
-        // Prozess: starb Jellyfin mitten im Lauf (19.11.2026, 04:36:40, Download bei Item 1015/1417),
-        // blieb "Ended" leer und "Outcome" auf "run" — die Anzeige meldete "laeuft", und der Stop-Knopf
-        // antwortete "no cycle active", weil es keinen Zyklus mehr gab, den er haette abbrechen koennen.
-        // Ausdruecklich KEIN Nutzer-Stop (F-M293): der Ausgang heisst "failed", das Detail nennt den
-        // Grund, sonst wuerde dem Betreiber ein Knopfdruck untergeschoben, den niemand getan hat.
+        // F-M621 (operator instruction 19.11.2026): the same dead-run thought for the worker rows. The
+        // end of a row is written only by Finish and MarkCancelled, and both need the running
+        // process: if Jellyfin died in the middle of a run (19.11.2026, 04:36:40, download at item 1015/1417),
+        // "Ended" stayed empty and "Outcome" stayed at "run" — the display reported "running", and the stop button
+        // answered "no cycle active", because there was no cycle left that it could have aborted.
+        // Explicitly NO user stop (F-M293): the outcome is "failed", the detail names the
+        // reason, otherwise an operator would be credited with a button press that nobody made.
         try
         {
             int beendet = WorkerRuns.CloseOpenRunsOnStartup(
-                // F-M1008: ehrlicher Wortlaut. „process ended mid-run" behauptete einen Abbruch, den
-                // der Aufraeumer nicht sehen kann — am 13.12. stand das an einem Lauf, der um 15:02
-                // fertig war und nur nicht abgehakt wurde.
+                // F-M1008: honest wording. "process ended mid-run" claimed an abort that the
+                // cleanup cannot see — on 13.12. it stood on a run that had finished at 15:02
+                // and simply had not been ticked off.
                 "the row was still open at the next start — no end was recorded");
             if (beendet > 0)
             {
@@ -83,11 +83,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                 ex.Message);
         }
 
-        // F-M533: die tvst-Befunde melden ueber denselben Weg wie alles andere — eine Meldestelle.
-        // F-M1103 (Betreiber 19.12.2026: "Debug fuer die gesamte schreib / abrufkette"): die
-        // Marken-Ablage fuehrt keinen eigenen Logger. Der Haken haengt hier, damit jede Zeile im
-        // selben Log landet wie der Lauf, der sie verursacht — Schluessel und Ergebnis je
-        // Schreib- und Lesevorgang.
+        // F-M533: the tvst findings report through the same path as everything else — one reporting point.
+        // F-M1103 (operator 19.12.2026: "Debug for the whole write / fetch chain"): the
+        // marker store keeps no logger of its own. The hook hangs here so that every row lands in the
+        // same log as the run that caused it — key and result per
+        // write and read operation.
         var markenLog = _loggerFactory?.CreateLogger("SubDL-Mark");
         Jellyfin.Plugin.SubScribe.Data.SourceStore.Trace = msg =>
         {
@@ -100,11 +100,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         var tvstLog = _loggerFactory?.CreateLogger("SubDL-Tvst");
         Api.TvstMetadataChecks.OnMessage = msg => tvstLog?.LogInformation("{Msg}", msg);
 
-        // F-M683: der Uebergang der Quellen-Einstellungen in ihre eigenen Dateien — EINMAL beim ersten
-        // Start, danach nie wieder (die Marke in `sources/` sagt es). Er steht hier und nicht nur am
-        // Registry-Bau, damit ein Server, der nie einen Lauf startet, trotzdem seine Dateien hat.
-        // Fehler dabei duerfen den Start nicht verhindern: sie werden gemeldet, die Quellen gelten dann
-        // eben als nicht eingerichtet.
+        // F-M683: the transition of the source settings into their own files — ONCE on the first
+        // start, never again afterwards (the mark in `sources/` says so). It stands here and not only at the
+        // registry build, so that a server that never starts a run still has its files.
+        // Errors here must not prevent the start: they are reported, the sources then simply
+        // count as not configured.
         try
         {
             var uebernommen = Sources.SourceSettingsSeed.Ensure(DataFolderPath, Configuration);
@@ -116,7 +116,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                     string.Join(", ", uebernommen));
             }
 
-            // F-M694: das Kontopasswort nachtragen — eigene Marke.
+            // F-M694: adding the account password afterwards — its own mark.
             var zugang = Sources.SourceSettingsSeed.EnsureCredentials(DataFolderPath, Configuration);
             if (zugang.Count > 0)
             {
@@ -127,7 +127,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                     string.Join(", ", zugang));
             }
 
-            // F-M693: derselbe Nachtrag für Packs und Meldung — eigene Marke.
+            // F-M693: the same addition for packs and reporting — its own mark.
             var faehigkeiten = Sources.SourceSettingsSeed.EnsureCapabilitySwitches(DataFolderPath, Configuration);
             if (faehigkeiten.Count > 0)
             {
@@ -138,11 +138,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                     string.Join(", ", faehigkeiten));
             }
 
-            // F-M691: die Richtungsschalter nachtragen. Eigene Marke, eigener Aufruf — die Übernahme von
-            // F-M683 ist auf einer laufenden Instanz längst gelaufen, dieser Nachtrag aber noch nicht.
+            // F-M691: adding the direction switches afterwards. Its own mark, its own call — the migration from
+            // F-M683 has long run on a live instance, but this addition has not.
             var richtungen = Sources.SourceSettingsSeed.EnsureDirectionSwitches(DataFolderPath, Configuration);
 
-            // F-M711: die frueheren "SubDL only"-Einstellungen in die Datei der Quelle nachtragen.
+            // F-M711: migrating the earlier "SubDL only" settings into the source file.
             _ = Sources.SourceSettingsSeed.EnsureSubdlSwitches(DataFolderPath, Configuration);
             if (richtungen.Count > 0)
             {
@@ -170,10 +170,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     /// <returns>The stored counters (never null).</returns>
     public Data.StatusStatsEntity GetStatusStats()
     {
-        // F-M986 (Betreiber-Befund 12.12.2026: „Viele Nullen für gestern 14 Uhr"): frisch aus der
-        // Datei lesen. Der Zeilenspeicher der Area haelt seine Instanzen lebenslang, und die Statistik
-        // wird von jedem Lauf nur einmal geschrieben — die Seite las deshalb den Stand, den ein
-        // frueherer Kontext geladen hatte.
+        // F-M986 (operator finding 12.12.2026: "Lots of zeros for yesterday 2 pm"): read fresh from the
+        // file. The row store of the area keeps its instances for life, and the statistics
+        // are written only once per run — the page therefore read the state that an
+        // earlier context had loaded.
         var db = SharedDbContext;
         var row = db.StatusStats.ReadFresh("status");
         if (row == null)
@@ -183,12 +183,12 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             db.FlushPending();
         }
 
-        // F-M1007a (Befund 13.12.2026, 13:54): HIER stand die Uebernahme NACH dem Zeilenaufbau, und die
-        // Auskunft kam allein aus dem Journal. Auf prod war das Journal leer, die alte Zeile wurde beim
-        // ersten Lesen neu angelegt — und die Anzeige stand danach auf 0, obwohl 167/167 gespeichert
-        // waren. Eine Null, die aus einem leeren Journal folgt, ist keine Auskunft. Deshalb: erst die
-        // Uebernahme, dann die Summe — und wenn das Journal gar nichts kennt, bleibt die Zeile die
-        // Auskunft, so wie vorher.
+        // F-M1007a (finding 13.12.2026, 13:54): HERE the migration stood AFTER the row construction, and the
+        // answer came from the journal alone. On prod the journal was empty, the old row was created on
+        // the first read — and the display then stood at 0, although 167/167 were stored.
+        // A zero that follows from an empty journal is no answer. Therefore: first the
+        // migration, then the sum — and if the journal knows nothing at all, the row remains the
+        // answer, as before.
         Pipeline.StatisticsLedger.EnsureBaseline(db);
         if (!Pipeline.StatisticsLedger.HatEreignisse(db))
         {
@@ -252,11 +252,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             return; // nothing happened — do not touch the row (keeps Updated meaningful)
         }
 
-        // F-M1004 (Befund 13.12.2026, 12:12:31): der Weg ueber Upsert + SaveChanges meldete Erfolg
-        // ("-> now 24 up"), die Zeile in der Datei blieb aber auf 0 stehen — gegengelesen mit F-M1003,
-        // ohne Fehlerzeile davor und ohne Ausnahme danach. Deshalb wird die Zeile jetzt DIREKT per SQL
-        // fortgeschrieben: der Zuwachs ist die Anweisung, die ausgefuehrt wurde, und das Gegenlesen
-        // danach ist die Probe darauf.
+        // F-M1004 (finding 13.12.2026, 12:12:31): the path via Upsert + SaveChanges reported success
+        // ("-> now 24 up"), but the row in the file stayed at 0 — cross-checked with F-M1003,
+        // without an error row before and without an exception after. That is why the row is now written
+        // forward DIRECTLY via SQL: the increment is the statement that was executed, and the cross-read
+        // afterwards is the probe on it.
         var db = SharedDbContext;
         var jetzt = DateTime.UtcNow;
         var vorher = db.StatusStats.ReadFresh("status");
@@ -271,13 +271,13 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         string? gruende = null;
         if (rejectedReasons is { Count: > 0 })
         {
-            // F-M939: die Gruende zaehlen mit — als JSON neben der Summe.
+            // F-M939: the reasons count along — as JSON beside the sum.
             gruende = System.Text.Json.JsonSerializer.Serialize(MergeRejectedReasons(vorher?.RejectedReasons, rejectedReasons));
         }
 
-        // F-M1006: Jedes Delta wird ZUERST als Ereignis gebucht. Meldet derselbe Vorgang seine Zahlen
-        // ein zweites Mal (Wiederholung, Neustart mitten im Schreiben), legt der Primaerschluessel
-        // keine zweite Zeile an — und die Summenzeile wird dann gar nicht erst angefasst.
+        // F-M1006: every delta is booked as an event FIRST. If the same operation reports its numbers
+        // a second time (retry, restart in the middle of writing), the primary key
+        // creates no second row — and the sum row is then not touched at all.
         string vorgang = string.IsNullOrWhiteSpace(operationId) ? System.Guid.NewGuid().ToString("N") : operationId;
         var deltas = new (string Spalte, long Wert)[]
         {
@@ -291,10 +291,10 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             ("UploadedSubs", uploadedSubs)
         };
 
-        // F-M1006 (einfache Fassung): es gibt keine Summenzeile mehr, die fortgeschrieben werden
-        // muesste. Jedes Delta ist eine Zeile im Journal; die Auskunft ist die Summe darueber. Damit
-        // entfaellt der ganze Apparat aus Gegenlesen, Wiederholen und Heilen — es gibt nichts, was
-        // zwischen zwei Schritten auseinanderlaufen koennte.
+        // F-M1006 (simple version): there is no sum row left that would have to be written
+        // forward. Every delta is a row in the journal; the answer is the sum over it. That makes
+        // the whole apparatus of cross-reading, repeating and healing unnecessary — there is nothing that
+        // could drift between two steps.
         bool neuGebucht = Pipeline.StatisticsLedger.RecordAll(db, vorgang, deltas);
 
         if (!neuGebucht && !string.IsNullOrWhiteSpace(operationId))
@@ -352,7 +352,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             }
             catch (System.Text.Json.JsonException)
             {
-                // Eine kaputte Zeile ist kein Grund, den Lauf zu verlieren — sie wird überschrieben.
+                // A broken row is no reason to lose the run — it is overwritten.
             }
         }
 
@@ -371,8 +371,8 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     public Data.StatusStatsEntity ResetStatusStats()
     {
         var db = SharedDbContext;
-        // F-M1006: das Journal IST der Zaehler — ein Reset muss es leeren, sonst summierte die Anzeige
-        // die alten Ereignisse weiter.
+        // F-M1006: the journal IS the counter — a reset must empty it, otherwise the display would keep
+        // summing the old events.
         Pipeline.StatisticsLedger.Clear(db);
         var row = db.StatusStats.ReadFresh("status") ?? new Data.StatusStatsEntity { Id = "status" };
         row.Uploaded = 0;
@@ -393,7 +393,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         row.SinceUtc = DateTime.UtcNow;
         row.Updated = DateTime.UtcNow;
         db.StatusStats.Upsert(row);
-        db.FlushPending(); // F-M986: der Reset muss in der Datei stehen, bevor die Seite ihn zeigt
+        db.FlushPending(); // F-M986: the reset must stand in the file before the page shows it
         return row;
     }
 
@@ -440,7 +440,7 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             changed = true;
         }
 
-        // F-M210a (operator order 10.10.2026): "Never / manual für alle 3 jobs zu manual auflösen".
+        // F-M210a (operator order 10.10.2026): "Never / manual for all 3 jobs resolve to manual".
         // The three cadence menus had two spellings for ONE setting — the label read Manual while the
         // stored value was Never — because the value had been frozen to avoid resetting a choice
         // already made. Now the page offers Manual as the VALUE, so a file still carrying Never is
@@ -668,22 +668,22 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
     }
 
     /// <summary>
-    /// F-M616: haengt ALLE Stores an einen Datenkontext. Es gibt zwei Stellen, an denen ein Kontext
-    /// entsteht — dieser Weg und der normale Start ueber den Getter — und beide muessen dieselbe Liste
-    /// sehen. Genau das war der Fehler: F-M605 und F-M608 waren nur hier angehaengt, im normalen Start
-    /// fehlten sie, und die Titelsperre schrieb ins Nichts.
+    /// F-M616: attaches ALL stores to a data context. There are two places where a context
+    /// arises — this path and the normal start via the getter — and both must see the same list.
+    /// Exactly that was the bug: F-M605 and F-M608 were attached only here, they were missing in the
+    /// normal start, and the title lock wrote into the void.
     /// </summary>
-    /// <param name="db">Der Datenkontext.</param>
-    /// <param name="logger">Das Protokoll (F-M615).</param>
+    /// <param name="db">The data context.</param>
+    /// <param name="logger">The log (F-M615).</param>
     private static void AttachStores(Data.ScribeSqliteContext? db, Microsoft.Extensions.Logging.ILogger? logger, string? dataFolder, Configuration.LogLevelMode logMode)
     {
-        // F-M772: die eine Ablage fuer alle Antworten von TMDb — eigene Datei, zwei Decken, Fristen nach Art.
+        // F-M772: the one store for all answers from TMDb — its own file, two covers, deadlines per kind.
         Api.ApiSearchCache.Attach(dataFolder, logger, logMode);
-        // F-M990: der Klang-Speicher bekommt dasselbe Protokoll — Lese-, Schreib- und Loeschzugriffe,
-        // aber nur auf Debug (ein Lauf liest die Huellkurve je Datei).
+        // F-M990: the sound store gets the same log — read, write and delete accesses,
+        // but only at debug (a run reads the envelope per file).
         Qa.AudioFitCache.Attach(logger);
 
-        // F-M542: die Fragen des Resolvers sind Tatsachen und liegen in derselben Ablage.
+        // F-M542: the questions of the resolver are facts and lie in the same store.
         Jellyfin.Plugin.SubScribe.Registry.TmdbAnswerStore.Attach(db);
 
         // F-M601: the aired episode numbers of a season live in the store too.
@@ -697,21 +697,21 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
         // F-M605: and the refusals the sources have already given for a track.
         Jellyfin.Plugin.SubScribe.Registry.SourceRefusalStore.Attach(db);
 
-        // F-M670 (21.11.2026): `SourceMarkStore` ist entfallen. Die Alt-Tabelle `source_marks` hatte
-        // keinen Leser und keinen Schreiber mehr; ihre Belege stehen in der Marken-Matrix (F-M668), und
-        // die Übernahme hat sie beim Öffnen dorthin gebracht und die Tabelle entfernt.
+        // F-M670 (21.11.2026): `SourceMarkStore` is gone. The legacy table `source_marks` had
+        // no reader and no writer left; its evidence stands in the marker matrix (F-M668), and
+        // the migration brought it there on opening and removed the table.
 
         // F-M608: and the ladder that closes a title after two failed creations (four until 29.11.2026).
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.Attach(db);
 
-        // F-M615: ohne Protokoll bleibt ein stiller Fehlschlag unsichtbar.
+        // F-M615: without a log a silent failure stays invisible.
         Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.AttachLogger(logger);
     }
 
     /// <summary>
-    /// F-M1072: die Registries lassen ihren Datenkontext los. Der Kontext haelt den Zeilenspeicher
-    /// seiner Generation; bleibt er ueber die Registries erreichbar, kann keine Generation aus dem
-    /// Speicher gehen — gemessen lagen neun nebeneinander.
+    /// F-M1072: the registries release their data context. The context holds the row store
+    /// of its generation; if it stays reachable via the registries, no generation can leave
+    /// memory — measured, nine lay side by side.
     /// </summary>
     internal static void DetachStores()
     {
@@ -725,11 +725,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
 
     /// <inheritdoc />
     /// <summary>
-    /// F-M750: jede geschriebene Einstellung nennt sich selbst. Der Betreiber fragte am 25.11.2026
-    /// „Evtl sollte das ins debug. Welche konfi wann geändert wird" — der Zeitpunkt steht im
-    /// Zeitstempel der Zeile, der Rest in ihrem Text.
+    /// F-M750: every written setting says so itself. The operator asked on 25.11.2026
+    /// "Maybe that should go into debug. Which confi is changed when" — the point in time stands in the
+    /// timestamp of the row, the rest in its text.
     /// </summary>
-    /// <param name="configuration">Der neue Stand, den Jellyfin schreiben will.</param>
+    /// <param name="configuration">The new state that Jellyfin wants to write.</param>
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
         Configuration.PluginConfiguration? vorher = Configuration;
@@ -809,18 +809,18 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
                         // itself every cycle is a write amplifier and tells nobody anything.
                         _sharedDbContext.RecordVersions(Version?.ToString(), JellyfinVersionProbe());
 
-                        // F-M542/F-M545 (gemessen 16.11.2026, 16:01): der Store wurde nur in
-                        // RecreateDbContext angehaengt, also nach einem Reset — der NORMALE Start geht
-                        // ueber diesen Getter, und dort fehlte der Aufruf. Folge: 42 von 42 TMDb-Fragen
-                        // des Zyklus 15:48 waren schon einmal gestellt worden, der Store war die ganze
-                        // Zeit leer. Die Pruefung im Prueflauf deckte nur den Store selbst ab, nicht
-                        // seine Verdrahtung — deshalb steht der Aufruf jetzt an BEIDEN Stellen, an
-                        // denen ein Kontext entsteht.
-                        // F-M616 (18.11.2026): alle Stores haengen hier, nicht nur drei. F-M605
-                        // (Verweigerungen) und F-M608 (Titelsperre) waren nur in RecreateDbContext
-                        // angehaengt — also nach einem Reset. Im normalen Start hatte die Titelsperre
-                        // deshalb KEINE Datenbank: Close und IsClosed liefen ins Leere, und dieselben
-                        // acht Titel liefen in 482–487 in jedem Lauf erneut durch die Leiter.
+                        // F-M542/F-M545 (measured 16.11.2026, 16:01): the store was attached only in
+                        // RecreateDbContext, that is after a reset — the NORMAL start goes
+                        // via this getter, and the call was missing there. Effect: 42 of 42 TMDb questions
+                        // of the 15:48 cycle had already been asked once, the store was empty the whole
+                        // time. The check in the test run covered only the store itself, not
+                        // its wiring — therefore the call now stands in BOTH places, in
+                        // those where a context arises.
+                        // F-M616 (18.11.2026): all stores hang here, not just three. F-M605
+                        // (refusals) and F-M608 (title lock) were attached only in RecreateDbContext
+                        // — that is after a reset. On the normal start the title lock therefore had
+                        // NO database: Close and IsClosed ran into the void, and the same
+                        // eight titles ran through the ladder again in 482–487 in every run.
                         AttachStores(_sharedDbContext.Context, logger, DataFolderPath, Configuration.LogMode);
                     }
                 }
@@ -916,11 +916,11 @@ public class Plugin : BasePlugin<Configuration.PluginConfiguration>, IHasWebPage
             new PluginPageInfo
             {
                 Name = Name,
-                // F-M896 (Betreiber-Wunsch 03.12.2026: „Im Menü. Im Menü auf der linken Seite"):
-                // die Seite haengt ab jetzt als eigener Punkt im Administrationsmenue, statt dass man
-                // sie ueber Plugins -> Alle -> Sub Scribe suchen muss. Die vier Felder sind der ganze
+                // F-M896 (operator request 03.12.2026: "In the menu. In the menu on the left side"):
+                // the page now hangs as its own item in the administration menu, instead of having to
+                // be searched for via Plugins -> All -> Sub Scribe. The four fields are the whole
                 // Mechanismus (Jellyfin.Model 12.1.0: PluginPageInfo.EnableInMainMenu/MenuSection/
-                // MenuIcon/DisplayName); ohne sie registriert der Server nur eine Konfigurationsseite.
+                // MenuIcon/DisplayName); without them the server registers only a configuration page.
                 DisplayName = "Sub Scribe",
                 EnableInMainMenu = true,
                 MenuSection = "Plugins",

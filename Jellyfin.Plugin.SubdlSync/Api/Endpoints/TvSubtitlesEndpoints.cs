@@ -48,9 +48,9 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
     /// site's own vocabulary — the operator's rule (17.11.2026): report it, drop the entry, keep the
     /// run going.
     /// <para>
-    /// F-M686: der Zähler lebt am CLIENT (<see cref="TvSubtitlesClient.LastRejectedByFormat"/>), weil
-    /// die Suche jetzt hinter der Engine liegt und der Lauf nur den Client in der Hand hat. Diese
-    /// Eigenschaft ist die alte Lesestelle und zählt denselben Wert.
+    /// F-M686: the counter lives on the CLIENT (<see cref="TvSubtitlesClient.LastRejectedByFormat"/>), because
+    /// the search now sits behind the engine and the run only has the client in hand. This
+    /// property is the old read site and counts the same value.
     /// </para>
     /// </summary>
     public int LastRejectedByFormat
@@ -69,10 +69,10 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
     /// F-M483: the site's language code for a two-letter language. SubDL speaks ISO-ish codes, the site
     /// has its own set (F-M480).
     /// <para>
-    /// F-M502: die Abbildung selbst steht seit der Operator-Anweisung vom 15.11.2026 („Aber halt tvst
-    /// spezifisch. Das andere mapping ist subdl spezifisch.") in
-    /// <see cref="TvSubtitlesClient.SiteLanguage"/> und wird hier nur durchgereicht — eine zweite
-    /// Tabelle an dieser Stelle waere genau die gemeinsame Zuordnung, die es nicht geben soll.
+    /// F-M502: the mapping itself has stood since the operator instruction of 15.11.2026 ("But keep it tvst
+    /// specific. The other mapping is subdl specific.") in
+    /// <see cref="TvSubtitlesClient.SiteLanguage"/> and is only passed through here — a second
+    /// table at this place would be exactly the shared assignment that must not exist.
     /// </para>
     /// </summary>
     /// <param name="language">Two-letter language, any case.</param>
@@ -94,7 +94,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // F-M523: was diese Suche auflöst, gilt nur für sie. Der alte Wert darf nie weiterleben.
+        // F-M523: what this search resolves is valid for it alone. The old value must never survive.
         _client.LastResolvedShowId = null;
         LastRejectedByFormat = 0;
 
@@ -105,31 +105,31 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // F-M523: die Nummer an den Aufrufer weiterreichen — der Download schreibt sie in den Store,
-        // damit der nächste Lauf die Serienliste gar nicht erst holen muss (F-M501).
+        // F-M523: pass the number on to the caller — the download writes it into the store,
+        // so that the next run does not have to fetch the show list at all (F-M501).
         _client.LastResolvedShowId = showId.Value;
 
 
 
-        // F-M664 (Betreiber-Anweisung 21.11.2026: „Innerhalb von tvst erst staffelzip dann einzel, dann
-        // hi."): zwei Listen, weil es zwei Seiten und drei Stufen sind. `hits` traegt die REGULAERE Seite
-        // (Stufe 1 und 2), `hiTreffer` die HI-Seite (Stufe 3). Die HI-Treffer werden erst am Ende
-        // angehaengt — eingesammelt werden sie dort, wo sie anfallen (ZIP-Namen, Ohr-Bild), aber
-        // weitergegeben erst, nachdem beide regulaeren Stufen durch sind.
+        // F-M664 (operator instruction 21.11.2026: "Within tvst first the season zip, then single, then
+        // hi."): two lists, because it is two pages and three stages. `hits` carries the REGULAR page
+        // (stage 1 and 2), `hiTreffer` the HI page (stage 3). The HI hits are appended only at the end —
+        // they are collected where they arise (ZIP names, ear image), but passed on only after
+        // both regular stages are through.
         var hits = new List<SubtitleHit>();
         var hiTreffer = new List<SubtitleHit>();
 
-        // F-M663 (Bediener-Anweisung 21.11.2026): STUFE 1 ist die Staffel-ZIP. Gemessen an einer Serie S02:
-        // 27 Dateien fuer 9 Folgen in EINER ZIP je Sprache (610.807 B), Regular und HI durch `.HI.`
-        // getrennt. Die ZIP liegt im Platten-Cache (F-M665), im Merker des Clients stehen nur die Namen
-        // (F-M766) — also kostet die Staffel EINEN Abruf statt einen je Folge, und zwar ohne die Bytes
-        // fuer den ganzen Lauf zu halten.
+        // F-M663 (operator instruction 21.11.2026): STAGE 1 is the season ZIP. Measured on a show S02:
+        // 27 files for 9 episodes in ONE ZIP per language (610.807 B), Regular and HI separated by `.HI.`.
+        // The ZIP lies in the disk cache (F-M665); the client's memo holds only the names
+        // (F-M766) — so the season costs ONE fetch instead of one per episode, and without holding the bytes
+        // for the whole run.
         bool regulaerGedeckt = false;
         bool hiGedeckt = false;
 
-        // F-M693: der Schalter dieser Quelle entscheidet, ob Stufe 1 überhaupt gegangen wird. Aus heißt
-        // NICHT „keine Behälter", sondern „erst der Einzelweg" — die ZIP bleibt als Angebot des Laufs
-        // bestehen, sie wird nur nicht zuerst geholt.
+        // F-M693: this source's switch decides whether stage 1 is taken at all. Off means
+        // NOT "no containers" but "the single path first" — the ZIP remains an offer of the run,
+        // it is just not fetched first.
         if (query.Season > 0 && query.PreferSeasonZip)
         {
             var pack = await _client.SeasonPackAsync(showId.Value, query.Season, language, cancellationToken)
@@ -151,9 +151,9 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                     ? datei.Name[..^4]
                     : datei.Name;
 
-                // F-M663: dieselben Tore wie ein Eintrag der Folgenseite — Sprache und Rip gegen das
-                // Vokabular der Seite. Nur der MELDEWEG faellt hier aus: ein ZIP-Eintrag hat keine sid,
-                // und eine „Report bad"-Anfrage mit erfundener Nummer waere schlimmer als kein Bericht.
+                // F-M663: the same gates as an entry of the episode page — language and rip against the
+                // site's vocabulary. Only the REPORT path drops out here: a ZIP entry has no sid,
+                // and a "Report bad" request with an invented number would be worse than no report.
                 var pruefung = TvstMetadataChecks.CheckEntry(
                     new TvSubtitlesEntry(string.Empty, datei.Language, string.Empty, release, string.Empty, datei.HearingImpaired));
                 if (pruefung.Count > 0)
@@ -170,13 +170,13 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                     release,
                     false,
                     datei.HearingImpaired,
-                    // F-M760: die Zahl der Dateien in diesem Staffel-ZIP — sie liegt hier ohnehin
-                    // gelesen vor, also wird sie weitergegeben statt spaeter geraten.
+                    // F-M760: the number of files in this season ZIP — it is already read
+                    // here anyway, so it is passed on instead of guessed later.
                     pack.Count);
 
-                // F-M664: die Marke entscheidet die SEITE, nicht die Stufe. Die regulaere Fassung der
-                // ZIP ist Stufe 1 und geht sofort weiter; die HI-Fassung wandert in den Stufe-3-Korb und
-                // wird erst nach dem Einzelweg angehaengt.
+                // F-M664: the mark decides the PAGE, not the stage. The regular version of the
+                // ZIP is stage 1 and goes on immediately; the HI version moves into the stage 3 basket and
+                // is appended only after the single path.
                 if (datei.HearingImpaired)
                 {
                     hiGedeckt = true;
@@ -190,27 +190,27 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             }
         }
 
-        // F-M663/F-M664: STUFE 2 ist der Einzelweg der Folgenseite, und STUFE 3 ist HI. Beide brauchen
-        // dieselbe Seite; gelesen wird sie EINMAL, aber jede Seite nimmt nur, was ihre Stufe deckt:
-        //   * regulaere Eintraege nur, solange Stufe 1 (ZIP) den regulaeren Platz nicht gedeckt hat,
-        //   * HI-Eintraege nur, solange die HI-Seite offen ist — und sie wandern in `hiTreffer`.
-        // Ist beides gedeckt, wird die Folgenseite gar nicht gefragt.
+        // F-M663/F-M664: STAGE 2 is the single path of the episode page, and STAGE 3 is HI. Both need
+        // the same page; it is read ONCE, but each page takes only what its stage covers:
+        //   * regular entries only as long as stage 1 (ZIP) has not covered the regular slot,
+        //   * HI entries only as long as the HI page is open — and they move into `hiTreffer`.
+        // If both are covered, the episode page is not queried at all.
         if (!regulaerGedeckt || !hiGedeckt)
         {
-            // F-M943 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst geführt wird in
-            // der Übersicht"): die Staffelseite führt JE FOLGE die Sprachen, die es gibt. Nennt sie die
-            // gewünschte nicht, ist der Einzelweg genauso aussichtslos wie das Paket — und die Seite
-            // wird nicht dafür geholt. Gemessen an „The Middle" Staffel 8: en und fr, kein de.
+            // F-M943 (operator instruction 09.12.2026: "If it isn't even listed on tvst in
+            // the overview"): the season page lists PER EPISODE the languages that exist. If it does not name the
+            // wanted one, the single path is as hopeless as the package — and the page
+            // is not fetched for it. Measured on "The Middle" season 8: en and fr, no de.
             if (!await _client.SeasonCarriesLanguageAsync(showId.Value, query.Season, language, cancellationToken)
                     .ConfigureAwait(false))
             {
                 return hits;
             }
 
-            // F-M995: die Staffelseite nennt je Folge die Folgenseite UND die Sprachen, die es gibt.
-            // Damit entfaellt das Blaettern durch alle Folgenseiten nur, um ihre Ueberschrift zu lesen
-            // (F-M543) — und eine Folge, die die gesuchte Sprache nicht fuehrt, wird gar nicht erst
-            // geholt.
+            // F-M995: the season page names, per episode, the episode page AND the languages that exist.
+            // That removes the paging through all episode pages just to read their heading
+            // (F-M543) — and an episode that does not carry the wanted language is not fetched
+            // at all.
             var zeilen = await _client.SeasonRowsAsync(showId.Value, query.Season, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -241,8 +241,8 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
                         continue;
                     }
 
-                    // F-M663/F-M664: eine Seite, die ihre Stufe schon gedeckt hat, wird hier nicht ein
-                    // zweites Mal gefuellt — und eine HI-Datei landet nie auf der regulaeren Seite.
+                    // F-M663/F-M664: a page whose stage is already covered is not filled a
+                    // second time here — and an HI file never lands on the regular page.
                     if (e.HearingImpaired ? hiGedeckt : regulaerGedeckt)
                     {
                         continue;
@@ -279,17 +279,17 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             }
         }
 
-        // F-M664: STUFE 3 — erst JETZT gehen die HI-Treffer weiter, nach der Staffel-ZIP und nach dem
-        // Einzeleintrag. Sie stehen deshalb hinter jeder regulaeren Zeile: wer die Antwort liest, sieht
-        // die Reihenfolge der Stufen, nicht die Reihenfolge der Abrufe.
+        // F-M664: STAGE 3 — only NOW do the HI hits go on, after the season ZIP and after the
+        // single entry. They therefore stand behind every regular row: whoever reads the response sees
+        // the order of the stages, not the order of the fetches.
         hits.AddRange(hiTreffer);
         return hits;
     }
 
     /// <summary>
-    /// F-M663: der Griff eines Treffers aus der Staffel-ZIP. Die Seite kennt fuer eine Staffel-ZIP
-    /// keine Einzel-Ids (anders als fuer jede Datei der Folgenseite) — der Griff nennt deshalb, was der
-    /// Merker im Client braucht: Serie, Staffel, Sprache und die Nummer des Eintrags im Archiv.
+    /// F-M663: the handle of a hit from the season ZIP. The site knows no individual ids
+    /// for a season ZIP (unlike for every file of the episode page) — the handle therefore names what the
+    /// memo in the client needs: show, season, language and the number of the entry in the archive.
     /// </summary>
     /// <param name="showId">The site's show id.</param>
     /// <param name="season">Season number.</param>
@@ -304,8 +304,8 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
         + index.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// F-M663: liest <see cref="SeasonPackId"/> zurueck. Falsch fuer jeden anderen Griff — eine
-    /// Subtitle-id der Seite ist eine Zahl und darf nie als Archiv-Eintrag gelesen werden.
+    /// F-M663: reads <see cref="SeasonPackId"/> back. False for every other handle — a
+    /// subtitle id of the site is a number and must never be read as an archive entry.
     /// </summary>
     /// <param name="id">The handle a hit carries.</param>
     /// <param name="showId">Show id, 0 when the handle is not a season pack.</param>
@@ -344,7 +344,7 @@ public sealed class TvSubtitlesDownloadEndpoint : IDownloadEndpoint
             return null;
         }
 
-        // F-M663: ein Treffer aus der Staffel-ZIP wird aus dem Merker gelesen — KEINE zweite Anfrage.
+        // F-M663: a hit from the season ZIP is read from the memo — NO second request.
         if (TryParseSeasonPackId(hit.Id, out int showId, out int season, out string packLanguage, out int index))
         {
             var (packName, packData) = await _client
@@ -378,8 +378,8 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
     /// DryRun switch is passed in here — it is not read inside, so the endpoint stays testable.</param>
     /// <param name="logger">Optional logger — it only ever says why an id could not be read back.</param>
     /// <param name="registry">
-    /// F-M642: der Store, in den ein erfolgreicher Pack seine Zeile schreibt. Optional, weil ein
-    /// Trockenlauf und jede Suite ohne Store laufen muessen; ohne ihn wird nichts gebucht.
+    /// F-M642: the store into which a successful pack writes its row. Optional, because a
+    /// dry run and every suite must run without a store; without one nothing is booked.
     /// </param>
     public TvSubtitlesUploadEndpoint(
         TvSubtitlesClient client,
@@ -407,15 +407,15 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
 
         if (ticket.SeasonPack)
         {
-            // F-M641 (Betreiber-Vorgabe 20.11.2026): ein Staffel-Pack geht als EIN Zip in den
-            // Staffel-Slot der Seite (episode=0) — nicht als Folge ohne Nummer. Die Datei muss ein Zip
-            // sein (sonst legte die Seite eine .srt in den Staffel-Slot).
+            // F-M641 (operator specification 20.11.2026): a season pack goes to the
+            // season slot of the site as ONE zip (episode=0) — not as an episode without a number. The file must be a zip
+            // (otherwise the site would place an .srt in the season slot).
             //
-            // F-M765 (Betreiber 26.11.2026: „Ja rausnehmen"): der frueher hier gelesene globale
-            // Pack-Schalter ist fort. Er wurde schon am 23.11.2026 durch den Schalter „Packs" der Quelle
-            // ersetzt (F-M719), existierte aber als Parameter dieses Endpunkts weiter und lehnte Packs
-            // mit einem Grund ab, den es nicht mehr gibt. Wer packen darf, entscheidet allein die Quelle
-            // (PackSlot, F-M682) — der Endpunkt kennt keinen Schalter mehr.
+            // F-M765 (operator 26.11.2026: "Yes, take it out"): the global
+            // pack switch formerly read here is gone. It had already been replaced on 23.11.2026 by the source's
+            // "Packs" switch (F-M719), but lived on as a parameter of this endpoint and rejected packs
+            // with a reason that no longer exists. Who may pack is decided by the source alone
+            // (PackSlot, F-M682) — the endpoint knows no switch any more.
             if (!ticket.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 return new EndpointAnswer(
@@ -437,10 +437,10 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 Provider, false, "a show name is needed — this source has no id index", 0, null, _dryRun);
         }
 
-        // F-M501: die Nummer aus dem Store führt. Steht sie im Ticket, wird die Serienliste weder
-        // geholt noch durchsucht — die Auflösung hat sie bereits geprüft und geschrieben. Nur ohne
-        // Nummer (direkter Aufruf, ältere Zeile) wird der Name gesucht, und dann mit demselben engen
-        // Vergleich wie dort (kein „enthält“).
+        // F-M501: the number from the store leads. If it is in the ticket, the show list is neither
+        // fetched nor searched — the resolution has already checked and written it. Only without a
+        // number (direct call, older row) is the name searched, and then with the same tight
+        // comparison as there (no "contains").
         int? showId = ticket.TvstShowId is > 0 ? ticket.TvstShowId : null;
         if (showId is null)
         {
@@ -462,9 +462,9 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 : (long?)null;
             if (ticket.SeasonPack)
             {
-                // F-M641: Staffel-Slot (episode=0), Zip, Pack-Name im release-Feld, Staffelzeile im
-                // Kommentar. `hi` geht nur mit, wenn der GANZE Pack HI ist — der Aufrufer bildet je
-                // (Sprache, Variante) ein eigenes Paket, deshalb beschreibt das Ticket den Pack.
+                // F-M641: season slot (episode=0), zip, pack name in the release field, season row in the
+                // comment. `hi` only comes along when the WHOLE pack is HI — the caller builds one
+                // package per (language, variant), which is why the ticket describes the pack.
                 upload = TvSubtitlesClient.BuildSeasonPack(
                     showId.Value,
                     ticket.Season,
@@ -492,11 +492,11 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                     ticket.Release,
                     tmdb,
                     ticket.ImdbId,
-                    // F-M572 (Operator-Anweisung 17.11.2026: „Dann trag es zukünftig in die comments ein"):
-                    // der Folgentitel steht im Kommentar. Die Seite baut den DATEINAMEN aus ihrem eigenen
-                    // Folgeneintrag — an „Mo" S01E05 zu sehen: Jellyfin führt „Tombstone", die Seite zeigt
-                    // „Episode 5", und der Name ist kein Feld, das wir senden. Der Kommentar ist der Ort, an
-                    // dem der richtige Titel mitkommt.
+                    // F-M572 (operator instruction 17.11.2026: "Then put it into the comments in future"):
+                    // the episode title stands in the comment. The site builds the FILE NAME from its own
+                    // episode entry — visible on "Mo" S01E05: Jellyfin lists "Tombstone", the site shows
+                    // "Episode 5", and the name is not a field we send. The comment is the place where
+                    // the right title comes along.
                     commentExtra: null,
                     doubleEpisode: ticket.DoubleEpisode,
                     hearingImpaired: ticket.HearingImpaired,
@@ -513,22 +513,22 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
         var result = await _client.UploadAsync(upload, _dryRun, cancellationToken).ConfigureAwait(false);
         var ok = !_dryRun && result.Status is >= 200 and < 300;
 
-        // F-M612 (Operator-Entscheidung 18.11.2026: „Brauchen wir die kennung irgendwo für? Wenn nicht
-        // kann es weg, schreiben wir keine oder eine eigene"): das Nachlesen der Kennung ist WEG.
-        // F-M488 hatte es eingebaut, weil die Seite auf den Upload keine Id zurueckgibt; nachgelesen
-        // wurde sie von der Folgenseite, mit 60 s Frist. Gemessen am 18.11.2026: **88 Versuche, 0
-        // lesbare Kennungen, je ~15 s Wartezeit** — bei einer Datei mit ~24 Spuren sechs Minuten
-        // Laufzeit fuer nichts. Gebraucht wird die Zahl nirgends: sie steht nur als Marke im Store
-        // („fuer tvst hochgeladen"), und `MarkOf` schreibt ohne sie die eigene Marke
-        // `own:tvsubtitles:<Zeit>:<hex>`. Adressiert wird die Seite nie mit dieser Nummer.
+        // F-M612 (operator decision 18.11.2026: "Do we need the identifier anywhere? If not
+        // it can go, we write none or our own"): reading the identifier back is GONE.
+        // F-M488 had built it in because the site returns no id on upload; it was read back
+        // from the episode page, with a 60 s deadline. Measured on 18.11.2026: **88 attempts, 0
+        // readable identifiers, ~15 s waiting each** — with a file of ~24 tracks that is six minutes
+        // of runtime for nothing. The number is needed nowhere: it only stands as a mark in the store
+        // ("uploaded for tvst"), and without it `MarkOf` writes the own mark
+        // `own:tvsubtitles:<Zeit>:<hex>`. The site is never addressed with this number.
         string? id = null;
 
-        // F-M642: ein erfolgreicher Pack schreibt seine Zeile — in SEINER Quelle, nicht in der von
-        // SubDL. Der Schluessel nennt die Quelle, deshalb kann der tvst-Pack den SubDL-Pack derselben
-        // Staffel nicht ueberschreiben. Gebucht wird nur, was wirklich hinausging: im Trockenlauf und
-        // ohne Store bleibt die Zeile aus. Die Folgen kommen aus dem Zip, das gerade gesendet wurde —
-        // was die Dateinamen nicht nennen, wird nicht geraten (F-M466: eine Zeile ohne Beleg ist
-        // schlimmer als keine).
+        // F-M642: a successful pack writes its row — in ITS source, not in SubDL's.
+        // The key names the source, which is why the tvst pack cannot overwrite the SubDL pack of the same
+        // season. Only what really went out is booked: in a dry run and
+        // without a store the row stays away. The episodes come from the zip that was just sent —
+        // what the file names do not name is not guessed (F-M466: a row without evidence is
+        // worse than none).
         if (ticket.SeasonPack && ok && _registry is not null && !string.IsNullOrWhiteSpace(ticket.ImdbId))
         {
             var episodes = TvSubtitlesClient.EpisodesInZip(ticket.Data);
@@ -539,14 +539,14 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
                 ticket.Language,
                 ticket.HearingImpaired,
                 ticket.Release,
-                // F-M612: die Seite gibt auf den Upload keine Kennung zurueck.
+                // F-M612: the site returns no identifier on upload.
                 packId: null,
                 episodes,
                 absorbedIds: null,
                 fingerprint: null,
                 source: PackEntity.TvSubtitlesSource));
 
-            // F-M681: die TMDb-Kennung steht am Pack, nicht nur am Ticket (sie fehlte an jedem Pack).
+            // F-M681: the TMDb id stands on the pack, not only on the ticket (it was missing on every pack).
             _registry.MarkAndFlush(() => _registry.SetPackTmdbId(
                 imdb, ticket.Season, ticket.Language, ticket.HearingImpaired,
                 PackEntity.TvSubtitlesSource, ticket.TmdbId));
@@ -560,7 +560,7 @@ public sealed class TvSubtitlesUploadEndpoint : IUploadEndpoint
             result.Response,
             !result.Sent,
             id,
-            // F-M609: der Status reist mit — 429/5xx sind keine Ablehnung, sondern keine Antwort.
+            // F-M609: the status travels along — 429/5xx are not a rejection but a missing answer.
             result.Sent ? result.Status : null);
     }
 }

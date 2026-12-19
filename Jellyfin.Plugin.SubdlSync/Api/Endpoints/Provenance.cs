@@ -17,8 +17,8 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M486/F-M487 (operator order 15.11.2026: "Kreuzkontamination bitte verhindern — ein Download von
-/// tvst soll nicht bei subdl hochgeladen werden und umgekehrt"): the provenance of a subtitle — which
+/// F-M486/F-M487 (operator order 15.11.2026: "please prevent cross-contamination — a download from
+/// tvst should not be uploaded to subdl and vice versa"): the provenance of a subtitle — which
 /// source it came from — and the one rule that keeps the two sources apart.
 /// <para>
 /// The store carries the provenance per subtitle (<c>Origin</c>, <c>OriginId</c>, schema 10). It is the
@@ -40,20 +40,20 @@ public static class Provenance
     public const string MovieSubtitles = "moviesubtitles";
 
     /// <summary>
-    /// Die vierte Quelle: opensubtitles.com. Derselbe Wert wie ihr Engine-Schlüssel
-    /// (<c>Sources.Os.OsEngine.SourceKey</c>) — die Registry wird über diesen Namen gefragt, und zwei
-    /// Schreibweisen für eine Quelle wären ein Sonderfall an jeder Aufrufstelle.
+    /// The fourth source: opensubtitles.com. The same value as its engine key
+    /// (<c>Sources.Os.OsEngine.SourceKey</c>) — the registry is asked by this name, and two
+    /// spellings for one source would be a special case at every call site.
     /// </summary>
     public const string OpenSubtitles = "os";
 
     /// <summary>
-    /// Die fünfte Quelle: subsource.net. Derselbe Wert wie ihr Engine-Schlüssel
-    /// (<c>Sources.Subsource.SubsourceEngine.SourceKey</c>) — die Registry wird über diesen Namen
-    /// gefragt.
+    /// The fifth source: subsource.net. The same value as its engine key
+    /// (<c>Sources.Subsource.SubsourceEngine.SourceKey</c>) — the registry is asked by this
+    /// name.
     /// <para>
-    /// Sie braucht — anders als <see cref="OpenSubtitles"/> — KEINEN Sonderfall in
-    /// <see cref="Parse"/>: ihr Aufzählungswert wird über <c>SourceSwitches.KeyOf</c> auf genau diesen
-    /// Namen abgebildet und die Schleife findet sie damit von selbst.
+    /// Unlike <see cref="OpenSubtitles"/> it needs NO special case in
+    /// <see cref="Parse"/>: its enumeration value is mapped onto exactly this name via
+    /// <c>SourceSwitches.KeyOf</c>, and the loop therefore finds it by itself.
     /// </para>
     /// </summary>
     public const string Subsource = "subsource";
@@ -65,10 +65,10 @@ public static class Provenance
     /// <returns>The value the store keeps.</returns>
     public static string Name(SubtitleProvider provider)
     {
-        // F-M769: der Wert ist der SITZ der Quelle — Schlüssel und gespeicherter Name sind derselbe.
-        // Damit gibt es keine zweite Tabelle, die bei einer fünften Quelle nachgezogen werden müsste.
-        // Der Rückfall bleibt SubDL: das war der erste Wert im Store, und ein Aufzählungswert, den
-        // dieser Build nicht kennt, bekommt keinen fremden Namen geliehen.
+        // F-M769: the value is the source's SEAT — key and stored name are the same.
+        // That means there is no second table that would have to be updated for a fifth source.
+        // The fallback stays SubDL: that was the first value in the store, and an enumeration value
+        // this build does not know does not get a foreign name lent to it.
         return Sources.SourceRegistry.Seat(Sources.SourceSwitches.KeyOf(provider))?.Key ?? Subdl;
     }
 
@@ -86,10 +86,10 @@ public static class Provenance
 
         string wert = origin.Trim();
 
-        // F-M769: gesucht wird der Aufzählungswert, dessen SCHLÜSSEL dem gespeicherten Namen entspricht.
-        // Die eine Ausnahme ist die vierte Quelle: ihr gespeicherter Name (<c>os</c>) ist nicht der Name
-        // ihres Aufzählungswerts — sie steht deshalb als einziger Sonderfall hier, bis Schritt B die
-        // Aufzählung ganz aus dem Bestand nimmt.
+        // F-M769: what is searched for is the enumeration value whose KEY matches the stored name.
+        // The one exception is the fourth source: its stored name (<c>os</c>) is not the name
+        // of its enumeration value — it therefore stands here as the only special case, until step B
+        // removes the enumeration from the store entirely.
         if (string.Equals(wert, OpenSubtitles, StringComparison.OrdinalIgnoreCase))
         {
             return SubtitleProvider.OpenSubtitles;
@@ -104,47 +104,47 @@ public static class Provenance
             }
         }
 
-        // Unbekanntes wird übersprungen, nicht geraten.
+        // Unknown values are skipped, not guessed.
         return null;
     }
 
     /// <summary>
-    /// F-M487 (verschaerft durch Operator-Anweisung 15.11.2026: "Herkunft subdl: nie zurueck zu subdl, nie
-    /// zu tvst"): darf dieser Untertitel zu jener Quelle?
+    /// F-M487 (tightened by operator instruction 15.11.2026: "provenance subdl: never back to subdl, never
+    /// to tvst"): may this subtitle go to that source?
     /// <para>
-    /// UNBEKANNTE Herkunft ist ueberall erlaubt — eine Handkopie, eine eingebettete Spur oder eine alte
-    /// Zeile sagt nichts darueber, woher der Text kommt, und sie abzuweisen hiesse, die eigenen Dateien des
-    /// Operators nicht mehr zu veroeffentlichen. Eine BEKANNTE Herkunft ist NIRGENDS mehr erlaubt: was von
-    /// SubDL heruntergeladen wurde, geht weder zurueck zu SubDL (Reup) noch zu tvsubtitles.net
-    /// (Kreuzkontamination), und ein tvst-Download genauso wenig in die eine wie in die andere Richtung.
-    /// Ein Download ist ein Fund, kein eigener Kandidat — er wird nicht veroeffentlicht.
+    /// UNKNOWN provenance is allowed everywhere — a hand copy, an embedded track or an old
+    /// row says nothing about where the text comes from, and rejecting it would mean no longer
+    /// publishing the operator's own files. A KNOWN provenance is allowed NOWHERE any more: what was
+    /// downloaded from SubDL goes neither back to SubDL (reup) nor to tvsubtitles.net
+    /// (cross-contamination), and a tvst download just as little in either direction.
+    /// A download is a find, not an own candidate — it is not published.
     /// </para>
     /// <para>
-    /// Der Parameter <paramref name="target"/> bleibt in der Signatur, weil jeder Aufrufer die Frage JE
-    /// QUELLE stellt und der Grund im Log je Quelle genannt wird; die Antwort haengt seit der
-    /// Verschaerfung nur noch an der Herkunft.
+    /// The parameter <paramref name="target"/> stays in the signature because every caller asks the question PER
+    /// SOURCE and the reason is named per source in the log; since the tightening the answer
+    /// depends only on the provenance.
     /// </para>
     /// </summary>
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
     /// <param name="target">The source that would take the upload.</param>
     /// <returns>True when the upload may go there.</returns>
     /// <summary>
-    /// F-M721: die Quelle zu einem Schluessel — der Weg, den die Kette geht, wenn sie die Registry
-    /// abarbeitet und nur den Schluessel hat. Unbekannt gibt null (dann fragt der Aufrufer weiter).
+    /// F-M721: the source for a key — the way the chain goes when it works through the registry
+    /// and has only the key. Unknown yields null (then the caller asks on).
     /// </summary>
-    /// <param name="key">Der Quellenschluessel.</param>
-    /// <returns>Die Quelle, oder null.</returns>
+    /// <param name="key">The source key.</param>
+    /// <returns>The source, or null.</returns>
     public static SubtitleProvider? Provider(string? key) => Parse(key);
 
     /// <summary>
-    /// F-M722: die eine Frage — und sie hat KEINEN Zielparameter, weil die Antwort nicht vom Ziel
-    /// abhaengt. Operator-Kritik 23.11.2026: „Genau das klingt falsch" — eine Funktion, die einen
-    /// Quellenschluessel entgegennimmt und ihn mit <c>_ = target;</c> wegwirft, behauptet eine
-    /// Zielabhaengigkeit, die es nicht gibt. Wer sie liest, sucht eine Quelle, die es nicht gibt.
+    /// F-M722: the one question — and it has NO target parameter, because the answer does not
+    /// depend on the target. Operator criticism 23.11.2026: "Exactly that sounds wrong" — a function that
+    /// takes a source key and throws it away with <c>_ = target;</c> claims a
+    /// target dependence that does not exist. Whoever reads it looks for a source that does not exist.
     /// <para>
-    /// Die Antwort haengt allein an der Herkunft: bekannt (der Text wurde bei irgendeiner Quelle
-    /// heruntergeladen) heisst NEIN fuer jede Quelle — kein Reup, keine Kreuzkontamination. Unbekannt
-    /// heisst JA; dann entscheiden je Ziel nur noch Schalter und Marke.
+    /// The answer hangs on the provenance alone: known (the text was downloaded at some source)
+    /// means NO for every source — no reup, no cross-contamination. Unknown
+    /// means YES; then only switches and mark decide per target.
     /// </para>
     /// </summary>
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
@@ -152,8 +152,8 @@ public static class Provenance
     public static bool MayUpload(string? origin) => Parse(origin) is null;
 
     /// <summary>
-    /// F-M500: der Satz, mit dem eine gesperrte Herkunft im Log steht — er nennt WOHER der Text kommt und
-    /// warum er nirgends mehr hochgeht. <c>null</c>, wenn die Herkunft unbekannt ist (dann sperrt nichts).
+    /// F-M500: the sentence with which a blocked provenance appears in the log — it names WHERE the text comes from and
+    /// why it no longer goes up anywhere. <c>null</c> when the provenance is unknown (then nothing blocks).
     /// </summary>
     /// <param name="origin">The stored provenance (null/empty = not known).</param>
     /// <returns>The sentence for the log, or null.</returns>
@@ -163,7 +163,7 @@ public static class Provenance
             : null;
 
     /// <summary>
-    /// F-M488 (operator decision 15.11.2026: "aber dann vergeben wir eine upload id"): an upload always
+    /// F-M488 (operator decision 15.11.2026: "but then we assign an upload id"): an upload always
     /// gets a mark. When the source reports its own id, that id is used. When it does not — tvsubtitles.net
     /// answers the upload without one — the plugin mints its own, prefixed <c>own:</c> so nobody ever
     /// mistakes it for an id of the site. That is the difference between "we uploaded it and know where"

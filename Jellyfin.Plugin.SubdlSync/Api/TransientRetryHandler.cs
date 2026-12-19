@@ -155,7 +155,7 @@ public sealed class TransientRetryHandler : DelegatingHandler
         byte[]? body = null;
         if (request.Content != null)
         {
-            // F-M968: ein eigener Rumpf (Upload) ist zwar nicht fremd, aber auch er wird begrenzt.
+            // F-M968: an own body (upload) is not foreign, but it is limited as well.
             body = await BodyLimit.ReadAsync(
                        new HttpResponseMessage { Content = request.Content },
                        BodyLimit.RetryBody,

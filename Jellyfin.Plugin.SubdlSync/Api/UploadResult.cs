@@ -40,60 +40,60 @@ public class UploadResult
     public string? SourceId { get; init; }
 
     /// <summary>
-    /// Gets F-M734: was mit dem TITEL geschah, als der Auftrag ihn mitbringen sollte (EnsureTitle). Die
-    /// Titel-Leiter des Ablaufs entscheidet daran, ob sie wiederholen darf (nur wenn nichts gesendet
-    /// wurde), ob das Paar entschieden ist (Titel belegt, Kennung fehlt) oder ob der Titel zubleibt.
+    /// Gets F-M734: what happened to the TITLE when the job was supposed to bring it along (EnsureTitle). The
+    /// flow's title ladder decides from it whether it may retry (only when nothing was sent),
+    /// whether the pair is decided (title proven, identifier missing) or whether the title stays closed.
     /// </summary>
     public Sources.SourceTitleAnswer Title { get; set; } = Sources.SourceTitleAnswer.NotAsked;
 
     /// <summary>
-    /// F-M603 (Operator-Entscheidung 18.11.2026, Weg „A"): die Quelle hat den Versuch ANGENOMMEN, aber
-    /// keine verwertbare Kennung zurückgegeben. Gemessen an moviesubtitles.org: <c>add-movie.php</c>
-    /// antwortet <c>200</c>, die angelegte Filmnummer ist danach nicht auslesbar — und ohne Marke blieb
-    /// das Paar für immer offen. Die Datei kehrte in JEDEN Lauf zurück, wurde erneut entpackt und
-    /// endete mit 0 Uploads (18.11.2026, „The End Of Oak Street": 209 „still open"-Zeilen, 176 SKIPs,
-    /// 0 Uploads, ~20 s je Lauf).
+    /// F-M603 (operator decision 18.11.2026, route "A"): the source ACCEPTED the attempt but
+    /// returned no usable identifier. Measured on moviesubtitles.org: <c>add-movie.php</c>
+    /// answers <c>200</c>, the film number it created cannot be read out afterwards — and without a marker
+    /// the pair stayed open forever. The file returned in EVERY run, was unpacked again and
+    /// ended with 0 uploads (18.11.2026, "The End Of Oak Street": 209 "still open" lines, 176 SKIPs,
+    /// 0 uploads, ~20 s per run).
     /// <para>
-    /// Das Ergebnis ist bewusst KEIN <see cref="Ok"/>: die Statistik soll nicht „hochgeladen" behaupten,
-    /// was die Seite nicht bestätigt hat. Es ist ein SKIP mit Beleg — die Marke wird geschrieben, das
-    /// Paar ist damit entschieden, und der Lauf wiederholt den Versuch nicht.
+    /// The result is deliberately NOT an <see cref="Ok"/>: the statistics must not claim "uploaded"
+    /// what the site did not confirm. It is a SKIP with proof — the marker is written, the
+    /// pair is thereby decided, and the run does not repeat the attempt.
     /// </para>
     /// </summary>
     public bool SourceAccepted { get; private init; }
 
     /// <summary>
-    /// F-M609 (Operator-Anweisung 18.11.2026: „Wieso nehmen wir nicht alles was nicht akzetanz ist, als
-    /// Ablehnung und schließen das paar?" — und „Verbindung zu / keine Antwort ist was anderes als kein
-    /// positives verdict"): das URTEIL des Versuchs, in drei trennbaren Faellen.
+    /// F-M609 (operator instruction 18.11.2026: "Why don't we take everything that is not acceptance as
+    /// a rejection and close the pair?" — and "connection to / no answer is something else than no
+    /// positive verdict"): the attempt's VERDICT, in three separable cases.
     /// <para>
-    /// <see cref="UploadVerdict.Refused"/> schliesst das Paar: es gibt eine Entscheidung, sei es die der
-    /// Seite oder eine unserer eigenen Vorpruefungen (Staffel ausserhalb des Formulars, kein TMDb-Eintrag,
-    /// Kennung nicht bespielbar). <see cref="UploadVerdict.NoVerdict"/> schliesst NICHTS: hier hat niemand
-    /// entschieden — Timeout, Verbindungsfehler, 429, 5xx, Stundendeckel, Abbruch. Der naechste Lauf fragt
-    /// neu, sonst waere die IP-Sperre vom 17.11.2026 (21:25-22:41) zum Dauerurteil fuer jeden Untertitel
-    /// geworden, der in diesen 76 Minuten angefragt wurde.
+    /// <see cref="UploadVerdict.Refused"/> closes the pair: there is a decision, be it the
+    /// site's or one of our own pre-checks (season outside the form, no TMDb entry,
+    /// identifier not playable). <see cref="UploadVerdict.NoVerdict"/> closes NOTHING: here nobody
+    /// decided — timeout, connection error, 429, 5xx, hourly cap, cancellation. The next run asks
+    /// again, otherwise the IP block of 17.11.2026 (21:25-22:41) would have become a permanent verdict for every subtitle
+    /// that was requested within those 76 minutes.
     /// </para>
     /// </summary>
     public UploadVerdict Verdict { get; private init; } = UploadVerdict.Refused;
 
     /// <summary>
-    /// F-M685: der Klartext der Quelle, wenn sie einen nennt — etwa
-    /// „Duplicate upload: identical file already published". <see cref="Reason"/> bleibt daneben unser
-    /// kurzer Grund; dieser hier ist der Satz der Seite, damit ein Urteil im Wortlaut der Quelle steht
-    /// und nicht in unserer Übersetzung.
+    /// F-M685: the source's plain text, when it names one — for example
+    /// "Duplicate upload: identical file already published". <see cref="Reason"/> stays our
+    /// short reason alongside; this one is the site's sentence, so that a verdict stands in the source's wording
+    /// and not in our translation.
     /// </summary>
     public string? SourceText { get; init; }
 
     /// <summary>
-    /// F-M685: war der Versuch nur VORÜBERGEHEND unmöglich (429, Stundendeckel)? Dann ist die Quelle
-    /// „beschäftigt" — ein echter Ausgang, kein „weiß nicht". Ein Timeout, ein Verbindungsfehler oder
-    /// ein Abbruch ist das NICHT; der bleibt ohne Antwort und damit ohne Urteil.
+    /// F-M685: was the attempt only TEMPORARILY impossible (429, hourly cap)? Then the source is
+    /// "busy" — a real outcome, not "don't know". A timeout, a connection error or
+    /// a cancellation is NOT that; it stays without an answer and thus without a verdict.
     /// </summary>
     public bool TemporarilyBusy { get; private init; }
 
     /// <summary>
-    /// F-M685: hat niemand entschieden (Timeout, Verbindungsfehler, 5xx, Deckel, Abbruch)? Die Frage
-    /// steht hier, damit kein Aufrufer die Werteliste des Urteils nachbauen muss.
+    /// F-M685: did nobody decide (timeout, connection error, 5xx, cap, cancellation)? The question
+    /// stands here so that no caller has to rebuild the verdict's value list.
     /// </summary>
     public bool Unanswered => Verdict == UploadVerdict.NoVerdict;
 
@@ -105,10 +105,10 @@ public class UploadResult
     public Configuration.SubtitleProvider? Source { get; set; }
 
     /// <summary>
-    /// F-M763 (Bediener-Entscheidung 26.11.2026: „2. Für upload und download" — die Statistik zählt je
-    /// Quelle): wie viele Quellen diesen Text angenommen haben. Die Kette fragt alle zuständigen Quellen;
-    /// bis hierher zählte der Aufrufer eine Lieferung, egal wie viele Quellen sie bekamen. Vorgabe 1, weil
-    /// ein Versand an genau eine Quelle (Sammelstufe, Nachlauf) eine Zustellung ist.
+    /// F-M763 (operator decision 26.11.2026: "2. For upload and download" — the statistics count per
+    /// source): how many sources accepted this text. The chain asks all responsible sources;
+    /// until now the caller counted one delivery, regardless of how many sources received it. Default 1, because
+    /// a send to exactly one source (batch stage, follow-up) is one delivery.
     /// </summary>
     public int AcceptedSources { get; set; } = 1;
 
@@ -132,12 +132,12 @@ public class UploadResult
         => new() { Ok = true, Response = response, Verdict = UploadVerdict.Accepted };
 
     /// <summary>
-    /// F-M687: dasselbe, mit der Kennung, die die Quelle in ihrer Antwort genannt hat — für einen
-    /// Behälter ist das die eine Zahl, die seine Folgen an EIN entferntes Objekt bindet (F-M414).
+    /// F-M687: the same, with the identifier that the source named in its answer — for a
+    /// container that is the one number that binds its episodes to ONE remote object (F-M414).
     /// </summary>
-    /// <param name="response">Die rohe Antwort.</param>
-    /// <param name="sourceId">Die Kennung aus der Antwort, oder null.</param>
-    /// <returns>Das Ergebnis.</returns>
+    /// <param name="response">The raw response.</param>
+    /// <param name="sourceId">The identifier from the response, or null.</param>
+    /// <returns>The result.</returns>
     public static UploadResult Success(System.Text.Json.JsonDocument? response, string? sourceId)
         => new() { Ok = true, Response = response, SourceId = sourceId, Verdict = UploadVerdict.Accepted };
 
@@ -147,46 +147,46 @@ public class UploadResult
     public static UploadResult Failed(string reason) => new() { Ok = false, Reason = reason };
 
     /// <summary>
-    /// F-M687: das NEIN einer Quelle — mit ihrem Klartext daneben. <see cref="Reason"/> bleibt der kurze
-    /// Grund, mit dem der Lauf rechnet; <see cref="SourceText"/> ist der Satz der Seite, damit ein Urteil
-    /// im Wortlaut der Quelle im Bestand steht und nicht in unserer Übersetzung (F-M685).
+    /// F-M687: a source's NO — with its plain text alongside. <see cref="Reason"/> stays the short
+    /// reason the run computes with; <see cref="SourceText"/> is the site's sentence, so that a verdict
+    /// stands in the store in the source's wording and not in our translation (F-M685).
     /// </summary>
-    /// <param name="reason">Der kurze Grund.</param>
-    /// <param name="sourceText">Der Klartext der Quelle.</param>
-    /// <returns>Das Ergebnis.</returns>
+    /// <param name="reason">The short reason.</param>
+    /// <param name="sourceText">The source's plain text.</param>
+    /// <returns>The result.</returns>
     public static UploadResult Refused(string reason, string? sourceText)
         => new() { Ok = false, Reason = reason, SourceText = sourceText };
 
     /// <summary>
-    /// F-M687: der EINE Ausgang der Grenze (<see cref="Sources.SourceOutcome"/>) in das Urteil der
-    /// Kette — die einzige Stelle, an der eine Antwort der Quelle zu einem Urteil wird, und damit die
-    /// einzige Stelle, an der die vier Fälle auseinandergehen:
+    /// F-M687: the boundary's ONE outcome (<see cref="Sources.SourceOutcome"/>) in the chain's
+    /// verdict — the only place where a source's answer becomes a verdict, and thereby the
+    /// only place where the four cases diverge:
     /// <list type="bullet">
-    /// <item><c>Accepted</c> → <see cref="UploadVerdict.Accepted"/>: das Urteil ist geschlossen
+    /// <item><c>Accepted</c> → <see cref="UploadVerdict.Accepted"/>: the verdict is closed
     /// (<c>upload.UploadedAt</c>).</item>
-    /// <item><c>Rejected</c> → <see cref="UploadVerdict.Refused"/>: abgelehnt, mit dem Klartext der
-    /// Quelle.</item>
-    /// <item><c>Busy</c> → <see cref="UploadVerdict.NoVerdict"/> mit <see cref="TemporarilyBusy"/>: KEIN
-    /// Urteil. Die Zeile bleibt offen, der nächste Lauf fragt neu (F-M609/F-M649).</item>
-    /// <item><c>Failed</c> → <see cref="UploadVerdict.NoVerdict"/>: ebenfalls kein Urteil — Netz,
-    /// Anmeldung oder Unbekanntes; protokolliert, nichts geschlossen.</item>
+    /// <item><c>Rejected</c> → <see cref="UploadVerdict.Refused"/>: refused, with the source's
+    /// plain text.</item>
+    /// <item><c>Busy</c> → <see cref="UploadVerdict.NoVerdict"/> with <see cref="TemporarilyBusy"/>: NO
+    /// verdict. The row stays open, the next run asks again (F-M609/F-M649).</item>
+    /// <item><c>Failed</c> → <see cref="UploadVerdict.NoVerdict"/>: likewise no verdict — network,
+    /// login or the unknown; logged, nothing closed.</item>
     /// </list>
     /// <para>
-    /// „Schon vorhanden" bleibt dabei ein SKIP mit dem Kurzgrund <c>duplicate-content</c> und dem
-    /// Klartext daneben: der Koordinator erkennt daran die Ablehnung eines Behälters samt
-    /// Fingerabdruck (F-M644), und die Einzelspur wird über den Inhalt entschieden (F-M298), nicht über
-    /// das Wort der Quelle.
+    /// "Already present" remains a SKIP with the short reason <c>duplicate-content</c> and the
+    /// plain text alongside: from that the coordinator recognises a container's rejection together with
+    /// its fingerprint (F-M644), and the single track is decided by content (F-M298), not by
+    /// the source's word.
     /// </para>
     /// </summary>
-    /// <param name="answer">Die Antwort des Auftrags.</param>
-    /// <returns>Das Ergebnis, das die Kette liest.</returns>
+    /// <param name="answer">The job's answer.</param>
+    /// <returns>The result that the chain reads.</returns>
     /// <summary>
-    /// F-M734: traegt die Titel-Antwort des Auftrags an das Ergebnis. Sie ist das Einzige, was der Ablauf
-    /// aus der Antwort ausserhalb des Ausgangs noch braucht (Leiter, Kennung in den Bestand).
+    /// F-M734: carries the job's title answer onto the result. It is the only thing the flow
+    /// still needs from the answer beyond the outcome (ladder, identifier into the store).
     /// </summary>
-    /// <param name="ergebnis">Das Ergebnis des Versands.</param>
-    /// <param name="answer">Die Antwort der Engine.</param>
-    /// <returns>Dasselbe Ergebnis, mit der Titel-Antwort.</returns>
+    /// <param name="ergebnis">The result of the send.</param>
+    /// <param name="answer">The engine's answer.</param>
+    /// <returns>The same result, with the title answer.</returns>
     private static UploadResult MitTitel(UploadResult ergebnis, Sources.SourceSendAnswer answer)
     {
         ergebnis.Title = answer.Title;
@@ -212,35 +212,35 @@ public class UploadResult
                     answer);
 
             default:
-                // Failed: niemand hat entschieden. Protokolliert wird das beim Aufrufer — hier steht
-                // nur, dass es KEIN Urteil ist.
+                // Failed: nobody decided. Logging happens at the caller — here it only
+                // states that this is NO verdict.
                 return MitTitel(NoVerdict(answer.Reason ?? "no answer"), answer);
         }
     }
 
     /// <summary>
-    /// F-M687: die Worte, mit denen eine Quelle „das habe ich schon" sagt — dieselben, an denen der
-    /// SubDL-Client seine Einordnung festmacht (<c>already exist</c>/<c>identical file already
-    /// published</c>/<c>duplicate</c>). Die Einordnung ist eine Aussage über den INHALT und gilt für
-    /// jede Quelle gleich.
+    /// F-M687: the words with which a source says "I already have this" — the same ones the
+    /// SubDL client keys its classification on (<c>already exist</c>/<c>identical file already
+    /// published</c>/<c>duplicate</c>). The classification is a statement about the CONTENT and applies to
+    /// every source alike.
     /// </summary>
-    /// <param name="text">Der Klartext der Quelle.</param>
-    /// <returns>Wahr, wenn die Quelle den Inhalt als schon vorhanden abgelehnt hat.</returns>
+    /// <param name="text">The source's plain text.</param>
+    /// <returns>True if the source refused the content as already present.</returns>
     private static bool IsDuplicate(string text)
         => text.Contains("already exist", StringComparison.OrdinalIgnoreCase)
             || text.Contains("identical file already published", StringComparison.OrdinalIgnoreCase)
             || text.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// F-M609/F-M685: keine Antwort — Timeout, Verbindungsfehler, 5xx, Deckel, Abbruch durch uns.
-    /// KEIN Urteil der Quelle, deshalb bleibt das Paar offen und der naechste Lauf fragt neu.
+    /// F-M609/F-M685: no answer — timeout, connection error, 5xx, cap, cancellation by us.
+    /// NO verdict from the source, therefore the pair stays open and the next run asks again.
     /// <para>
-    /// F-M685: <paramref name="busy"/> trennt „vorübergehend nicht möglich" (429, Stundendeckel) von
-    /// „niemand hat geantwortet" (Timeout, Netz). Nur das Erste ist ein Ausgang der Quelle.
+    /// F-M685: <paramref name="busy"/> separates "temporarily not possible" (429, hourly cap) from
+    /// "nobody answered" (timeout, network). Only the first is an outcome of the source.
     /// </para>
     /// </summary>
     /// <param name="reason">What went wrong.</param>
-    /// <param name="busy">True nur fuer 429 und den Stundendeckel.</param>
+    /// <param name="busy">True only for 429 and the hourly cap.</param>
     /// <returns>The result.</returns>
     public static UploadResult NoVerdict(string reason, bool busy = false)
         => new() { Ok = false, Reason = reason, Verdict = UploadVerdict.NoVerdict, TemporarilyBusy = busy };
@@ -249,7 +249,7 @@ public class UploadResult
     /// Creates a skip result.
     /// </summary>
     /// <param name="reason">Why the attempt was skipped.</param>
-    /// <param name="sourceText">F-M685: der Klartext der Quelle, wenn sie einen genannt hat.</param>
+    /// <param name="sourceText">F-M685: the source's plain text, when it named one.</param>
     /// <returns>The result.</returns>
     public static UploadResult Skipped(string reason, string? sourceText = null)
         => new() { Ok = false, SkippedItem = true, Reason = reason, SourceText = sourceText };

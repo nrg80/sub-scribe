@@ -7,19 +7,19 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M969: macht aus einem fremden Text eine einzige Protokollzeile. Dateinamen kommen von der
-/// Platte und aus fremden Antworten; ein Zeilenumbruch darin wuerde einen zweiten, erfundenen
-/// Eintrag erzeugen (CodeQL <c>cs/log-forging</c>). Steuerzeichen werden zu Leerzeichen, die Laenge
-/// bleibt begrenzt.
+/// F-M969: turns foreign text into a single log line. File names come from the
+/// disk and from foreign responses; a line break inside one would create a second, invented
+/// entry (CodeQL <c>cs/log-forging</c>). Control characters become spaces, the length
+/// stays bounded.
 /// </summary>
 public static class LogSafe
 {
-    /// <summary>Laengste durchgereichte Zeichenkette in einer Protokollzeile.</summary>
+    /// <summary>Longest pass-through string in a log line.</summary>
     public const int MaxLength = 300;
 
-    /// <summary>Entschaerft einen fremden Text fuer eine Protokollzeile.</summary>
-    /// <param name="value">Der fremde Text.</param>
-    /// <returns>Eine Zeile ohne Steuerzeichen, hoechstens <see cref="MaxLength"/> Zeichen.</returns>
+    /// <summary>Sanitises foreign text for a log line.</summary>
+    /// <param name="value">The foreign text.</param>
+    /// <returns>One line without control characters, at most <see cref="MaxLength"/> characters.</returns>
     public static string Line(string? value)
     {
         if (string.IsNullOrEmpty(value))
@@ -36,8 +36,8 @@ public static class LogSafe
                 break;
             }
 
-            // F-M970: Zeilentrenner (U+2028/U+2029) und Bidi-Steuerzeichen brechen in manchen
-            // Protokollansichten ebenfalls um bzw. stellen den Text verdreht dar.
+            // F-M970: line separators (U+2028/U+2029) and bidi control characters also break
+            // in some log views or render the text reversed.
             sb.Append(IsUnsafe(c) ? ' ' : c);
         }
 

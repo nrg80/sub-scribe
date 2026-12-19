@@ -8,13 +8,13 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M931: liest Untertiteldateien mit Zeichensatz-Ersatzweg.
+/// F-M931: reads subtitle files with a character-set fallback.
 /// <para>
-/// Der Downloadweg hat den Ersatzweg seit F-M187/F-M536 (<c>DownloadPipeline.DecodeSrt</c>). Die
-/// Dateien, die schon in der Bibliothek liegen, gingen bisher an ihm vorbei: <c>File.ReadAllTextAsync</c>
-/// liest UTF-8 und ersetzt jede ungültige Folge durch <c>U+FFFD</c>. Gemessen an einer russischen
-/// Datei in cp1251: von 1.547 Zeilen blieben 31 als Sprechzeilen übrig, weil die Geräuschregel auf
-/// Buchstaben prüft und das Ersatzzeichen keiner ist.
+/// The download path has had the fallback since F-M187/F-M536 (<c>DownloadPipeline.DecodeSrt</c>). The
+/// files that already sit in the library have so far bypassed it: <c>File.ReadAllTextAsync</c>
+/// reads UTF-8 and replaces every invalid sequence with <c>U+FFFD</c>. Measured on a Russian
+/// file in cp1251: of 1,547 lines, 31 remained as speech lines, because the noise rule checks for
+/// letters and the replacement character is not one.
 /// </para>
 /// </summary>
 public static class SubtitleTextDecoding
@@ -67,7 +67,7 @@ public static class SubtitleTextDecoding
         }
         catch (DecoderFallbackException)
         {
-            // Kein UTF-8 — jetzt greift der Ersatzweg.
+            // Not UTF-8 — now the fallback takes effect.
         }
 
         int codepage = CodepageFor(language);

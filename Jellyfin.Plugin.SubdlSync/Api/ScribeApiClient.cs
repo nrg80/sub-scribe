@@ -37,12 +37,12 @@ public sealed class ScribeApiClient
     // F-M63 (user decision 09.09.2026 "official endpoint"): the official documented API
     // host is https://api.subdl.com (subdl.com/api-doc lists it for search, upload and /me;
     // api3.subdl.com appears NOWHERE in the docs — it is an undocumented mirror).
-    // F-M683: public, weil die Feldbeschreibung der SubDL-Quelle ihre Vorgabe von HIER nimmt — nicht
-    // von einer zweiten, abgetippten Adresse, die beim nächsten Wechsel daneben läge.
+    // F-M683: public, because the field description of the SubDL source takes its default from HERE — not
+    // from a second, hand-typed address that would sit next to it at the next change.
     public const string ApiBase = "https://api.subdl.com";
     private readonly HttpClient _http;
 
-    // F-M369/F-M386 (operator order 02.11.2026: "nur noch den Platten-Cache"): ONE archive cache,
+    // F-M369/F-M386 (operator order 02.11.2026: "only the disk cache from now on"): ONE archive cache,
     // and it is the disk cache. It answers inside a run as well — the pack is fetched once and
     // every further episode of it is a read from disk — so the run-scoped layer that used to sit
     // in front of it was removed rather than kept alongside. Two layers meant two code paths and
@@ -58,7 +58,7 @@ public sealed class ScribeApiClient
     /// <summary>
     /// F-M529: the fields of the LAST search that arrived in a shape SubDL's documentation does not
     /// allow, each naming the affected subtitle and attribute. The affected hits are dropped, not
-    /// repaired — the operator's rule (17.11.2026): "Solche subs einfach rejected und Zähler hoch."
+    /// repaired — the operator's rule (17.11.2026): "Just reject such subs and bump the counter."
     /// </summary>
     public IReadOnlyList<JsonAnomalyRecord> LastJsonMismatches { get; private set; } = Array.Empty<JsonAnomalyRecord>();
 
@@ -66,9 +66,9 @@ public sealed class ScribeApiClient
     public int LastRejectedByFormat { get; private set; }
 
     /// <summary>
-    /// F-M866: der HTTP-Status der LETZTEN Suchantwort dieses Clients, 0 wenn keine kam. Der Lauf liest
-    /// ihn, damit „0 hit(s)" und „keine Antwort" zwei verschiedene Aussagen bleiben und eine leere
-    /// Antwort nicht wie eine Systemstörung aussieht.
+    /// F-M866: the HTTP status of the LAST search answer of this client, 0 when none came. The run reads
+    /// it so that "0 hit(s)" and "no answer" stay two different statements and an empty
+    /// answer does not look like a system fault.
     /// </summary>
     public int LastStatus { get; private set; }
 
@@ -102,8 +102,8 @@ public sealed class ScribeApiClient
     {
         _http = http;
 
-        // F-M532: die Parser der uebrigen Antworten (Quota, eigene Liste, Filmblock, Upload) haben
-        // keinen eigenen Logger — ihre Befunde kommen hier durch dieselbe Tuer wie die Suchantwort.
+        // F-M532: the parsers of the other answers (quota, own list, movie block, upload) have
+        // no logger of their own — their findings come through the same door as the search answer here.
         ScribeFieldSchema.OnMismatch = (f, context) => LogInfo(
             $"[Sub Scribe] Metadata format mismatch ({context}).\n"
             + $"Attribute: {f.Path} (documented: {f.Documented}, received: {f.Received})");
@@ -178,9 +178,9 @@ public sealed class ScribeApiClient
     public int TransientRetrySeconds { get; private set; }
 
     // ==================== F-M152 (rev.10) — v2 rate state ====================
-    // JEDER v2-Response traegt x-ratelimit-limit/remaining/reset (live
-    // verifiziert 17.09.2026). Diese Props halten den letzten Stand —
-    // kein Extra-Call noetig. /me wird NICHT mehr angerufen.
+    // EVERY v2 response carries x-ratelimit-limit/remaining/reset (verified
+    // live 17.09.2026). These props hold the last state —
+    // no extra call needed. /me is NO longer called.
 
     /// <summary>F-M152: last v2 x-ratelimit-limit value (API daily limit, 2000).</summary>
     public int? V2RateLimit { get; private set; }
@@ -244,7 +244,7 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M906 (operator finding 05.12.2026, „SubDL lief gestern auch ins api Limit"): true when the last
+    /// F-M906 (operator finding 05.12.2026, "SubDL ran into the api limit yesterday too"): true when the last
     /// 429 named the allowance itself in its body — <c>{"error":"daily_limit","message":"Daily Limit"}</c>
     /// (measured live 04.12.2026 13:41, 13:56 and 22:04) — WITHOUT any <c>x-ratelimit-*</c> header and
     /// without <c>retry-after</c>.
@@ -454,7 +454,7 @@ public sealed class ScribeApiClient
                 {
                     if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckQuota(quotaDoc.RootElement), "quota answer"))
                     {
-                        // Der Zaehlerstand ist unbrauchbar: melden und wie "unbekannt" behandeln.
+                        // The counter value is unusable: report it and treat it as "unknown".
                         return QuotaRead.Unreadable;
                     }
                 }
@@ -508,7 +508,7 @@ public sealed class ScribeApiClient
     /// Gets the User-Agent the plugin's HTTP clients carry: the product name plus the REAL assembly
     /// version.
     /// <para>
-    /// Operator correction 16.11.2026 („Subdl scribe stimmt aber nicht mehr"): the product has been
+    /// Operator correction 16.11.2026 ("Subdl scribe is no longer right"): the product has been
     /// called "Sub Scribe" since the rename, so the agent names the product, not the old project.
     /// <para>
     /// Until 10.10.2026 this was the fixed literal "Jellyfin.Plugin.SubdlSync/1.0", so every
@@ -553,27 +553,27 @@ public sealed class ScribeApiClient
     /// <returns>The client, owned by the caller.</returns>
     public static HttpClient NewHttpClient(TimeSpan? timeout = null)
     {
-        // F-M812 (Betreiber-Anweisung 29.11.2026: „Das api rate limit auf die api calls, das andere
-        // limit auf upload/download" und „wie die anderen auch"): Die Drosselung gehört an den
-        // API-Aufruf, nicht an den Abruf — und sie gehört in DIESE eine Stelle.
+        // F-M812 (operator instruction 29.11.2026: "The api rate limit on the api calls, the other
+        // limit on upload/download" and "like the others too"): the throttling belongs on the
+        // API call, not on the fetch — and it belongs in THIS one place.
         //
-        // Gemessen war das Gegenteil: die Kette aus der Registrierung (SubDL, TMDb) trug
-        // `PacingHandler`, alle hier gebauten Ketten nicht — also tvsubtitles, moviesubtitles UND die
-        // vierte Quelle. Deren Aufrufe liefen ungebremst; ein Lauf zeigte 4 Anfragen in 1–2 Sekunden,
-        // während die dokumentierte Obergrenze bei 40 Anfragen je 10 Sekunden liegt (≈4/s). Der
-        // Kommentar an `PacingHandler` behauptete „jede HTTP-Kette des Plugins" — wahr war es nur für
-        // die eine Kette. Deshalb sitzt die Pause jetzt hier: wer einen Client baut, bekommt sie mit,
-        // und eine fünfte Quelle erbt sie, ohne davon zu wissen.
+        // What was measured was the opposite: the chain built from the registration (SubDL, TMDb) carried
+        // `PacingHandler`, none of the chains built here did — so tvsubtitles, moviesubtitles AND the
+        // fourth source. Their calls ran unthrottled; one run showed 4 requests in 1–2 seconds,
+        // while the documented ceiling is 40 requests per 10 seconds (≈4/s). The
+        // comment on `PacingHandler` claimed "every HTTP chain of the plugin" — true only for
+        // the one chain. That is why the pause now sits here: whoever builds a client gets it,
+        // and a fifth source inherits it without knowing about it.
         //
-        // Die Pause ist `MinCallPauseSec` (Vorgabe 0,5 s) und zieht NACH jeder externen Antwort. Das
-        // Tageskontingent bleibt davon unberührt: es hängt an Abruf und Abgabe (`WaitOutDailyLimitAsync`
-        // bzw. dem Kontingent der Quelle), nicht am Takt der Anfragen.
-        // Der innere Handler bleibt der, den `new HttpClient()` genommen hätte: nur die Pause kommt
-        // hinzu, sonst aendert sich nichts (Kekse, Umleitung, Kompression, Zeitgrenze). Das ist die
-        // Betreiber-Auflage vom 29.11.2026: „Nix kaputtmachen bitte". Die drei Altclients lesen und
-        // setzen ihre Kekse ohnehin selbst ueber Koepfe (F-M678), sie haengen nicht am Handler.
-        // F-M963: die eine Antwortablage sitzt in DIESER Kette — jede Quelle, die ihren Client hier baut,
-        // erbt sie, ohne von ihr zu wissen. Nur Adressen mit Eintrag in der Richtlinie werden beantwortet.
+        // The pause is `MinCallPauseSec` (default 0.5 s) and pulls AFTER every external answer. The
+        // daily quota stays untouched by it: it hangs on fetch and submission (`WaitOutDailyLimitAsync`
+        // or the quota of the source), not on the pacing of the requests.
+        // The inner handler stays the one `new HttpClient()` would have taken: only the pause is
+        // added, nothing else changes (cookies, redirects, compression, timeout). That is the
+        // operator's condition of 29.11.2026: "Please break nothing". The three legacy clients read and
+        // set their cookies themselves via headers anyway (F-M678), they do not depend on the handler.
+        // F-M963: the one response store sits in THIS chain — every source that builds its client here
+        // inherits it without knowing about it. Only addresses with an entry in the policy are answered.
         var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
@@ -859,7 +859,7 @@ public sealed class ScribeApiClient
     /// <returns>Accepted, deferred (rate limited) or failed.</returns>
     public async Task<ScribeReportResult> ReportBrokenSubtitleAsync(string nId, string category, string comment, CancellationToken ct)
     {
-        // F-M878: getrennt melden, was fehlt — und dabei sagen, dass nichts rausging.
+        // F-M878: report separately what is missing — and say that nothing went out.
         if (string.IsNullOrWhiteSpace(nId))
         {
             return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id — nothing was sent");
@@ -897,7 +897,7 @@ public sealed class ScribeApiClient
 
         string body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
-        // F-M878: der Status gehört in den Grund — nicht in einen Pauschsatz an der Meldestelle.
+        // F-M878: the status belongs in the reason — not in a blanket sentence at the reporting site.
         if (!resp.IsSuccessStatusCode)
         {
             return new ScribeReportResult(
@@ -917,9 +917,9 @@ public sealed class ScribeApiClient
         }
     }
 
-    /// <summary>F-M878: eine Antwort in einer Zeile, damit der Grund lesbar bleibt.</summary>
-    /// <param name="body">Der Rumpf der Antwort.</param>
-    /// <returns>Die ersten 120 Zeichen, Zeilenumbrüche zu Leerzeichen.</returns>
+    /// <summary>F-M878: an answer in one line, so that the reason stays readable.</summary>
+    /// <param name="body">The body of the answer.</param>
+    /// <returns>The first 120 characters, line breaks turned into spaces.</returns>
     private static string Kurz(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
@@ -1095,7 +1095,7 @@ public sealed class ScribeApiClient
 
         bool isHourlyUploadCap = false;
         bool serverDuplicate = false; // Fix 13.09.2026: SubDL duplicate verdict
-        string? serverDuplicateText = null; // F-M685: der Satz der Quelle, fuer den Ausgang "abgelehnt"
+        string? serverDuplicateText = null; // F-M685: the sentence of the source, for the outcome "rejected"
         bool ok;
         try
         {
@@ -1349,13 +1349,13 @@ public sealed class ScribeApiClient
     }
 
     /// <summary>
-    /// F-M687: die Kennung, die SubDL auf eine Behälter-Abgabe zurückgibt, aus der eigenen Antwort
-    /// gelesen — dieselben Pfade, die der Koordinator vorher selbst abgeklopft hat. Sie ist die eine
-    /// Zahl, die die Folgen an EIN entferntes Objekt bindet (F-M414); nennt die Antwort keine, bleibt
-    /// sie leer und der Lauf vergibt seine eigene Marke (F-M421).
+    /// F-M687: the id SubDL returns for a container submission, read from its own answer
+    /// — the same paths the coordinator used to probe itself. It is the one
+    /// number that binds the episodes to one removed object (F-M414); if the answer names none, it stays
+    /// empty and the run assigns its own mark (F-M421).
     /// </summary>
-    /// <param name="response">Die Antwort auf <c>uploadSubtitle</c>, oder null.</param>
-    /// <returns>Die Kennung, oder null.</returns>
+    /// <param name="response">The answer to <c>uploadSubtitle</c>, or null.</param>
+    /// <returns>The id, or null.</returns>
     public static string? PackIdOf(System.Text.Json.JsonDocument? response)
     {
         if (response == null)
@@ -1470,8 +1470,8 @@ public sealed class ScribeApiClient
         var result = new List<SubtitleCandidate>();
         LastJsonMismatches = Array.Empty<JsonAnomalyRecord>();
         LastRejectedByFormat = 0;
-        // F-M866: jede Suche beginnt ohne Status. Ohne diesen Nullpunkt meldete eine Suche, die gar
-        // keine Anfrage schickt (keine Kennung), den Status der Anmeldung von vorhin.
+        // F-M866: every search begins without a status. Without this zero point a search that sends no
+        // request at all (no id) would report the status of the login from earlier.
         LastStatus = 0;
         string apiKey = ApiKey ?? throw new InvalidOperationException("Search requires the SubDL API key");
 
@@ -1602,13 +1602,13 @@ public sealed class ScribeApiClient
                     var befund = new List<JsonAnomalyRecord>();
                     foreach (var s in subsEl.EnumerateArray())
                     {
-                        // F-M528/F-M529: ein Treffer, dessen Feldgestalt die Doku nicht erlaubt, wird
-                        // VERWORFEN und gezaehlt — nicht gerettet. Frueher fuhr die FormatException
-                        // aus dem Parser bis in den Zyklus durch und beendete den ganzen Lauf
-                        // (16.11.2026, 06:45/07:44); jetzt kostet so ein Treffer nur sich selbst.
-                        // F-M530: die Gestalt JEDES Metadatenfeldes wird gegen die Doku geprueft, nicht
-                        // nur die Felder, die der Parser zufaellig liest. Ein falscher Eintrag wird
-                        // benannt (Sub + Attribut), der Treffer faellt, der Lauf laeuft weiter.
+                        // F-M528/F-M529: a hit whose field shape the documentation does not allow is
+                        // DISCARDED and counted — not rescued. Previously the FormatException
+                        // from the parser travelled up into the cycle and ended the whole run
+                        // (16.11.2026, 06:45/07:44); now such a hit only costs itself.
+                        // F-M530: the shape of EVERY metadata field is checked against the documentation, not
+                        // only the fields the parser happens to read. A wrong entry is
+                        // named (sub + attribute), the hit falls, the run continues.
                         JsonAnomalies.Take();
                         var ident = ScribeFieldSchema.Identity(s);
                         var falsch = ScribeFieldSchema.Check(s);
@@ -1659,9 +1659,9 @@ public sealed class ScribeApiClient
                     // Film-level ids from results[0] onto every candidate
                     SubtitleCandidate.StampFilmIds(batch, root);
 
-                    // F-M529: eine Zeile je Suche — wie viele Treffer deswegen fielen und welches
-                    // Feld in welcher Gestalt kam. Der Sub steht daneben, damit die Stelle auffindbar
-                    // bleibt; gemeldet wird nicht einzeln, gezaehlt wird.
+                    // F-M529: one line per search — how many hits fell because of it and which
+                    // field arrived in which shape. The sub is named alongside, so that the spot stays findable;
+                    // nothing is reported individually, it is counted.
                     LastJsonMismatches = befund;
                     if (befund.Count > 0)
                     {
@@ -1837,7 +1837,7 @@ public sealed class ScribeApiClient
             return attempt with { Content = null };
         }
 
-        // F-M471 (operator order 12.11.2026, "Archiv immer als ganzes"): no second shape. If the
+        // F-M471 (operator order 12.11.2026, "archive always as a whole"): no second shape. If the
         // archive itself was refused, that refusal IS the finding — asking for a single file would
         // spend another quota unit on a shape that cannot hold more than the archive does.
         return attempt with { Content = null };
@@ -1872,7 +1872,7 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"v2 download {format} attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // F-M968: ein Archiv wird nur bis 200 MB gelesen.
+                // F-M968: an archive is read only up to 200 MB.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -1965,8 +1965,8 @@ public sealed class ScribeApiClient
     /// no new id, so the returned list and the reported totals are truthful.
     /// </summary>
     /// <summary>
-    /// F-M432 (operator order 03.11.2026: "Bau für filme denselben id grep wie für packs oder Einzelepisoden
-    /// auch"): reads the account's PUBLISHED list, newest first.
+    /// F-M432 (operator order 03.11.2026: "build the same id grep for movies as for packs or single episodes
+    /// as well"): reads the account's PUBLISHED list, newest first.
     /// <para>
     /// /user/mySubtitles was the only source of an upload id, and it lists only what is still awaiting
     /// review — measured on 03.11.2026 it was empty while the account had 8268 published subtitles. The
@@ -2287,7 +2287,7 @@ public sealed class ScribeApiClient
             Trace("GET", fullUrl, (int)resp.StatusCode, $"download attempt {attempt}");
             if (resp.IsSuccessStatusCode)
             {
-                // F-M968: auch der aeltere Weg liest nur bis zur Grenze.
+                // F-M968: the older route also reads only up to the limit.
                 byte[]? payload = await BodyLimit.ReadAsync(resp, BodyLimit.Pack, ct).ConfigureAwait(false);
                 if (payload is null)
                 {
@@ -2629,8 +2629,8 @@ public sealed class ScribeApiClient
                 // candidate list, while the archive entry may carry the same letters styled. The fold
                 // runs on both, so a clean name stays an exact match and a dressed one is no longer
                 // reported as "no bytes".
-                // F-M736: der Vergleich laeuft ueber die eine Eingangsnormierung, nicht ueber zwei
-                // selbstgefaltete Seiten.
+                // F-M736: the comparison runs via the one input normalisation, not via two
+                // sides folded by hand.
                 foreach (var e in zip.Entries)
                 {
                     if (TextFold.Same(e.Name, memberName) || TextFold.Same(e.FullName, memberName))
@@ -2750,13 +2750,13 @@ public sealed class SubtitleCandidate
     public string Handle { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets die Bildrate, auf die beim Abruf umgerechnet werden soll, und die Rate, in der der
-    /// Untertitel vorliegt (F-M809). Beide 0 = keine Umrechnung; eine Quelle ohne die Fähigkeit liest
-    /// die Felder nicht.
+    /// Gets or sets the frame rate to convert to on fetch, and the rate in which the
+    /// subtitle is present (F-M809). Both 0 = no conversion; a source without that capability does not
+    /// read the fields.
     /// </summary>
     public double ConvertFromFps { get; set; }
 
-    /// <summary>Gets or sets die Ziel-Bildrate der Umrechnung (die der Videodatei).</summary>
+    /// <summary>Gets or sets the target frame rate of the conversion (that of the video file).</summary>
     public double ConvertToFps { get; set; }
 
 
@@ -2838,9 +2838,9 @@ public sealed class SubtitleCandidate
     public List<SubtitleUnpackFile> UnpackFiles { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets F-M760: wie viele Untertitel-Dateien der Behälter enthielt, aus dem dieser Kandidat
-    /// kommt — 0, wenn die Quelle es nicht sagt. Die Zahl wird aus dem Behälter gelesen, nie aus einem
-    /// Dateinamen, und nur von der Statistik benutzt (F-M759).
+    /// Gets or sets F-M760: how many subtitle files the container held this candidate
+    /// comes from — 0 when the source does not say. The number is read from the container, never from a
+    /// file name, and used only by the statistics (F-M759).
     /// </summary>
     public int ContainerFileCount { get; set; }
 
@@ -2882,7 +2882,7 @@ public sealed class SubtitleCandidate
             c.ReleaseName = rn.GetString() ?? string.Empty;
         }
 
-        // F-M529: ab hier traegt jeder Befund den Sub, zu dem er gehoert.
+        // F-M529: from here on every finding carries the sub it belongs to.
         JsonAnomalies.BeginSubtitle(c.SubdlId, c.ReleaseName, c.Language);
 
         if (el.TryGetProperty("language", out var lg) && lg.ValueKind == JsonValueKind.String)
@@ -2970,8 +2970,8 @@ public sealed class SubtitleCandidate
         {
             var film = results[0];
 
-            // F-M532: auch der Filmblock wird auf Feldgestalt geprueft. Ein falscher Wert wird
-            // gemeldet und dann NICHT benutzt — die Id bleibt leer statt geraten.
+            // F-M532: the movie block is checked for field shape as well. A wrong value is
+            // reported and then NOT used — the id stays empty instead of guessed.
             if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckFilm(film), "search answer, film block"))
             {
                 return;
@@ -3018,8 +3018,8 @@ public sealed class SubtitleCandidate
     /// the same episode (a plain and an SDH one, two release variants), and a verdict on the first
     /// says nothing about the second.
     /// <para>
-    /// The hearing-impaired filter is the operator's rule (02.11.2026: "sdh sollte nur mit sdh gematcht
-    /// werden"): with <paramref name="hearingImpaired"/> set, only files whose own flag equals it are
+    /// The hearing-impaired filter is the operator's rule (02.11.2026: "sdh should only be matched with sdh"):
+    /// with <paramref name="hearingImpaired"/> set, only files whose own flag equals it are
     /// returned. A plain request never falls back to an SDH file and vice versa — the two are
     /// different tracks, and swapping them silently changes what the viewer gets.
     /// </para>
@@ -3137,24 +3137,24 @@ public sealed class SubtitleCandidate
 
     private static int GetInt(JsonElement el, string name)
     {
-        // F-M528: frueher `ValueKind == Number` + `v.GetInt32()`. GetInt32 wirft bei einem Zahlwert
-        // mit Nachkomma (oder ausserhalb des Int32-Bereichs) eine FormatException — und die riss den
-        // GANZEN Zyklus mit (16.11.2026, 06:45 und 07:44). Jetzt: lesen, was da ist, und den Befund
-        // notieren (`JsonAnomalies`), statt zu werfen.
+        // F-M528: previously `ValueKind == Number` + `v.GetInt32()`. GetInt32 throws a FormatException
+        // for a numeric value with a fractional part (or outside the Int32 range) — and that tore down the
+        // WHOLE cycle (16.11.2026, 06:45 and 07:44). Now: read what is there and record the finding
+        // (`JsonAnomalies`) instead of throwing.
         return JsonAnomalies.GetInt(el, name);
     }
 }
 
 /// <summary>
-/// F-M878 (Betreiber-Auftrag 01.12.2026: „Dachte das hätten wir alles längst"): der Ausgang einer
-/// Meldung MIT ihrem Grund. Vorher gab es nur den Ausgang, und der Grund wurde an der Meldestelle zu
-/// einem Pauschsatz („the source did not confirm the report") — auch dann, wenn gar nichts gesendet
-/// wurde. Gemessen am 01.12.2026: derselbe Aufruf mit richtiger Kennung antwortet
-/// <c>{"success":true,"state":"created"}</c>; die acht Fehlschläge des Laufs behaupteten also eine
-/// Ablehnung, die es nicht gab.
+/// F-M878 (operator order 01.12.2026: "I thought we had all that long ago"): the outcome of a
+/// report WITH its reason. Before there was only the outcome, and the reason became a blanket
+/// sentence at the reporting site ("the source did not confirm the report") — even when nothing was
+/// sent at all. Measured on 01.12.2026: the same call with the correct id answers
+/// <c>{"success":true,"state":"created"}</c>; so the eight failures of the run claimed a
+/// refusal that did not exist.
 /// </summary>
-/// <param name="Outcome">Was aus dem Versuch wurde.</param>
-/// <param name="Detail">Warum — nur gesetzt, wenn nichts angenommen wurde.</param>
+/// <param name="Outcome">What became of the attempt.</param>
+/// <param name="Detail">Why — only set when nothing was accepted.</param>
 public readonly record struct ScribeReportResult(ScribeReportOutcome Outcome, string? Detail = null);
 
 /// <summary>F-M450: what came of one report to SubDL.</summary>
@@ -3164,8 +3164,8 @@ public enum ScribeReportOutcome
     Accepted,
 
     /// <summary>
-    /// F-M685: rate limited — the row stays unreported and is taken up by the next run. Derselbe
-    /// Ausgang wie beim Senden heisst hier genauso: „beschaeftigt", nicht „vertagt".
+    /// F-M685: rate limited — the row stays unreported and is taken up by the next run. The same
+    /// outcome as on sending is named the same here: "busy", not "deferred".
     /// </summary>
     Busy,
 
@@ -3230,7 +3230,7 @@ public sealed class OwnSubtitleEntry
     /// <summary>Parses a /user/mySubtitles array element.</summary>
     public static OwnSubtitleEntry? FromJson(JsonElement el, bool published = false)
     {
-        // F-M532: falsche Feldgestalt -> melden und den Eintrag fallen lassen (nicht raten).
+        // F-M532: wrong field shape -> report and drop the entry (do not guess).
         if (ScribeFieldSchema.Emit(ScribeFieldSchema.CheckOwnEntry(el), "own subtitle list"))
         {
             return null;

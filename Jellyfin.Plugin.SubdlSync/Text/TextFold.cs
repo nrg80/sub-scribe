@@ -22,9 +22,9 @@ namespace Jellyfin.Plugin.SubScribe.Text;
 /// "𝐒𝟎𝐄𝟏𝟎") is read the same as the plain one.
 /// </summary>
 /// <remarks>
-/// Er steht ÜBER den Paketen (<c>Text</c> neben <c>Api</c>, <c>Pipeline</c>, <c>Sources</c>): ein
-/// Namensvergleich ist keine Angelegenheit des Ablaufs, und die Quellen dürfen den Ablauf nicht
-/// nennen — ein Fold unter <c>Pipeline</c> wäre für sie unerreichbar.
+/// It sits ABOVE the packages (<c>Text</c> next to <c>Api</c>, <c>Pipeline</c>, <c>Sources</c>): a
+/// name comparison is no affair of the flow, and the sources must not name the flow —
+/// a fold under <c>Pipeline</c> would be out of reach for them.
 /// <para>
 /// Deliberately arithmetic instead of a Unicode normalisation call:
 /// <see cref="string.Normalize(System.Text.NormalizationForm)"/> needs ICU and throws under
@@ -73,22 +73,22 @@ public static class TextFold
     };
 
     /// <summary>
-    /// F-M736: die EINE Eingangsnormierung für Namen — was eine Routine als Rohtext bekommt, wird hier
-    /// vergleichbar gemacht: gefaltet (F-M724), an den Enden getrimmt und innerer Weißraum auf EIN
-    /// Leerzeichen zusammengefasst.
+    /// F-M736: the ONE input normalisation for names — whatever a routine receives as raw text is made
+    /// comparable here: folded (F-M724), trimmed at both ends and inner whitespace collapsed to ONE
+    /// space.
     /// <para>
-    /// Der Grund für eine einzige Funktion: Dateiname, Archiveintrag, Eintrag einer Quellenliste und
-    /// Zeilenname im Bestand kommen aus vier Richtungen und wurden bisher an jeder Stelle ein wenig
-    /// anders vorbereitet (einmal getrimmt, einmal nicht; einmal mit doppelten Leerzeichen). Verglichen
-    /// wird dann zweimal <see cref="Normalize"/> — nie eine gespeicherte Fassung: die Normierung ist
-    /// eine Lesehilfe, keine Korrektur von jedermanns Dateinamen.
+    /// The reason for a single function: file name, archive entry, entry of a source list and
+    /// row name in the store come from four directions and used to be prepared a little
+    /// differently at every place (trimmed once, not the other time; with double spaces once). What is
+    /// compared is then <see cref="Normalize"/> on both sides — never a stored copy: normalisation is
+    /// a reading aid, not a correction of anybody's file name.
     /// </para>
     /// <para>
-    /// Ist nichts zu tun, kommt DIESELBE Instanz zurück; gewöhnliche Namen laufen also byte-gleich durch.
+    /// When there is nothing to do, the SAME instance comes back; ordinary names thus pass through byte-identical.
     /// </para>
     /// </summary>
-    /// <param name="input">Rohtext, wie er ankommt.</param>
-    /// <returns>Die vergleichbare Fassung, nie null.</returns>
+    /// <param name="input">Raw text, as it arrives.</param>
+    /// <returns>The comparable version, never null.</returns>
     public static string Normalize(string? input)
     {
         if (string.IsNullOrEmpty(input))
@@ -98,7 +98,7 @@ public static class TextFold
 
         string folded = Fold(input);
 
-        // Führenden und hinteren Weißraum verwerfen, dann prüfen, ob innen etwas zusammenzufassen ist.
+        // Discard leading and trailing whitespace, then check whether anything inside needs collapsing.
         int start = 0;
         int ende = folded.Length - 1;
         while (start <= ende && char.IsWhiteSpace(folded[start]))
@@ -155,12 +155,12 @@ public static class TextFold
     }
 
     /// <summary>
-    /// F-M736: derselbe Vergleich für beide Seiten — die eine Stelle, die Routinen aufrufen, statt
-    /// selbst zu falten, zu trimmen und die Schreibweise zu wählen.
+    /// F-M736: the same comparison for both sides — the one place routines call instead of
+    /// folding, trimming and choosing the spelling themselves.
     /// </summary>
-    /// <param name="a">Die eine Seite.</param>
-    /// <param name="b">Die andere Seite.</param>
-    /// <returns>True, wenn beide nach <see cref="Normalize"/> gleich sind (Schreibweise egal).</returns>
+    /// <param name="a">One side.</param>
+    /// <param name="b">The other side.</param>
+    /// <returns>True when both are equal after <see cref="Normalize"/> (spelling does not matter).</returns>
     public static bool Same(string? a, string? b) =>
         string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
 

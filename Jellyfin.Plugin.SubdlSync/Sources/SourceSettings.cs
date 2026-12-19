@@ -16,15 +16,15 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: die eingelesenen Einstellungen EINER Quelle — die Werte ihrer eigenen Datei, gelesen über
-/// ihre eigene Erklärung, mit den Lesehelfern, die eine Engine braucht (Text, Geheimnis, Zahl,
-/// Schalter, Adresse — jeweils mit Vorgabe).
+/// F-M683: the loaded settings of ONE source — the values of its own file, read through
+/// its own declaration, with the reading helpers an engine needs (text, secret, number,
+/// switch, address — each with a default).
 /// <para>
-/// Der Zustand „nicht eingerichtet" ist ein ERGEBNIS und keine Ausnahme: eine fehlende Datei liefert
-/// leere Werte und <see cref="Problem"/> = null (die Vorgaben gelten), eine unlesbare oder kaputte
-/// Datei liefert <see cref="Problem"/> im Klartext, <see cref="IsConfigured"/> = falsch und sonst
-/// nichts. Der Aufrufer entscheidet dann über DIESE eine Quelle; die anderen laufen weiter, weil jede
-/// Quelle ihre eigene Datei liest (F-M683).
+/// The state "not configured" is a RESULT and not an exception: a missing file yields
+/// empty values and <see cref="Problem"/> = null (the defaults apply); an unreadable or broken
+/// file yields <see cref="Problem"/> in plain text, <see cref="IsConfigured"/> = false and nothing
+/// else. The caller then decides about THIS one source; the others keep running, because every
+/// source reads its own file (F-M683).
 /// </para>
 /// </summary>
 public sealed class SourceSettings
@@ -35,11 +35,11 @@ public sealed class SourceSettings
     /// <summary>
     /// Initializes a new instance of the <see cref="SourceSettings"/> class.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="schema">Die erklärten Felder dieser Quelle (Reihenfolge = Erklärungsreihenfolge).</param>
-    /// <param name="stored">Die gespeicherten Werte als Text; leer, wenn es keine Datei gibt.</param>
-    /// <param name="problem">Der Klartext-Hinweis, warum die Datei nicht gilt — oder null.</param>
-    /// <param name="path">Der Pfad der Datei, oder null wenn kein Datenordner bekannt ist.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="schema">The declared fields of this source (order = declaration order).</param>
+    /// <param name="stored">The stored values as text; empty when there is no file.</param>
+    /// <param name="problem">The plain-text note why the file does not apply — or null.</param>
+    /// <param name="path">The file's path, or null when no data folder is known.</param>
     public SourceSettings(
         string key,
         IReadOnlyList<SourceField> schema,
@@ -57,65 +57,65 @@ public sealed class SourceSettings
         _fields = Schema.ToDictionary(f => f.Key, f => f, StringComparer.Ordinal);
     }
 
-    /// <summary>Gets der Quellenschlüssel, dem diese Einstellungen gehören.</summary>
+    /// <summary>Gets the source key that these settings belong to.</summary>
     public string Key { get; }
 
-    /// <summary>Gets die erklärten Felder dieser Quelle.</summary>
+    /// <summary>Gets the declared fields of this source.</summary>
     public IReadOnlyList<SourceField> Schema { get; }
 
-    /// <summary>Gets die Datei, aus der gelesen wurde (null, wenn kein Datenordner bekannt ist).</summary>
+    /// <summary>Gets the file that was read from (null when no data folder is known).</summary>
     public string? Path { get; }
 
     /// <summary>
-    /// Gets der Klartext-Hinweis, warum diese Quelle als NICHT eingerichtet gilt — oder null, wenn die
-    /// Datei fehlt (dann gelten die Vorgaben) oder gelesen werden konnte.
+    /// Gets the plain-text note why this source counts as NOT configured — or null when the
+    /// file is missing (then the defaults apply) or could be read.
     /// </summary>
     public string? Problem { get; }
 
     /// <summary>Gets a value indicating whether this source may take part (its file is usable).</summary>
     public bool IsConfigured => Problem is null;
 
-    /// <summary>Gets die gespeicherten Werte als Text — nur was die Datei wirklich trägt.</summary>
+    /// <summary>Gets the stored values as text — only what the file actually carries.</summary>
     public IReadOnlyDictionary<string, string> Stored => _stored;
 
     /// <summary>
-    /// F-M683: trägt die Datei dieses Feld? (Ein leerer Wert zählt nicht — er ist „nicht gesetzt".)
+    /// F-M683: does this file carry this field? (An empty value does not count — it is "not set".)
     /// </summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Wahr, wenn ein nicht-leerer Wert gespeichert ist.</returns>
+    /// <param name="key">The field key.</param>
+    /// <returns>True when a non-empty value is stored.</returns>
     public bool Has(string key)
         => _stored.TryGetValue(key, out string? wert) && wert.Length > 0;
 
-    /// <summary>F-M683: ein Textfeld, mit seiner Vorgabe, wenn nichts gespeichert ist.</summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Der wirksame Wert.</returns>
+    /// <summary>F-M683: a text field, with its default when nothing is stored.</summary>
+    /// <param name="key">The field key.</param>
+    /// <returns>The effective value.</returns>
     public string Text(string key)
         => _stored.TryGetValue(key, out string? wert) && wert.Length > 0
             ? wert
             : Field(key)?.Default ?? string.Empty;
 
     /// <summary>
-    /// F-M683: ein Geheimnis. Es gibt keine Vorgabe — ein Geheimnis, das niemand eingetragen hat, ist
-    /// leer und nicht etwa „der Wert aus dem Quelltext".
+    /// F-M683: a secret. There is no default — a secret that nobody entered is
+    /// empty and not, say, "the value from the source text".
     /// </summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Der gespeicherte Wert, oder leer.</returns>
+    /// <param name="key">The field key.</param>
+    /// <returns>The stored value, or empty.</returns>
     public string Secret(string key)
         => _stored.TryGetValue(key, out string? wert) ? wert : string.Empty;
 
-    /// <summary>F-M683: eine Zahl, mit ihrer Vorgabe (0, wenn weder Wert noch Vorgabe eine Zahl ist).</summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Der wirksame Wert.</returns>
+    /// <summary>F-M683: a number, with its default (0 when neither value nor default is a number).</summary>
+    /// <param name="key">The field key.</param>
+    /// <returns>The effective value.</returns>
     public double Number(string key)
         => double.TryParse(Text(key), NumberStyles.Float, CultureInfo.InvariantCulture, out double zahl) ? zahl : 0;
 
     /// <summary>
-    /// F-M683: ein Schalter, mit seiner Vorgabe. Gespeichert wird „true"/„false"; <c>1</c>/<c>0</c> und
-    /// <c>an</c>/<c>aus</c> werden gelesen, damit eine von Hand geschriebene Datei nicht stillschweigend
-    /// als „aus" gilt.
+    /// F-M683: a switch, with its default. What is stored is "true"/"false"; <c>1</c>/<c>0</c> and
+    /// <c>an</c>/<c>aus</c> are read as well, so that a hand-written file does not silently
+    /// count as "off".
     /// </summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Der wirksame Wert.</returns>
+    /// <param name="key">The field key.</param>
+    /// <returns>The effective value.</returns>
     public bool Switch(string key)
     {
         string roh = Text(key).Trim();
@@ -134,28 +134,28 @@ public sealed class SourceSettings
     }
 
     /// <summary>
-    /// F-M683: eine Adresse, mit ihrer Vorgabe. Ein abschließender Schrägstrich fällt weg, damit zwei
-    /// Schreibweisen derselben Adresse nicht als zwei Adressen gelten.
+    /// F-M683: an address, with its default. A trailing slash is dropped, so that two
+    /// spellings of the same address do not count as two addresses.
     /// </summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Die wirksame Adresse, ohne abschließenden Schrägstrich.</returns>
+    /// <param name="key">The field key.</param>
+    /// <returns>The effective address, without a trailing slash.</returns>
     public string Url(string key) => Text(key).TrimEnd('/');
 
-    /// <summary>F-M683: die Erklärung eines Felds, oder null wenn diese Quelle es nicht erklärt.</summary>
-    /// <param name="key">Der Feldschlüssel.</param>
-    /// <returns>Die Erklärung.</returns>
+    /// <summary>F-M683: a field's declaration, or null when this source does not declare it.</summary>
+    /// <param name="key">The field key.</param>
+    /// <returns>The declaration.</returns>
     public SourceField? Field(string key)
         => _fields.TryGetValue(key, out SourceField? feld) ? feld : null;
 
     /// <summary>
-    /// F-M683: Einstellungen ohne Datei — die Vorgaben gelten, nichts ist gespeichert. Das ist der
-    /// Zustand eines Laufs, dem kein Datenordner gereicht wurde (und der einer frischen Installation,
-    /// bevor die Übernahme geschrieben hat).
+    /// F-M683: settings without a file — the defaults apply, nothing is stored. That is the
+    /// state of a run that was handed no data folder (and the one of a fresh installation
+    /// before the import has written).
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="schema">Die erklärten Felder.</param>
-    /// <param name="path">Der Pfad, der gelten würde — oder null.</param>
-    /// <returns>Die leeren Einstellungen.</returns>
+    /// <param name="key">The source key.</param>
+    /// <param name="schema">The declared fields.</param>
+    /// <param name="path">The path that would apply — or null.</param>
+    /// <returns>The empty settings.</returns>
     public static SourceSettings Empty(string key, IReadOnlyList<SourceField> schema, string? path = null)
         => new(key, schema, null, null, path);
 }

@@ -13,17 +13,17 @@ using System;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M735: die Sprachauskunft je Quelle, an EINER Stelle zusammengestellt — hier gibt jede Quelle ihre
-/// Tafel und ihre beiden Umrechnungen her. Wer sie braucht (Engine, Ablauf, Einstellungsansicht), fragt
-/// über den Schlüssel der Quelle und nennt keinen Client und keinen Engine-Namensraum.
+/// F-M735: the language report per source, assembled in ONE place — here every source yields its
+/// table and its two conversions. Whoever needs them (engine, flow, settings view) asks
+/// via the source's key and names no client and no engine namespace.
 /// </summary>
 public static class SourceLanguages
 {
     /// <summary>
-    /// Gets die Sprachauskunft einer Quelle, oder <c>null</c> für einen unbekannten Schlüssel.
+    /// Gets the language report of a source, or <c>null</c> for an unknown key.
     /// </summary>
-    /// <param name="key">Der Schlüssel der Quelle, wie ihn der Bestand führt.</param>
-    /// <returns>Die Auskunft, oder null.</returns>
+    /// <param name="key">The source's key, as the inventory carries it.</param>
+    /// <returns>The report, or null.</returns>
     public static SourceLanguageVoice? Voice(string? key) => key switch
     {
         Tvst.TvstEngine.SourceKey => new SourceLanguageVoice(
@@ -44,12 +44,12 @@ public static class SourceLanguages
     };
 
     /// <summary>
-    /// F-M735: führt diese Quelle diese Sprache? Ein unbekannter Schlüssel zählt als „führt sie" — die
-    /// Frage darf eine Sendung nie schließen, die vorher offen war.
+    /// F-M735: does this source carry this language? An unknown key counts as "carries it" — the
+    /// question must never close a broadcast that was open before.
     /// </summary>
-    /// <param name="key">Der Schlüssel der Quelle.</param>
-    /// <param name="language">Das Sprachkennzeichen, in beliebiger Schreibweise.</param>
-    /// <returns>True, wenn die Quelle es führt oder keine Liste führt.</returns>
+    /// <param name="key">The source's key.</param>
+    /// <param name="language">The language code, in any spelling.</param>
+    /// <returns>True when the source carries it or carries no list.</returns>
     public static bool NimmtSprache(string? key, string? language)
     {
         SourceLanguageVoice? stimme = Voice(key);

@@ -8,27 +8,27 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M605 (Operator-Freigabe 18.11.2026: „Ok", nach der Frage „Ja aber legen wir nicht auch bei tvst neu
-/// an?"): das **Nein einer Quelle** wird mit der Signatur der Spur gemerkt, damit dieselbe Spur nicht in
-/// jedem Lauf erneut gefragt wird.
+/// F-M605 (operator approval 18.11.2026: "Ok", after the question "Yes but do we not also create
+/// at tvst?"): the **no of a source** is remembered together with the signature of the track, so that the same track is not
+/// asked again in every run.
 /// <para>
-/// Anlass: F-M603 schloss nur den Fall „angelegt, Kennung nicht lesbar". Jeder andere Zustand einer
-/// Adresse — bei tvsubtitles <c>would-create</c>, <c>create-already-tried</c>, <c>refused</c>,
-/// <c>unclear</c>, <c>no-title</c>, <c>no-year</c>, bei moviesubtitles die entsprechenden Film-Zustaende —
-/// endete weiterhin als SKIP ohne Marke. Damit blieb das Paar offen, die Datei kehrte in jeden Lauf
-/// zurueck, wurde jedes Mal entpackt und endete mit 0 Uploads (gemessen an „The End Of Oak Street":
-/// 209 offen-Zeilen, 176 SKIPs, 0 Uploads, ~20 s je Lauf).
+/// Cause: F-M603 closed only the case "created, identifier not readable". Every other state of an
+/// address — for tvsubtitles <c>would-create</c>, <c>create-already-tried</c>, <c>refused</c>,
+/// <c>unclear</c>, <c>no-title</c>, <c>no-year</c>, for moviesubtitles the corresponding movie states —
+/// still ended as a SKIP without a mark. That left the pair open, the file returned in every run,
+/// was extracted every time and ended with 0 uploads (measured on "The End Of Oak Street":
+/// 209 open rows, 176 SKIPs, 0 uploads, ~20 s per run).
 /// </para>
 /// <para>
-/// Gemerkt wird nur ein **inhaltliches** Nein (<see cref="ShouldRemember"/>): „die Quelle kennt den Film
-/// nicht", „die Seite hat die Serie abgelehnt", „kein TMDb-Eintrag". Ein voruebergehendes Nein — Rate
-/// Limit, Zeitueberschreitung, HTTP 5xx, Abbruch des Laufs — wird NICHT gemerkt, das muss beim naechsten
-/// Lauf wieder gefragt werden duerfen.
+/// Only a **substantive** no is remembered (<see cref="ShouldRemember"/>): "the source does not know the movie",
+/// "the site rejected the show", "no TMDb entry". A temporary no — rate
+/// limit, timeout, HTTP 5xx, abort of the run — is NOT remembered, that has to be
+/// asked again in the next run.
 /// </para>
 /// <para>
-/// Schluessel: <c>mediaHash|subPos|langTag|quelle</c>. Signatur: der Inhalts-Hash des Untertitels. Ein
-/// neuer Text (andere Datei, korrigierte Fassung) traegt eine andere Signatur, dann wird wieder gefragt;
-/// ebenso bei einem neu gerippten Medium, weil dann der <c>mediaHash</c> ein anderer ist.
+/// Key: <c>mediaHash|subPos|langTag|source</c>. Signature: the content hash of the subtitle. A
+/// new text (different file, corrected version) carries a different signature, then the question is asked again;
+/// likewise for a newly ripped medium, because then the <c>mediaHash</c> is a different one.
 /// </para>
 /// </summary>
 public static class SourceRefusalStore
@@ -38,14 +38,14 @@ public static class SourceRefusalStore
     private static ScribeSqliteContext? _db;
 
     /// <summary>
-    /// F-M609 (Operator-Anweisung 18.11.2026): die Whitelist ist WEG. Gemerkt wird jedes
-    /// <see cref="UploadVerdict.Refused"/> — also jede Entscheidung, egal ob die Seite sie getroffen hat
-    /// oder eine unserer Vorpruefungen. Die frueheren Praefixe (`film-source-*`, `second-source-show-*`,
-    /// „kein TMDb-Eintrag") waren nur eine Naeherung an dieselbe Aussage: damals musste man jeden neuen
-    /// Grund von Hand eintragen, und „season must be 1..22" fiel durch — die Staffel kostete deshalb in
-    /// JEDEM Lauf vier Fehlschlaege samt ffmpeg-Extraktion (gemessen 18.11.2026, Grey's Anatomy S23).
-    /// Ausgenommen bleiben allein die Stoerungen, und die sind jetzt am Urteil erkennbar
-    /// (<see cref="UploadVerdict.NoVerdict"/>), nicht am Wortlaut.
+    /// F-M609 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
+    /// <see cref="UploadVerdict.Refused"/> — that is, every decision, no matter whether the site made it
+    /// or one of our pre-checks. The earlier prefixes (`film-source-*`, `second-source-show-*`,
+    /// "no TMDb entry") were only an approximation of the same statement: back then every new
+    /// reason had to be entered by hand, and "season must be 1..22" slipped through — the season therefore cost
+    /// four failed attempts including ffmpeg extraction in EVERY run (measured 18.11.2026, Grey's Anatomy S23).
+    /// Only the disturbances remain excluded, and they are now recognisable from the verdict
+    /// (<see cref="UploadVerdict.NoVerdict"/>), not from the wording.
     /// </summary>
     private static readonly string[] Unused_prefixes_removed_F_M609 =
     {
@@ -76,8 +76,8 @@ public static class SourceRefusalStore
     /// <returns>True when the refusal should be remembered.</returns>
     public static bool ShouldRemember(string? reason, Api.UploadVerdict verdict)
     {
-        // F-M609: das Urteil entscheidet, nicht der Wortlaut. Ein „Nein" ohne Begruendung ist immer
-        // noch ein Nein; eine Stoerung wird nie gemerkt, auch wenn sie wie eine Ablehnung klingt.
+        // F-M609: the verdict decides, not the wording. A "no" without justification is always
+        // still a no; a disturbance is never remembered, even if it sounds like a refusal.
         _ = reason;
         return verdict == Api.UploadVerdict.Refused;
     }
@@ -133,7 +133,7 @@ public static class SourceRefusalStore
         }
         catch (Exception)
         {
-            // Ein Store, der nicht antwortet, darf den Versand nicht anhalten — dann wird eben gefragt.
+            // A store that does not answer must not stop sending — then the question is simply asked.
             return false;
         }
     }
@@ -186,7 +186,7 @@ public static class SourceRefusalStore
         }
         catch (Exception)
         {
-            // Ein nicht gespeichertes Nein kostet nur eine Frage im naechsten Lauf — nie diesen Lauf.
+            // A no that was not saved costs only one question in the next run — never this run.
         }
     }
 
@@ -221,16 +221,16 @@ public static class SourceRefusalStore
         }
         catch (Exception)
         {
-            // Vergessen ist Hygiene, kein Muss.
+            // Forgetting is hygiene, not a must.
         }
     }
 
     /// <summary>
-    /// F-M728: steht das gemerkte NEIN dieser Quelle auf DIESER SPUR? Gefragt wird ueber die Position
-    /// — der Schluessel ist <c>mediaHash|subPos|langTag|quelle</c> — und nicht ueber den Sprach-Tag:
-    /// der Store fuehrt ISO (ENG, F-M557), die Ablehnung steht unter dem Code der Quelle (EN), und
-    /// beide meinen dieselbe Spur, weil die Spur die Position IST (F-M669). Gueltig nur bei gleicher
-    /// Signatur: ein neuer Text (andere Fassung) traegt einen anderen Hash und wird wieder gefragt.
+    /// F-M728: does the remembered NO of this source stand on THIS TRACK? The question is asked via the position
+    /// — the key is <c>mediaHash|subPos|langTag|source</c> — and not via the language tag:
+    /// the store keeps ISO (ENG, F-M557), the refusal stands under the code of the source (EN), and
+    /// both mean the same track, because the track IS the position (F-M669). Valid only for the same
+    /// signature: a new text (different version) carries a different hash and is asked again.
     /// </summary>
     /// <param name="mediaHash">Hash of the media file.</param>
     /// <param name="subPos">Stream position, -1 for a loose file.</param>
@@ -273,7 +273,7 @@ public static class SourceRefusalStore
         }
         catch (Exception)
         {
-            // Ein Store, der nicht antwortet, darf nichts schliessen — dann wird eben gefragt.
+            // A store that does not answer must close nothing — then the question is simply asked.
             return false;
         }
     }
@@ -282,11 +282,11 @@ public static class SourceRefusalStore
         => string.IsNullOrEmpty(text) ? string.Empty : (text.Length <= max ? text : text[..max]);
 
     /// <summary>
-    /// F-M617: holt sich einen fehlenden Kontext SELBST, statt still im Speicher zu arbeiten — dieselbe
-    /// Selbsthilfe, die der TMDb-Store seit F-M545 hat. Der Anhang über
-    /// <c>Plugin.AttachStores</c> bleibt der regulaere Weg; das hier ist das Netz darunter.
+    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help that the TMDb store has had since F-M545. Attaching via
+    /// <c>Plugin.AttachStores</c> remains the regular path; this here is the net underneath.
     /// </summary>
-    /// <returns>Der Datenkontext, oder null, wenn es keinen gibt.</returns>
+    /// <returns>The data context, or null when there is none.</returns>
     private static ScribeSqliteContext? Store()
     {
         lock (Gate)
@@ -299,7 +299,7 @@ public static class SourceRefusalStore
                 }
                 catch (Exception)
                 {
-                    // Kein Plugin-Kontext erreichbar: dann bleibt es beim Speicher.
+                    // No plugin context reachable: then it stays with memory.
                 }
             }
 

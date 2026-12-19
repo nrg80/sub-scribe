@@ -52,7 +52,7 @@ public sealed class OshashCache
     public string? Lookup(string mediaPath, long size, long mtimeUnix, TimeSpan revalidateEvery, out DateTime validatedUtc)
     {
         validatedUtc = DateTime.MinValue;
-        var e = _db.Oshashes.FindByIdDetached(mediaPath); // F-M1062: Leser, kein Schreibpfad
+        var e = _db.Oshashes.FindByIdDetached(mediaPath); // F-M1062: a reader, not a write path
         if (e == null || e.Size != size || e.MtimeUnix != mtimeUnix)
         {
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash lookup miss {Path}", mediaPath);
@@ -72,7 +72,7 @@ public sealed class OshashCache
         bool firstHit;
         lock (LoggedHits)
         {
-            // F-M967: der Satz wuchs mit jeder Datei des Prozesses; ueber 20.000 beginnt er neu.
+            // F-M967: the set grew with every file in the process; beyond 20,000 it starts over.
             if (LoggedHits.Count >= 20000)
             {
                 LoggedHits.Clear();
@@ -91,7 +91,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<(string Path, long Size, long MtimeUnix, long ValidatedUnix)> Snapshot()
     {
-        // F-M1059: eine Auskunft, keine 1.695 Objekte im Kontext.
+        // F-M1059: one answer, not 1,695 objects in the context.
         return _db.Oshashes
             .Project(e => new { e.Id, e.Size, e.MtimeUnix, e.Updated })
             .Select(e => (e.Id, e.Size, e.MtimeUnix, (long)(e.Updated - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds))
@@ -110,8 +110,8 @@ public sealed class OshashCache
         };
         _db.Oshashes.Upsert(zeile);
 
-        // F-M1071: der Seeder schreibt JE DATEI eine Hash-Zeile und braucht sie danach nicht mehr.
-        // Ohne diesen Haken standen nach einem Scan alle Hash-Zeilen im Kontext.
+        // F-M1071: the seeder writes one hash row PER FILE and does not need it afterwards.
+        // Without this hook every hash row sat in the context after a scan.
         _db.Oshashes.ForgetAfterSave(zeile);
         LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash store {Path} {Hash}", mediaPath, hash);
     }
@@ -130,10 +130,10 @@ public sealed class OshashCache
     {
         if (libraryRoots == null || libraryRoots.Count == 0)
         {
-            // F-M1037: der Aufraeumer sagte bisher nur ueber seine Rueckgabe, was er tat — und der
-            // Aufrufer schreibt diese Zahl in eine Zeile, die man uebersieht. Jetzt steht im Debug-Log,
-            // warum NICHTS geschah: ohne Wurzel gaebe es nichts zu pruefen, und ein stiller Nullwert
-            // sieht aus wie ein leerer Cache (Betreiber 14.12.2026: "Wieso ist der oshash cache leer?").
+            // F-M1037: until now the cleanup only reported through its return value what it had done — and the
+            // caller writes that number into a line that is easily overlooked. Now the debug log says
+            // why NOTHING happened: without a root there would be nothing to check, and a silent null
+            // looks like an empty cache (operator 14.12.2026: "Why is the oshash cache empty?").
             LogUtil.Detail(_logger, "[Sub Scribe-DB] oshash prune skipped — no library root to verify against");
             return 0;
         }
@@ -158,7 +158,7 @@ public sealed class OshashCache
             }
         }
 
-        // F-M1060: erst die Kennungen als Auskunft, dann die Pruefung auf der Platte.
+        // F-M1060: first the identifiers as an answer, then the check on disk.
         var dead = _db.Oshashes.Project(e => e.Id)
             .Where(id => !File.Exists(id))
             .ToList();
@@ -168,8 +168,8 @@ public sealed class OshashCache
             _db.Oshashes.Delete(p);
         }
 
-        // F-M1037: eine Zahl, an der man den Bestand ablesen kann — vorher stand nirgends, wie viele
-        // Saetze der Cache haelt, also war "der Cache ist leer" nicht widerlegbar.
+        // F-M1037: a number from which the inventory can be read — before this, nothing said how many
+        // records the cache holds, so "the cache is empty" could not be refuted.
         LogUtil.Detail(
             _logger,
             "[Sub Scribe-DB] oshash prune — {Dead} stale row(s) removed, {Kept} kept, {Roots} root(s) verified",
@@ -209,7 +209,7 @@ public sealed class OshashCache
 
     public IReadOnlyList<string> GetAllPaths()
     {
-        return _db.Oshashes.Project(e => e.Id).ToList(); // F-M1059: nur die Kennungen
+        return _db.Oshashes.Project(e => e.Id).ToList(); // F-M1059: only the identifiers
     }
 
     public void Flush()

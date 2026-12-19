@@ -199,13 +199,13 @@ public static class FfmpegTools
     /// whether a null is a verdict or a suspicion.
     /// </returns>
     /// <summary>
-    /// F-M596: beendet einen laufenden ffmpeg-Prozess samt Kindern. Best effort — ein bereits
-    /// beendeter Prozess ist kein Fehler, und ein Fehler beim Beenden darf den Abbruch nicht
-    /// verdecken. Der Aufruf steht auf dem Abbruchpfad, damit kein Kind den Lauf ueberlebt.
+    /// F-M596: ends a running ffmpeg process together with its children. Best effort — an already
+    /// ended process is not an error, and an error while ending must not
+    /// mask the cancellation. The call sits on the cancellation path so that no child outlives the run.
     /// </summary>
-    /// <param name="proc">Der laufende Prozess.</param>
-    /// <param name="logger">Protokoll fuer den Fall, dass es nicht klappt.</param>
-    /// <param name="mediaPath">Nur fuer die Meldung.</param>
+    /// <param name="proc">The running process.</param>
+    /// <param name="logger">Log for the case that it does not work.</param>
+    /// <param name="mediaPath">For the message only.</param>
     private static void BeendeHart(Process proc, ILogger logger, string mediaPath)
     {
         try
@@ -213,9 +213,9 @@ public static class FfmpegTools
             if (!proc.HasExited)
             {
                 proc.Kill(entireProcessTree: true);
-                // LOGGING.md 1.6: hier endet die Extraktion EINES Items, nicht der Lauf. „the run was
-                // cancelled" war eine Falschaussage im Log (gemessen 18.11.2026: viermal, und der Lauf
-                // lief danach hunderte Positionen weiter).
+                // LOGGING.md 1.6: here the extraction of ONE item ends, not the run. "the run was
+                // cancelled" was a false statement in the log (measured 18.11.2026: four times, and the run
+                // continued for hundreds of positions afterwards).
                 logger.LogInformation(
                     "[Sub Scribe] EXTRACT CANCELLED {File} — the pass ended before its result was used (F-M596)",
                     Path.GetFileName(mediaPath));
@@ -292,11 +292,11 @@ public static class FfmpegTools
                 return (result, -1);
             }
 
-            // F-M596 (Operator-Freigabe 18.11.2026, „Ja"): ein Abbruch beendet ffmpeg jetzt WIRKLICH.
-            // Vorher brach nur das Warten ab (`WaitForExitAsync(ct)`), der Prozess lief weiter und
-            // schrieb in ein Verzeichnis, das der finally-Block gerade geloescht hatte — beim
-            // regulaeren Lauf unsichtbar, mit dem vorgezogenen Lauf (ExtractionLookahead) waere es ein
-            // Waisenprozess, der die naechste Extraktion ueberholt.
+            // F-M596 (operator approval 18.11.2026, "yes"): a cancellation now REALLY ends ffmpeg.
+            // Previously only the wait broke off (`WaitForExitAsync(ct)`), the process kept running and
+            // wrote into a directory that the finally block had just deleted — invisible in the
+            // regular run, with the lookahead run (ExtractionLookahead) it would be an
+            // orphan process that overtakes the next extraction.
             string stderr;
             try
             {
@@ -330,12 +330,12 @@ public static class FfmpegTools
                         result[idx] = string.IsNullOrWhiteSpace(text) ? null : text;
                     }
                 }
-                // F-M726 (Befund 24.11.2026 an "Yaga.S01E01"): ein Abbruch ist kein Fehler. Vorher fing
-                // der allgemeine catch unten die TaskCanceledException des Zuruecklesens und schrieb je
-                // Spur eine ERR-Zeile — 24 Zeilen fuer EINEN abgebrochenen Vorlauf, und die Schleife
-                // machte danach mit jeder weiteren Spur dasselbe. Der Abbruch geht jetzt durch: die
-                // Methode sagt damit "nicht gelesen", nicht "kein Text" (ExitCode 0 plus lauter nulls
-                // war von einem echten Befund nicht zu unterscheiden).
+                // F-M726 (finding 24.11.2026 on "Yaga.S01E01"): a cancellation is not an error. Previously
+                // the general catch below caught the TaskCanceledException of the read-back and wrote an
+                // ERR line per stream — 24 lines for ONE cancelled lookahead, and the loop
+                // then did the same with every further stream. The cancellation now passes through: the
+                // method thus says "not read", not "no text" (ExitCode 0 plus all nulls
+                // could not be told apart from a real finding).
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     LogUtil.Detail(

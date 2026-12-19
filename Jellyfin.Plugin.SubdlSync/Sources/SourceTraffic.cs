@@ -21,21 +21,21 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M684: die Zähler EINER Quelle — Abrufe, Seiten, Fehlschläge (nach Art getrennt), letzter Erfolg,
-/// letzter Fehler samt Grund. Sie leben im Speicher des Prozesses und werden nirgends gespeichert.
+/// F-M684: the counters of ONE source — fetches, pages, failures (separated by kind), last success,
+/// last error including reason. They live in process memory and are never persisted.
 /// <para>
-/// WARUM NICHT AUS DEM LOG ABGELEITET. Ein Zähler, der erst durch das Durchsuchen einer Logdatei
-/// entsteht, ist keine Messung, sondern eine zweite Deutung derselben Zeilen — und er fehlt genau dann,
-/// wenn das Log abgeschaltet ist. Diese Zähler zählen am Ort des Geschehens: die Anfrage an eine Quelle
-/// zählt der Live-Kanal der Clients (<see cref="SourceTraffic.NoteTrace"/>), den Auftrag der Grenze zählt die Hülle
-/// (<see cref="SourceTraffic.EngineScope"/>), und ein unlesbares Einstellungsfile zählt
+/// WHY NOT DERIVED FROM THE LOG. A counter that only arises from scanning a log file
+/// is not a measurement but a second reading of the same lines — and it is missing exactly
+/// when the log is switched off. These counters count where it happens: the request to a source
+/// is counted by the live channel of the clients (<see cref="SourceTraffic.NoteTrace"/>), the task of the boundary by the wrapper
+/// (<see cref="SourceTraffic.EngineScope"/>), and an unreadable settings file is counted by
 /// <see cref="SourceTraffic.NoteConfigFault"/>.
 /// </para>
 /// <para>
-/// WARUM EIN AUFTRAG TROTZDEM NUR EINMAL ZÄHLT. F-M682 sagt: die Grenze zählt AUFTRÄGE, nicht Anfragen.
-/// Solange ein Auftrag läuft (<see cref="SourceTraffic.EngineScope"/>), werden die Anfragezeilen seiner Engine deshalb
-/// nicht ein zweites Mal gezählt — sonst stünde in der Summenzeile die Summe aus Aufträgen und ihren
-/// Anfragen.
+/// WHY A TASK STILL COUNTS ONLY ONCE. F-M682 says: the boundary counts TASKS, not requests.
+/// While a task runs (<see cref="SourceTraffic.EngineScope"/>), the request lines of its engine are therefore
+/// not counted a second time — otherwise the summary line would hold the sum of tasks and their
+/// requests.
 /// </para>
 /// </summary>
 public sealed class SourceCounter
@@ -43,72 +43,72 @@ public sealed class SourceCounter
     private readonly object _gate = new();
 
     /// <summary>Initializes a new instance of the <see cref="SourceCounter"/> class.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
+    /// <param name="key">The source key.</param>
     public SourceCounter(string key)
     {
         Key = key;
         StartedUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Gets der Quellenschlüssel.</summary>
+    /// <summary>Gets the source key.</summary>
     public string Key { get; }
 
-    /// <summary>Gets wann die Zählung dieses Laufs begann (für die Dauer der Summenzeile).</summary>
+    /// <summary>Gets when the counting of this run began (for the duration of the summary line).</summary>
     public DateTime StartedUtc { get; private set; }
 
-    /// <summary>Gets die Abrufe: Anfragen an die Quelle (bei der Grenze: je Auftrag eine).</summary>
+    /// <summary>Gets the fetches: requests to the source (at the boundary: one per task).</summary>
     public int Requests { get; private set; }
 
-    /// <summary>Gets die Aufträge der Grenze (Suche, Hole, Sende, Melde).</summary>
+    /// <summary>Gets the tasks of the boundary (search, fetch, send, report).</summary>
     public int Tasks { get; private set; }
 
-    /// <summary>Gets die Antworten, die eine Seite/Datei geliefert haben.</summary>
+    /// <summary>Gets the answers that delivered a page/file.</summary>
     public int Pages { get; private set; }
 
-    /// <summary>Gets die Fehlschläge insgesamt (Summe der Arten).</summary>
+    /// <summary>Gets the failures in total (sum of the kinds).</summary>
     public int Errors { get; private set; }
 
-    /// <summary>Gets die Fehlschläge wegen einer Bremse der Quelle (429).</summary>
+    /// <summary>Gets the failures due to a brake of the source (429).</summary>
     public int RateLimited { get; private set; }
 
-    /// <summary>Gets die Fehlschläge wegen Zugang (401/403, fehlender Schlüssel, unlesbare Quelldatei).</summary>
+    /// <summary>Gets the failures due to access (401/403, missing key, unreadable source file).</summary>
     public int AuthFailed { get; private set; }
 
-    /// <summary>Gets die Fehlschläge wegen Netz (5xx, Zeitüberschreitung, keine Antwort).</summary>
+    /// <summary>Gets the failures due to the network (5xx, timeout, no answer).</summary>
     public int NetworkFailed { get; private set; }
 
     /// <summary>
-    /// F-M685: die Antworten „beschäftigt" (429, Stundendeckel) — ein EIGENER Zähler, getrennt von den
-    /// Fehlschlägen. Eine Bremse ist keine Störung: sie sagt „später nochmal", und wer sie unter die
-    /// Fehler zählte, machte aus einer Wartezeit einen Defekt.
+    /// F-M685: the "busy" answers (429, hourly cap) — a SEPARATE counter, apart from the
+    /// failures. A brake is not a fault: it says "try again later", and whoever counted it among the
+    /// errors turned a waiting time into a defect.
     /// </summary>
     public int Busy { get; private set; }
 
-    /// <summary>F-M685: die Wartezeit der zuletzt gesehenen Bremse in Sekunden, oder null.</summary>
+    /// <summary>F-M685: the waiting time of the last brake seen, in seconds, or null.</summary>
     public int? LastBusySeconds { get; private set; }
 
-    /// <summary>Gets die Abweisungen der Quelle mit Grund.</summary>
+    /// <summary>Gets the refusals of the source including reason.</summary>
     public int Rejected { get; private set; }
 
-    /// <summary>Gets die Anfragen ohne Suchgrundlage.</summary>
+    /// <summary>Gets the requests without a search basis.</summary>
     public int NoSearchBase { get; private set; }
 
-    /// <summary>Gets die Einträge, die die Quelle nicht (mehr) kennt.</summary>
+    /// <summary>Gets the entries the source does not know (any more).</summary>
     public int NotFound { get; private set; }
 
-    /// <summary>Gets die unlesbaren/kaputten Einstellungsfilen dieser Quelle.</summary>
+    /// <summary>Gets the unreadable/broken settings files of this source.</summary>
     public int ConfigFailed { get; private set; }
 
-    /// <summary>Gets der Zeitpunkt des letzten Erfolgs, oder null.</summary>
+    /// <summary>Gets the time of the last success, or null.</summary>
     public DateTime? LastSuccessUtc { get; private set; }
 
-    /// <summary>Gets der Zeitpunkt des letzten Fehlers, oder null.</summary>
+    /// <summary>Gets the time of the last error, or null.</summary>
     public DateTime? LastFailureUtc { get; private set; }
 
-    /// <summary>Gets der kurze Grund des letzten Fehlers, oder null.</summary>
+    /// <summary>Gets the short reason of the last error, or null.</summary>
     public string? LastFailureReason { get; private set; }
 
-    /// <summary>F-M684: setzt die Zählung dieses Laufs zurück und beginnt die Uhr neu.</summary>
+    /// <summary>F-M684: resets the counting of this run and starts the clock again.</summary>
     public void Reset()
     {
         lock (_gate)
@@ -133,7 +133,7 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: zählt eine Anfrage an die Quelle.</summary>
+    /// <summary>F-M684: counts a request to the source.</summary>
     public void CountRequest()
     {
         lock (_gate)
@@ -142,7 +142,7 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: zählt einen Auftrag der Grenze — und die Anfrage, die er mindestens kostet.</summary>
+    /// <summary>F-M684: counts a task of the boundary — and the request it costs at least.</summary>
     public void CountTask()
     {
         lock (_gate)
@@ -152,7 +152,7 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: zählt eine Antwort, die eine Seite/Datei geliefert hat.</summary>
+    /// <summary>F-M684: counts an answer that delivered a page/file.</summary>
     public void CountPage()
     {
         lock (_gate)
@@ -162,9 +162,9 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: zählt einen Fehlschlag samt Art und Grund.</summary>
-    /// <param name="kind">Die Art des Fehlers.</param>
-    /// <param name="reason">Der kurze Grund, oder null.</param>
+    /// <summary>F-M684: counts a failure including kind and reason.</summary>
+    /// <param name="kind">The kind of the error.</param>
+    /// <param name="reason">The short reason, or null.</param>
     public void CountFault(SourceFault kind, string? reason)
     {
         lock (_gate)
@@ -193,7 +193,7 @@ public sealed class SourceCounter
                     break;
             }
 
-            // NotFound ist kein Fehlschlag des Netzes: der Eintrag ist fort, die Quelle hat geantwortet.
+            // NotFound is no failure of the network: the entry is gone, the source has answered.
             if (kind != SourceFault.NotFound)
             {
                 Errors++;
@@ -204,9 +204,9 @@ public sealed class SourceCounter
     }
 
     /// <summary>
-    /// F-M685: zählt eine Bremse — als eigener Zähler, NICHT als Fehlschlag, mit der genannten Wartezeit.
+    /// F-M685: counts a brake — as its own counter, NOT as a failure, with the waiting time stated.
     /// </summary>
-    /// <param name="retryAfterSeconds">Die Wartezeit, wenn die Quelle eine genannt hat.</param>
+    /// <param name="retryAfterSeconds">The waiting time, if the source named one.</param>
     public void CountBusy(int? retryAfterSeconds)
     {
         lock (_gate)
@@ -217,12 +217,12 @@ public sealed class SourceCounter
     }
 
     /// <summary>
-    /// F-M685: zählt den Ausgang eines schreibenden Auftrags. Die Abbildung steht hier EINMAL, damit
-    /// Senden und Melden dieselbe Zahl in dieselben Töpfe legen.
+    /// F-M685: counts the outcome of a writing task. The mapping sits here ONCE, so that
+    /// sending and reporting put the same number into the same pots.
     /// </summary>
-    /// <param name="ausgang">Der eine Ausgang.</param>
-    /// <param name="reason">Der Klartext der Quelle, wenn sie einen nennt.</param>
-    /// <param name="retryAfterSeconds">Die Wartezeit bei „beschäftigt", wenn die Quelle eine nennt.</param>
+    /// <param name="ausgang">The one outcome.</param>
+    /// <param name="reason">The plain text of the source, when it names one.</param>
+    /// <param name="retryAfterSeconds">The waiting time on "busy", when the source names one.</param>
     public void CountOutcome(SourceOutcome ausgang, string? reason, int? retryAfterSeconds)
     {
         switch (ausgang)
@@ -248,8 +248,8 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: zählt ein unlesbares Einstellungsfile dieser Quelle.</summary>
-    /// <param name="reason">Der Klartext-Grund aus <see cref="SourceSettings.Problem"/>.</param>
+    /// <summary>F-M684: counts an unreadable settings file of this source.</summary>
+    /// <param name="reason">The plain-text reason from <see cref="SourceSettings.Problem"/>.</param>
     public void CountConfigFault(string? reason)
     {
         lock (_gate)
@@ -261,8 +261,8 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>F-M684: der Stand als unveränderliche Antwort für den Endpunkt.</summary>
-    /// <returns>Der Stand.</returns>
+    /// <summary>F-M684: the state as an immutable answer for the endpoint.</summary>
+    /// <returns>The state.</returns>
     public SourceCountersView Snapshot()
     {
         lock (_gate)
@@ -289,9 +289,9 @@ public sealed class SourceCounter
         }
     }
 
-    /// <summary>Ein Grund in einer Zeile: höchstens 160 Zeichen, Zeilenumbrüche werden zu Leerzeichen.</summary>
-    /// <param name="reason">Der Grund.</param>
-    /// <returns>Der gekürzte Grund, oder null.</returns>
+    /// <summary>A reason in one line: at most 160 characters, line breaks become spaces.</summary>
+    /// <param name="reason">The reason.</param>
+    /// <returns>The shortened reason, or null.</returns>
     private static string? Short(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason))
@@ -305,28 +305,28 @@ public sealed class SourceCounter
 }
 
 /// <summary>
-/// F-M684: der Stand der Zähler EINER Quelle, so wie ihn der Endpunkt ausliefert — Zahlen, Zeitpunkte und
-/// ein kurzer Grund. Kein Geheimwert, kein Dateiinhalt: der Grund ist der Klartext-Hinweis, den
-/// <see cref="SourceSettings.Problem"/> trägt, und der nennt Art und Ursache, nie einen Wert.
+/// F-M684: the state of the counters of ONE source as the endpoint serves it — numbers, timestamps and
+/// a short reason. No secret, no file content: the reason is the plain-text hint that
+/// <see cref="SourceSettings.Problem"/> carries, and it names kind and cause, never a value.
 /// </summary>
-/// <param name="Key">Der Quellenschlüssel.</param>
-/// <param name="Requests">Abrufe (Anfragen an die Quelle).</param>
-/// <param name="Tasks">Aufträge der Grenze.</param>
-/// <param name="Pages">Antworten mit Inhalt.</param>
-/// <param name="Errors">Fehlschläge insgesamt.</param>
-/// <param name="RateLimited">Fehlschläge wegen einer Bremse.</param>
-/// <param name="AuthFailed">Fehlschläge wegen Zugang.</param>
-/// <param name="NetworkFailed">Fehlschläge wegen Netz.</param>
-/// <param name="Rejected">Abweisungen mit Grund.</param>
-/// <param name="NoSearchBase">Anfragen ohne Suchgrundlage.</param>
-/// <param name="NotFound">Einträge, die die Quelle nicht mehr kennt.</param>
-/// <param name="ConfigFailed">Unlesbare Einstellungsfilen.</param>
-/// <param name="Busy">F-M685: Antworten „beschäftigt" (eigener Zähler, nicht bei den Fehlern).</param>
-/// <param name="LastBusySeconds">F-M685: die Wartezeit der letzten Bremse in Sekunden, oder null.</param>
-/// <param name="LastSuccessUtc">Zeitpunkt des letzten Erfolgs.</param>
-/// <param name="LastFailureUtc">Zeitpunkt des letzten Fehlers.</param>
-/// <param name="LastFailureReason">Kurzer Grund des letzten Fehlers.</param>
-/// <param name="StartedUtc">Beginn der Zählung.</param>
+/// <param name="Key">The source key.</param>
+/// <param name="Requests">Fetches (requests to the source).</param>
+/// <param name="Tasks">Tasks of the boundary.</param>
+/// <param name="Pages">Answers with content.</param>
+/// <param name="Errors">Failures in total.</param>
+/// <param name="RateLimited">Failures due to a brake.</param>
+/// <param name="AuthFailed">Failures due to access.</param>
+/// <param name="NetworkFailed">Failures due to the network.</param>
+/// <param name="Rejected">Refusals including reason.</param>
+/// <param name="NoSearchBase">Requests without a search basis.</param>
+/// <param name="NotFound">Entries the source no longer knows.</param>
+/// <param name="ConfigFailed">Unreadable settings files.</param>
+/// <param name="Busy">F-M685: "busy" answers (own counter, not among the errors).</param>
+/// <param name="LastBusySeconds">F-M685: the waiting time of the last brake in seconds, or null.</param>
+/// <param name="LastSuccessUtc">Time of the last success.</param>
+/// <param name="LastFailureUtc">Time of the last error.</param>
+/// <param name="LastFailureReason">Short reason of the last error.</param>
+/// <param name="StartedUtc">Start of the counting.</param>
 public sealed record SourceCountersView(
     string Key,
     int Requests,
@@ -348,36 +348,36 @@ public sealed record SourceCountersView(
     DateTime StartedUtc);
 
 /// <summary>
-/// F-M684: die Zähler aller Quellen und die Summenzeile eines Laufs. Eine Quelle, die nicht gefragt
-/// wurde, steht mit Nullen darin — das ist die Auskunft „nicht gefragt", nicht „kein Eintrag".
+/// F-M684: the counters of all sources and the summary line of a run. A source that was not
+/// asked appears with zeros — that is the statement "not asked", not "no entry".
 /// <para>
-/// Die Tabelle ist statisch, weil die Anfragen aus drei Clients und vier Aufträgen kommen und der
-/// Endpunkt sie ohne Lauf lesen können muss. Das ist zulässig, weil es je Prozess nur EINEN Lauf gibt
-/// (die globale Lauf-Sperre, F-M94h): zwei Läufe können sich die Zahlen nicht gegenseitig zurücksetzen.
+/// The table is static because the requests come from three clients and four tasks and the
+/// endpoint must be able to read them without a run. That is permissible because there is only ONE run
+/// per process (the global run lock, F-M94h): two runs cannot reset each other's numbers.
 /// </para>
 /// </summary>
 public static class SourceTraffic
 {
     private static readonly ConcurrentDictionary<string, SourceCounter> Table = new(StringComparer.Ordinal);
 
-    /// <summary>F-M684: die Zählung läuft, solange ein Auftrag der Grenze läuft (siehe <see cref="SourceTraffic.EngineScope"/>).</summary>
+    /// <summary>F-M684: counting runs as long as a task of the boundary runs (see <see cref="SourceTraffic.EngineScope"/>).</summary>
     private static readonly AsyncLocal<int> EngineDepth = new();
 
-    /// <summary>Gets die sechs Quellen dieser Fassung — dieselben Schlüssel wie im Bestand (F-M933).</summary>
+    /// <summary>Gets the six sources of this build — the same keys as in the inventory (F-M933).</summary>
     public static IReadOnlyList<string> KnownKeys { get; } =
         new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m" };
 
-    /// <summary>F-M684: der Zähler EINER Quelle; er entsteht beim ersten Zugriff mit Nullen.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <returns>Der Zähler.</returns>
+    /// <summary>F-M684: the counter of ONE source; it is created on first access with zeros.</summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>The counter.</returns>
     public static SourceCounter For(string? key)
         => Table.GetOrAdd(string.IsNullOrWhiteSpace(key) ? "?" : key, k => new SourceCounter(k));
 
     /// <summary>
-    /// F-M684: Beginn eines Laufs — die Zähler der genannten Quellen stehen auf null und die Uhr läuft.
-    /// Quellen, die nicht genannt sind, behalten ihren Stand.
+    /// F-M684: start of a run — the counters of the named sources stand at zero and the clock runs.
+    /// Sources that are not named keep their state.
     /// </summary>
-    /// <param name="keys">Die Quellen dieses Laufs.</param>
+    /// <param name="keys">The sources of this run.</param>
     public static void BeginRun(IEnumerable<string>? keys)
     {
         foreach (string key in keys ?? KnownKeys)
@@ -386,10 +386,10 @@ public static class SourceTraffic
         }
     }
 
-    /// <summary>F-M684: beginnt den Bereich EINES Auftrags — solange er läuft, zählen die Anfragezeilen
-    /// seiner Engine nicht ein zweites Mal.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <returns>Ein Bereich, der beim Verlassen endet (using).</returns>
+    /// <summary>F-M684: begins the scope of ONE task — while it runs, the request lines of
+    /// its engine are not counted a second time.</summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>A scope that ends on leaving (using).</returns>
     public static IDisposable EngineScope(string key)
     {
         For(key).CountTask();
@@ -398,11 +398,11 @@ public static class SourceTraffic
     }
 
     /// <summary>
-    /// F-M684: eine Zeile des Live-Kanals der Clients („API call …", „API response … → 200") — die
-    /// Netzarbeit einer Quelle, gezählt im Augenblick der Anfrage. Unbekannte Zeilen und Anfragen an
-    /// fremde Adressen werden nicht gezählt; während ein Auftrag läuft, zählt die Grenze selbst.
+    /// F-M684: a line of the live channel of the clients ("API call …", "API response … → 200") — the
+    /// network work of a source, counted at the moment of the request. Unknown lines and requests to
+    /// foreign addresses are not counted; while a task runs, the boundary counts itself.
     /// </summary>
-    /// <param name="traceLine">Die Zeile des Kanals.</param>
+    /// <param name="traceLine">The line of the channel.</param>
     public static void NoteTrace(string? traceLine)
     {
         if (string.IsNullOrWhiteSpace(traceLine) || EngineDepth.Value > 0)
@@ -440,9 +440,9 @@ public static class SourceTraffic
         zaehler.CountFault(FaultOfStatus(status), status == 0 ? "keine Antwort" : "HTTP " + status.ToString(CultureInfo.InvariantCulture));
     }
 
-    /// <summary>F-M684: eine Antwort der Grenze (Auftrag beendet) — Erfolg oder Fehler, je nach Antwort.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="fault">Der Fehler, oder null bei Erfolg.</param>
+    /// <summary>F-M684: an answer of the boundary (task finished) — success or error, depending on the answer.</summary>
+    /// <param name="key">The source key.</param>
+    /// <param name="fault">The error, or null on success.</param>
     public static void NoteAnswer(string key, SourceFaultInfo? fault)
     {
         SourceCounter zaehler = For(key);
@@ -456,38 +456,38 @@ public static class SourceTraffic
     }
 
     /// <summary>
-    /// F-M685: der Ausgang eines Sende-Auftrags — angenommen, abgelehnt, beschäftigt oder fehlgeschlagen.
+    /// F-M685: the outcome of a send task — accepted, rejected, busy or failed.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="answer">Die Antwort der Grenze.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="answer">The answer of the boundary.</param>
     public static void NoteSendAnswer(string key, SourceSendAnswer answer)
         => For(key).CountOutcome(answer.Outcome, answer.Reason, answer.RetryAfterSeconds);
 
     /// <summary>
-    /// F-M685: der Ausgang eines Melde-Auftrags — dieselben vier Werte, dieselben Zähler.
+    /// F-M685: the outcome of a report task — the same four values, the same counters.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="answer">Die Antwort der Grenze.</param>
+    /// <param name="key">The source key.</param>
+    /// <param name="answer">The answer of the boundary.</param>
     public static void NoteReportAnswer(string key, SourceReportAnswer answer)
         => For(key).CountOutcome(answer.Outcome, answer.Reason, answer.RetryAfterSeconds);
 
-    /// <summary>F-M684: ein unlesbares Einstellungsfile EINER Quelle.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="reason">Der Klartext-Grund.</param>
+    /// <summary>F-M684: an unreadable settings file of ONE source.</summary>
+    /// <param name="key">The source key.</param>
+    /// <param name="reason">The plain-text reason.</param>
     public static void NoteConfigFault(string key, string? reason) => For(key).CountConfigFault(reason);
 
-    /// <summary>F-M684: der Stand aller bekannten Quellen, für den Endpunkt.</summary>
-    /// <returns>Je Quelle ein Eintrag, in der Reihenfolge von <see cref="KnownKeys"/>.</returns>
+    /// <summary>F-M684: the state of all known sources, for the endpoint.</summary>
+    /// <returns>One entry per source, in the order of <see cref="KnownKeys"/>.</returns>
     public static IReadOnlyList<SourceCountersView> Snapshot()
         => KnownKeys.Select(k => For(k).Snapshot()).ToList();
 
     /// <summary>
-    /// F-M684: die Summenzeile JE QUELLE am Ende eines Laufs — <c>SubDL: 38 Aufrufe, 2 Seiten, 0 Fehler,
-    /// 41 s</c>. Sie steht auf Normal (Information), also erscheint sie bei jedem Server-Pegel, und sie
-    /// wird auch dann geschrieben, wenn der Lauf abbricht: dann mit dem Stand bis zum Abbruch.
+    /// F-M684: the summary line PER SOURCE at the end of a run — <c>SubDL: 38 Aufrufe, 2 Seiten, 0 Fehler,
+    /// 41 s</c> (the log template itself stays German). It stands on Normal (Information), so it appears at every server level, and it
+    /// is written even when the run aborts: then with the state up to the abort.
     /// </summary>
-    /// <param name="logger">Der Logger des Laufs.</param>
-    /// <param name="keys">Die Quellen dieses Laufs; null heißt „alle bekannten".</param>
+    /// <param name="logger">The logger of the run.</param>
+    /// <param name="keys">The sources of this run; null means "all known".</param>
     public static void WriteSummary(ILogger? logger, IEnumerable<string>? keys = null)
     {
         foreach (string key in keys ?? KnownKeys)
@@ -498,8 +498,8 @@ public static class SourceTraffic
                 ? " (" + stand.Tasks.ToString(CultureInfo.InvariantCulture) + " Aufträge)"
                 : string.Empty;
 
-            // F-M685: „beschäftigt" steht als eigener Posten in der Zeile — getrennt von den Fehlern und
-            // mit der Wartezeit, die die Quelle zuletzt genannt hat.
+            // F-M685: "busy" is its own item in the line — separate from the errors and
+            // with the waiting time the source named last.
             string beschaeftigt = stand.Busy > 0
                 ? " (" + (stand.LastBusySeconds?.ToString(CultureInfo.InvariantCulture) ?? "?") + " s zuletzt)"
                 : string.Empty;
@@ -518,9 +518,9 @@ public static class SourceTraffic
         }
     }
 
-    /// <summary>F-M684: der Anzeigename einer Quelle für die Summenzeile.</summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <returns>Der Name, wie der Betreiber ihn schreibt.</returns>
+    /// <summary>F-M684: the display name of a source for the summary line.</summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>The name as the operator writes it.</returns>
     public static string DisplayName(string key) => key switch
     {
         "subdl" => "SubDL.com",
@@ -532,9 +532,9 @@ public static class SourceTraffic
         _ => key,
     };
 
-    /// <summary>F-M684: die Quelle, zu der eine Adresse gehört — oder null für eine fremde.</summary>
-    /// <param name="url">Die Adresse aus einer Kanalzeile.</param>
-    /// <returns>Der Quellenschlüssel, oder null.</returns>
+    /// <summary>F-M684: the source an address belongs to — or null for a foreign one.</summary>
+    /// <param name="url">The address from a channel line.</param>
+    /// <returns>The source key, or null.</returns>
     public static string? KeyForUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
@@ -563,15 +563,15 @@ public static class SourceTraffic
             return "moviesubtitles";
         }
 
-        // Die vierte Quelle: die Suche läuft auf api.opensubtitles.com, die Bytes kommen von
-        // www.opensubtitles.com — beide gehören derselben Quelle.
+        // The fourth source: the search runs on api.opensubtitles.com, the bytes come from
+        // www.opensubtitles.com — both belong to the same source.
         if (host.EndsWith("opensubtitles.com", StringComparison.OrdinalIgnoreCase))
         {
             return "os";
         }
 
-        // Die fünfte Quelle: die Schnittstelle liegt auf api.subsource.net, die Seiten selbst auf
-        // subsource.net — beide gehören derselben Quelle.
+        // The fifth source: the interface sits on api.subsource.net, the pages themselves on
+        // subsource.net — both belong to the same source.
         if (host.EndsWith("subsource.net", StringComparison.OrdinalIgnoreCase))
         {
             return "subsource";
@@ -580,9 +580,9 @@ public static class SourceTraffic
         return null;
     }
 
-    /// <summary>Die erste Adresse einer Kanalzeile.</summary>
-    /// <param name="line">Die Zeile.</param>
-    /// <returns>Die Adresse, oder leer.</returns>
+    /// <summary>The first address of a channel line.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The address, or empty.</returns>
     private static string FirstUrl(string line)
     {
         foreach (string teil in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -596,9 +596,9 @@ public static class SourceTraffic
         return string.Empty;
     }
 
-    /// <summary>Der Status am Ende einer Antwortzeile (<c>→ 200</c>), oder 0.</summary>
-    /// <param name="line">Die Zeile.</param>
-    /// <returns>Der Status, oder 0 wenn keiner lesbar ist.</returns>
+    /// <summary>The status at the end of a response line (<c>→ 200</c>), or 0.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The status, or 0 when none is readable.</returns>
     private static int TrailingStatus(string line)
     {
         int pfeil = line.LastIndexOf('→');
@@ -614,9 +614,9 @@ public static class SourceTraffic
             : 0;
     }
 
-    /// <summary>Die Art eines Fehlers aus dem HTTP-Status.</summary>
-    /// <param name="status">Der Status, 0 wenn keine Antwort kam.</param>
-    /// <returns>Die Art.</returns>
+    /// <summary>The kind of an error from the HTTP status.</summary>
+    /// <param name="status">The status, 0 when no answer came.</param>
+    /// <returns>The kind.</returns>
     private static SourceFault FaultOfStatus(int status) => status switch
     {
         429 => SourceFault.RateLimited,

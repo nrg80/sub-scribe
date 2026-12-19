@@ -16,18 +16,18 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M547: die eine Pause, die an einer EXTERNEN Anfrage haengt — und nur dort.
+/// F-M547: the one pause that hangs on an EXTERNAL request — and only there.
 /// <para>
-/// Operator-Regel vom 16.11.2026: „Und nur wenn eine externe api tmdb,subdl gefragt wird oder tvst/mst
-/// das api rate limit (einstellbar 0.5 sec) einziehen. Immer danach. Sonst keine limits." Der Wert ist
-/// <see cref="Configuration.PluginConfiguration.MinCallPauseSec"/> (Default 0,5 s); 0 schaltet die Pause
-/// ab.
+/// Operator rule of 16.11.2026: "And only when an external api tmdb,subdl is asked or tvst/mst
+/// pull the api rate limit (settable 0.5 sec). Always afterwards. Otherwise no limits." The value is
+/// <see cref="Configuration.PluginConfiguration.MinCallPauseSec"/> (default 0.5 s); 0 switches the pause
+/// off.
 /// </para>
 /// <para>
-/// Sie wird von <see cref="PacingHandler"/> gezogen, der in JEDER HTTP-Kette des Plugins sitzt. Damit
-/// gilt sie fuer TMDb, SubDL, tvsubtitles und moviesubtitles gleichzeitig, ohne dass ein Client, ein
-/// Aufrufer oder eine neue Quelle davon wissen muss — jede Antwort wird bezahlt, jede vergessene Stelle
-/// gibt es nicht.
+/// It is drawn by <see cref="PacingHandler"/>, which sits in EVERY HTTP chain of the plugin. Thereby
+/// it applies to TMDb, SubDL, tvsubtitles and moviesubtitles at the same time, without a client, a
+/// caller or a new source having to know about it — every answer is paid for, and there is no
+/// forgotten spot.
 /// </para>
 /// </summary>
 public static class ExternalApiPacer
@@ -38,27 +38,27 @@ public static class ExternalApiPacer
     private static int _pauseMs = DefaultPauseMs;
 
     /// <summary>
-    /// F-M953: die Aussetzung während einer Engine-Schleife. Sie gilt nur für den Kontext, der sie
-    /// geöffnet hat (AsyncLocal), damit ein zweiter Lauf im selben Prozess seine Pause behält.
+    /// F-M953: the suspension during an engine loop. It applies only to the context that
+    /// opened it (AsyncLocal), so that a second run in the same process keeps its pause.
     /// </summary>
     private static readonly System.Threading.AsyncLocal<bool> _suspended = new();
 
     /// <summary>
-    /// F-M955: Ende des letzten externen Aufrufs — der Anker, ab dem der nächste seinen Abstand
-    /// rechnet. Prozessweit geteilt wie bei den Transfers (F-M594).
+    /// F-M955: end of the last external call — the anchor from which the next one
+    /// computes its spacing. Shared process-wide as with the transfers (F-M594).
     /// </summary>
     private static DateTime _lastCallEndUtc = DateTime.MinValue;
 
-    /// <summary>F-M955: Schloss um den Anker.</summary>
+    /// <summary>F-M955: lock around the anchor.</summary>
     private static readonly object _slotLock = new();
 
     /// <summary>
-    /// F-M956: wie viele echte Aufrufe in der laufenden Engine-Schleife stecken. Nur wenn hier etwas
-    /// steht, ist die Pause des Eintrags fällig — „nichts gefragt" kostet nichts.
+    /// F-M956: how many real calls sit in the running engine loop. Only when something stands
+    /// here is the entry's pause due — "nothing asked" costs nothing.
     /// </summary>
     private static int _sweepCalls;
 
-    /// <summary>F-M956: die Anzahl der echten Aufrufe der laufenden Engine-Schleife.</summary>
+    /// <summary>F-M956: the number of real calls of the running engine loop.</summary>
     public static int SweepCalls => Volatile.Read(ref _sweepCalls);
 
     /// <summary>Gets the pause that is currently drawn after each external call.</summary>
@@ -79,17 +79,17 @@ public static class ExternalApiPacer
 
     /// <summary>
     /// Waits the configured pause after an external call. A pause of 0 returns immediately — that is the
-    /// operator's „sonst keine limits".
+    /// operator's "otherwise no limits".
     /// </summary>
     /// <param name="ct">Cancellation token of the run.</param>
     /// <returns>A task that completes after the pause.</returns>
     public static async Task AfterCallAsync(CancellationToken ct)
     {
-        // F-M953 (Betreiber-Anweisung 10.12.2026, wörtlich: „das api rate limit global über alle
-        // suchen der engines für den jeweiligen item gilt … wenn dann noch nicht rate limit
-        // verbraucht ist die Differenz warten"): während der Engine-Schleife eines Eintrags fällt
-        // die Pause nach jedem Aufruf weg. Der Eintrag bezahlt sie EINMAL — der Ablauf misst die
-        // Schleife und wartet nur die fehlende Differenz.
+        // F-M953 (operator order 10.12.2026, verbatim: "the api rate limit applies globally over all
+        // searches of the engines for the respective item … if then the rate limit is not yet
+        // consumed, wait the difference"): during the engine loop of an entry the pause after
+        // every call drops away. The entry pays it ONCE — the flow measures the
+        // loop and waits only the missing difference.
         if (_suspended.Value)
         {
             return;
@@ -103,8 +103,8 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M956: zählt einen echten Aufruf, der jetzt rausgeht. Während einer Engine-Schleife (F-M953)
-    /// ist das der einzige Grund, warum der Eintrag am Ende überhaupt etwas zahlt.
+    /// F-M956: counts a real call that is going out now. During an engine loop (F-M953)
+    /// that is the only reason the entry pays anything at the end at all.
     /// </summary>
     public static void NoteCallStarted()
     {
@@ -115,17 +115,17 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M955: wartet den Abstand VOR dem Aufruf — gemessen ab dem Ende des letzten Aufrufs.
+    /// F-M955: waits the spacing BEFORE the call — measured from the end of the last call.
     /// <para>
-    /// Betreiber-Anweisung 10.12.2026, wörtlich: „Auch den tmdb api können wir umstellen auf letzter
-    /// api call beendet und jetztiger api call start. Wenn noch api rate limit gewartet werden muss,
-    /// dass vor dem start tun." Bis 12.4.2.72 wurde NACH jeder Antwort blind gewartet; was der
-    /// Aufrufer zwischen zwei Aufrufen arbeitete, kam obendrauf. Jetzt zählt es mit: gewartet wird nur
-    /// die fehlende Differenz, und zwar bevor die Anfrage rausgeht.
+    /// Operator order 10.12.2026, verbatim: "We can also switch the tmdb api to last
+    /// api call ended and current api call start. If api rate limit still has to be waited for,
+    /// do that before the start." Until 12.4.2.72 the code waited blindly AFTER every answer; what the
+    /// caller did between two calls came on top. Now it counts: only the missing
+    /// difference is waited, and before the request goes out.
     /// </para>
     /// </summary>
-    /// <param name="ct">Cancellation token des Laufs.</param>
-    /// <returns>Ein Task, der fertig ist, wenn der Slot erreicht ist.</returns>
+    /// <param name="ct">Cancellation token of the run.</param>
+    /// <returns>A task that completes when the slot is reached.</returns>
     public static async Task WaitForApiSlotAsync(CancellationToken ct)
     {
         if (_suspended.Value)
@@ -160,11 +160,11 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M955: setzt den Anker auf JETZT — nach einer Anfrage, die wirklich stattgefunden hat, auch
-    /// wenn sie mit einem Fehlerstatus antwortete. Das gilt auch innerhalb einer Engine-Schleife: ein
-    /// echter TMDb-Aufruf ist ein echter Aufruf. Betreiber-Frage 10.12.2026, wörtlich: „Wie der Anker
-    /// gilt trotzdem als bezahlt?" — er gilt nicht: der Anker rückt NUR durch echte Aufrufe, niemals
-    /// durch eine bezahlte Pause und niemals durch einen Eintrag, der nichts gefragt hat.
+    /// F-M955: sets the anchor to NOW — after a request that really took place, also
+    /// when it answered with an error status. That also holds inside an engine loop: a
+    /// real TMDb call is a real call. Operator question 10.12.2026, verbatim: "How the anchor
+    /// still counts as paid?" — it does not: the anchor moves ONLY through real calls, never
+    /// through a paid pause and never through an entry that asked nothing.
     /// </summary>
     public static void MarkCallEnd()
     {
@@ -175,10 +175,10 @@ public static class ExternalApiPacer
     }
 
     /// <summary>
-    /// F-M953: setzt die Pause nach dem Aufruf für die Dauer einer Engine-Schleife aus. Der
-    /// Aufrufer bezahlt das Rate-Limit danach einmal für den ganzen Eintrag.
+    /// F-M953: suspends the pause after the call for the duration of an engine loop. The
+    /// caller pays the rate limit afterwards once for the whole entry.
     /// </summary>
-    /// <returns>Ein Bereich, der die Aussetzung beim Verlassen wieder aufhebt.</returns>
+    /// <returns>A scope that lifts the suspension again on leaving.</returns>
     public static IDisposable SuspendForSweep()
     {
         Interlocked.Exchange(ref _sweepCalls, 0);   // F-M956: die Schleife beginnt bei null
@@ -187,16 +187,16 @@ public static class ExternalApiPacer
         return new SweepScope(vorher);
     }
 
-    /// <summary>F-M953: stellt den vorherigen Zustand wieder her.</summary>
+    /// <summary>F-M953: restores the previous state.</summary>
     private sealed class SweepScope : IDisposable
     {
         private readonly bool _vorher;
 
-        /// <summary>Initialisiert den Bereich.</summary>
-        /// <param name="vorher">Der Zustand vor dem Öffnen.</param>
+        /// <summary>Initializes the scope.</summary>
+        /// <param name="vorher">The state before opening.</param>
         public SweepScope(bool vorher) => _vorher = vorher;
 
-        /// <summary>Hebt die Aussetzung auf.</summary>
+        /// <summary>Lifts the suspension.</summary>
         public void Dispose() => _suspended.Value = _vorher;
     }
 }

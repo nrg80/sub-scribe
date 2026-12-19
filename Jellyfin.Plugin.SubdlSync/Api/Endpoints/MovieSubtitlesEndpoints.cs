@@ -20,33 +20,33 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M507 (Etappe 2a, Nutzerauftrag 15.11.2026: „Nur das series halt nach tv show und movies nach
-/// moviesubtitles gehen."): der DOWNLOAD-Endpunkt von moviesubtitles.org — der dritten Quelle, und der
-/// einen, die nur Filme bedient.
+/// F-M507 (stage 2a, user order 15.11.2026: "Only the series should go to tv show and movies to
+/// moviesubtitles."): the DOWNLOAD endpoint of moviesubtitles.org — the third source, and the
+/// one that serves films only.
 /// <para>
-/// Die Arbeitsteilung ist die des Hauses: die AUFLÖSUNG („welche Nummer hat dieser Film auf der Seite")
-/// gehört in den Store und steht in <see cref="MsubMovieResolver"/> — sie schreibt
-/// <c>FileEntity.MsubMovieId</c> und liest sie beim nächsten Mal. Dieser Endpunkt ist der TRANSPORT:
-/// er nimmt die Nummer aus <see cref="SubtitleQuery.MovieId"/> (oder löst selbst, wenn ein Aufrufer ohne
-/// Store fragt), holt die EINZELNE Filmseite und gibt die Einträge der gesuchten Sprache zurück.
+/// The division of labour is the house's: the RESOLUTION ("which number does this film have on the site")
+/// belongs in the store and stands in <see cref="MsubMovieResolver"/> — it writes
+/// <c>FileEntity.MsubMovieId</c> and reads it the next time. This endpoint is the TRANSPORT:
+/// it takes the number from <see cref="SubtitleQuery.MovieId"/> (or resolves itself when a caller without
+/// a store asks), fetches the SINGLE film page and returns the entries of the wanted language.
 /// </para>
 /// <para>
-/// KEINE STAFFEL, KEINE FOLGE: ein Film hat beides nicht. Steht in der Anfrage trotzdem eine Staffel
-/// oder eine Folge, ist das eine Serie — dann hat diese Quelle nichts zu suchen und antwortet leer,
-/// statt die Episode als Film zu behandeln.
+/// NO SEASON, NO EPISODE: a film has neither. If the request still carries a season
+/// or an episode, it is a series — then this source has no business there and answers empty
+/// instead of treating the episode as a film.
 /// </para>
 /// <para>
-/// KEIN SCHREIBENDER ZUGRIFF: gelesen werden <c>search.php</c>, <c>movie-&lt;id&gt;.html</c>,
-/// <c>subtitle-&lt;id&gt;.html</c> und <c>files/…</c>. Das Upload-Formular <c>add.php</c> wird nicht
-/// betreten — auch nicht lesend mit einem Filter.
+/// NO WRITING ACCESS: what is read is <c>search.php</c>, <c>movie-&lt;id&gt;.html</c>,
+/// <c>subtitle-&lt;id&gt;.html</c> and <c>files/…</c>. The upload form <c>add.php</c> is not
+/// entered — not even read-only with a filter.
 /// </para>
 /// </summary>
 public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 {
     /// <summary>
-    /// Wie lange eine geholte Filmseite gilt. Ein Filmlauf fragt die Seite je fehlender Sprache; die
-    /// Seite selbst ändert sich in Minuten nicht, und die Quelle ist eine fremde, nebenamtlich
-    /// betriebene Seite — sie wird nicht sechsmal für dieselbe Antwort gefragt.
+    /// How long a fetched film page is valid. A film run asks the page once per missing language; the
+    /// page itself does not change within minutes, and the source is a foreign, sideline-operated
+    /// site — it is not asked six times for the same answer.
     /// </summary>
     private static readonly TimeSpan PageLifetime = TimeSpan.FromMinutes(15);
 
@@ -61,8 +61,8 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     /// <summary>
     /// Initializes a new instance of the <see cref="MovieSubtitlesDownloadEndpoint"/> class.
     /// </summary>
-    /// <param name="client">Der moviesubtitles.org-Client.</param>
-    /// <param name="logger">Optionaler Logger — er nennt den Grund, wenn ein Film nicht aufgelöst wird.</param>
+    /// <param name="client">The moviesubtitles.org client.</param>
+    /// <param name="logger">Optional logger — it names the reason when a film is not resolved.</param>
     public MovieSubtitlesDownloadEndpoint(MovieSubtitlesClient client, ILogger? logger = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -74,19 +74,19 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 
     /// <inheritdoc />
     /// <remarks>
-    /// F-M507/F-M508: der Download dieser Quelle IST verdrahtet, und seit Etappe 2b existiert auch ihr
-    /// Upload-Endpunkt (<see cref="MovieSubtitlesUploadEndpoint"/>, standardmäßig gesperrt) —
-    /// <see cref="SubtitleEndpointCatalog.HasUploadPath"/> sagt beides.
+    /// F-M507/F-M508: the download of this source IS wired, and since stage 2b its upload
+    /// endpoint exists as well (<see cref="MovieSubtitlesUploadEndpoint"/>, blocked by default) —
+    /// <see cref="SubtitleEndpointCatalog.HasUploadPath"/> says both.
     /// </remarks>
     public bool Wired => true;
 
     /// <summary>
-    /// F-M507: das Sprachkürzel der Seite für einen Sprachcode, oder null. Nur durchgereicht an
-    /// <see cref="MovieSubtitlesClient.SiteLanguage"/> — die Tabelle dieser Seite steht dort und nirgends
-    /// sonst (F-M502-Regel: keine gemeinsame Sprachabbildung zwischen den Quellen).
+    /// F-M507: the site's language code for a language code, or null. Only passed through to
+    /// <see cref="MovieSubtitlesClient.SiteLanguage"/> — the table of this site stands there and nowhere
+    /// else (F-M502 rule: no shared language mapping between the sources).
     /// </summary>
-    /// <param name="language">Der Sprachcode, in beliebiger Schreibweise.</param>
-    /// <returns>Das Kürzel der Seite, oder null wenn sie die Sprache nicht führt.</returns>
+    /// <param name="language">The language code, in any spelling.</param>
+    /// <returns>The code of the site, or null when it does not carry the language.</returns>
     public static string? SiteLanguage(string? language) => MovieSubtitlesClient.SiteLanguage(language);
 
     /// <inheritdoc />
@@ -95,15 +95,15 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        // Ein Film hat keine Staffel und keine Folge. Steht eine da, ist es eine Serie — dann ist diese
-        // Quelle nicht zuständig (und sagt es durch eine leere Antwort, nicht durch einen Wurf).
+        // A film has no season and no episode. If one stands there, it is a series — then this
+        // source is not responsible (and says it through an empty answer, not through a throw).
         if (query.Season > 0 || query.Episode > 0)
         {
             return Array.Empty<SubtitleHit>();
         }
 
-        // Führt die Seite die Sprache nicht (HI, ZH, NL, SV …), hat sie nichts anzubieten. Das ist ein
-        // Ergebnis, kein Fehler: die Sprache ist nicht kaputt, diese Quelle hat sie nicht.
+        // If the site does not carry the language (HI, ZH, NL, SV …), it has nothing to offer. That is a
+        // result, not an error: the language is not broken, this source does not have it.
         var code = MovieSubtitlesClient.SiteLanguage(query.Language);
         if (code is null)
         {
@@ -126,8 +126,8 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
             return Array.Empty<SubtitleHit>();
         }
 
-        // Die Sprache eines Eintrags kommt aus SEINER Flagge (F-M506), nicht aus der Abschnittsüberschrift
-        // — ein Eintrag ohne Flagge steht gar nicht erst in der Liste.
+        // The language of an entry comes from ITS flag (F-M506), not from the section heading
+        // — an entry without a flag does not appear in the list at all.
         return page.Entries
             .Where(e => string.Equals(e.Language, code, StringComparison.Ordinal))
             .Select(e => new SubtitleHit(
@@ -136,9 +136,9 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
                 e.Language,
                 e.Rip,
 
-                // Der Release-Name ist die Grundlage des Textvergleichs (Score). Nennt der Eintrag keinen,
-                // trägt der Name den Rip und die Quelle — ein leerer Name würde jeden Vergleich gegen
-                // jeden anderen Eintrag gleich aussehen lassen.
+                // The release name is the basis of the text comparison (score). If the entry names none,
+                // the name carries the rip and the source — an empty name would make every comparison against
+                // every other entry look the same.
                 e.Release.Length > 0 ? e.Release : "moviesubtitles " + e.Rip,
                 FullSeason: false))
             .ToList();
@@ -167,9 +167,9 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 
         if (download.IsMultiPart)
         {
-            // `parts: 3` ist ein GESCHNITTENER Film, kein Staffelpack: die Teile sind nicht austauschbar.
-            // Der Client nimmt den Teil mit dem Sprachkürzel (sonst den ersten) und kennzeichnet das —
-            // hier steht nur, dass es passiert ist.
+            // `parts: 3` is a SPLIT film, not a season pack: the parts are not interchangeable.
+            // The client takes the part with the language code (otherwise the first) and marks that —
+            // here it only states that it happened.
             Log(
                 "[moviesubtitles] entry {Id} is a cut film ({N} parts) — took {Member}",
                 subtitleId,
@@ -181,19 +181,19 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     }
 
     /// <summary>
-    /// F-M507: die Filmnummer, wenn der Aufrufer sie nicht mitgebracht hat — über Titel und Jahr
-    /// (<see cref="MovieSubtitlesClient.FindMovieAsync"/>), also über die Schreibweisen, die die Seite
-    /// versteht. Ohne Titel oder ohne Jahr gibt es hier keinen Treffer und keine Vermutung.
+    /// F-M507: the film number, when the caller did not bring it — via title and year
+    /// (<see cref="MovieSubtitlesClient.FindMovieAsync"/>), that is via the spellings that the site
+    /// understands. Without a title or without a year there is no hit here and no guess.
     /// </summary>
-    /// <param name="query">Die Anfrage.</param>
+    /// <param name="query">The request.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Nummer, oder null.</returns>
+    /// <returns>The number, or null.</returns>
     private async Task<int?> ResolveAsync(SubtitleQuery query, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(query.ShowName) || query.Year <= 0)
         {
-            // Ohne Jahr ist der Namensvergleich der Seite nicht eng genug: `filter=dune` antwortet fünf
-            // Filme. Der Aufrufer (der Auflöser) protokolliert das; hier wird nichts geraten.
+            // Without a year the site's name comparison is not narrow enough: `filter=dune` answers five
+            // films. The caller (the resolver) logs that; nothing is guessed here.
             Log("[moviesubtitles] no title or no year for '{Title}' — nothing resolved", query.ShowName ?? "?");
             return null;
         }
@@ -202,11 +202,11 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
     }
 
     /// <summary>
-    /// F-M507: die Filmseite — aus dem Cache, solange sie frisch ist, sonst frisch geholt.
+    /// F-M507: the film page — from the cache while it is fresh, otherwise fetched fresh.
     /// </summary>
-    /// <param name="movieId">Die Filmnummer.</param>
+    /// <param name="movieId">The film number.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Die Seite, oder null wenn sie nicht lesbar war.</returns>
+    /// <returns>The page, or null when it was not readable.</returns>
     private async Task<MovieSubtitlesMoviePage?> PageAsync(int movieId, CancellationToken ct)
     {
         lock (_pagesLock)
@@ -229,8 +229,8 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
         }
         catch (Exception ex)
         {
-            // Eine fremde Seite, die nicht antwortet, ist kein Fehler des Laufs: diese Quelle hat für
-            // dieses Medium nichts, die anderen laufen weiter.
+            // A foreign site that does not answer is no error of the run: this source has nothing
+            // for this medium, the others keep running.
             _logger?.LogWarning("[moviesubtitles] film page {Id} not readable: {Error}", movieId, ex.Message);
             return null;
         }
@@ -260,47 +260,47 @@ public sealed class MovieSubtitlesDownloadEndpoint : IDownloadEndpoint
 }
 
 /// <summary>
-/// F-M508 (Etappe 2b, Nutzerauftrag 15.11.2026: „Nur das series halt nach tv show und movies nach
-/// moviesubtitels gehen. Als upload und download"): der UPLOAD-Endpunkt von moviesubtitles.org — die
-/// Film-Adresse der tvst-Familie.
+/// F-M508 (stage 2b, user order 15.11.2026: "Only the series should go to tv show and movies to
+/// moviesubtitels. As upload and download"): the UPLOAD endpoint of moviesubtitles.org — the
+/// film address of the tvst family.
 /// <para>
-/// EIN FILM, KEINE STAFFEL: das Ticket trägt Titel, Jahr und (wenn der Store ihn kennt) die Filmnummer;
-/// Staffel und Folge sind hier keine Angaben, sondern ein Widerspruch — steht eine da, ist das Medium
-/// eine Serie, und diese Adresse hat dann nichts zu senden.
+/// ONE FILM, NO SEASON: the ticket carries title, year and (when the store knows it) the film number;
+/// season and episode are not statements here but a contradiction — if one stands there, the medium
+/// is a series, and this address then has nothing to send.
 /// </para>
 /// <para>
-/// DIE NUTZLAST kommt aus <see cref="MovieSubtitlesClient.BuildUpload"/>: <c>tvid lang rip release</c>,
-/// dann <c>author</c> NUR wenn gesetzt (ein fehlender Teil überschreibt keine Vorbelegung der Seite),
-/// dann <c>UFile</c> (und <c>UFile2</c>/<c>UFile3</c>, wenn es mehrere Teile gibt), zuletzt
-/// <c>comments</c> und <c>go</c>. <c>release</c> ist die RELEASE-GRUPPE aus dem Release-Namen, nie der
-/// Dateiname (F-M505) — die Feldreihenfolge und die Ablehnungen stehen im Client, nicht hier.
+/// THE PAYLOAD comes from <see cref="MovieSubtitlesClient.BuildUpload"/>: <c>tvid lang rip release</c>,
+/// then <c>author</c> ONLY when set (a missing part does not overwrite a prefill of the site),
+/// then <c>UFile</c> (and <c>UFile2</c>/<c>UFile3</c> when there are several parts), finally
+/// <c>comments</c> and <c>go</c>. <c>release</c> is the RELEASE GROUP from the release name, never the
+/// file name (F-M505) — the field order and the refusals stand in the client, not here.
 /// </para>
 /// <para>
-/// F-M511: <c>rip</c> wird auf dem Weg ins Formular über <see cref="MovieSubtitlesClient.RipFromQuality"/>
-/// gezogen und NIE roh durchgereicht — das Ticket trägt die Qualität des Release-Namens ("web",
-/// "1080p BluRay x264"), das Formular nur seine neun Werte. Die Abbildung sitzt hier, weil dieser
-/// Endpunkt die eine Naht jedes Film-Uploads ist und die Nutzlast vor der Trockenlauf-Weiche gebaut
-/// wird: was der Trockenlauf zeigt, ist der Rumpf, der im Ernstfall geht.
+/// F-M511: <c>rip</c> is pulled on the way into the form via <see cref="MovieSubtitlesClient.RipFromQuality"/>
+/// and NEVER passed through raw — the ticket carries the quality of the release name ("web",
+/// "1080p BluRay x264"), the form only its nine values. The mapping sits here because this
+/// endpoint is the one seam of every film upload and the payload is built before the dry-run branch:
+/// what the dry run shows is the body that goes out for real.
 /// </para>
 /// <para>
-/// WAS DIE SEITE BEI ANNAHME SAGT, IST NICHT BELEGT. Der Endpunkt erfindet deshalb weder eine Id noch
-/// eine Moderation: er reicht den Text der Antwort durch, meldet Erfolg nur bei HTTP 2xx und gibt
-/// <see cref="EndpointAnswer.Id"/> als <c>null</c> zurück. Die Kennung vergibt die Kette
-/// (<c>own:moviesubtitles:&lt;Zeit&gt;:&lt;hex&gt;</c>, F-M488) — „hochgeladen, Id unbekannt" ist eine
-/// belegbare Aussage, „Id 12345" wäre eine Behauptung.
+/// WHAT THE SITE SAYS ON ACCEPTANCE IS NOT PROVEN. The endpoint therefore invents neither an id nor
+/// a moderation: it passes the text of the answer through, reports success only on HTTP 2xx and returns
+/// <see cref="EndpointAnswer.Id"/> as <c>null</c>. The identifier is assigned by the chain
+/// (<c>own:moviesubtitles:&lt;time&gt;:&lt;hex&gt;</c>, F-M488) — "uploaded, id unknown" is a
+/// provable statement, "id 12345" would be an assertion.
 /// </para>
 /// <para>
-/// F-M513: DIESER ENDPUNKT LEGT NICHTS AN — er ist Transport. Fehlt die Filmnummer, sucht er sie
-/// (Titel und Jahr) und verweigert, wenn er sie nicht findet. Das Anlegen eines fehlenden Films steht
-/// im Upload-Pfad der Kette, in <see cref="MsubMovieResolver.ResolveOrCreateForMediaAsync"/>: dort
-/// stehen der Store, die eine Suchrunde (Auflösung <b>und</b> Doppeleintrag-Schutz) und die Spalte
-/// <c>MsubMovieId</c>. Ein zweiter Anlage-Ort hier wäre ein zweiter Weg zu einer Nummer, die niemand
-/// geprüft hat.
+/// F-M513: THIS ENDPOINT CREATES NOTHING — it is transport. If the film number is missing, it looks it up
+/// (title and year) and refuses when it does not find it. Creating a missing film stands
+/// in the upload path of the chain, in <see cref="MsubMovieResolver.ResolveOrCreateForMediaAsync"/>: there
+/// stand the store, the one search round (resolution <b>and</b> duplicate-entry protection) and the column
+/// <c>MsubMovieId</c>. A second creation place here would be a second way to a number that nobody
+/// has checked.
 /// </para>
 /// <para>
-/// GESPERRT: dieser Endpunkt wird über den Schalter der Quelle erreicht, und der ist standardmäßig aus.
-/// In dieser Etappe wird er ausschließlich gegen Fixtures geprüft — die Nutzlast wird gebaut, gesendet
-/// wird nichts (der Trockenlauf ist der Vorgabewert von <c>dryRun</c>).
+/// LOCKED: this endpoint is reached via the switch of the source, and that is off by default.
+/// In this stage it is checked exclusively against fixtures — the payload is built, nothing
+/// is sent (the dry run is the default value of <c>dryRun</c>).
 /// </para>
 /// </summary>
 public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
@@ -312,10 +312,10 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
     /// <summary>
     /// Initializes a new instance of the <see cref="MovieSubtitlesUploadEndpoint"/> class.
     /// </summary>
-    /// <param name="client">Der moviesubtitles.org-Client.</param>
-    /// <param name="dryRun">True (Vorgabe) baut den Rumpf und sendet nichts. Der Schalter des Plugins wird
-    /// hereingereicht und nicht hier gelesen, damit der Endpunkt prüfbar bleibt.</param>
-    /// <param name="logger">Optionaler Logger — er nennt den Grund, wenn nicht gesendet wurde.</param>
+    /// <param name="client">The moviesubtitles.org client.</param>
+    /// <param name="dryRun">True (default) builds the body and sends nothing. The switch of the plugin is
+    /// passed in and not read here, so that the endpoint stays testable.</param>
+    /// <param name="logger">Optional logger — it names the reason when nothing was sent.</param>
     public MovieSubtitlesUploadEndpoint(MovieSubtitlesClient client, bool dryRun = true, ILogger? logger = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -335,9 +335,9 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
     {
         ArgumentNullException.ThrowIfNull(ticket);
 
-        // Ein Film hat weder Staffel noch Folge. Steht eines davon im Ticket, ist das Medium eine Serie —
-        // dann ist die Film-Adresse der Familie nicht zuständig, und sie sagt es, statt die Folge als Film
-        // unter einer falschen Nummer einzureichen.
+        // A film has neither season nor episode. If one of them stands in the ticket, the medium is a series —
+        // then the film address of the family is not responsible, and it says so instead of submitting the episode as a film
+        // under a wrong number.
         if (ticket.Season > 0 || ticket.Episode > 0)
         {
             return Refuse("a film has no season and no episode — this is a series, not this source's medium");
@@ -354,10 +354,10 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
             return Refuse("moviesubtitles.org has no language '" + ticket.Language + "'");
         }
 
-        // F-M508: die Nummer aus dem Store führt. Steht sie im Ticket, wird die Suche der Seite weder
-        // gefragt noch ausgewertet — die Auflösung (<see cref="MsubMovieResolver"/>) hat sie bereits
-        // geprüft und geschrieben. Nur ohne Nummer (direkter Aufruf, ältere Zeile) wird über Titel und
-        // Jahr gesucht, und nur wenn BEIDES da ist: ohne Jahr antwortet die Suche der Seite fünf Filme.
+        // F-M508: the number from the store leads. If it stands in the ticket, the site's search is neither
+        // asked nor evaluated — the resolution (<see cref="MsubMovieResolver"/>) has already checked
+        // and written it. Only without a number (direct call, older row) is the search over title and
+        // year used, and only when BOTH are there: without a year the site's search answers five films.
         int? movieId = ticket.MsubMovieId is > 0 ? ticket.MsubMovieId : null;
         if (movieId is null)
         {
@@ -371,9 +371,9 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
                 .ConfigureAwait(false);
             if (movieId is not > 0)
             {
-                // F-M513: hier wird NICHT angelegt — das ist Sache des Auflösers im Upload-Pfad
-                // (MsubMovieResolver.ResolveOrCreateForMediaAsync), der die Doppeleintrag-Prüfung
-                // mitbringt. Der Grund nennt deshalb auch nur, was hier geprüft wurde.
+                // F-M513: nothing is created here — that is the business of the resolver in the upload path
+                // (MsubMovieResolver.ResolveOrCreateForMediaAsync), which brings the duplicate-entry check
+                // along. The reason therefore only names what was checked here.
                 return Refuse("film not resolvable on moviesubtitles.org by title and year: "
                     + title + " (" + ticket.MovieYear + ")");
             }
@@ -386,23 +386,23 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
                 ? t
                 : (long?)null;
 
-            // ticket.Release ist hier der RELEASE-NAME der Mediendatei (nicht die Gruppe): BuildUpload
-            // schneidet die Gruppe heraus (F-M505). author bleibt null — das Plugin führt keinen
-            // Autor-Namen, und ein leerer Teil ist besser als ein geratener.
+            // ticket.Release here is the RELEASE NAME of the media file (not the group): BuildUpload
+            // cuts the group out (F-M505). author stays null — the plugin keeps no
+            // author name, and an empty part is better than a guessed one.
             //
-            // F-M511: die QUALITAET geht NICHT roh in das Formular. ticket.Rip ist die Angabe aus dem
-            // Release-Namen ("web", "1080p BluRay x264", "x265"), das Auswahlfeld der Seite kennt neun
-            // Werte und sonst nichts — BuildUpload weist alles andere ab. Gemessen 15.11.2026 auf
-            // jf-test: die Kette reichte "web" durch, BuildUpload antwortete "rip must be empty or one
-            // of: DVDRip, BluRay, BrRip, BDRip, HDRip, WEB, WEBRip, WEB-DL", und der Endpunkt machte
-            // daraus Ok=false. Nur die leere Angabe kam durch — also scheiterte JEDER Film-Upload.
+            // F-M511: the QUALITY does NOT go into the form raw. ticket.Rip is the statement from the
+            // release name ("web", "1080p BluRay x264", "x265"), the select field of the site knows nine
+            // values and nothing else — BuildUpload rejects everything else. Measured 15.11.2026 on
+            // jf-test: the chain passed "web" through, BuildUpload answered "rip must be empty or one
+            // of: DVDRip, BluRay, BrRip, BDRip, HDRip, WEB, WEBRip, WEB-DL", and the endpoint made
+            // Ok=false out of it. Only the empty statement got through — so EVERY film upload failed.
             //
-            // Die Abbildung steht HIER und nicht im Ticket an den Aufrufstellen: der Endpunkt ist die
-            // eine Naht, durch die jeder Film-Upload geht (Kette wie direkter Aufruf), und die Nutzlast
-            // wird EINMAL VOR der Trockenlauf-Weiche gebaut — Trockenlauf und Ernst zeigen deshalb
-            // denselben Rumpf, koennen also nicht auseinanderlaufen. Der Serien-Pfad macht dasselbe mit
-            // TvSubtitlesClient.RipFromQuality; die TABELLEN bleiben getrennt (F-M506): dort wird
-            // "WEB-DL" zu "WEB", hier bleibt es "WEB-DL".
+            // The mapping stands HERE and not in the ticket at the call sites: the endpoint is the
+            // one seam through which every film upload goes (chain as well as direct call), and the payload
+            // is built ONCE BEFORE the dry-run branch — dry run and real run therefore show
+            // the same body, so they cannot drift apart. The series path does the same with
+            // TvSubtitlesClient.RipFromQuality; the TABLES stay separate (F-M506): there
+            // "WEB-DL" becomes "WEB", here it stays "WEB-DL".
             upload = MovieSubtitlesClient.BuildUpload(
                 movieId.Value,
                 language,
@@ -432,17 +432,17 @@ public sealed class MovieSubtitlesUploadEndpoint : IUploadEndpoint
 
         if (!ok)
         {
-            // Keine Deutung der Antwort: der Status ist die einzige Tatsache, die die Seite sicher
-            // liefert, und ihr Text geht unverändert mit. Eine Ablehnung, die wir erfinden, wäre so
-            // falsch wie eine Annahme, die wir erfinden.
+            // No interpretation of the answer: the status is the only fact that the site reliably
+            // delivers, and its text goes along unchanged. A refusal that we invent would be as
+            // wrong as an acceptance that we invent.
             return new EndpointAnswer(
                 Provider, false, "HTTP " + result.Status, result.BodyBytes, result.Response, false,
                 Id: null, Status: result.Status);
         }
 
-        // ANGENOMMEN, Id UNBEKANNT: 2xx heißt, die Seite hat den Rumpf angenommen. Ob sie ihn später
-        // moderiert oder ablehnt, sagt sie hier nicht — und was sie bei Annahme sagt, ist nicht belegt.
-        // Keine Id, keine Moderation, nur ihr Text.
+        // ACCEPTED, ID UNKNOWN: 2xx means the site accepted the body. Whether it later
+        // moderates or rejects it, it does not say here — and what it says on acceptance is not proven.
+        // No id, no moderation, only its text.
         _logger?.LogInformation(
             "[moviesubtitles] upload answered HTTP {Status} — accepted, id unknown; the answer text is passed through unchanged",
             result.Status);

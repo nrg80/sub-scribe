@@ -16,15 +16,15 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M547: zieht <see cref="ExternalApiPacer"/> nach JEDER externen Anfrage — eine Stelle fuer alle
-/// Quellen.
+/// F-M547: advances <see cref="ExternalApiPacer"/> after EVERY external request — one place for all
+/// sources.
 /// <para>
-/// Der Handler sitzt INNEN, direkt ueber dem <c>SocketsHttpHandler</c> und unter
-/// <c>TransientRetryHandler</c>. Damit wird jeder einzelne Versuch bezahlt: ein Wiederholungsversuch
-/// ist eine echte Anfrage mehr und darf nicht kostenlos sein. Ein DelegatingHandler wurde bewusst
-/// gewaehlt statt Pausen an den Aufrufstellen — die Aufrufer sind SubDL (15 Stellen), TMDb (13),
-/// tvsubtitles und moviesubtitles; eine vergessene Stelle waere eine stille Ausnahme, und neue Quellen
-/// erben die Regel hier ohne Zutun.
+/// The handler sits INSIDE, directly above the <c>SocketsHttpHandler</c> and below
+/// <c>TransientRetryHandler</c>. That way every single attempt is paid for: a retry
+/// is one more real request and must not come free. A DelegatingHandler was chosen deliberately
+/// instead of pauses at the call sites — the callers are SubDL (15 places), TMDb (13),
+/// tvsubtitles and moviesubtitles; a forgotten place would be a silent exception, and new sources
+/// inherit the rule here without any action of their own.
 /// </para>
 /// </summary>
 public sealed class PacingHandler : DelegatingHandler
@@ -33,44 +33,44 @@ public sealed class PacingHandler : DelegatingHandler
     /// Initializes a new instance of the <see cref="PacingHandler"/> class.
     /// </summary>
     /// <param name="inner">The handler that performs the actual request.</param>
-    /// <param name="tmdbSlot">F-M955: nur die TMDb-Kette haelt den Abstand VOR dem Aufruf
-    /// (<c>true</c>). Die Quellen-Ketten zahlen wie bisher nach der Antwort; fuer sie gilt die Pause
-    /// je Eintrag (F-M953).</param>
+    /// <param name="tmdbSlot">F-M955: only the TMDb chain keeps the gap BEFORE the call
+    /// (<c>true</c>). The source chains pay after the response as before; for them the pause
+    /// per entry applies (F-M953).</param>
     public PacingHandler(HttpMessageHandler inner, bool tmdbSlot = false)
         : base(inner)
     {
         _tmdbSlot = tmdbSlot;
     }
 
-    /// <summary>F-M955: ob diese Kette den Abstand vor dem Aufruf haelt.</summary>
+    /// <summary>F-M955: whether this chain keeps the gap before the call.</summary>
     private readonly bool _tmdbSlot;
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        // F-M955 (Betreiber-Korrektur 10.12.2026: „api call difference dedicated to tmdb calls war
-        // gemeint"): NUR die TMDb-Kette haelt den Abstand VOR dem Aufruf — „letzter api call beendet
-        // und jetztiger api call start", nur die fehlende Differenz. Waehrend einer Engine-Schleife
-        // (F-M953) wartet sie nicht; dort bezahlt der Eintrag am Ende einmal.
+        // F-M955 (operator correction 10.12.2026: "api call difference dedicated to tmdb calls was
+        // meant"): ONLY the TMDb chain keeps the gap BEFORE the call — "last api call finished
+        // and current api call starts", only the missing difference. During an engine loop
+        // (F-M953) it does not wait; there the entry pays once at the end.
         if (_tmdbSlot)
         {
             await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        ExternalApiPacer.NoteCallStarted();   // F-M956: ein echter Aufruf geht jetzt raus
+        ExternalApiPacer.NoteCallStarted();   // F-M956: a real call is going out now
 
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
         if (_tmdbSlot)
         {
-            // F-M955: die Marke setzt das ENDE der Anfrage — auch bei einem Fehlerstatus, denn die
-            // Anfrage hat stattgefunden.
+            // F-M955: the mark sets the END of the request — also on an error status, because the
+            // request did take place.
             ExternalApiPacer.MarkCallEnd();
             return response;
         }
 
-        // Die Quellen-Ketten: wie bisher die Pause NACH der Antwort, auch bei einem Fehlerstatus.
+        // The source chains: the pause AFTER the response as before, also on an error status.
         await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);
         return response;
     }

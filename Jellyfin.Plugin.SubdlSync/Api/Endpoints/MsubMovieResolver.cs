@@ -19,35 +19,35 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M507 (Etappe 2a): die Nummer des Films bei moviesubtitles.org — ermittelt, gespeichert,
-/// wiederverwendet. Das Muster ist das von <see cref="TvstShowLookup"/>, weil die Frage dieselbe ist:
-/// welche Nummer hat DIESES Medium bei der Gegenseite.
+/// F-M507 (stage 2a): the movie's number at moviesubtitles.org — determined, stored,
+/// reused. The pattern is that of <see cref="TvstShowLookup"/>, because the question is the same:
+/// which number does THIS medium have at the other side.
 /// <para>
-/// DIE REIHENFOLGE IST FEST UND KURZ:
+/// THE ORDER IS FIXED AND SHORT:
 /// <list type="number">
 /// <item><description>
-/// Steht <see cref="Data.FileEntity.MsubMovieId"/> am Medium, wird SIE benutzt — kein Netzzugriff zur
-/// Suche, kein Vergleich. Die Nummer wurde bewiesen, als sie geschrieben wurde.
+/// If <see cref="Data.FileEntity.MsubMovieId"/> is set on the medium, IT is used — no network access
+/// for a search, no comparison. The number was proven when it was written.
 /// </description></item>
 /// <item><description>
-/// Sonst wird der TMDb-Titel mit dem TMDb-Jahr in der Suche der Seite gesucht und eng verglichen
-/// (<see cref="MovieSubtitlesClient.FindMovieAsync"/> → <see cref="MovieSubtitlesClient.ResolveMovie"/>:
-/// Titel UND Jahr, bei Mehrdeutigkeit nichts). Ein Treffer wird ins Medium geschrieben und benutzt.
+/// Otherwise the TMDb title is searched for with the TMDb year in the site's search and compared
+/// narrowly (<see cref="MovieSubtitlesClient.FindMovieAsync"/> → <see cref="MovieSubtitlesClient.ResolveMovie"/>:
+/// title AND year, nothing when ambiguous). A hit is written into the medium and used.
 /// </description></item>
 /// <item><description>
-/// Kein Jahr, kein Titel oder kein eindeutiger Treffer: EINE Logzeile, kein Wurf — die Quelle fällt für
-/// dieses Medium aus, die anderen laufen weiter. Angelegt wird hier NIE: das Anlegen ist ein Feld des
-/// Sende-Auftrags (F-M734, <see cref="MsubMovieLookup"/>), und der Ablauf liest und schreibt den
-/// Bestand weiterhin selbst.
+/// No year, no title or no unambiguous hit: ONE log line, no throw — the source drops out for this
+/// medium, the others keep running. Nothing is ever created here: creation is a field of the
+/// send request (F-M734, <see cref="MsubMovieLookup"/>), and the run keeps reading and writing the
+/// store itself.
 /// </description></item>
 /// </list>
 /// </para>
 /// <para>
-/// F-M513 — DIE ANLAGE-REGEL BLEIBT, IHR ORT IST EIN ANDERER: eine Suchrunde beantwortet Auflösung UND
-/// Doppeleintrag-Schutz (<see cref="MovieSubtitlesClient.CheckForAddAsync"/>), und nur ein leerer,
-/// lesbarer Befund erlaubt das Anlegen. Sie steht seit F-M734 im Sende-Auftrag
-/// (<see cref="MsubMovieLookup.FindOrCreateAsync"/>); jede neue Nummer geht in dieselbe Spalte wie die
-/// Auflösung (<see cref="Data.FileEntity.MsubMovieId"/>).
+/// F-M513 — THE CREATION RULE STAYS, ITS PLACE IS ANOTHER ONE: a search round answers resolution AND
+/// duplicate-entry protection (<see cref="MovieSubtitlesClient.CheckForAddAsync"/>), and only an
+/// empty, readable finding allows creation. Since F-M734 it lives in the send request
+/// (<see cref="MsubMovieLookup.FindOrCreateAsync"/>); every new number goes into the same column as
+/// the resolution (<see cref="Data.FileEntity.MsubMovieId"/>).
 /// </para>
 /// </summary>
 public sealed class MsubMovieResolver
@@ -56,43 +56,43 @@ public sealed class MsubMovieResolver
     private readonly ILogger? _logger;
 
     /// <summary>
-    /// F-M507: die Nummern, die DIESER Lauf schon ermittelt hat. Der Aufruf kommt je Sprache, und ein
-    /// Film mit vier fehlenden Sprachen darf nicht viermal bei der Seite suchen — im Trockenlauf schon
-    /// gar nicht, denn dort wird nichts gespeichert und die zweite Sprache fände den Store leer.
-    /// Der Schlüssel ist das Medium (media hash), nicht der Titel: zwei Filme desselben Titels bleiben
-    /// zwei Medien.
+    /// F-M507: the numbers THIS run has already determined. The call comes per language, and a movie
+    /// with four missing languages must not search the site four times — in a dry run least of all,
+    /// because nothing is stored there and the second language would find the store empty.
+    /// The key is the medium (media hash), not the title: two movies with the same title stay two
+    /// media.
     /// </summary>
     private readonly Dictionary<string, MsubMovieResolution> _resolvedThisRun = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MsubMovieResolver"/> class.
     /// </summary>
-    /// <param name="client">Der moviesubtitles.org-Client (Suche und Filmseite).</param>
-    /// <param name="logger">Optionaler Logger — er nennt den Grund, wenn nichts geschrieben wurde.</param>
+    /// <param name="client">The moviesubtitles.org client (search and movie page).</param>
+    /// <param name="logger">Optional logger — it names the reason when nothing was written.</param>
     public MsubMovieResolver(MovieSubtitlesClient client, ILogger? logger = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _logger = logger;
     }
 
-    /// <summary>F-M507: beginnt einen Lauf — die Merkliste gilt je Lauf, nicht je Prozess.</summary>
+    /// <summary>F-M507: starts a run — the memory list applies per run, not per process.</summary>
     public void BeginRun() => _resolvedThisRun.Clear();
 
     /// <summary>
-    /// F-M507: die Filmnummer für dieses Medium — gespeichert, sonst gesucht (TMDb-Titel und TMDb-Jahr).
+    /// F-M507: the movie number for this medium — stored, otherwise searched (TMDb title and TMDb year).
     /// <para>
-    /// F-M513: DIESE FASSUNG LEGT NIE AN. Sie ist der Weg des DOWNLOAD-Pfades und der einzige, den ein
-    /// Aufrufer nehmen darf, der nichts schreiben will.
+    /// F-M513: THIS VERSION NEVER CREATES. It is the path of the DOWNLOAD route and the only one a
+    /// caller who wants to write nothing may take.
     /// </para>
     /// </summary>
-    /// <param name="registry">Der Store, aus dem die gespeicherte Nummer kommt und in den die neue geht.</param>
-    /// <param name="mediaHash">Medium (OSHash); null heißt „kein Medium bekannt" — dann führt der Pfad.</param>
-    /// <param name="movie">Der TMDb-Datensatz des Films; sein Titel und sein Jahr führen.</param>
-    /// <param name="dryRun">True: nichts schreiben (der Trockenlauf hinterlässt keine Spur, F-M22).</param>
+    /// <param name="registry">The store the stored number comes from and the new one goes into.</param>
+    /// <param name="mediaHash">Medium (OSHash); null means "no medium known" — then the path leads.</param>
+    /// <param name="movie">The TMDb record of the movie; its title and its year lead.</param>
+    /// <param name="dryRun">True: write nothing (the dry run leaves no trace, F-M22).</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <param name="mediaPath">F-M517: der Pfad der Mediendatei — die zweite Adresse der Medienzeile,
-    /// wenn kein Hash bekannt ist.</param>
-    /// <returns>Das Ergebnis; <see cref="MsubMovieResolution.Resolved"/> false heißt „Quelle überspringen".</returns>
+    /// <param name="mediaPath">F-M517: the path of the media file — the second address of the media row,
+    /// when no hash is known.</param>
+    /// <returns>The result; <see cref="MsubMovieResolution.Resolved"/> false means "skip the source".</returns>
     public Task<MsubMovieResolution> ResolveForMediaAsync(
         ContentHashRegistry registry,
         string? mediaHash,
@@ -102,16 +102,16 @@ public sealed class MsubMovieResolver
         string? mediaPath = null)
         => ResolveCoreAsync(registry, mediaHash, movie, dryRun, ct, mediaPath);
     /// <summary>
-    /// F-M507/F-M513: die Leiter in einer Fassung — gespeichert, gemerkt, gesucht, und (nur mit
-    /// <paramref name="allowCreate"/>) angelegt.
+    /// F-M507/F-M513: the ladder in one version — stored, remembered, searched, and (only with
+    /// <paramref name="allowCreate"/>) created.
     /// </summary>
-    /// <param name="registry">Der Store.</param>
+    /// <param name="registry">The store.</param>
     /// <param name="mediaHash">Medium (OSHash).</param>
-    /// <param name="movie">Der TMDb-Datensatz.</param>
-    /// <param name="dryRun">True: nichts schreiben, nichts anlegen.</param>
+    /// <param name="movie">The TMDb record.</param>
+    /// <param name="dryRun">True: write nothing, create nothing.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <param name="mediaPath">F-M517: der Pfad der Mediendatei — die zweite Adresse der Medienzeile.</param>
-    /// <returns>Das Ergebnis der Leiter.</returns>
+    /// <param name="mediaPath">F-M517: the path of the media file — the second address of the media row.</param>
+    /// <returns>The result of the ladder.</returns>
     private async Task<MsubMovieResolution> ResolveCoreAsync(
         ContentHashRegistry registry,
         string? mediaHash,
@@ -123,10 +123,10 @@ public sealed class MsubMovieResolver
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(movie);
 
-        // (a) Die gespeicherte Nummer führt. Kein Netzzugriff zur Suche: sie wurde geprüft, als sie
-        // geschrieben wurde, und eine erneute Suche könnte sie nur durch eine schlechtere Antwort ersetzen.
-        // F-M517: ohne Medien-Hash wird dieselbe Zeile über ihren PFAD gelesen — sonst wäre eine über
-        // den Pfad gespeicherte Nummer zwar da, aber für jeden folgenden Lauf unsichtbar.
+        // (a) The stored number leads. No network access for a search: it was checked when it
+        // was written, and a new search could only replace it with a worse answer.
+        // F-M517: without a media hash the same row is read via its PATH — otherwise a number stored
+        // via the path would be there, but invisible to every following run.
         var cachedKey = !string.IsNullOrEmpty(mediaHash)
             ? mediaHash!
             : !string.IsNullOrWhiteSpace(mediaPath) ? "path:" + mediaPath : "title:" + movie.Name;
@@ -138,10 +138,10 @@ public sealed class MsubMovieResolver
             return new MsubMovieResolution(known, MsubMovieStatus.Stored);
         }
 
-        // (a2) Was DIESER Lauf schon ermittelt hat, wird nicht ein zweites Mal gesucht — der Store ist
-        // dann leer, weil der Trockenlauf nichts schreibt (F-M22) oder weil kein Medium bekannt ist. Ein
-        // Fehlschlag steht ebenso in der Merkliste: eine Seite, die den Film nicht führt, führt ihn
-        // eine Sprache später auch nicht.
+        // (a2) What THIS run has already determined is not searched a second time — the store is
+        // empty then, because the dry run writes nothing (F-M22) or because no medium is known. A
+        // failure stands in the memory list as well: a site that does not carry the movie does not
+        // carry it one language later either.
         lock (_resolvedThisRun)
         {
             if (_resolvedThisRun.TryGetValue(cachedKey, out var schonGefragt))
@@ -160,9 +160,9 @@ public sealed class MsubMovieResolver
 
         if (movie.ReleaseYear is not > 0)
         {
-            // Ohne Jahr ist der Namensvergleich der Seite nicht eng genug (`filter=dune` antwortet fünf
-            // Filme), und ein geratener Treffer wäre eine Nummer, die im Store steht und einen anderen
-            // Film meint.
+            // Without a year the site's name comparison is not narrow enough (`filter=dune` answers
+            // five movies), and a guessed hit would be a number that stands in the store and means
+            // another movie.
             Log("[moviesubtitles] {Media}: TMDb nennt kein Jahr für '{Title}' — die Quelle wird übersprungen.",
                 mediaHash ?? "?", title);
             return new MsubMovieResolution(null, MsubMovieStatus.NoYear);
@@ -178,7 +178,7 @@ public sealed class MsubMovieResolver
 
         if (dryRun)
         {
-            // F-M22: der Trockenlauf hinterlässt keine Spur — er benutzt die Nummer, schreibt sie aber nicht.
+            // F-M22: the dry run leaves no trace — it uses the number but does not write it.
             return Remember(cachedKey, new MsubMovieResolution(movieId.Value, MsubMovieStatus.WouldStore));
         }
 
@@ -192,12 +192,12 @@ public sealed class MsubMovieResolver
 
 
     /// <summary>
-    /// F-M507: merkt sich das Ergebnis dieses Laufs — auch ein Fehlschlag. Sonst fragte jede weitere
-    /// fehlende Sprache dieselbe Frage noch einmal, und die Seite ist ein Nebenamt, kein Cache.
+    /// F-M507: remembers the result of this run — a failure too. Otherwise every further missing
+    /// language would ask the same question again, and the site is a side office, not a cache.
     /// </summary>
-    /// <param name="key">Medium bzw. Titel.</param>
-    /// <param name="resolution">Das Ergebnis.</param>
-    /// <returns>Das Ergebnis, unverändert.</returns>
+    /// <param name="key">Medium or title.</param>
+    /// <param name="resolution">The result.</param>
+    /// <returns>The result, unchanged.</returns>
     private MsubMovieResolution Remember(string key, MsubMovieResolution resolution)
     {
         lock (_resolvedThisRun)
@@ -209,42 +209,42 @@ public sealed class MsubMovieResolver
     }
 
     /// <summary>
-    /// F-M507/F-M517: schreibt die Nummer ins Medium — nur dorthin, und nur wenn die Seite sie genannt
-    /// hat.
+    /// F-M507/F-M517: writes the number into the medium — only there, and only when the site has
+    /// named it.
     /// <para>
-    /// F-M517: DER SCHREIBWEG IST DERSELBE, DER FUND EIN ANDERER. Ohne Medien-Hash sucht
-    /// <see cref="ContentHashRegistry.SetMsubMovieId"/> die Zeile über ihren PFAD
-    /// (<c>FileEntity.Path</c>) und schreibt dieselbe Spalte <c>MsubMovieId</c>. Vorher kehrte diese
-    /// Methode bei fehlendem Hash stumm zurück, obwohl die Zeile existierte — gemessen am 16.11.2026
-    /// 04:13 auf jf-test: `[moviesubtitles] ?: 'Sample Film' (2015) ist Film 13392 — nicht
-    /// gespeichert: kein Medien-Hash bekannt`. Der Upload lief durch, die Nummer war weg.
+    /// F-M517: THE WRITE PATH IS THE SAME, THE FINDING IS ANOTHER. Without a media hash
+    /// <see cref="ContentHashRegistry.SetMsubMovieId"/> looks the row up via its PATH
+    /// (<c>FileEntity.Path</c>) and writes the same column <c>MsubMovieId</c>. Before, this method
+    /// returned silently when the hash was missing, although the row existed — measured on 16.11.2026
+    /// 04:13 on jf-test: `[moviesubtitles] ?: 'Sample Film' (2015) ist Film 13392 — nicht
+    /// gespeichert: kein Medien-Hash bekannt`. The upload went through, the number was gone.
     /// </para>
     /// </summary>
-    /// <param name="registry">Der Store.</param>
-    /// <param name="mediaHash">Medium; null heißt „kein Medium bekannt" — dann führt der Pfad.</param>
-    /// <param name="mediaPath">F-M517: der Pfad der Mediendatei (zweite Adresse der Zeile).</param>
-    /// <param name="movieId">Die gesehene Nummer.</param>
-    /// <returns>Wie geschrieben wurde; <see cref="MediaNumberWrite.None"/> heißt „nicht gespeichert".</returns>
+    /// <param name="registry">The store.</param>
+    /// <param name="mediaHash">Medium; null means "no medium known" — then the path leads.</param>
+    /// <param name="mediaPath">F-M517: the path of the media file (second address of the row).</param>
+    /// <param name="movieId">The number that was seen.</param>
+    /// <returns>How it was written; <see cref="MediaNumberWrite.None"/> means "not stored".</returns>
     private static MediaNumberWrite Persist(
         ContentHashRegistry registry, string? mediaHash, string? mediaPath, int movieId)
         => registry.SetMsubMovieId(mediaHash, mediaPath, movieId);
 
     /// <summary>
-    /// F-M514/F-M517: was die Logzeile über das Speichern sagen darf — und was nicht.
+    /// F-M514/F-M517: what the log line may say about storing — and what it may not.
     /// <para>
-    /// Gemessen 16.11.2026 (jf-test 02:51): `[moviesubtitles] ?: 'Sample Film' (2015) ist
-    /// Film 13392 — gespeichert.` Das `?` ist der Platzhalter für „kein Medien-Hash bekannt"
-    /// (<c>Registry.GetMediaHash</c> kennt die eben geschriebene Datei noch nicht, es gibt keine
-    /// OSHash-Zeile oder die Datei ist nicht lesbar) — und in diesem Fall schrieb der alte Weg
-    /// nichts. Die Zeile behauptete trotzdem „gespeichert".
+    /// Measured 16.11.2026 (jf-test 02:51): `[moviesubtitles] ?: 'Sample Film' (2015) ist
+    /// Film 13392 — gespeichert.` The `?` is the placeholder for "no media hash known"
+    /// (<c>Registry.GetMediaHash</c> does not know the file just written yet, there is no
+    /// OSHash row or the file is not readable) — and in that case the old path wrote
+    /// nothing. The line claimed "stored" anyway.
     /// </para>
     /// <para>
-    /// F-M517: der Vermerk kommt jetzt aus dem tatsächlichen Schreib-Ausgang
-    /// (<see cref="MediaNumberNote"/>): über den Medien-Hash, über den Pfad — oder ehrlich „nicht
-    /// gespeichert" mit dem Grund. Ein Text, den beide Adressen (Film und Serie) benutzen.
+    /// F-M517: the note now comes from the actual write outcome
+    /// (<see cref="MediaNumberNote"/>): via the media hash, via the path — or honestly "not
+    /// stored" with the reason. One text that both addresses (movie and series) use.
     /// </para>
-    /// <param name="write">Wie geschrieben wurde.</param>
-    /// <returns>Der Vermerk für die Logzeile.</returns>
+    /// <param name="write">How it was written.</param>
+    /// <returns>The note for the log line.</returns>
     private static string Note(MediaNumberWrite write) => MediaNumberNote.Of(write);
 
     private void Log(string template, params object?[] args)
@@ -259,25 +259,25 @@ public sealed class MsubMovieResolver
 }
 
 /// <summary>
-/// F-M507: die Ausgänge der Filmaulösung — je einer eine Entscheidung des Aufrufers.
+/// F-M507: the outcomes of the movie resolution — each one a decision of the caller.
 /// </summary>
 public static class MsubMovieStatus
 {
-    /// <summary>Die Nummer stand am Medium.</summary>
+    /// <summary>The number was set on the medium.</summary>
     public const string Stored = "stored";
 
-    /// <summary>Der TMDb-Titel stand eindeutig in der Suche; die Nummer wurde gespeichert.</summary>
+    /// <summary>The TMDb title stood unambiguously in the search; the number was stored.</summary>
     public const string Found = "found";
 
-    /// <summary>Der Trockenlauf hätte gespeichert — er hat es nicht getan.</summary>
+    /// <summary>The dry run would have stored — it did not.</summary>
     public const string WouldStore = "would-store";
 
-    /// <summary>Kein eindeutiger Treffer in der Suche der Seite.</summary>
+    /// <summary>No unambiguous hit in the site's search.</summary>
     public const string NotFound = "not-found";
 
     /// <summary>
-    /// F-M513: der Titel steht auf der Seite, aber nicht mit dem gesuchten Jahr (oder mit unbekanntem
-    /// Jahr, oder in mehr als einer Zeile). Es wurde NICHTS angelegt — das wäre das Doppeleintrag-Risiko.
+    /// F-M513: the title is on the site, but not with the searched year (or with an unknown year,
+    /// or in more than one row). NOTHING was created — that would be the duplicate-entry risk.
     /// </summary>
     public const string ExistsOtherYear = "exists-other-year";
 
@@ -287,30 +287,30 @@ public static class MsubMovieStatus
 
 
 
-    /// <summary>F-M513: die Suche antwortete nicht lesbar — „gibt es nicht" ist nicht belegt, also nichts angelegt.</summary>
+    /// <summary>F-M513: the search did not answer readably — "does not exist" is not proven, so nothing was created.</summary>
     public const string Unclear = "unclear";
 
-    /// <summary>Der TMDb-Datensatz trug keinen brauchbaren Titel.</summary>
+    /// <summary>The TMDb record carried no usable title.</summary>
     public const string NoTitle = "no-title";
 
-    /// <summary>TMDb nennt kein Jahr — ohne Jahr wird nicht geraten.</summary>
+    /// <summary>TMDb names no year — without a year nothing is guessed.</summary>
     public const string NoYear = "no-year";
 }
 
 /// <summary>
-/// F-M507: was die Filmaulösung ergeben hat.
+/// F-M507: what the movie resolution produced.
 /// </summary>
-/// <param name="MovieId">Die Nummer des Films, oder null.</param>
-/// <param name="Status">Einer der Werte aus <see cref="MsubMovieStatus"/>.</param>
-/// <param name="FoundYear">F-M513: das Jahr, unter dem der Titel schon steht (0 = die Seite nennt
-/// keines) — nur bei <see cref="MsubMovieStatus.ExistsOtherYear"/> gesetzt.</param>
-/// <param name="AddMovieBytes">F-M513: die Groesse der Anlege-Nutzlast, die im Trockenlauf gebaut wurde
-/// (0, wenn nichts gebaut wurde) — sie ist die des Ernstfalls.</param>
-/// <param name="Answer">F-M513: der Text der Seite, wenn einer vorliegt (Ablehnung beim Anlegen,
-/// unlesbare Antwort) — durchgereicht, nicht gedeutet.</param>
+/// <param name="MovieId">The number of the movie, or null.</param>
+/// <param name="Status">One of the values from <see cref="MsubMovieStatus"/>.</param>
+/// <param name="FoundYear">F-M513: the year under which the title already stands (0 = the site names
+/// none) — set only for <see cref="MsubMovieStatus.ExistsOtherYear"/>.</param>
+/// <param name="AddMovieBytes">F-M513: the size of the create payload that was built in the dry run
+/// (0 when nothing was built) — it is the one of the real case.</param>
+/// <param name="Answer">F-M513: the site's text, when one is present (refusal on creation,
+/// unreadable answer) — passed through, not interpreted.</param>
 public sealed record MsubMovieResolution(
     int? MovieId, string Status, int FoundYear = 0, string? Answer = null)
 {
-    /// <summary>Gets a value indicating whether eine Nummer vorliegt, mit der der Abruf arbeiten kann.</summary>
+    /// <summary>Gets a value indicating whether there is a number the fetch can work with.</summary>
     public bool Resolved => MovieId is > 0;
 }

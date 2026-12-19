@@ -21,24 +21,24 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 
 /// <summary>
-/// F-M730: die Selbstauskunft dieser Quelle. Sie ist die einzige der vier, die ein KONTO führt und ihr
-/// Kontingent selbst nennt — deshalb beantwortet sie beide Fragen des Vertrags: „stehe ich da" und „wie
-/// viel geht heute noch".
+/// F-M730: the self-report of this source. It is the only one of the four that keeps an ACCOUNT and
+/// names its quota itself — which is why it answers both questions of the contract: "am I there" and "how
+/// much is still possible today".
 /// <para>
-/// Gelesen wird <c>GET /infos/user</c> (gemessen: <c>allowed_downloads</c>, <c>remaining_downloads</c>,
-/// <c>reset_time_utc</c>, <c>level</c>, <c>vip</c>). Ohne Zugangsdaten gibt es nichts zu lesen — dann ist
-/// die Ampel gelb mit dem Grund, nicht rot: die Quelle ist erreichbar, das Konto nur nicht eingerichtet.
+/// What is read is <c>GET /infos/user</c> (measured: <c>allowed_downloads</c>, <c>remaining_downloads</c>,
+/// <c>reset_time_utc</c>, <c>level</c>, <c>vip</c>). Without credentials there is nothing to read — then
+/// the lamp is yellow with the reason, not red: the source is reachable, the account just not set up.
 /// </para>
 /// </summary>
 public sealed class OsStatus : ISourceStatus
 {
-    /// <summary>F-M816: die zuletzt erfragte Abgabe-Erlaubnis und wann sie erfragt wurde (Sekunden).</summary>
+    /// <summary>F-M816: the last queried upload permission and when it was queried (seconds).</summary>
     private static OsUploadPermission _erlaubnisWert = OsUploadPermission.Unknown;
 
-    /// <summary>F-M816: Zeitpunkt der letzten Sonde, in Sekunden seit der Epoche.</summary>
+    /// <summary>F-M816: moment of the last probe, in seconds since the epoch.</summary>
     private static long _erlaubnisZeit;
 
-    /// <summary>F-M816: der Satz, der in der Ampel steht, wenn die Erlaubnis fehlt.</summary>
+    /// <summary>F-M816: the sentence that stands in the lamp when the permission is missing.</summary>
     private const string _erlaubnisSatz = "API key not allowed for upload";
 
     private readonly SourceEngineContext _context;
@@ -47,8 +47,8 @@ public sealed class OsStatus : ISourceStatus
     /// <summary>
     /// Initializes a new instance of the <see cref="OsStatus"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht (HttpClient, Logger, Zeitgeber).</param>
-    /// <param name="settings">Die Einstellungen dieser Quelle (Zugang und Schalter).</param>
+    /// <param name="context">What the plugin passes (HttpClient, logger, clock).</param>
+    /// <param name="settings">The settings of this source (access and switches).</param>
     public OsStatus(SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
@@ -68,10 +68,10 @@ public sealed class OsStatus : ISourceStatus
         OpenSubtitlesClient client = Client();
         var lichter = new List<SourceStatusLight>(2);
 
-        // F-M820 (Betreiber-Anweisung 29.11.2026: „Und die ampel bitte wie subdl in opensubtitles.com API
-        // und Login"): zwei Zeilen wie bei subdl.com — Adresse und Anmeldung sind zwei Auskünfte. Die
-        // Adresse antwortet dem Schlüssel allein (`/infos/formats`), die Anmeldung braucht die
-        // Kontofelder (`/infos/user` und `/login`).
+        // F-M820 (operator instruction 29.11.2026: "And the traffic light please like subdl into opensubtitles.com API
+        // and Login"): two rows as with subdl.com — address and login are two pieces of information. The
+        // address answers to the key alone (`/infos/formats`), the login needs the
+        // account fields (`/infos/user` and `/login`).
         if (client.ApiKey.Length == 0)
         {
             lichter.Add(new SourceStatusLight(ApiLightKey, ApiLightLabel, SourceHealth.Warn,
@@ -110,9 +110,9 @@ public sealed class OsStatus : ISourceStatus
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // Die Anmeldung: ohne Konto bleibt sie grün und nennt den Preis dafür (Betreiber-Anweisung
-        // 29.11.2026: „No key, 5 free downloads daily"). Mit Konto wird wirklich angemeldet — dieselbe
-        // Frage, die der Abruf stellt.
+        // The login: without an account it stays green and names the price for that (operator instruction
+        // 29.11.2026: "No key, 5 free downloads daily"). With an account a login really happens — the same
+        // question the fetch asks.
         if (!HatKonto)
         {
             lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
@@ -122,7 +122,7 @@ public sealed class OsStatus : ISourceStatus
         {
             try
             {
-                // F-M828: keine gemerkte Sitzung — jede Prüfung ist eine Anmeldung.
+                // F-M828: no remembered session — every check is a login.
                 OsAccount konto = await client.AccountAsync(ct, freshSignIn: true).ConfigureAwait(false);
                 if (konto.Ok)
                 {
@@ -152,8 +152,8 @@ public sealed class OsStatus : ISourceStatus
             }
         }
 
-        // F-M816: darf dieser Schlüssel abgeben? Der Satz steht an der API-Zeile (sie ist der Ort für den
-        // Zustand des Schlüssels), und nur wenn die Abgabe-Richtung dieser Quelle eingeschaltet ist.
+        // F-M816: may this key upload? The sentence sits on the API row (that is the place for the
+        // state of the key), and only when this source's upload direction is switched on.
         string? abgabe = await UploadNoteAsync(client, ct).ConfigureAwait(false);
         if (abgabe is not null)
         {
@@ -179,8 +179,8 @@ public sealed class OsStatus : ISourceStatus
     {
         if (!forDownload)
         {
-            // Suche und Abgabe zählt diese Quelle nicht — das ist keine Unlesbarkeit, sondern eine
-            // Auskunft: es gibt dort kein Kontingent, das den Lauf bremsen könnte.
+            // This source does not count search and upload — that is not unreadability but a piece of
+            // information: there is no quota there that could slow the run down.
             await Task.CompletedTask.ConfigureAwait(false);
             return new SourceQuotaAnswer(
                 SourceQuotaState.Unreadable, Reason: "searches and uploads are not counted");
@@ -192,9 +192,9 @@ public sealed class OsStatus : ISourceStatus
             return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no API key");
         }
 
-        // F-M818: der Zähler hängt am Konto (`/infos/user` verlangt ein Merkzeichen, gemessen). Ohne Konto
-        // gibt es also nichts zu zählen — und keine Zeile: „keine Zahl" ist eine Auskunft, keine Null
-        // (F-M733). Der Abruf selbst läuft dann anonym (5 je 24 Stunden statt 20 je Tag, gemessen).
+        // F-M818: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
+        // there is thus nothing to count — and no row: "no number" is a statement, not a zero
+        // (F-M733). The fetch itself then runs anonymously (5 per 24 hours instead of 20 per day, measured).
         if (!HatKonto)
         {
             await Task.CompletedTask.ConfigureAwait(false);
@@ -206,8 +206,8 @@ public sealed class OsStatus : ISourceStatus
             OsAccount konto = await client.AccountAsync(ct).ConfigureAwait(false);
             if (!konto.Ok)
             {
-                // F-M839: das Konto führt ein Kontingent, nur lesen lässt es sich gerade nicht — die
-                // Zeile bleibt deshalb stehen und nennt den Grund, statt mit dem Balken zu verschwinden.
+                // F-M839: the account carries a quota, it just cannot be read right now — the
+                // row therefore stays and names the reason, instead of disappearing with the bar.
                 return new SourceQuotaAnswer(
                     SourceQuotaState.Unreadable,
                     Reason: konto.Reason ?? "HTTP " + konto.Status.ToString(CultureInfo.InvariantCulture))
@@ -221,8 +221,8 @@ public sealed class OsStatus : ISourceStatus
                 konto.Allowed,
                 konto.Remaining,
                 konto.ResetUtc is { } frist ? new DateTimeOffset(frist, TimeSpan.Zero) : null,
-                // F-M811: der Tarif kommt aus derselben Selbstauskunft wie die Zahlen (`level`), bei
-                // VIP-Konten mit dem Zusatz, der die 1.000 Abrufe erklärt.
+                // F-M811: the tier comes from the same self-report as the numbers (`level`), with
+                // VIP accounts with the suffix that explains the 1,000 fetches.
                 Plan: string.IsNullOrWhiteSpace(konto.Level) ? null : (konto.Vip ? konto.Level + " (VIP)" : konto.Level))
             {
                 KeepsQuota = true,
@@ -239,22 +239,22 @@ public sealed class OsStatus : ISourceStatus
     }
 
     /// <summary>
-    /// F-M816: der Zusatz zur Ampel, wenn der Verbraucherschlüssel nicht abgeben darf — <c>null</c>, wenn
-    /// die Frage nicht ansteht (Abgabe-Richtung aus) oder die Erlaubnis da ist.
+    /// F-M816: the suffix for the lamp when the consumer key may not upload — <c>null</c> when
+    /// the question does not arise (upload direction off) or the permission is there.
     /// <para>
-    /// Der Befund gehört in die Ampel und nicht nur ins Protokoll: „Abgabe an" steht in der Karte, und
-    /// wenn der Schlüssel sie nicht darf, merkt das sonst erst der Lauf — nach einem Suchaufwand, mit
-    /// einer Absage im Bericht. Hier steht es vorher da, in einem Satz.
+    /// The finding belongs in the lamp and not only in the log: "upload on" stands in the card, and
+    /// if the key is not allowed, otherwise only the run would notice — after a search effort, with
+    /// a rejection in the report. Here it stands beforehand, in one sentence.
     /// </para>
     /// </summary>
-    /// <param name="client">Der Client dieser Auskunft.</param>
+    /// <param name="client">The client of this query.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Der Zusatz, oder null.</returns>
+    /// <returns>The suffix, or null.</returns>
     private async Task<string?> UploadNoteAsync(OpenSubtitlesClient client, CancellationToken ct)
     {
-        // Betreiber-Korrektur 29.11.2026: „und nur wenn upload für subdl eingeschaltet" — gefragt wird
-        // nur, wenn die Abgabe-Richtung DIESER Quelle an ist. Sonst wäre die Sonde ein API-Aufruf ohne
-        // Adressaten.
+        // Operator correction 29.11.2026: "and only if upload for subdl is switched on" — it is asked
+        // only when THIS source's upload direction is on. Otherwise the probe would be an API call without
+        // an addressee.
         if (!_settings.Switch(SourceSwitches.UploadField))
         {
             return null;
@@ -275,21 +275,21 @@ public sealed class OsStatus : ISourceStatus
         _erlaubnisWert = erlaubnis;
         _erlaubnisZeit = jetzt;
 
-        // Betreiber-Anweisung 29.11.2026: „API key not allowed for upload" — kurz, und genau das, was die
-        // Quelle sagt. Kein Satz über den Schalter, keine Erklärung an der Ampel.
+        // Operator instruction 29.11.2026: "API key not allowed for upload" — short, and exactly what the
+        // source says. No sentence about the switch, no explanation on the lamp.
         return erlaubnis == OsUploadPermission.NotEnabled ? _erlaubnisSatz : null;
     }
 
     /// <summary>
-    /// Der Client dieser Auskunft — mit dem gereichten HttpClient und dem Zugang aus der eigenen Datei.
+    /// The client of this query — with the passed HttpClient and the access from the own file.
     /// </summary>
-    /// <returns>Der Client.</returns>
+    /// <returns>The client.</returns>
     /// <summary>
-    /// Gets a value indicating whether die Kontofelder gesetzt sind. F-M818: Nur dann gibt es Zahlen
-    /// (`/infos/user` verlangt ein Merkzeichen) — der Schlüssel allein trägt Suche und Abruf, aber keinen
-    /// Zähler.
+    /// Gets a value indicating whether the account fields are set. F-M818: only then there are numbers
+    /// (`/infos/user` requires a token) — the key alone carries search and fetch, but no
+    /// counter.
     /// </summary>
-    // F-M820: die zwei Zeilen der Ampel, benannt wie bei subdl.com (Adresse und Anmeldung).
+    // F-M820: the two rows of the lamp, named as with subdl.com (address and login).
     private const string ApiLightKey = "os";
     private const string ApiLightLabel = "OpenSubtitles.com API";
     private const string LoginLightKey = "osLogin";
@@ -307,10 +307,10 @@ public sealed class OsStatus : ISourceStatus
             Password = _settings.Secret(OsEngine.FieldPassword),
         };
 
-        // F-M816: Der Kanal hängt auch hier dran. Gemessen am 29.11.2026: die Selbstauskunft baute ihren
-        // Client ohne Abonnement, also schrieb die Sonde ins Leere (0 Trace-Zeilen) — dieselbe Lücke, die
-        // F-M814 für die Engine geschlossen hat, nur eine Ebene tiefer. Ohne diese Zeile ist die Frage
-        // „hast du gefragt?" für Ampel und Kontingent nicht zu beantworten.
+        // F-M816: the channel hangs on here too. Measured on 29.11.2026: the self-report built its
+        // client without a subscription, so the probe wrote into the void (0 trace lines) — the same gap that
+        // F-M814 closed for the engine, only one level deeper. Without this row the question
+        // "did you ask?" cannot be answered for lamp and quota.
         if (_context.Trace is not null)
         {
             client.DebugTrace += _context.Trace;

@@ -21,18 +21,18 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 
 /// <summary>
-/// F-M729: die Konto-Pflege von SubDL hinter dem zweiten, schmalen Vertrag — dünner Adapter auf
-/// <see cref="ScribeApiClient"/>, wie die vier Aufträge auch.
+/// F-M729: SubDL account maintenance behind the second, narrow contract — a thin adapter on
+/// <see cref="ScribeApiClient"/>, like the four jobs.
 /// <para>
-/// Der Zugang kommt aus der EIGENEN Datei dieser Quelle (<c>sources/subdl.json</c>: <c>apiKey</c>,
-/// <c>account</c>, <c>password</c>, F-M683/F-M694). Bis heute baute der Nachlauf seinen Client aus der
-/// Plugin-Konfiguration und hielt die Werte damit an zwei Orten — hier steht der eine Ort.
+/// The access data comes from this source's OWN file (<c>sources/subdl.json</c>: <c>apiKey</c>,
+/// <c>account</c>, <c>password</c>, F-M683/F-M694). Until now the follow-up built its client from the
+/// plugin configuration and thus kept the values in two places — here stands the one place.
 /// </para>
 /// <para>
-/// Die Grenzregeln gelten: der HttpClient wird GEREICHT (kein eigener, kein eigener Handler), es gibt
-/// keinen Zugriff auf Store, Pipeline oder unsere Kennungen, und nach außen gehen nur neutrale Daten.
-/// Angemeldet wird beim ersten Gebrauch, nicht im Konstruktor — die Registry wird auch für Läufe
-/// gebaut, die den Nachlauf nie erreichen.
+/// The boundary rules apply: the HttpClient is PASSED IN (no own one, no own handler), there is
+/// no access to the store, pipeline or our identifiers, and only neutral data leaves the boundary.
+/// Login happens on first use, not in the constructor — the registry is also built for runs
+/// that never reach the follow-up.
 /// </para>
 /// </summary>
 public sealed class SubdlMaintenance : ISourceMaintenance
@@ -45,30 +45,30 @@ public sealed class SubdlMaintenance : ISourceMaintenance
     /// <summary>
     /// Initializes a new instance of the <see cref="SubdlMaintenance"/> class.
     /// </summary>
-    /// <param name="context">Was das Plugin reicht — hier nur HttpClient, Logger und Zeitgeber.</param>
+    /// <param name="context">What the plugin passes in — here only HttpClient, logger and clock.</param>
     /// <param name="settings">
-    /// Die Einstellungen aus der eigenen Datei dieser Quelle. Fehlt sie, gilt der Zugang des gereichten
-    /// Clients (so verhält sich die Quelle wie vor diesem Schritt).
+    /// The settings from this source's own file. If it is missing, the access data of the passed
+    /// client applies (so the source behaves as it did before this step).
     /// </param>
     public SubdlMaintenance(SourceEngineContext context, SourceSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _logger = context.Logger;
 
-        // F-M682 (Grenzregel b): der Client ist der des Plugins. Der gereichte SubDL-Client wird
-        // bevorzugt; fehlt er, entsteht einer über DENSELBEN HttpClient — nie über einen neuen.
+        // F-M682 (boundary rule b): the client is the plugin's. The passed SubDL client is
+        // preferred; if it is missing, one is created over the SAME HttpClient — never over a new one.
         _client = context.Subdl ?? new ScribeApiClient(context.Http);
         Settings = settings ?? SourceSettings.Empty(SubdlEngine.SourceKey, SubdlEngine.Declared);
 
-        // F-M729/F-M730: die Datei antwortet. Derselbe Griff wie in der Selbstauskunft — eine Stelle,
-        // eine Wahrheit über den Zugang.
+        // F-M729/F-M730: the file answers. The same grip as in the self-report — one place,
+        // one truth about the access data.
         SubdlEngine.ApplyCredentials(_client, Settings);
     }
 
-    /// <summary>Gets der Quellenschlüssel — derselbe Wert, den der Bestand führt.</summary>
+    /// <summary>Gets the source key — the same value the inventory keeps.</summary>
     public string Key => SubdlEngine.SourceKey;
 
-    /// <summary>Gets die Einstellungen dieser Quelle, wie sie gelesen wurden.</summary>
+    /// <summary>Gets the settings of this source as they were read.</summary>
     public SourceSettings Settings { get; }
 
     /// <inheritdoc />
@@ -94,15 +94,15 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             List<OwnSubtitleEntry>? entries;
             if (query.Published)
             {
-                // F-M437: bis zum Wasserstand ablaufen, dann aufhören — die Liste ist die jüngste zuerst.
-                // F-M894: auch der Vergleichswert wird ueber den Waechter gelesen (DateTimeOffset.ToOffset wirft ausserhalb des Bereichs).
+                // F-M437: walk up to the watermark, then stop — the list is newest first.
+                // F-M894: the comparison value is read through the guard as well (DateTimeOffset.ToOffset throws outside the range).
                 var watermark = query.NewerThan is { } grenze ? grenze.ToOffset(TimeSpan.Zero) : DateTimeOffset.MinValue;
                 entries = await _client.ListMyPublishedSubtitlesAsync(
                         ct,
                         maxPages: query.MaxPages,
-                        // F-M894: die Umrechnung darf den Lauf nicht toeten — ein Eintrag nahe der
-                        // Grenze des Bereichs liess ToUniversalTime werfen und damit die ganze
-                        // veroeffentlichte Liste unlesbar bleiben (gemessen 01.-03.12.2026).
+                        // F-M894: the conversion must not kill the run — an entry near the
+                        // edge of the range made ToUniversalTime throw and thereby kept the whole
+                        // published list unreadable (measured 01.–03.12.2026).
                         shouldStop: e => watermark > DateTimeOffset.MinValue
                                          && e.CreatedAt != default
                                          && UtcGuard.ToUtc(e.CreatedAt) < watermark.UtcDateTime,
@@ -111,9 +111,9 @@ public sealed class SubdlMaintenance : ISourceMaintenance
             }
             else if (query.MaxPages == 1)
             {
-                // F-M729: EINE Seite — der Weg der Diagnose (`CountMySubtitles`). Die offene Liste
-                // ignoriert Blaettern serverseitig (sie liefert immer dieselbe Seite, F-M193), deshalb
-                // gibt es fuer genau eine Seite den eigenen Aufruf.
+                // F-M729: ONE page — the diagnostics path (`CountMySubtitles`). The open list
+                // ignores paging server-side (it always returns the same page, F-M193), which is why
+                // there is a dedicated call for exactly one page.
                 entries = await _client
                     .ListMySubtitlesPageAsync(Math.Max(1, query.StartPage), 100, ct)
                     .ConfigureAwait(false);
@@ -209,24 +209,24 @@ public sealed class SubdlMaintenance : ISourceMaintenance
     }
 
     /// <summary>
-    /// Meldet den gereichten Client beim ersten Gebrauch an — einmal je Instanz.
+    /// Logs the passed client in on first use — once per instance.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>True, wenn eine Anmeldung steht.</returns>
+    /// <returns>True when a login exists.</returns>
     private Task<bool> EnsureLoginAsync(CancellationToken ct)
     {
-        // Ein Versuch je Instanz: der Nachlauf läuft einmal, und ein zweiter Anlauf im selben Objekt
-        // braucht keinen neuen Login. Ein gemerktes Fehlschlagen ist ebenfalls ein Ergebnis — die
-        // nächste Instanz fragt neu.
+        // One attempt per instance: the follow-up runs once, and a second attempt in the same object
+        // needs no new login. A remembered failure is a result as well — the
+        // next instance asks again.
         lock (_gate)
         {
             return _login ??= LoginNowAsync(ct);
         }
     }
 
-    /// <summary>Meldet den Client an — einmal, mit dem Zugang aus der eigenen Datei.</summary>
+    /// <summary>Logs the client in — once, with the access data from its own file.</summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>True, wenn eine Anmeldung steht.</returns>
+    /// <returns>True when a login exists.</returns>
     private async Task<bool> LoginNowAsync(CancellationToken ct)
     {
         try
@@ -246,12 +246,12 @@ public sealed class SubdlMaintenance : ISourceMaintenance
     }
 
     /// <summary>
-    /// F-M682: die Sprache geht in UNSERER Schreibweise über die Grenze. Die Liste der Seite trägt
-    /// einen Namen oder einen Code — beides wird hier auf ISO-639-2 gebracht, damit der Aufrufer nicht
-    /// zwei Schreibweisen kennen muss.
+    /// F-M682: the language crosses the boundary in OUR spelling. The site's list carries
+    /// a name or a code — both are mapped to ISO-639-2 here, so that the caller need not
+    /// know two spellings.
     /// </summary>
-    /// <param name="language">Der Wert der Quelle.</param>
-    /// <returns>ISO-639-2, oder der Wert unverändert, wenn er unbekannt ist.</returns>
+    /// <param name="language">The value of the source.</param>
+    /// <returns>ISO-639-2, or the value unchanged if it is unknown.</returns>
     private static string Iso(string? language)
     {
         if (string.IsNullOrWhiteSpace(language))
@@ -266,12 +266,12 @@ public sealed class SubdlMaintenance : ISourceMaintenance
     }
 
     /// <summary>
-    /// Der Zustand einer Zeile. Die offene Liste führt den Zustand im Feld, die veröffentlichte Liste
-    /// ist per Definition veröffentlicht — dort zählt die Kennung des Eintrags, nicht ein Wort.
+    /// The state of a row. The open list carries the state in a field, the published list
+    /// is published by definition — there the entry's identifier counts, not a word.
     /// </summary>
-    /// <param name="entry">Die Zeile der Quelle.</param>
-    /// <param name="published">True, wenn die Zeile aus der veröffentlichten Liste kommt.</param>
-    /// <returns>Der Zustand.</returns>
+    /// <param name="entry">The row of the source.</param>
+    /// <param name="published">True when the row comes from the published list.</param>
+    /// <returns>The state.</returns>
     private static SubmissionState StateOf(OwnSubtitleEntry entry, bool published)
     {
         if (published || entry.EntryId > 0)

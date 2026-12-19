@@ -22,49 +22,49 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 
 /// <summary>
-/// subf2m.co als Quelle: Filme UND Serien, ohne Zugang, ohne Schnittstelle — HTML, und das ist der
-/// ganze Weg. Der Griff, den die Suche ausgibt, trägt alles, was der Abruf braucht:
-/// <c>2m:&lt;slug&gt;:&lt;sprachkennung&gt;:&lt;eintrag&gt;:&lt;folge&gt;</c>. Der Ablauf reicht bei
-/// Behältern KEINE Folge weiter (<see cref="SourceFetchRequest"/>), deshalb muss sie im Griff stehen.
+/// subf2m.co as a source: movies AND series, no access, no interface — HTML, and that is the
+/// whole route. The handle the search hands out carries everything the fetch needs:
+/// <c>2m:&lt;slug&gt;:&lt;language code&gt;:&lt;entry&gt;:&lt;episode&gt;</c>. The run passes NO episode
+/// for containers (<see cref="SourceFetchRequest"/>), which is why it has to stand in the handle.
 /// <para>
-/// Was diese Quelle NICHT kann, und zwar gemessen: keinen Upload (die Seite hat keinen; <c>/upload</c>,
-/// <c>/login</c>, <c>/register</c> antworten 404 — sie ist reine Ausgabeseite) und keine Meldung. Beides
-/// steht als <see cref="SourceSendAnswer.Failed"/> bzw. <see cref="SourceReportAnswer.Failed"/> und
-/// nicht als Verweigerung des Laufs.
+/// What this source can NOT do, and that measured: no upload (the site has none; <c>/upload</c>,
+/// <c>/login</c>, <c>/register</c> answer 404 — it is a pure output site) and no report. Both
+/// stand as <see cref="SourceSendAnswer.Failed"/> or <see cref="SourceReportAnswer.Failed"/> and
+/// not as a refusal of the run.
 /// </para>
 /// <para>
-/// Ein Behälter ist hier, was das ZIP als mehr als eine Untertiteldatei hergibt — ein Name auf der
-/// Seite ist nur ein Hinweis (gemessen: <c>S01.COMPLETE</c> nennt EINEN Namen und enthält ZEHN
-/// Dateien, <c>s01e06</c> nennt zwei Namen für DIESELBE Datei). Der Hinweis entscheidet deshalb
-/// nichts, er beschleunigt nur die Vorauswahl.
+/// A container here is what the ZIP yields as more than one subtitle file — a name on the
+/// site is only a hint (measured: <c>S01.COMPLETE</c> names ONE name and contains TEN
+/// files, <c>s01e06</c> names two names for THE SAME file). The hint therefore decides
+/// nothing, it only speeds up the preselection.
 /// </para>
 /// </summary>
 public sealed class Subf2mEngine : ISourceEngine
 {
-    /// <summary>Der Schlüssel der Quelle.</summary>
+    /// <summary>The key of the source.</summary>
     public const string SourceKey = "subf2m";
 
-    /// <summary>Der Griff der Suche.</summary>
+    /// <summary>The handle of the search.</summary>
     public const string HandlePrefix = "2m:";
 
-    /// <summary>Feld: Download-Richtung.</summary>
+    /// <summary>Field: download direction.</summary>
     public const string FieldDownloadEnabled = "downloadEnabled";
 
-    /// <summary>Feld: Packs (Staffelarchive) anbieten und annehmen.</summary>
+    /// <summary>Field: offer and accept packs (season archives).</summary>
     public const string FieldPacksEnabled = "packsEnabled";
 
-    /// <summary>Feld: Staffelpack statt Einzelfolgen (Stufe 1 der Suche).</summary>
+    /// <summary>Field: season pack instead of single episodes (stage 1 of the search).</summary>
     public const string FieldPreferSeasonZip = "preferSeasonZip";
 
     /// <summary>
-    /// Feld: nur Einträge mit der Bewertung <c>good</c>. Aus ist die Vorgabe — der Betreiber will
-    /// erst alle Einträge sehen und die Bewertung nur auf Wunsch als Filter (Ansage 09.12.2026).
+    /// Field: only entries with the rating <c>good</c>. Off is the default — the operator wants
+    /// to see all entries first and the rating only as a filter on request (announcement 09.12.2026).
     /// </summary>
     public const string FieldGoodOnly = "goodTagOnly";
 
     /// <summary>
-    /// Die Selbstauskunft dieser Quelle. Der Sitz trägt die festen Fähigkeiten; der Schalter des
-    /// Betreibers wird in der Instanz darübergelegt.
+    /// The self-report of this source. The seat carries the fixed capabilities; the operator's
+    /// switch is laid over them in the instance.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
@@ -76,27 +76,27 @@ public sealed class Subf2mEngine : ISourceEngine
         CanReport = false,
         ServesSeries = true,
         ServesMovies = true,
-        // Die Seite führt keine eigene Variante für Hörgeschädigte; das Feld gibt es dort nicht.
+        // The site carries no variant of its own for the hearing-impaired; that field does not exist there.
         CanHearingImpaired = false,
 
-        // F-M997: seit die Seite HI gar nicht kennt, ist ihre Antwort für beide Seiten dieselbe —
-        // eine Frage bedient beide, der Schlüssel trägt das Merkmal nicht mehr.
+        // F-M997: since the site does not know HI at all, its answer is the same for both sides —
+        // one question serves both, and the key no longer carries the property.
         SearchSweepsBothHiSides = true,
 
-        // F-M997: `-season-N` listet die ganze Staffel; die Folge wählt der Aufrufer beim Lesen.
+        // F-M997: `-season-N` lists the whole season; the caller picks the episode when reading.
         SearchTakesSeasonAlone = true,
         CanOfferSeasonPacks = true,
-        // F-M654: der Staffel-Slot des UPLOADS bleibt aus — diese Quelle lädt nichts hoch, und ein
-        // wahres Feld hier würde die anderen Quellen dauerhaft blockieren.
+        // F-M654: the season slot of the UPLOAD stays off — this source uploads nothing, and a true
+        // field here would block the other sources permanently.
         CanSeasonPacks = false,
-        // F-M769: die Quelle holt ihre Behälter selbst.
+        // F-M769: the source fetches its containers itself.
         OwnsArchiveFetch = false,
-        // F-M933 (k): OHNE diese Zeile fragt der Lauf die Quelle NIE. Der Ablauf filtert seine
-        // Frage-Reihenfolge auf Quellen mit einem verdrahteten Download-Endpunkt
-        // (`EndpointFor(...) is { Wired: true }`), und der Endpunkt-Katalog bekommt nur die Engines,
-        // die `UsesEngineEndpoint` melden. Gemessen 09.12.2026 im Lauf auf prod: subf2m stand mit
-        // Licht grün, Karte an und Schalter an in der Registry — und hatte nach 47 Artikeln
-        // `Requests: 0`, weil es hier fehlte. subsource.net und opensubtitles.com melden es genauso.
+        // F-M933 (k): WITHOUT this line the run NEVER asks the source. The run filters its
+        // question order to sources with a wired download endpoint
+        // (`EndpointFor(...) is { Wired: true }`), and the endpoint catalog only gets the engines
+        // that report `UsesEngineEndpoint`. Measured 09.12.2026 in the run on prod: subf2m stood
+        // with a green light, card on and switch on in the registry — and had `Requests: 0`
+        // after 47 articles, because it was missing here. subsource.net and opensubtitles.com report it the same way.
         UsesEngineEndpoint = true,
         SearchesByImdb = true,
         SearchesByName = true,
@@ -104,12 +104,12 @@ public sealed class Subf2mEngine : ISourceEngine
         SearchesByHash = false,
         Pace = new SourcePace(),
 
-        // F-M735: die Tafel der Seite steht im Client.
+        // F-M735: the table of the site stands in the client.
         Language = SourceLanguages.Voice(SourceKey) ?? new SourceLanguageVoice(
             Subf2mLanguages.ToSite, Subf2mLanguages.FromSite, Subf2mLanguages.Supported),
     };
 
-    /// <summary>F-M683: die Felder, die diese Quelle erklärt — nur Schalter, kein Geheimnis.</summary>
+    /// <summary>F-M683: the fields this source declares — switches only, no secret.</summary>
     public static IReadOnlyList<SourceField> Declared { get; } = new SourceField[]
     {
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
@@ -129,10 +129,10 @@ public sealed class Subf2mEngine : ISourceEngine
     /// <summary>
     /// Initializes a new instance of the <see cref="Subf2mEngine"/> class.
     /// </summary>
-    /// <param name="client">Der Client, oder null — dann baut ihn die Engine über den gereichten HttpClient.</param>
-    /// <param name="context">Was das Plugin reicht.</param>
-    /// <param name="seasonPacks">Steht diese Quelle in diesem Lauf im Pack-Slot?</param>
-    /// <param name="settings">Die Einstellungen aus der eigenen Datei dieser Quelle.</param>
+    /// <param name="client">The client, or null — then the engine builds it via the supplied HttpClient.</param>
+    /// <param name="context">What the plugin passes in.</param>
+    /// <param name="seasonPacks">Does this source sit in the pack slot in this run?</param>
+    /// <param name="settings">The settings from this source's own file.</param>
     public Subf2mEngine(
         Subf2mClient? client, SourceEngineContext context, bool seasonPacks, SourceSettings? settings = null)
     {
@@ -140,50 +140,50 @@ public sealed class Subf2mEngine : ISourceEngine
         _client = client ?? new Subf2mClient(context.Http, context.Trace);
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        // F-M719: der Schalter "Packs" gilt für beide Richtungen — steht er aus, wird auch beim Holen
-        // kein Staffelarchiv verlangt; die Vorliebe ist zusätzlich ihr eigener Schalter.
-        // F-M933 (i): der Rückfall ist die VORGABE der Datei (an), nicht der übergebene `seasonPacks`.
-        // Der bezeichnet den Upload-Slot (F-M654) und steht bei dieser Quelle immer aus — als Rückfall
-        // gelesen hätte er das Holen von Behältern dauerhaft abgeschaltet, obwohl der Schalter „an" zeigt.
+        // F-M719: the "Packs" switch applies to both directions — if it is off, no season archive
+        // is requested on fetch either; the preference is additionally its own switch.
+        // F-M933 (i): the fallback is the file's DEFAULT (on), not the passed `seasonPacks`.
+        // That one denotes the upload slot (F-M654) and is always off for this source — read as a
+        // fallback it would have switched off fetching containers permanently, although the switch shows "on".
         PreferSeasonZip = (SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks)
             && Settings.Switch(FieldPreferSeasonZip);
         OnlyGood = Settings.Switch(FieldGoodOnly);
 
         Capabilities = Seat with
         {
-            // F-M933 (i): hier antwortet der Schalter „Packs" dieser Quelle; ohne Eintrag gilt die
-            // Vorgabe der Quelle (an). Der Upload-Slot bleibt unberührt — CanSeasonPacks bleibt aus (F-M654).
+            // F-M933 (i): here this source's "Packs" switch answers; without an entry the source's
+            // default (on) applies. The upload slot stays untouched — CanSeasonPacks stays off (F-M654).
             CanOfferSeasonPacks = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? Seat.CanOfferSeasonPacks,
             Diagnostics = new Subf2mDiagnostics(_client),
         };
     }
 
-    /// <summary>Gets was diese Engine kann.</summary>
+    /// <summary>Gets what this engine can do.</summary>
     public SourceCapabilities Capabilities { get; }
 
-    /// <summary>Gets die erklärten Felder.</summary>
+    /// <summary>Gets the declared fields.</summary>
     public IReadOnlyList<SourceField> Fields => Declared;
 
-    /// <summary>Gets die gelesenen Einstellungen.</summary>
+    /// <summary>Gets the settings that were read.</summary>
     public SourceSettings Settings => _settings;
 
-    /// <summary>Gets Staffelarchive bevorzugen.</summary>
+    /// <summary>Gets whether to prefer season archives.</summary>
     public bool PreferSeasonZip { get; }
 
-    /// <summary>Gets nur Einträge mit der Bewertung <c>good</c> nehmen.</summary>
+    /// <summary>Gets whether to take only entries with the rating <c>good</c>.</summary>
     public bool OnlyGood { get; }
 
     /// <inheritdoc />
     /// <summary>
-    /// Die Suchbegriffe für subf2m: die IMDb-Kennung, sonst nichts (F-M938). Eine Titelsuche findet
-    /// auf dieser Seite nicht statt — sie liefert je nach Schreibweise fremde Filme derselben Reihe
-    /// oder gleich ein Musikvideo, und ein falscher Untertitel ist schlimmer als keiner. Gemessen am
-    /// 09.12.2026 löste die Kennung fünf von sechs Titeln sauber auf (Serie, Film, Staffeln);
-    /// <c>tt0133093</c> (The Matrix) ist die Ausnahme und liefert Musik — dort bleibt es beim
-    /// Nichts-Tun.
+    /// The search terms for subf2m: the IMDb id, nothing else (F-M938). A title search does not
+    /// happen on this site — depending on the spelling it delivers foreign movies of the same series
+    /// or even a music video, and a wrong subtitle is worse than none. Measured on
+    /// 09.12.2026, the id resolved five of six titles cleanly (series, movie, seasons);
+    /// <c>tt0133093</c> (The Matrix) is the exception and delivers music — there it stays at
+    /// doing nothing.
     /// </summary>
-    /// <param name="imdbId">Die IMDb-Kennung, wenn bekannt.</param>
-    /// <returns>Ein Begriff oder leer, wenn nicht zu fragen ist.</returns>
+    /// <param name="imdbId">The IMDb id, when known.</param>
+    /// <returns>One term, or empty when there is nothing to ask.</returns>
     public static IReadOnlyList<string> Suchbegriffe(string? imdbId)
         => string.IsNullOrWhiteSpace(imdbId) ? Array.Empty<string>() : new[] { imdbId.Trim() };
 
@@ -193,13 +193,13 @@ public sealed class Subf2mEngine : ISourceEngine
 
         _client.ResetStatus();
 
-        // F-M938: gesucht wird NUR mit der IMDb-Kennung, nie mit dem Titel (Betreiber-Anweisung
-        // 09.12.2026: „Wir machen keine titelsuche bei f2m."). „Matrix" nennt zehn fremde Titel, und
-        // „Matrix 1999" trifft neben der richtigen Seite auch eine Fortsetzung mit ähnlichem Jahr —
-        // das Laufzeittor trennt die beiden nicht. Der Name ordnet danach nur die gefundenen Seiten
-        // (F-M937 d), er filtert nicht. Bei einer Serie ist die Kennung die der Serie: die Seite
-        // liefert die Staffelseite, die Folge wählt `PasstZurFolge` lokal aus — eine Frage je Staffel,
-        // nicht je Folge.
+        // F-M938: the search runs ONLY with the IMDb id, never with the title (operator instruction
+        // 09.12.2026: "We do no title search at f2m."). "Matrix" names ten foreign titles, and
+        // "Matrix 1999" hits, next to the right page, also a sequel with a similar year —
+        // the runtime gate does not separate the two. The name only orders the pages that were found
+        // (F-M937 d), it does not filter. For a series the id is the series' id: the site
+        // delivers the season page, `PasstZurFolge` picks the episode locally — one question per
+        // season, not per episode.
         IReadOnlyList<string> begriffe = Suchbegriffe(request.ImdbId);
         if (begriffe.Count == 0)
         {
@@ -223,18 +223,18 @@ public sealed class Subf2mEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
         }
 
-        // F-M937: der Begriff und die Zahl der Treffer gehören ins Protokoll — ohne sie ist "0
-        // Kandidaten" nicht zu deuten (gemessen: derselbe Titel liefert je Begriff 10 Treffer oder 2).
-        // F-M940: über den Trace-Kanal der Quellen, nicht über LogInformation. Die anderen Quellen
-        // schreiben in denselben Kanal (F-M814), und der hängt am Protokoll-Modus „Debug" des Plugins.
-        // Ein direkter Information-Aufruf umging diesen Modus und schrieb auch bei „Normal" — gemessen
-        // am 09.12.2026: 59 Zeilen in vier Laufminuten, alle unterhalb des Detailpegels.
+        // F-M937: the term and the number of hits belong in the log — without them "0
+        // candidates" cannot be read (measured: the same title delivers 10 hits or 2 per term).
+        // F-M940: via the trace channel of the sources, not via LogInformation. The other sources
+        // write into the same channel (F-M814), and that hangs on the plugin's log mode "Debug".
+        // A direct Information call bypassed that mode and wrote even under "Normal" — measured
+        // on 09.12.2026: 59 lines in four run minutes, all below the detail level.
         _context.Trace?.Invoke($"subf2m Suche \"{begriff}\" — {treffer.Count} Treffer");
 
         IReadOnlyList<string> seiten = Subf2mClient.SeitenKandidaten(treffer, request.Season, request.Name);
         if (seiten.Count == 0)
         {
-            // Kein Fehler: die Seite kennt den Titel nicht (oder diese Staffel nicht).
+            // Not an error: the site does not know the title (or not this season).
             return SourceSearchAnswer.Empty;
         }
 
@@ -242,7 +242,7 @@ public sealed class Subf2mEngine : ISourceEngine
 
         if (request.Languages.Count == 0)
         {
-            // Die Seite wird je Sprache gefragt; ohne Sprache gibt es keine Frage.
+            // The site is asked per language; without a language there is no question.
             return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                 "subf2m.co is addressed per language; the request names none"));
         }
@@ -256,8 +256,8 @@ public sealed class Subf2mEngine : ISourceEngine
             string? siteCode = Subf2mLanguages.ToSite(sprache);
             if (siteCode is null)
             {
-                // Führt die Seite die Sprache nicht, ist das ein Ergebnis und kein Fehler — dieser
-                // Satz ist die Antwort, nicht ein Abbruch der ganzen Suche.
+                // If the site does not carry the language, that is a result and not an error — this
+                // sentence is the answer, not an abort of the whole search.
                 return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
                     "subf2m.co has no language '" + sprache + "'"));
             }
@@ -267,10 +267,10 @@ public sealed class Subf2mEngine : ISourceEngine
             {
                 eintraege = await _client.EntriesAsync(slug, siteCode, ct).ConfigureAwait(false);
 
-                // F-M937: führt der gewählte Slug für diese Sprache nichts, wird die nächste Seite
-                // desselben Titels gefragt — die Suche listet die leere Hülle zuerst. Gemessen:
-                // the-matrix-1999 trug 0 Einträge, the-matrix 47 arabische. Ein Slug allein hätte den
-                // Film für jede Sprache als "nicht verfügbar" verbucht.
+                // F-M937: if the chosen slug carries nothing for this language, the next page
+                // of the same title is asked — the search lists the empty shell first. Measured:
+                // the-matrix-1999 carried 0 entries, the-matrix 47 Arabic ones. A slug alone would
+                // have booked the movie as "not available" for every language.
                 if (eintraege.Count == 0 && seiten.Count > 1)
                 {
                     foreach (string weitere in seiten.Skip(1))
@@ -299,7 +299,7 @@ public sealed class Subf2mEngine : ISourceEngine
 
             if (!Subf2mClient.SprachePasst(eintraege, siteCode))
             {
-                // Die Seite zeigte eine andere Sprache (unbekannte Kennung liefert die ganze Filmliste).
+                // The site showed a different language (an unknown code delivers the whole film list).
                 continue;
             }
 
@@ -316,8 +316,8 @@ public sealed class Subf2mEngine : ISourceEngine
                     continue;
                 }
 
-                // Ein Behälter ist nur dann ein Angebot, wenn Pakete angeboten werden; ein Einzelner
-                // ist es immer.
+                // A container is only an offer when packs are offered; a single one
+                // always is.
                 if (behaelter && !Capabilities.CanOfferSeasonPacks)
                 {
                     continue;
@@ -356,8 +356,8 @@ public sealed class Subf2mEngine : ISourceEngine
             return SourceFetchAnswer.Because(SourceFaultInfo.NotFound("no handle"));
         }
 
-        // F-M845: der gemeinsame Archiv-Cache gilt für jede Quelle, die Behälter anbietet. Ein
-        // Einzelabruf gehört NICHT hinein — er gilt genau einer Folge.
+        // F-M845: the shared archive cache applies to every source that offers containers. A
+        // single fetch does NOT belong in it — it applies to exactly one episode.
         string cacheSchluessel = "subf2m-" + slug + "-" + siteCode + "-" + id + ".zip";
         if (_context.ArchiveCache is { } cache && cache.TryGetBody(cacheSchluessel, out byte[]? ausCache, out _)
             && ausCache is { Length: > 0 })
@@ -365,9 +365,9 @@ public sealed class Subf2mEngine : ISourceEngine
             (IReadOnlyList<Subf2mDatei>? gecacht, int imZipGecacht) = Entpacke(ausCache);
             if (WaehleDatei(gecacht, folge, request.MemberName) is null && imZipGecacht > 1)
             {
-                // F-M1033: das ZIP liegt schon in der Ablage und trägt die Folge nicht — eine neue
-                // Anfrage brächte dasselbe Archiv. Der Behälter ist geholt (und beim ersten Mal
-                // gezählt), die Folge kommt aus einem anderen Kandidaten.
+                // F-M1033: the ZIP already lies in the store and does not carry the episode — a new
+                // request would bring the same archive. The container is fetched (and counted on the
+                // first time), the episode comes from another candidate.
                 return new SourceFetchAnswer(Array.Empty<byte>(), string.Empty, id, string.Empty)
                 {
                     Status = 200,
@@ -393,8 +393,8 @@ public sealed class Subf2mEngine : ISourceEngine
                 {
                     Status = 200,
                     ServedFromCache = true,
-                    // F-M1032: der Behälter, aus dem gelesen wurde, nennt seine Einträge — sonst
-                    // weiß der Zähler von einem Staffel-ZIP mit 23 Folgen nichts.
+                    // F-M1032: the container that was read from names its entries — otherwise
+                    // the counter knows nothing of a season ZIP with 23 episodes.
                     ContainerSubtitles = imZipGecacht,
                 };
             }
@@ -404,14 +404,14 @@ public sealed class Subf2mEngine : ISourceEngine
         (IReadOnlyList<Subf2mDatei> dateien, int imZip, int status, byte[]? archiv) =
             await _client.DownloadAsync(eintrag, ct).ConfigureAwait(false);
 
-        // F-M933 (l): der Behälter wandert in die gemeinsame Ablage — aber NUR ein echtes Archiv mit
-        // mehreren Dateien. Ein Einzelabruf gilt genau einer Folge und würde unter demselben Schlüssel
-        // der nächsten Folge vorgesetzt (dieselbe Grenze wie im Leseteil oben). Ohne diese Zeile war der
-        // Leseteil toter Code: gemessen 09.12.2026 stand im ganzen Subf2m-Ordner kein einziges `Put`,
-        // also wurde das Staffel-ZIP für jede Folge erneut geladen.
-        // F-M980 (Betreiber-Anweisung 12.12.2026: „wir cachen alles"): auch der Einzelabruf wird
-        // abgelegt. Der Schluessel nennt Slug, Seitenkennung und Eintragsnummer, also genau diese
-        // Datei — die fruehere Grenze (nur Behälter) fällt damit; die Ablage packt Nicht-ZIPs selbst.
+        // F-M933 (l): the container moves into the shared store — but ONLY a real archive with
+        // several files. A single fetch applies to exactly one episode and would be put in front of
+        // the next episode under the same key (the same limit as in the read part above). Without this
+        // line the read part was dead code: measured 09.12.2026 there was not a single `Put` in the
+        // whole Subf2m folder, so the season ZIP was loaded again for every episode.
+        // F-M980 (operator instruction 12.12.2026: "we cache everything"): the single fetch is
+        // stored as well. The key names slug, page id and entry number, i.e. exactly this
+        // file — the earlier limit (containers only) therefore falls away; the store packs non-ZIPs itself.
         if (archiv is { Length: > 0 } && _context.ArchiveCache is { } ablage)
         {
             ablage.PutBody(cacheSchluessel, archiv, dateien.Count == 1 ? dateien[0].Name : null);
@@ -428,11 +428,11 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mDatei? gewaehlt = WaehleDatei(dateien, folge, request.MemberName);
         if (gewaehlt is null)
         {
-            // F-M1033 (Betreiber, 14.12.2026: „So war es von Anfang an gemeint"): der Behälter ist
-            // GEHOLT — er hat Quota gekostet und liegt in der Ablage. Er zählt als eine Datei mit
-            // seinen Einträgen, auch wenn die gewünschte Folge nicht darin war. Bis 12.4.2.146 stand
-            // hier nur ein Fehler, und der Abruf verschwand spurlos aus der Statistik (gemessen:
-            // 46 ZIPs, 515 solche Zeilen, SeasonPacks 0).
+            // F-M1033 (operator, 14.12.2026: "That is how it was meant from the start"): the container
+            // is FETCHED — it cost quota and lies in the store. It counts as one file with
+            // its entries, even when the wanted episode was not in it. Until 12.4.2.146 only an
+            // error stood here, and the fetch vanished from the statistics without a trace (measured:
+            // 46 ZIPs, 515 such lines, SeasonPacks 0).
             _context.Trace?.Invoke(
                 $"[Sub Scribe-Cache] container fetched \"{cacheSchluessel}\" — {imZip} file(s), "
                 + "none matches episode " + folge.ToString(CultureInfo.InvariantCulture) + " (F-M1033)");
@@ -451,10 +451,10 @@ public sealed class Subf2mEngine : ISourceEngine
             SourceNeutral.ContentHash(gewaehlt.Bytes))
         {
             Status = status,
-            // F-M1032 (Betreiber, 14.12.2026: „Die zip file Zählung klappt immer noch nicht"):
-            // subf2m öffnet das Staffel-ZIP und liefert EINE Folge daraus. Der Körper sagt über den
-            // Behälter damit nichts — diese Zahl ist die Messung. Gemessen 14.12.2026: ein
-            // Staffel-ZIP mit 23 Einträgen, das als eine Datei mit einem Untertitel gezählt wurde.
+            // F-M1032 (operator, 14.12.2026: "The zip file counting still does not work"):
+            // subf2m opens the season ZIP and delivers ONE episode out of it. The body therefore says
+            // nothing about the container — this number is the measurement. Measured 14.12.2026: a
+            // season ZIP with 23 entries that was counted as one file with one subtitle.
             ContainerSubtitles = imZip,
         };
     }
@@ -464,8 +464,8 @@ public sealed class Subf2mEngine : ISourceEngine
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Kein Abgabe-Weg: die Seite ist reine Ausgabeseite (gemessen: /upload, /subtitles/upload,
-        // /login, /register antworten 404). Es gibt keine Antwort, die ein Urteil wäre.
+        // No submission route: the site is a pure output site (measured: /upload, /subtitles/upload,
+        // /login, /register answer 404). There is no answer that would be a verdict.
         SourceTitleAnswer titel = request.EnsureTitle
             ? new SourceTitleAnswer(
                 SourceTitleState.NotAskable, null, "subf2m.co has no route to create a title")
@@ -479,23 +479,23 @@ public sealed class Subf2mEngine : ISourceEngine
     public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
         => Task.FromResult(SourceReportAnswer.Failed("subf2m.co has no reporting channel"));
 
-    /// <summary>Baut den Griff der Suche.</summary>
-    /// <param name="slug">Der Slug der Zielseite.</param>
-    /// <param name="siteCode">Die Sprachkennung im Pfad.</param>
-    /// <param name="id">Die Eintragskennung.</param>
-    /// <param name="folge">Die gewünschte Folge (0 = keine).</param>
-    /// <returns>Der Griff.</returns>
+    /// <summary>Builds the handle of the search.</summary>
+    /// <param name="slug">The slug of the target page.</param>
+    /// <param name="siteCode">The language code in the path.</param>
+    /// <param name="id">The entry id.</param>
+    /// <param name="folge">The wanted episode (0 = none).</param>
+    /// <returns>The handle.</returns>
     public static string Griff(string slug, string siteCode, string id, int folge)
         => HandlePrefix + slug + ":" + siteCode + ":" + id + ":"
             + folge.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Liest einen Griff.</summary>
-    /// <param name="handle">Der Griff.</param>
-    /// <param name="slug">Der Slug.</param>
-    /// <param name="siteCode">Die Sprachkennung.</param>
-    /// <param name="id">Die Eintragskennung.</param>
-    /// <param name="folge">Die Folge (0 = keine).</param>
-    /// <returns>Wahr, wenn der Griff lesbar ist.</returns>
+    /// <summary>Reads a handle.</summary>
+    /// <param name="handle">The handle.</param>
+    /// <param name="slug">The slug.</param>
+    /// <param name="siteCode">The language code.</param>
+    /// <param name="id">The entry id.</param>
+    /// <param name="folge">The episode (0 = none).</param>
+    /// <returns>True when the handle is readable.</returns>
     public static bool TryParseGriff(
         string? handle, out string slug, out string siteCode, out string id, out int folge)
     {
@@ -524,8 +524,8 @@ public sealed class Subf2mEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Passt der Eintrag zur gewünschten Folge? Ein Behälter ohne Folgenkennung passt immer (die Folge
-    /// kann darin liegen — das ZIP entscheidet), ein Einzelner muss die Kennung tragen.
+    /// Does the entry fit the wanted episode? A container without an episode code always fits (the
+    /// episode may lie inside it — the ZIP decides), a single one has to carry the code.
     /// </summary>
     private static bool PasstZurFolge(Subf2mEintrag eintrag, int? staffel, int? folge)
     {
@@ -544,7 +544,7 @@ public sealed class Subf2mEngine : ISourceEngine
         return eintrag.PackHinweis && eintrag.Folgen.Count == 0;
     }
 
-    /// <summary>Entpackt ein ZIP; eine lose Datei kommt als ein Eintrag zurück.</summary>
+    /// <summary>Unpacks a ZIP; a loose file comes back as one entry.</summary>
     private static (IReadOnlyList<Subf2mDatei> Dateien, int ImZip) Entpacke(byte[] roh)
     {
         var dateien = new List<Subf2mDatei>();
@@ -583,9 +583,9 @@ public sealed class Subf2mEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Wählt aus einem Behälter die Datei der gewünschten Folge: erst über den Mitgliedsnamen, dann
-    /// über die Folgenkennung im Namen, dann über eine reine Zahl (<c>3.srt</c>), sonst die einzige
-    /// Datei.
+    /// Picks the file of the wanted episode out of a container: first via the member name, then
+    /// via the episode code in the name, then via a bare number (<c>3.srt</c>), otherwise the only
+    /// file.
     /// </summary>
     private static Subf2mDatei? WaehleDatei(
         IReadOnlyList<Subf2mDatei>? dateien, int folge, string? memberName)
@@ -620,7 +620,7 @@ public sealed class Subf2mEngine : ISourceEngine
                 return perName;
             }
 
-            // Mitglieder, die NUR die Nummer tragen (gemessen bei einem anderen Behälter: 1.srt … 20.srt).
+            // Members that carry ONLY the number (measured on another container: 1.srt … 20.srt).
             string nackt = folge.ToString(CultureInfo.InvariantCulture);
             Subf2mDatei? perNummer = dateien.FirstOrDefault(d =>
                 string.Equals(Path.GetFileNameWithoutExtension(d.Name), nackt, StringComparison.Ordinal));
@@ -634,7 +634,7 @@ public sealed class Subf2mEngine : ISourceEngine
     }
 
     /// <summary>
-    /// Die Selbstauskunft dieser Quelle — sie liest den Client, den sie ohnehin hält.
+    /// The self-report of this source — it reads the client it holds anyway.
     /// </summary>
     private sealed class Subf2mDiagnostics : ISourceDiagnostics
     {

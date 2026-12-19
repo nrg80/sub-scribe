@@ -107,7 +107,7 @@ public sealed class LanguageTagGate
     /// which is exactly what F-M22 forbids. Detection still runs in a dry run — the run's value is
     /// reporting what it WOULD do — so this gates the WRITE only, never the resolution.
     /// </remarks>
-    // F-M276: der Upload-Trockenlauf geht den Entscheidungspfad bis vor den Transfer und verbraucht keinen API-Aufruf.
+    // F-M276: the upload dry run walks the decision path up to just before the transfer and consumes no API call.
     public bool DryRunActive => _config.DryRun || _config.DownloadDryRun;
 
     /// <summary>
@@ -143,7 +143,7 @@ public sealed class LanguageTagGate
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The resolution outcome. Never throws for a per-file failure.</returns>
     /// <remarks>
-    /// F-M264 (user order 30.09.2026, "bitte nur einmal"): a file whose tags this install already
+    /// F-M264 (user order 30.09.2026, "please only once"): a file whose tags this install already
     /// wrote is not written a second time. Measured on prod 30.09.2026 — Paris.Has.Fallen.S02E04
     /// was rewritten twice inside one cycle, 8 s apart: the DOWNLOAD-seed pass wrote the codes,
     /// and the UPLOAD-seed pass that follows in the same cycle found the SAME tracks untagged and
@@ -408,10 +408,10 @@ public sealed class LanguageTagGate
                 System.IO.Path.GetFileName(mediaPath), pos, detected, text.Length);
         }
 
-        // F-M1015 (Anweisung 13.12.2026: „Lass das file unangetastet"): der Aufrufer kann das
-        // Schreiben abwaehlen. Dann bleibt die Datei Byte fuer Byte wie sie war, ihr Hash aendert
-        // sich nicht, und es gibt keine Identitaet umzuziehen — die erkannte Sprache geht nur in
-        // den Store. Das Zurueckkehren hier ist derselbe Weg, den ein Dry-Run schon nimmt.
+        // F-M1015 (instruction 13.12.2026: "Leave the file untouched"): the caller can opt out of
+        // writing. Then the file stays byte for byte as it was, its hash does
+        // not change, and there is no identity to move — the detected language only goes into
+        // the store. The return here is the same path a dry run already takes.
         if (wanted.Count == 0 || !writeToContainer || !WriteEnabled || DryRunActive)
         {
             return new LanguageResolution(tracks, wanted, untagged, written);

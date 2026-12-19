@@ -8,24 +8,24 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M740 (Betreiber-Auftrag 24.11.2026: „Dann alle plugin db Einträge von brothers S01 bitte löschen"):
-/// **eine Staffel vollständig aus dem Store nehmen.**
+/// F-M740 (operator order 24.11.2026: "Then please delete all plugin db entries of brothers S01"):
+/// **remove one season completely from the store.**
 /// <para>
-/// Warum es dafür einen eigenen Weg braucht: der Store führt zu einer Staffel nichts Einfaches, sondern
-/// ein Geflecht. Die Datei (<see cref="FileEntity"/>) ist der Anker; ihre Spuren und ihr Beiwerk tragen
-/// die Dateikennung **in ihrer eigenen Kennung** (<c>#yyyyy#zzz</c>, F-M676) — die Spalte <c>FileId</c>
-/// existiert nicht, sie wäre dieselbe Aussage doppelt. Die Marken-Matrix
-/// (<see cref="UploadEntity"/>, <see cref="ReferenceEntity"/>) hängt an Datei- oder Spurkennung, die
-/// Behälter-Mitgliedschaft (<see cref="PackTrackEntity"/>) am Behälter, Behälter und Staffelurteil am
-/// Schlüssel <c>imdb|staffel|…</c>, die ausgestrahlte Folgenzahl ebenso, die Sprachabsagen
-/// (<see cref="SourceRefusalEntity"/>) am Medienhash und die Titel-Erschöpfung
-/// (<see cref="TitleFailureEntity"/>) am <c>quelle|titel</c>-Schlüssel. Wer nur eine Tabelle leert,
-/// hinterlässt den Rest — und der nächste Lauf verhält sich weiter, als wäre die Staffel erledigt.
+/// Why this needs a path of its own: the store holds nothing simple for a season, but
+/// a tangle. The file (<see cref="FileEntity"/>) is the anchor; its tracks and their accessories carry
+/// the file identifier **inside their own key** (<c>#yyyyy#zzz</c>, F-M676) — the column <c>FileId</c>
+/// does not exist, it would state the same thing twice. The marker matrix
+/// (<see cref="UploadEntity"/>, <see cref="ReferenceEntity"/>) hangs on the file or track key, the
+/// container membership (<see cref="PackTrackEntity"/>) on the container, container and season verdict on
+/// the key <c>imdb|season|…</c>, the aired episode count likewise, the language refusals
+/// (<see cref="SourceRefusalEntity"/>) on the media hash and the title exhaustion
+/// (<see cref="TitleFailureEntity"/>) on the <c>source|title</c> key. Whoever empties only one table
+/// leaves the rest behind — and the next run keeps behaving as if the season were done.
 /// </para>
 /// <para>
-/// Die Reihenfolge ist die der Abhängigkeiten: Marken und Beiwerk, dann Spuren, dann die Dateien.
-/// <c>dryRun</c> zählt nur und löscht nichts — die Zahlen werden vorher genannt, damit das Löschen keine
-/// Überraschung ist. Eine Sicherung der Store-Datei legt der Aufrufer an.
+/// The order is that of the dependencies: markers and accessories, then tracks, then the files.
+/// <c>dryRun</c> only counts and deletes nothing — the numbers are named beforehand so that deleting is no
+/// surprise. The caller takes a backup of the store file.
 /// </para>
 /// </summary>
 public static class SeasonPurge
@@ -66,11 +66,11 @@ public static class SeasonPurge
 
         lock (Gate)
         {
-            // ---- der Anker: die Dateien der Staffel ------------------------------------------
+            // ---- the anchor: the files of the season ------------------------------------------
             var dateien = db.FileRows.Where(f => f.ImdbId == id && f.Season == season).ToList();
             var dateiIds = dateien.Select(f => f.FileId).ToList();
 
-            // ---- Spuren und Beiwerk tragen die Dateikennung in ihrer eigenen Kennung ----------
+            // ---- tracks and accessories carry the file identifier in their own key ----------
             var spuren = new List<TrackEntity>();
             var beiwerk = new List<SidecarEntity>();
             foreach (string dateiId in dateiIds)
@@ -82,7 +82,7 @@ public static class SeasonPurge
 
             var spurIds = spuren.Select(t => t.TrackId).ToList();
 
-            // ---- die Marken-Matrix haengt an Datei- ODER Spurkennung --------------------------
+            // ---- the marker matrix hangs on the file OR track key --------------------------
             var hochgeladen = db.UploadRows
                 .Where(u => dateiIds.Contains(u.SubjectId) || spurIds.Contains(u.SubjectId))
                 .ToList();
@@ -90,10 +90,10 @@ public static class SeasonPurge
                 .Where(r => dateiIds.Contains(r.SubjectId) || spurIds.Contains(r.SubjectId))
                 .ToList();
 
-            // ---- Staffel-Ebene: Behaelter, Mitgliedschaft, Urteil ----------------------------
+            // ---- season level: containers, membership, verdict ----------------------------
             var packs = db.PackRows.Where(p => p.ImdbId == id && p.Season == season).ToList();
             var packIds = packs.Select(p => p.PackId).ToList();
-            // F-M1012: auch das LESEN eines Sets ist ein Vorgang auf dem Kontext und gehoert unter das Gate.
+            // F-M1012: READING a set is also an operation on the context and belongs under the gate.
             List<PackTrackEntity> mitglieder;
             lock (db.Gate)
             {
@@ -102,11 +102,11 @@ public static class SeasonPurge
             string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
             var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
 
-            // ---- die ausgestrahlte Folgenzahl -------------------------------------------------
+            // ---- the aired episode count -------------------------------------------------
             string ausgestrahltId = AiredSeasonStore.KeyOf(id, season);
             var ausgestrahlt = db.AiredSeasonRows.Where(r => r.Id == ausgestrahltId).ToList();
 
-            // ---- Absagen haengen am Medienhash, nicht an der Staffel --------------------------
+            // ---- refusals hang on the media hash, not on the season --------------------------
             var hashes = dateien.Where(f => !string.IsNullOrWhiteSpace(f.OsHash))
                 .Select(f => f.OsHash!.Trim().ToLowerInvariant())
                 .Concat(spuren.Where(t => !string.IsNullOrWhiteSpace(t.MediaHash))
@@ -123,7 +123,7 @@ public static class SeasonPurge
 
             absagen = absagen.GroupBy(r => r.Id, StringComparer.Ordinal).Select(g => g.First()).ToList();
 
-            // ---- Titel-Erschoepfung: quelle|titel ---------------------------------------------
+            // ---- title exhaustion: source|title ---------------------------------------------
             string titelSchluss = "|" + id;
             var titelFehler = db.TitleFailureRows.Where(r => r.Id.EndsWith(titelSchluss)).ToList();
 

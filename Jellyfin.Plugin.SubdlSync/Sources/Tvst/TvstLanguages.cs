@@ -15,17 +15,17 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources.Tvst;
 
 /// <summary>
-/// F-M735: die Sprachen DIESER Seite — welche Kürzel sie führt, wie sie heißen, welches ISO-Kennzeichen
-/// dahintersteht und wie ein ankommendes Kennzeichen darauf abgebildet wird.
+/// F-M735: the languages of THIS site — which abbreviations it uses, what they are called, which ISO code
+/// stands behind them and how an incoming code is mapped onto them.
 /// <para>
-/// Der Ort ist die Quelle, nicht der Abruf: die Tafel ist ein Datenwert der Seite und ändert sich, wenn
-/// die Seite sich ändert — sie ist keine Angelegenheit des HTTP-Codes. Der Abruf bekommt sie über
-/// <see cref="TvSubtitlesClient.SiteLanguage"/> gereicht (F-M735, Brücke), gerechnet wird hier.
+/// The place is the source, not the fetch: the table is a data value of the site and changes when
+/// the site changes — it is no affair of the HTTP code. The fetch receives it through
+/// <see cref="TvSubtitlesClient.SiteLanguage"/> (F-M735, bridge), the computation happens here.
 /// </para>
 /// </summary>
 public static class TvstLanguages
 {
-    /// <summary>Gets die geschlossene Liste der Kennzeichen, die diese Seite führt — leer gibt es nicht.</summary>
+    /// <summary>Gets the closed list of codes this site uses — empty does not occur.</summary>
     public static IReadOnlyList<string> Supported => Site.Keys.ToList();
 
     /// <summary>
@@ -65,30 +65,30 @@ public static class TvstLanguages
         };
 
     /// <summary>
-    /// F-M502 (Operator-Anweisung 15.11.2026: „Aber halt tvst spezifisch. Das andere mapping ist subdl
-    /// spezifisch."): die Bruecke von ISO- auf die Kuerzel der Seite, und zwar AUSSCHLIESSLICH hier.
+    /// F-M502 (operator instruction 15.11.2026: "But keep it tvst-specific. The other mapping is subdl
+    /// specific."): the bridge from ISO to the site's abbreviations, and that EXCLUSIVELY here.
     /// <para>
-    /// Gemessen am 15.11.2026: die Tabelle oben ist vollstaendig — die Seite kennt genau diese 24
-    /// Kuerzel —, aber vier davon sind NICHT ISO: <c>gr</c> statt <c>el</c>/<c>ell</c>/<c>gre</c>
-    /// (Griechisch), <c>cz</c> statt <c>cs</c>/<c>ces</c>/<c>cze</c> (Tschechisch), <c>cn</c> statt
-    /// <c>zh</c>/<c>zho</c>/<c>chi</c> (Chinesisch), <c>jp</c> statt <c>ja</c>/<c>jpn</c> (Japanisch).
-    /// Jellyfin liefert Sprachen als DREI-Buchstaben-Codes (<c>gre</c>, <c>cze</c>, <c>chi</c>,
-    /// <c>jpn</c>), die Konfiguration und die Zielsprachen teils als ZWEI-Buchstaben-Codes
-    /// (<c>el</c>, <c>cs</c>, <c>zh</c>, <c>ja</c>) — beide Formen landeten vorher in der Pruefung von
-    /// <see cref="BuildUpload"/> und der Upload wurde mit „language must be one of the site's codes"
-    /// abgelehnt. Deshalb die vier Abweichungen in beiden Formen, dazu die gaengigen
-    /// ISO-639-2-Formen (/B und /T) der uebrigen Seiten-Sprachen.
+    /// Measured on 15.11.2026: the table above is complete — the site knows exactly these 24
+    /// abbreviations —, but four of them are NOT ISO: <c>gr</c> instead of <c>el</c>/<c>ell</c>/<c>gre</c>
+    /// (Greek), <c>cz</c> instead of <c>cs</c>/<c>ces</c>/<c>cze</c> (Czech), <c>cn</c> instead of
+    /// <c>zh</c>/<c>zho</c>/<c>chi</c> (Chinese), <c>jp</c> instead of <c>ja</c>/<c>jpn</c> (Japanese).
+    /// Jellyfin delivers languages as THREE-letter codes (<c>gre</c>, <c>cze</c>, <c>chi</c>,
+    /// <c>jpn</c>), the configuration and the target languages partly as TWO-letter codes
+    /// (<c>el</c>, <c>cs</c>, <c>zh</c>, <c>ja</c>) — both forms used to end up in the check of
+    /// <see cref="BuildUpload"/> and the upload was rejected with "language must be one of the site's codes"
+    /// Hence the four deviations in both forms, plus the common
+    /// ISO 639-2 forms (/B and /T) of the remaining site languages.
     /// </para>
     /// <para>
-    /// Was hier ABSICHTLICH NICHT passiert: keine gemeinsame Tabelle mit SubDL (Operator-Anweisung
-    /// oben — SubDL bildet in <see cref="ScribeApiClient"/> ab), kein Raten ausserhalb der Liste
-    /// (unbekannt heisst null), und die Seiten-Kuerzel selbst bleiben unveraendert gueltig.
+    /// What deliberately does NOT happen here: no shared table with SubDL (operator instruction
+    /// above — SubDL maps in <see cref="ScribeApiClient"/>), no guessing outside the list
+    /// (unknown means null), and the site's own abbreviations remain valid unchanged.
     /// </para>
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> LanguageAliases =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // Die vier Abweichungen der Seite, in jeder gaengigen ISO-Schreibweise.
+            // The four deviations of the site, in every common ISO spelling.
             ["el"] = "gr",
             ["ell"] = "gr",
             ["gre"] = "gr",
@@ -101,7 +101,7 @@ public static class TvstLanguages
             ["ja"] = "jp",
             ["jpn"] = "jp",
 
-            // Die uebrigen Seiten-Sprachen in ISO-639-2/B und /T.
+            // The remaining site languages in ISO 639-2/B and /T.
             ["uk"] = "ua",
             ["eng"] = "en",
             ["spa"] = "es",
@@ -130,18 +130,18 @@ public static class TvstLanguages
         };
 
     /// <summary>
-    /// F-M502: der Sprachcode, den die Seite versteht — aus einem ISO-Code, einem Seiten-Kuerzel oder
-    /// einer Angabe mit Region/Skript (<c>pt-BR</c>, <c>zh-Hans</c>).
+    /// F-M502: the language code the site understands — from an ISO code, a site abbreviation or
+    /// a value with region/script (<c>pt-BR</c>, <c>zh-Hans</c>).
     /// <para>
-    /// Gross-/Kleinschreibung zaehlt nicht. Die Region entscheidet nur dort, wo die Seite die Sprache
-    /// danach trennt: <c>pt-BR</c> ist brasilianisches Portugiesisch (<c>br</c>), waehrend <c>pt-PT</c>
-    /// und <c>pt</c> europaesisches Portugiesisch (<c>pt</c>) bleiben. Bei allen anderen Sprachen
-    /// faellt die Region weg (<c>zh-Hans</c>/<c>zh-CN</c> → <c>cn</c>).
+    /// Case does not matter. The region only decides where the site separates the language
+    /// by it: <c>pt-BR</c> is Brazilian Portuguese (<c>br</c>), while <c>pt-PT</c>
+    /// and <c>pt</c> remain European Portuguese (<c>pt</c>). For all other languages
+    /// the region drops away (<c>zh-Hans</c>/<c>zh-CN</c> → <c>cn</c>).
     /// </para>
     /// </summary>
-    /// <param name="code">Der ankommende Code, in beliebiger Schreibweise.</param>
-    /// <returns>Ein Kuerzel aus <see cref="Site"/>, oder null — dann ist die Sprache der Seite
-    /// unbekannt und wird nicht geraten.</returns>
+    /// <param name="code">The incoming code, in any spelling.</param>
+    /// <returns>An abbreviation from <see cref="Site"/>, or null — then the language of the site is
+    /// unknown and is not guessed.</returns>
     public static string? ToSite(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -149,11 +149,11 @@ public static class TvstLanguages
             return null;
         }
 
-        // Ein Schraegstrich kommt in Tags vor ("pt_BR"); die Seite kennt nur den Bindestrich.
+        // A slash occurs in tags ("pt_BR"); the site only knows the hyphen.
         var text = code.Trim().ToLowerInvariant().Replace('_', '-');
 
-        // Die eine Stelle, an der die REGION die Sprache ist: brasilianisches Portugiesisch.
-        // Muss vor der Grundcode-Reduktion stehen, sonst faellt "pt-br" auf europaesisches "pt".
+        // The one place where the REGION is the language: Brazilian Portuguese.
+        // Must come before the base-code reduction, otherwise "pt-br" falls back to European "pt".
         if (string.Equals(text, "pt-br", StringComparison.Ordinal))
         {
             return "br";
@@ -167,16 +167,16 @@ public static class TvstLanguages
             return mapped;
         }
 
-        // Das Kuerzel der Seite selbst (en, de, br, gr, cz, cn, jp, ua …) ist bereits das Ziel.
+        // The site's own abbreviation (en, de, br, gr, cz, cn, jp, ua …) is already the target.
         return Site.ContainsKey(baseCode) ? baseCode : null;
     }
 
     /// <summary>
-    /// F-M735: die Gegenrichtung — vom Kürzel der Seite auf das ISO-639-2-Kennzeichen, das der Bestand
-    /// führt (F-M557). Unbekannt heißt null; geraten wird nicht.
+    /// F-M735: the reverse direction — from the site's abbreviation to the ISO 639-2 code that the store
+    /// keeps (F-M557). Unknown means null; nothing is guessed.
     /// </summary>
-    /// <param name="siteCode">Ein Kürzel der Seite, wie es in ihren Einträgen steht.</param>
-    /// <returns>Das ISO-Kennzeichen in Großbuchstaben, oder null.</returns>
+    /// <param name="siteCode">An abbreviation of the site, as it appears in its entries.</param>
+    /// <returns>The ISO code in upper case, or null.</returns>
     public static string? FromSite(string? siteCode)
     {
         if (string.IsNullOrWhiteSpace(siteCode))

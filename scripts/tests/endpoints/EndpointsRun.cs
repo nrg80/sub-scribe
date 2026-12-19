@@ -182,7 +182,7 @@ internal static class Program
         Check("the sentence for a source is the one the config page prints",
             PluginConfiguration.MissingProviderReason(SubtitleProvider.TvSubtitles) is { Length: > 20 }
             && PluginConfiguration.MissingProviderReason(SubtitleProvider.TvSubtitles)!
-                .Contains("Staffelpacks", StringComparison.Ordinal));
+                .Contains("Season packs and the HI pool stay with SubDL", StringComparison.Ordinal));
         Check("a wired endpoint that is switched off says so",
             catalog.Refused(aus, SubtitleDirection.Download)
                 .Any(r => r.Provider == SubtitleProvider.Subdl && r.Reason == "switched off"));
@@ -821,8 +821,8 @@ internal static class Program
             && order897.Contains("only == null || only.Count == 0", StringComparison.Ordinal)
             && order897.Contains("gefiltert.Count > 0 ? gefiltert : alle", StringComparison.Ordinal));
         Check("F-M897: kein Umfang ohne Feuer — wer das Feuer abbestellt oder aufgibt, leert die Quellen",
-            koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
-            && koord897.Contains("_recoveryFireUploadSources.Clear(); // F-M897: kein Umfang ohne Feuer", StringComparison.Ordinal)
+            koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897: no scope without a fire", StringComparison.Ordinal)
+            && koord897.Contains("_recoveryFireUploadSources.Clear(); // F-M897: no scope without a fire", StringComparison.Ordinal)
             && koord897.Contains("_recoveryFireDownloadSources.Clear(); // F-M897", StringComparison.Ordinal));
         // F-M902: der Umfang wird jetzt im gemeinsamen Helfer beider Töpfe abgeholt — die Vereinigung
         // geht einmalig in den Lauf, die Mengen werden danach geleert, damit der NAECHSTE Lauf wieder
@@ -936,7 +936,7 @@ internal static class Program
             "JobSpacing 5..120");
         Check("F-M890: a paused source is not asked — and that counts as not asked, not as nothing found",
             pauseSource.Contains("if (IstInZwangspause(key))", StringComparison.Ordinal)
-            && pauseSource.Contains("uebersprungeneQuellen++;   // F-M890: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal),
+            && pauseSource.Contains("uebersprungeneQuellen++;   // F-M890: not asked is not \"nothing found\"", StringComparison.Ordinal),
             "Skip im Quellen-Umlauf");
         Check("F-M890: the pause ends by itself and the strikes start at zero again",
             pauseSource.Contains("_pauseBis.Remove(key);", StringComparison.Ordinal)
@@ -1404,13 +1404,13 @@ internal static class Program
             System.Text.RegularExpressions.Regex.IsMatch(up605, @"MeldeVorlauf\(vorlauf, items, itemIndex, runCt\);\s*summary\.SettledItems\+\+;"));
         Check("F-M613: es laufen nie zwei ffmpeg — vor einer frischen Extraktion wird die Pumpe freigegeben",
             la613.Contains("public void Freigeben()", StringComparison.Ordinal)
-            && la613.Contains("F-M613: erst die Pumpe freigeben, dann selbst extrahieren", StringComparison.Ordinal)
+            && la613.Contains("F-M613: release the pump first, then extract ourselves", StringComparison.Ordinal)
             && la613.IndexOf("Freigeben();", la613.IndexOf("var frisch = await FfmpegTools.ExtractAllAsync", StringComparison.Ordinal) - 200, StringComparison.Ordinal) > 0);
 
         // --- F-M612: die tvst-Kennung wird nicht mehr nachgelesen -------------------------------------
         var tvstEp612 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/TvSubtitlesEndpoints.cs"));
         Check("F-M612: der tvst-Versand wartet nicht mehr auf eine Kennung, die es nicht gibt",
-            tvstEp612.Contains("das Nachlesen der Kennung ist WEG", StringComparison.Ordinal)
+            tvstEp612.Contains("reading the identifier back is GONE", StringComparison.Ordinal)
             && !tvstEp612.Contains("FindUploadedIdAsync(", StringComparison.Ordinal)
             && tvstEp612.Contains("string? id = null;", StringComparison.Ordinal));
         Check("F-M612: die eigene Marke steht bereit, damit das Paar trotzdem geschlossen wird",
@@ -1486,7 +1486,7 @@ internal static class Program
         // die Rueckkehr zur Leiter, nie den Ausschluss; F-M813 verlangt, die 429 der Quelle
         // zuzurechnen, die sie geschickt hat.
         int unlesbar960 = downloadSource.IndexOf("if (read != QuotaRead.Spent)", StringComparison.Ordinal);
-        int leiter960 = downloadSource.IndexOf("MerkeQuelleTot(quelle);   // Leiter", StringComparison.Ordinal);
+        int leiter960 = downloadSource.IndexOf("MerkeQuelleTot(quelle);   // ladder (F-M927/F-M890)", StringComparison.Ordinal);
         int tagespfad960 = downloadSource.IndexOf("if (_dailyLimitWaits >= 1)", StringComparison.Ordinal);
         Check("F-M960: eine unlesbare Auskunft faellt auf die Leiter zurueck, nicht in den Tagespfad",
             unlesbar960 >= 0 && leiter960 > unlesbar960 && tagespfad960 > leiter960
@@ -1553,7 +1553,7 @@ internal static class Program
         Check("F-M829: eine nicht gefragte Quelle zaehlt nicht als Antwort",
             // F-M959: der Stempel, den diese Bedingung einst schuetzte, ist weg — die Zaehlung bleibt,
             // weil sie im Lauf die Auskunft „geantwortet / nicht geantwortet" traegt.
-            downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: nicht gefragt ist nicht \"nichts gefunden\"", StringComparison.Ordinal)
+            downloadSource.Contains("uebersprungeneQuellen++;   // F-M829: not asked is not \"nothing found\"", StringComparison.Ordinal)
             && downloadSource.Contains("bool alleQuellenHabenGeantwortet", StringComparison.Ordinal) == false);
         var f949Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         var f949Modell = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/Entities.cs"));
@@ -1599,7 +1599,7 @@ internal static class Program
         // ---- F-M988: Download und Upload heissen, was ueber die Leitung ging ------------------------
         Check("F-M988: eine Antwort aus dem Archiv-Cache ist kein Download",
             f958Pipe.Contains("dl.ServedFromCache", StringComparison.Ordinal)
-            && f958Pipe.Contains("// F-M988: EIN Zaehler am Abruf, nicht am Ablegen.", StringComparison.Ordinal));
+            && f958Pipe.Contains("// F-M988: ONE counter at the fetch, not at the save.", StringComparison.Ordinal));
         Check("F-M988: die Untertitel im Behaelter werden aus den Bytes gezaehlt",
             f958Pipe.Contains("Api.ArchiveDiskCache.CountSubtitleEntries(bytes)", StringComparison.Ordinal));
         // F-M998: der Abruf gibt die gewaehlte Folge zurueck, nicht das Archiv — deshalb fragt der
@@ -1983,7 +1983,7 @@ internal static class Program
             // Messung 09.12.2026, 23:00:46: der Lauf starb mit "A second operation was started on this
             // context instance", waehrend die Statusseite die Datenbank las. FlushPending lief am Gate vorbei.
             f952Daten.Contains(
-                "public void FlushPending()\n    {\n        // F-M952: SaveChanges gehört unter dasselbe Schloss",
+                "public void FlushPending()\n    {\n        // F-M952: SaveChanges belongs under the same lock",
                 StringComparison.Ordinal)
             && f952Daten.Contains("lock (Gate)\n        {\n            if (_pendingWrites == 0)", StringComparison.Ordinal)
             && f952Daten.Contains("lock (Gate)\n        {\n            _pendingWrites++;", StringComparison.Ordinal));
@@ -2144,9 +2144,9 @@ internal static class Program
 
         // --- F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden --------------------------
         var msub606 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
-        Check("F-M606: die Film-Adresse fragt vor dem Senden, ob add.php?let=… das Formular liefert",
+        Check("F-M1112: die Film-Adresse fragt vor dem Senden, ob add.php?tvid=… das Formular liefert",
             msub606.Contains("public async Task<bool> FilmUsableForUploadAsync(int movieId, CancellationToken cancellationToken = default)", StringComparison.Ordinal)
-            && msub606.Contains("{0}/add.php?let={1}", StringComparison.Ordinal));
+            && msub606.Contains("{0}/add.php?tvid={1}", StringComparison.Ordinal));
         Check("F-M606: ohne bespielbare Kennung wird nichts gesendet — mit Grund",
             // F-M734: die Vorpruefung gehoert zur Seite und steht deshalb in der Engine; der Ablauf fragt
             // den Client nicht mehr selbst.
@@ -2477,7 +2477,7 @@ internal static class Program
             // F-M609: ein Timeout ist kein Urteil der Quelle mehr — NoVerdict statt Failed.
             && uploadSource590.Contains("return UploadResult.NoVerdict(\"timeout\");", StringComparison.Ordinal)
             && uploadSource590.Contains("the other source keeps going.", StringComparison.Ordinal)
-            && uploadSource590.Contains("// Ein echter Abbruch (Nutzer-Stop, Watchdog, Neustart) — der gilt fuer den ganzen Lauf.", StringComparison.Ordinal));
+            && uploadSource590.Contains("// A real abort (user stop, watchdog, restart) — that applies to the whole run.", StringComparison.Ordinal));
         Check("F-M590: erst drei Spuren ohne Antwort irgendeiner Quelle beenden den Lauf",
             uploadSource590.Contains("int _quellenAusfaelleInFolge;", StringComparison.Ordinal)
             && uploadSource590.Contains("bool alleImTimeout = jeQuelle.All(r => !r.Ok && r.Reason == \"timeout\");", StringComparison.Ordinal)
@@ -2618,7 +2618,7 @@ internal static class Program
 
         // --- F-M582: "duplicate" gilt je Quelle -----------------------------------------------
         Check("F-M582: ohne Quellenbeleg faellt der Kandidat nicht weg — die Kette bekommt ihn",
-            uploadSource.Contains("// F-M582 (Operator-Anweisung 17.11.2026", StringComparison.Ordinal)
+            uploadSource.Contains("// F-M582 (operator order 17.11.2026", StringComparison.Ordinal)
             && uploadSource.Contains("if (darfNoch.Count > 0)", StringComparison.Ordinal)
             && uploadSource.Contains("return (ContentSettle.DueForAnotherSource, string.Join(\", \", darfNoch.Select(Api.Endpoints.Provenance.Name)));", StringComparison.Ordinal)
             && uploadSource.Contains("Registry.GetOrigin(contentHash).Origin;", StringComparison.Ordinal));
@@ -2654,7 +2654,7 @@ internal static class Program
             && uploadSource.Contains("language.Equals(\"und\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
             && uploadSource.Contains("language.Equals(\"undefined\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal));
         var erkannt905 = uploadSource.IndexOf("detected language {Lang}", StringComparison.Ordinal);
-        var frage905 = uploadSource.IndexOf("// F-M905: die Paar-Frage steht jetzt an", StringComparison.Ordinal);
+        var frage905 = uploadSource.IndexOf("// F-M905: the pair question now comes up", StringComparison.Ordinal);
         Check("F-M905: nach der Erkennung stellt der Code die Paar-Frage mit der gefundenen Sprache",
             erkannt905 >= 0 && frage905 > erkannt905);
         Check("F-M905: der zweite Aufruf fragt ungefiltert und schreibt dieselben zwei Zweige wie der erste",
@@ -2768,7 +2768,7 @@ internal static class Program
             && !sync913.Contains("OffsetFit.Fit(fst, fen, refLevels", StringComparison.Ordinal));
         Check("F-M913: ein Anker HINTER der Zeile zaehlt nicht als Treffer",
             anchor913.Contains("AheadToleranceSec", StringComparison.Ordinal)
-            && anchor913.Contains("Anker liegt deutlich hinter der Zeile", StringComparison.Ordinal));
+            && anchor913.Contains("anchor lies clearly behind the line", StringComparison.Ordinal));
         Check("F-M913: die Zahl der Stuecke ist begrenzt, jeder Schnitt muss sich lohnen",
             anchor913.Contains("MaxSegments", StringComparison.Ordinal)
             && anchor913.Contains("SplitGain", StringComparison.Ordinal)
@@ -2782,7 +2782,7 @@ internal static class Program
         var live928 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/LiveRunProgress.cs"));
         Check("F-M928: die Textfit-Huerde steht wieder bei 2,0",
             sync913.Contains("public const double TextFitZ = 2.0;", StringComparison.Ordinal)
-            && sync913.Contains("nicht die Aufgabe falsche untertitel auszusortieren", StringComparison.Ordinal));
+            && sync913.Contains("The fit's job is not to sort out wrong subtitles", StringComparison.Ordinal));
         Check("F-M928: eine Referenz, die keine Zeile bewegt, ist die gute Fassung statt 'beweist nichts'",
             sync913.Contains("if (refFit.Ran && refFit.MovedCues == 0)", StringComparison.Ordinal)
             && sync913.Contains("\"no proven gain — the embedded subtitle moves 0 cue(s) (t = \"", StringComparison.Ordinal)
@@ -2958,7 +2958,7 @@ internal static class Program
             && quota918.Contains("tagIstSpaeter ? \"daily\" : \"hourly\"", StringComparison.Ordinal)
             && page914.Contains("'; ' + (d.due2Kind || 'daily') + ' fire ' + when2", StringComparison.Ordinal));
         Check("F-M918: der naechste Lauf bleibt der fruehere Topf",
-            coord918.Contains("F-M902: je Richtung zählt der FRÜHERE der beiden Töpfe", StringComparison.Ordinal));
+            coord918.Contains("F-M902: per direction the EARLIER of the two pools counts", StringComparison.Ordinal));
         Check("F-M916: die Gewinn-Huerde gilt auch auf dem Tonweg",
             sync913.Contains("largestShift > AnchorFit.GainGateFromSec && gewinnTon < AnchorFit.MinGainForLongShift", StringComparison.Ordinal)
             && sync913.Contains("double gewinnTon = fit.ScoreAfter - fit.ScoreBefore;", StringComparison.Ordinal));
@@ -2991,8 +2991,8 @@ internal static class Program
             uploadSource.Contains("!Registry.PairIsDecided(mediaHash, language, hearingImpaired)", StringComparison.Ordinal)
             && uploadSource.IndexOf("!Registry.PairIsDecided(mediaHash, language, hearingImpaired)", StringComparison.Ordinal)
                 < uploadSource.IndexOf("&& Api.Endpoints.UploadGate.Decide(", StringComparison.Ordinal)
-            && uploadSource.Contains("// F-M580: gespeichertes Urteil — keine neue Ablehnung, also kein neuer Zaehler.", StringComparison.Ordinal)
-            && uploadSource.Contains("// F-M580: der Spruch steht schon im Store", StringComparison.Ordinal));
+            && uploadSource.Contains("// F-M580: stored verdict — no new refusal, hence no new counter.", StringComparison.Ordinal)
+            && uploadSource.Contains("// F-M580: the verdict already stands in the store", StringComparison.Ordinal));
 
         // --- F-M573: die billigste Staffelfrage zuerst -------------------------------------------
         Check("F-M573: eine vollstaendig gepackte Staffel kostet keine TMDb-Frage und keine Datei",
@@ -5516,7 +5516,7 @@ internal static class Program
             // Staffel-Index holt nicht mehr am Regal vorbei.
             index779.Contains("new ApiSearchCacheHandler(", StringComparison.Ordinal)
             && eigeneTmdbClients == 0
-            && status779.Contains("geht BEWUSST an der Ablage vorbei", StringComparison.Ordinal),
+            && status779.Contains("F-M779: this request DELIBERATELY bypasses the shelf", StringComparison.Ordinal),
             $"{eigeneTmdbClients} nackte(r) Client(s) — seit F-M1087 gar keiner mehr, die Statusprobe bleibt Ausnahme");
         string store780 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Registry", "TmdbAnswerStore.cs"));
         int putBlock = store780.IndexOf("public static void Put((string, bool) key", StringComparison.Ordinal);

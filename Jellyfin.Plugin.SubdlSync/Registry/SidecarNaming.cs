@@ -53,13 +53,13 @@ public static class SidecarNaming
     /// Lowest and highest slot of the reserved ORIGINAL block.
     /// <para>
     /// F-M315: an original is assigned from <see cref="OriginalSlotMin"/> UPWARD, which is what the
-    /// operator asked for ("bei 1 und 50 anfangen zu zählen"): corrected files count up from 1,
+    /// operator asked for ("start counting at 1 and 50"): corrected files count up from 1,
     /// originals count up above them. Both blocks grow in the direction a viewer reads the track list,
     /// and the reserved number on each original tells the two kinds apart without opening anything.
     /// </para>
     /// </summary>
     /// <remarks>
-    /// Operator order 02.11.2026 ("unkorrigiert bitte ab 51 nummerieren"): the block starts at 51, so
+    /// Operator order 02.11.2026 ("please number the uncorrected ones from 51"): the block starts at 51, so
     /// slot 50 is no longer handed out. Names already on disk keep their number — the planner only
     /// hands out FREE slots, so an existing <c>.50.srt</c> is read, listed and never overwritten.
     /// </remarks>
@@ -136,7 +136,7 @@ public static class SidecarNaming
         => slot >= OriginalSlotMin && slot <= OriginalSlotMax;
 
     /// <summary>
-    /// Operator order 17.11.2026 ("5xer sidecars bitte generell nicht hochladen"): a sidecar in the
+    /// Operator order 17.11.2026 ("please never upload the 5x sidecars"): a sidecar in the
     /// reserved ORIGINAL block is the unsynchronized copy a correction keeps beside its result — it is
     /// a working file, not a deliverable.
     /// <para>
@@ -202,10 +202,10 @@ public static class SidecarNaming
         // reserved originals after them (51…99), exactly as F-M315 intends.
         string slotSuffix = "."
             + slot.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-        // F-M790: der Name traegt die EINE Form, die auch innen gilt — ISO 639-2/T, klein
-        // ("Movie.deu.01.srt"). Jellyfin nimmt zweistellig, T und B gleichermassen an (gemessen an
-        // seinem Dateinamen-Leser, der gegen TwoLetter, beide ThreeLetter und den Namen prueft);
-        // gewaehlt ist T, damit Platte, Speicher und Client dasselbe sagen.
+        // F-M790: the name carries the ONE form that also holds inside — ISO 639-2/T, lower
+        // case ("Movie.deu.01.srt"). Jellyfin accepts two letters, and T and B alike (measured on
+        // its file name reader, which checks against TwoLetter, both ThreeLetter and the name);
+        // T is chosen so that disk, store and client all say the same.
         string code = (LanguageMapper.Canonical(lang) ?? lang).ToLowerInvariant();
         return Path.Combine(dir, $"{baseName}.{code}{suffix}{slotSuffix}.srt");
     }
@@ -503,7 +503,7 @@ public static class SidecarNaming
         {
             foreach (var f in Directory.EnumerateFiles(dir, baseName + "*"))
             {
-                // Operator order 28.11.2026 ("nimmt den jf ass bis sub"): Jellyfin reads external
+                // Operator order 28.11.2026 ("takes the jf from ass to sub"): Jellyfin reads external
                 // subtitles in more than one container, so a language that exists only as `.ass`
                 // (or `.ssa`/`.vtt`/`.sub`) IS present. Listing only `*.srt` made such a language
                 // look absent and the download fetched it a second time — the exact duplicate the
@@ -537,21 +537,21 @@ public static class SidecarNaming
     }
 
     /// <summary>
-    /// F-M1040 (Betreiberentscheidung 15.12.2026: „Ich will aber keinen filesystem Zugriff wo er
-    /// nicht noetig ist"): dieselbe Liste wie <see cref="List(string)"/>, aber aus Jellyfins
-    /// Spuren statt aus dem Verzeichnis.
+    /// F-M1040 (operator decision 15.12.2026: "But I do not want any filesystem access where it is
+    /// not necessary"): the same list as <see cref="List(string)"/>, but from Jellyfin's
+    /// streams instead of from the directory.
     /// <para>
-    /// Jellyfin fuehrt lose Seitenwagen als externe Untertitelspuren — mit <c>Path</c>, Sprache,
-    /// HI- und Forced-Kennzeichen. Am 15.12.2026 an prod geprueft (*Punisher* S02E01): elf
-    /// Seitenwagen, `deu`/`eng`, `eng.sdh` mit <c>IsHearingImpaired=True</c>. Damit ist der
-    /// Verzeichnisblick im Scan entbehrlich: die Spurenliste ist dieselbe Auskunft, nur ohne
-    /// Dateisystem.
+    /// Jellyfin keeps loose sidecars as external subtitle tracks — with <c>Path</c>, language,
+    /// HI and forced flags. Checked against prod on 15.12.2026 (*Punisher* S02E01): eleven
+    /// sidecars, `deu`/`eng`, `eng.sdh` with <c>IsHearingImpaired=True</c>. That makes the
+    /// directory look in the scan dispensable: the track list is the same answer, only without the
+    /// file system.
     /// </para>
     /// <para>
-    /// Was hier NICHT steht, ist Absicht: eine Spur ohne Pfad ist keine Datei, und `und` ist keine
-    /// Sprache — beides wird zu <c>null</c> statt geraten. Ein Name, den Jellyfin nicht als
-    /// Untertitel erkennt, fehlt in dieser Liste; er fehlt dann auch fuer die Abdeckung, was die
-    /// sichere Richtung ist (nachfragen statt faelschlich schliessen).
+    /// What is NOT here is deliberate: a stream without a path is no file, and `und` is no
+    /// language — both become <c>null</c> instead of being guessed. A name Jellyfin does not
+    /// recognize as a subtitle is missing from this list; it is then also missing for coverage,
+    /// which is the safe direction (ask again instead of wrongly concluding).
     /// </para>
     /// </summary>
     /// <param name="streams">Media streams of the item.</param>
@@ -624,8 +624,8 @@ public static class SidecarNaming
         var missing = new List<string>();
         foreach (var lang in languages)
         {
-            // F-M790: gefragt wird in der eigenen Schreibweise, verglichen im Kanon — sonst meldet
-            // eine zweistellige Wunschliste jede vorhandene dreistellige Datei als fehlend.
+            // F-M790: the question is asked in the caller's own spelling, compared in the canon —
+            // otherwise a two-letter wish list reports every existing three-letter file as missing.
             if (!present.ContainsKey(LanguageMapper.Canonical(lang) ?? lang))
             {
                 missing.Add(lang);
@@ -716,7 +716,7 @@ public static class SidecarNaming
     /// </summary>
     /// <param name="stream">Media stream.</param>
     /// <returns>True when the stream is a hearing-impaired subtitle track.</returns>
-    // F-M240: die SDH-Variante ist ein eigenes Untertitel-Datum — Vollständigkeit wird aus den Spuren abgeleitet, nicht als Marke geführt.
+    // F-M240: the SDH variant is a subtitle datum of its own — completeness is derived from the tracks, not kept as a mark.
     public static bool IsHearingImpairedStream(MediaStream stream)
     {
         if (stream.IsHearingImpaired == true)
@@ -780,9 +780,9 @@ public static class SidecarNaming
             return null;
         }
 
-        // F-M790: der Leser gibt dieselbe Form zurueck, die der Schreiber schreibt — den Kanon.
-        // Vorher kam hier der Quellcode heraus (zweistellig), und jeder Vergleich mit dem Speicher
-        // lief ueber zwei Schreibweisen. Zweistellig, T und B werden alle angenommen.
+        // F-M790: the reader returns the same form the writer writes — the canon.
+        // Before, the source code came out here (two-letter), and every comparison with the store
+        // ran across two spellings. Two-letter, T and B are all accepted.
         if (token.Length is 2 or 3)
         {
             return LanguageMapper.Canonical(token);
@@ -806,7 +806,7 @@ public static class SidecarNaming
     /// <para>
     /// Only TEXT subtitle streams count. A bitmap track (dvdsub, pgssub) carries painted pixels —
     /// there is nothing to read, nothing to extract and nothing to publish, so it is not coverage
-    /// for its language (user decision 30.09.2026: "Bild sub ist nicht da"). Measured on the
+    /// for its language (user decision 30.09.2026: "a bitmap sub is not there"). Measured on the
     /// 30.09.2026 library: 86 items carry a target language ONLY as a bitmap track (`dvdsub`/`pgssub`,
     /// e.g. the "480p DVD x265 Panda" films and `Person Of Interest S02`), and every one of them was
     /// counted as covered, so no subtitle was ever fetched for them.
@@ -864,8 +864,8 @@ public static class SidecarNaming
     /// <para>
     /// Only TEXT subtitle streams are returned, exactly as the uploader selects them. A bitmap track
     /// (dvdsub, pgssub) carries painted pixels: it cannot be extracted, so it can never be uploaded,
-    /// and it is not a subtitle the reader can use either (user decision 30.09.2026: "Bild sub ist
-    /// nicht da"). Recording it would claim a coverage that does not exist for either direction.
+    /// and it is not a subtitle the reader can use either (user decision 30.09.2026: "a bitmap
+    /// sub is not there"). Recording it would claim a coverage that does not exist for either direction.
     /// </para>
     /// <para>
     /// Untagged streams are left out too: a language that cannot be mapped has no side in the

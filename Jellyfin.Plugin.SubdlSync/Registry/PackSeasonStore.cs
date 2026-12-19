@@ -8,28 +8,28 @@ using Microsoft.EntityFrameworkCore;
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M604 (Operator-Anweisung 18.11.2026: „Gespeicherte fassung mit Signatur. Bei neuer Signatur versuch
-/// einer neuen packbildung." und die Frage davor: „was ist wenn die Packmitglieder sich geändert haben?
-/// … eine Prüfsumme über die filegroßen und file speicherdaten … oder gibt es einfachere/effizientere
-/// wege? Speicherdatum des letzten packmitglieds z.b?"): das Urteil „für diese Staffel lässt sich kein
-/// Pack bilden" liegt im Store — mit einer **Signatur** der Mitglieder, damit es nur so lange gilt, wie
-/// die Lage dieselbe ist.
+/// F-M604 (operator instruction 18.11.2026: "Stored version with signature. On a new signature, try
+/// a new pack formation." and the question before it: "what if the pack members have changed?
+/// … a checksum over the file sizes and file storage dates … or are there simpler/more efficient
+/// ways? Storage date of the last pack member e.g.?"): the verdict "for this season no pack can be
+/// formed" lives in the store — with a **signature** of the members, so that it only holds as long as
+/// the situation is the same.
 /// <para>
-/// Warum eine Signatur und keine Prüfsumme über die Daten: die Frage „haben sich die Packmitglieder
-/// geändert" beantworten Größe und Speicherdatum der Datei (ein <c>stat</c>, kein Lesen). Wird eine
-/// Folge neu gerippt, ändert sich die Größe oder der Zeitstempel; kommt eine Folge dazu, ändert sich die
-/// Liste. Beides steht in der Signatur, beides kostet keinen Lesevorgang. Der OSHash im Store wäre die
-/// exakte Identität, verlangt aber die Datei zu lesen — für ein „hat sich was geändert" ist das zu teuer.
+/// Why a signature and not a checksum over the data: the question "have the pack members
+/// changed" is answered by size and storage date of the file (a <c>stat</c>, no reading). When an
+/// episode is re-ripped, the size or the timestamp changes; when an episode is added, the
+/// list changes. Both are in the signature, both cost no read. The OSHash in the store would be the
+/// exact identity, but it requires reading the file — too expensive for a "did anything change".
 /// </para>
 /// <para>
-/// Was in die Signatur eingeht: die gelaufenen Folgennummern (die Staffel wächst) und je Folgendatei
-/// Folgennummer, Größe und Speicherdatum (UTC-Ticks). Was NICHT eingeht: Spuren, Hashes, Untertitel —
-/// die ändern sich mit einer neuen Datei, und dann ändert sich auch die Signatur.
+/// What enters the signature: the episode numbers present (the season grows) and, per episode file,
+/// episode number, size and storage date (UTC ticks). What does NOT enter: tracks, hashes, subtitles —
+/// those change with a new file, and then the signature changes too.
 /// </para>
 /// <para>
-/// Urteile: <c>no-pack</c> (nichts zu bilden, Grund gespeichert) und <c>pack</c> (ein Pack war möglich;
-/// die Zeile hält nur fest, dass für diese Signatur schon geprüft wurde). Nur <c>no-pack</c> überspringt
-/// die Arbeit — bei <c>pack</c> läuft die Planung normal weiter, weil das Pack selbst noch fehlen kann.
+/// Verdicts: <c>no-pack</c> (nothing to form, reason stored) and <c>pack</c> (a pack was possible;
+/// the row only records that this signature was already checked). Only <c>no-pack</c> skips
+/// the work — with <c>pack</c> the planning continues normally, because the pack itself may still be missing.
 /// </para>
 /// </summary>
 public static class PackSeasonStore
@@ -44,18 +44,18 @@ public static class PackSeasonStore
     public const string PackPossible = "pack";
 
     /// <summary>
-    /// F-M657: Namensraum des FUELLENS. Der Sammler schreibt sein Urteil („kein Pack, weil Folge N nicht
-    /// beitreten kann") unter diesem Zusatz, weil er nur die Staffel-Signatur kennt; der Plan fragte
-    /// bisher ausschliesslich seinen eigenen Namensraum und sah das Urteil nie. Beide Seiten fragen
-    /// jetzt ueber <see cref="StillImpossibleAny"/>.
+    /// F-M657: namespace of the FILLING. The collector writes its verdict ("no pack, because episode N cannot
+    /// join") under this suffix, because it only knows the season signature; the plan previously
+    /// asked exclusively its own namespace and never saw the verdict. Both sides now
+    /// ask via <see cref="StillImpossibleAny"/>.
     /// </summary>
     public const string FillTagSuffix = "|fill";
 
     /// <summary>
-    /// F-M658: Fassung der Fuell-Urteile. Ein Urteil, das auf einer falsch gebildeten Spurenposition
-    /// beruht („extraction failed", weil ffmpeg 234 lieferte), darf nicht stehen bleiben, wenn der
-    /// Fehler behoben ist — die Dateien haben sich nicht geaendert, also waere die Signatur dieselbe.
-    /// Mit dieser Fassung im Schluessel werden alte Urteile einmal neu geprueft.
+    /// F-M658: version of the fill verdicts. A verdict that rests on a wrongly formed track position
+    /// ("extraction failed" because ffmpeg delivered 234) must not persist once the
+    /// error is fixed — the files have not changed, so the signature would be the same.
+    /// With this version in the key, old verdicts are re-checked once.
     /// </summary>
     public const string FillSignatureVersion = "|fill=2";
 
@@ -63,7 +63,7 @@ public static class PackSeasonStore
 
     private static ScribeSqliteContext? _db;
 
-    /// <summary>F-M1023: die Protokollausgabe fuer die Ruecklese-Zeile; wird beim Anhaengen gesetzt.</summary>
+    /// <summary>F-M1023: the log output for the read-back line; set while appending.</summary>
     public static Microsoft.Extensions.Logging.ILogger? Logger { get; set; }
 
     /// <summary>
@@ -91,15 +91,15 @@ public static class PackSeasonStore
            + "|" + KanonischerTag(langTag);
 
     /// <summary>
-    /// F-M1058: der Sprachteil eines Schluessels steht im Kanon und in Grossbuchstaben.
+    /// F-M1058: the language part of a key is canonical and upper case.
     /// <para>
-    /// Vorher senkte <see cref="KeyOf"/> nur die Schreibweise: "GER non-HI" wurde zu "ger non-hi", die
-    /// Sprachwanderung beim Start hob es nach "DEU non-HI" — und der naechste Lauf senkte es wieder. Jetzt
-    /// bildet schon das Schreiben den einen Code, damit die Wanderung nie etwas zu tun findet.
+    /// Before that <see cref="KeyOf"/> only lowered the spelling: "GER non-HI" became "ger non-hi", the
+    /// language migration at start raised it to "DEU non-HI" — and the next run lowered it again. Now
+    /// the write already forms the one code, so the migration never finds anything to do.
     /// </para>
     /// </summary>
-    /// <param name="langTag">Der Tag, z. B. "GER non-HI" oder "de".</param>
-    /// <returns>Der Tag mit kanonischem Sprachcode in Grossbuchstaben.</returns>
+    /// <param name="langTag">The tag, e.g. "GER non-HI" or "de".</param>
+    /// <returns>The tag with a canonical language code in upper case.</returns>
     private static string KanonischerTag(string? langTag)
     {
         string tag = (langTag ?? string.Empty).Trim();
@@ -184,14 +184,14 @@ public static class PackSeasonStore
         }
         catch (Exception)
         {
-            // Ein Store, der nicht antwortet, darf die Planung nicht anhalten — dann wird eben geprüft.
+            // A store that does not answer must not stop the planning — then it is simply checked.
             return false;
         }
     }
 
     /// <summary>
-    /// Answers the one question the planning asks: „darf diese Staffel (bzw. dieses Paar) übersprungen
-    /// werden, weil sich seit dem letzten Urteil nichts geändert hat?"
+    /// Answers the one question the planning asks: "may this season (or this pair) be skipped
+    /// because nothing has changed since the last verdict?"
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
@@ -214,9 +214,9 @@ public static class PackSeasonStore
 
         if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))
         {
-            // F-M1026: DIE Zeile, die seit Wochen fehlt. Das Urteil ist da, aber seine Signatur trifft
-            // nicht mehr — hier stehen beide Fassungen nebeneinander, damit der Unterschied benannt
-            // werden kann statt geraten.
+            // F-M1026: THE line that has been missing for weeks. The verdict is there, but its signature no
+            // longer matches — here both versions stand side by side so that the difference can be
+            // named instead of guessed.
             Pipeline.LogUtil.Detail(
                 Logger,
                 "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (F-M1026)",
@@ -229,10 +229,10 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M657: fragt BEIDE Namensraeume — den des Plans (Sprachtag, Signatur mit Store-Anzahl) und den
-    /// des Fuellens (Sprachtag + <see cref="FillTagSuffix"/>, reine Staffel-Signatur). Ein Urteil, das
-    /// beim Sammeln entstanden ist, galt bisher nur fuer den Sammler; der Plan prüfte dasselbe Paar im
-    /// naechsten Lauf wieder an den Dateien.
+    /// F-M657: asks BOTH namespaces — the plan's (language tag, signature with store count) and
+    /// the filling's (language tag + <see cref="FillTagSuffix"/>, pure season signature). A verdict that
+    /// arose during collection previously applied only to the collector; the plan checked the same pair
+    /// against the files again in the next run.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
@@ -264,13 +264,13 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972 (Betreiber-Freigabe 11.12.2026: „Ok"): warum ein gespeichertes Urteil NICHT mehr gilt.
+    /// F-M972 (operator approval 11.12.2026: "Ok"): why a stored verdict no longer applies.
     /// <para>
-    /// Gemessen am Upload-Lauf vom 11.12.2026: 502 Urteile geschrieben, 8 wiederverwendet, 614
-    /// Fuellversuche in 403 s. Die Urteile waren also alle da — nur ihre Signatur traf nicht mehr.
-    /// Ohne diese Zeile laesst sich nicht sagen, ob die Folgenliste waechst, die Dateien wandern oder
-    /// nur ein Teil der Staffel im Lauf liegt. Darum: je Urteil ein kurzer Fingerabdruck und der Teil,
-    /// der sich unterscheidet.
+    /// Measured on the upload run of 11.12.2026: 502 verdicts written, 8 reused, 614
+    /// fill attempts in 403 s. So the verdicts were all there — only their signature no longer matched.
+    /// Without this line it cannot be said whether the episode list grows, the files move or
+    /// only part of the season is in the run. Therefore: a short fingerprint per verdict plus the part
+    /// that differs.
     /// </para>
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
@@ -295,8 +295,8 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: der Fingerabdruck einer Signatur — acht Stellen, genug zum Vergleichen, zu wenig zum
-    /// Fuellen einer Protokollzeile.
+    /// F-M972: the fingerprint of a signature — eight characters, enough to compare, too little to
+    /// fill a log line.
     /// </summary>
     /// <param name="signature">The signature.</param>
     /// <returns>Eight lower-case hex characters.</returns>
@@ -308,7 +308,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: vergleicht ein gespeichertes Urteil mit der heutigen Signatur und nennt den Unterschied.
+    /// F-M972: compares a stored verdict with today's signature and names the difference.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
@@ -332,7 +332,7 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M972: welcher Teil der Signatur sich unterscheidet — die Folgenliste oder die Dateien.
+    /// F-M972: which part of the signature differs — the episode list or the files.
     /// </summary>
     private static string DescribeDifference(string stored, string current)
     {
@@ -395,9 +395,9 @@ public static class PackSeasonStore
 
                 db.SaveChanges();
 
-                // F-M1023: das Urteil wird zurueckgelesen. Bis heute stand im Log keine einzige Zeile,
-                // ob ein "kein Pack" ueberhaupt angekommen ist — und ohne diese Zeile ist ein
-                // Zustandsspeicher von einem stillen Fehlschlag nicht zu unterscheiden.
+                // F-M1023: the verdict is read back. To this day not a single line in the log said
+                // whether a "no pack" arrived at all — and without this line a state store cannot be
+                // distinguished from a silent failure.
                 var zurueck = db.PackSeasonRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
                 bool angekommen = zurueck != null
                     && string.Equals(zurueck.Signature, signature, StringComparison.Ordinal)
@@ -412,34 +412,34 @@ public static class PackSeasonStore
         }
         catch (Exception ex)
         {
-            // Ein Urteil, das nicht gespeichert werden kann, kostet nur den nächsten Lauf — nie den Lauf.
+            // A verdict that cannot be stored costs only the next run — never the run.
             Pipeline.LogUtil.Detail(Logger, "[Sub Scribe] verdict {Id}: write failed — {Msg}", id, ex.Message);
         }
     }
 
     /// <summary>
-    /// F-M660 (Bediener 20.11.2026: „Die spursperre bitte per gui aufheben" und dann „Ja, aber
-    /// selectable im drop down menu"): nimmt ALLE Staffel-Urteile einer Serie/Staffel zurueck — den
-    /// Plan-Namensraum (<see cref="SeasonTag"/>) und jeden Fuell-Namensraum (<c>tag|fill</c>).
+    /// F-M660 (operator 20.11.2026: "Please lift the track lock via the GUI" and then "Yes, but
+    /// selectable in the drop down menu"): withdraws ALL season verdicts of a series/season — the
+    /// plan namespace (<see cref="SeasonTag"/>) and every fill namespace (<c>tag|fill</c>).
     /// <para>
-    /// Der Datei-Reset (F-M620/F-M644) raeumt Stempel, Spur-Urteile und die Absage in der
-    /// <c>packs</c>-Zeile; die Urteile der Pack-Phase liegen aber HIER, mit der Signatur der Dateien
-    /// als Schluessel. Solange die Dateien unveraendert sind, passt die Signatur weiter — ein
-    /// aufgehobener Spursperre zum Trotz bliebe die Staffel gesperrt (gemessen am 20.11.2026 an
-    /// Sample Show S02: Spur frei, Plan uebersprungen). Deshalb gibt es diesen Weg, und er ist im
-    /// Dropdown der Einstellungsseite waehlbar.
+    /// The file reset (F-M620/F-M644) clears stamps, track verdicts and the refusal in the
+    /// <c>packs</c> row; but the verdicts of the pack phase live HERE, keyed by the signature of
+    /// the files. As long as the files are unchanged, the signature still matches — despite a
+    /// lifted track lock the season would stay locked (measured on 20.11.2026 on
+    /// Sample Show S02: track free, plan skipped). That is why this route exists, and it is
+    /// selectable in the dropdown of the settings page.
     /// </para>
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
     /// <returns>Number of verdicts removed.</returns>
     /// <summary>
-    /// F-M739: vergisst ALLE gespeicherten Staffelurteile. Nötig, wenn eine Serie unter falscher
-    /// Kennung geurteilt wurde und der Betreiber neu urteilen lassen will — die alten Zeilen sind
-    /// über ihren Schlüssel nicht mehr erreichbar, kosten aber Platz und machen die Tabelle
-    /// unlesbar.
+    /// F-M739: forgets ALL stored season verdicts. Needed when a series was judged under a wrong
+    /// id and the operator wants it judged again — the old rows are no longer reachable via
+    /// their key, but they take up space and make the table
+    /// unreadable.
     /// </summary>
-    /// <returns>Zahl der vergessenen Urteile.</returns>
+    /// <returns>Number of forgotten verdicts.</returns>
     public static int ClearAll()
     {
         ScribeSqliteContext? db = Store();
@@ -483,8 +483,8 @@ public static class PackSeasonStore
         {
             lock (Gate)
             {
-                // In memory filtern: die Tabelle haelt einige hundert Zeilen, und ein LIKE ueber den
-                // zusammengesetzten Schluessel waere die schlechtere Uebersetzung.
+                // Filter in memory: the table holds a few hundred rows, and a LIKE over the
+                // composed key would be the poorer way to express it.
                 var rows = db.PackSeasonRows.ToList()
                     .Where(r => r.Id.StartsWith(prefix, StringComparison.Ordinal))
                     .ToList();
@@ -515,11 +515,11 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M617: holt sich einen fehlenden Kontext SELBST, statt still im Speicher zu arbeiten — dieselbe
-    /// Selbsthilfe, die der TMDb-Store seit F-M545 hat. Der Anhang über
-    /// <c>Plugin.AttachStores</c> bleibt der regulaere Weg; das hier ist das Netz darunter.
+    /// F-M617: fetches a missing context ITSELF instead of silently working in memory — the same
+    /// self-help the TMDb store has had since F-M545. Attaching via
+    /// <c>Plugin.AttachStores</c> remains the regular route; this here is the net below it.
     /// </summary>
-    /// <returns>Der Datenkontext, oder null, wenn es keinen gibt.</returns>
+    /// <returns>The data context, or null when there is none.</returns>
     private static ScribeSqliteContext? Store()
     {
         lock (Gate)
@@ -532,7 +532,7 @@ public static class PackSeasonStore
                 }
                 catch (Exception)
                 {
-                    // Kein Plugin-Kontext erreichbar: dann bleibt es beim Speicher.
+                    // No plugin context reachable: then memory it is.
                 }
             }
 

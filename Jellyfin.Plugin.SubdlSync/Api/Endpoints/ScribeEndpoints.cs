@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 /// F-M483: the SubDL download endpoint — a thin wrapper, not a rewrite. It calls exactly the client
 /// methods the pipeline called before (search, then file fetch) and translates their types into the
 /// neutral ones. Nothing about routes, quotas or caching moves: those stay in the pipeline, which is
-/// what "den rest des plugins gleich lassen" means.
+/// what "leave the rest of the plugin as it is" means.
 /// </summary>
 public sealed class ScribeDownloadEndpoint : IDownloadEndpoint
 {

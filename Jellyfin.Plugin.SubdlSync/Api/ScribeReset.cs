@@ -43,9 +43,9 @@ public class ScribeReset : ControllerBase
     /// </summary>
     /// <param name="confirm">Must be exactly "true".</param>
     /// <param name="scope">all | upload | download | pack — which state to wipe.</param>
-    /// <param name="imdb">Nur bei <c>pack</c> und <c>season</c>: eine Serie (IMDb-Kennung); leer = alle Urteile.</param>
-    /// <param name="season">Nur bei <c>pack</c> und <c>season</c>: die Staffel zu <paramref name="imdb"/>.</param>
-    /// <param name="dry">Nur bei <c>season</c>: nur zählen, nichts löschen.</param>
+    /// <param name="imdb">Only for <c>pack</c> and <c>season</c>: one series (IMDb id); empty = all verdicts.</param>
+    /// <param name="season">Only for <c>pack</c> and <c>season</c>: the season belonging to <paramref name="imdb"/>.</param>
+    /// <param name="dry">Only for <c>season</c>: count only, delete nothing.</param>
     [Authorize(Policy = "RequiresElevation")]
     [HttpPost]
     public IActionResult Reset(
@@ -63,8 +63,8 @@ public class ScribeReset : ControllerBase
         string dataDir = Plugin.Instance?.DataFolderPath
             ?? throw new InvalidOperationException("plugin not initialized");
 
-        // F-M1091: der Cache-Index gehoert zum geloeschten Zustand. Er wird hier GELEERT und nicht
-        // neu geschrieben — das Neu-Schreiben ist Sache des Refresh-Ankers, der die Platte kennt.
+        // F-M1091: the cache index belongs to the deleted state. It is EMPTIED here and not
+        // rewritten — rewriting is the job of the refresh anchor, which knows the disk.
         Registry.CacheIndex.Clear();
 
         var db = Plugin.Instance.SharedDbContext;
@@ -99,9 +99,9 @@ public class ScribeReset : ControllerBase
                 // next, so they go with it.
                 DeleteSideFiles(dbPath);
 
-                // F-M983: die Warteschlange des Verteilers ist laufender Zustand, kein Altbestand —
-                // sie wird geloescht, nicht umbenannt. `ReloadQueues` am Ende des Resets leert danach
-                // den Speicher, sodass Datei und Speicher denselben (leeren) Stand haben.
+                // F-M983: the dispatcher's queue is running state, not legacy data —
+                // it is deleted, not renamed. `ReloadQueues` at the end of the reset then empties
+                // memory, so that file and memory hold the same (empty) state.
                 ClearQueueFile(dataDir);
 
                 // F-M181: keep only the most recent backup; delete older .bak-* files.
@@ -129,18 +129,18 @@ public class ScribeReset : ControllerBase
                 // would mean the next run serves files from a state that no longer exists anywhere.
                 int purgedArchives = ArchiveDiskCache.PurgeDirectory(dataDir, _logger);
 
-                // F-M772: ein Reset heisst "alles vergessen" — die TMDb-Ablage ist eine Datei und wird
-                // mitgeloescht.
+                // F-M772: a reset means "forget everything" — the TMDb store is a file and is
+                // deleted along with it.
                 ApiSearchCache.Clear();
 
-                // F-M983 (Betreiber-Auftrag 12.12.2026: „Lücken schließen"): die Mess-Ablage des
-                // Tonabgleichs lag bisher in KEINEM Reset — der Refresh prunte nur abgelaufene Zeilen,
-                // ein "Reset all" ließ bis zu 128 MB Messungen stehen. Sie geht jetzt mit.
+                // F-M983 (operator order 12.12.2026: "Close gaps"): the measurement store of the
+                // audio matching previously sat in NO reset — the refresh pruned only expired rows,
+                // a "Reset all" left up to 128 MB of measurements behind. It now goes along.
                 bool audioFitWeg = Qa.AudioFitCache.Clear(dataDir);
 
-                // F-M983: die Liste der aus der Bibliothek verschwundenen Einträge (purged-items.json)
-                // hing ebenfalls in keinem Weg — weder Reset noch Refresh. Nach "alles vergessen" darf
-                // sie nicht weiter behaupten, ein Titel sei endgültig weg.
+                // F-M983: the list of entries that disappeared from the library (purged-items.json)
+                // was likewise on no route — neither reset nor refresh. After "forget everything" it must
+                // not keep claiming that a title is gone for good.
                 int vergessen = ClearPurgedItems(dataDir);
 
 
@@ -151,8 +151,8 @@ public class ScribeReset : ControllerBase
                 // from before the reset while the database it describes is empty — the exact drift
                 // the move out of the configuration XML was meant to remove.
                 Plugin.Instance.ResetStatusStats();
-                // F-M891: der Meldebestand wohnt in einer eigenen Datei und gehört zum Voll-Reset
-                // dazu — sonst blieben Meldungen offen, deren Befund niemand mehr nachvollziehen kann.
+                // F-M891: the report inventory lives in its own file and belongs to the full reset
+                // — otherwise reports would stay open whose finding nobody can retrace any more.
                 int gemeldet = ClearReportStore();
                 LogUtil.Normal(
                     _logger,
@@ -188,11 +188,11 @@ public class ScribeReset : ControllerBase
             }
             else if (scope.Equals("pack", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M739: die gespeicherten Staffelurteile (F-M604) vergessen. Sie hängen am
-                // Schlüssel `imdb|staffel|sprachtag`; wurde eine Serie vorher unter einer falschen
-                // Kennung geurteilt, sind die alten Zeilen unerreichbar, blockieren aber jeden Blick
-                // in die Tabelle. Ohne `imdb` fallen alle Urteile, mit `imdb` (und optional
-                // `season`) nur die einer Serie.
+                // F-M739: forget the stored season verdicts (F-M604). They hang on the
+                // key `imdb|season|language tag`; if a series was previously judged under a wrong
+                // id, the old rows are unreachable, but they block every look
+                // into the table. Without `imdb` all verdicts fall, with `imdb` (and optionally
+                // `season`) only those of one series.
                 int vergessen = string.IsNullOrWhiteSpace(imdb)
                     ? Registry.PackSeasonStore.ClearAll()
                     : Registry.PackSeasonStore.ClearSeason(imdb, season);
@@ -213,10 +213,10 @@ public class ScribeReset : ControllerBase
             }
             else if (scope.Equals("season", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M740: eine Staffel vollständig aus dem Store nehmen — Dateien, Spuren, Beiwerk,
-                // Marken, Verweise, Behälter, Urteile, ausgestrahlte Folgen, Absagen und
-                // Titel-Erschöpfung. Einzelne Tabellen zu leeren hinterlässt den Rest, und der nächste
-                // Lauf verhält sich weiter, als wäre die Staffel erledigt. `dry=true` zählt nur.
+                // F-M740: take a season completely out of the store — files, tracks, extras,
+                // marks, references, containers, verdicts, aired episodes, refusals and
+                // title exhaustion. Emptying individual tables leaves the rest behind, and the next
+                // run keeps behaving as if the season were done. `dry=true` only counts.
                 var (zahlen, geloescht) = Registry.SeasonPurge.Purge(imdb, season, dry);
                 LogUtil.Normal(
                     _logger,
@@ -249,9 +249,9 @@ public class ScribeReset : ControllerBase
                 // though its tracker type is deleted: that is the ONLY place those orphaned rows can be
                 // cleared, and a later reader who finds the prefix "unused" must not delete the clause.
                 db.Counters.DeleteMany(x => x.Key.StartsWith("qa-fail:") || x.Key.StartsWith("id-not-found:") || x.Key.StartsWith("file-retry:"));
-                // F-M951: fällig wird ein Eintrag über seine Quellen-Zettel — der Reset nimmt sie mit.
-                // Die alten Spalten werden nur noch geleert, damit keine Reste aus früheren Fassungen
-                // stehen bleiben.
+                // F-M951: an entry becomes due via its source notes — the reset takes them along.
+                // The old columns are only emptied now, so that no leftovers from earlier versions
+                // remain.
                 foreach (var media in db.Files.Find(x =>
                              (x.LastSearchPerSource != null && x.LastSearchPerSource != string.Empty)
                              || x.LastSearchUtc != null))
@@ -273,7 +273,7 @@ public class ScribeReset : ControllerBase
             }
             else if (scope.Equals("reports", StringComparison.OrdinalIgnoreCase))
             {
-                // F-M891: eigener Scope für die Meldedatenbank — Meldungen weg, alles andere bleibt.
+                // F-M891: its own scope for the report database — reports gone, everything else stays.
                 int gemeldet = ClearReportStore();
                 LogUtil.Normal(_logger, "[Sub Scribe] Reset reports: {Reports} report job(s) cleared (F-M891).", gemeldet);
             }
@@ -294,16 +294,16 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M891: leert die eigene Meldedatenbank. Kein Sicherungsabzug — der Betreiber hat für
-    /// angeordnete Löschungen keine Kopie verlangt, und der Bestand ist aus den Logzeilen ableitbar.
+    /// F-M891: empties the plugin's own report database. No backup copy — the operator has not
+    /// asked for a copy for ordered deletions, and the inventory can be derived from the log lines.
     /// </summary>
-    /// <returns>Die Zahl der gelöschten Zeilen.</returns>
+    /// <returns>The number of deleted rows.</returns>
     private int ClearReportStore()
     {
         var store = new Data.ReportStore(Plugin.Instance?.DataFolderPath ?? string.Empty, _logger);
         store.Ensure();
-        // F-M921: die Kandidatensperren leben in derselben Datei — der Reset nimmt sie mit, sonst
-        // steht nach einem Reset noch eine Sperre im Weg, deren Anlass gelöscht wurde.
+        // F-M921: the candidate locks live in the same file — the reset takes them along, otherwise
+        // after a reset a lock still stands in the way whose cause has been deleted.
         int sperren = store.ClearDuplicates();
         if (sperren > 0)
         {
@@ -341,13 +341,13 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M992: leert die Antwort-Ablage allein — ohne Datenbank, ohne Datei-Cache.
+    /// F-M992: empties the response store alone — without the database, without the file cache.
     /// <para>
-    /// Betreiber-Anweisung 12.12.2026: „Api-Cache-Datenbank für den Zweck im neuen Build am besten
-    /// einmal komplett löschen und neu generieren lassen." Der Umbau auf die geparste Antwort (F-M989,
-    /// F-M991) macht die alten rohen Zeilen wertlos: sie tragen den alten Schlüsselraum (Adresse statt
-    /// Frage), eine andere Frist und keine Parser-Fassung. Sie würden die neuen Einträge nur verdrängen,
-    /// bis der Deckel greift. Deshalb dieser eine Knopf: Tabelle leeren, Datei falten, Datei bleibt.
+    /// Operator instruction 12.12.2026: "For that purpose, best delete the Api cache database
+    /// completely once in the new build and have it regenerated." The rework to the parsed answer (F-M989,
+    /// F-M991) makes the old raw rows worthless: they carry the old key space (address instead of
+    /// question), a different deadline and no parser version. They would only displace the new entries
+    /// until the cap takes effect. Hence this single button: empty the table, fold the file, the file stays.
     /// </para>
     /// </summary>
     /// <param name="confirm">Must be exactly "true".</param>
@@ -443,22 +443,22 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M620 (Operator-Anweisung 19.11.2026): oeffnet genau EINE Datei wieder fuer die Upload-Schleife,
-    /// statt den ganzen Store zu verwerfen.
+    /// F-M620 (operator instruction 19.11.2026): reopens exactly ONE file for the upload loop,
+    /// instead of discarding the whole store.
     /// <para>
-    /// Die Queue entsteht aus offenen Stempeln (F-M557/F-M563): steht ein Stempel, wird die Datei nie
-    /// wieder angesehen. Diese Route nimmt den Stempel fuer den angegebenen Pfad zurueck — und, wenn
-    /// gewuenscht, die abgelehnten Spur-Urteile dazu —, damit der naechste Scan die Datei erneut
-    /// einreiht. Echte Uploads und die Herkunft eines Funds bleiben unberuehrt, siehe
+    /// The queue arises from open stamps (F-M557/F-M563): if a stamp stands, the file is never
+    /// looked at again. This route takes back the stamp for the given path — and, if
+    /// wanted, the rejected track verdicts as well —, so that the next scan queues the file
+    /// again. Real uploads and the provenance of a find stay untouched, see
     /// <see cref="Registry.ContentHashRegistry.ReopenForRetry"/>.
     /// </para>
-    /// Route: POST /Plugins/SubdlReset/ResetPath?confirm=true&amp;path=/data/movies/…/Folge.mkv
+    /// Route: POST /Plugins/SubdlReset/ResetPath?confirm=true&amp;path=/data/movies/…/Episode.mkv
     /// </summary>
-    /// <param name="confirm">Muss genau "true" sein.</param>
-    /// <param name="path">Absoluter Pfad der Mediendatei, wie Jellyfin ihn fuehrt.</param>
+    /// <param name="confirm">Must be exactly "true".</param>
+    /// <param name="path">Absolute path of the media file as Jellyfin tracks it.</param>
     /// <param name="what">
-    /// both (Vorgabe) | stamps | verdicts | pack — einzeln oder mit '+' verbunden, z. B.
-    /// <c>verdicts+pack</c>. `pack` raeumt die Urteile der Pack-Phase fuer diese Staffel (F-M660).
+    /// both (default) | stamps | verdicts | pack — individually or joined with '+', e.g.
+    /// <c>verdicts+pack</c>. `pack` clears the verdicts of the pack phase for this season (F-M660).
     /// </param>
     [Authorize(Policy = "RequiresElevation")]
     [HttpPost]
@@ -477,10 +477,10 @@ public class ScribeReset : ControllerBase
             return Ok(new { ok = false, error = "path-missing-or-relative" });
         }
 
-        // F-M660: `what` ist eine Liste, nicht mehr ein Entweder-Oder. Bisher gab es nur die Achse
-        // Stempel <-> Spur-Urteile; die Urteile der Pack-Phase lagen in einem dritten Speicher, den
-        // kein Wert erreichte. Jetzt waehlbar: stamps, verdicts, pack — einzeln oder mit '+' verbunden,
-        // `both` bleibt die alte Bedeutung (Stempel und Spur-Urteile).
+        // F-M660: `what` is a list now, no longer an either-or. Previously there was only the axis
+        // stamps <-> track verdicts; the verdicts of the pack phase lived in a third store that
+        // no value reached. Now selectable: stamps, verdicts, pack — individually or joined with '+',
+        // `both` keeps the old meaning (stamps and track verdicts).
         var teile = (what ?? string.Empty)
             .Split(new[] { '+', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(t => t.Trim().ToLowerInvariant())
@@ -489,9 +489,9 @@ public class ScribeReset : ControllerBase
         bool urteile = teile.Count == 0 || teile.Contains("both") || teile.Contains("verdicts");
         bool staffel = teile.Contains("pack");
 
-        // F-M723 (Betreiberanweisung 24.11.2026): „alle Eintraege des Files" — der einzige Weg, der
-        // AUCH erledigte Urteile und die Seitenwagen nimmt. `all` schliesst die uebrigen Achsen ein;
-        // danach sieht der naechste Scan die Datei als neu.
+        // F-M723 (operator instruction 24.11.2026): "all entries of the file" — the only route that
+        // ALSO takes completed verdicts and the sidecars. `all` includes the other axes;
+        // afterwards the next scan sees the file as new.
         bool alles = teile.Contains("all") || teile.Contains("everything") || teile.Contains("file");
 
         try
@@ -526,8 +526,8 @@ public class ScribeReset : ControllerBase
             int spurZeilen = 0;
             int wagenZeilen = 0;
             int markenGesamt = 0;
-            // F-M727: die FUND-Zahlen. „0 geloescht" allein sagte nicht, ob nichts zu loeschen war oder
-            // ob der Schluessel nicht traf — die offene S01-Frage hing genau daran.
+            // F-M727: the FIND numbers. "0 deleted" alone did not say whether there was nothing to delete or
+            // whether the key did not match — the open S01 question hung exactly on that.
             int spurGefunden = 0;
             int wagenGefunden = 0;
             int dateienUnbekannt = 0;
@@ -555,9 +555,9 @@ public class ScribeReset : ControllerBase
                 var (s, v) = registry.ReopenForRetry(hash, stempel, urteile);
                 stempelGesamt += s;
                 urteileGesamt += v;
-                // F-M644: der Reset gilt der DATEI und der Staffel, in der sie liegt — eine gemerkte
-                // Ablehnung des Staffel-Packs faellt mit. Sonst ginge die Folge erneut hoch und der Pack
-                // bliebe an einer Absage haengen, die der Bediener gerade zurueckgenommen hat.
+                // F-M644: the reset applies to the FILE and the season it sits in — a remembered
+                // refusal of the season pack falls with it. Otherwise the episode would go up again and the pack
+                // would stay stuck on a refusal the operator has just withdrawn.
                 packAbsagen += registry.ReopenPackRefusals(hash);
                 if (staffel)
                 {
@@ -652,12 +652,12 @@ public class ScribeReset : ControllerBase
     }
 
     /// <summary>
-    /// F-M983: entfernt <c>purged-items.json</c> samt Zwischendatei und meldet, wie viele Einträge
-    /// vergessen wurden. Die Datei ist kein Altbestand, sondern laufender Zustand — deshalb steht sie
-    /// nicht in <see cref="GetLegacyStateFiles"/>, sondern wird hier gezielt gelöscht.
+    /// F-M983: removes <c>purged-items.json</c> together with its temporary file and reports how many entries
+    /// were forgotten. The file is not legacy data but running state — which is why it does not
+    /// stand in <see cref="GetLegacyStateFiles"/> but is deleted here on purpose.
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <returns>Anzahl der vergessenen Einträge (0, wenn keine Datei lag).</returns>
+    /// <param name="dataDir">The data folder of the plugin.</param>
+    /// <returns>Number of forgotten entries (0 when no file was present).</returns>
     private static int ClearPurgedItems(string dataDir)
     {
         string path = Path.Combine(dataDir, "purged-items.json");
@@ -674,7 +674,7 @@ public class ScribeReset : ControllerBase
                 }
                 catch (System.Text.Json.JsonException)
                 {
-                    anzahl = 0; // unlesbar ist auch vergessen
+                    anzahl = 0; // unreadable is forgotten too
                 }
 
                 System.IO.File.Delete(path);
@@ -688,7 +688,7 @@ public class ScribeReset : ControllerBase
         }
         catch (Exception)
         {
-            // Eine gesperrte Datei ist kein Grund, den Reset zu verlieren.
+            // A locked file is no reason to lose the reset.
         }
 
         return anzahl;
@@ -704,18 +704,18 @@ public class ScribeReset : ControllerBase
         "id-not-found-state.json",
         "qa-fail-state.json"
 
-        // F-M983: "cycle-queues.json" steht NICHT mehr hier. Die Datei ist kein Altbestand, sondern
-        // laufender Zustand des Verteilers: sie wurde frueher umbenannt, waehrend der Verteiler sie
-        // weiter schrieb — danach lagen zwei Staende nebeneinander. Sie wird jetzt geloescht
-        // (ClearQueueFile), und `ReloadQueues` leert danach den Speicher.
+        // F-M983: "cycle-queues.json" is NO longer listed here. The file is not legacy data but
+        // running state of the dispatcher: it used to be renamed while the dispatcher kept
+        // writing to it — after which two states lay side by side. It is now deleted
+        // (ClearQueueFile), and `ReloadQueues` then empties memory.
     };
 
     /// <summary>
-    /// F-M983: loescht die Warteschlangendatei des Verteilers, damit nach dem Reset beide Seiten —
-    /// Datei und Speicher — leer sind.
+    /// F-M983: deletes the queue file of the dispatcher, so that after the reset both sides —
+    /// file and memory — are empty.
     /// </summary>
-    /// <param name="dataDir">Der Datenordner des Plugins.</param>
-    /// <returns>True, wenn eine Datei entfernt wurde.</returns>
+    /// <param name="dataDir">The data folder of the plugin.</param>
+    /// <returns>True when a file was removed.</returns>
     private static bool ClearQueueFile(string dataDir)
     {
         bool weg = false;
@@ -732,7 +732,7 @@ public class ScribeReset : ControllerBase
             }
             catch (Exception)
             {
-                // siehe oben: ein gesperrter Zustand darf den Reset nicht kippen
+                // see above: a locked state must not tip the reset
             }
         }
 

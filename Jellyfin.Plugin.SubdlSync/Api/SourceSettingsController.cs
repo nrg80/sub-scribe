@@ -21,36 +21,36 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M683: die Einstellungen JE QUELLE lesen und schreiben — ein Feldbeschreiber zum Anzeigen, ein Weg
-/// zum Speichern. Die übergeordneten Einstellungen (Sprachen, Takt, Richtungen, Packs, HI) bleiben in
-/// der Plugin-Konfiguration und werden hier nicht berührt; die Oberfläche bleibt in diesem Schritt
-/// unverändert.
+/// F-M683: read and write the settings PER SOURCE — one field descriptor to display, one way
+/// to save. The parent settings (languages, pacing, directions, packs, HI) stay in
+/// the plugin configuration and are not touched here; the UI stays
+/// unchanged in this step.
 /// <para>
-/// WARUM EIN EIGENER ENDPUNKT UND NICHT <c>updatePluginConfiguration</c>. Die Seite speichert heute
-/// alles in einem Rutsch, und das ist genau der Grund, warum bisher niemand eine Quelle einzeln
-/// einstellen konnte: ein Schreibvorgang für eine Quelle hätte die Werte aller anderen mitgeschickt.
-/// Hier schreibt ein Aufruf GENAU EINE Datei (<c>sources/&lt;key&gt;.json</c>) — die anderen Quelldateien
-/// werden byte-gleich bleiben, und das prüft die Suite.
+/// WHY A SEPARATE ENDPOINT AND NOT <c>updatePluginConfiguration</c>. The page saves
+/// everything in one go today, and that is exactly why nobody could configure a single source
+/// until now: one write for one source would have sent the values of all the others along.
+/// Here one call writes EXACTLY ONE file (<c>sources/&lt;key&gt;.json</c>) — the other source files
+/// stay byte-identical, and the suite checks that.
 /// </para>
 /// <para>
-/// ZUGANG: wie die übrigen Endpunkte des Plugins unter <c>Plugins/SubdlSync</c>, aber NICHT anonym —
-/// hier stehen Zugänge. Die Regel <c>RequiresElevation</c> lässt nur einen angemeldeten
-/// Administrator heran. Eine Regel auf der VERBINDUNGS-IP wäre hier wertlos: hinter einem
-/// Reverse-Proxy kommt jede Anfrage von einer lokalen Adresse (F-M805, gemessen 28.11.2026).
+/// ACCESS: like the plugin's other endpoints under <c>Plugins/SubdlSync</c>, but NOT anonymous —
+/// credentials live here. The <c>RequiresElevation</c> policy only lets a logged-in
+/// administrator in. A rule on the CONNECTION IP would be worthless here: behind a
+/// reverse proxy every request comes from a local address (F-M805, measured 28.11.2026).
 /// </para>
 /// </summary>
 [ApiController]
 [Route("Plugins/SubdlSync")]
 [Authorize(Policy = "RequiresElevation")]
-// F-M805 (Befund 28.11.2026): die alte Policy prueft die VERBINDUNGS-IP — hinter einem Reverse-Proxy
-// ist jede Anfrage lokal, also war diese Route von aussen ohne Anmeldung erreichbar (live gemessen:
-// GET Plugins/SubdlSync/Sources antwortete 200 ohne Key). Die Rolle entscheidet, nicht die Adresse.
+// F-M805 (finding 28.11.2026): the old policy checks the CONNECTION IP — behind a reverse proxy
+// every request is local, so this route was reachable from outside without login (measured live:
+// GET Plugins/SubdlSync/Sources answered 200 without a key). The role decides, not the address.
 public class SourceSettingsController : ControllerBase
 {
     /// <summary>
-    /// Der HttpClient, mit dem die Registry für diese Antwort gebaut wird. Die Engines brauchen einen,
-    /// um überhaupt zu existieren (Grenzregel b: er wird gereicht, nie selbst gebaut) — hier wird KEINE
-    /// Anfrage gemacht. Einer für alle Antworten, damit nicht jede Seitenanzeige einen neuen anlegt.
+    /// The HttpClient with which the registry is built for this response. The engines need one
+    /// to exist at all (boundary rule b: it is passed in, never built itself) — NO
+    /// request is made here. One for all responses, so that not every page view creates a new one.
     /// </summary>
     private static readonly System.Net.Http.HttpClient CatalogHttp =
         ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30));
@@ -67,10 +67,10 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M683: je Quelle Schlüssel, Anzeigename, Fähigkeiten, die erklärten Felder in Reihenfolge und die
-    /// aktuellen Werte. Für ein Geheimfeld steht NIE der Wert in der Antwort, nur <c>gesetzt</c>.
+    /// F-M683: per source the key, display name, capabilities, the declared fields in order and the
+    /// current values. For a secret field the response NEVER carries the value, only <c>gesetzt</c>.
     /// </summary>
-    /// <returns>Die Quellen mit ihren Einstellungen.</returns>
+    /// <returns>The sources with their settings.</returns>
     [HttpGet("Sources")]
     public IActionResult GetSources()
     {
@@ -97,12 +97,12 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M748: den abgelegten Wert eines Geheimfelds liefern, damit die Seite ihn für die Dauer eines
-    /// Drucks zeigen kann. Antwort ist <c>{"value": "…"}</c>; jeder Zugriff steht im Log, ohne den Wert.
+    /// F-M748: deliver the stored value of a secret field so that the page can show it for the duration of
+    /// a press. The response is <c>{"value": "…"}</c>; every access is logged, without the value.
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="field">Der Feldschlüssel des Geheimnisses.</param>
-    /// <returns>Der Wert, oder der Grund der Ablehnung.</returns>
+    /// <param name="key">The source key.</param>
+    /// <param name="field">The field key of the secret.</param>
+    /// <returns>The value, or the reason for the rejection.</returns>
     [HttpGet("Sources/{key}/secret/{field}")]
     public IActionResult GetSourceSecret(string key, string field)
     {
@@ -141,15 +141,15 @@ public class SourceSettingsController : ControllerBase
     }
 
     /// <summary>
-    /// F-M683: speichert die Einstellungen GENAU EINER Quelle. Übergebene Felder werden geschrieben,
-    /// leere Geheimfelder bedeuten „unverändert lassen", unbekannte Felder werden abgewiesen.
+    /// F-M683: saves the settings of EXACTLY ONE source. Submitted fields are written,
+    /// empty secret fields mean "leave unchanged", unknown fields are rejected.
     /// <para>
-    /// Der Rumpf ist ein flaches Objekt aus Feldname → Wert (<c>{"account": "…", "preferSeasonZip": false}</c>).
+    /// The body is a flat object of field name → value (<c>{"account": "…", "preferSeasonZip": false}</c>).
     /// </para>
     /// </summary>
-    /// <param name="key">Der Quellenschlüssel.</param>
-    /// <param name="body">Die zu schreibenden Felder.</param>
-    /// <returns>Der Stand der Quelle nach dem Schreiben, oder der Grund der Ablehnung.</returns>
+    /// <param name="key">The source key.</param>
+    /// <param name="body">The fields to write.</param>
+    /// <returns>The state of the source after the write, or the reason for the rejection.</returns>
     [HttpPost("Sources/{key}")]
     public IActionResult SaveSource(string key, [FromBody] JsonElement body)
     {
@@ -206,26 +206,26 @@ public class SourceSettingsController : ControllerBase
                 key,
                 written = ergebnis.Written,
 
-                // F-M683: der Stand nach dem Schreiben — mit derselben Regel für Geheimfelder: kein Wert.
+                // F-M683: the state after the write — with the same rule for secret fields: no value.
                 source = ergebnis.Entry,
             });
         }
         catch (Exception ex)
         {
-            // Kein Zugang und kein Wert in der Meldung: der Fehler geht ins Log, der Aufrufer bekommt
-            // nur, dass es nicht ging.
+            // No credentials and no value in the message: the error goes to the log, the caller only
+            // learns that it did not work.
             _logger.LogError(ex, "[Sub Scribe] writing the settings of a source failed");
             return StatusCode(500, new { error = "source settings could not be written" });
         }
     }
 
     /// <summary>
-    /// F-M683: die Registry dieses Aufrufs — aus der Konfiguration und mit dem Datenordner, damit die
-    /// Übernahme beim ersten Start auch dann läuft, wenn dieser Endpunkt der erste Zugriff ist.
+    /// F-M683: this call's registry — from the configuration and with the data folder, so that the
+    /// import on first start runs even when this endpoint is the first access.
     /// </summary>
-    /// <param name="plugin">Die Plugin-Instanz.</param>
-    /// <param name="logger">Der Logger, den die Engines gereicht bekommen.</param>
-    /// <returns>Die Registry.</returns>
+    /// <param name="plugin">The plugin instance.</param>
+    /// <param name="logger">The logger that the engines are handed.</param>
+    /// <returns>The registry.</returns>
     private static SourceRegistry Registry(Plugin plugin, ILogger logger)
         => SourceRegistry.Build(
             new SourceEngineContext(

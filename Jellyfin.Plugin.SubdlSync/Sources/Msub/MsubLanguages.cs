@@ -16,16 +16,16 @@ using Jellyfin.Plugin.SubScribe.Api;
 namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 
 /// <summary>
-/// F-M735: die Sprachen DIESER Seite — dreizehn Werte, wie sie in ihrem Formular stehen, mit ISO-Kennzeichen
-/// und Datei-Endung, dazu die Umrechnung in beide Richtungen.
+/// F-M735: the languages of THIS site — thirteen values as they stand in its form, with ISO code
+/// and file extension, plus the conversion in both directions.
 /// <para>
-/// Der Ort ist die Quelle, nicht der Abruf: die Tafel ist ein Datenwert der Seite. Der Abruf bekommt sie
-/// über <see cref="MovieSubtitlesClient.SiteLanguage"/> gereicht (F-M735, Brücke).
+/// The place is the source, not the fetch: the table is a data value of the site. The fetch receives it
+/// via <see cref="MovieSubtitlesClient.SiteLanguage"/> (F-M735, bridge).
 /// </para>
 /// </summary>
 public static class MsubLanguages
 {
-    /// <summary>Gets die geschlossene Liste der Kennzeichen, die diese Seite führt — leer gibt es nicht.</summary>
+    /// <summary>Gets the closed list of codes this site carries — there is no empty one.</summary>
     public static IReadOnlyList<string> Supported => Site.Keys.ToList();
 
     /// <summary>
@@ -61,15 +61,15 @@ public static class MsubLanguages
         };
 
     /// <summary>
-    /// F-M506: die Bruecke von ISO auf die Kuerzel DIESER Seite — und nur hier (dieselbe Trennung wie
-    /// F-M502 fuer tvsubtitles.net: kein gemeinsames Mapping mit SubDL, keins mit der Schwester).
+    /// F-M506: the bridge from ISO to the codes of THIS site — and only here (the same separation as
+    /// F-M502 for tvsubtitles.net: no shared mapping with SubDL, none with the sister site).
     /// <para>
-    /// Die Liste ist absichtlich KURZ. Aufgenommen ist nur, was die 13er-Liste wirklich kennt:
-    /// <c>eng spa fra/fre deu/ger pob rus uk/ukr ita el/ell/gre ara hun pol tur</c> und die Region, die
-    /// die Sprache ist (<c>pt-BR</c>/<c>pt_BR</c> → <c>br</c>). NICHT aufgenommen — und damit
-    /// verweigert — sind die Codes, die die Seite nicht fuehrt: <c>pt</c>/<c>por</c> (europaeisches
-    /// Portugiesisch; die Seite kennt NUR die brasilianische Fassung, und <c>pt</c> auf <c>br</c> zu
-    /// ziehen waere eine falsche Kennzeichnung), <c>nl dut nld sv swe da dan fi fin ko kor cn zh zho chi
+    /// The list is deliberately SHORT. Included is only what the 13-item list really knows:
+    /// <c>eng spa fra/fre deu/ger pob rus uk/ukr ita el/ell/gre ara hun pol tur</c> and the region that
+    /// is the language (<c>pt-BR</c>/<c>pt_BR</c> → <c>br</c>). NOT included — and therefore
+    /// refused — are the codes the site does not carry: <c>pt</c>/<c>por</c> (European
+    /// Portuguese; the site knows ONLY the Brazilian version, and mapping <c>pt</c> to <c>br</c>
+    /// would be a wrong label), <c>nl dut nld sv swe da dan fi fin ko kor cn zh zho chi
     /// jp ja jpn bg bul cs ces cze ro ron rum</c>.
     /// </para>
     /// </summary>
@@ -97,17 +97,17 @@ public static class MsubLanguages
         };
 
     /// <summary>
-    /// F-M506: der Sprachcode, den die Seite versteht — aus einem ISO-Code, einem Seitenkuerzel oder
-    /// einer Angabe mit Region/Skript (<c>pt-BR</c>, <c>zh-Hans</c>).
+    /// F-M506: the language code the site understands — from an ISO code, a site code or
+    /// a specification with region/script (<c>pt-BR</c>, <c>zh-Hans</c>).
     /// <para>
-    /// Gross-/Kleinschreibung zaehlt nicht. Die Region entscheidet nur dort, wo die Seite die Sprache
-    /// danach trennt — und das tut sie nur bei Portugiesisch: <c>pt-BR</c> ist <c>br</c>. Bei allen
-    /// anderen Sprachen faellt die Region weg; hilft das nicht weiter, ist die Antwort <c>null</c>.
+    /// Case does not count. The region only decides where the site separates the language
+    /// by it — and it does so only for Portuguese: <c>pt-BR</c> is <c>br</c>. For all
+    /// other languages the region drops out; if that does not help, the answer is <c>null</c>.
     /// </para>
     /// </summary>
-    /// <param name="code">Der ankommende Code, in beliebiger Schreibweise.</param>
-    /// <returns>Ein Kuerzel aus <see cref="Site"/>, oder null — dann ist die Sprache der Seite
-    /// unbekannt und wird NICHT auf Englisch zurueckgefallen und nicht geraten.</returns>
+    /// <param name="code">The incoming code, in any spelling.</param>
+    /// <returns>A code from <see cref="Site"/>, or null — then the site's language is
+    /// unknown and is NOT fallen back to English and not guessed.</returns>
     public static string? ToSite(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -117,8 +117,8 @@ public static class MsubLanguages
 
         var text = code.Trim().ToLowerInvariant().Replace('_', '-');
 
-        // Die eine Stelle, an der die REGION die Sprache ist: brasilianisches Portugiesisch.
-        // Muss vor der Grundcode-Reduktion stehen, sonst faellt "pt-br" auf "pt" und damit ins Leere.
+        // The one place where the REGION is the language: Brazilian Portuguese.
+        // Must stand before the base-code reduction, otherwise "pt-br" falls to "pt" and thus into nothing.
         if (string.Equals(text, "pt-br", StringComparison.Ordinal))
         {
             return "br";
@@ -132,16 +132,16 @@ public static class MsubLanguages
             return mapped;
         }
 
-        // Das Kuerzel der Seite selbst (en, de, br, gr, ua …) ist bereits das Ziel.
+        // The site's own code (en, de, br, gr, ua …) is already the target.
         return Site.ContainsKey(baseCode) ? baseCode : null;
     }
 
     /// <summary>
-    /// F-M735: die Gegenrichtung — vom Kürzel der Seite auf das ISO-639-2-Kennzeichen, das der Bestand
-    /// führt (F-M557). Unbekannt heißt null; geraten wird nicht.
+    /// F-M735: the opposite direction — from the site's code to the ISO 639-2 code that the inventory
+    /// carries (F-M557). Unknown means null; nothing is guessed.
     /// </summary>
-    /// <param name="siteCode">Ein Kürzel der Seite, wie es in ihren Einträgen steht.</param>
-    /// <returns>Das ISO-Kennzeichen in Großbuchstaben, oder null.</returns>
+    /// <param name="siteCode">A code of the site, as it stands in its entries.</param>
+    /// <returns>The ISO code in upper case, or null.</returns>
     public static string? FromSite(string? siteCode)
     {
         if (string.IsNullOrWhiteSpace(siteCode))
@@ -155,8 +155,8 @@ public static class MsubLanguages
             return null;
         }
 
-        // Das ISO-Kennzeichen steht in den Aliasen, die auf dieses Kuerzel zeigen — die Dreierform ist die
-        // des Bestandes (F-M557), die Zweierform nur die Schreibweise der Seite.
+        // The ISO code stands in the aliases that point to this code — the three-letter form is the
+        // inventory's (F-M557), the two-letter form only the site's spelling.
         foreach (var pair in LanguageAliases)
         {
             if (pair.Value == code && pair.Key.Length == 3)
@@ -165,8 +165,8 @@ public static class MsubLanguages
             }
         }
 
-        // Kein Alias: dann ueber die eine neutrale Umrechnung, und nur wenn sie ein Dreierkennzeichen
-        // ergibt. Ein Zweierbuchstabe waere eine Behauptung, die niemand deckt — dann lieber null.
+        // No alias: then via the one neutral conversion, and only when it yields a three-letter code.
+        // A two-letter code would be a claim nobody covers — then better null.
         string? iso = Language.LanguageMapper.Canonical(code);
         return iso is { Length: 3 } ? iso.ToUpperInvariant() : null;
     }

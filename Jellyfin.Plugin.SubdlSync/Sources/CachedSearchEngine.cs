@@ -13,22 +13,22 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M993: legt die GEPARSTE Suchantwort einer Quelle in der Antwort-Ablage ab.
+/// F-M993: stores the PARSED search response of a source in the response store.
 /// <para>
-/// Bis 12.4.2.101 stand diese Hülle um den Download-Endpunkt (<c>CachedDownloadEndpoint</c>). Der Ablauf
-/// sucht aber über <c>engine.SearchAsync</c> (gemessen am 12.12.2026: 1.770 Datei-Cache-Zeilen im Lauf,
-/// null Zeilen in der Ablage) — die Hülle saß am Abrufpfad und bekam nie eine Suche zu sehen. Sie sitzt
-/// deshalb jetzt dort, wo die Antwort entsteht: um die Engine.
+/// Until 12.4.2.101 this wrapper sat around the download endpoint (<c>CachedDownloadEndpoint</c>). The flow
+/// however searches through <c>engine.SearchAsync</c> (measured on 12.12.2026: 1,770 file-cache rows in the run,
+/// zero rows in the store) — the wrapper sat on the fetch path and never saw a search. It therefore
+/// now sits where the response originates: around the engine.
 /// </para>
 /// <para>
-/// Eine Antwort aus der Ablage ist kein Abruf: sie kostet weder Anfrage noch Kontingent und zählt nicht
-/// als Download (F-M988). Ein Fehler wird NICHT abgelegt — „die Quelle hat nicht geantwortet" ist keine
-/// Auskunft über den Bestand der Quelle, und sie darf den nächsten Lauf nicht abschneiden.
+/// A response from the store is not a fetch: it costs neither request nor quota and does not count
+/// as a download (F-M988). An error is NOT stored — "the source did not answer" is no
+/// statement about the source's holdings, and it must not cut off the next run.
 /// </para>
 /// </summary>
 public sealed class CachedSearchEngine : ISourceEngine
 {
-    /// <summary>Fassung des Parsers. Ändert sie sich, ist jede abgelegte Antwort ungültig.</summary>
+    /// <summary>Version of the parser. If it changes, every stored response is invalid.</summary>
     public const string AnswerVersion = "search:1";
 
     private static readonly TimeSpan SearchLifetime = TimeSpan.FromMinutes(60);
@@ -47,12 +47,12 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly bool _seasonAlone;
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
-    /// <param name="inner">Die Engine, deren Antworten abgelegt werden.</param>
-    /// <param name="logger">Für die Lese- und Schreibzeilen (Debug, F-M990).</param>
+    /// <param name="inner">The engine whose responses are stored.</param>
+    /// <param name="logger">For the read and write lines (Debug, F-M990).</param>
     /// <param name="targetLanguages">
-    /// F-M994: die Zielsprachen des Laufs aus der Konfiguration. Sie werden EINMAL gefragt und die
-    /// Antwort für alle Sprachvarianten benutzt; welche Sprache der Aufrufer will, entscheidet erst
-    /// das Aussieben nach dem Lesen.
+    /// F-M994: the target languages of the run from the configuration. They are asked ONCE and the
+    /// answer is used for all language variants; which language the caller wants is decided only by
+    /// the narrowing after the read.
     /// </param>
     public CachedSearchEngine(ISourceEngine inner, ILogger? logger, IReadOnlyList<string>? targetLanguages = null)
     {
@@ -75,21 +75,21 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => _inner.Fields;
 
-    /// <summary>Gets die Engine hinter dieser Hülle — für Prüfungen.</summary>
+    /// <summary>Gets the engine behind this wrapper — for checks.</summary>
     public ISourceEngine Inner => _inner;
 
-    /// <summary>Gets der Ablage-Bereich dieser Quelle.</summary>
+    /// <summary>Gets the store area of this source.</summary>
     public string Scope => _scope;
 
-    /// <summary>F-M993: baut den Schlüssel aus der Frage — normalisiert, damit zwei gleiche Fragen ihn treffen.</summary>
-    /// <param name="request">Die Suchfrage.</param>
-    /// <param name="sweepsBothHiSides">Führt die Quelle beide HI-Seiten in einer Antwort?</param>
+    /// <summary>F-M993: builds the key from the question — normalised so that two equal questions hit it.</summary>
+    /// <param name="request">The search request.</param>
+    /// <param name="sweepsBothHiSides">Does the source serve both HI sides in one response?</param>
     /// <param name="seasonQuestion">
-    /// F-M997: die Frage gilt der ganzen Staffel. Dann bleibt der Dateiname draußen — er nennt die
-    /// einzelne Folge (`…S02E03…`) und machte aus jeder Folge einen eigenen Schlüssel. Nur erlaubt,
-    /// wenn eine feste Kennung den Titel vertritt; ohne sie bleibt der Name der einzige Unterschied.
+    /// F-M997: the question targets the whole season. Then the file name stays out — it names the
+    /// individual episode (`…S02E03…`) and would turn every episode into its own key. Only allowed
+    /// when a fixed id represents the title; without it the name stays the only difference.
     /// </param>
-    /// <returns>Der Schlüssel.</returns>
+    /// <returns>The key.</returns>
     public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)
     {
         if (request is null)
@@ -121,13 +121,13 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
-        // F-M997: nimmt die Quelle die Staffel allein, wird EINMAL je Staffel gefragt — die Folge
-        // traegt dann nicht im Schluessel, und die zweite Folge derselben Staffel trifft dieselbe
-        // Zeile. Welche Folge der Aufrufer will, entscheidet erst das Aussieben nach dem Lesen.
-        // Der Datei-Hash gehoert zur EINZELNEN Datei. Bliebe er in der Staffelfrage, truege jede Folge
-        // ihren eigenen Schluessel und die Staffelzeile waere nie zu treffen — deshalb faellt er mit
-        // der Folge weg. Das ist nur bei Quellen erlaubt, die ohnehin nicht nach Hash suchen
-        // (`SearchTakesSeasonAlone` wird nur dort gesetzt).
+        // F-M997: if the source takes the season alone, it is asked ONCE per season — the episode
+        // then does not enter the key, and the second episode of the same season hits the same
+        // row. Which episode the caller wants is decided only by the narrowing after the read.
+        // The file hash belongs to the INDIVIDUAL file. If it stayed in the season question, every episode
+        // would carry its own key and the season row could never be hit — which is why it is dropped
+        // together with the episode. That is only allowed for sources that do not search by hash anyway
+        // (`SearchTakesSeasonAlone` is only set there).
         SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
             ? request with { Episode = null, OsHash = null }
             : request;
@@ -135,39 +135,39 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         if (TryRead(key) is { } kept)
         {
-            // F-M990: Treffer werden protokolliert, aber nur im Debug-Modus des Plugins.
+            // F-M990: hits are logged, but only in the Debug mode of the plugin.
             LogUtil.Detail(_logger, "[Sub Scribe-Answer] read hit {Scope} \"{Key}\" — {Count} candidate(s), no request spent (F-M993)",
                 _scope, key, kept.Candidates.Count);
 
-            // F-M997: auch eine Zeile aus der Ablage traegt die ganze Staffel — die Folge des
-            // Aufrufers wird genauso ausgesiebt wie bei einer frisch geholten Antwort.
+            // F-M997: a row from the store also carries the whole season — the caller's
+            // episode is narrowed out exactly as with a freshly fetched response.
             return Narrow(kept, request);
         }
 
         LogUtil.Detail(_logger, "[Sub Scribe-Answer] read miss {Scope} \"{Key}\" — asking the source (F-M993)", _scope, key);
 
-        // F-M997: die Staffelfrage wird eigens protokolliert — sonst sähe man im Protokoll nicht,
-        // dass die Folge absichtlich fehlt und die Antwort für die ganze Staffel gilt.
+        // F-M997: the season question is logged separately — otherwise the log would not show
+        // that the episode is deliberately absent and the response covers the whole season.
         if (!ReferenceEquals(keyReq, request))
         {
             LogUtil.Detail(_logger, "[Sub Scribe-Answer] season question {Scope} \"{Name}\" S{Season} — one answer for every episode, the caller's episode is picked after reading (F-M997)",
                 _scope, request.Name, request.Season);
         }
 
-        // F-M994: gefragt wird BREIT — alle Zielsprachen des Laufs in einem Zug. Was der Aufrufer
-        // davon haben will, wird erst nach dem Lesen ausgesiebt (Narrow). Ohne Zielsprachen in der
-        // Konfiguration bleibt es bei der Anfrage, wie sie kommt.
+        // F-M994: the question is asked WIDE — all target languages of the run in one go. What the caller
+        // wants of it is narrowed out only after the read (Narrow). Without target languages in the
+        // configuration the request stays as it comes.
         SourceSearchRequest wide = keyReq with
         {
             Languages = _targets.Count == 0 ? request.Languages : _targets,
 
-            // F-M996: fuehrt die Quelle beide HI-Seiten in einer Antwort, wird sie ohne Merkmal gefragt —
-            // sonst schnitte sie die andere Seite schon im Abruf ab.
+            // F-M996: if the source serves both HI sides in one response, it is asked without that marker —
+            // otherwise it would cut off the other side already in the fetch.
             HearingImpaired = _sweepsHi ? null : request.HearingImpaired,
         };
         SourceSearchAnswer answer = await _inner.SearchAsync(wide, ct).ConfigureAwait(false);
 
-        // Ein Fehler ist keine Auskunft über den Bestand — er wird nicht abgelegt.
+        // An error is no statement about the holdings — it is not stored.
         if (answer.Fault is null)
         {
             TimeSpan ttl = answer.Candidates.Count == 0 ? MissLifetime : SearchLifetime;
@@ -188,12 +188,12 @@ public sealed class CachedSearchEngine : ISourceEngine
     }
 
     /// <summary>
-    /// F-M994: siebt aus der breiten Antwort das heraus, was DIESER Aufrufer bestellt hat — Sprache
-    /// und Suchbreite. Die abgelegte Zeile bleibt die volle Liste.
+    /// F-M994: narrows out of the wide response what THIS caller ordered — language
+    /// and search width. The stored row stays the full list.
     /// </summary>
-    /// <param name="answer">Die Antwort der Quelle (breit).</param>
-    /// <param name="request">Die Anfrage des Aufrufers.</param>
-    /// <returns>Die verengte Antwort.</returns>
+    /// <param name="answer">The source's response (wide).</param>
+    /// <param name="request">The caller's request.</param>
+    /// <returns>The narrowed response.</returns>
     private SourceSearchAnswer Narrow(SourceSearchAnswer answer, SourceSearchRequest request)
     {
         if (answer.Fault is not null)
@@ -203,8 +203,8 @@ public sealed class CachedSearchEngine : ISourceEngine
 
         IReadOnlyList<SourceCandidate> kandidaten = answer.Candidates;
 
-        // F-M997: eine Staffelantwort traegt alle Folgen. Behalten wird, was zu DIESER Folge gehoert:
-        // der Eintrag nennt sie selbst, ist ein Staffelpack (Folge 0) oder deckt sie als Bereich ab.
+        // F-M997: a season response carries all episodes. Kept is what belongs to THIS episode:
+        // the entry names it itself, is a season pack (episode 0) or covers it as a range.
         if (_seasonAlone && request is { IsSeries: true, Episode: > 0 })
         {
             int folge = request.Episode.Value;
@@ -215,7 +215,7 @@ public sealed class CachedSearchEngine : ISourceEngine
                 .ToList();
         }
 
-        // F-M996: fuehrt die Quelle beide HI-Seiten in einer Antwort, siebt erst dieser Schritt sie aus.
+        // F-M996: if the source serves both HI sides in one response, only this step narrows them out.
         if (_sweepsHi && request.HearingImpaired is { } hiSeite)
         {
             kandidaten = kandidaten.Where(k => k.HearingImpaired == hiSeite).ToList();
@@ -231,8 +231,8 @@ public sealed class CachedSearchEngine : ISourceEngine
             var bleibt = new List<SourceCandidate>(kandidaten.Count);
             foreach (var kandidat in kandidaten)
             {
-                // Zuerst in der Schreibweise der Quelle übersetzen, sonst roh vergleichen: eine
-                // unbekannte Schreibweise darf den Kandidaten nicht stillschweigend verschlucken.
+                // First translate into the source's spelling, otherwise compare raw: an
+                // unknown spelling must not silently swallow the candidate.
                 string? iso = null;
                 try
                 {
@@ -283,8 +283,8 @@ public sealed class CachedSearchEngine : ISourceEngine
         }
         catch (JsonException)
         {
-            // Eine unlesbare Zeile ist kein Treffer: sie wird übergangen, der nächste Schreibvorgang
-            // ersetzt sie.
+            // An unreadable row is not a hit: it is skipped, the next write
+            // replaces it.
             return null;
         }
     }

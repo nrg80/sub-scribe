@@ -277,7 +277,7 @@ public static class SubtitleFormats
         double fps = FrameRateOf(text, fileNameHint);
         if (fps <= 0)
         {
-            // Ohne Bildrate sind die Frames keine Zeiten. Raten waere schlimmer als ablehnen.
+            // Without a frame rate the frames are not times. Guessing would be worse than refusing.
             return false;
         }
 
@@ -328,7 +328,7 @@ public static class SubtitleFormats
                 || zeile.StartsWith("STYLE", StringComparison.OrdinalIgnoreCase)
                 || zeile.StartsWith("REGION", StringComparison.OrdinalIgnoreCase))
             {
-                // Block ueberspringen, bis eine Leerzeile kommt.
+                // skip the block until an empty line comes.
                 while (i + 1 < zeilen.Length && zeilen[i + 1].Trim().Length > 0)
                 {
                     i++;
@@ -407,7 +407,7 @@ public static class SubtitleFormats
         {
             if (ende <= start)
             {
-                // Ein Cue, den die Ueberlappung auf null gedrueckt hat, ist kein Cue.
+                // A cue that the overlap pressed to zero is not a cue.
                 continue;
             }
 

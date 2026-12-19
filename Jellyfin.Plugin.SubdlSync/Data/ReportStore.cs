@@ -20,94 +20,94 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Data;
 
 /// <summary>
-/// F-M891 (Betreiberanweisung 03.12.2026, wörtlich: „Ja aber in eine eigene datenbank. Vorhaltezeit 65
-/// tage egal ob erledigt oder nicht. Was gemeldet wurde wird als erledigt markiert."): ein Meldeauftrag.
+/// F-M891 (operator instruction 03.12.2026, verbatim: "Yes but in its own database. Retention 65
+/// days regardless of whether done or not. What was reported is marked as done."): a report job.
 /// <para>
-/// WARUM EIGENE DATEI: bis dahin lagen offene Meldungen in <c>_pendingReports</c>, einer Feldliste des
-/// Laufs. Ein Stop-Marker, ein Absturz oder ein erschöpftes Kontingent nahm sie mit, und ein
-/// „Reset database" des Plugins hätte sie mitgelöscht. Ein Befund, der gemessen wurde, ist aber keine
-/// Lauf-Zwischengröße: er gehört auf die Platte, bevor irgendetwas gesendet wird.
+/// WHY ITS OWN FILE: until then open reports lay in <c>_pendingReports</c>, a field list of the
+/// run. A stop marker, a crash or an exhausted quota took them along, and a
+/// "Reset database" of the plugin would have deleted them too. A finding that was measured, however, is no
+/// run intermediate value: it belongs on disk before anything is sent.
 /// </para>
 /// </summary>
 public sealed class ReportJob
 {
-    /// <summary>Der Zustand „noch nicht gemeldet".</summary>
+    /// <summary>The state "not yet reported".</summary>
     public const string StatePending = "pending";
 
-    /// <summary>Der Zustand „die Quelle hat angenommen" — erledigt, wird nie wieder angefasst.</summary>
+    /// <summary>The state "the source has accepted" — done, never touched again.</summary>
     public const string StateDone = "done";
 
-    /// <summary>Der Zustand „nach N Versuchen aufgegeben" — bleibt bis zum Ablauf liegen.</summary>
+    /// <summary>The state "given up after N attempts" — stays until expiry.</summary>
     public const string StateFailed = "failed";
 
-    /// <summary>Die Zeile in der Melde-Datenbank.</summary>
+    /// <summary>The row in the report database.</summary>
     public long Id { get; set; }
 
-    /// <summary>Der Schlüssel, der Doppelungen verhindert: quelle|kennung|mitglied|sprache|befundart.</summary>
+    /// <summary>The key that prevents duplicates: source|id|member|language|finding type.</summary>
     public string DedupeKey { get; set; } = string.Empty;
 
-    /// <summary>Der Quellenschlüssel (<c>subdl</c>, <c>tvst</c>) — als DATUM, nicht als Code (F-M687).</summary>
+    /// <summary>The source key (<c>subdl</c>, <c>tvst</c>) — as DATA, not as code (F-M687).</summary>
     public string Source { get; set; } = string.Empty;
 
-    /// <summary>Die Kennung des Eintrags bei der Quelle (SubDL-Id bzw. tvst-<c>sid</c>).</summary>
+    /// <summary>The id of the entry at the source (SubDL id resp. tvst <c>sid</c>).</summary>
     public string RemoteId { get; set; } = string.Empty;
 
-    /// <summary>Die Datei im fremden Behälter, leer bei einem Einzeldownload (F-M679).</summary>
+    /// <summary>The file in the foreign container, empty for a single download (F-M679).</summary>
     public string Member { get; set; } = string.Empty;
 
-    /// <summary>Die Sprache, für die geholt wurde.</summary>
+    /// <summary>The language that was fetched for.</summary>
     public string Language { get; set; } = string.Empty;
 
-    /// <summary>Der Name des fremden Eintrags.</summary>
+    /// <summary>The name of the foreign entry.</summary>
     public string ReleaseName { get; set; } = string.Empty;
 
-    /// <summary>Das Jellyfin-Item, nur zur Nachvollziehbarkeit.</summary>
+    /// <summary>The Jellyfin item, only for traceability.</summary>
     public string MediaItem { get; set; } = string.Empty;
 
-    /// <summary>Der gemessene Befund in neutraler Sprache.</summary>
+    /// <summary>The measured finding in neutral language.</summary>
     public string Finding { get; set; } = string.Empty;
 
-    /// <summary>Die Meldekategorie der Quelle (nur die drei definierten).</summary>
+    /// <summary>The report category of the source (only the three defined ones).</summary>
     public string Category { get; set; } = string.Empty;
 
-    /// <summary>Der fertige Meldetext — EINMAL gebaut, damit ein Retry nicht mit anderem Wortlaut geht.</summary>
+    /// <summary>The finished report text — built ONCE, so that a retry does not go out with different wording.</summary>
     public string Comment { get; set; } = string.Empty;
 
-    /// <summary><see cref="StatePending"/>, <see cref="StateDone"/> oder <see cref="StateFailed"/>.</summary>
+    /// <summary><see cref="StatePending"/>, <see cref="StateDone"/> or <see cref="StateFailed"/>.</summary>
     public string State { get; set; } = StatePending;
 
-    /// <summary>Wie oft gesendet wurde.</summary>
+    /// <summary>How often it was sent.</summary>
     public int Attempts { get; set; }
 
-    /// <summary>Anlagezeitpunkt (UTC).</summary>
+    /// <summary>Creation moment (UTC).</summary>
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>Letzter Sendeversuch (UTC), null wenn keiner.</summary>
+    /// <summary>Last send attempt (UTC), null when none.</summary>
     public DateTime? LastTryAt { get; set; }
 
-    /// <summary>Zeitpunkt der Annahme durch die Quelle (UTC), null solange offen.</summary>
+    /// <summary>Moment of acceptance by the source (UTC), null while open.</summary>
     public DateTime? ReportedAt { get; set; }
 
-    /// <summary>Die von der Quelle genannte Wartezeit nach einem 429/Busy-Verdikt (UTC).</summary>
+    /// <summary>The waiting time named by the source after a 429/busy verdict (UTC).</summary>
     public DateTime? RetryAt { get; set; }
 
-    /// <summary>Der letzte Grund im Klartext der Quelle.</summary>
+    /// <summary>The last reason in the source's plain text.</summary>
     public string LastError { get; set; } = string.Empty;
 
-    /// <summary>Ablaufzeitpunkt (UTC) = Anlage + Vorhaltezeit.</summary>
+    /// <summary>Expiry moment (UTC) = creation + retention.</summary>
     public DateTime ExpiresAt { get; set; }
 }
 
 /// <summary>
-/// F-M891: die eigene Melde-Datenbank. Eine Datei neben der Hauptdatenbank, eigenes Schema, eigene
-/// Aufräumregel — damit ein „Reset database" des Plugins den Meldebestand nicht mitnimmt.
+/// F-M891: the own report database. A file next to the main database, own schema, own
+/// cleanup rule — so that a "Reset database" of the plugin does not take the report store along.
 /// </summary>
 public sealed class ReportStore
 {
-    /// <summary>Vorhaltezeit in Tagen, für JEDEN Zustand gleich (Betreiberanweisung).</summary>
+    /// <summary>Retention in days, the same for EVERY state (operator instruction).</summary>
     public const int RetentionDays = 65;
 
-    /// <summary>Nach so vielen Versuchen gilt eine Meldung als aufgegeben.</summary>
+    /// <summary>After this many attempts a report counts as given up.</summary>
     public const int MaxAttempts = 5;
 
     private const string DateFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
@@ -151,8 +151,8 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
     private readonly string _path;
     private readonly ILogger? _logger;
 
-    /// <summary>Initialisiert den Bestand.</summary>
-    /// <param name="dataFolder">Der Datenordner des Plugins.</param>
+    /// <summary>Initializes the store.</summary>
+    /// <param name="dataFolder">The plugin's data folder.</param>
     /// <param name="logger">Logger, optional.</param>
     public ReportStore(string dataFolder, ILogger? logger)
     {
@@ -160,10 +160,10 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
         _logger = logger;
     }
 
-    /// <summary>Der volle Pfad der Melde-Datenbank.</summary>
+    /// <summary>The full path of the report database.</summary>
     public string DbPath => _path;
 
-    /// <summary>Legt Datei und Schema an, wenn sie fehlen (idempotent).</summary>
+    /// <summary>Creates file and schema when they are missing (idempotent).</summary>
     public void Ensure()
     {
         string? ordner = Path.GetDirectoryName(_path);
@@ -179,11 +179,11 @@ CREATE INDEX        IF NOT EXISTS ix_duplicate_block_purge ON duplicate_block(ex
     }
 
     /// <summary>
-    /// F-M891: reiht einen Befund ein— VOR dem Senden. Doppelte Schlüssel werden still verworfen,
-    /// damit derselbe Befund eines Laufs nicht zweimal in der Schlange steht.
+    /// F-M891: inserts a finding — BEFORE sending. Duplicate keys are silently discarded,
+    /// so that the same finding of a run does not stand in the queue twice.
     /// </summary>
-    /// <param name="job">Der Auftrag; <c>CreatedAt</c>/<c>ExpiresAt</c> werden gesetzt, wenn leer.</param>
-    /// <returns>True, wenn die Zeile neu ist.</returns>
+    /// <param name="job">The job; <c>CreatedAt</c>/<c>ExpiresAt</c> are set when empty.</param>
+    /// <returns>True when the row is new.</returns>
     public bool Add(ReportJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -230,11 +230,11 @@ VALUES ($key, $source, $remote, $member, $lang, $release, $item, $finding, $cate
     }
 
     /// <summary>
-    /// F-M891: die Aufträge, die jetzt fällig sind — offen, nicht abgelaufen, Wartezeit vorbei und
-    /// noch nicht aufgegeben.
+    /// F-M891: the jobs that are due now — open, not expired, waiting time over and
+    /// not yet given up.
     /// </summary>
-    /// <param name="nowUtc">Der Bezugszeitpunkt.</param>
-    /// <returns>Die fälligen Aufträge, älteste zuerst.</returns>
+    /// <param name="nowUtc">The reference moment.</param>
+    /// <returns>The due jobs, oldest first.</returns>
     public IReadOnlyList<ReportJob> Due(DateTime nowUtc)
     {
         using SqliteConnection conn = Open();
@@ -261,9 +261,9 @@ ORDER BY id;";
         return liste;
     }
 
-    /// <summary>F-M891: die Quelle hat angenommen — erledigt, nie wieder.</summary>
-    /// <param name="id">Die Zeile.</param>
-    /// <param name="atUtc">Der Zeitpunkt.</param>
+    /// <summary>F-M891: the source has accepted — done, never again.</summary>
+    /// <param name="id">The row.</param>
+    /// <param name="atUtc">The moment.</param>
     public void MarkDone(long id, DateTime atUtc)
     {
         using SqliteConnection conn = Open();
@@ -278,14 +278,14 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M891: ein Versuch ohne Annahme — Zähler hoch, Grund und Wartezeit festhalten; nach
-    /// <see cref="MaxAttempts"/> Versuchen endgültig aufgegeben (liegt aber bis zum Ablauf).
+    /// F-M891: an attempt without acceptance — counter up, reason and waiting time recorded; after
+    /// <see cref="MaxAttempts"/> attempts finally given up (but it lies until expiry).
     /// </summary>
-    /// <param name="id">Die Zeile.</param>
-    /// <param name="attempts">Der neue Versuchszähler.</param>
-    /// <param name="triedAtUtc">Zeitpunkt des Versuchs.</param>
-    /// <param name="retryAtUtc">Von der Quelle genannte Wartezeit, sonst null.</param>
-    /// <param name="error">Der Grund im Klartext.</param>
+    /// <param name="id">The row.</param>
+    /// <param name="attempts">The new attempt counter.</param>
+    /// <param name="triedAtUtc">Moment of the attempt.</param>
+    /// <param name="retryAtUtc">Waiting time named by the source, otherwise null.</param>
+    /// <param name="error">The reason in plain text.</param>
     public void MarkAttempt(long id, int attempts, DateTime triedAtUtc, DateTime? retryAtUtc, string? error)
     {
         string state = attempts >= MaxAttempts ? ReportJob.StateFailed : ReportJob.StatePending;
@@ -305,11 +305,11 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M891: alles Abgelaufene löschen — egal in welchem Zustand. Läuft beim Lauf-Start, im
-    /// Refresh-Task und beim Reset.
+    /// F-M891: delete everything expired — regardless of the state. Runs at run start, in the
+    /// refresh task and on reset.
     /// </summary>
-    /// <param name="nowUtc">Der Bezugszeitpunkt.</param>
-    /// <returns>Die Zahl der gelöschten Zeilen.</returns>
+    /// <param name="nowUtc">The reference moment.</param>
+    /// <returns>The number of deleted rows.</returns>
     public int PurgeExpired(DateTime nowUtc)
     {
         using SqliteConnection conn = Open();
@@ -328,24 +328,24 @@ WHERE id = $id;";
     }
 
     /// <summary>
-    /// F-M921 (Betreiber-Anweisung 06.12.2026: „Wie in Meldedatenbank. Kann auch in die
-    /// Meldedatenbank"): ein Kandidat, dessen Inhalt nach dem Abruf als bereits bekannt erkannt
-    /// wurde, wird für die Vorhaltezeit der Meldedatenbank gesperrt — <b>65 Tage</b>, ausdrücklich
-    /// nicht für immer (F-M891: „permanent nein"). Bis hierher galt die Sperre nur im laufenden
-    /// Lauf; jeder neue Lauf holte dieselben Bytes erneut und zählte sie erneut als „after fetch
-    /// rejected" (gemessen 06.12.2026: 88 solcher Zeilen am Tag gegen 35 gespeicherte Dateien).
+    /// F-M921 (operator instruction 06.12.2026: "As in the report database. Can also go into the
+    /// report database"): a candidate whose content was recognized as already known after the fetch
+    /// is blocked for the retention period of the report database — <b>65 days</b>, explicitly
+    /// not forever (F-M891: "permanently no"). Until here the block applied only within the running
+    /// run; every new run fetched the same bytes again and counted them again as "after fetch
+    /// rejected" (measured 06.12.2026: 88 such rows per day against 35 stored files).
     /// <para>
-    /// Die Zeile lebt in derselben Datei wie die Meldungen und wird von <see cref="PurgeDuplicates"/>
-    /// mit demselben Alter abgeräumt.
+    /// The row lives in the same file as the reports and is cleared by <see cref="PurgeDuplicates"/>
+    /// at the same age.
     /// </para>
     /// </summary>
-    /// <param name="candidateKey">Der Kandidatenschlüssel (Quelle, Kennung, Sprache, Release).</param>
-    /// <param name="source">Der Anzeigename der Quelle.</param>
-    /// <param name="language">Die Sprache des Kandidaten.</param>
-    /// <param name="releaseName">Der Release-Name des Kandidaten.</param>
-    /// <param name="mediaItem">Die Datei, an der der Abruf lief.</param>
-    /// <param name="nowUtc">Jetzt (UTC); leer heißt Systemzeit.</param>
-    /// <returns><c>true</c>, wenn die Sperre steht.</returns>
+    /// <param name="candidateKey">The candidate key (source, id, language, release).</param>
+    /// <param name="source">The display name of the source.</param>
+    /// <param name="language">The language of the candidate.</param>
+    /// <param name="releaseName">The release name of the candidate.</param>
+    /// <param name="mediaItem">The file on which the fetch ran.</param>
+    /// <param name="nowUtc">Now (UTC); empty means system time.</param>
+    /// <returns><c>true</c> when the block stands.</returns>
     public bool RememberDuplicate(
         string candidateKey,
         string source,
@@ -383,10 +383,10 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery() > 0;
     }
 
-    /// <summary>F-M921: steht für diesen Kandidaten noch eine Sperre?</summary>
-    /// <param name="candidateKey">Der Kandidatenschlüssel.</param>
-    /// <param name="nowUtc">Jetzt (UTC); leer heißt Systemzeit.</param>
-    /// <returns><c>true</c>, wenn der Kandidat gesperrt ist (kein Abruf).</returns>
+    /// <summary>F-M921: is a block still standing for this candidate?</summary>
+    /// <param name="candidateKey">The candidate key.</param>
+    /// <param name="nowUtc">Now (UTC); empty means system time.</param>
+    /// <returns><c>true</c> when the candidate is blocked (no fetch).</returns>
     public bool IsDuplicateBlocked(string candidateKey, DateTime? nowUtc = null)
     {
         if (string.IsNullOrWhiteSpace(candidateKey) || !File.Exists(_path))
@@ -403,9 +403,9 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteScalar() is not null;
     }
 
-    /// <summary>F-M921: alle noch geltenden Sperren — einmal je Lauf gelesen, nicht je Kandidat.</summary>
-    /// <param name="nowUtc">Jetzt (UTC).</param>
-    /// <returns>Die Schlüssel der gesperrten Kandidaten.</returns>
+    /// <summary>F-M921: all blocks still in force — read once per run, not per candidate.</summary>
+    /// <param name="nowUtc">Now (UTC).</param>
+    /// <returns>The keys of the blocked candidates.</returns>
     public HashSet<string> LiveDuplicateKeys(DateTime nowUtc)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -430,9 +430,9 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return keys;
     }
 
-    /// <summary>F-M921: abgelaufene Sperren abräumen (dieselbe Vorhaltezeit wie die Meldungen).</summary>
-    /// <param name="nowUtc">Jetzt (UTC).</param>
-    /// <returns>Die Zahl der entfernten Sperren.</returns>
+    /// <summary>F-M921: clear expired blocks (the same retention as the reports).</summary>
+    /// <param name="nowUtc">Now (UTC).</param>
+    /// <returns>The number of removed blocks.</returns>
     public int PurgeDuplicates(DateTime nowUtc)
     {
         if (!File.Exists(_path))
@@ -447,8 +447,8 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M921: alle Sperren löschen (Reset-Scope <c>reports</c> nimmt sie mit).</summary>
-    /// <returns>Die Zahl der gelöschten Sperren.</returns>
+    /// <summary>F-M921: delete all blocks (reset scope <c>reports</c> takes them along).</summary>
+    /// <returns>The number of deleted blocks.</returns>
     public int ClearDuplicates()
     {
         if (!File.Exists(_path))
@@ -462,8 +462,8 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M891: alle Zeilen löschen (Reset-Scope <c>reports</c>).</summary>
-    /// <returns>Die Zahl der gelöschten Zeilen.</returns>
+    /// <summary>F-M891: delete all rows (reset scope <c>reports</c>).</summary>
+    /// <returns>The number of deleted rows.</returns>
     public int Clear()
     {
         if (!File.Exists(_path))
@@ -477,8 +477,8 @@ ON CONFLICT(candidate_key) DO UPDATE SET
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>F-M891: der Bestand in drei Zahlen — für Diagnose und Abnahme.</summary>
-    /// <returns>Offen, erledigt, aufgegeben.</returns>
+    /// <summary>F-M891: the store in three numbers — for diagnosis and acceptance.</summary>
+    /// <returns>Open, done, given up.</returns>
     public (int Pending, int Done, int Failed) Counts()
     {
         if (!File.Exists(_path))

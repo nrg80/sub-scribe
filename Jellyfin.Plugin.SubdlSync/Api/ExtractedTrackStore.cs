@@ -19,20 +19,20 @@ using System.Text;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M784 bis F-M788: der Zwischenspeicher für die ausgepackten Untertitelspuren — eine Spur, ein ZIP,
-/// im selben Ordner und unter derselben Decke wie die Archive.
+/// F-M784 to F-M788: the cache for the extracted subtitle tracks — one track, one ZIP,
+/// in the same folder and under the same roof as the archives.
 /// <para>
-/// WARUM: eine Spur muss den Medienbehälter verlassen, bevor sie irgendwohin geht. Bis 12.3.8.75 geschah
-/// das in jedem Lauf neu, und was dabei herauskam, wurde am Laufende weggeworfen
-/// (<see cref="RunWorkFiles"/>). Teuer ist daran nicht das Entpacken und nicht das Packen, sondern das
-/// LESEN des Behälters von der Platte — auf einem Wirt, dessen Platte länger steht als sein Speicher je
-/// belegt war, ist das genau der Posten, den man wegnimmt.
+/// WHY: a track has to leave the media container before it goes anywhere. Until 12.3.8.75 this
+/// happened afresh in every run, and what came out of it was thrown away at the end of the run
+/// (<see cref="RunWorkFiles"/>). What is expensive about it is not unpacking and not packing, but
+/// READING the container from disk — on a host whose disk lasts longer than its memory was ever
+/// filled, that is exactly the item one takes away.
 /// </para>
 /// <para>
-/// WAS HIER NICHT PASSIERT: es wird kein Hash über den Behälter gerechnet. Ein Inhaltshash kostet ein
-/// vollständiges Lesen der Datei — dieselbe Arbeit, die der Speicher ersparen soll; ihn vor dem
-/// Nachschlagen zu zahlen machte jeden Treffer so teuer wie einen Fehltreffer. Der Name entsteht aus
-/// Werten, die ein Blick auf die Datei ohnehin liefert.
+/// WHAT DOES NOT HAPPEN HERE: no hash is computed over the container. A content hash costs a
+/// full read of the file — the same work the cache is meant to save; paying it before the lookup
+/// would make every hit as expensive as a miss. The name is built from
+/// values that a look at the file yields anyway.
 /// </para>
 /// </summary>
 public static class ExtractedTrackStore
@@ -92,17 +92,17 @@ public static class ExtractedTrackStore
 
 
     /// <summary>
-    /// F-M1021 (Konzeptpapier "pack building without file access", Stufe 1): die inhaltliche Signatur
-    /// einer Untertitelspur. Sie enthaelt NUR, was den Text beschreibt — Codec, Titel, Forced, Default.
-    /// Das Sprachkennzeichen gehoert bewusst NICHT dazu: wird es nachtraeglich in den Container
-    /// geschrieben, aendert sich der Text nicht, und der abgelegte Text muss weiter gelten. Genau dieser
-    /// Fall liess am 13.12.2026 zwei Staffeln ein zweites Mal extrahieren.
+    /// F-M1021 (concept paper "pack building without file access", stage 1): the content signature
+    /// of a subtitle track. It contains ONLY what describes the text — codec, title, forced, default.
+    /// The language code deliberately does NOT belong to it: if it is written into the container
+    /// afterwards, the text does not change, and the stored text has to keep applying. Exactly this
+    /// case made two seasons extract a second time on 13.12.2026.
     /// </summary>
-    /// <param name="codec">Codec der Spur.</param>
-    /// <param name="title">Titel der Spur.</param>
-    /// <param name="forced">Forced-Kennzeichen.</param>
-    /// <param name="isDefault">Default-Kennzeichen.</param>
-    /// <returns>Die Signatur, oder null wenn nichts vorliegt.</returns>
+    /// <param name="codec">Codec of the track.</param>
+    /// <param name="title">Title of the track.</param>
+    /// <param name="forced">Forced flag.</param>
+    /// <param name="isDefault">Default flag.</param>
+    /// <returns>The signature, or null when nothing is present.</returns>
     public static string? SignatureOf(string? codec, string? title, bool forced, bool isDefault)
     {
         if (codec == null && title == null)
@@ -119,13 +119,13 @@ public static class ExtractedTrackStore
     }
 
     /// <summary>
-    /// F-M1021: der inhaltliche Schluessel einer Spur. Er traegt Item, Position und Signatur — keine
-    /// Groesse und keine Zeit. Ein Schreibvorgang in die Datei macht ihn damit nicht ungueltig.
+    /// F-M1021: the content key of a track. It carries item, position and signature — no
+    /// size and no time. A write into the file therefore does not invalidate it.
     /// </summary>
-    /// <param name="itemId">Kennung des Medieneintrags.</param>
-    /// <param name="position">Position der Spur.</param>
-    /// <param name="signature">Die Signatur aus <see cref="SignatureOf"/>.</param>
-    /// <returns>Der Schluessel, oder null.</returns>
+    /// <param name="itemId">Identifier of the media item.</param>
+    /// <param name="position">Position of the track.</param>
+    /// <param name="signature">The signature from <see cref="SignatureOf"/>.</param>
+    /// <returns>The key, or null.</returns>
     public static string? ContentKeyFor(string? itemId, int position, string? signature)
     {
         if (string.IsNullOrWhiteSpace(itemId) || string.IsNullOrWhiteSpace(signature))
@@ -163,16 +163,16 @@ public static class ExtractedTrackStore
         => TryGet(store, itemId, mediaPath, position, null, out text);
 
     /// <summary>
-    /// F-M1021: liest eine Spur. Zuerst der genaue Schluessel (Groesse und Zeit passen), danach der
-    /// inhaltliche — der greift, wenn die Datei nur angefasst oder umgetaggt wurde.
+    /// F-M1021: reads a track. First the exact key (size and time match), then the
+    /// content one — that one applies when the file was merely touched or re-tagged.
     /// </summary>
-    /// <param name="store">Der gemeinsame Speicher.</param>
-    /// <param name="itemId">Kennung des Medieneintrags.</param>
-    /// <param name="mediaPath">Pfad des Behaelters.</param>
-    /// <param name="position">Position der Spur.</param>
-    /// <param name="signature">Signatur der Spur, oder null.</param>
-    /// <param name="text">Der gefundene Text.</param>
-    /// <returns>True, wenn ein brauchbarer Eintrag antwortet.</returns>
+    /// <param name="store">The shared store.</param>
+    /// <param name="itemId">Identifier of the media item.</param>
+    /// <param name="mediaPath">Path of the container.</param>
+    /// <param name="position">Position of the track.</param>
+    /// <param name="signature">Signature of the track, or null.</param>
+    /// <param name="text">The text that was found.</param>
+    /// <returns>True when a usable entry answers.</returns>
     public static bool TryGet(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, string? signature, out string? text)
     {
         if (TryGetExact(store, itemId, mediaPath, position, out text))
@@ -209,8 +209,8 @@ public static class ExtractedTrackStore
         text = Unpack(zip);
         if (text == null)
         {
-            // Ein Eintrag, der sich nicht mehr auspacken lässt, ist kein Treffer: er wird entfernt, nicht
-            // repariert (F-M787). Der nächste Lauf entpackt die Spur neu.
+            // An entry that can no longer be unpacked is not a hit: it is removed, not
+            // repaired (F-M787). The next run extracts the track afresh.
             store.Remove(key, "unreadable");
             return false;
         }
@@ -231,16 +231,16 @@ public static class ExtractedTrackStore
         => Put(store, itemId, mediaPath, position, null, text);
 
     /// <summary>
-    /// F-M1021: legt eine Spur ab — unter dem genauen Schluessel UND unter dem inhaltlichen. Der
-    /// inhaltliche ueberlebt ein spaeteres Umtaggen der Datei.
+    /// F-M1021: stores a track — under the exact key AND under the content one. The
+    /// content one survives a later re-tagging of the file.
     /// </summary>
-    /// <param name="store">Der gemeinsame Speicher.</param>
-    /// <param name="itemId">Kennung des Medieneintrags.</param>
-    /// <param name="mediaPath">Pfad des Behaelters.</param>
-    /// <param name="position">Position der Spur.</param>
-    /// <param name="signature">Signatur der Spur, oder null.</param>
-    /// <param name="text">Der Untertiteltext.</param>
-    /// <returns>True, wenn geschrieben wurde.</returns>
+    /// <param name="store">The shared store.</param>
+    /// <param name="itemId">Identifier of the media item.</param>
+    /// <param name="mediaPath">Path of the container.</param>
+    /// <param name="position">Position of the track.</param>
+    /// <param name="signature">Signature of the track, or null.</param>
+    /// <param name="text">The subtitle text.</param>
+    /// <returns>True when it was written.</returns>
     public static bool Put(ArchiveDiskCache? store, string? itemId, string? mediaPath, int position, string? signature, string? text)
     {
         if (store == null || string.IsNullOrEmpty(text))

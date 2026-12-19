@@ -9,59 +9,59 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
 /// <summary>
-/// F-M596: haelt bis zu drei Dateien extrahiert bereit, waehrend die aktuelle noch sendet.
+/// F-M596: keeps up to three files extracted and ready while the current one is still being sent.
 /// <para>
-/// Operator-Anweisung 18.11.2026 („Das wäre aber sophisticated. Kriegen wir das sicher abgewickelt?" —
-/// „Ja"), nach der ersten Messung nachgezogen („Unbedingt"). Messung 1 (26 Spuren, Einstellung 500/h):
-/// Abstand Median 10,0 s = 7,6 s Vorbereitung, 0,2 s Warten, 2,3 s Uebertragung — und der Vorlauf wurde
-/// nur in **2 von 26** Spuren benutzt. Grund: die Kette bricht bei uebersprungenen Dateien. Der Vorlauf
-/// galt der naechsten Datei, die der Kopf-Ausstieg dann uebersprang, und die naechste, die wirklich
-/// lief, fing kalt bei ~8 s an.
+/// Operator instruction 18.11.2026 ("That would be sophisticated, though. Can we handle that reliably?" —
+/// "Yes"), tightened after the first measurement ("Absolutely"). Measurement 1 (26 tracks, setting 500/h):
+/// spacing median 10.0 s = 7.6 s preparation, 0.2 s wait, 2.3 s transfer — and the lookahead was
+/// used in only **2 of 26** tracks. Reason: the chain breaks on skipped files. The lookahead
+/// targeted the next file, which the head exit then skipped, and the next one that actually
+/// ran started cold at ~8 s.
 /// </para>
 /// <para>
-/// Deshalb jetzt eine kleine Pumpe: der Lauf meldet bis zu DREI kommende Kandidaten an
-/// (<see cref="Plan"/>), die Pumpe extrahiert sie nacheinander — immer nur eine Datei gleichzeitig,
-/// nie zwei ffmpeg-Prozesse — und legt das Ergebnis ab. Faellt eine Datei unterwegs weg (uebersprungen),
-/// verschwindet ihr Ergebnis beim naechsten Plan wieder. Der Speicherbedarf ist der Text von hoechstens
-/// drei Dateien (wenige MB je Datei).
+/// So now a small pump: the run registers up to THREE upcoming candidates
+/// (<see cref="Plan"/>), the pump extracts them one after another — only ever one file at a time,
+/// never two ffmpeg processes — and stores the result. If a file drops out on the way (skipped),
+/// its result disappears again with the next plan. Memory use is the text of at most
+/// three files (a few MB per file).
 /// </para>
 /// <para>
-/// Was dadurch NICHT passiert: keine zweite Verbindung, keine zweite Quelle, kein vorgezogenes Urteil,
-/// keine vorgezogene Zeile im Store, keine Aenderung der Reihenfolge. Die Extraktion liest eine Datei
-/// und schreibt Textdateien in ein temporaeres Verzeichnis; alles, was zaehlt oder schreibt, bleibt im
-/// Lauf an seinem Platz. Ein verworfener Vorlauf ist deshalb folgenlos. Ein Abbruch des Laufs beendet
-/// den ffmpeg-Prozess wirklich (F-M596 in <see cref="FfmpegTools"/>).
+/// What does NOT happen because of this: no second connection, no second source, no premature verdict,
+/// no premature row in the store, no change of order. Extraction reads a file
+/// and writes text files into a temporary directory; everything that counts or writes stays
+/// in the run where it belongs. A discarded lookahead is therefore without consequence. Cancelling the run really
+/// ends the ffmpeg process (F-M596 in <see cref="FfmpegTools"/>).
 /// </para>
 /// </summary>
 public sealed class ExtractionLookahead : IDisposable
 {
-    /// <summary>Wie viele Dateien hoechstens im Voraus bereitgehalten werden.</summary>
+    /// <summary>How many files are kept ready in advance at most.</summary>
     private const int MaxKandidaten = 3;
 
     private readonly object _lock = new();
 
-    /// <summary>Fertige oder laufende Extraktionen, je Datei.</summary>
+    /// <summary>Finished or running extractions, per file.</summary>
     private readonly Dictionary<string, Task<(Dictionary<int, string?> Texts, int ExitCode)>> _laeufe =
         new(StringComparer.Ordinal);
 
-    /// <summary>Die angemeldeten Kandidaten in Reihenfolge.</summary>
+    /// <summary>The registered candidates in order.</summary>
     private readonly List<string> _plan = new();
 
-    /// <summary>Die Positionen, die fuer eine Datei vorbereitet wurden.</summary>
+    /// <summary>The positions prepared for a file.</summary>
     private readonly Dictionary<string, List<int>> _positionen = new(StringComparer.Ordinal);
 
     private Task? _pumpe;
     private CancellationTokenSource? _cts;
 
     /// <summary>
-    /// Meldet die kommenden Kandidaten an (hoechstens <see cref="MaxKandidaten"/>, in Reihenfolge) und
-    /// startet die Pumpe, falls sie nicht schon laeuft. Der Aufruf kehrt sofort zurueck.
+    /// Registers the upcoming candidates (at most <see cref="MaxKandidaten"/>, in order) and
+    /// starts the pump if it is not already running. The call returns immediately.
     /// </summary>
-    /// <param name="kandidaten">Datei und Positionen, naechste zuerst.</param>
-    /// <param name="ffmpegPath">Der ffmpeg-Binary.</param>
-    /// <param name="logger">Protokoll.</param>
-    /// <param name="config">Konfiguration (nur Lesen).</param>
-    /// <param name="ct">Abbruch des Laufs.</param>
+    /// <param name="kandidaten">File and positions, next one first.</param>
+    /// <param name="ffmpegPath">The ffmpeg binary.</param>
+    /// <param name="logger">Log.</param>
+    /// <param name="config">Configuration (read only).</param>
+    /// <param name="ct">Cancellation of the run.</param>
     public void Plan(
         IEnumerable<(string Path, List<int> Positions)> kandidaten,
         string ffmpegPath,
@@ -83,8 +83,8 @@ public sealed class ExtractionLookahead : IDisposable
                 _positionen[pfad] = positionen;
             }
 
-            // Was nicht mehr im Plan steht, ist unterwegs weggefallen (uebersprungen): ein fertiges
-            // Ergebnis wegwerfen, damit weder Speicher noch ein toter Lauf liegen bleibt.
+            // Anything no longer in the plan dropped out on the way (skipped): discard a finished
+            // result so that neither memory nor a dead run is left behind.
             foreach (string alt in _laeufe.Keys.Where(p => !_plan.Contains(p)).ToList())
             {
                 if (_laeufe[alt].IsCompleted)
@@ -108,17 +108,17 @@ public sealed class ExtractionLookahead : IDisposable
     }
 
     /// <summary>
-    /// Nimmt das vorgezogene Ergebnis, wenn diese Datei vorbereitet wurde und ALLE geforderten
-    /// Positionen gedeckt sind — sonst wird normal extrahiert. Eine halbe Antwort waere schlimmer als
-    /// eine frische Frage.
+    /// Takes the pre-computed result when this file was prepared and ALL requested
+    /// positions are covered — otherwise extraction happens normally. Half an answer would be worse than
+    /// a fresh question.
     /// </summary>
-    /// <param name="mediaPath">Die Datei, die jetzt dran ist.</param>
-    /// <param name="positions">Die jetzt gebrauchten Positionen.</param>
-    /// <param name="ffmpegPath">Der ffmpeg-Binary.</param>
-    /// <param name="logger">Protokoll.</param>
-    /// <param name="config">Konfiguration (nur Lesen).</param>
-    /// <param name="ct">Abbruch des Laufs.</param>
-    /// <returns>Texte, Exit-Code und ob das Ergebnis aus dem Vorlauf kam.</returns>
+    /// <param name="mediaPath">The file that is up now.</param>
+    /// <param name="positions">The positions needed now.</param>
+    /// <param name="ffmpegPath">The ffmpeg binary.</param>
+    /// <param name="logger">Log.</param>
+    /// <param name="config">Configuration (read only).</param>
+    /// <param name="ct">Cancellation of the run.</param>
+    /// <returns>Texts, exit code and whether the result came from the lookahead.</returns>
     public async Task<(Dictionary<int, string?> Texts, int ExitCode, bool FromLookahead)> TakeOrExtractAsync(
         string mediaPath,
         IReadOnlyList<int> positions,
@@ -151,16 +151,16 @@ public sealed class ExtractionLookahead : IDisposable
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                // Der Vorlauf wurde beendet (Plan ersetzt) — dann eben frisch.
+                // The lookahead was stopped (plan replaced) — then fresh.
             }
             catch (Exception ex)
             {
-                // Ein gescheiterter Vorlauf ist kein Urteil: frisch versuchen.
+                // A failed lookahead is no verdict: try fresh.
                 logger.LogDebug("[Sub Scribe] look-ahead extraction failed for {File}: {Msg}", mediaPath, ex.Message);
             }
         }
 
-        // F-M613: erst die Pumpe freigeben, dann selbst extrahieren — nie zwei ffmpeg gleichzeitig.
+        // F-M613: release the pump first, then extract ourselves — never two ffmpeg at once.
         Freigeben();
         var frisch = await FfmpegTools.ExtractAllAsync(ffmpegPath, mediaPath, positions, logger, config, ct)
             .ConfigureAwait(false);
@@ -168,9 +168,9 @@ public sealed class ExtractionLookahead : IDisposable
     }
 
     /// <summary>
-    /// F-M613: gibt die Pumpe frei, bevor der Lauf selbst extrahiert — es soll nie zwei ffmpeg
-    /// gleichzeitig geben. Ein Plan, der danach noch gebraucht wird, meldet sich neu an und startet
-    /// die Pumpe wieder.
+    /// F-M613: releases the pump before the run extracts itself — there should never be two ffmpeg
+    /// at once. A plan still needed afterwards registers again and starts
+    /// the pump again.
     /// </summary>
     public void Freigeben()
     {
@@ -191,7 +191,7 @@ public sealed class ExtractionLookahead : IDisposable
         }
         catch (Exception)
         {
-            // Eine bereits entsorgte Quelle ist kein Fehler des Laufs.
+            // An already disposed source is not an error of the run.
         }
 
         if (pumpe != null)
@@ -202,12 +202,12 @@ public sealed class ExtractionLookahead : IDisposable
             }
             catch (Exception)
             {
-                // Ein verworfener Vorlauf ist kein Fehler des Laufs.
+                // A discarded lookahead is not an error of the run.
             }
         }
     }
 
-    /// <summary>Beendet die Pumpe und den laufenden ffmpeg-Prozess.</summary>
+    /// <summary>Stops the pump and the running ffmpeg process.</summary>
     public void Dispose()
     {
         Task? pumpe;
@@ -224,7 +224,7 @@ public sealed class ExtractionLookahead : IDisposable
             }
             catch (Exception)
             {
-                // Cancel/Dispose auf einer bereits entsorgten Quelle ist kein Fehler des Laufs.
+                // Cancel/Dispose on an already disposed source is not an error of the run.
             }
 
             _cts = null;
@@ -238,12 +238,12 @@ public sealed class ExtractionLookahead : IDisposable
         {
             try
             {
-                // Kurz warten, damit der Abbruch greift und ffmpeg beendet ist, bevor der Lauf endet.
+                // Wait briefly so the cancellation takes effect and ffmpeg has ended before the run ends.
                 pumpe.Wait(TimeSpan.FromSeconds(5));
             }
             catch (Exception)
             {
-                // Ein verworfener Vorlauf ist kein Fehler des Laufs.
+                // A discarded lookahead is not an error of the run.
             }
         }
 
@@ -261,14 +261,14 @@ public sealed class ExtractionLookahead : IDisposable
     }
 
     /// <summary>
-    /// F-M596: die Pumpe — arbeitet den Plan der Reihe nach ab, immer eine Datei gleichzeitig, und
-    /// hoert auf, sobald nichts mehr offen ist. Sie laeuft nur, solange Kandidaten angemeldet sind.
+    /// F-M596: the pump — works through the plan in order, always one file at a time, and
+    /// stops as soon as nothing is left open. It runs only while candidates are registered.
     /// </summary>
-    /// <param name="ffmpegPath">Der ffmpeg-Binary.</param>
-    /// <param name="logger">Protokoll.</param>
-    /// <param name="config">Konfiguration (nur Lesen).</param>
-    /// <param name="ct">Abbruch des Laufs.</param>
-    /// <returns>Ein Task, der endet, wenn der Plan abgearbeitet ist.</returns>
+    /// <param name="ffmpegPath">The ffmpeg binary.</param>
+    /// <param name="logger">Log.</param>
+    /// <param name="config">Configuration (read only).</param>
+    /// <param name="ct">Cancellation of the run.</param>
+    /// <returns>A task that ends when the plan has been worked through.</returns>
     private async Task PumpeAsync(string ffmpegPath, ILogger logger, PluginConfiguration config, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -313,12 +313,12 @@ public sealed class ExtractionLookahead : IDisposable
             }
             catch (Exception)
             {
-                // Ergebnis oder Fehlschlag steht im Task; der Nehmer entscheidet.
+                // Result or failure sits in the task; the receiver decides.
             }
 
             lock (_lock)
             {
-                // Weggefallen, waehrend extrahiert wurde: Ergebnis nicht aufheben.
+                // Dropped out while extracting: do not keep the result.
                 if (!_plan.Contains(naechste))
                 {
                     _laeufe.Remove(naechste);

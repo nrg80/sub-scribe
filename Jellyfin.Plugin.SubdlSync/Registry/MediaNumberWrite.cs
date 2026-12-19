@@ -11,26 +11,26 @@
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
 /// <summary>
-/// F-M517: WIE eine Gegenseiten-Nummer (<c>MsubMovieId</c>, <c>TvstShowId</c>) ans Medium kam.
+/// F-M517: HOW a counterpart-site number (<c>MsubMovieId</c>, <c>TvstShowId</c>) reached the media item.
 /// <para>
-/// Die Antwort ist Teil des Ergebnisses, nicht Schmuck: eine Zeile, die „gespeichert" behauptet,
-/// ohne zu sagen wodurch, war der Defekt — der Medien-Hash fehlt bei einer Datei, die noch keinen
-/// OSHash-Eintrag hat (oder deren Datei nicht lesbar ist), und dann schrieb der alte Weg stumm
-/// nichts, während die Logzeile „gespeichert" sagte.
+/// The answer is part of the result, not decoration: a line that claims "stored"
+/// without saying by what was the defect — the media hash is missing for a file that has no
+/// OSHash entry yet (or whose file is unreadable), and then the old path silently wrote
+/// nothing while the log line said "stored".
 /// </para>
 /// </summary>
 public enum MediaNumberWrite
 {
-    /// <summary>Nichts geschrieben: kein Medien-Hash UND keine eindeutige Zeile mit diesem Pfad.</summary>
+    /// <summary>Nothing written: no media hash AND no unique row with this path.</summary>
     None = 0,
 
-    /// <summary>Über den Medien-Hash — die Zeile, deren Id der Hash ist.</summary>
+    /// <summary>Via the media hash — the row whose id is the hash.</summary>
     ByHash = 1,
 
     /// <summary>
-    /// Über den PFAD: kein Hash bekannt, aber genau EINE Medienzeile trägt diesen Pfad
-    /// (<see cref="Data.FileEntity.Path"/>). Dieselbe Spalte wird geschrieben, nur die Zeile wird
-    /// anders gefunden.
+    /// Via the PATH: no hash known, but exactly ONE media row carries this path
+    /// (<see cref="Data.FileEntity.Path"/>). The same column is written, only the row is
+    /// found differently.
     /// </summary>
     ByPath = 2,
 }

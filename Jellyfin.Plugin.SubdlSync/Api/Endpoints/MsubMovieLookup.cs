@@ -18,19 +18,19 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M734: die SEITE dieser Frage — „gibt es den Film, und darf ich ihn anlegen?" — ohne unseren Bestand.
+/// F-M734: the SITE side of this question — "does the movie exist, and may I create it?" — without our library.
 /// <para>
-/// Bis hierher steckte genau diese Logik in <see cref="MsubMovieResolver"/>, zusammen mit dem Lesen und
-/// Schreiben der gespeicherten Nummer. Damit hing sie an zwei Welten. Hier steht nur die Seite: fragen,
-/// doppelte vermeiden, anlegen, nachsehen — und zurück kommt ein neutraler Zustand samt Kennung
-/// (<see cref="SourceTitleAnswer"/>). Die Nummer in den Bestand zu schreiben bleibt Sache des Ablaufs
-/// (Grenzregel a: die Engine kennt unseren Store nicht).
+/// Up to here exactly this logic sat in <see cref="MsubMovieResolver"/>, together with reading and
+/// writing the stored number. That tied it to two worlds. Here stands only the site: ask,
+/// avoid duplicates, create, look up — and what comes back is a neutral state plus identifier
+/// (<see cref="SourceTitleAnswer"/>). Writing the number into the library stays the flow's business
+/// (boundary rule a: the engine does not know our store).
 /// </para>
 /// <para>
-/// Die Regeln sind die von F-M513/F-M515, unverändert: eine Suchrunde beantwortet Auflösung UND
-/// Doppeleintrag-Schutz; „die Seite führt den Titel mit einem anderen Jahr" ist ein inhaltliches Nein
-/// (nichts anlegen); „nicht lesbar" ist kein Nein (nichts anlegen, nichts entscheiden); und ein 2xx ohne
-/// belegten Marker ist keine Anlage.
+/// The rules are those of F-M513/F-M515, unchanged: one search round answers resolution AND
+/// duplicate protection; "the site carries the title with a different year" is a substantive no
+/// (create nothing); "not readable" is no no (create nothing, decide nothing); and a 2xx without
+/// a documented marker is no creation.
 /// </para>
 /// </summary>
 public sealed class MsubMovieLookup
@@ -41,8 +41,8 @@ public sealed class MsubMovieLookup
     /// <summary>
     /// Initializes a new instance of the <see cref="MsubMovieLookup"/> class.
     /// </summary>
-    /// <param name="client">Der Client der Filmseite.</param>
-    /// <param name="logger">Optionaler Logger.</param>
+    /// <param name="client">The movie site's client.</param>
+    /// <param name="logger">Optional logger.</param>
     public MsubMovieLookup(MovieSubtitlesClient client, ILogger? logger = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -50,13 +50,13 @@ public sealed class MsubMovieLookup
     }
 
     /// <summary>
-    /// F-M734: sucht den Film und legt ihn an, wenn er fehlt.
+    /// F-M734: searches for the movie and creates it when it is missing.
     /// </summary>
-    /// <param name="title">Der Titel aus dem TMDb-Datensatz.</param>
-    /// <param name="year">Das Jahr aus dem TMDb-Datensatz.</param>
-    /// <param name="dryRun">True: nichts anlegen — dann gibt es auch kein Urteil.</param>
+    /// <param name="title">The title from the TMDb record.</param>
+    /// <param name="year">The year from the TMDb record.</param>
+    /// <param name="dryRun">True: create nothing — then there is no verdict either.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Was geschah, samt Kennung, wenn die Seite eine nennt.</returns>
+    /// <returns>What happened, together with the identifier when the site names one.</returns>
     public async Task<SourceTitleAnswer> FindOrCreateAsync(
         string? title, int? year, bool dryRun, CancellationToken ct)
     {
@@ -66,8 +66,8 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: "the record names no usable title");
         }
 
-        // Ohne Jahr ist der Namensvergleich der Seite nicht eng genug (`filter=dune` antwortet fünf
-        // Filme), und ein geratener Treffer wäre eine Nummer, die einen anderen Film meint (F-M508).
+        // Without a year the site's name comparison is not tight enough (`filter=dune` answers five
+        // movies), and a guessed hit would be a number that means a different movie (F-M508).
         if (year is not > 0)
         {
             return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: "the record names no year");
@@ -76,7 +76,7 @@ public sealed class MsubMovieLookup
         MovieSubtitlesAddCheck check;
         try
         {
-            // EINE Runde: Auflösung und Doppeleintrag-Schutz (F-M513).
+            // ONE round: resolution and duplicate protection (F-M513).
             check = await _client.CheckForAddAsync(name, year.Value, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -106,11 +106,11 @@ public sealed class MsubMovieLookup
 
         if (check.Status == MovieSubtitlesAddStatus.Unclear)
         {
-            // Keine lesbare Antwort: „gibt es nicht" ist damit NICHT belegt — also nicht anlegen.
+            // No readable answer: "does not exist" is therefore NOT proven — so do not create.
             return new SourceTitleAnswer(SourceTitleState.Unclear, Reason: "the search answered nothing readable");
         }
 
-        // ---- kein Treffer, und die Suche war lesbar: anlegen --------------------------------------
+        // ---- no hit, and the search was readable: create ------------------------------------------
         MovieSubtitlesAddMovie nutzlast;
         try
         {
@@ -123,7 +123,7 @@ public sealed class MsubMovieLookup
 
         if (dryRun)
         {
-            // F-M22: der Trockenlauf hinterlässt keine Spur — und er entscheidet auch nichts.
+            // F-M22: the dry run leaves no trace — and it decides nothing either.
             return new SourceTitleAnswer(
                 SourceTitleState.NotAskable,
                 Reason: $"dry run: the form body for '{name}' ({year.Value}) was built, nothing sent");
@@ -144,7 +144,7 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.Unclear, Reason: ex.Message);
         }
 
-        // F-M515: „existiert schon" und die Nachsuche nennt den Film → diese Nummer nehmen.
+        // F-M515: "already exists" and the follow-up search names the movie → take this number.
         if (angelegt.Outcome == MovieSubtitlesAddOutcome.Exists)
         {
             return new SourceTitleAnswer(
@@ -153,7 +153,7 @@ public sealed class MsubMovieLookup
                 "the page said it exists already — the id comes from the follow-up search");
         }
 
-        // F-M515 (live gemessen): „existiert schon", die Suche nennt aber keine Id.
+        // F-M515 (measured live): "already exists", but the search names no id.
         if (angelegt.Outcome == MovieSubtitlesAddOutcome.ExistsUnknownId)
         {
             return new SourceTitleAnswer(SourceTitleState.ExistsWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
@@ -164,21 +164,21 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.Created, Id(angelegt.MovieId));
         }
 
-        // ANGELEGT, ID NICHT LESBAR: der POST wurde angenommen, die Nachsuche nennt den Film nicht.
+        // CREATED, ID NOT READABLE: the POST was accepted, the follow-up search does not name the movie.
         if (angelegt.Outcome == MovieSubtitlesAddOutcome.CreatedIdUnknown)
         {
             return new SourceTitleAnswer(SourceTitleState.CreatedWithoutId, Reason: angelegt.Response ?? angelegt.Reason);
         }
 
-        // 2xx ohne Marker ist KEINE Anlage (F-M515); kein 2xx ist eine Ablehnung. Beides ist ein Nein
-        // dieser Adresse für dieses Medium.
+        // 2xx without a marker is NO creation (F-M515); no 2xx is a rejection. Both are a no
+        // from this address for this medium.
         return new SourceTitleAnswer(
             SourceTitleState.NotFound,
             Reason: angelegt.Response ?? angelegt.Reason ?? angelegt.Outcome);
     }
 
-    /// <summary>F-M734: die Kennung als Zeichenkette — die Grenze führt keine fremde Kennungsform.</summary>
-    /// <param name="id">Die Nummer der Seite.</param>
-    /// <returns>Die Kennung, oder null.</returns>
+    /// <summary>F-M734: the identifier as a string — the boundary carries no foreign identifier shape.</summary>
+    /// <param name="id">The site's number.</param>
+    /// <returns>The identifier, or null.</returns>
     private static string? Id(int? id) => id is > 0 ? id.Value.ToString(CultureInfo.InvariantCulture) : null;
 }

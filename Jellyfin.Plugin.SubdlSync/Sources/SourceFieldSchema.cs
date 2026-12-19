@@ -15,9 +15,9 @@ using System.Linq;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M683: die Art eines Einstellungsfelds. Die Art entscheidet, wie das Feld angezeigt und wie sein
-/// Wert geprüft wird — und ob der Wert jemals zurückgegeben werden darf (<see cref="SourceFieldKind.Secret"/>
-/// nie).
+/// F-M683: the kind of a settings field. The kind decides how the field is shown and how its
+/// value is validated — and whether the value may ever be returned (<see cref="SourceFieldKind.Secret"/>
+/// never).
 /// </summary>
 public enum SourceFieldKind
 {
@@ -25,71 +25,71 @@ public enum SourceFieldKind
     Text,
 
     /// <summary>
-    /// Ein Geheimnis (Schlüssel, Kennwort, Zugang). Der Wert wird gespeichert, aber NIE ausgeliefert —
-    /// die Oberfläche erfährt nur, ob eines abgelegt ist.
+    /// A secret (key, password, access). The value is stored but NEVER handed out —
+    /// the UI only learns whether one is on file.
     /// </summary>
     Secret,
 
-    /// <summary>Eine Zahl, mit Grenzen (<see cref="SourceField.Min"/>/<see cref="SourceField.Max"/>).</summary>
+    /// <summary>A number, with bounds (<see cref="SourceField.Min"/>/<see cref="SourceField.Max"/>).</summary>
     Number,
 
     /// <summary>Ein Schalter (wahr/falsch).</summary>
     Switch,
 
-    /// <summary>Eine Auswahl aus <see cref="SourceField.Options"/>.</summary>
+    /// <summary>A choice from <see cref="SourceField.Options"/>.</summary>
     Choice,
 
-    /// <summary>Eine Adresse (http/https).</summary>
+    /// <summary>An address (http/https).</summary>
     Url,
 }
 
 /// <summary>
-/// F-M683: „dieses Feld nur zeigen, wenn jenes Feld diesen Wert hat" — der Grund, warum eine Engine
-/// ihre Felder FLEXIBEL einblenden kann, statt alle gleichzeitig zu zeigen.
+/// F-M683: "show this field only when that field has this value" — the reason why an engine
+/// can reveal its fields FLEXIBLY instead of showing them all at once.
 /// <para>
-/// Verglichen wird der WIRKSAME Wert des genannten Felds als Text (gespeicherter Wert, sonst die
-/// Vorgabe). Bei einem Geheimfeld ist der Wert nie lesbar; dort bedeutet <c>gesetzt</c> „ein Geheimnis
-/// ist abgelegt" und jeder andere Wert „keines".
+/// Compared is the EFFECTIVE value of the named field as text (stored value, otherwise the
+/// default). With a secret field the value is never readable; there <c>gesetzt</c> means "a secret
+/// is on file" and every other value "none".
 /// </para>
 /// </summary>
-/// <param name="Field">Der stabile Schlüssel des anderen Felds.</param>
-/// <param name="Value">Der erwartete Wert, als Text.</param>
+/// <param name="Field">The stable key of the other field.</param>
+/// <param name="Value">The expected value, as text.</param>
 public sealed record SourceFieldVisibility(string Field, string Value);
 
 /// <summary>
-/// F-M683: EIN Feld einer Quelle, so wie die Engine es erklärt — stabiler Schlüssel (der Speichername),
-/// deutsche Beschriftung, Art, Vorgabe, Pflicht, Hilfetext, Grenzen, Auswahlmöglichkeiten und die
-/// Bedingung, unter der es überhaupt sichtbar ist.
+/// F-M683: ONE field of a source, as the engine declares it — stable key (the storage name),
+/// German label, kind, default, required, help text, bounds, choices and the
+/// condition under which it is visible at all.
 /// <para>
-/// Die REIHENFOLGE der erklärten Felder ist die Reihenfolge, in der sie erscheinen — es gibt keine
-/// zweite Sortierung und keine Nummer, die daneben laufen könnte.
+/// The ORDER of the declared fields is the order in which they appear — there is no
+/// second sorting and no number that could run alongside.
 /// </para>
 /// <para>
-/// Der Feldbeschreiber ist ein DATEN-Träger und keine Logik: die Engine erklärt hier nur, was sie
-/// braucht. Gelesen wird über <see cref="SourceSettings"/>, geschrieben über
+/// The field descriptor is a DATA carrier and not logic: the engine only declares here what it
+/// needs. It is read via <see cref="SourceSettings"/>, written via
 /// <see cref="SourceSettingsFile"/>.
 /// </para>
 /// </summary>
-/// <param name="Key">Der stabile Schlüssel — zugleich der Name in der Datei der Engine.</param>
-/// <param name="Label">Die deutsche Beschriftung, kurz und sachlich.</param>
-/// <param name="Kind">Die Art des Felds.</param>
-/// <param name="Default">Die Vorgabe als Text (bei <see cref="SourceFieldKind.Switch"/> „true"/„false").</param>
-/// <param name="Required">Muss das Feld einen Wert haben, damit die Quelle einsatzbereit ist?</param>
-/// <param name="Help">Ein optionaler Hilfetext.</param>
-/// <param name="Min">Untere Grenze bei <see cref="SourceFieldKind.Number"/>.</param>
-/// <param name="Max">Obere Grenze bei <see cref="SourceFieldKind.Number"/>.</param>
-/// <param name="Options">Die Möglichkeiten bei <see cref="SourceFieldKind.Choice"/>.</param>
-/// <param name="VisibleWhen">Nur zeigen, wenn ein anderes Feld einen bestimmten Wert hat — oder null.</param>
+/// <param name="Key">The stable key — at the same time the name in the engine's file.</param>
+/// <param name="Label">The German label, short and factual.</param>
+/// <param name="Kind">The kind of the field.</param>
+/// <param name="Default">The default as text (for <see cref="SourceFieldKind.Switch"/> "true"/"false").</param>
+/// <param name="Required">Must the field have a value for the source to be ready?</param>
+/// <param name="Help">An optional help text.</param>
+/// <param name="Min">Lower bound for <see cref="SourceFieldKind.Number"/>.</param>
+/// <param name="Max">Upper bound for <see cref="SourceFieldKind.Number"/>.</param>
+/// <param name="Options">The possibilities for <see cref="SourceFieldKind.Choice"/>.</param>
+/// <param name="VisibleWhen">Show only when another field has a certain value — or null.</param>
 /// <param name="HelpUrl">
-/// F-M745: die Adresse, die der Hilfetext als Link tragen darf — oder null. Die Engine liefert
-/// weiterhin keinen Markup; sie nennt nur Adresse und das Wort, das im Text zum Link wird.
+/// F-M745: the address that the help text may carry as a link — or null. The engine still
+/// delivers no markup; it names only the address and the word that becomes a link in the text.
 /// </param>
-/// <param name="HelpLink">Das Wort im Hilfetext, das als Link erscheint (leer = kein Link).</param>
+/// <param name="HelpLink">The word in the help text that appears as a link (empty = no link).</param>
 /// <param name="Group">
-/// F-M693: wohin das Feld gehört, wenn es nicht als Zeile untereinander steht. <c>badges</c> ist die
-/// Reihe ganz oben auf der Karte: die vier Möglichkeiten einer Quelle — Upload, Download, Packs,
-/// Meldung —, jede mit ihrem eigenen Schalter (Betreiberansage 22.11.2026: „Badges upload /download
-/// /packs / report. Each with it's own toogle"). Leer heißt: eine gewöhnliche Zeile.
+/// F-M693: where the field belongs when it does not stand as a row among others. <c>badges</c> is the
+/// row at the very top of the card: the four possibilities of a source — upload, download, packs,
+/// report —, each with its own switch (operator statement 22.11.2026: "Badges upload /download
+/// /packs / report. Each with it's own toogle"). Empty means: an ordinary row.
 /// </param>
 public sealed record SourceField(
     string Key,
@@ -106,21 +106,21 @@ public sealed record SourceField(
     string? HelpUrl = null,
     string? HelpLink = null)
 {
-    /// <summary>F-M693: der Name der Gruppe für die Reihe der Möglichkeiten oben auf der Karte.</summary>
+    /// <summary>F-M693: the name of the group for the row of possibilities at the top of the card.</summary>
     public const string Badges = "badges";
 
     /// <summary>Gets a value indicating whether this is a secret — its value never leaves the plugin.</summary>
     public bool IsSecret => Kind == SourceFieldKind.Secret;
 
-    /// <summary>Gets F-M693: steht dieses Feld in der Reihe der Möglichkeiten oben auf der Karte?</summary>
+    /// <summary>Gets F-M693: does this field stand in the row of possibilities at the top of the card?</summary>
     public bool IsBadge => string.Equals(Group, Badges, StringComparison.Ordinal);
 
     /// <summary>
-    /// F-M683: der Name der Art, wie er in der Antwort des Endpunkts steht (<c>text</c>, <c>secret</c>,
+    /// F-M683: the name of the kind as it stands in the endpoint's answer (<c>text</c>, <c>secret</c>,
     /// <c>number</c>, <c>switch</c>, <c>choice</c>, <c>url</c>).
     /// </summary>
-    /// <param name="kind">Die Art.</param>
-    /// <returns>Der Name in Kleinschreibung.</returns>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The name in lower case.</returns>
     public static string KindName(SourceFieldKind kind) => kind switch
     {
         SourceFieldKind.Secret => "secret",
@@ -132,16 +132,16 @@ public sealed record SourceField(
     };
 
     /// <summary>
-    /// F-M683: prüft EINEN vom Aufrufer gelieferten Wert gegen die Erklärung dieses Felds.
+    /// F-M683: validates ONE value supplied by the caller against the declaration of this field.
     /// <para>
-    /// Geprüft wird, was die Erklärung hergibt: Pflicht (nicht leer), Grenzen einer Zahl, die
-    /// Möglichkeiten einer Auswahl, das Schema einer Adresse. Ein leerer Text ist bei einem Feld ohne
-    /// Pflicht ein gültiger Wert.
+    /// What is validated is what the declaration allows: required (not empty), the bounds of a number, the
+    /// possibilities of a choice, the scheme of an address. An empty text is a valid value
+    /// for a field without required.
     /// </para>
     /// </summary>
-    /// <param name="raw">Der Wert als Text, wie ihn die Oberfläche schickt.</param>
-    /// <param name="clean">Der zu speichernde Wert (getrimmt, Zahl in invariantischer Schreibweise).</param>
-    /// <returns>Der Grund, warum der Wert nicht gilt — oder null.</returns>
+    /// <param name="raw">The value as text, as the UI sends it.</param>
+    /// <param name="clean">The value to store (trimmed, number in invariant notation).</param>
+    /// <returns>The reason why the value does not apply — or null.</returns>
     public string? Validate(string? raw, out string clean)
     {
         clean = (raw ?? string.Empty).Trim();
@@ -171,7 +171,7 @@ public sealed record SourceField(
 
                 if (Max is { } max && zahl > max)
                 {
-                    return "Feld '" + Key + "' liegt über " + max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    return "field '" + Key + "' is above " + max.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
                 clean = zahl.ToString("R", System.Globalization.CultureInfo.InvariantCulture);

@@ -17,50 +17,50 @@ using Jellyfin.Plugin.SubScribe.Language;
 namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 
 /// <summary>
-/// Die Sprachen dieser Seite — sie stehen als KENNUNG IM PFAD: <c>/subtitles/&lt;film&gt;/&lt;kennung&gt;</c>.
-/// Die Tafel ist am 09.12.2026 aus 60 Filmen geerntet (Kennungen von den Filmseiten abgelesen, dann je
-/// Kennung eine Seite geöffnet und den ausgeschriebenen Namen gelesen): <b>59 Kennungen</b>, jede mit
-/// einer Seite und mindestens einem Eintrag.
+/// The languages of this site — they stand as a CODE IN THE PATH: <c>/subtitles/&lt;film&gt;/&lt;code&gt;</c>.
+/// The table was harvested on 09.12.2026 from 60 films (codes read off the film pages, then one page
+/// opened per code and the spelled-out name read): <b>59 codes</b>, each with
+/// a page and at least one entry.
 /// <para>
-/// Die Seite schreibt eigene Namen und macht eigene Fehler, die hier ausdrücklich stehen:
-/// <c>ukranian</c> (Ukrainian), <c>brazillian-portuguese</c>, <c>chinese-bg-code</c> (vereinfachtes
-/// Chinesisch, GB), <c>big_5_code</c> (traditionelles Chinesisch, Big5, mit UNTERSTRICH) und
-/// <c>english-german</c> (gemischte Ausgabe). Wer sie „richtig" schreibt, bekommt nichts.
+/// The site writes its own names and makes its own mistakes, which are listed here explicitly:
+/// <c>ukranian</c> (Ukrainian), <c>brazillian-portuguese</c>, <c>chinese-bg-code</c> (simplified
+/// Chinese, GB), <c>big_5_code</c> (traditional Chinese, Big5, with an UNDERSCORE) and
+/// <c>english-german</c> (mixed output). Whoever spells them "correctly" gets nothing.
 /// </para>
 /// <para>
-/// ZWEI KENNUNGEN TRAGEN EINEN UNTERSTRICH — <c>farsi_persian</c> und <c>big_5_code</c>. Der erste
-/// Erntelauf las nur <c>[a-z0-9-]</c> und übersah beide; Persisch stand deshalb fälschlich auf
-/// „führt die Seite nicht". Eine unbekannte Kennung antwortet übrigens NICHT mit 404, sondern liefert
-/// die ganze Filmliste unter fremden Sprachpfaden — deshalb prüft die Engine den ausgeschriebenen
-/// Sprachnamen jedes Eintrags gegen die gewünschte Sprache.
+/// TWO CODES CARRY AN UNDERSCORE — <c>farsi_persian</c> and <c>big_5_code</c>. The first
+/// harvest run read only <c>[a-z0-9-]</c> and missed both; Persian therefore wrongly stood as
+/// "the site does not carry it". An unknown code incidentally does NOT answer with 404, but returns
+/// the whole film list under foreign language paths — which is why the engine checks the spelled-out
+/// language name of every entry against the wanted language.
 /// </para>
 /// <para>
-/// Der ausgeschriebene Name ist die Wahrheit, die CSS-Klasse ist es nicht: auf JEDER Sprachseite steht
-/// <c>class='language farsi-persian'</c>, unabhängig von der Sprache. Ein Filter darauf findet nichts.
+/// The spelled-out name is the truth, the CSS class is not: on EVERY language page there is
+/// <c>class='language farsi-persian'</c>, regardless of the language. A filter on it finds nothing.
 /// </para>
 /// </summary>
 public static class Subf2mLanguages
 {
-    /// <summary>Kennung im Pfad → ISO-Kennzeichen (zwei- oder dreistellig, der Kanon macht daraus die Form des Bestands).</summary>
+    /// <summary>Code in the path → ISO code (two or three letters; the canon turns it into the store's form).</summary>
     private static readonly IReadOnlyDictionary<string, string> BySite = BuildBySite();
 
-    /// <summary>Ausgeschriebener Name (klein) → Kennung im Pfad.</summary>
+    /// <summary>Spelled-out name (lower case) → code in the path.</summary>
     private static readonly IReadOnlyDictionary<string, string> ByName = BuildByName();
 
-    /// <summary>ISO-Kennzeichen des Bestands → Kennung im Pfad.</summary>
+    /// <summary>ISO code of the store → code in the path.</summary>
     private static readonly IReadOnlyDictionary<string, string> ByIso = BuildByIso();
 
     /// <summary>
-    /// Gets die geschlossene Liste der Sprachkennungen dieser Seite — 59 Stück.
+    /// Gets the closed list of the language codes of this site — 59 of them.
     /// </summary>
     public static IReadOnlyList<string> Supported => BySite.Keys.ToList();
 
     /// <summary>
-    /// Der Code, den die Seite im Pfad versteht: aus einem ISO-Kennzeichen (zwei- oder dreistellig),
-    /// aus einem Namen der Seite oder aus einer Angabe mit Region.
+    /// The code the site understands in the path: from an ISO code (two or three letters), from a
+    /// name of the site, or from a spec that carries a region.
     /// </summary>
-    /// <param name="code">Der ankommende Code, in beliebiger Schreibweise.</param>
-    /// <returns>Eine Kennung aus <see cref="Supported"/>, oder null.</returns>
+    /// <param name="code">The incoming code, in any spelling.</param>
+    /// <returns>A code from <see cref="Supported"/>, or null.</returns>
     public static string? ToSite(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -80,7 +80,7 @@ public static class Subf2mLanguages
             return perName;
         }
 
-        // Die Stellen, an denen die REGION die Sprache ist.
+        // The places where the REGION is the language.
         if (text is "pt-br" or "ptbr" or "pob")
         {
             return "brazillian-portuguese";
@@ -94,8 +94,8 @@ public static class Subf2mLanguages
         int schnitt = text.IndexOf('-', StringComparison.Ordinal);
         var basis = schnitt > 0 ? text[..schnitt] : text;
 
-        // Chinesisch ohne Angabe ist die vereinfachte Fassung — dieselbe Entscheidung wie bei den
-        // anderen Quellen (zh-cn).
+        // Chinese without a spec is the simplified variant — the same decision as with the
+        // other sources (zh-cn).
         if (string.Equals(basis, "zh", StringComparison.Ordinal))
         {
             return "chinese-bg-code";
@@ -114,11 +114,11 @@ public static class Subf2mLanguages
     }
 
     /// <summary>
-    /// Der Rückweg: Kennung der Seite oder ausgeschriebener Name → ISO-Kennzeichen des Bestands
+    /// The way back: code of the site or spelled-out name → ISO code of the store
     /// (<c>DEU</c>, <c>ENG</c>).
     /// </summary>
-    /// <param name="siteCode">Die Kennung oder der Name, wie die Seite sie führt.</param>
-    /// <returns>Das ISO-Kennzeichen, oder null.</returns>
+    /// <param name="siteCode">The code or the name, as the site carries it.</param>
+    /// <returns>The ISO code, or null.</returns>
     public static string? FromSite(string? siteCode)
     {
         if (string.IsNullOrWhiteSpace(siteCode))
@@ -132,8 +132,8 @@ public static class Subf2mLanguages
             return LanguageMapper.Canonical(iso);
         }
 
-        // Die Seite schreibt Namen mit Schraegstrich ("Farsi/Persian") und mit Komma
-        // ("Cambodian/Khmer") — als Trenner zaehlt hier alles, was kein Buchstabe ist.
+        // The site writes names with a slash ("Farsi/Persian") and with a comma
+        // ("Cambodian/Khmer") — anything that is not a letter counts as a separator here.
         string alsName = text.Replace('-', ' ').Replace('/', ' ').Replace(',', ' ');
         if (ByName.TryGetValue(alsName, out string? perName)
             && BySite.TryGetValue(perName, out string? ausName))
@@ -219,7 +219,7 @@ public static class Subf2mLanguages
             tafel.TryAdd(name, paar.Key);
         }
 
-        // Die Namen, die die Seite selbst schreibt und die kein Schlüssel sind.
+        // The names the site writes itself and which are not a key.
         tafel["chinese bg code"] = "chinese-bg-code";
         tafel["chinese simplified"] = "chinese-bg-code";
         tafel["big 5 code"] = "big_5_code";
@@ -248,7 +248,7 @@ public static class Subf2mLanguages
             }
         }
 
-        // Regionalformen und Sammelkennzeichen, die der Kanon nicht trennt.
+        // Regional forms and collective codes that the canon does not separate.
         tafel["POR"] = "portuguese";
         tafel["ZHO"] = "chinese-bg-code";
         tafel["FAS"] = "farsi_persian";

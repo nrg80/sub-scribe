@@ -93,19 +93,19 @@ public static class ArchiveKey
     public static bool IsCacheable(string? fullUrl) => FromUrl(fullUrl) != null;
 
     /// <summary>
-    /// F-M665 (Bediener-Entscheidung 21.11.2026: „bevorzugt staffelpacks von tvst und die dann auch
-    /// cachen"): der Schluessel einer Staffel-ZIP im gemeinsamen Archiv-Cache.
+    /// F-M665 (operator decision 21.11.2026: "prefers season packs from tvst and caches them too"):
+    /// the key of a season ZIP in the shared archive cache.
     /// <para>
-    /// Der Cache gehoert keiner Quelle — welche Quelle eine Datei geliefert hat, steht im Schluessel.
-    /// Eigener Raum je Quelle, und zwar so, dass eine Kollision nicht bloss unwahrscheinlich, sondern
-    /// unmoeglich ist: <see cref="FromUrl"/> laesst nur Buchstaben, Ziffern, <c>_</c> und <c>-</c> zu,
-    /// hier steht ein <b>Punkt</b>. Kein Schluessel der anderen Quelle kann also je so aussehen, und
-    /// ein Archiv mit gleichem Namen oder gleicher Id landet unter einem anderen Namen.
+    /// The cache belongs to no source — which source delivered a file is part of the key.
+    /// Separate room per source, and in a way that makes a collision not merely unlikely but
+    /// impossible: <see cref="FromUrl"/> allows only letters, digits, <c>_</c> and <c>-</c>,
+    /// while this one uses a <b>dot</b>. No key of the other source can therefore ever look like
+    /// this, and an archive with the same name or the same id lands under a different name.
     /// </para>
     /// <para>
-    /// Warum ein Punkt und kein Doppelpunkt: der Cache legt seine Dateien unter <c>key + ".zip"</c> ab.
-    /// Ein Doppelpunkt ist auf Windows kein zulaessiger Dateiname — dort fiele die tvst-Staffel still
-    /// aus dem Cache, ohne dass irgendwo etwas rot wuerde.
+    /// Why a dot and not a colon: the cache stores its files as <c>key + ".zip"</c>. A colon is
+    /// not a legal file name on Windows — there the tvst season would silently drop out of
+    /// the cache, without anything turning red anywhere.
     /// </para>
     /// </summary>
     /// <param name="showId">The site's show id (<c>tvshow-&lt;id&gt;.html</c>).</param>

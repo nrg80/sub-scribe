@@ -17,89 +17,89 @@ using Jellyfin.Plugin.SubScribe.Sources;
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
 
 /// <summary>
-/// F-M504/F-M509/F-M768: die Reihenfolge, in der die Quellen gefragt werden — EINE Stelle für beide
-/// Richtungen, und seit F-M768 eine Aussage über die SITZE der Registry, nicht über Namen.
+/// F-M504/F-M509/F-M768: the order in which the sources are asked — ONE place for both
+/// directions, and since F-M768 a statement about the SEATS of the registry, not about names.
 /// <para>
-/// DIE REGELN SIND DATEN. Welche Quelle welche Medienart bedient (<see cref="SourceCapabilities.Serves"/>),
-/// welche zwei Adressen sich einen Platz teilen (<see cref="SourceCapabilities.Seat"/>) und welche Quelle
-/// die Hauptsuche führt (<see cref="SourceCapabilities.IsMainSearch"/>) sagen die Quellen selbst. Diese
-/// Klasse sortiert nur noch:
+/// THE RULES ARE DATA. Which source serves which media type (<see cref="SourceCapabilities.Serves"/>),
+/// which two addresses share a seat (<see cref="SourceCapabilities.Seat"/>) and which source
+/// carries the main search (<see cref="SourceCapabilities.IsMainSearch"/>) is stated by the sources themselves. This
+/// class only sorts:
 /// </para>
 /// <list type="number">
-/// <item><description>die gespeicherte Liste des Betreibers (<c>SourceOrderList</c>) in ihrer Reihenfolge —
-/// ein Name, den dieser Build nicht kennt, fällt weg, und eine Adresse einer Familie wird auf die Adresse
-/// aufgelöst, die die Medienart bedient;</description></item>
-/// <item><description>was die Liste nicht nennt, kommt dahinter: zuerst der Sitz, den die alte
-/// Zwei-Werte-Einstellung führt (<c>DownloadOrder</c>), dann die Hauptsuche, dann alle übrigen Sitze dieser
-/// Medienart in Registry-Reihenfolge.</description></item>
+/// <item><description>the operator's stored list (<c>SourceOrderList</c>) in its order —
+/// a name this build does not know drops out, and an address of a family is resolved to the address
+/// that serves the media type;</description></item>
+/// <item><description>what the list does not name comes after it: first the seat that the old
+/// two-value setting carries (<c>DownloadOrder</c>), then the main search, then all remaining seats of this
+/// media type in registry order.</description></item>
 /// </list>
 /// <para>
-/// KEIN NAMENSVERGLEICH. Bis F-M767 standen hier <c>FamilyPage</c>, <c>InFamily</c> und <c>AppliesTo</c> als
-/// <c>switch</c> über genau drei Aufzählungswerte; eine vierte Quelle musste dort eingetragen werden. Jetzt
-/// entscheidet die Registry über ihre Sitze, und eine neue Quelle ist eine Zeile in <c>SourceRegistry.Seats</c>.
+/// NO NAME COMPARISON. Up to F-M767 this file held <c>FamilyPage</c>, <c>InFamily</c> and <c>AppliesTo</c> as a
+/// <c>switch</c> over exactly three enumeration values; a fourth source had to be entered there. Now
+/// the registry decides via its seats, and a new source is one line in <c>SourceRegistry.Seats</c>.
 /// </para>
 /// </summary>
 public static class SourceOrder
 {
     /// <summary>
-    /// F-M504: die Quelle, deren Abfrage die Hauptsuche selbst fährt — als Aufzählungswert nur noch für die
-    /// Oberfläche und die Prüfungen. Der Ablauf fragt <see cref="SourceCapabilities.IsMainSearch"/>.
+/// F-M504: the source whose query the main search itself runs — as an enumeration value only for the
+/// UI and the checks. The flow asks <see cref="SourceCapabilities.IsMainSearch"/>.
     /// </summary>
     public const SubtitleProvider MainSearch = SubtitleProvider.Subdl;
 
     /// <summary>
-    /// F-M509: gehört diese Adresse zu einer FAMILIE (mehrere Adressen, ein Platz)? Die Antwort kommt aus
-    /// dem Sitz der Quelle (<see cref="SourceCapabilities.Family"/>).
+/// F-M509: does this address belong to a FAMILY (several addresses, one seat)? The answer comes from
+/// the source's seat (<see cref="SourceCapabilities.Family"/>).
     /// </summary>
-    /// <param name="provider">Die Adresse.</param>
-    /// <returns>Wahr für eine Adresse einer Familie.</returns>
+/// <param name="provider">The address.</param>
+/// <returns>True for an address of a family.</returns>
     public static bool InFamily(SubtitleProvider provider) =>
         SourceRegistry.Seat(KeyOf(provider)) is { Family.Length: > 0 };
 
     /// <summary>
-    /// F-M509: die Adresse, unter der die Familie diese Medienart führt. Das ist die einzige Stelle, an der
-    /// die Medienart eine Adresse auswählt — und sie tut es über die Fähigkeiten der Sitze, nicht über Namen.
+/// F-M509: the address under which the family carries this media type. That is the only place where
+/// the media type selects an address — and it does so via the capabilities of the seats, not via names.
     /// </summary>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
-    /// <returns>Die zuständige Adresse der Familie.</returns>
+/// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
+/// <returns>The family's responsible address.</returns>
     public static SubtitleProvider FamilyPage(bool isSeries) =>
         Provider(FamilySeat(SourceRegistry.Seats, isSeries).Key) ?? MainSearch;
 
     /// <summary>
-    /// F-M509: führt die Familie die Frage-Reihenfolge an? Die Einstellung ist eine Aussage über den Platz,
-    /// nicht über eine ihrer beiden Adressen.
+/// F-M509: does the family lead the question order? The setting is a statement about the seat,
+/// not about either of its two addresses.
     /// </summary>
-    /// <param name="order">Die gespeicherte Reihenfolge.</param>
-    /// <returns>Wahr, wenn die Familie zuerst gefragt wird.</returns>
+/// <param name="order">The stored order.</param>
+/// <returns>True when the family is asked first.</returns>
     public static bool FamilyFirst(PluginConfiguration.DownloadSourceOrder order) => order switch
     {
         PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst => true,
         PluginConfiguration.DownloadSourceOrder.SubdlFirst => false,
 
-        // Ein unbekannter Zahlenwert kann nur aus einer von Hand geschriebenen Datei kommen. Er fuehrt
-        // die Familie — so, wie der Vorgabewert der Einstellung steht — statt still die Hauptsuche
-        // vorne einzusetzen.
+        // An unknown numeric value can only come from a hand-written file. It leads
+        // the family — as the setting's default does — instead of silently putting the main search
+        // in front.
         _ => true,
     };
 
     /// <summary>
-    /// F-M507: ist diese Adresse für diese MEDIENART zuständig? Gefragt wird der Sitz der Quelle
-    /// (<see cref="SourceCapabilities.Serves"/>); die Medienart kommt aus der TMDb-Auflösung, nie aus einem
-    /// Dateinamen und nie aus einem Bibliotheksnamen.
+/// F-M507: is this address responsible for this MEDIA TYPE? What is asked is the source's seat
+/// (<see cref="SourceCapabilities.Serves"/>); the media type comes from the TMDb resolution, never from a
+/// file name and never from a library name.
     /// </summary>
-    /// <param name="provider">Die Quelle.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
-    /// <returns>Wahr, wenn diese Quelle für diese Medienart gefragt werden darf.</returns>
+/// <param name="provider">The source.</param>
+/// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
+/// <returns>True when this source may be asked for this media type.</returns>
     public static bool AppliesTo(SubtitleProvider provider, bool isSeries) =>
         SourceRegistry.Seat(KeyOf(provider))?.Serves(isSeries) ?? false;
 
     /// <summary>
-    /// F-M509: die beiden Sitze in Frage-Reihenfolge — der Sitz der Medienart und die Hauptsuche. Genau zwei
-    /// Einträge, in jeder Medienart.
+/// F-M509: the two seats in question order — the seat of the media type and the main search. Exactly two
+/// entries, in every media type.
     /// </summary>
-    /// <param name="order">Die gespeicherte Reihenfolge (Familien-Ebene).</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
-    /// <returns>Die zuständigen Quellen, zuerst gefragte zuerst.</returns>
+/// <param name="order">The stored order (family level).</param>
+/// <param name="isSeries">True for a series, false for a movie.</param>
+/// <returns>The responsible sources, first-asked first.</returns>
     public static IReadOnlyList<SubtitleProvider> ForMedia(
         PluginConfiguration.DownloadSourceOrder order, bool isSeries)
         => Lead(SourceRegistry.Seats, order, isSeries)
@@ -109,19 +109,19 @@ public static class SourceOrder
             .ToList();
 
     /// <summary>
-    /// F-M698: die Quellenschlüssel, wie die Oberfläche sie führt — in Registry-Reihenfolge.
+/// F-M698: the source keys as the UI carries them — in registry order.
     /// </summary>
-    /// <returns>Alle Quellen in fester Reihenfolge.</returns>
+/// <returns>All sources in fixed order.</returns>
     public static IReadOnlyList<string> Keys() => SourceRegistry.Seats.Select(seat => seat.Key).ToList();
 
     /// <summary>
-    /// F-M867: die Anzeigereihenfolge als Schlüssel — die gespeicherte Liste des Betreibers zuerst, dann
-    /// die Sitze, die sie nicht nennt. Ohne Medienart: sie ordnet den Reiter, nicht eine Richtung, und
-    /// der alte Zwei-Werte-Vorlauf (<see cref="Sits"/>) gilt hier NICHT — er stellte tvsubtitles vor die
-    /// Hauptsuche und damit die Balken in eine Reihenfolge, die der Betreiber nicht gesetzt hat.
+/// F-M867: the display order as keys — the operator's stored list first, then
+/// the seats it does not name. Without media type: it orders the tab, not a direction, and
+/// the old two-value prelude (<see cref="Sits"/>) does NOT apply here — it put tvsubtitles before the
+/// main search and thus the bars into an order the operator did not set.
     /// </summary>
-    /// <param name="config">Die Konfiguration dieses Laufs, oder null.</param>
-    /// <returns>Alle Quellenschlüssel in Anzeigereihenfolge.</returns>
+/// <param name="config">This run's configuration, or null.</param>
+/// <returns>All source keys in display order.</returns>
     public static IReadOnlyList<string> DisplayKeys(PluginConfiguration? config)
     {
         var reihe = new List<string>();
@@ -146,26 +146,26 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M698: ein Quellenschlüssel als Anbieter — null, wenn diese Fassung den Namen nicht kennt.
-    /// Unbekanntes wird übersprungen, nicht geraten.
+/// F-M698: a source key as a provider — null when this version does not know the name.
+/// Unknown values are skipped, not guessed.
     /// </summary>
-    /// <param name="key">Der Schlüssel aus der Liste.</param>
-    /// <returns>Der Anbieter oder null.</returns>
+/// <param name="key">The key from the list.</param>
+/// <returns>The provider or null.</returns>
     public static SubtitleProvider? Provider(string? key) => Provenance.Provider(key);
 
     /// <summary>
-    /// F-M698: der Quellenschlüssel eines Anbieters — die Umkehrung, damit die Oberfläche und die Liste
-    /// dieselben Wörter benutzen. Die eine Abbildung steht in <see cref="Provenance.Name"/>.
+/// F-M698: the source key of a provider — the reverse, so that the UI and the list
+/// use the same words. The one mapping lives in <see cref="Provenance.Name"/>.
     /// </summary>
-    /// <param name="provider">Der Anbieter.</param>
-    /// <returns>Sein Schlüssel.</returns>
+/// <param name="provider">The provider.</param>
+/// <returns>Its key.</returns>
     public static string KeyOf(SubtitleProvider provider) => Provenance.Name(provider);
 
     /// <summary>
-    /// F-M698: die gespeicherte Liste als Anbieter, in der gespeicherten Reihenfolge.
+/// F-M698: the stored list as providers, in the stored order.
     /// </summary>
-    /// <param name="list">Die Liste aus der Konfiguration (durch Komma getrennt).</param>
-    /// <returns>Die Anbieter; leer, wenn nichts gespeichert ist.</returns>
+/// <param name="list">The list from the configuration (comma separated).</param>
+/// <returns>The providers; empty when nothing is stored.</returns>
     public static IReadOnlyList<SubtitleProvider> Parse(string? list)
     {
         var ergebnis = new List<SubtitleProvider>();
@@ -181,16 +181,16 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M768: die Reihenfolge für EINE Medienart als SITZE. Das ist die eine Umsetzung; die
-    /// Anbieter-Fassung (<see cref="Sequence(PluginConfiguration?, bool)"/>) und die Engine-Fassung
-    /// (<see cref="Engines(SourceRegistry, PluginConfiguration?, bool)"/> und
-    /// <see cref="Sits(IReadOnlyList{SourceCapabilities}, PluginConfiguration?, bool)"/>) sind nur Sichten
-    /// darauf.
+/// F-M768: the order for ONE media type as SEATS. This is the one implementation; the
+/// provider version (<see cref="Sequence(PluginConfiguration?, bool)"/>) and the engine version
+/// (<see cref="Engines(SourceRegistry, PluginConfiguration?, bool)"/> and
+/// <see cref="Sits(IReadOnlyList{SourceCapabilities}, PluginConfiguration?, bool)"/>) are only views
+/// on it.
     /// </summary>
-    /// <param name="seats">Die Sitze (Registry-Reihenfolge).</param>
-    /// <param name="config">Die Konfiguration dieses Laufs, oder null.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
-    /// <returns>Die Sitze dieser Medienart, zuerst gefragte zuerst.</returns>
+/// <param name="seats">The seats (registry order).</param>
+/// <param name="config">This run's configuration, or null.</param>
+/// <param name="isSeries">True for a series, false for a movie.</param>
+/// <returns>The seats of this media type, first-asked first.</returns>
     public static IReadOnlyList<SourceCapabilities> Sits(
         IReadOnlyList<SourceCapabilities> seats, PluginConfiguration? config, bool isSeries)
     {
@@ -205,14 +205,14 @@ public static class SourceOrder
             }
         }
 
-        // 1. die gespeicherte Liste des Betreibers, aufgelöst auf den Sitz, der diese Medienart bedient.
+        // 1. the operator's stored list, resolved to the seat that serves this media type.
         foreach (string teil in Split(config?.SourceOrderList))
         {
             Add(ResolveSeat(seats, teil, isSeries));
         }
 
-        // 2. was die Liste nicht nennt: der Sitz der alten Zwei-Werte-Einstellung zuerst, dann die
-        //    Hauptsuche, dann alle übrigen Sitze dieser Medienart in Registry-Reihenfolge.
+        // 2. what the list does not name: the seat of the old two-value setting first, then the
+        //    main search, then all remaining seats of this media type in registry order.
         var order = config?.DownloadOrder ?? PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst;
         foreach (SourceCapabilities lead in Lead(seats, order, isSeries))
         {
@@ -228,11 +228,11 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M698: die Reihenfolge als Anbieter — die Sicht, die die Oberfläche und die Prüfungen lesen.
+/// F-M698: the order as providers — the view that the UI and the checks read.
     /// </summary>
-    /// <param name="config">Die Konfiguration dieses Laufs.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
-    /// <returns>Die Quellen, zuerst gefragte zuerst.</returns>
+/// <param name="config">This run's configuration.</param>
+/// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
+/// <returns>The sources, first-asked first.</returns>
     public static IReadOnlyList<SubtitleProvider> Sequence(PluginConfiguration? config, bool isSeries)
         => Sits(SourceRegistry.Seats, config, isSeries)
             .Select(caps => Provider(caps.Key))
@@ -241,17 +241,17 @@ public static class SourceOrder
             .ToList();
 
     /// <summary>
-    /// F-M768: die Reihenfolge als ENGINES — die Sicht, die der Ablauf liest. Die Engine bringt ihre
-    /// Fähigkeiten mit; der Ablauf muss danach keinen Namen mehr vergleichen.
+/// F-M768: the order as ENGINES — the view the flow reads. The engine brings its
+/// capabilities along; the flow then no longer has to compare any name.
     /// </summary>
-    /// <param name="registry">Die Registry dieses Laufs.</param>
-    /// <param name="config">Die Konfiguration dieses Laufs.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film (aus TMDb).</param>
-    /// <returns>Die Engines dieser Medienart, zuerst gefragte zuerst.</returns>
+/// <param name="registry">This run's registry.</param>
+/// <param name="config">This run's configuration.</param>
+/// <param name="isSeries">True for a series, false for a movie (from TMDb).</param>
+/// <returns>The engines of this media type, first-asked first.</returns>
     /// <param name="only">
-    /// F-M897: die Quellen, die dieser Lauf fragen darf (Wiederanlauf-Feuer). Leer oder null heißt
-    /// „keine Einschränkung". Bleibt nach dem Filter nichts übrig, gilt die unveränderte Liste — eine
-    /// veraltete Einschränkung darf die Bibliothek nicht stumm schalten.
+/// F-M897: the sources this run may ask (restart trigger). Empty or null means
+/// "no restriction". If nothing remains after the filter, the unchanged list applies — a
+/// stale restriction must not silently switch off the library.
     /// </param>
     public static IReadOnlyList<ISourceEngine> Engines(
         SourceRegistry registry, PluginConfiguration? config, bool isSeries, IReadOnlyCollection<string>? only = null)
@@ -276,13 +276,13 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M768: die sitze, die eine Medienart zuerst führen — der Sitz der Medienart und die Hauptsuche, in
-    /// der Reihenfolge der alten Zwei-Werte-Einstellung.
+/// F-M768: the seats that lead a media type first — the seat of the media type and the main search, in
+/// the order of the old two-value setting.
     /// </summary>
-    /// <param name="seats">Die Sitze.</param>
-    /// <param name="order">Die gespeicherte Reihenfolge.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
-    /// <returns>Höchstens zwei Sitze, zuerst gefragte zuerst.</returns>
+/// <param name="seats">The seats.</param>
+/// <param name="order">The stored order.</param>
+/// <param name="isSeries">True for a series, false for a movie.</param>
+/// <returns>At most two seats, first-asked first.</returns>
     private static IReadOnlyList<SourceCapabilities> Lead(
         IReadOnlyList<SourceCapabilities> seats, PluginConfiguration.DownloadSourceOrder order, bool isSeries)
     {
@@ -295,25 +295,25 @@ public static class SourceOrder
     }
 
     /// <summary>
-    /// F-M768: der Sitz, den eine Familie in dieser Medienart einnimmt — die Adresse der Familie, die die
-    /// Art bedient. Führt der Build keine Familie, ist es die Hauptsuche (der Rückfall der alten Regel).
+/// F-M768: the seat a family takes in this media type — the address of the family that serves the
+/// type. If the build carries no family, it is the main search (the fallback of the old rule).
     /// </summary>
-    /// <param name="seats">Die Sitze.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
-    /// <returns>Der Sitz der Medienart.</returns>
+/// <param name="seats">The seats.</param>
+/// <param name="isSeries">True for a series, false for a movie.</param>
+/// <returns>The seat of the media type.</returns>
     private static SourceCapabilities FamilySeat(IReadOnlyList<SourceCapabilities> seats, bool isSeries)
         => seats.FirstOrDefault(seat => seat.Family.Length > 0 && seat.Serves(isSeries))
             ?? seats.FirstOrDefault(seat => seat.IsMainSearch && seat.Serves(isSeries))
             ?? seats.First(seat => seat.Serves(isSeries));
 
     /// <summary>
-    /// F-M768: löst einen gespeicherten Namen auf den Sitz auf, der DIESE Medienart bedient. Ein Name einer
-    /// Familie steht für den Platz der Familie — die Medienart wählt die Adresse.
+/// F-M768: resolves a stored name to the seat that serves THIS media type. A name of a
+/// family stands for the family's seat — the media type selects the address.
     /// </summary>
-    /// <param name="seats">Die Sitze.</param>
-    /// <param name="key">Der gespeicherte Name.</param>
-    /// <param name="isSeries">Wahr für eine Serie, falsch für einen Film.</param>
-    /// <returns>Der Sitz, oder null wenn der Name unbekannt ist.</returns>
+/// <param name="seats">The seats.</param>
+/// <param name="key">The stored name.</param>
+/// <param name="isSeries">True for a series, false for a movie.</param>
+/// <returns>The seat, or null when the name is unknown.</returns>
     private static SourceCapabilities? ResolveSeat(IReadOnlyList<SourceCapabilities> seats, string key, bool isSeries)
     {
         SourceCapabilities? seat = seats.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -327,13 +327,13 @@ public static class SourceOrder
             return seat;
         }
 
-        // Eine Adresse einer Familie: für diese Medienart zählt die Adresse, die sie bedient.
+        // An address of a family: for this media type the address it serves counts.
         return seats.FirstOrDefault(s => s.Family == seat.Family && s.Serves(isSeries)) ?? seat;
     }
 
-    /// <summary>F-M768: die gespeicherte Liste in ihre Namen zerlegt.</summary>
-    /// <param name="list">Die Liste (durch Komma, Semikolon oder Leerzeichen getrennt).</param>
-    /// <returns>Die Namen in gespeicherter Reihenfolge.</returns>
+    /// <summary>F-M768: splits the stored list into its names.</summary>
+    /// <param name="list">The list (separated by comma, semicolon or space).</param>
+    /// <returns>The names in stored order.</returns>
     private static IEnumerable<string> Split(string? list)
         => string.IsNullOrWhiteSpace(list)
             ? Enumerable.Empty<string>()

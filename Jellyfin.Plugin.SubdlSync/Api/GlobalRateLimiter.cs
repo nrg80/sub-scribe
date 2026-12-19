@@ -76,20 +76,20 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
-    /// F-M954: der Abstand zwischen zwei echten Transfers OHNE Jitter — genau die eingestellte Rate
-    /// (3600/Rate; bei 500/h also 7,2 s). Betreiber-Anweisung 10.12.2026, wörtlich: „Und das download
-    /// rate limit ähnlich. Jetziger download gestartet minus Letzter download beendet, wenn dann noch
-    /// zeit übrig bleibt soll der rest der Transfer aktuell 500/h gewartet werden." Der Slot
-    /// (<see cref="WaitForTransferSlotAsync"/>) rechnet mit DIESEM Wert: der Jitter gehört an die
-    /// kleinen Versätze, nicht an die Zusage, die der Betreiber einstellt.
+    /// F-M954: the spacing between two real transfers WITHOUT jitter — exactly the configured rate
+    /// (3600/rate; at 500/h that is 7.2 s). Operator instruction 10.12.2026, verbatim: "And the download
+    /// rate limit similarly. Current download started minus last download finished, and if time is still
+    /// left, the rest of the transfer — currently 500/h — should be waited for." The slot
+    /// (<see cref="WaitForTransferSlotAsync"/>) uses THIS value: the jitter belongs on the
+    /// small offsets, not on the promise the operator sets.
     /// </summary>
-    /// <returns>Der Abstand in Millisekunden, nie unter einer Sekunde.</returns>
+    /// <returns>The spacing in milliseconds, never below one second.</returns>
     public int TransferIntervalMs() => Math.Max(3_600_000 / Math.Max(TransfersPerHour, 1), 1000);
 
     /// <summary>
     /// F-M26: pause between two REAL transfers (upload→upload, download→download): the
-    /// steered interval (3600/rate), randomised by ±30 %. Seit F-M954 gilt der Jitter nur noch für
-    /// die kleinen Versätze; der Transferslot selbst rechnet mit <see cref="TransferIntervalMs"/>.
+    /// steered interval (3600/rate), randomised by ±30 %. Since F-M954 the jitter applies only to
+    /// the small offsets; the transfer slot itself uses <see cref="TransferIntervalMs"/>.
     /// </summary>
     /// <returns>Delay in milliseconds.</returns>
     public int TransferPauseMs()
@@ -145,44 +145,44 @@ public sealed class GlobalRateLimiter
         return (int)Math.Max(0, pause - credit);
     }
 
-    // ---- F-M594: der Takt als Slot vor dem Transfer ------------------------------------------
+    // ---- F-M594: the rhythm as a slot before the transfer ------------------------------------
     //
-    // Operator-Anweisung 18.11.2026: „Lässt sich die zeitliche Differenz seit letztem
-    // download/upload ende messen und die pause exakt anpassen? Dann müsste die
-    // download/upload rate limit pause exakt vor dem tatsächlich stattfindenden
-    // upload/download stattfinden." Bis hier wurde nach einem Transfer BLIND die Pause
-    // abgewartet (TransferPauseMs/TransferPauseMsLessFit); Extraktion, Gate-Pruefungen und
-    // Vorbereitung der naechsten Spur kamen obendrauf. Gemessen am 18.11.2026 bei 600/h:
-    // eingestellt 6 s, tatsaechlich 8,2 s je Spur nach Wanduhr (rund 440/h). Jetzt haelt die
-    // Klasse einen Zeitanker: Ende des letzten ECHTEN Transfers. Vor dem naechsten Transfer
-    // wird nur die DIFFERENZ zum Ziel (Anker + Intervall) gewartet — Vorbereitungszeit ist
-    // damit Teil der Pause statt ein Zuschlag, und die eingestellte Rate ist die tatsaechliche
-    // Rate, solange die Vorbereitung kuerzer dauert als das Intervall.
+    // Operator instruction 18.11.2026: "Can the time difference since the last
+    // download/upload end be measured and the pause adjusted exactly? Then the
+    // download/upload rate limit pause would have to sit exactly before the
+    // upload/download that actually happens." Until here the pause was waited out
+    // BLINDLY after a transfer (TransferPauseMs/TransferPauseMsLessFit); extraction, gate checks and
+    // preparation of the next track came on top. Measured on 18.11.2026 at 600/h:
+    // configured 6 s, actually 8.2 s per track by wall clock (about 440/h). Now the
+    // class keeps a time anchor: the end of the last REAL transfer. Before the next transfer
+    // only the DIFFERENCE to the target (anchor + interval) is waited — preparation time is
+    // thus part of the pause instead of an extra, and the configured rate is the actual
+    // rate, as long as preparation takes less than the interval.
     //
-    // Der Anker ist STATISCH: Upload und Download teilen sich `UploadsPerHour` (ein Feld, eine
-    // Rate), also teilen sie sich auch den Anker — sonst zahlte jede Richtung ihren eigenen
-    // Takt und die Summe laege ueber der Einstellung. Er zaehlt nur ECHTE Transfers
-    // (F-M547/F-M589): eine Spur ohne Uebertragung setzt ihn nicht, die naechste startet
-    // deshalb ohne Wartezeit.
+    // The anchor is STATIC: upload and download share `UploadsPerHour` (one field, one
+    // rate), so they also share the anchor — otherwise each direction would pay its own
+    // rhythm and the sum would sit above the setting. It counts only REAL transfers
+    // (F-M547/F-M589): a track without a transfer does not set it, so the next one starts
+    // without waiting.
 
-    /// <summary>F-M594: Ende des letzten echten Transfers, prozessweit geteilt (Upload + Download).</summary>
+    /// <summary>F-M594: end of the last real transfer, shared process-wide (upload + download).</summary>
     private static DateTime _lastTransferDoneUtc = DateTime.MinValue;
 
-    /// <summary>F-M594: Schloss um den Anker — die Quellen einer Spur laufen parallel.</summary>
+    /// <summary>F-M594: lock around the anchor — a track's sources run in parallel.</summary>
     private static readonly object _slotLock = new();
 
     /// <summary>
-    /// F-M594: wartet, bis der naechste Transferslot erreicht ist. Ziel ist
-    /// „Ende des letzten Transfers + Intervall (3600/Rate, ±30 %)"; gewartet wird nur die
-    /// Differenz. Ohne Anker (erster Transfer, oder der letzte liegt lange zurueck) wartet
-    /// nichts — die Rate ist ein Deckel, kein Metronom, das Leerlauf nachholt.
+    /// F-M594: waits until the next transfer slot is reached. The target is
+    /// "end of the last transfer + interval (3600/rate, ±30 %)"; only the
+    /// difference is waited. Without an anchor (first transfer, or the last one is long past) nothing
+    /// waits — the rate is a ceiling, not a metronome that catches up on idle time.
     /// </summary>
-    /// <param name="ct">Abbruch des Laufs.</param>
-    /// <returns>F-M954: die tatsächlich gewartete Zeit (Null, wenn der Slot schon erreicht war).</returns>
+    /// <param name="ct">Cancellation of the run.</param>
+    /// <returns>F-M954: the time actually waited (zero when the slot was already reached).</returns>
     public async Task<TimeSpan> WaitForTransferSlotAsync(CancellationToken ct)
     {
-        // F-M954: das Ziel ist die eingestellte Rate ohne Jitter — bei 500/h sieben Sekunden und
-        // zweihundert Millisekunden, nicht gestreut zwischen 5,0 und 9,4 s.
+        // F-M954: the target is the configured rate without jitter — at 500/h seven seconds and
+        // two hundred milliseconds, not scattered between 5.0 and 9.4 s.
         int interval = TransferIntervalMs();
         DateTime anchor;
         lock (_slotLock)
@@ -206,9 +206,9 @@ public sealed class GlobalRateLimiter
     }
 
     /// <summary>
-    /// F-M594: setzt den Anker auf JETZT — nach einem Transfer, der wirklich Bytes bewegt hat.
-    /// Eine Spur, die nichts uebertraegt (Skip, Tor, Fehlschlag ohne Antwort), ruft das NICHT;
-    /// sie soll den Rhythmus nicht bestrafen (F-M547/F-M589).
+    /// F-M594: sets the anchor to NOW — after a transfer that really moved bytes.
+    /// A track that transfers nothing (skip, gate, failure without response) does NOT call this;
+    /// it must not punish the rhythm (F-M547/F-M589).
     /// </summary>
     public void MarkTransferDone()
     {

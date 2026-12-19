@@ -22,23 +22,23 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M963: EINE Ablage für alle Antworten der fremden Schnittstellen — TMDb, SubDL, OpenSubtitles
-/// und subsource.net. Sie ersetzt die frühere TMDb-Ablage und den laufgebundenen Speicher der
-/// Quelle: eine Datei, eine Tabelle, eine Frist JE ZEILE.
+/// F-M963: ONE store for all responses of the foreign interfaces — TMDb, SubDL, OpenSubtitles
+/// and subsource.net. It replaces the former TMDb store and the run-bound memory of the
+/// source: one file, one table, one deadline PER ROW.
 /// <para>
-/// WARUM JE ZEILE. Eine Frist je Art war der Fehler: eine Kennung ändert sich nie (365 Tage), eine
-/// Suchseite mit Untertiteln ändert sich stündlich. Beides lag in derselben Tabelle, also musste die
-/// kürzere Frist für alles gelten — oder die längere verdeckte neue Einträge. Mit <c>TtlSeconds</c>
-/// an der Zeile trägt jeder Eintrag seine eigene Haltezeit, und die Tabelle bleibt eine.
+/// WHY PER ROW. One deadline per kind was the mistake: an id never changes (365 days), a
+/// search page with subtitles changes hourly. Both lived in the same table, so the
+/// shorter deadline had to apply to everything — or the longer one hid new entries. With <c>TtlSeconds</c>
+/// on the row every entry carries its own retention time, and the table stays one.
 /// </para>
 /// <para>
-/// WAS NICHT HINEINGEHÖRT. Dateien (ZIP, SRT) liegen im Archiv-Cache, nicht hier. Und ein Abruf wird
-/// nie abgelegt: er ist eine Datei, keine Antwort. Der Handler entscheidet das an der Adresse.
+/// WHAT DOES NOT BELONG IN HERE. Files (ZIP, SRT) live in the archive cache, not here. And a download is
+/// never stored: it is a file, not a response. The handler decides that by the address.
 /// </para>
 /// <para>
-/// DER DECKEL IST DIE DATEI. 128 MB über alle Zeilen; geräumt wird erst alles Abgelaufene, dann die
-/// ältesten Zeilen, bis es wieder passt. <c>Compact</c> gibt den Platz an das Dateisystem zurück,
-/// weil SQLite beim Löschen nicht schrumpft.
+/// THE CAP IS THE FILE. 128 MB across all rows; everything expired is cleared first, then the
+/// oldest rows, until it fits again. <c>Compact</c> returns the space to the file system,
+/// because SQLite does not shrink on delete.
 /// </para>
 /// </summary>
 public static class ApiSearchCache
@@ -286,9 +286,9 @@ public static class ApiSearchCache
                 Count(scope, hit: null);
                 Trace("stored {Scope} {Key} — {Bytes} B, {Ttl:0} min", scope, Short(key), bytes, ttl.TotalMinutes);
 
-                // F-M963: der Deckel greift beim Schreiben, nicht erst beim naechsten Refresh. Und
-                // alle 500 Schreibvorgaenge wird Abgelaufenes gefegt, damit die Frist nicht nur beim
-                // Lesen wirkt.
+                // F-M963: the cap takes effect on write, not only on the next refresh. And
+                // every 500 writes, expired entries are swept so that the deadline does not only
+                // act on read.
                 if (_heldBytes > CeilingBytes)
                 {
                     TrimLocked("ceiling");
@@ -433,10 +433,10 @@ public static class ApiSearchCache
                 Exec("DELETE FROM answer;");
                 Exec("VACUUM;");
 
-                // F-M993: nach dem Umbau steht der neue Inhalt in der WAL-Datei, und die behaelt ihre
-                // Groesse — gemessen am 12.12.2026: 1.392 Zeilen geloescht, die Diagnose meldete
-                // weiter 5.058.304 B (`includeJournal: true`). Die Tabelle war leer, der Platz auf
-                // der Platte nicht. checkpoint(TRUNCATE) schneidet die WAL auf 0 zurueck.
+                // F-M993: after the rework the new content sits in the WAL file, and that keeps its
+                // size — measured on 12.12.2026: 1,392 rows deleted, the diagnostics still reported
+                // 5,058,304 B (`includeJournal: true`). The table was empty, the space on
+                // disk was not. checkpoint(TRUNCATE) cuts the WAL back to 0.
                 Exec("PRAGMA wal_checkpoint(TRUNCATE);");
                 _heldBytes = 0;
                 Log("cleared — every answer removed (F-M963)");
@@ -503,8 +503,8 @@ public static class ApiSearchCache
 
 
     /// <summary>
-    /// F-M965: die Summenzeile eines Laufs — Treffer, Nieten und Schreibvorgaenge je Bereich. Sie
-    /// setzt die Zaehler zurueck, damit der naechste Lauf seine eigene Zeile bekommt.
+    /// F-M965: the summary row of a run — hits, misses and writes per area. It
+    /// resets the counters so that the next run gets its own row.
     /// </summary>
     /// <param name="logger">Target logger.</param>
     public static void WriteRunSummary(ILogger? logger)
@@ -614,7 +614,7 @@ public static class ApiSearchCache
                 }
             }
 
-            // Danach die aeltesten Zeilen, bis der Deckel haelt.
+            // Then the oldest rows, until the cap holds.
             long total = TotalBytesLocked();
             while (total > CeilingBytes)
             {

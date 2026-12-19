@@ -67,6 +67,16 @@ Three rules take it over — the process is gone, or the stamp is older than six
 is wedged, or the file is older than a day — and any leftover file is deleted at startup. The lock
 fails open, so a malformed file never wedges the plugin.
 
+## A run that was asked for and did not start
+
+The button in the dashboard and the run endpoint do not start work. Both hand a direction to the
+dispatcher, which accepts it and answers at once; the work itself waits for the lock that every writing
+part shares. While a seeder or a database refresh holds that lock, the request is deferred to the next
+spacing and nothing begins — the status, however, keeps showing the last run with its detail line, so an
+old result and a fresh one look the same. What separates them is the started stamp of the worker in
+`WorkerRuns` and a progress that was running at least once. A caller who reads only the status code, or
+only the detail line, cannot tell a deferred request from a finished run.
+
 ## The markers that survive a restart
 
 The slot markers live in two files beside the plugin database, `anchor-fires.json` and

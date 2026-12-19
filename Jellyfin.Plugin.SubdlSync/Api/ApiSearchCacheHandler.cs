@@ -21,19 +21,19 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M963: die eine Tür zur Antwortablage. Er sitzt in der HTTP-Kette und beantwortet GET-Antworten
-/// der vier Schnittstellen aus <see cref="ApiSearchCache"/> — TMDb, SubDL, OpenSubtitles und
+/// F-M963: the one door to the response store. It sits in the HTTP chain and answers GET responses
+/// of the four interfaces from <see cref="ApiSearchCache"/> — TMDb, SubDL, OpenSubtitles and
 /// subsource.net.
 /// <para>
-/// DIE FRIST STEHT IN DER RICHTEINSTELLUNG, NICHT IM HANDLER. Was lange lebt, ist eine Kennung
-/// (TMDb, 365 Tage); was kurz lebt, ist eine Suchseite (30 Minuten bis 1 Stunde). Eine Quelle ohne
-/// Eintrag in der Tabelle wird nie beantwortet und nie abgelegt — eine fünfte Quelle erbt die Ablage
-/// erst, wenn jemand ihre Adresse und Frist einträgt, statt sie still mitzunehmen.
+/// THE LIFETIME SITS IN THE DIRECTION SETTING, NOT IN THE HANDLER. What lives long is an id
+/// (TMDb, 365 days); what lives short is a search page (30 minutes to 1 hour). A source without an
+/// entry in the table is never answered and never stored — a fifth source only inherits the store
+/// when someone enters its address and lifetime, instead of silently taking it along.
 /// </para>
 /// <para>
-/// WAS ER NICHT TUT: Downloads. Ein Abruf ist eine Datei und gehört in den Archiv-Cache; die
-/// Adressen mit <c>download</c> stehen deshalb auf <c>null</c>. Ebenso bleibt alles liegen, was
-/// keinen GET ist oder keinen JSON-Rumpf bis 512 KB hat.
+/// WHAT IT DOES NOT DO: downloads. A fetch is a file and belongs in the archive cache; the
+/// addresses with <c>download</c> are therefore set to <c>null</c>. Likewise everything stays out
+/// that is not a GET or has no JSON body up to 512 KB.
 /// </para>
 /// </summary>
 public sealed class ApiSearchCacheHandler : DelegatingHandler
@@ -72,13 +72,13 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
                 : ("tmdb:detail", TimeSpan.FromDays(3));
         }
 
-        // F-M991 (Betreiber-Entscheidung 12.12.2026: „Gecacht wird der geparste Abruf — html/api(json...)",
-        // „dann ist es einheitlich"): die drei Untertitel-Schnittstellen werden HIER nicht mehr abgelegt.
-        // Ihr Ergebnis liegt bereits geparst in derselben Ablage (CachedDownloadEndpoint, F-M989) — eine
-        // rohe JSON-Antwort daneben war eine zweite Kopie derselben Auskunft, mit eigener Frist, eigenem
-        // Schluessel und eigenem Alter. Eine Regel fuer alle: geparst wird abgelegt, roh nicht.
-        // Nur die Kennungs-Antworten von TMDb bleiben roh: sie werden nicht als Trefferliste gelesen,
-        // sondern als Fakt (Jahr, Laufzeit, Zuordnung) und tragen keine Titel-Suche.
+        // F-M991 (operator decision 12.12.2026: "What is cached is the parsed fetch — html/api(json...)",
+        // "then it is uniform"): the three subtitle interfaces are no longer stored HERE.
+        // Their result already lies parsed in the same store (CachedDownloadEndpoint, F-M989) — a
+        // raw JSON response next to it was a second copy of the same information, with its own lifetime, own
+        // key and own age. One rule for all: parsed is stored, raw is not.
+        // Only TMDb's id responses stay raw: they are not read as a hit list
+        // but as a fact (year, runtime, mapping) and carry no title search.
 
         return null;
     }
@@ -149,8 +149,8 @@ public sealed class ApiSearchCacheHandler : DelegatingHandler
     }
 
     /// <summary>
-    /// F-M963: "nichts gefunden" lebt kuerzer als ein Treffer — neue Einträge erscheinen mit der
-    /// Zeit, und eine leere Antwort darf sie nicht eine Stunde lang verdecken.
+    /// F-M963: "found nothing" lives shorter than a hit — new entries appear over
+    /// time, and an empty response must not hide them for an hour.
     /// </summary>
     /// <param name="ttl">The rule's lifetime.</param>
     /// <param name="body">The answer.</param>
