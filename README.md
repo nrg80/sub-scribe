@@ -1,12 +1,14 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with eight subtitle sites —
+Sub Scribe keeps your Jellyfin library subtitled. It works with nine subtitle sites —
 [SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
 [yts-subs.com](https://yts-subs.com), [moviesubtitles.org](https://www.moviesubtitles.org),
 [opensubtitles.com](https://www.opensubtitles.com),
 [subsource.net](https://subsource.net),
-[subf2m.co](https://subf2m.co) and
-[wyzie.io](https://sub.wyzie.io). It **downloads** the subtitles that are missing for
+[subf2m.co](https://subf2m.co),
+[addic7ed.com](https://www.addic7ed.com) and
+[wyzie.io](https://sub.wyzie.io). The default order they are asked in is subsource.net, subf2m.co,
+addic7ed.com, tvsubtitles.net, yts-subs.com, moviesubtitles.org, SubDL.com, opensubtitles.com, wyzie.io. It **downloads** the subtitles that are missing for
 the languages and libraries you pick, **synchronizes them against the file's own embedded subtitle**, and **uploads** the
 subtitle tracks that already sit inside your own media files. The audio track is read only when a file carries no subtitle of its own. Every source has a download switch of its own and,
 where the site accepts an upload, an upload switch; you decide in which order the sources are asked.
@@ -111,7 +113,7 @@ Save.
 
 The upload side sends the subtitle tracks that are embedded in your media files. You turn it on in the source's own card under
 **Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net,
-subf2m.co, yts-subs.com and wyzie.io, which have no upload route.
+subf2m.co, addic7ed.com, yts-subs.com and wyzie.io, which have no upload route.
 Every source whose upload switch is on is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
 consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
 default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
@@ -155,11 +157,12 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The eight sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+- The nine sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
   [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/YTS.md](docs/YTS.md),
   [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
   [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md),
-  [docs/SUBF2M.md](docs/SUBF2M.md), [docs/WYZIE.md](docs/WYZIE.md). How a new source is wired stands as a checklist in
+  [docs/SUBF2M.md](docs/SUBF2M.md), [docs/ADDIC7ED.md](docs/ADDIC7ED.md),
+  [docs/WYZIE.md](docs/WYZIE.md). How a new source is wired stands as a checklist in
   [the specification, §21](docs/SPECIFICATION.md#21-adding-another-source-checklist-and-pitfalls)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)
