@@ -13,16 +13,8 @@
         "changelog": "v12.4.2.230: a film whose title already exists there with another year is created at moviesubtitles.org instead of skipped (9 in the last run), that site's card carries a report switch, and the cache floors are 2 days and 16 MB.",
         "targetAbi": "12.1.0.0",
         "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.230-dev/Jellyfin.Plugin.SubdlSync_12.4.2.230.zip",
-        "checksum": "921672f6741812ea457bead0d2a5d9af",
-        "timestamp": "2026-12-19T18:47:09Z"
-      },
-      {
-        "version": "12.4.2.229",
-        "changelog": "v12.4.2.229: the disk cache for packs and extracted tracks has a floor and a ceiling now — 1 to 90 days, 8 to 1024 MB, set in the download tab and clamped on every run.",
-        "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.229-dev/Jellyfin.Plugin.SubdlSync_12.4.2.229.zip",
-        "checksum": "921672f6741812ea457bead0d2a5d9af",
-        "timestamp": "2026-12-19T18:47:09Z"
+        "checksum": "942051d7de925d15fa3bc4dc4ff844d2",
+        "timestamp": "2026-12-20T09:11:44Z"
       }
     ]
   }
