@@ -278,11 +278,12 @@ internal static class Program
                < pipeline664.IndexOf("var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);", StringComparison.Ordinal),
             "die Fragen-Reihenfolge kommt aus der GUI, die HI-Seite folgt ihr");
         Check("F-M663: die HI-Fassung wird bei der QUELLE des Kandidaten geholt, nicht ueber SubDLs Archiv",
-            pipeline664.Contains("hi.Provider == MainSearchSource", StringComparison.Ordinal)
-            && pipeline664.Split(": await FetchForeignHitAsync(hi, ct)").Length - 1 == 2
+            // F-M1125: es gibt keinen SubDL-Zweig mehr — jeder HI-Treffer geht ueber die Engine
+            // seiner Quelle; der Alt-Endpunkt bleibt nur als Rueckfall ohne Engine.
+            pipeline664.Contains("FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null)", StringComparison.Ordinal)
             && pipeline664.Contains("FetchForeignHitAsync(SubtitleCandidate hit, CancellationToken ct)", StringComparison.Ordinal)
-            && !pipeline664.Contains("DownloadOutcome hiDl = await FetchArchiveAsync", StringComparison.Ordinal),
-            "SubDL-Zweig behaelt sein Archiv, der fremde Zweig geht ueber den Endpunkt");
+            && !pipeline664.Contains("hi.Provider == MainSearchSource", StringComparison.Ordinal),
+            "jeder HI-Treffer geht ueber seine Engine");
         Check("F-M663: die Antwort einer Quelle wird in zwei Seiten geteilt, der HI-Teil geht in ihren Korb",
             pipeline664.Contains("SplitByHearingImpaired(", StringComparison.Ordinal)
             && pipeline664.Contains("hiZiel.AddRange(hi);", StringComparison.Ordinal));
@@ -456,14 +457,19 @@ internal static class Program
         // F-M686: der Holweg einer Zusatzquelle ist ihre ENGINE geworden — die Aussage bleibt dieselbe
         // (ein Kandidat wird bei SEINER Quelle geholt, nicht über SubDLs Routen), und sie wird genauso
         // am Quelltext gemessen: der Zweig fragt die Engine der Quelle, die der Kandidat trägt.
-        Check("a candidate is fetched at its own source, not over SubDL's routes (F-M686)",
-            // F-M769: der Zweig fragt die FAEHIGKEIT (OwnsArchiveFetch) statt den Namen der Hauptsuche.
-            downloadSource.Contains("if (!caps.OwnsArchiveFetch)", StringComparison.Ordinal)
-            && downloadSource.Contains(
-                "Sources.ISourceEngine? fremdEngine = _sources.ByKey(caps.Key);",
+        Check("a candidate is fetched at its own source, not over SubDL's routes (F-M686/F-M1125)",
+            // F-M1125: es gibt nur noch EINEN Holweg — die Engine der Quelle, die der Kandidat
+            // traegt. Die Faehigkeit, die den zweiten Weg oeffnete, ist aus dem Baum verschwunden.
+            downloadSource.Contains(
+                "Sources.ISourceEngine? engine = _sources.ByKey(caps.Key);",
                 StringComparison.Ordinal)
             && downloadSource.Contains(
-                "OutcomeOf(fremd, caps.Key)", StringComparison.Ordinal)
+                "Sources.SourceFetchAnswer answer = await engine.FetchAsync(",
+                StringComparison.Ordinal)
+            && downloadSource.Contains(
+                "return OutcomeOf(answer, Api.Endpoints.Provenance.Name(cand.Provider));",
+                StringComparison.Ordinal)
+            && !downloadSource.Contains("caps.OwnsArchiveFetch", StringComparison.Ordinal)
             && !downloadSource.Contains("endpoint.FetchAsync(", StringComparison.Ordinal));
         Check("the upload pipeline sends to the family address through the same gate, and its switch is asked (F-M485/F-M495/F-M509)",
             // F-M769: die Familien-Adresse wird ueber ihren SITZ und ihre Faehigkeit gewaehlt; der
@@ -525,7 +531,8 @@ internal static class Program
             // waehlt ihren Namen und ihre Kennung selbst, der Ablauf vergleicht keinen Namen.
             downloadSource.Contains("origin: herkunft.Origin", StringComparison.Ordinal)
             && downloadSource.Contains("originId: herkunft.OriginId", StringComparison.Ordinal)
-            && downloadSource.Contains("string eigeneId = caps.OwnsArchiveFetch ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
+            && downloadSource.Contains("bool istSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl", StringComparison.Ordinal)
+            && downloadSource.Contains("string eigeneId = istSubdl ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
         Check("the upload reads the origin from the store before it picks an endpoint",
             uploadSource.Contains("Registry.GetOrigin(contentHashEarly)", StringComparison.Ordinal)
             && uploadSource.Contains("UploadGate.Decide(", StringComparison.Ordinal)
@@ -3533,7 +3540,7 @@ internal static class Program
                     && downloadSource.Contains("if (rawAttempt.Bytes is { Length: >= 100 })", StringComparison.Ordinal));
                 // F-M686: der regulaere Abruf ist der Aufruf von FetchArchiveAsync (dort steht der
                 // Auftrag an die Engine) — gemessen wird die Stelle, an der er im Lauf steht.
-                int abrufStelle594 = downloadSource.IndexOf("await FetchArchiveAsync(cand.NId", StringComparison.Ordinal);
+                int abrufStelle594 = downloadSource.IndexOf("await FetchArchiveAsync(caps, cand, ct", StringComparison.Ordinal);
                 string vorDemAbruf594 = abrufStelle594 > 400
                     ? downloadSource.Substring(0, abrufStelle594)
                     : string.Empty;

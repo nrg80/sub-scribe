@@ -225,10 +225,9 @@ public sealed class SubsourceEngine : ISourceEngine
     /// packed" applies only when EVERY source of the slot has its own pack) would never be met again
     /// for all remaining sources.
     /// </para>
-    /// <see cref="SourceCapabilities.OwnsArchiveFetch"/> stays FALSE: in this version the capability means
-    /// "the flow fetches the archive ITSELF via the archive cache of the main search" — with a
-    /// source whose ZIP is only served by its own route, the fetch would go to SubDL instead.
-    /// The unpacking still belongs to this engine (<see cref="FetchAsync"/>).
+    /// The FETCH belongs to this engine (<see cref="FetchAsync"/>) like it does for every other
+    /// source: since F-M1125 there is no "the flow fetches it itself" capability any more — every
+    /// source fetches its own bytes and uses the run's shared archive cache.
     /// </summary>
     public static SourceCapabilities Seat { get; } = new SourceCapabilities
     {
@@ -279,7 +278,6 @@ public sealed class SubsourceEngine : ISourceEngine
 
         // F-M769: no legacy client of this build — the source hangs on the general engine endpoint.
         UsesEngineEndpoint = true,
-        OwnsArchiveFetch = false,
 
         // Measured: searchType=imdb (tt0903747 → six entries) and searchType=text (Dark → three
         // seasons). The interface names no TMDb or hash route.

@@ -71,7 +71,6 @@ public sealed class YtsEngine : ISourceEngine
         // One row = one file; the ZIP carries exactly one subtitle.
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
-        OwnsArchiveFetch = false,
 
         // WITHOUT this line the run never asks the source (F-M933 k).
         UsesEngineEndpoint = true,

@@ -2811,6 +2811,12 @@
       "checks": 2,
       "requirement": "F-M1123",
       "title": "Bibliotheksstreifen in zwei Zeilen, Quelle-Karte englisch"
+    },
+    "T706": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1125",
+      "title": "SubDL holt ueber seine Engine wie jede andere Quelle"
     }
   }
 }

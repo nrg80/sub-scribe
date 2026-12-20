@@ -181,6 +181,13 @@ public sealed class SubdlEngine : ISourceEngine
     private readonly SourceEngineContext _context;
 
     /// <summary>
+    /// F-M1125: the run's shared file cache — the SAME store the other seven engines get through
+    /// their context. SubDL stopped being the exception: it hands the store to its own fetch
+    /// instead of letting the client keep one of its own.
+    /// </summary>
+    private readonly Api.ArchiveDiskCache? _ablage;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SubdlEngine"/> class.
     /// </summary>
     /// <param name="client">The run's SubDL client — it already carries its access.</param>
@@ -195,6 +202,7 @@ public sealed class SubdlEngine : ISourceEngine
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _ablage = context.ArchiveCache;
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
         // F-M683: the file is the source of truth as soon as it carries a key. The
@@ -274,10 +282,10 @@ public sealed class SubdlEngine : ISourceEngine
         DisplayName = "SubDL.com",
         TabName = "SubDL",   // F-M746: label of the tab
 
-        // F-M769: SubDL runs the main search (id test, backfill, HI pool, quota) and fetches its
-        // bytes as a whole archive. Both used to be name comparisons in the run.
+        // F-M769: SubDL runs the main search (id test, backfill, HI pool, quota). That used to be
+        // a name comparison in the run; `IsMainSearch` says it now. Its FETCH is no special case:
+        // like every other source it fetches through its engine and uses the shared archive cache.
         IsMainSearch = true,
-        OwnsArchiveFetch = true,
 
         CanUpload = true,
         // F-M762: SubDL appends a follow-up to every upload — only that fetches the final
@@ -497,7 +505,7 @@ public sealed class SubdlEngine : ISourceEngine
             try
             {
                 byte[]? mitglied = await _client
-                    .ExtractArchiveMemberAsync(adresse, request.MemberName, ct).ConfigureAwait(false);
+                    .ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _ablage).ConfigureAwait(false);
                 return mitglied is { Length: > 0 } mitgliedInhalt
                     ? new SourceFetchAnswer(
                         mitgliedInhalt,
@@ -529,7 +537,7 @@ public sealed class SubdlEngine : ISourceEngine
         try
         {
             outcome = await _client.DownloadV2FileAsync(
-                nId, ct, request.Season, request.Episode ?? 0, request.MemberName)
+                nId, ct, request.Season, request.Episode ?? 0, request.MemberName, _ablage)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)

@@ -78,3 +78,4 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T705:** Bibliotheksstreifen in zwei Zeilen, Karte in Englisch (F-M1123), in `gui-structure`. **2 Pruefungen**. Der Streifen traegt die Ueberschrift auf eigener Zeile und die Schalter in einer Reihe darunter; Renderer und CSS werden beide geprueft.
 
+**T706:** SubDL ist eine Quelle wie jede andere (F-M1125), in `endpoints` und `sources`. **1 Pruefung** in `endpoints`: der Holweg der Pipeline fragt die Engine der Quelle und nennt keine Faehigkeit mehr; `sources` prueft zusaetzlich, dass jede pack-faehige Engine ihre Ablage selbst nennt.

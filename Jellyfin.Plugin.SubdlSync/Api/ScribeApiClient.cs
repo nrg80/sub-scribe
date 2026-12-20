@@ -1746,12 +1746,17 @@ public sealed class ScribeApiClient
     /// <param name="zipSeason">Wanted season for the archive fallback (0 = none).</param>
     /// <param name="zipEpisode">Wanted episode for the archive fallback (0 = none).</param>
     /// <returns>What this attempt produced, with its own status — never state on the client.</returns>
-    public async Task<DownloadOutcome> DownloadV2FileAsync(string nId, CancellationToken ct, int zipSeason = 0, int zipEpisode = 0, string? memberName = null)
+    public async Task<DownloadOutcome> DownloadV2FileAsync(string nId, CancellationToken ct, int zipSeason = 0, int zipEpisode = 0, string? memberName = null, ArchiveDiskCache? cache = null)
     {
         if (string.IsNullOrWhiteSpace(nId))
         {
             return DownloadOutcome.None("v2-zip");
         }
+
+        // F-M1125: the cache is HANDED IN by the engine that calls this, like every other source
+        // does with `context.ArchiveCache`. The client keeps a fallback instance only for a caller
+        // that has none (the standalone probes), so the store has one owner: the run's context.
+        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
 
         string apiKey = ApiKey ?? throw new InvalidOperationException("Download requires the SubDL API key");
 
@@ -1764,7 +1769,7 @@ public sealed class ScribeApiClient
         string? key = ArchiveKey.FromUrl(zipUrl);
         DownloadOutcome attempt;
         bool fromCache = false;
-        if (key != null && _archiveDiskCache.TryGet(key, out byte[]? cached) && cached is { Length: > 0 })
+        if (key != null && ablage.TryGet(key, out byte[]? cached) && cached is { Length: > 0 })
         {
             Trace("GET", zipUrl, 200, "archive cache hit (disk)");
             attempt = new DownloadOutcome
@@ -1782,7 +1787,7 @@ public sealed class ScribeApiClient
             attempt = await V2DownloadAttemptAsync(nId, "zip", apiKey, ct).ConfigureAwait(false);
             if (attempt.HasContent)
             {
-                StoreArchive(key, attempt.Content);
+                StoreArchive(ablage, key, attempt.Content);
             }
         }
 
@@ -1798,7 +1803,7 @@ public sealed class ScribeApiClient
                 DownloadOutcome fresh = await V2DownloadAttemptAsync(nId, "zip", apiKey, ct).ConfigureAwait(false);
                 if (fresh.HasContent)
                 {
-                    StoreArchive(key, fresh.Content);
+                    StoreArchive(ablage, key, fresh.Content);
                     (member, memberEntry) = await ResolveMemberAsync(fresh.Content!, zipSeason, zipEpisode, ct, memberName).ConfigureAwait(false);
                 }
             }
@@ -2355,8 +2360,9 @@ public sealed class ScribeApiClient
     /// <param name="dlUrl">Download path or URL from the search result.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>What this attempt produced, with its own status — never state on the client.</returns>
-    public async Task<DownloadOutcome> DownloadSubtitleFileAsync(string dlUrl, CancellationToken ct, int zipSeason = 0, int zipEpisode = 0, string? memberName = null)
+    public async Task<DownloadOutcome> DownloadSubtitleFileAsync(string dlUrl, CancellationToken ct, int zipSeason = 0, int zipEpisode = 0, string? memberName = null, ArchiveDiskCache? cache = null)
     {
+        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
         string fullUrl = NormalizeDlUrl(dlUrl);
 
         // F-M369/F-M370: one quota unit per ARCHIVE, not per entry. SubDL hands out one URL per
@@ -2365,7 +2371,7 @@ public sealed class ScribeApiClient
         // 0p9xSnSU4g/… nine times, BlwZSYtLaU/… seven times — and no cache hit, because the key
         // was the full URL). The key comes from the URL alone, so the cache can answer without a
         // request; the bytes live on disk (F-M386: one layer, not two).
-        var (attempt, fromCache) = await GetArchiveBodyAsync(fullUrl, ct).ConfigureAwait(false);
+        var (attempt, fromCache) = await GetArchiveBodyAsync(fullUrl, ct, ablage).ConfigureAwait(false);
 
         if (!attempt.HasContent)
         {
@@ -2385,7 +2391,7 @@ public sealed class ScribeApiClient
             string? key = ArchiveKey.FromUrl(fullUrl);
             if (fresh.HasContent)
             {
-                StoreArchive(key, fresh.Content);
+                StoreArchive(ablage, key, fresh.Content);
                 (srt, srtEntry) = await ResolveMemberAsync(fresh.Content!, zipSeason, zipEpisode, ct, memberName).ConfigureAwait(false);
             }
 
@@ -2433,10 +2439,11 @@ public sealed class ScribeApiClient
     /// <param name="fullUrl">Absolute dl.subdl.com URL of the archive.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The body as an outcome of its own, and whether it came from the cache.</returns>
-    private async Task<(DownloadOutcome Outcome, bool FromCache)> GetArchiveBodyAsync(string fullUrl, CancellationToken ct)
+    private async Task<(DownloadOutcome Outcome, bool FromCache)> GetArchiveBodyAsync(string fullUrl, CancellationToken ct, ArchiveDiskCache? cache = null)
     {
+        ArchiveDiskCache ablage = cache ?? _archiveDiskCache;
         string? key = ArchiveKey.FromUrl(fullUrl);
-        if (key != null && _archiveDiskCache.TryGet(key, out byte[]? diskBytes) && diskBytes is { Length: > 0 })
+        if (key != null && ablage.TryGet(key, out byte[]? diskBytes) && diskBytes is { Length: > 0 })
         {
             Trace("GET", fullUrl, 200, "archive cache hit (disk)");
             return (new DownloadOutcome
@@ -2452,7 +2459,7 @@ public sealed class ScribeApiClient
         DownloadOutcome fetched = await FetchArchiveAsync(fullUrl, ct).ConfigureAwait(false);
         if (fetched.HasContent)
         {
-            StoreArchive(key, fetched.Content);
+            StoreArchive(ablage, key, fetched.Content);
         }
 
         return (fetched, false);
@@ -2468,7 +2475,7 @@ public sealed class ScribeApiClient
     /// <param name="memberName">Entry name as listed in <c>unpack_files</c>.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The named entry's bytes, or null when the archive does not hold it.</returns>
-    public async Task<byte[]?> ExtractArchiveMemberAsync(string? archiveUrl, string? memberName, CancellationToken ct)
+    public async Task<byte[]?> ExtractArchiveMemberAsync(string? archiveUrl, string? memberName, CancellationToken ct, ArchiveDiskCache? cache = null)
     {
         if (string.IsNullOrWhiteSpace(archiveUrl) || string.IsNullOrWhiteSpace(memberName))
         {
@@ -2476,7 +2483,7 @@ public sealed class ScribeApiClient
         }
 
         string fullUrl = NormalizeDlUrl(archiveUrl);
-        var (attempt, _) = await GetArchiveBodyAsync(fullUrl, ct).ConfigureAwait(false);
+        var (attempt, _) = await GetArchiveBodyAsync(fullUrl, ct, cache).ConfigureAwait(false);
         if (attempt.Content is not { Length: > 4 } bytes || bytes[0] != 'P' || bytes[1] != 'K')
         {
             return null;
@@ -2523,7 +2530,7 @@ public sealed class ScribeApiClient
     /// </summary>
     /// <param name="key">Archive key from <see cref="ArchiveKey.FromUrl"/>.</param>
     /// <param name="bytes">Archive body.</param>
-    private void StoreArchive(string? key, byte[]? bytes)
+    private static void StoreArchive(ArchiveDiskCache ablage, string? key, byte[]? bytes)
     {
         if (key == null || bytes == null || bytes.Length == 0)
         {
@@ -2539,7 +2546,7 @@ public sealed class ScribeApiClient
             return;
         }
 
-        _archiveDiskCache.Put(key, bytes);
+        ablage.Put(key, bytes);
     }
 
     /// <summary>

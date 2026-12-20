@@ -190,8 +190,12 @@ Check(!Subf2mEngine.Seat.CanUpload && !Subf2mEngine.Seat.CanReport,
     "kein Abgabe- und kein Meldeweg (die Seite ist reine Ausgabeseite)");
 Check(Subf2mEngine.Seat.CanOfferSeasonPacks && !Subf2mEngine.Seat.CanSeasonPacks,
     "Staffelarchive ja, aber nicht im Upload-Slot (F-M654)");
-Check(!Subf2mEngine.Seat.OwnsArchiveFetch,
-    "die Quelle holt ihre Behälter selbst (F-M769)");
+// F-M1125: es gibt keine Faehigkeit mehr, die den Holweg verteilt — jede Quelle holt selbst.
+Check(typeof(Jellyfin.Plugin.SubScribe.Sources.SourceCapabilities).GetProperty("OwnsArchiveFetch") is null,
+    "F-M1125: die Holweg-Faehigkeit ist aus dem Quellen-Vertrag entfernt");
+Check(typeof(Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine).GetProperty("Seat") is not null
+      && Jellyfin.Plugin.SubScribe.Sources.Subdl.SubdlEngine.Seat.IsMainSearch,
+    "F-M1125: SubDL traegt nur noch seine ROLLE (Hauptsuche), keinen Sonderweg im Abruf");
 Check(Subf2mEngine.Seat.Tab == "subf2m" && Subf2mEngine.Seat.DisplayName == "subf2m.co",
     "Reiter kurz, Karte mit vollem Namen", Subf2mEngine.Seat.Tab + " / " + Subf2mEngine.Seat.DisplayName);
 
@@ -212,8 +216,7 @@ Check(Subf2mEngine.Declared.Single(x => x.Key == "preferSeasonZip").Help
 // (Filter `EndpointFor(...) is { Wired: true }`) — sie leuchtet gruen und wird trotzdem nie gefragt.
 Check(Subf2mEngine.Seat.UsesEngineEndpoint,
     "F-M933 (k): die Quelle meldet ihren Engine-Endpunkt, sonst faellt sie still aus dem Lauf");
-Check(!Subf2mEngine.Seat.OwnsArchiveFetch,
-    "F-M933: den Archiv-Cache fuellt der gemeinsame Weg, nicht diese Engine");
+// F-M1125: den Archiv-Cache fuellt diese Engine aus ihrem Kontext (geprueft in `sources`, F-M849).
 
 var ctx = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
 var ohneSlot = new Subf2mEngine(null, ctx, seasonPacks: false);

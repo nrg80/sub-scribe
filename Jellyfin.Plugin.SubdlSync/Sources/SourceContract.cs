@@ -252,12 +252,6 @@ public sealed record SourceCapabilities
     public bool UsesEngineEndpoint { get; init; }
 
     /// <summary>
-    /// Gets F-M769: does the fetch of this source get its bytes as a WHOLE ARCHIVE via the archive
-    /// cache (SubDL: one container, every further episode from the cache)? Every other source fetches a handle.
-    /// </summary>
-    public bool OwnsArchiveFetch { get; init; }
-
-    /// <summary>
     /// Gets F-M769: the DOWNLOAD switch of THIS run (<c>downloadEnabled</c> of its own file, with
     /// the legacy value as fallback). The registry accounts for it when building; an engine on its own
     /// says "not set" with <c>true</c>, because the switch is not its property.

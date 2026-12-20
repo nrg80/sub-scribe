@@ -90,7 +90,6 @@ public sealed class Subf2mEngine : ISourceEngine
         // field here would block the other sources permanently.
         CanSeasonPacks = false,
         // F-M769: the source fetches its containers itself.
-        OwnsArchiveFetch = false,
         // F-M933 (k): WITHOUT this line the run NEVER asks the source. The run filters its
         // question order to sources with a wired download endpoint
         // (`EndpointFor(...) is { Wired: true }`), and the endpoint catalog only gets the engines

@@ -96,7 +96,6 @@ public sealed class WyzieEngine : ISourceEngine
         // One row = one file. No season archive was measured and none is claimed.
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
-        OwnsArchiveFetch = false,
 
         // WITHOUT this line the run never asks the source: it filters its question order to
         // sources with a wired download endpoint, and that catalogue is fed by this flag.

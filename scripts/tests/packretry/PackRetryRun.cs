@@ -114,9 +114,9 @@ internal static class Program
             "the candidate publishes the retry list with the HI filter");
         Check(api.Contains("f.HearingImpaired == hearingImpaired.Value", StringComparison.Ordinal),
             "the filter compares the file's OWN flag, not the pack header");
-        Check(api.Contains("public async Task<byte[]?> ExtractArchiveMemberAsync(string? archiveUrl, string? memberName, CancellationToken ct)", StringComparison.Ordinal),
+        Check(api.Contains("public async Task<byte[]?> ExtractArchiveMemberAsync(string? archiveUrl, string? memberName, CancellationToken ct, ArchiveDiskCache? cache = null)", StringComparison.Ordinal),
             "the client can take a named member out of an archive");
-        Check(api.Contains("GetArchiveBodyAsync(fullUrl, ct)", StringComparison.Ordinal)
+        Check(api.Contains("GetArchiveBodyAsync(fullUrl, ct, ablage)", StringComparison.Ordinal)
               && api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
             "both the entry download and the member retry read through the ONE cached path");
         // F-M724/F-M736: der Eintrag wird ueber die eine Eingangsnormierung auf BEIDEN Seiten
@@ -138,7 +138,7 @@ internal static class Program
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
         Check(pipe.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal)
               && pipe.Contains("MemberName: sibling.Name", StringComparison.Ordinal)
-            && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct)", StringComparison.Ordinal),
+            && subdlEngine.Contains(".ExtractArchiveMemberAsync(adresse, request.MemberName, ct, _ablage)", StringComparison.Ordinal),
             "and takes them out of the archive it already holds");
         Check(pipe.Contains("next file of the same archive accepted", StringComparison.Ordinal),
             "an accepted sibling is named in the log, not swapped in silently");

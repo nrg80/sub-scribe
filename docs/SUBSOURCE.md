@@ -223,7 +223,7 @@ therefore says nothing where it should say „no upload route“.
 
 The client is bound in as `subsource`, and the engine knows no plugin database, no identifier shape of
 ours and no row of our storage: it receives connection, archive cache, logger and settings from outside
-and writes nothing itself (F-M682). `OwnsArchiveFetch` is **false** on purpose — that capability asks
+and writes nothing itself (F-M682). The capability that once asked
 which fetch path a source can, so the pipeline calls *this* engine's `FetchAsync` with the handle the
 search produced; setting it true would hand the bytes to another source's archive cache (F-M769).
 `CanSeasonPacks` is false because that field is the *upload* pack slot, and a source without an upload
@@ -242,7 +242,7 @@ SubDL and tvsubtitles cards:
   archive is taken instead of single episodes.
 
 An archive is offered only when **both** are on. Switching them off works on the offer, not on the wire: the
-run still reads the same page, the archive simply does not become a candidate. `OwnsArchiveFetch` stays
+run still reads the same page, the archive simply does not become a candidate. The old fetch capability stays
 false, so the bytes come from this engine's own `FetchAsync`, which picks the wanted episode out of the ZIP.
 
 The offer alone was not enough: the run found the pack and dropped it before any request

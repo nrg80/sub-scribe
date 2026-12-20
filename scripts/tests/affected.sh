@@ -58,6 +58,10 @@ for f in "${FILES[@]}"; do
             add spec-doc ;;
         Jellyfin.Plugin.SubdlSync/Configuration/configPage.html)
             add gui-structure ;;
+        # Der SubDL-Client wird von zehn Suiten gelesen (gemessen: grep -rl ScribeApiClient).
+        # Ohne Zuordnung fiel jede Aenderung an ihm in die volle Runde.
+        Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs)
+            add sources; add endpoints; add archivecache; add seasonpack; add packretry; add quality; add textfold; add matrix; add framerate; add tvsubtitles ;;
         # Die Sitzplatz-Regel und der Quota-Dienst haben bis 20.12.2026 keine Zuordnung gehabt und
         # damit jede Aenderung an ihnen in die volle Runde gezwungen. Die Suiten sind gemessen:
         # `grep -rl <Symbol> scripts/tests --include=*.cs`.

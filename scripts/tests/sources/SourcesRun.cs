@@ -1721,14 +1721,17 @@ internal static class Program
         string laufDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(laufDatei.Contains("Handle = c.Handle ?? string.Empty,", StringComparison.Ordinal),
             "F-M808: der Kandidat der Hauptsuche bekommt den Griff der Quelle");
-        Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? cand.Url : cand.Handle", StringComparison.Ordinal),
-            "F-M808: der Nebenquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
+        // F-M1125: es gibt EINE Abrufstelle; sie nimmt den Griff des Kandidaten und faellt nur
+        // dann auf die Eintrags-Kennung zurueck, wenn keiner da ist.
+        Check(laufDatei.Contains("string? griff = cand.Handle;", StringComparison.Ordinal)
+              && laufDatei.Contains("griff = \"n:\" + cand.NId;", StringComparison.Ordinal),
+            "F-M808: der Abruf nimmt den Griff, die Kennung nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle", StringComparison.Ordinal),
             "F-M808: der Zusatzquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal),
             "F-M808: das Behaelter-Mitglied wird ueber den Griff geholt");
-        Check(laufDatei.Contains("string.IsNullOrEmpty(handle) ? \"n:\" + nId : handle", StringComparison.Ordinal),
-            "F-M808: die Hauptsuche kleidet nur noch ohne Griff in die Altform n:");
+        Check(!laufDatei.Contains("handle ?? \"n:\" + nId", StringComparison.Ordinal),
+            "F-M808: die Altform n: entsteht nur als Rueckfall, nie als Vorrang vor dem Griff");
         Check(!laufDatei.Contains("new Sources.SourceFetchRequest(cand.Url)", StringComparison.Ordinal)
               && !laufDatei.Contains("new Sources.SourceFetchRequest(hit.Url)", StringComparison.Ordinal),
             "F-M808: keine Abrufstelle gibt die Adresse ungeprueft als Griff aus");
@@ -1789,8 +1792,9 @@ internal static class Program
             ratenStellen++;
         }
 
-        Check(ratenStellen >= 2,
-            "F-M809: BEIDE Kandidaten-Abrufe geben die Raten mit");
+        // F-M1125: eine Abrufstelle statt zwei — sie muss die Raten tragen.
+        Check(ratenStellen >= 1,
+            "F-M809: der Kandidaten-Abruf gibt die Raten mit");
         Check(osDatei.Contains("DownloadAsync(dateiId, request.InFps, request.OutFps, ct)", StringComparison.Ordinal),
             "F-M809: die Engine reicht die Raten an den Client durch");
 
@@ -1903,12 +1907,13 @@ internal static class Program
             string quelle = File.ReadAllText(datei);
             if (!quelle.Contains("CanOfferSeasonPacks = true", StringComparison.Ordinal)) continue;
             string name = Path.GetFileNameWithoutExtension(datei);
+            // F-M1125: einen zweiten Weg ("Hauptweg" ueber eine Faehigkeit) gibt es nicht mehr —
+            // JEDE pack-faehige Quelle nennt den Archiv-Cache selbst.
             bool eigeneAblage = quelle.Contains("ArchiveCache", StringComparison.Ordinal);
-            bool hauptweg = quelle.Contains("OwnsArchiveFetch = true", StringComparison.Ordinal);
-            packQuellen.Add((eigeneAblage || hauptweg) ? name : name + " (OHNE)");
-            Check(eigeneAblage || hauptweg,
-                "F-M849: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
-                "weder eigene Ablage noch Hauptweg");
+            packQuellen.Add(eigeneAblage ? name : name + " (OHNE)");
+            Check(eigeneAblage,
+                "F-M849/F-M1125: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
+                "keine Ablage im Quelltext");
         }
         Check(packQuellen.Count >= 3, "F-M849: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
@@ -2005,7 +2010,7 @@ internal static class Program
             + "die TMDb-Leiter des Laufs loest sie vorher auf)");
         Check(!YtsEngine.Seat.ServesSeries && YtsEngine.Seat.ServesMovies,
             "F-M1120: yts-subs.com traegt Filme, keine Serien (gemessen: Serien-Kennung antwortet 404)");
-        Check(!YtsEngine.Seat.CanOfferSeasonPacks && YtsEngine.Seat.OwnsArchiveFetch == false
+        Check(!YtsEngine.Seat.CanOfferSeasonPacks
               && YtsEngine.Seat.UsesEngineEndpoint,
             "F-M1120: keine Behaelter, kein eigener Endpunkt — trotzdem verdrahtet (ohne UsesEngineEndpoint "
             + "wuerde der Lauf die Quelle nie fragen, F-M933 k)");

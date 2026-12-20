@@ -8036,7 +8036,9 @@ public sealed class UploadPipeline : IPackFiller
         Sources.SourceCapabilities caps = Sources.SourceRegistry.Seat(Api.Endpoints.Provenance.Name(quelle))
             ?? new Sources.SourceCapabilities();
         return (
-            caps.OwnsArchiveFetch,
+            // F-M1125: SubDL carries its mark because it IS SubDL — not because a fetch capability
+            // once stood for it. The capability is gone; the mark stays with the source.
+            string.Equals(caps.Key, Data.SourceStore.Subdl, StringComparison.Ordinal),
             caps.Seat == "tvst" && !caps.NeedsFilmRecord,
             caps.NeedsFilmRecord,
             // F-M824: the fourth source carries its mark like the others. The store knows marks per
