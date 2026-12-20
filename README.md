@@ -17,6 +17,18 @@ Written by an **AI agent** under the maintainer's direction.
 
 Licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE).
 
+## Key features
+
+- **Auto-Sync** — the feature the rest is built around: a subtitle that arrives is fitted to the
+  media file's own audio, so it sits on the right line instead of a few seconds beside it. The file's
+  embedded subtitle is the reference; the audio track is read only when the file carries none.
+  Every download reports whether the fit was significant, and a subtitle that could not be fitted keeps
+  its original and stays open. How it works: [docs/AUTOSYNC.md](docs/AUTOSYNC.md).
+- **Download** — the missing subtitle, in the languages and for the libraries you pick, from nine
+  sites in the order you set.
+- **Upload** — the subtitle tracks that already sit inside your own media files, sent to the sites
+  that accept them, with the quality gates and duplicate protection of the download side.
+
 ## What it looks like
 
 The page has five tabs, and the three run buttons stand below the tab strip, above the tab content. **Essential** is the red
