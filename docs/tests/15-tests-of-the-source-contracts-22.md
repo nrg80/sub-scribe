@@ -64,3 +64,6 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T698:** mst traegt den Report-Schalter (F-M1117), in `sources`. **1 Pruefung**. Die Badges von moviesubtitles sind `uploadEnabled`, `downloadEnabled`, `reportEnabled`; die Quellen ohne Meldeweg (os, subsource) tragen keinen.
 
+**T699:** wyzie.io steht als Quelle im Vertrag (F-M1118), in `sources`. **5 Pruefungen**. Die Registry fuehrt sieben Engines, und wyzie.io steht auf Platz 6 direkt vor opensubtitles.com. Die Karte nennt `downloadEnabled`, den Schluessel, die vier freien Bibliotheken AN, die neun Pro-Bibliotheken AUS und den KI-Schalter AUS; Faehigkeiten: kein Upload, keine Meldung, kein Behaelter, aber Abruf-Endpunkt und Quota. Gesucht wird nur ueber die IMDb- oder TMDb-Kennung, nie ueber den Namen. Ein Quell ohne Behaelter fragt Pack und Einzeldatei unter einem Schluessel (F-M1118).
+
+**T700:** wyzie.io liegt in der gemeinsamen Ablage (F-M1118), in `sources`. **2 Pruefungen**. Der Abruf fragt `TryGetBody` VOR dem Netz und legt den Koerper danach per `PutBody` ab — die Schreibseite steht wirklich im Code, denn ein Leser ohne Schreiber besteht jede Vorhandenheitspruefung und holt trotzdem jedes Mal neu.

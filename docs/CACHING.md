@@ -20,7 +20,7 @@ keeps the entry point stable; a rule has exactly one home.
 Until 12.12.2026 only containers were written, and two sources (opensubtitles.com, moviesubtitles.org) never
 touched the store at all. Now every fetched body is stored: a body that is not a ZIP is wrapped into a one-entry
 container first (`PutBody`/`WrapSingle`) and unwrapped again on the way out (`TryGetBody`). The key names the FILE
-(`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`), never a shared page — the
+(`os-<file_id>`, `msub-<entry>`, `subsource-<entry>`, `subf2m-<slug>-<site>-<entry>`, `wyzie-<id>.srt`), never a shared page — the
 archive keys of SubDL/tvsubtitles stay as they are. A hit costs neither a request nor a quota unit; the response
 carries `ServedFromCache` (F-M845).
 

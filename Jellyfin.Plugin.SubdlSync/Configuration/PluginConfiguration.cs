@@ -211,6 +211,20 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     Subf2m,
+
+    /// <summary>
+    /// The seventh source: wyzie.io. One interface in front of thirteen subtitle libraries that are
+    /// addressed by NATO codenames (charlie, oscar, …). It carries films AND series, is searched by
+    /// IMDb id, delivers ONE file per row (no containers) — and has neither an upload nor a report
+    /// route.
+    /// <para>
+    /// The value stands at the END of the list, so that the existing numbers stay unchanged (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3, Subsource 4, Subf2m 5) — the same rule as with
+    /// <see cref="MovieSubtitles"/> and with <see cref="UpdateInterval"/>. The value is at the same time its
+    /// source key, so that the registry is asked by the same name.
+    /// </para>
+    /// </summary>
+    Wyzie,
 }
 
 /// <summary>
@@ -1103,6 +1117,10 @@ public class PluginConfiguration : BasePluginConfiguration
         SubtitleProvider.Subf2m => "subf2m.co — films and series, an HTML page without an interface and "
             + "without access. Download: on by default. Season archives behind two switches, plus a filter "
             + "on the rating good. Upload and reporting: no route exists.",
+        SubtitleProvider.Wyzie => "wyzie.io — films and series over one REST interface in front of "
+            + "thirteen subtitle libraries (NATO codenames). Download: on by default. The four free "
+            + "libraries are on, the nine Pro libraries are switches that stand off; machine-translated "
+            + "rows are dropped unless the AI switch is on. Upload and reporting: no route exists.",
         _ => null,
     };
     /// F-M509 (operator clarification 15.11.2026: "Seperate into subdl and tvst. Tvst is splitted into

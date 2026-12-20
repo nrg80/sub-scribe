@@ -42,6 +42,14 @@ session marker, and its charset depends on the language, while the answer is a f
 Keeping the parse removes the charset question, the session question and the size question at once, and a
 corrected parser reaches every entry immediately because its version is part of the key.
 
+### The key is as wide as the source can answer (F-M994, F-M1118)
+
+The key names the question, but not every part of it: the language is asked **once** for all target
+languages of the run and narrowed afterwards, and a source that offers no season pack asks pack and
+single under one key (F-M1118). What a source cannot answer differently must not split the stored
+answer. The episode stays in the key unless the source takes the season alone (`SearchTakesSeasonAlone`);
+wyzie.io cannot, because `season` without an episode answers `400` (measured 20.12.2026).
+
 ### State is not an answer
 
 Quota, remaining requests and rate limits are never stored. They change with every request, and a stored state is

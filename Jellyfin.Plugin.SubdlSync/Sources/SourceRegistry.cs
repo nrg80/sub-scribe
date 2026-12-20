@@ -68,7 +68,9 @@ public sealed class SourceRegistry
         // F-M933 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
         // tvsubtitles.net, that is in place 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
         // moviesubtitles.org, opensubtitles.com.
-        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+        // F-M1118 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
+        // vorletzter vor os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
+        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, Wyzie.WyzieEngine.Seat, OsEngine.Seat };
 
     /// <summary>F-M768: the seat of a source, or null for a name this build does not know.</summary>
     /// <param name="key">The source key.</param>
@@ -240,6 +242,14 @@ public sealed class SourceRegistry
             seasonPacks: config.IsUploadEnabled(SubtitleProvider.Subf2m),
             Settings(context, Subf2mEngine.SourceKey, Subf2mEngine.Declared));
 
+        // wyzie.io: one interface in front of thirteen libraries, addressed by NATO codenames. Its key
+        // and its library switches sit in its own file; there is no upload route and no container.
+        var wyzie = new Wyzie.WyzieEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Wyzie.WyzieEngine.SourceKey, Wyzie.WyzieEngine.Declared));
+
         // F-M684: every engine goes ONCE through the speaking wrapper — one debug line per job, one
         // visible line per error case, one counter per source. The wrapper passes capabilities and fields
         // on unchanged; the flow notices nothing of it.
@@ -267,6 +277,7 @@ public sealed class SourceRegistry
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
         };
 
@@ -423,6 +434,12 @@ public sealed class SourceRegistry
                 Subf2m.Subf2mClient.BaseUrl,
                 context,
                 zeitlimit: TimeSpan.FromSeconds(25)),
+
+            // wyzie.io answers with one light and one counter: GET /usage is free on every key and
+            // names balance, day limit and reset — a real quota, unlike the pure rate windows of
+            // subsource.net.
+            new Wyzie.WyzieStatus(
+                context, Settings(context, Wyzie.WyzieEngine.SourceKey, Wyzie.WyzieEngine.Declared)),
         };
 
     /// <summary>

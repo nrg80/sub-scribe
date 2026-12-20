@@ -243,6 +243,10 @@ public class ScribeStatusController : ControllerBase
             // The sixth source has neither account nor key: its tile is the reachability
             // of the site.
             Subf2m = Kachel("subf2m", "subf2m.co Seite"),
+
+            // wyzie.io has a key and a quota: its tile is the reachability of the key (GET /usage is
+            // free on every key).
+            Wyzie = Kachel("wyzie", "wyzie.io API"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -981,6 +985,12 @@ public class ScribeStatusController : ControllerBase
         /// so the tile shows whether it answers at all.
         /// </summary>
         public ApiStatusDto Subf2m { get; set; } = new();
+
+        /// <summary>
+        /// The seventh source (wyzie.io). It keeps ONE light — the cheapest question is
+        /// <c>GET /usage</c>, which is free on every key and answers 401 for a wrong one.
+        /// </summary>
+        public ApiStatusDto Wyzie { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

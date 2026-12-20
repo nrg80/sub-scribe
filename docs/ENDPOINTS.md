@@ -15,6 +15,8 @@ Eight endpoints carry one per source and direction, and the rest of the plugin s
 
 **subsource.net brings no endpoint class, and that is on purpose.** subsource.net delivers its subtitles as containers it fetches itself, so `OwnsArchiveFetch` is false and the pipeline calls *that* engine's `FetchAsync` with the handle the search produced (F-M769). It therefore adds no `…Endpoint` type, and it adds no upload line either: the documented API has no submit route. Its routes, its limits and its own waits stand in [SUBSOURCE.md](SUBSOURCE.md).
 
+**wyzie.io brings no endpoint class either.** Each hit carries its own token link, which the engine fetches itself (`OwnsArchiveFetch` false, so the pipeline calls that engine's `FetchAsync`), and it has no upload line at all: the interface has no submit route. Its codenames, its per-library billing and its one free usage route stand in [WYZIE.md](WYZIE.md).
+
 ## The seam
 
 ```csharp

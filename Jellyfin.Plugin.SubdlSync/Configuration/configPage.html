@@ -211,6 +211,13 @@
                                 <span class="subdl-label">moviesubtitles.org</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <!-- F-M1118: wyzie.io steht vorletzter, direkt ueber opensubtitles.com.
+                                 Mit Schluessel: GET /usage ist auf jedem Schluessel kostenlos. -->
+                            <div class="subdl-status-row" id="WyzieStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">wyzie.io API</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <div class="subdl-status-row" id="OsStatus">
                                 <span class="subdl-light"></span>
                                 <span class="subdl-label">OpenSubtitles.com API</span>
@@ -2372,6 +2379,7 @@ workers.forEach(function (w) {
                     ['#Subf2mStatus', 'subf2m'],
                     ['#TvstStatus', 'tvst'],
                     ['#MstStatus', 'mst'],
+                    ['#WyzieStatus', 'wyzie'],
                     ['#OsStatus', 'os'],
                     ['#OsLoginStatus', 'osLogin']
                 ];

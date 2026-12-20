@@ -2769,6 +2769,18 @@
    "checks": 1,
    "requirement": "F-M1117",
    "title": "mst traegt den Report-Schalter wie die anderen meldenden Quellen"
+  },
+  "T699": {
+   "suite": "sources",
+   "checks": 5,
+   "requirement": "F-M1118",
+   "title": "wyzie.io steht als Quelle im Vertrag"
+  },
+  "T700": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M1118",
+   "title": "wyzie.io liegt in der gemeinsamen Ablage"
   }
  }
 }

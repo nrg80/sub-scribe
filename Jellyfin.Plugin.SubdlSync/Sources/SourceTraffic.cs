@@ -363,9 +363,9 @@ public static class SourceTraffic
     /// <summary>F-M684: counting runs as long as a task of the boundary runs (see <see cref="SourceTraffic.EngineScope"/>).</summary>
     private static readonly AsyncLocal<int> EngineDepth = new();
 
-    /// <summary>Gets the six sources of this build — the same keys as in the inventory (F-M933).</summary>
+    /// <summary>Gets the sources of this build — the same keys as in the inventory (F-M933).</summary>
     public static IReadOnlyList<string> KnownKeys { get; } =
-        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m" };
+        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m", "wyzie" };
 
     /// <summary>F-M684: the counter of ONE source; it is created on first access with zeros.</summary>
     /// <param name="key">The source key.</param>
@@ -529,6 +529,7 @@ public static class SourceTraffic
         "os" => "opensubtitles.com",
         "subsource" => "subsource.net",
         "subf2m" => "subf2m.co",
+        "wyzie" => "wyzie.io",
         _ => key,
     };
 
@@ -551,6 +552,11 @@ public static class SourceTraffic
         if (host.EndsWith("subf2m.co", StringComparison.OrdinalIgnoreCase))
         {
             return "subf2m";
+        }
+
+        if (host.EndsWith("wyzie.io", StringComparison.OrdinalIgnoreCase))
+        {
+            return "wyzie";
         }
 
         if (host.EndsWith("tvsubtitles.net", StringComparison.OrdinalIgnoreCase))

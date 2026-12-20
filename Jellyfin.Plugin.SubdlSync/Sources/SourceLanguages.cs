@@ -40,6 +40,9 @@ public static class SourceLanguages
         Subf2m.Subf2mEngine.SourceKey => new SourceLanguageVoice(
             Subf2m.Subf2mLanguages.ToSite, Subf2m.Subf2mLanguages.FromSite,
             Subf2m.Subf2mLanguages.Supported),
+        Wyzie.WyzieEngine.SourceKey => new SourceLanguageVoice(
+            Wyzie.WyzieLanguages.ToSite, Wyzie.WyzieLanguages.FromSite,
+            Wyzie.WyzieLanguages.Supported),
         _ => null,
     };
 

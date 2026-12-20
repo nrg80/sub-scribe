@@ -47,6 +47,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Subdl;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
+using Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SourcesRun;
@@ -187,11 +188,11 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        Check(mitTvst.Engines.Count == 6,
-            "F-M682 (c): die Registry gibt die sechs Engines als Liste heraus",
+        Check(mitTvst.Engines.Count == 7,
+            "F-M682 (c): die Registry gibt die sieben Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "wyzie", "os" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -436,7 +437,7 @@ internal static class Program
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            Check(sicht.Count == 6 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
+            Check(sicht.Count == 7 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
                 "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
@@ -507,6 +508,15 @@ internal static class Program
                 // F-M1117: und seit sie meldet (F-M1114), den Melde-Schalter wie jede meldende Quelle.
                 "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
                 "moviesubtitles reportEnabled = true",
+                // F-M1118: wyzie.io — ein Abruf-Badge (keinen Upload-Weg), der Schluessel, die vier
+                // freien Bibliotheken AN, die neun Pro-Bibliotheken AUS (ein freier Schluessel kann sie
+                // nicht fragen) und der KI-Schalter AUS (Vorgabe: machine=exclude).
+                "wyzie downloadEnabled = true", "wyzie apiKey = [leer]",
+                "wyzie charlie = true", "wyzie oscar = true", "wyzie quebec = true", "wyzie xray = true",
+                "wyzie foxtrot = false", "wyzie india = false", "wyzie juliet = false",
+                "wyzie mike = false", "wyzie papa = false", "wyzie romeo = false",
+                "wyzie zulu = false", "wyzie tango = false", "wyzie delta = false",
+                "wyzie aiTranslations = false",
                 // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
                 // (die Adresse steht im Client), kein Pack- und kein Melde-Schalter — beides kann sie
                 // nicht. Die Vorgabe der Abgabe ist AUS, wie bei den anderen.
@@ -546,20 +556,22 @@ internal static class Program
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
-            Check(reiheFilm.Count == 5
+            Check(reiheFilm.Count == 6
                   && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
                   && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
+                  && reiheFilm[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
                 string.Join(", ", reiheFilm));
-            Check(reiheSerie.Count == 5
+            Check(reiheSerie.Count == 6
                   && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
                   && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
                   && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheSerie[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheSerie[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
+                  && reiheSerie[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
 
@@ -568,12 +580,13 @@ internal static class Program
                 SourceOrderList = "subdl",
             };
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            Check(restFilm.Count == 5
+            Check(restFilm.Count == 6
                   && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
                   && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
                   && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
                   && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && restFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && restFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
+                  && restFilm[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
                 string.Join(", ", restFilm));
 
@@ -955,8 +968,8 @@ internal static class Program
             // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
             // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
-            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
-                "F-M836/F-M933: die Standardreihenfolge ist subsource, subdl, subf2m, tvst, mst, os — subf2m.co steht direkt ueber tvsubtitles.net (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "wyzie", "os" }),
+                "F-M836/F-M933/F-M1118: die Standardreihenfolge ist subsource, subdl, subf2m, tvst, mst, wyzie, os — subf2m.co steht direkt ueber tvsubtitles.net, wyzie.io vorletzter direkt vor opensubtitles.com (Karten, Register und der Rueckfall der Abfrage lesen sie)",
                 "Reihe: " + string.Join(",", sitzReihe));
             // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
             // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
@@ -1922,6 +1935,34 @@ internal static class Program
         Check(sf980.Contains("PutBody(cacheSchluessel", StringComparison.Ordinal)
               && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
             "F-M980: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
+
+        // F-M1118: wyzie.io traegt KEINE Behälter, aber jeder Treffer IST eine Datei — die Ablage
+        // fragt vor dem Abruf, und der Schreibpfad steht wirklich im Code (ein Lese-Aufruf ohne
+        // Put waere eine tote Ablage, die jede Vorhandenheitspruefung besteht).
+        string wy1118 = File.ReadAllText(Path.Combine(sourcesDir, "Wyzie", "WyzieEngine.cs"));
+        Check(WyzieEngine.Seat.SearchesByImdb
+              && WyzieEngine.Seat.SearchesByTmdb
+              && !WyzieEngine.Seat.SearchesByName
+              && !WyzieEngine.Seat.SearchesByHash,
+            "F-M1118: wyzie.io wird nur ueber die IMDb- oder TMDb-Kennung gesucht, nie ueber den Namen "
+            + "(Betreiberanweisung 20.12.2026: \"nur ueber imdb oder tmdb id\")");
+        Check(wy1118.Contains("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+              && wy1118.Contains("speicher.PutBody(cacheSchluessel", StringComparison.Ordinal),
+            "F-M1118: wyzie.io liest die gemeinsame Ablage UND legt den Koerper ab (F-M980 gilt je Faehigkeit)");
+        Check(wy1118.IndexOf("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+              < wy1118.IndexOf("_client.DownloadAsync(url", StringComparison.Ordinal),
+            "F-M1118: die Ablage-Frage steht VOR dem Abruf — sonst kostet jeder Treffer eine Anfrage");
+        var paketAn1118 = new SourceSearchRequest
+        {
+            ImdbId = "tt0133093", Name = "The Matrix", Languages = new[] { "DEU" }, WantsPack = true,
+        };
+        var paketAus1118 = paketAn1118 with { WantsPack = false };
+        Check(Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAn1118, packless: true)
+              == Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118, packless: true)
+              && Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAn1118)
+                 != Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118),
+            "F-M1118: eine Quelle ohne Behälter fragt Pack und Einzeldatei unter EINEM Schluessel — "
+            + "die Kandidatenliste wird damit breiter gecacht, ohne dass zwei gleiche Antworten entstehen");
 
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 
@@ -3136,9 +3177,9 @@ internal static class Program
         // ENGINE, nicht am Namen: wer sucht, sagt auch, was er gehoert hat.
         var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
-                or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs")
+                or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs" or "WyzieEngine.cs")
             .ToList();
-        Check(engineMitSuche.Count == 6, "F-M866: alle sechs Engines gefunden (" + engineMitSuche.Count + ")");
+        Check(engineMitSuche.Count == 7, "F-M866: alle sieben Engines gefunden (" + engineMitSuche.Count + ")");
         var ohneAuskunft = new List<string>();
         foreach (var engineTyp in new[]
                  {
@@ -5013,8 +5054,8 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles" }),
-            "F-M730 (2): alle sechs Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource, subf2m)",
+        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie" }),
+            "F-M730 (2): alle sieben Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource, subf2m, wyzie)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -5408,16 +5449,19 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm[^3] == SubtitleProvider.Subsource
-              && reiheSerie[^3] == SubtitleProvider.Subsource
+        Check(reiheFilm[^4] == SubtitleProvider.Subsource
+              && reiheSerie[^4] == SubtitleProvider.Subsource
               && reiheKurz.Contains(SubtitleProvider.Subsource)
-              && reiheFilm[^2] == SubtitleProvider.Subf2m
-              && reiheSerie[^2] == SubtitleProvider.Subf2m
-              && reiheKurz[^2] == SubtitleProvider.Subf2m
+              && reiheFilm[^3] == SubtitleProvider.Subf2m
+              && reiheSerie[^3] == SubtitleProvider.Subf2m
+              && reiheKurz[^3] == SubtitleProvider.Subf2m
+              && reiheFilm[^2] == SubtitleProvider.Wyzie
+              && reiheSerie[^2] == SubtitleProvider.Wyzie
+              && reiheKurz[^2] == SubtitleProvider.Wyzie
               && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheFilm.Count == 5 && reiheSerie.Count == 5 && reiheKurz.Count == 5,
+              && reiheFilm.Count == 6 && reiheSerie.Count == 6 && reiheKurz.Count == 6,
             "F-M833: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor opensubtitles, und ohne die Reihenfolge der genannten zu verschieben",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));

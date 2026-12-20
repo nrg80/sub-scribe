@@ -124,6 +124,17 @@ public static class SourceStore
     /// </summary>
     public const string Subf2m = "subf2m";
 
+    /// <summary>
+    /// The seventh source (wyzie.io). The same value as <c>Sources.Wyzie.WyzieEngine.SourceKey</c>.
+    /// <para>
+    /// Like the fifth and the sixth it has no legacy column of the matrix migration and therefore does
+    /// NOT stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch
+    /// mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in
+    /// its row (the F-M827 trap).
+    /// </para>
+    /// </summary>
+    public const string Wyzie = "wyzie";
+
     /// <summary>All three sources in the order in which they are reported.</summary>
     public static readonly string[] Sources = { Subdl, TvSubtitles, MovieSubtitles };
 
@@ -135,7 +146,7 @@ public static class SourceStore
     /// </summary>
     public static readonly string[] MarkSources =
     {
-        Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource, Subf2m,
+        Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource, Subf2m, Wyzie,
     };
 
     /// <summary>

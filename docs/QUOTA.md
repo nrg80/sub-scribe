@@ -14,11 +14,15 @@ name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches
 day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance —
 twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a
 VIP plan, reset at midnight UTC. subsource.net answers with its own two windows (1.800 an hour and
-7.200 a day on a free key) and reports them in the headers of every answer (F-M830). And the number a
+7.200 a day on a free key) and reports them in the headers of every answer (F-M830). wyzie.io answers
+with one day pool of 1.000 requests on a free key, read from a route that costs nothing, so search and
+download share it and only one row is drawn (F-M1118). And the number a
 source reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read
-`4 of 20 downloads left`. tvsubtitles.net and
+`4 of 20 downloads left`.
+
+tvsubtitles.net and
 moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
-quota. subf2m.co names no quota at all — it sets no rate header, so its pace is the run's pace. A run that asks across all six therefore receives three sets of numbers, two refusals and one silence, and
+quota. subf2m.co names no quota at all — it sets no rate header, so its pace is the run's pace. A run that asks across all seven therefore receives four sets of numbers, two refusals and one silence, and
 the refusals are not an error: they are the answer of a source that keeps no allowance.
 
 ## Two numbers, one account

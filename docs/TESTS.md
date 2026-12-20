@@ -25,10 +25,10 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [12. Tests of the data model and persistence (§14)](tests/12-tests-of-the-data-model-and-persistence-14.md) — 75 tests
 - [13. Tests of logging, status and transparency (§15)](tests/13-tests-of-logging-status-and-transparency-15.md) — 37 tests
 - [14. Tests of the test discipline itself (§19)](tests/14-tests-of-the-test-discipline-itself-19.md) — 33 tests
-- [15. Tests of the source contracts (§22)](tests/15-tests-of-the-source-contracts-22.md) — 20 tests
+- [15. Tests of the source contracts (§22)](tests/15-tests-of-the-source-contracts-22.md) — 22 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](tests/16-tests-of-the-rules-from-the-test-bench-f-m927-f-m932-f-m941.md) — 202 tests
 
-**683 tests** in 16 chapters. The number is the identity: a test keeps its
+**685 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## How this catalogue is organised

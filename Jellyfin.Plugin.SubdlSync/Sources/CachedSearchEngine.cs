@@ -46,6 +46,14 @@ public sealed class CachedSearchEngine : ISourceEngine
     private readonly bool _sweepsHi;
     private readonly bool _seasonAlone;
 
+    /// <summary>
+    /// F-M1118: a source that offers no season pack cannot answer a "pack" question differently
+    /// from a "single" one. The pack marker therefore stays out of its key, so both questions share
+    /// one cached answer instead of two identical ones (operator: "halt auch unscharf … alle
+    /// gesuchten … mit in die gecachte kandidatenliste").
+    /// </summary>
+    private readonly bool _packless;
+
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">The engine whose responses are stored.</param>
     /// <param name="logger">For the read and write lines (Debug, F-M990).</param>
@@ -67,6 +75,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         _scope = "answer:" + (inner.Capabilities.Key ?? "source") + ":" + AnswerVersion;
         _sweepsHi = inner.Capabilities.SearchSweepsBothHiSides;
         _seasonAlone = inner.Capabilities.SearchTakesSeasonAlone;
+        _packless = !inner.Capabilities.CanOfferSeasonPacks;
     }
 
     /// <inheritdoc />
@@ -89,8 +98,12 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// individual episode (`…S02E03…`) and would turn every episode into its own key. Only allowed
     /// when a fixed id represents the title; without it the name stays the only difference.
     /// </param>
+    /// <param name="packless">
+    /// F-M1118: the source offers no season pack. Then the pack marker stays out of the key — a
+    /// question for a pack and one for a single file are the same question to it.
+    /// </param>
     /// <returns>The key.</returns>
-    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)
+    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false)
     {
         if (request is null)
         {
@@ -113,7 +126,7 @@ public sealed class CachedSearchEngine : ISourceEngine
          .Append(sweepsBothHiSides
              ? "-"
              : request.HearingImpaired is null ? "-" : request.HearingImpaired.Value ? "hi" : "plain").Append('|')
-         .Append(request.WantsPack ? "pack" : "single").Append('|')
+         .Append(packless ? "-" : request.WantsPack ? "pack" : "single").Append('|')
          .Append(request.EarlyStop.ToString(CultureInfo.InvariantCulture));
         return b.ToString();
     }
@@ -131,7 +144,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
             ? request with { Episode = null, OsHash = null }
             : request;
-        string key = KeyOf(keyReq, _sweepsHi, seasonQuestion: !ReferenceEquals(keyReq, request));
+        string key = KeyOf(keyReq, _sweepsHi, seasonQuestion: !ReferenceEquals(keyReq, request), packless: _packless);
 
         if (TryRead(key) is { } kept)
         {
