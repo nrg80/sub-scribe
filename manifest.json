@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.234",
-        "changelog": "v12.4.2.234: the first live run of yts-subs.com found two defects the offline tests could not see — the run's two-letter target languages fell through the three-letter filter (402 rows read, 0 candidates), and a hearing-impaired filter threw away every row. Both are fixed and covered by two new checks.",
+        "version": "12.4.2.235",
+        "changelog": "v12.4.2.235: the quota bars are fetched per source and drawn one after another, so the slowest source no longer holds back the others; wyzie.io now stands before opensubtitles.com, as its light does.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.234-dev/Jellyfin.Plugin.SubdlSync_12.4.2.234.zip",
-        "checksum": "480d5776c8de9af83b9d56f9bdd71bef",
-        "timestamp": "2026-12-20T11:44:40Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.235-dev/Jellyfin.Plugin.SubdlSync_12.4.2.235.zip",
+        "checksum": "2c4f19aa85ca0825ef85dedeaaff50c1",
+        "timestamp": "2026-12-20T12:55:18Z"
       }
     ]
   }
