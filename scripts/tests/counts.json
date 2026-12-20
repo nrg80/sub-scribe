@@ -2835,6 +2835,12 @@
       "suite": "retired",
       "checks": 15,
       "title": "stillgelegt mit der Suite storex"
+    },
+    "T712": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1133",
+      "title": "wyzie prueft den Schluessel vor dem Aufruf"
     }
   }
 }

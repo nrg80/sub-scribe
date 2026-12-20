@@ -121,6 +121,15 @@ public sealed class WyzieEngine : ISourceEngine
     public static IReadOnlyList<SourceField> Declared { get; } = Bauen();
 
     private readonly WyzieClient _client;
+
+    /// <summary>
+    /// F-M1133 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
+    /// the key is kept here as well, so the source can say NO before it knocks. Without it, wyzie sent a
+    /// request, collected <c>401 API key required</c> from the server and logged a source error — while
+    /// opensubtitles and subsource skip the same situation up front.
+    /// </summary>
+    private readonly string _key;
+
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
 
@@ -137,8 +146,8 @@ public sealed class WyzieEngine : ISourceEngine
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        string schluessel = _settings.Secret(FieldApiKey);
-        _client = client ?? new WyzieClient(context.Http, schluessel, context.Trace);
+        _key = _settings.Secret(FieldApiKey);
+        _client = client ?? new WyzieClient(context.Http, _key, context.Trace);
 
         Libraries = GewaehlteBibliotheken(_settings);
         ExcludeMachine = !_settings.Switch(FieldAiTranslations);
@@ -243,6 +252,12 @@ public sealed class WyzieEngine : ISourceEngine
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (_key.Length == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "sub.wyzie.io needs an API key — the source carries none"));
+        }
 
         _client.ResetStatus();
 
@@ -369,6 +384,13 @@ public sealed class WyzieEngine : ISourceEngine
     public async Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (_key.Length == 0)
+        {
+            // No key, no download: the address would answer 401 after a round trip we do not need.
+            return SourceFetchAnswer.Because(SourceFaultInfo.AuthFailed(
+                "sub.wyzie.io needs an API key — the source carries none"));
+        }
 
         if (!TryParseGriff(request.Handle, out string id, out string url, out string dateiname))
         {

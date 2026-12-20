@@ -7148,6 +7148,23 @@ internal static class Program
             adc.Contains("string? language = null", StringComparison.Ordinal)
             && !adc.Contains("lang TEXT", StringComparison.Ordinal),
             "das Durchreichen oder das Entfernen fehlt");
+        // F-M1133 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
+        // wyzie sagt NEIN, bevor es anklopft — wie opensubtitles und subsource.
+        var wz1133=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1133: wyzie haelt den Schluessel selbst",
+            wz1133.Contains("private readonly string _key;", StringComparison.Ordinal)
+            && wz1133.Contains("_key = _settings.Secret(FieldApiKey);", StringComparison.Ordinal),
+            "der Schluessel wird nicht gehalten");
+        Check("F-M1133: die Suche prueft den Schluessel vor dem Aufruf",
+            wz1133.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
+            && CountOccurrences(wz1133, "sub.wyzie.io needs an API key") >= 2,
+            "die Vorpruefung fehlt");
+        Check("F-M1133: die Vorpruefung steht vor dem Netzzugriff",
+            CountOccurrences(
+                Substring(wz1133, "public async Task<SourceSearchAnswer> SearchAsync", "_client.ResetStatus();"),
+                "if (_key.Length == 0)") == 1,
+            "die Pruefung steht hinter dem ersten Netzzugriff");
+
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");
