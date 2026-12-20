@@ -112,13 +112,6 @@
         "<root>"
       ]
     },
-    "storex": {
-      "args": [
-        "<temp>/storexwork"
-      ],
-      "invariant": false,
-      "skip_run": "Suite braucht echte Globalisierung (de-Collation im Store); dotnet bricht auf diesem Host in TimeZoneInfo ab"
-    },
     "subf2m": {
       "args": []
     },
@@ -131,6 +124,11 @@
       "args": [
         "<root>"
       ]
+    },
+    "retired": {
+      "args": [],
+      "invariant": true,
+      "skip_run": "stillgelegt am 20.12.2026 — der Betreiber will keine unnoetigen Funktionen; die Suite wurde entfernt, die Pruefungen bleiben im Katalog"
     }
   },
   "tests": {
@@ -153,10 +151,6 @@
     "T177": {
       "suite": "coverage",
       "checks": 12
-    },
-    "T178": {
-      "suite": "storex",
-      "checks": 3
     },
     "T179": {
       "suite": "packretry",
@@ -482,10 +476,6 @@
       "suite": "endpoints",
       "checks": 2
     },
-    "T263": {
-      "suite": "storex",
-      "checks": 8
-    },
     "T264": {
       "suite": "tvsubtitles",
       "checks": 4
@@ -742,17 +732,9 @@
       "suite": "tvsubtitles",
       "checks": 8
     },
-    "T329": {
-      "suite": "storex",
-      "checks": 6
-    },
     "T330": {
       "suite": "seasonpack",
       "checks": 12
-    },
-    "T331": {
-      "suite": "storex",
-      "checks": 13
     },
     "T332": {
       "suite": "seasonpack",
@@ -761,22 +743,6 @@
     "T333": {
       "suite": "seasonpack",
       "checks": 9
-    },
-    "T334": {
-      "suite": "storex",
-      "checks": 39
-    },
-    "T335": {
-      "suite": "storex",
-      "checks": 20
-    },
-    "T336": {
-      "suite": "storex",
-      "checks": 15
-    },
-    "T337": {
-      "suite": "storex",
-      "checks": 15
     },
     "T338": {
       "suite": "matrix",
@@ -2608,24 +2574,6 @@
       "requirement": "F-M1090",
       "title": "Staffel-Index einmal lesen"
     },
-    "T672": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M1091",
-      "title": "Cache-Index in eigener Datei"
-    },
-    "T673": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M1092",
-      "title": "Index führt die Sprache"
-    },
-    "T674": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M1093",
-      "title": "Index von aussen lesbar"
-    },
     "T675": {
       "suite": "endpoints",
       "checks": 3,
@@ -2841,6 +2789,52 @@
       "checks": 3,
       "requirement": "F-M1130",
       "title": "Dritter Strich ohne API -> Stundenfeuer; mit API bleibt die Zwangspause"
+    },
+    "T711": {
+      "suite": "endpoints",
+      "checks": 12,
+      "requirement": "F-M1131",
+      "title": "Cache-Index zurueckgenommen: Bestand kommt aus dem Verzeichnis"
+    },
+    "T178": {
+      "suite": "retired",
+      "checks": 3,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T263": {
+      "suite": "retired",
+      "checks": 8,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T329": {
+      "suite": "retired",
+      "checks": 6,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T331": {
+      "suite": "retired",
+      "checks": 13,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T334": {
+      "suite": "retired",
+      "checks": 39,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T335": {
+      "suite": "retired",
+      "checks": 20,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T336": {
+      "suite": "retired",
+      "checks": 15,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T337": {
+      "suite": "retired",
+      "checks": 15,
+      "title": "stillgelegt mit der Suite storex"
     }
   }
 }

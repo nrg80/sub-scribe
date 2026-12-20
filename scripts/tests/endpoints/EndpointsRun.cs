@@ -7065,7 +7065,6 @@ internal static class Program
             "der Walk steht weiter im Warteschlangen-Zweig");
         var qa105=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Qa/QaGates.cs"));
         var dl1087=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        var ci=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs"));
         var adc=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs"));
 
         // F-M1094: die ZIP-Bytes einmal halten.
@@ -7102,30 +7101,53 @@ internal static class Program
         var plg1100=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
         Check("F-M1100: die Download-Zeile nennt Einzeldateien", dl1100.Contains("savedLabel + \" single file(s) ({SavedSubs} subtitle(s) in them)", StringComparison.Ordinal), "die Download-Zeile sagt weiter nur saved");
         Check("F-M1100: die Statistik trennt singles und packs", plg1100.Contains("singles: {Subs} subtitle(s) in {Files} file(s); packs: {PackSubs}", StringComparison.Ordinal), "die Statistik fasst beides in eine Klammer");
-        // F-M1093: Index von aussen lesbar.
-        var dg1093=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
-        Check("F-M1093: die Diagnose traegt das Feld", dg1093.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal), "das Feld fehlt");
-        Check("F-M1093: es kommt aus dem Index", dg1093.Contains("Registry.CacheIndex.Describe()", StringComparison.Ordinal), "die Quelle fehlt");
-        // F-M1092: die Sprache im Index.
-        var os1092=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
-        Check("F-M1092: Spalte im Schema", ci.Contains("lang TEXT", StringComparison.Ordinal), "die Spalte fehlt");
-        Check("F-M1092: Nachziehen bei bestehender Datei", ci.Contains("ALTER TABLE cache_entry ADD COLUMN lang TEXT", StringComparison.Ordinal), "das Nachziehen fehlt");
-        Check("F-M1092: Ableitung aus dem Schluessel", ci.Contains("LanguageOfKey(", StringComparison.Ordinal) && ci.Contains("\"tvst.\"", StringComparison.Ordinal) is false && ci.Contains("Normalize(teil)", StringComparison.Ordinal), "die Ableitung fehlt");
-        Check("F-M1092: Durchreichen aus dem Abruf", adc.Contains("string? language = null", StringComparison.Ordinal) && os1092.Contains("request.Language", StringComparison.Ordinal), "das Durchreichen fehlt");
-        // F-M1091: Cache-Index in eigener Datei.
-        var rst=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
-        var refr=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
-        Check("F-M1091: eigene Datei", ci.Contains("cache-index.sqlite", StringComparison.Ordinal), "der Dateiname fehlt");
-        Check("F-M1091: Schema mit last_used und hits",
-            ci.Contains("last_used TEXT NOT NULL", StringComparison.Ordinal) && ci.Contains("hits INTEGER NOT NULL", StringComparison.Ordinal),
-            "Spalten fehlen");
-        Check("F-M1091: Ablegen schreibt eine Zeile", adc.Contains("Registry.CacheIndex.Record(", StringComparison.Ordinal), "Record fehlt");
-        Check("F-M1091: Treffer zieht nach", adc.Contains("Registry.CacheIndex.Touch(", StringComparison.Ordinal), "Touch fehlt");
-        Check("F-M1091: Loeschen raeumt die Zeile", adc.Contains("Registry.CacheIndex.ForgetPath(", StringComparison.Ordinal), "ForgetPath fehlt");
-        Check("F-M1091: Reset leert, Refresh schreibt neu",
-            rst.Contains("Registry.CacheIndex.Clear()", StringComparison.Ordinal)
-            && refr.Contains("Registry.CacheIndex.Rebuild(", StringComparison.Ordinal),
-            "ein Anker fehlt");
+        // F-M1131 (Betreiberanweisung 20.12.2026: „Ich seh den sinn nicht"): der Cache-Index ist
+        // zurueckgenommen. Die Platte ist die Wahrheit, der Bestand kommt aus dem Verzeichnis.
+        var dg1131=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
+        var rst1131=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
+        var refr1131=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeDatabaseRefreshTask.cs"));
+        Check("F-M1131: die Indexdatei ist weg",
+            !File.Exists(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/CacheIndex.cs")),
+            "die Datei liegt noch im Baum");
+        Check("F-M1131: kein Code fasst noch einen Index an",
+            !adc.Contains("Registry.CacheIndex", StringComparison.Ordinal)
+            && !rst1131.Contains("Registry.CacheIndex", StringComparison.Ordinal)
+            && !refr1131.Contains("Registry.CacheIndex", StringComparison.Ordinal),
+            "es steht noch ein Index-Zugriff im Baum");
+        Check("F-M1131: der Bestand kommt aus dem Verzeichnis",
+            adc.Contains("new System.IO.DirectoryInfo(directory).EnumerateFiles(\"*.zip\")", StringComparison.Ordinal),
+            "der Verzeichnisleser fehlt");
+        Check("F-M1131: der Bestand liegt im Speicher und wird verworfen",
+            adc.Contains("Inventory.TryGetValue(directory, out var bekannt)", StringComparison.Ordinal)
+            && CountOccurrences(adc, "ForgetInventory(_directory);") >= 2,
+            "der Speicher-Bestand fehlt oder wird nicht verworfen");
+        Check("F-M1131: das Feld der Diagnose bleibt",
+            dg1131.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal),
+            "das Feld fehlt");
+        Check("F-M1131: die Diagnose zaehlt selbst",
+            dg1131.Contains("Directory.EnumerateFiles(dir, \"*.zip\")", StringComparison.Ordinal),
+            "die Diagnose liest kein Verzeichnis");
+        Check("F-M1131: die Diagnose trennt Archive und Tracks",
+            dg1131.Contains("StartsWith(\"track-\", StringComparison.Ordinal)", StringComparison.Ordinal),
+            "die Trennung fehlt");
+        Check("F-M1131: ein Treffer liest die Datei",
+            adc.Contains("bytes = File.ReadAllBytes(path);", StringComparison.Ordinal),
+            "der Leseweg fehlt");
+        Check("F-M1131: Ablegen bleibt atomar",
+            adc.Contains("string temp = path + \".tmp\";", StringComparison.Ordinal)
+            && adc.Contains("File.Move(temp, path, overwrite: true);", StringComparison.Ordinal),
+            "der atomare Weg fehlt");
+        Check("F-M1131: ein Fehlgriff raeumt keine Zeile mehr ab",
+            !adc.Contains("ForgetPath(", StringComparison.Ordinal)
+            && !adc.Contains("IndexSafe(", StringComparison.Ordinal),
+            "es steht noch ein Index-Aufraeumen im Baum");
+        Check("F-M1131: der Reset loescht weiter den Zustand",
+            rst1131.Contains("DbFiles.PathIn(dataDir)", StringComparison.Ordinal),
+            "der Db-Reset fehlt");
+        Check("F-M1131: die Sprache wird nicht mehr gefuehrt, aber weiter durchgereicht",
+            adc.Contains("string? language = null", StringComparison.Ordinal)
+            && !adc.Contains("lang TEXT", StringComparison.Ordinal),
+            "das Durchreichen oder das Entfernen fehlt");
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");

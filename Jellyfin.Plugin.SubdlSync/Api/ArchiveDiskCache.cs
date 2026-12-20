@@ -35,6 +35,17 @@ public sealed class ArchiveDiskCache
     private const int MaxEntryBytes = 16 * 1024 * 1024;
 
     private readonly object _sync = new();
+
+    /// <summary>
+    /// F-M1131: the inventory is memoised per store directory and shared by every instance — two
+    /// pipelines writing the same store must not each count their own truth.
+    /// </summary>
+    private static readonly object InventoryLock = new();
+
+    private static readonly Dictionary<string, (int Count, long Bytes, DateTime At)> Inventory =
+        new(StringComparer.Ordinal);
+
+    private static readonly TimeSpan InventoryTtl = TimeSpan.FromSeconds(5);
     private string? _directory;
     private int _ttlDays;
     private long _maxBytes;
@@ -172,9 +183,6 @@ public sealed class ArchiveDiskCache
     /// <param name="megabytes">Size ceiling in MB; 0 disables the cache.</param>
     public void Configure(string? dataFolder, int days, int megabytes)
     {
-        // F-M1091: the index lives next to the store and is configured together with the store.
-        Registry.CacheIndex.Configure(dataFolder);
-
         lock (_sync)
         {
             _ttlDays = days < 0 ? 0 : days;
@@ -239,7 +247,6 @@ public sealed class ArchiveDiskCache
                 var info = new FileInfo(path);
                 if (!info.Exists || info.Length == 0)
                 {
-                    IndexSafe(() => Registry.CacheIndex.Forget(KindOf(key), key)); // F-M1091
                     Misses++;
                     Log("miss \"{Key}\" — no archive on disk (F-M767)", key);
                     return false;
@@ -254,7 +261,6 @@ public sealed class ArchiveDiskCache
                     return false;
                 }
 
-                IndexSafe(() => Registry.CacheIndex.Touch(KindOf(key), key)); // F-M1091
                 bytes = File.ReadAllBytes(path);
 
                 // Touch: retention counts from the last USE, so a pack that keeps serving
@@ -338,7 +344,7 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
-                IndexSafe(() => Registry.CacheIndex.Record(KindOf(key), key, path, bytes.Length, language)); // F-M1091/F-M1092
+                ForgetInventory(_directory); // F-M1131
                 Stores++;
                 Log(
                     "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
@@ -618,54 +624,82 @@ public sealed class ArchiveDiskCache
     /// <returns>Size in bytes; 0 when disabled or unreadable.</returns>
     public long SizeBytes()
     {
-        if (_directory == null)
-        {
-            return 0;
-        }
-
-        // F-M1091: the index knows the sum — the full pass is only the fallback now.
-        long summe = 0;
-        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out _, out summe)) && summe > 0)
-        {
-            return summe;
-        }
-
-        try
-        {
-            return System.IO.Directory.EnumerateFiles(_directory, "*.zip")
-                .Select(p => new FileInfo(p))
-                .Where(f => f.Exists)
-                .Sum(f => f.Length);
-        }
-        catch (Exception)
-        {
-            return 0;
-        }
+        return _directory == null ? 0 : InventoryOf(_directory).Bytes;
     }
 
     /// <summary>Number of archives currently on disk.</summary>
     /// <returns>File count.</returns>
     public int Count()
     {
-        if (_directory == null)
-        {
-            return 0;
-        }
+        return _directory == null ? 0 : InventoryOf(_directory).Count;
+    }
 
-        // F-M1091: count from the index, full pass only as fallback.
-        int anzahl = 0;
-        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out anzahl, out _)) && anzahl > 0)
+    /// <summary>
+    /// F-M1131 (Betreiber-Hinweis 20.12.2026: "Das hatte irgendeinen ram grund"): der Bestand wird im
+    /// Speicher gehalten, nicht in einer zweiten Tabelle und nicht bei jedem Zugriff gelaufen. Ein
+    /// Durchlauf ueber 4.800 Eintraege kostet 21,5 ms und legt je Datei einen Eintrag an — die Logzeile
+    /// nach JEDEM Treffer und JEDEM Ablegen loeste zwei solche Durchlaeufe aus.
+    /// <para>
+    /// Der Wert wird beim ersten Zugriff einmal ermittelt, fuenf Sekunden gehalten und bei jedem
+    /// Schreiben und Loeschen verworfen. So bleibt die Platte die Wahrheit, ohne dass ein Lauf den
+    /// Verzeichnisbaum abklopft.
+    /// </para>
+    /// </summary>
+    /// <param name="directory">Store directory.</param>
+    /// <returns>Count and byte sum of the entries held there.</returns>
+    private static (int Count, long Bytes) InventoryOf(string directory)
+    {
+        lock (InventoryLock)
         {
-            return anzahl;
-        }
+            if (Inventory.TryGetValue(directory, out var bekannt)
+                && DateTime.UtcNow - bekannt.At < InventoryTtl)
+            {
+                return (bekannt.Count, bekannt.Bytes);
+            }
 
-        try
-        {
-            return System.IO.Directory.EnumerateFiles(_directory, "*.zip").Count();
+            int anzahl = 0;
+            long summe = 0;
+            try
+            {
+                foreach (var datei in new System.IO.DirectoryInfo(directory).EnumerateFiles("*.zip"))
+                {
+                    if (!datei.Exists)
+                    {
+                        continue;
+                    }
+
+                    anzahl++;
+                    summe += datei.Length;
+                }
+            }
+            catch (Exception)
+            {
+                return (0, 0);
+            }
+
+            // F-M1131 (operator instruction 20.12.2026: "ich will das der ram nicht wieder steigt"):
+            // the map holds one entry per store directory and never grows beyond that. The cap is a
+            // belt on top — a data folder that moves would otherwise leave its old key behind.
+            if (Inventory.Count >= 8)
+            {
+                Inventory.Clear();
+            }
+
+            Inventory[directory] = (anzahl, summe, DateTime.UtcNow);
+            return (anzahl, summe);
         }
-        catch (Exception)
+    }
+
+    /// <summary>
+    /// F-M1131: a write or a delete makes the remembered inventory stale — it is dropped, not patched,
+    /// so a concurrent writer cannot leave a half-counted state behind.
+    /// </summary>
+    /// <param name="directory">Store directory.</param>
+    private static void ForgetInventory(string directory)
+    {
+        lock (InventoryLock)
         {
-            return 0;
+            Inventory.Remove(directory);
         }
     }
 
@@ -682,40 +716,6 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>File name including the <c>.zip</c> suffix.</returns>
-    /// <summary>
-    /// F-M1091: the index is information, not a condition — an index whose dependency is missing in this
-    /// process (test runs load the plugin without <c>Microsoft.Data.Sqlite</c>) must not block an
-    /// access and must not terminate a process.
-    /// </summary>
-    private static bool IndexSafe(Func<bool> aktion)
-    {
-        try
-        {
-            return aktion();
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    private static void IndexSafe(Action aktion)
-    {
-        try
-        {
-            aktion();
-        }
-        catch (Exception)
-        {
-        }
-    }
-
-    /// <summary>
-    /// F-M1091: the kind of an entry. The extracted tracks share the store with the archives
-    /// but carry their own prefix — that way extraction and subtitle store stay separate in the index.
-    /// </summary>
-    private static string KindOf(string key)
-        => key.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
 
     private string PathFor(string key)
     {
@@ -904,7 +904,7 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
-            IndexSafe(() => Registry.CacheIndex.ForgetPath(path)); // F-M1091
+            ForgetInventory(_directory); // F-M1131
             Removed++;
             Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
         }

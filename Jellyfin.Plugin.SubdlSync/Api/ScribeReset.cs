@@ -63,10 +63,6 @@ public class ScribeReset : ControllerBase
         string dataDir = Plugin.Instance?.DataFolderPath
             ?? throw new InvalidOperationException("plugin not initialized");
 
-        // F-M1091: the cache index belongs to the deleted state. It is EMPTIED here and not
-        // rewritten — rewriting is the job of the refresh anchor, which knows the disk.
-        Registry.CacheIndex.Clear();
-
         var db = Plugin.Instance.SharedDbContext;
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         string dbPath = Data.DbFiles.PathIn(dataDir);
