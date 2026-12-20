@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.5",
-        "changelog": "v12.4.3.5: the third strike now splits by capability — a source without a quota endpoint (addic7ed, moviesubtitles, tvsubtitles, subf2m, yts-subs) leaves the run and gets its own fire on the hour rule (hour after next plus 5 to 35 minutes), while sources with a quota keep the JobSpacing pause.",
+        "version": "12.4.3.6",
+        "changelog": "v12.4.3.6: the cache index is withdrawn — the directory is the inventory again (21.5 ms for 4,800 entries), the diagnostics row counts the store itself, and no second bookkeeping can drift against the disk.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.5-dev/Jellyfin.Plugin.SubdlSync_12.4.3.5.zip",
-        "checksum": "b5c236b24089cc0094fdee3e4058b74d",
-        "timestamp": "2026-12-20T16:19:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.6-dev/Jellyfin.Plugin.SubdlSync_12.4.3.6.zip",
+        "checksum": "e52f28a473a540ecfa98c931d300e69a",
+        "timestamp": "2026-12-20T19:19:59Z"
       }
     ]
   }
