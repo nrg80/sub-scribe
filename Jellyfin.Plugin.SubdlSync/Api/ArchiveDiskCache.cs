@@ -677,6 +677,14 @@ public sealed class ArchiveDiskCache
                 return (0, 0);
             }
 
+            // F-M1131 (operator instruction 20.12.2026: "ich will das der ram nicht wieder steigt"):
+            // the map holds one entry per store directory and never grows beyond that. The cap is a
+            // belt on top — a data folder that moves would otherwise leave its old key behind.
+            if (Inventory.Count >= 8)
+            {
+                Inventory.Clear();
+            }
+
             Inventory[directory] = (anzahl, summe, DateTime.UtcNow);
             return (anzahl, summe);
         }

@@ -40,7 +40,7 @@
 
 **T262:** The exit for files with only discarded tracks (F-M541), in `endpoints`: it stands **before** `FfmpegTools.ExtractAllAsync`, checks all positions via `EmbedRejectedReason`, and the line stands once per file. **2 checks** in `endpoints` (197 → 199).
 
-**T263:** The TMDb answers in the plugin database (F-M542) — as a **runtime** check in `storex`, not as a source-text search. Unknown question without answer, answer in the same process, answer **after a restart** (new context, empty plugin database). The series switch as part of the key, the stored non-hit as a real answer, a 200-day-old id answer and an 8-day-old non-hit as expired, and the cleanup removes both. **8 checks** in `storex` (35 → 43).
+**T263:** *(Stillgelegt am 20.12.2026 mit der Suite `storex`: der Betreiber will keine unnoetigen Funktionen, und die Suite lief seit dem 12.12. nicht mehr.)* The TMDb answers in the plugin database (F-M542) — as a **runtime** check in `storex`, not as a source-text search. Unknown question without answer, answer in the same process, answer **after a restart** (new context, empty plugin database). The series switch as part of the key, the stored non-hit as a real answer, a 200-day-old id answer and an 8-day-old non-hit as expired, and the cleanup removes both. **8 checks** in `storex` (35 → 43).
 
 **T264:** The memos in the tvst client (F-M543) in `tvsubtitles`: a synthetic season 9x01–9x05 with a counter per inquiry: the episode page is found, the same question costs **no** second inquiry. A later episode of the same season costs **2** instead of 5 again. After `InvalidateSeasonPages` the client reads the season list anew exactly once, the headings not. **4 checks** in `tvsubtitles` (94 → 98).
 

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.7"
+version: "12.4.3.8"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.8: the retired store harness is gone — its suite never ran in the gate, stopped building on 12 December, and is now marked retired in the catalogue instead of claiming coverage.
   v12.4.3.7: the withdrawn index leaves no hole in RAM — the store inventory is memoised for five seconds and dropped on every write and delete, so no access walks 4,800 entries and allocates one object per file.
   v12.4.3.6: the cache index is withdrawn — the directory is the inventory again (21.5 ms for 4,800 entries), the diagnostics row counts the store itself, and no second bookkeeping can drift against the disk.
   v12.4.3.5: the third strike now splits by capability — a source without a quota endpoint (addic7ed, moviesubtitles, tvsubtitles, subf2m, yts-subs) leaves the run and gets its own fire on the hour rule (hour after next plus 5 to 35 minutes), while sources with a quota keep the JobSpacing pause.

@@ -143,7 +143,7 @@ The neutral name must place `{contentHash}` in front of `{lang}` in BOTH branche
 
 **T165:** The language-correction suite asks the shipped gate without a library. A lying tag corrects to the detected language, a tag that holds corrects nothing, and a relative of the tag is not corrected. Text without a confident verdict corrects nothing, and the correction only runs behind the language checkbox. No mismatch reject is written any more, while rows from older runs stay readable. The corrected language reaches the candidate the run keeps and the retry path, and the GUI description says what is corrected and where it goes. **19 checks.**
 
-**T178:** the plugin database harness refuses a repository as working directory and a call without directory: it deletes every file in its directory, and a repository root was once emptied that way. **3 checks** (repo marker, missing argument, normal operation).
+**T178:** *(Stillgelegt am 20.12.2026 mit der Suite `storex`: der Betreiber will keine unnoetigen Funktionen, und die Suite lief seit dem 12.12. nicht mehr.)* the plugin database harness refuses a repository as working directory and a call without directory: it deletes every file in its directory, and a repository root was once emptied that way. **3 checks** (repo marker, missing argument, normal operation).
 
 **T194:** One way to the bytes: fetch the whole archive, put it in the area, unpack the member from it; only the entry id as address; no single-file shape; an entry without identifier is skipped and named. **8 checks.**
 
