@@ -2038,6 +2038,20 @@ internal static class Program
                 + gepackt1120.Length + " B)");
         }
 
+        // F-M1120 (live gefunden am 20.12.2026 auf jf-test): der Lauf nennt seine Zielsprachen als
+        // "EN", die Zeile traegt "ENG" — ohne Bruecke fielen alle 402 Zeilen durch (0 Kandidaten).
+        Check(YtsEngine.Zielsprachen(new[] { "EN" }).Contains("ENG")
+              && YtsEngine.Zielsprachen(new[] { "ger" }).Contains("DEU")
+              && YtsEngine.Zielsprachen(new[] { "ENG" }).Contains("ENG"),
+            "F-M1120: die Zielsprachen des Laufs werden auf die Hausform gebracht (EN/eng/ENG → ENG)");
+        var ytsEnKandidaten = YtsEngine.Kandidaten(YtsClient.ParseFilmSeite(File.ReadAllText(ytsSeite)), new[] { "EN" });
+        Check(ytsEnKandidaten.Count > 50
+              && ytsEnKandidaten.All(k => k.Language == "ENG")
+              && ytsEnKandidaten.All(k => !k.HearingImpaired)
+              && ytsEnKandidaten.All(k => k.Handle.StartsWith(YtsEngine.HandlePrefix, StringComparison.Ordinal)),
+            "F-M1120: eine EN-Anfrage ergibt " + ytsEnKandidaten.Count + " Kandidaten — kein HI-Filter "
+            + "(die Seite markiert keine Variante, ein Filter warf live alle 402 Zeilen weg)");
+
         (byte[] muelleimer1120, string nameMuell1120) = YtsClient.Entpacke(new byte[] { 0x00, 0x01, 0x02 });
         Check(muelleimer1120.Length == 0, "F-M1120: ein Koerper ohne Untertitel wird nicht als Datei ausgegeben");
 

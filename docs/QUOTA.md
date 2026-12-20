@@ -20,6 +20,9 @@ download share it and only one row is drawn (F-M1118). And the number a
 source reports is the one the run trusts: *measured*, a test run spent sixteen downloads and the card read
 `4 of 20 downloads left`.
 
+**yts-subs.com keeps no quota at all** — no key, no allowance, no counter (`CanQuota` false). That
+statement is the whole quota chapter for this source, and the run never asks it for one (F-M1120).
+
 tvsubtitles.net and
 moviesubtitles.org carry no account and promise nothing, and their answer is that they keep no
 quota. subf2m.co names no quota at all — it sets no rate header, so its pace is the run's pace. A run that asks across all seven therefore receives four sets of numbers, two refusals and one silence, and

@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Language;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 
@@ -190,42 +191,7 @@ public sealed class YtsEngine : ISourceEngine
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
         }
 
-        // The page carries every language at once; what the caller wants is picked here, so one
-        // request serves the whole run's language list.
-        var gewuenscht = new HashSet<string>(request.Languages.Select(l => l.ToUpperInvariant()), StringComparer.Ordinal);
-        var kandidaten = new List<SourceCandidate>();
-
-        foreach (YtsRow zeile in antwort.Rows)
-        {
-            if (zeile.Language.Length == 0)
-            {
-                // A language this table does not carry (the site's "English/ German" pair, "None",
-                // "Big 5 code") is a deliberate skip (F-M561) — it must not land in a foreign bin.
-                continue;
-            }
-
-            if (gewuenscht.Count > 0 && !gewuenscht.Contains(zeile.Language))
-            {
-                continue;
-            }
-
-            if (request.HearingImpaired is not null)
-            {
-                // The site marks no variant; claiming one would be an invention.
-                continue;
-            }
-
-            kandidaten.Add(new SourceCandidate(
-                HandlePrefix + zeile.Slug,
-                SourceNeutral.CandidateLanguage(zeile.Language, YtsLanguages.FromSite),
-                false,
-                zeile.Slug,
-                false)
-            {
-                Downloads = zeile.Rating,
-                Author = zeile.Uploader.Length > 0 ? zeile.Uploader : null,
-            });
-        }
+        var kandidaten = Kandidaten(antwort.Rows, request.Languages);
 
         return new SourceSearchAnswer(kandidaten);
     }
@@ -304,6 +270,62 @@ public sealed class YtsEngine : ISourceEngine
     /// <inheritdoc />
     public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
         => Task.FromResult(SourceReportAnswer.Failed("yts-subs.com has no reporting channel"));
+
+    /// <summary>
+    /// The house codes a request asks for, in whatever spelling the configuration holds them.
+    /// </summary>
+    /// <param name="languages">The request's languages (<c>EN</c>, <c>eng</c>, <c>ENG</c>).</param>
+    /// <returns>The canonical three-letter codes.</returns>
+    public static IReadOnlyCollection<string> Zielsprachen(IEnumerable<string> languages)
+        => new HashSet<string>(
+            languages.Select(l => LanguageMapper.Canonical(l) ?? l.ToUpperInvariant()),
+            StringComparer.Ordinal);
+
+    /// <summary>
+    /// Picks the rows of one page that answer a request. F-M1120, measured live on 20.12.2026: the
+    /// page carries all languages at once, and two filters decide — the language and the deliberate
+    /// skip for a spelling the table does not carry. There is NO hearing-impaired filter: the site
+    /// marks no variant, and a filter would have thrown away all 402 rows of one film.
+    /// </summary>
+    /// <param name="rows">The rows of the page.</param>
+    /// <param name="languages">The request's languages.</param>
+    /// <returns>The candidates, in the site's order.</returns>
+    public static IReadOnlyList<SourceCandidate> Kandidaten(
+        IReadOnlyList<YtsRow> rows, IEnumerable<string> languages)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var gewuenscht = Zielsprachen(languages ?? Array.Empty<string>());
+        var kandidaten = new List<SourceCandidate>();
+
+        foreach (YtsRow zeile in rows)
+        {
+            if (zeile.Language.Length == 0)
+            {
+                // A language this table does not carry (the site's "English/ German" pair, "None",
+                // "Big 5 code") is a deliberate skip (F-M561) — it must not land in a foreign bin.
+                continue;
+            }
+
+            if (gewuenscht.Count > 0 && !gewuenscht.Contains(zeile.Language))
+            {
+                continue;
+            }
+
+            kandidaten.Add(new SourceCandidate(
+                HandlePrefix + zeile.Slug,
+                SourceNeutral.CandidateLanguage(zeile.Language, YtsLanguages.FromSite),
+                false,
+                zeile.Slug,
+                false)
+            {
+                Downloads = zeile.Rating,
+                Author = zeile.Uploader.Length > 0 ? zeile.Uploader : null,
+            });
+        }
+
+        return kandidaten;
+    }
 
     /// <summary>Reads the slug out of a handle.</summary>
     /// <param name="handle">The handle.</param>

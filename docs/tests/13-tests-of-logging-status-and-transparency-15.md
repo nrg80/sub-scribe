@@ -74,5 +74,5 @@
 
 **T683:** Die Seite malt beide Schreibweisen der Statuszeile (F-M1102). **3 Pruefungen** in `gui-structure`: `malen` liest `Light` und `light`, die Verzeichnisliste ebenso, und der Strompfad ruft dieselbe Malfunktion.
 
-**T685:** Jede Statuszeile malt zuerst ihren eigenen Abruf (F-M1105). **3 Pruefungen** in `gui-structure`: `subdlLoadStatus` ruft `einzeln()` auf, bevor der Strom geöffnet wird; der Strom-Zweig hat keinen Rückfall mehr auf `einzeln()`; und `einzeln` fragt jede der sieben Quellen einzeln ab.
+**T685:** Jede Statuszeile malt zuerst ihren eigenen Abruf (F-M1105). **3 Pruefungen** in `gui-structure`: `subdlLoadStatus` ruft `einzeln()` auf, bevor der Strom geöffnet wird; der Strom-Zweig hat keinen Rückfall mehr auf `einzeln()`; und `einzeln` fragt jede der acht Quellen einzeln ab.
 
