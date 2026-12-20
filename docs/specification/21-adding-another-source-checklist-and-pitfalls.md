@@ -88,8 +88,8 @@ Eine Quelle, die keine der beiden Ablagen füllt, ist nicht integriert, sondern 
 14. **Quota and strikes.** `CanQuota` decides whether a quota is read at all; a source without a key and
     without a limit answers "no" and is never asked again for one. The strike ladder is the same for every
     source (F-M927): only a **transient** fault costs a strike, strikes 1 and 2 keep the place. From the
-    third strike on the ladder SPLITS (F-M1130): a source that answers a quota is paused for
-    `JobSpacingMinutes` (default 15, clamp 5–120, F-M890), while a source with `CanQuota = false`
+    third strike on the ladder SPLITS (F-M1130). A source that answers a quota is paused for
+    `JobSpacingMinutes` (default 15, clamp 5–120, F-M890). A source with `CanQuota = false`
     leaves the run and arms an hour fire (hour after next plus 5–35 minutes, F-M898). "Nothing found" is
     `NoSearchBase` and costs nothing — measured on a source without a quota, which therefore can never
     leave a run "for good".

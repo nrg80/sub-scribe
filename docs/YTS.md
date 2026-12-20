@@ -84,9 +84,9 @@ must never land in a foreign bin.
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
 This source answers no quota (`CanQuota = false`), so its third strike no longer sets it aside for
-`JobSpacingMinutes`. Three failures inside 60 seconds (F-M966) take it out of the REST of the run —
-the same shape an exhausted hour budget has — and arm a dedicated fire by the hour rule: the anchor
-is the hour after next, plus 5 to 35 minutes of jitter, exactly as after an empty subsource hour
-(F-M898/F-M902). The source comes back on its own, once, without a user. Sources that DO answer a
+`JobSpacingMinutes`. Three failures inside 60 seconds (F-M966) take it out of the REST of the run,
+the same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the
+anchor is the hour after next, plus 5 to 35 minutes of jitter. That is exactly the rule after an
+empty subsource hour (F-M898/F-M902). The source comes back on its own, once, without a user. Sources that DO answer a
 quota (subdl, opensubtitles, subsource, wyzie) keep the old ladder: three strikes, then
 `JobSpacingMinutes` aside and asked again (F-M890).
