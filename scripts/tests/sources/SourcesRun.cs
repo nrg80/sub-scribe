@@ -3614,6 +3614,38 @@ internal static class Program
             => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
     }
 
+    private sealed class LangsameQuelle : ISourceEngine
+    {
+        private int _aufrufe;
+
+        public int Aufrufe => _aufrufe;
+
+        public SourceCapabilities Capabilities { get; } = new()
+        {
+            Key = "langsamequelle" + Guid.NewGuid().ToString("N")[..6],
+            DisplayName = "Langsame Quelle",
+        };
+
+        public IReadOnlyList<SourceField> Fields { get; } = Array.Empty<SourceField>();
+
+        public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref _aufrufe);
+            await Task.Delay(400, ct).ConfigureAwait(false);
+            var liste = new List<SourceCandidate> { new("l1", "DEU", false, "Langsam S01E01", false) };
+            return new SourceSearchAnswer(liste, null);
+        }
+
+        public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("Trockenlauf")));
+
+        public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+            => Task.FromResult(SourceSendAnswer.Failed("Trockenlauf"));
+
+        public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+            => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
+    }
+
     private sealed class StarreQuelle : ISourceEngine
     {
         public const string Key = "pruefquelle";
@@ -5668,6 +5700,32 @@ internal static class Program
                 "Anfragen=" + aufzeichner997.Anfragen.Count + " Episode=" + (aufzeichner997.Anfragen.Count > 0 ? aufzeichner997.Anfragen[0].Episode?.ToString() ?? "null" : "—")
                 + " Treffer3=" + antwort3_997.Candidates.Count + " Treffer4=" + antwort4_997.Candidates.Count
                 + " Folgen4=" + string.Join(",", antwort4_997.Candidates.Select(k => k.Episode)));
+
+            // F-M1119: dieselbe Frage laeuft EINMAL. Zwei Aufrufer, ein Schluessel, eine Antwort —
+            // sonst zahlt jeder zweite Arbeiter eine Anfrage fuer dieselbe Frage (im Produktionslauf
+            // 20.12.2026 zweimal "The Hunger Games" innerhalb von 1,7 s).
+            var langsam1119 = new LangsameQuelle();
+            var gehuellt1119 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(langsam1119, null, new[] { "DEU" });
+            var anfrage1119 = new SourceSearchRequest
+            {
+                ImdbId = "tt" + Guid.NewGuid().ToString("N")[..7],
+                Name = "Die Matrix",
+                Languages = new[] { "DEU" },
+            };
+            Task<SourceSearchAnswer> lauf1 = gehuellt1119.SearchAsync(anfrage1119, CancellationToken.None);
+            Task<SourceSearchAnswer> lauf2 = gehuellt1119.SearchAsync(anfrage1119, CancellationToken.None);
+            Task.WaitAll(lauf1, lauf2);
+            Check(
+                langsam1119.Aufrufe == 1,
+                "F-M1119: zwei gleichzeitige Aufrufer mit demselben Schluessel kosten EINE Anfrage — der zweite wartet auf die laufende Antwort",
+                "Aufrufe der Quelle=" + langsam1119.Aufrufe);
+            Check(
+                lauf1.Result.Candidates.Count == 1
+                && lauf2.Result.Candidates.Count == 1
+                && !ReferenceEquals(lauf1.Result, null)
+                && string.Equals(lauf1.Result.Candidates[0].ReleaseName, lauf2.Result.Candidates[0].ReleaseName, StringComparison.Ordinal),
+                "F-M1119: beide Aufrufer bekommen dieselbe verengte Antwort — keine leere und keine fremde",
+                "Treffer1=" + lauf1.Result.Candidates.Count + " Treffer2=" + lauf2.Result.Candidates.Count);
 
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).

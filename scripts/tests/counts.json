@@ -2781,6 +2781,12 @@
    "checks": 2,
    "requirement": "F-M1118",
    "title": "wyzie.io liegt in der gemeinsamen Ablage"
+  },
+  "T701": {
+   "suite": "sources",
+   "checks": 2,
+   "requirement": "F-M1119",
+   "title": "dieselbe Frage laeuft einmal — der zweite Aufrufer wartet"
   }
  }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -53,6 +54,15 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// gesuchten … mit in die gecachte kandidatenliste").
     /// </summary>
     private readonly bool _packless;
+
+    /// <summary>
+    /// F-M1119: one question per key at a time. Measured on production 20.12.2026: two workers asked
+    /// the same key within 1,7 s, both read a miss and both spent a request ("The Hunger Games: Sunrise
+    /// on the Reaping" at 10:59:45,771 and 10:59:47,417). The second caller now waits for the first
+    /// answer instead of asking again — the store is only written after the source answered, so a
+    /// second miss is not a second question.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, Task<SourceSearchAnswer>> _inFlight = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of the <see cref="CachedSearchEngine"/> class.</summary>
     /// <param name="inner">The engine whose responses are stored.</param>
@@ -178,26 +188,53 @@ public sealed class CachedSearchEngine : ISourceEngine
             // otherwise it would cut off the other side already in the fetch.
             HearingImpaired = _sweepsHi ? null : request.HearingImpaired,
         };
-        SourceSearchAnswer answer = await _inner.SearchAsync(wide, ct).ConfigureAwait(false);
-
-        // An error is no statement about the holdings — it is not stored.
-        if (answer.Fault is null)
+        // F-M1119: the same question is asked ONCE, however many workers want it. The second caller
+        // joins the answer that is already on its way instead of spending a second request — the log
+        // showed two searches for one title inside 1,7 s, both after a miss.
+        var own = new TaskCompletionSource<SourceSearchAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<SourceSearchAnswer> inFlight = _inFlight.GetOrAdd(key, own.Task);
+        if (!ReferenceEquals(inFlight, own.Task))
         {
-            TimeSpan ttl = answer.Candidates.Count == 0 ? MissLifetime : SearchLifetime;
-            try
-            {
-                ApiSearchCache.Put(_scope, key, JsonSerializer.Serialize(answer, Json), ttl);
-                LogUtil.Detail(_logger, "[Sub Scribe-Answer] write {Scope} \"{Key}\" — {Count} candidate(s), {Minutes} min (F-M993)",
-                    _scope, key, answer.Candidates.Count, (int)ttl.TotalMinutes);
-            }
-            catch (Exception ex) when (ex is JsonException or NotSupportedException)
-            {
-                LogUtil.Detail(_logger, "[Sub Scribe-Answer] write failed {Scope} \"{Key}\": {Type}: {Msg} (F-M993)",
-                    _scope, key, ex.GetType().Name, ex.Message);
-            }
+            LogUtil.Detail(_logger, "[Sub Scribe-Answer] joined {Scope} \"{Key}\" — the same question is already on its way, no second request (F-M1119)",
+                _scope, key);
+            SourceSearchAnswer shared = await inFlight.ConfigureAwait(false);
+            return Narrow(shared, request);
         }
 
-        return Narrow(answer, request);
+        try
+        {
+            SourceSearchAnswer answer = await _inner.SearchAsync(wide, ct).ConfigureAwait(false);
+
+            // An error is no statement about the holdings — it is not stored.
+            if (answer.Fault is null)
+            {
+                TimeSpan ttl = answer.Candidates.Count == 0 ? MissLifetime : SearchLifetime;
+                try
+                {
+                    ApiSearchCache.Put(_scope, key, JsonSerializer.Serialize(answer, Json), ttl);
+                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write {Scope} \"{Key}\" — {Count} candidate(s), {Minutes} min (F-M993)",
+                        _scope, key, answer.Candidates.Count, (int)ttl.TotalMinutes);
+                }
+                catch (Exception ex) when (ex is JsonException or NotSupportedException)
+                {
+                    LogUtil.Detail(_logger, "[Sub Scribe-Answer] write failed {Scope} \"{Key}\": {Type}: {Msg} (F-M993)",
+                        _scope, key, ex.GetType().Name, ex.Message);
+                }
+            }
+
+            own.TrySetResult(answer);
+            return Narrow(answer, request);
+        }
+        catch (Exception ex)
+        {
+            // The waiters must not hang on a question that failed — they get the same error.
+            own.TrySetException(ex);
+            throw;
+        }
+        finally
+        {
+            _inFlight.TryRemove(key, out _);
+        }
     }
 
     /// <summary>
