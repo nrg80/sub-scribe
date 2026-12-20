@@ -7115,11 +7115,12 @@ internal static class Program
             && !refr1131.Contains("Registry.CacheIndex", StringComparison.Ordinal),
             "es steht noch ein Index-Zugriff im Baum");
         Check("F-M1131: der Bestand kommt aus dem Verzeichnis",
-            CountOccurrences(adc, "Directory.EnumerateFiles(_directory, \"*.zip\")") >= 2,
-            $"{CountOccurrences(adc, "Directory.EnumerateFiles(_directory, \"*.zip\")")} Verzeichnisleser");
-        Check("F-M1131: die Groesse summiert die Dateien",
-            adc.Contains(".Sum(f => f.Length)", StringComparison.Ordinal),
-            "die Summe fehlt");
+            adc.Contains("new System.IO.DirectoryInfo(directory).EnumerateFiles(\"*.zip\")", StringComparison.Ordinal),
+            "der Verzeichnisleser fehlt");
+        Check("F-M1131: der Bestand liegt im Speicher und wird verworfen",
+            adc.Contains("Inventory.TryGetValue(directory, out var bekannt)", StringComparison.Ordinal)
+            && CountOccurrences(adc, "ForgetInventory(_directory);") >= 2,
+            "der Speicher-Bestand fehlt oder wird nicht verworfen");
         Check("F-M1131: das Feld der Diagnose bleibt",
             dg1131.Contains("CacheIndex = CacheIndexText(plugin.DataFolderPath),", StringComparison.Ordinal),
             "das Feld fehlt");

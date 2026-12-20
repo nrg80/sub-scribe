@@ -35,6 +35,17 @@ public sealed class ArchiveDiskCache
     private const int MaxEntryBytes = 16 * 1024 * 1024;
 
     private readonly object _sync = new();
+
+    /// <summary>
+    /// F-M1131: the inventory is memoised per store directory and shared by every instance — two
+    /// pipelines writing the same store must not each count their own truth.
+    /// </summary>
+    private static readonly object InventoryLock = new();
+
+    private static readonly Dictionary<string, (int Count, long Bytes, DateTime At)> Inventory =
+        new(StringComparer.Ordinal);
+
+    private static readonly TimeSpan InventoryTtl = TimeSpan.FromSeconds(5);
     private string? _directory;
     private int _ttlDays;
     private long _maxBytes;
@@ -333,6 +344,7 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
+                ForgetInventory(_directory); // F-M1131
                 Stores++;
                 Log(
                     "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
@@ -612,43 +624,74 @@ public sealed class ArchiveDiskCache
     /// <returns>Size in bytes; 0 when disabled or unreadable.</returns>
     public long SizeBytes()
     {
-        if (_directory == null)
-        {
-            return 0;
-        }
-
-        // F-M1131: the directory IS the answer. Measured on the operator's Pi: 4.800 entries cost
-        // 21,5 ms — cheaper than a second bookkeeping that can drift.
-        try
-        {
-            return System.IO.Directory.EnumerateFiles(_directory, "*.zip")
-                .Select(p => new FileInfo(p))
-                .Where(f => f.Exists)
-                .Sum(f => f.Length);
-        }
-        catch (Exception)
-        {
-            return 0;
-        }
+        return _directory == null ? 0 : InventoryOf(_directory).Bytes;
     }
 
     /// <summary>Number of archives currently on disk.</summary>
     /// <returns>File count.</returns>
     public int Count()
     {
-        if (_directory == null)
-        {
-            return 0;
-        }
+        return _directory == null ? 0 : InventoryOf(_directory).Count;
+    }
 
-        // F-M1131: counted from the directory, see SizeBytes above.
-        try
+    /// <summary>
+    /// F-M1131 (Betreiber-Hinweis 20.12.2026: "Das hatte irgendeinen ram grund"): der Bestand wird im
+    /// Speicher gehalten, nicht in einer zweiten Tabelle und nicht bei jedem Zugriff gelaufen. Ein
+    /// Durchlauf ueber 4.800 Eintraege kostet 21,5 ms und legt je Datei einen Eintrag an — die Logzeile
+    /// nach JEDEM Treffer und JEDEM Ablegen loeste zwei solche Durchlaeufe aus.
+    /// <para>
+    /// Der Wert wird beim ersten Zugriff einmal ermittelt, fuenf Sekunden gehalten und bei jedem
+    /// Schreiben und Loeschen verworfen. So bleibt die Platte die Wahrheit, ohne dass ein Lauf den
+    /// Verzeichnisbaum abklopft.
+    /// </para>
+    /// </summary>
+    /// <param name="directory">Store directory.</param>
+    /// <returns>Count and byte sum of the entries held there.</returns>
+    private static (int Count, long Bytes) InventoryOf(string directory)
+    {
+        lock (InventoryLock)
         {
-            return System.IO.Directory.EnumerateFiles(_directory, "*.zip").Count();
+            if (Inventory.TryGetValue(directory, out var bekannt)
+                && DateTime.UtcNow - bekannt.At < InventoryTtl)
+            {
+                return (bekannt.Count, bekannt.Bytes);
+            }
+
+            int anzahl = 0;
+            long summe = 0;
+            try
+            {
+                foreach (var datei in new System.IO.DirectoryInfo(directory).EnumerateFiles("*.zip"))
+                {
+                    if (!datei.Exists)
+                    {
+                        continue;
+                    }
+
+                    anzahl++;
+                    summe += datei.Length;
+                }
+            }
+            catch (Exception)
+            {
+                return (0, 0);
+            }
+
+            Inventory[directory] = (anzahl, summe, DateTime.UtcNow);
+            return (anzahl, summe);
         }
-        catch (Exception)
+    }
+
+    /// <summary>
+    /// F-M1131: a write or a delete makes the remembered inventory stale — it is dropped, not patched,
+    /// so a concurrent writer cannot leave a half-counted state behind.
+    /// </summary>
+    /// <param name="directory">Store directory.</param>
+    private static void ForgetInventory(string directory)
+    {
+        lock (InventoryLock)
         {
-            return 0;
+            Inventory.Remove(directory);
         }
     }
 
@@ -853,6 +896,7 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
+            ForgetInventory(_directory); // F-M1131
             Removed++;
             Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
         }
