@@ -2835,6 +2835,12 @@
       "checks": 1,
       "requirement": "F-M1128",
       "title": "Ampel der neunten Quelle addic7ed.com im Statusblock"
+    },
+    "T710": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1130",
+      "title": "Dritter Strich ohne API -> Stundenfeuer; mit API bleibt die Zwangspause"
     }
   }
 }

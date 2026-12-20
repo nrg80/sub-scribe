@@ -932,11 +932,28 @@ internal static class Program
         var strikeBlock = strikePos >= 0 && strikeEnd > strikePos
             ? pauseSource.Substring(strikePos, strikeEnd - strikePos)
             : string.Empty;
-        Check("F-M890: the third strike pauses the source instead of dropping it for the run",
+        // F-M1130 (Betreiberanweisung 20.12.2026: „Also überall wo kein api mitlauft plus subsource
+        // hourly wie gehabt"): der dritte Strich trennt seither die beiden Sorten Quelle. Ohne
+        // Kontingent (kein CanQuota) nimmt er sie aus dem Lauf und setzt ein eigenes Feuer nach der
+        // Stundenregel; mit Kontingent bleibt es bei F-M890 (Zwangspause, danach von vorn).
+        Check("F-M890/F-M1130: the third strike splits sources without a quota from those with one",
             strikeBlock.Length > 0
-            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal)
-            && !strikeBlock.Contains("MerkeQuelleTot(", StringComparison.Ordinal),
+            && strikeBlock.Contains("if (Stundenfeuer(name))", StringComparison.Ordinal)
+            && strikeBlock.Contains("MerkeQuelleTot(name, sofort: true);", StringComparison.Ordinal)
+            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal),
             $"{strikeBlock.Length} Zeichen im Strike-Block");
+        Check("F-M1130: the split follows the capability — no quota means hour fire",
+            pauseSource.Contains("private bool Stundenfeuer(string key)", StringComparison.Ordinal)
+            && pauseSource.Contains("_sources.Capabilities(key) is { CanQuota: false }", StringComparison.Ordinal),
+            "Stundenfeuer liest CanQuota");
+        Check("F-M1130: the dedicated fire uses the hour rule (anchor hour after next, 5..35 min)",
+            pauseSource.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
+            && pauseSource.Contains("upload: false,\n                    DateTime.UtcNow,\n                    \"hour\",", StringComparison.Ordinal)
+            && coordinatorSrc.Contains("ScheduleHourRecoveryFire(upload, Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal),
+            "Feuer mit Fenster hour");
+        Check("F-M1130: the non-answer path takes the same split",
+            CountOccurrences(pauseSource, "if (Stundenfeuer(") >= 2,
+            $"{CountOccurrences(pauseSource, "if (Stundenfeuer(")} Aufrufe");
         Check("F-M890: the pause is JobSpacingMinutes, clamped like the rest of the plugin",
             pauseSource.Contains("Math.Clamp(_config.JobSpacingMinutes, 5, 120)", StringComparison.Ordinal)
             && pauseSource.Contains("_pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);", StringComparison.Ordinal),

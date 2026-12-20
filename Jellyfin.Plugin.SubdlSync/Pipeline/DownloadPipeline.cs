@@ -731,8 +731,22 @@ public sealed class DownloadPipeline : IDisposable
                 return;
             }
 
-            // Third strike: not out for the run, but aside for JobSpacingMinutes — afterwards
-            // it is asked again, and the ladder starts from the beginning (F-M890, same rule as above).
+            // F-M1130 (operator order 20.12.2026): for the four sources without a quota endpoint the
+            // third strike ends their part in THIS run and arms a dedicated fire by the hour rule —
+            // the same shape as an exhausted subsource hour budget (F-M898/F-M902): anchor is the hour
+            // after next, plus 5 to 35 minutes of jitter. All other sources keep F-M890 (aside for
+            // JobSpacingMinutes, then asked again).
+            if (Stundenfeuer(key))
+            {
+                MerkeQuelleTot(key, sofort: true);
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                    upload: false,
+                    DateTime.UtcNow,
+                    "hour",
+                    key);
+                return;
+            }
+
             MerkeZwangspause(key);
             return;
         }
@@ -876,6 +890,20 @@ public sealed class DownloadPipeline : IDisposable
     /// F-M769: what is kept are KEYS (what the source is), not enumeration values (what it is called).
     /// </summary>
     private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M1130 (operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly
+    /// wie gehabt"): a source WITHOUT a quota endpoint leaves the run on its third strike and gets a
+    /// dedicated fire by the hour rule. That is addic7ed, moviesubtitles, tvsubtitles, subf2m and
+    /// yts-subs — for them a 429 or a 503 is the site throttling us, and the answer heals by itself.
+    /// Sources that DO answer a quota (subdl, opensubtitles, subsource, wyzie) keep the old ladder
+    /// (F-M890: aside for JobSpacingMinutes, then asked again); subsource's empty HOUR keeps its own
+    /// rule (F-M898) untouched.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>True when this source runs on the hour-fire ladder.</returns>
+    private bool Stundenfeuer(string key)
+        => _sources.Capabilities(key) is { CanQuota: false };
 
     /// <summary>
     /// F-M890 (operator order 03.12.2026: "Maybe instead of 3 strikes introduce a forced pause of jobspacing
@@ -6660,10 +6688,21 @@ public sealed class DownloadPipeline : IDisposable
 
             if (striche >= FehlschlaegeBisAusfall)
             {
-                // F-M890 (operator order 03.12.2026): the third strike does not take the source out of
-                // the run, but sets it aside for JobSpacingMinutes. Afterwards it is asked again
-                // — if it does not work, the ladder starts over (strike 1, 2, 3, pause).
-                MerkeZwangspause(name);
+                // F-M1130 (operator order 20.12.2026: "Nur addicted, mst, tvst, f2m"): these four leave
+                // this run on the third strike and get a dedicated hour fire; the rest keep F-M890.
+                if (Stundenfeuer(name))
+                {
+                    MerkeQuelleTot(name, sofort: true);
+                    ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                        upload: false,
+                        DateTime.UtcNow,
+                        "hour",
+                        name);
+                }
+                else
+                {
+                    MerkeZwangspause(name);
+                }
             }
 
             return null;

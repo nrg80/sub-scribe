@@ -79,3 +79,14 @@ against the house language table. Six are a **deliberate skip** and count for th
 carry two languages at once (`english-german`, `bulgarian-english`, `dutch-english`, `hungarian-english`)
 and two name no language (`big-5-code`, `none`). A row with such a spelling produces no candidate — it
 must never land in a foreign bin.
+
+## The third strike carries a fire (F-M1130)
+
+Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
+This source answers no quota (`CanQuota = false`), so its third strike no longer sets it aside for
+`JobSpacingMinutes`. Three failures inside 60 seconds (F-M966) take it out of the REST of the run —
+the same shape an exhausted hour budget has — and arm a dedicated fire by the hour rule: the anchor
+is the hour after next, plus 5 to 35 minutes of jitter, exactly as after an empty subsource hour
+(F-M898/F-M902). The source comes back on its own, once, without a user. Sources that DO answer a
+quota (subdl, opensubtitles, subsource, wyzie) keep the old ladder: three strikes, then
+`JobSpacingMinutes` aside and asked again (F-M890).
