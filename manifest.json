@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.4",
-        "changelog": "v12.4.3.4: addic7ed.com gets its own traffic light on the status tab — the ninth source was the only one without a row. The light knocks at the site (no account, no key) and sits between subf2m.co and tvsubtitles.net, following the order of the sources.",
+        "version": "12.4.3.5",
+        "changelog": "v12.4.3.5: the third strike now splits by capability — a source without a quota endpoint (addic7ed, moviesubtitles, tvsubtitles, subf2m, yts-subs) leaves the run and gets its own fire on the hour rule (hour after next plus 5 to 35 minutes), while sources with a quota keep the JobSpacing pause.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.4-dev/Jellyfin.Plugin.SubdlSync_12.4.3.4.zip",
-        "checksum": "54ac9e0d7d999d5cd9492fb442c4d787",
-        "timestamp": "2026-12-20T15:38:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.5-dev/Jellyfin.Plugin.SubdlSync_12.4.3.5.zip",
+        "checksum": "b5c236b24089cc0094fdee3e4058b74d",
+        "timestamp": "2026-12-20T16:19:13Z"
       }
     ]
   }
