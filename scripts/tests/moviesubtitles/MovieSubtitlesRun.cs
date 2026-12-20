@@ -866,8 +866,8 @@ internal static class Program
             "status=" + gleichesJahr.Status + " id=" + (gleichesJahr.MovieId?.ToString() ?? "<null>"));
 
         var anderesJahr = MovieSubtitlesClient.ResolveForAdd(vorhanden, "The Gridfilm", 2026);
-        Check("Doppeleintrag, anderes Jahr: verweigert, und das gefundene Jahr steht im Ergebnis (F-M513)",
-            anderesJahr.Status == MovieSubtitlesAddStatus.Refuse && anderesJahr.MovieId is null
+        Check("F-M1115: ein Namensvetter mit anderem Jahr ist kein Doppelgaenger — es wird angelegt, das gefundene Jahr steht nur im Ergebnis",
+            anderesJahr.Status == MovieSubtitlesAddStatus.Create && anderesJahr.MovieId is null
             && anderesJahr.FoundYear == 1999 && anderesJahr.Hits == 1,
             "status=" + anderesJahr.Status + " foundYear=" + anderesJahr.FoundYear);
 
@@ -900,6 +900,17 @@ internal static class Program
             && suchSeite.Posts == 0,
             "status=" + such.Status + " gets=" + suchSeite.Gets
             + " queries=" + string.Join(" | ", suchSeite.Queries));
+
+        var namensvetter = new AddMovieSiteHandler();
+        namensvetter.Films.Add((4, "Gridfilm, The", 1999));
+        var namensvetterCheck = await new MovieSubtitlesClient(new HttpClient(namensvetter))
+            .CheckForAddAsync("The Gridfilm", 2026).ConfigureAwait(false);
+        Check("F-M1115: die Suchrunde ueber die Seite meldet bei nur anderem Jahr 'anlegen', nicht 'verweigern'",
+            namensvetterCheck.Status == MovieSubtitlesAddStatus.Create && namensvetterCheck.MovieId is null
+            && namensvetterCheck.FoundYear == 1999 && namensvetterCheck.Hits == 1
+            && namensvetter.Posts == 0,
+            "status=" + namensvetterCheck.Status + " foundYear=" + namensvetterCheck.FoundYear
+            + " posts=" + namensvetter.Posts);
 
         var blindSeite = new AddMovieSiteHandler { ThrowOnSearch = true };
         var blind = await new MovieSubtitlesClient(new HttpClient(blindSeite))

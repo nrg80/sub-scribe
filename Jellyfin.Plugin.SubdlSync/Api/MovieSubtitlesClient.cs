@@ -726,14 +726,21 @@ public sealed class MovieSubtitlesClient
                 MovieSubtitlesAddStatus.Take, sameYear[0].Id, year, matches.Count, answers);
         }
 
+        if (sameYear.Length > 1)
+        {
+            // Two rows with THIS year: the number is ambiguous, and a guessed number would mean a
+            // different film. Do not create — the log names the count.
+            return new MovieSubtitlesAddCheck(
+                MovieSubtitlesAddStatus.Refuse, null, year, matches.Count, answers);
+        }
+
         if (matches.Count > 0)
         {
-            // No UNAMBIGUOUS hit with this year, but the title stands there: do not create. The
-            // year found comes along so that the log line can say WHAT stands there — with several
-            // rows of the same year, the year itself is the finding, and `Hits` names the count.
-            var foundYear = sameYear.Length > 1 ? year : matches[0].Year;
+            // F-M1115: a namesake with ANOTHER year is not a duplicate — the site keeps such pairs
+            // itself ("Thing, The" 1982 and 2011). Only "the very same year twice" is a reason not
+            // to create; here the year found is only carried along for the log line.
             return new MovieSubtitlesAddCheck(
-                MovieSubtitlesAddStatus.Refuse, null, foundYear, matches.Count, answers);
+                MovieSubtitlesAddStatus.Create, null, matches[0].Year, matches.Count, answers);
         }
 
         // No title hit at all — but only when the search answered readably at all.
@@ -1505,6 +1512,58 @@ public sealed class MovieSubtitlesClient
     {
         var clean = (text ?? string.Empty).Trim();
         return clean.Length <= 200 ? clean : clean[..200] + "…";
+    }
+
+    /// <summary>
+    /// F-M1114: the report form of the site — <c>POST report_bad.php</c> with <c>sid</c>, <c>go=1</c>
+    /// and the text. Measured on 19.12.2026: the page <c>subtitle-&lt;id&gt;.html</c> carries a
+    /// "Report bad" link to <c>report_bad.php?sid=&lt;id&gt;</c>, the form posts multipart to the same
+    /// address, no login and no captcha. The site confirms with a sentence containing "thank"; every
+    /// other body is no acceptance.
+    /// </summary>
+    /// <param name="subtitleId">The entry number of the site (the number in <c>subtitle-&lt;id&gt;.html</c>).</param>
+    /// <param name="message">The report text.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Accepted, busy (429) or failed.</returns>
+    public async Task<ScribeReportResult> ReportBadAsync(
+        string subtitleId, string message, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(subtitleId))
+        {
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no subtitle id - nothing was sent");
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return new ScribeReportResult(ScribeReportOutcome.Failed, "no report text - nothing was sent");
+        }
+
+        string url = BaseUrl + "/report_bad.php";
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(subtitleId.Trim()), "sid");
+        content.Add(new StringContent("1"), "go");
+        content.Add(new StringContent(message), "message");
+
+        DebugTrace?.Invoke(SiteTrace.Call("POST", url));
+        using var response = await _http.PostAsync(url, content, cancellationToken).ConfigureAwait(false);
+        LastStatus = (int)response.StatusCode;
+        DebugTrace?.Invoke(SiteTrace.Response("POST", url, LastStatus));
+
+        if ((int)response.StatusCode == 429)
+        {
+            return new ScribeReportResult(ScribeReportOutcome.Busy, "HTTP 429");
+        }
+
+        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            return new ScribeReportResult(
+                ScribeReportOutcome.Failed, "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+        }
+
+        return body.Contains("thank", StringComparison.OrdinalIgnoreCase)
+            ? new ScribeReportResult(ScribeReportOutcome.Accepted)
+            : new ScribeReportResult(ScribeReportOutcome.Failed, "the page did not confirm the report");
     }
 
     /// <summary>

@@ -731,8 +731,22 @@ public sealed class DownloadPipeline : IDisposable
                 return;
             }
 
-            // Third strike: not out for the run, but aside for JobSpacingMinutes — afterwards
-            // it is asked again, and the ladder starts from the beginning (F-M890, same rule as above).
+            // F-M1130 (operator order 20.12.2026): for the four sources without a quota endpoint the
+            // third strike ends their part in THIS run and arms a dedicated fire by the hour rule —
+            // the same shape as an exhausted subsource hour budget (F-M898/F-M902): anchor is the hour
+            // after next, plus 5 to 35 minutes of jitter. All other sources keep F-M890 (aside for
+            // JobSpacingMinutes, then asked again).
+            if (Stundenfeuer(key))
+            {
+                MerkeQuelleTot(key, sofort: true);
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                    upload: false,
+                    DateTime.UtcNow,
+                    "hour",
+                    key);
+                return;
+            }
+
             MerkeZwangspause(key);
             return;
         }
@@ -876,6 +890,20 @@ public sealed class DownloadPipeline : IDisposable
     /// F-M769: what is kept are KEYS (what the source is), not enumeration values (what it is called).
     /// </summary>
     private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M1130 (operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly
+    /// wie gehabt"): a source WITHOUT a quota endpoint leaves the run on its third strike and gets a
+    /// dedicated fire by the hour rule. That is addic7ed, moviesubtitles, tvsubtitles, subf2m and
+    /// yts-subs — for them a 429 or a 503 is the site throttling us, and the answer heals by itself.
+    /// Sources that DO answer a quota (subdl, opensubtitles, subsource, wyzie) keep the old ladder
+    /// (F-M890: aside for JobSpacingMinutes, then asked again); subsource's empty HOUR keeps its own
+    /// rule (F-M898) untouched.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>True when this source runs on the hour-fire ladder.</returns>
+    private bool Stundenfeuer(string key)
+        => _sources.Capabilities(key) is { CanQuota: false };
 
     /// <summary>
     /// F-M890 (operator order 03.12.2026: "Maybe instead of 3 strikes introduce a forced pause of jobspacing
@@ -3708,9 +3736,12 @@ public sealed class DownloadPipeline : IDisposable
                             // it punished the attempt, not the transfer.
                             // F-M464: the SDH fetch carries its own outcome — no reset, no state on
                             // the client, nothing a later request could overwrite.
-                            DownloadOutcome hiDl = hi.Provider == MainSearchSource
-                                ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
-                                : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
+                            // F-M1125: the SDH hit is fetched through ITS engine, like every
+                            // other hit. The legacy endpoint path stays only as a fallback for a
+                            // source that brings no engine at all.
+                            DownloadOutcome hiDl = _sources.ByKey(CapsOf(hi.Provider).Key) is null
+                                ? await FetchForeignHitAsync(hi, ct).ConfigureAwait(false)
+                                : await FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null).ConfigureAwait(false);
                             byte[]? hiBytes = hiDl.Content;
 
                             // F-M455/F-M460: an empty answer is asked once more after ten seconds,
@@ -3728,9 +3759,9 @@ public sealed class DownloadPipeline : IDisposable
                                 await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
                                 _watchdog?.Heartbeat();
                                 _api.ResetRateLimitFlag();
-                                hiDl = hi.Provider == MainSearchSource
-                                    ? await FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle).ConfigureAwait(false)
-                                    : await FetchForeignHitAsync(hi, ct).ConfigureAwait(false);
+                                hiDl = _sources.ByKey(CapsOf(hi.Provider).Key) is null
+                                    ? await FetchForeignHitAsync(hi, ct).ConfigureAwait(false)
+                                    : await FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null).ConfigureAwait(false);
                                 hiBytes = hiDl.Content;
                             }
 
@@ -5701,46 +5732,52 @@ public sealed class DownloadPipeline : IDisposable
     /// is given to the fetch; only without a handle is the id dressed in the legacy form <c>n:</c> that the
     /// legacy clients keep.</param>
     /// <returns>What the fetch produced, with its own outcome.</returns>
-    private async Task<DownloadOutcome> FetchArchiveAsync(string? nId, CancellationToken ct, int season, int episode, string? member, string? handle = null)
+    private async Task<DownloadOutcome> FetchArchiveAsync(Sources.SourceCapabilities caps, SubtitleCandidate cand, CancellationToken ct, int season, int episode, string? member)
     {
-        if (string.IsNullOrEmpty(nId))
+        // F-M808: the handle of the SEARCH is the address of the fetch. The old form <c>n:</c> is
+        // SubDL's handle language and stays as the fallback for a candidate that carries none.
+        string? griff = cand.Handle;
+        if (string.IsNullOrEmpty(griff))
         {
-            // F-M471 (measured 12.11.2026): 121 hits over 13 searches — old films from 1942, 1954,
-            // 1964 among them — and every single one carried a subtitlePage. The entry id is not a
-            // "usually present" field, so the second address (the entry's own url) was a fallback
-            // without a single measured case. It is gone: an entry without an id is skipped and SAID
-            // SO, instead of being fetched over a shape nobody has ever verified.
-            _logger.LogWarning(
-                "[Sub Scribe-D] entry without an id (no subtitlePage) — cannot fetch S{Season}E{Episode}: {Member}",
-                season, episode, member ?? "—");
-            return DownloadOutcome.None("no-entry-id");
+            if (string.IsNullOrEmpty(cand.NId))
+            {
+                // F-M471 (measured 12.11.2026): an entry without an id is skipped and SAID SO,
+                // instead of being fetched over a shape nobody has ever verified.
+                _logger.LogWarning(
+                    "[Sub Scribe-D] entry without an id (no subtitlePage) — cannot fetch S{Season}E{Episode}: {Member}",
+                    season, episode, member ?? "—");
+                return DownloadOutcome.None("no-entry-id");
+            }
+
+            griff = "n:" + cand.NId;
         }
 
-        // F-M686: the fetch goes to the SOURCE — as a job of the engine, with handle, season, episode and
-        // (for containers) the chosen member. The archive cache the engine uses for it is
-        // THE SAME one that this run configures and trims (F-M370/F-M665): it is not maintained
-        // twice, but passed through.
-        Sources.ISourceEngine? engine = _sources.ByKey(Api.Endpoints.Provenance.Name(MainSearchSource));
+        // F-M1125: the fetch is a job of the SOURCE's engine — for every source the same way.
+        // The archive cache the engine uses for it is THE SAME one this run configures and trims
+        // (F-M370/F-M665): it is not maintained twice, but passed through.
+        Sources.ISourceEngine? engine = _sources.ByKey(caps.Key);
         if (engine is null)
         {
             return DownloadOutcome.None("no-source-engine");
         }
 
-        // F-M808: the handle of the search beats the built legacy form. The form <c>n:</c> is SubDL's
-        // handle language; any other source would have received its own id here as a file id.
-        string griff = string.IsNullOrEmpty(handle) ? "n:" + nId : handle;
+        // F-M809: the frame-rate conversion travels with the fetch — the engine converts, the run
+        // only hands over what it knows. Both paths used to carry this separately; since F-M1125
+        // there is one fetch site, and it carries the rates.
         Sources.SourceFetchAnswer answer = await engine.FetchAsync(
-            new Sources.SourceFetchRequest(griff, episode, member) { Season = season },
+            new Sources.SourceFetchRequest(griff, episode, member)
+            {
+                Season = season,
+                InFps = cand.ConvertFromFps,
+                OutFps = cand.ConvertToFps,
+            },
             ct).ConfigureAwait(false);
 
-        // F-M821 (operator order 30.11.2026: "Then please delegate the 406 into the recovery fire"):
-        // a brake of THIS source is the same situation as a 429 of the first — it is waited out and
-        // the fire is placed on the deadline of the answer. Before, only the SubDL client set the mark, a
-        // 406 of the fourth source remained without consequence on the candidate.
+        // F-M821: a brake of THIS source is waited out and the fire is placed on its deadline.
         answer = await DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)
             .ConfigureAwait(false);
 
-        return OutcomeOf(answer, Api.Endpoints.Provenance.Name(MainSearchSource));
+        return OutcomeOf(answer, Api.Endpoints.Provenance.Name(cand.Provider));
     }
 
     /// <summary>
@@ -6387,7 +6424,10 @@ public sealed class DownloadPipeline : IDisposable
         Sources.SourceCapabilities caps = sources.Capabilities(key)
             ?? Sources.SourceRegistry.Seat(key)
             ?? new Sources.SourceCapabilities();
-        string eigeneId = caps.OwnsArchiveFetch ? cand.SubdlId : cand.Url;
+        // F-M1125: SubDL keeps its own id in the origin because it IS the first source, not
+        // because a fetch capability used to stand for that.
+        bool istSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl, StringComparison.Ordinal);
+        string eigeneId = istSubdl ? cand.SubdlId : cand.Url;
 
         return caps.Key switch
         {
@@ -6400,7 +6440,7 @@ public sealed class DownloadPipeline : IDisposable
             // mark (WriteTrackMark exits on an empty timestamp, empty fetch and submit id).
             _ when string.Equals(caps.Key, Data.SourceStore.Subsource, StringComparison.Ordinal) =>
                 new StoredOrigin(caps.Key, eigeneId, null, null, null, null, eigeneId),
-            _ when caps.OwnsArchiveFetch => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null, null),
+            _ when istSubdl => new StoredOrigin(caps.Key, eigeneId, eigeneId, null, null, null),
             _ => new StoredOrigin(caps.Key, eigeneId, null, null, null, null),
         };
     }
@@ -6648,10 +6688,21 @@ public sealed class DownloadPipeline : IDisposable
 
             if (striche >= FehlschlaegeBisAusfall)
             {
-                // F-M890 (operator order 03.12.2026): the third strike does not take the source out of
-                // the run, but sets it aside for JobSpacingMinutes. Afterwards it is asked again
-                // — if it does not work, the ladder starts over (strike 1, 2, 3, pause).
-                MerkeZwangspause(name);
+                // F-M1130 (operator order 20.12.2026: "Nur addicted, mst, tvst, f2m"): these four leave
+                // this run on the third strike and get a dedicated hour fire; the rest keep F-M890.
+                if (Stundenfeuer(name))
+                {
+                    MerkeQuelleTot(name, sofort: true);
+                    ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                        upload: false,
+                        DateTime.UtcNow,
+                        "hour",
+                        name);
+                }
+                else
+                {
+                    MerkeZwangspause(name);
+                }
             }
 
             return null;
@@ -6947,50 +6998,12 @@ public sealed class DownloadPipeline : IDisposable
         }
 
 
-        // F-M485/F-M504: a candidate is fetched at ITS endpoint. F-M769: WHICH path that is
-        // is said by the source's capability (<c>OwnsArchiveFetch</c>) — only the main search fetches a whole
-        // archive via the cache; every other source fetches a handle via its endpoint. The question is
-        // therefore "which fetch path can this source?", not "is it named like the main search?".
+        // F-M485/F-M504: a candidate is fetched at ITS source. There is no second path any more.
+        // F-M1125: ONE fetch path for every source. The capability `OwnsArchiveFetch` is gone —
+        // SubDL is a source like the other seven: its bytes come through its own engine, and the
+        // engine uses the run's shared archive cache. What stays is the pack guard below, because
+        // only sources that OFFER containers carry an entry list at all.
         Sources.SourceCapabilities caps = CapsOf(cand.Provider);
-        if (!caps.OwnsArchiveFetch)
-        {
-            // F-M831 (measured 30.11.2026): the fetch needs NO endpoint class. Since F-M686 the flow
-            // fetches a handle via the JOB OF THE ENGINE; the endpoint class was the
-            // condition before, and a source without it — subsource.net, which delivers its ZIP via its own route
-            // — was discarded BEFORE the network: a season container with a matching episode
-            // ended as "no bytes (no request made)", zero requests, although the engine unpacks the archive.
-            // Now only what is really missing is discarded: the engine.
-
-            // F-M686: the fetch goes via the job of the engine — with the handle that its search emitted.
-            // Bytes, name in the container and status come back; what the run does with it is unchanged.
-            Sources.ISourceEngine? fremdEngine = _sources.ByKey(caps.Key);
-            if (fremdEngine is null)
-            {
-                return new CandidateAttempt(null, null, DownloadOutcome.None("no-source-engine"));
-            }
-
-            // F-M808: the fetch uses the HANDLE of the search. The address (<c>Url</c>) is no id —
-            // with it OpenSubtitles delivered a foreign movie (measured: set id 8077308 → "Sanford and
-            // Son", 647 cues, Croatian). Only when a source keeps no handle (legacy clients) does
-            // the address remain the way.
-            string griffNeben = string.IsNullOrEmpty(cand.Handle) ? cand.Url : cand.Handle;
-            Sources.SourceFetchAnswer fremd = await fremdEngine.FetchAsync(
-                new Sources.SourceFetchRequest(griffNeben)
-                {
-                    Season = season,
-                    Language = cand.Language,
-                    InFps = cand.ConvertFromFps,
-                    OutFps = cand.ConvertToFps,
-                },
-                ct).ConfigureAwait(false);
-
-            return fremd.HasBytes
-                ? new CandidateAttempt(
-                    fremd.Bytes,
-                    null,
-                    OutcomeOf(fremd, caps.Key))
-                : new CandidateAttempt(null, null, DownloadOutcome.None("second-source-empty"));
-        }
 
         // F-M464: the verdict of this attempt travels WITH the attempt (CandidateAttempt.Outcome).
         // A candidate that is thrown away before any request carries status 0, which reads "no
@@ -7029,7 +7042,7 @@ public sealed class DownloadPipeline : IDisposable
             }
         }
 
-        DownloadOutcome archive = await FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name, cand.Handle).ConfigureAwait(false);
+        DownloadOutcome archive = await FetchArchiveAsync(caps, cand, ct, season, episode, want?.Name).ConfigureAwait(false);
 
         if (archive.Content is { Length: > 0 })
         {
@@ -7991,8 +8004,7 @@ public sealed class DownloadPipeline : IDisposable
 
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            kennung, cand.ReleaseName, lang, finding, version, _api.AccountName,
-            Path.GetFileName(mediaPath));
+            kennung, cand.ReleaseName, lang, finding, version, Path.GetFileName(mediaPath));
         if (text == null)
         {
             return;
@@ -8029,9 +8041,9 @@ public sealed class DownloadPipeline : IDisposable
         }
 
         // F-M893: the same condition as in the candidate path (QueueReportForMember). Without a reporting path
-        // no job is created: subsource, os and moviesubtitles have CanReport = false, and a
-        // job for them would be a dispatch to a source that does not know the id. Before, the
-        // check was missing — subsource numbers were queued silently as "subdl".
+        // no job is created: subsource and os have CanReport = false, and a job for them would be a dispatch
+        // to a source that does not know the id. Before, the check was missing — subsource numbers were
+        // queued silently as "subdl". (moviesubtitles reported none until F-M1114; since then it does.)
         if (string.IsNullOrWhiteSpace(row.Source)
             || !Sources.SourceSwitches.ReportsBroken(row.Source, _config)
             || _sources.ByKey(row.Source)?.Capabilities.CanReport != true)
@@ -8045,7 +8057,7 @@ public sealed class DownloadPipeline : IDisposable
         // (own file, own retention of 65 days).
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            row.NId, row.ReleaseName, row.Language, row.Finding, version, _api.AccountName, row.MediaFile);
+            row.NId, row.ReleaseName, row.Language, row.Finding, version, row.MediaFile);
         if (text == null)
         {
             return;

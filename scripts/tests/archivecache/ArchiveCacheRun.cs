@@ -227,7 +227,8 @@ internal static class Program
             "a hit is visible without being counted as a download");
         // F-M387 moved the fetch into GetArchiveBodyAsync, which every reader shares; the store
         // happens there, so both the entry download and the sibling retry fill the one cache.
-        Check(api.Contains("StoreArchive(key, fetched.Content)", StringComparison.Ordinal),
+        // F-M1125: die Ablage kommt vom Aufrufer (der Engine) herein, nicht mehr aus dem Client.
+        Check(api.Contains("StoreArchive(ablage, key, fetched.Content)", StringComparison.Ordinal),
             "a fetch fills the cache (in the shared body reader)");
         Check(api.Split("GetArchiveBodyAsync(").Length - 1 >= 3,
             "the entry download and the member retry go through that one reader");
@@ -270,21 +271,21 @@ internal static class Program
         // ── F-M1113: untere und obere Grenze fuer den Datei-Cache ──────────────
         Console.WriteLine("Bounds for the file cache");
         var grenzen = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
-        Check(grenzen.Contains("MinDays = 1", StringComparison.Ordinal)
+        Check(grenzen.Contains("MinDays = 2", StringComparison.Ordinal)
               && grenzen.Contains("MaxDays = 90", StringComparison.Ordinal)
-              && grenzen.Contains("MinMb = 8", StringComparison.Ordinal)
+              && grenzen.Contains("MinMb = 16", StringComparison.Ordinal)
               && grenzen.Contains("MaxMb = 1024", StringComparison.Ordinal),
-            "F-M1113: die Grenzen stehen als Konstanten (1/90 Tage, 8/1024 MB)");
-        Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 1
+            "F-M1113: die Grenzen stehen als Konstanten (2/90 Tage, 16/1024 MB)");
+        Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 2
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(91) == 90
-              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 8
+              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 16
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(2048) == 1024,
             "F-M1113: Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
         Check(pipe.Contains("ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays)", StringComparison.Ordinal)
               && pipe.Contains("ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb)", StringComparison.Ordinal),
             "F-M1113: der Download-Lauf gibt die gedeckelten Werte an die Ablage");
-        Check(page.Contains("min=\"1\" max=\"90\"", StringComparison.Ordinal)
-              && page.Contains("min=\"8\" max=\"1024\"", StringComparison.Ordinal),
+        Check(page.Contains("min=\"2\" max=\"90\"", StringComparison.Ordinal)
+              && page.Contains("min=\"16\" max=\"1024\"", StringComparison.Ordinal),
             "F-M1113: die beiden Felder tragen die Grenzen als min/max");
         Check(page.Contains("extracted subtitle tracks", StringComparison.Ordinal)
               && page.Contains("packs and extracts", StringComparison.Ordinal),
@@ -335,15 +336,15 @@ internal static class Program
         // F-M471 (operator order 12.11.2026: "Archiv immer als ganzes. In den cache, dann entpacken.
         // Wege auf v2 harmonisieren"): every fetch goes through ONE helper, the archive is fetched
         // whole, and no route fetches a single member url any more.
-        Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(string? nId, CancellationToken ct", StringComparison.Ordinal),
+        Check(pipeSource.Contains("Task<DownloadOutcome> FetchArchiveAsync(Sources.SourceCapabilities caps, SubtitleCandidate cand, CancellationToken ct", StringComparison.Ordinal),
             "F-M471: one helper owns the way to the bytes");
         // F-M808: der Weg bleibt EINE Helferstelle, und er fragt weiter die Eintrags-Kennung — jetzt
         // zusammen mit dem Griff der Suche, der bei SubDL GENAU diese Kennung in der Form n:<id> ist.
         // Die Adresse ist damit kein Weg mehr, sondern nur noch der Rueckfall der Alt-Clients.
-        Check(pipeSource.Contains("FetchArchiveAsync(cand.NId, ct, season, episode, want?.Name, cand.Handle)", StringComparison.Ordinal),
-            "F-M471: the download route asks by entry id — no url address beside it");
-        Check(pipeSource.Contains("FetchArchiveAsync(hi.NId, ct, season, episode, null, hi.Handle)", StringComparison.Ordinal),
-            "F-M471: the hearing-impaired variant takes the same way (it used the member url before)");
+        Check(pipeSource.Contains("FetchArchiveAsync(caps, cand, ct, season, episode, want?.Name)", StringComparison.Ordinal),
+            "F-M471/F-M1125: die Hauptstrecke holt ueber die Engine der Quelle");
+        Check(pipeSource.Contains("FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null)", StringComparison.Ordinal),
+            "F-M471/F-M1125: the hearing-impaired variant takes the same way (it used the member url before)");
         Check(pipeSource.Contains("return DownloadOutcome.None(\"no-entry-id\");", StringComparison.Ordinal),
             "F-M471: an entry without an id is skipped and said so, not fetched over a second shape");
         Check(!pipeSource.Contains("_api.DownloadSubtitleFileAsync", StringComparison.Ordinal),

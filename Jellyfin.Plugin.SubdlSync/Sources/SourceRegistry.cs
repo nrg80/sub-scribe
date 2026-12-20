@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
@@ -68,7 +69,19 @@ public sealed class SourceRegistry
         // F-M933 (operator announcement 09.12.2026: "or: right above tvst"): subf2m.co sits directly ABOVE
         // tvsubtitles.net, that is in place 3 — subsource.net, SubDL.com, subf2m.co, tvsubtitles.net,
         // moviesubtitles.org, opensubtitles.com.
-        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, OsEngine.Seat };
+        // F-M1118 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
+        // vorletzter vor os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
+        // F-M1120 (operator instruction 20.12.2026: "bitte einbauen, vor moviesubtitles"):
+        // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
+        // far more films there, but its strength is English, so it must not stand before the
+        // German-carrying sources.
+        // F-M1126 (operator instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"): addic7ed.com sits
+        // directly in front of tvsubtitles.net — both media types, German included, but it is addressed
+        // by NAME only, so a run that knows just an id cannot enter it and it must not lead.
+        // F-M1127 (Bedieneranweisung 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
+        // 5: yts-subs, 6: mst, 7: subdl 8: os, 9: wyzie" — die Vorgabe der Reihenfolge, nicht die
+        // gespeicherte Liste des Bedieners (die weiter Vorrang hat).
+        new[] { SubsourceEngine.Seat, Subf2mEngine.Seat, Addic7edEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, SubdlEngine.Seat, OsEngine.Seat, Wyzie.WyzieEngine.Seat };
 
     /// <summary>F-M768: the seat of a source, or null for a name this build does not know.</summary>
     /// <param name="key">The source key.</param>
@@ -240,6 +253,30 @@ public sealed class SourceRegistry
             seasonPacks: config.IsUploadEnabled(SubtitleProvider.Subf2m),
             Settings(context, Subf2mEngine.SourceKey, Subf2mEngine.Declared));
 
+        // yts-subs.com: no credentials, no API — it reads HTML and is addressed by IMDb id. Films
+        // only, one file per row, no container.
+        var yts = new Yts.YtsEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Yts.YtsEngine.SourceKey, Yts.YtsEngine.Declared));
+
+        // F-M1126: addic7ed.com — no credentials and no interface, it reads HTML and is addressed by
+        // NAME. Both media types, one file per row, no container and no upload route.
+        var addic7ed = new Addic7edEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Addic7edEngine.SourceKey, Addic7edEngine.Declared));
+
+        // wyzie.io: one interface in front of thirteen libraries, addressed by NATO codenames. Its key
+        // and its library switches sit in its own file; there is no upload route and no container.
+        var wyzie = new Wyzie.WyzieEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Wyzie.WyzieEngine.SourceKey, Wyzie.WyzieEngine.Declared));
+
         // F-M684: every engine goes ONCE through the speaking wrapper — one debug line per job, one
         // visible line per error case, one counter per source. The wrapper passes capabilities and fields
         // on unchanged; the flow notices nothing of it.
@@ -258,16 +295,19 @@ public sealed class SourceRegistry
 
         var gehoert = new ISourceEngine[]
         {
-            // F-M833: the order in which the sources are asked is the seat row — subsource.net sits in
-            // third place. This list is the second bearer of the same statement: the SEATS say
-            // what a source is, here it says in which sequence the engines are built. The check run
-            // compares both lists so they cannot drift apart (T476).
+            // F-M833: the order in which the sources are asked is the seat row — this list is the
+            // second bearer of the same statement (the check run compares both lists, T476).
+            // F-M1127: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
+            // msub, subdl, os, wyzie.
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
         };
 
         // F-M729: the account upkeep stands next to the four jobs. Today only SubDL can do it —
@@ -423,6 +463,32 @@ public sealed class SourceRegistry
                 Subf2m.Subf2mClient.BaseUrl,
                 context,
                 zeitlimit: TimeSpan.FromSeconds(25)),
+
+            // F-M1128: addic7ed.com sits between subf2m.co and tvsubtitles.net (F-M1127). No account,
+            // no key on the search path — the light knocks at the site. Its pages are the slowest in the
+            // row (a search measures 30 s and more), so exactly this light gets tvst's wide limit.
+            new ReachabilityStatus(
+                Addic7ed.Addic7edEngine.SourceKey,
+                "addic7ed",
+                "addic7ed (addic7ed.com)",
+                Addic7ed.Addic7edClient.BaseUrl,
+                context,
+                zeitlimit: TimeSpan.FromSeconds(40)),
+
+            // yts-subs.com: no account, no key — a light that knocks at the site.
+            new ReachabilityStatus(
+                Yts.YtsEngine.SourceKey,
+                "yts",
+                "yts-subs (yts-subs.com)",
+                Yts.YtsClient.BaseUrl,
+                context,
+                zeitlimit: TimeSpan.FromSeconds(25)),
+
+            // wyzie.io answers with one light and one counter: GET /usage is free on every key and
+            // names balance, day limit and reset — a real quota, unlike the pure rate windows of
+            // subsource.net.
+            new Wyzie.WyzieStatus(
+                context, Settings(context, Wyzie.WyzieEngine.SourceKey, Wyzie.WyzieEngine.Declared)),
         };
 
     /// <summary>

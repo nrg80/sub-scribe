@@ -278,11 +278,12 @@ internal static class Program
                < pipeline664.IndexOf("var hiCandidates = HiPoolForLanguage(quellenReihenfolge, hiProQuelle, lang);", StringComparison.Ordinal),
             "die Fragen-Reihenfolge kommt aus der GUI, die HI-Seite folgt ihr");
         Check("F-M663: die HI-Fassung wird bei der QUELLE des Kandidaten geholt, nicht ueber SubDLs Archiv",
-            pipeline664.Contains("hi.Provider == MainSearchSource", StringComparison.Ordinal)
-            && pipeline664.Split(": await FetchForeignHitAsync(hi, ct)").Length - 1 == 2
+            // F-M1125: es gibt keinen SubDL-Zweig mehr — jeder HI-Treffer geht ueber die Engine
+            // seiner Quelle; der Alt-Endpunkt bleibt nur als Rueckfall ohne Engine.
+            pipeline664.Contains("FetchArchiveAsync(CapsOf(hi.Provider), hi, ct, season, episode, null)", StringComparison.Ordinal)
             && pipeline664.Contains("FetchForeignHitAsync(SubtitleCandidate hit, CancellationToken ct)", StringComparison.Ordinal)
-            && !pipeline664.Contains("DownloadOutcome hiDl = await FetchArchiveAsync", StringComparison.Ordinal),
-            "SubDL-Zweig behaelt sein Archiv, der fremde Zweig geht ueber den Endpunkt");
+            && !pipeline664.Contains("hi.Provider == MainSearchSource", StringComparison.Ordinal),
+            "jeder HI-Treffer geht ueber seine Engine");
         Check("F-M663: die Antwort einer Quelle wird in zwei Seiten geteilt, der HI-Teil geht in ihren Korb",
             pipeline664.Contains("SplitByHearingImpaired(", StringComparison.Ordinal)
             && pipeline664.Contains("hiZiel.AddRange(hi);", StringComparison.Ordinal));
@@ -456,14 +457,19 @@ internal static class Program
         // F-M686: der Holweg einer Zusatzquelle ist ihre ENGINE geworden — die Aussage bleibt dieselbe
         // (ein Kandidat wird bei SEINER Quelle geholt, nicht über SubDLs Routen), und sie wird genauso
         // am Quelltext gemessen: der Zweig fragt die Engine der Quelle, die der Kandidat trägt.
-        Check("a candidate is fetched at its own source, not over SubDL's routes (F-M686)",
-            // F-M769: der Zweig fragt die FAEHIGKEIT (OwnsArchiveFetch) statt den Namen der Hauptsuche.
-            downloadSource.Contains("if (!caps.OwnsArchiveFetch)", StringComparison.Ordinal)
-            && downloadSource.Contains(
-                "Sources.ISourceEngine? fremdEngine = _sources.ByKey(caps.Key);",
+        Check("a candidate is fetched at its own source, not over SubDL's routes (F-M686/F-M1125)",
+            // F-M1125: es gibt nur noch EINEN Holweg — die Engine der Quelle, die der Kandidat
+            // traegt. Die Faehigkeit, die den zweiten Weg oeffnete, ist aus dem Baum verschwunden.
+            downloadSource.Contains(
+                "Sources.ISourceEngine? engine = _sources.ByKey(caps.Key);",
                 StringComparison.Ordinal)
             && downloadSource.Contains(
-                "OutcomeOf(fremd, caps.Key)", StringComparison.Ordinal)
+                "Sources.SourceFetchAnswer answer = await engine.FetchAsync(",
+                StringComparison.Ordinal)
+            && downloadSource.Contains(
+                "return OutcomeOf(answer, Api.Endpoints.Provenance.Name(cand.Provider));",
+                StringComparison.Ordinal)
+            && !downloadSource.Contains("caps.OwnsArchiveFetch", StringComparison.Ordinal)
             && !downloadSource.Contains("endpoint.FetchAsync(", StringComparison.Ordinal));
         Check("the upload pipeline sends to the family address through the same gate, and its switch is asked (F-M485/F-M495/F-M509)",
             // F-M769: die Familien-Adresse wird ueber ihren SITZ und ihre Faehigkeit gewaehlt; der
@@ -525,7 +531,8 @@ internal static class Program
             // waehlt ihren Namen und ihre Kennung selbst, der Ablauf vergleicht keinen Namen.
             downloadSource.Contains("origin: herkunft.Origin", StringComparison.Ordinal)
             && downloadSource.Contains("originId: herkunft.OriginId", StringComparison.Ordinal)
-            && downloadSource.Contains("string eigeneId = caps.OwnsArchiveFetch ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
+            && downloadSource.Contains("bool istSubdl = string.Equals(caps.Key, Data.SourceStore.Subdl", StringComparison.Ordinal)
+            && downloadSource.Contains("string eigeneId = istSubdl ? cand.SubdlId : cand.Url;", StringComparison.Ordinal));
         Check("the upload reads the origin from the store before it picks an endpoint",
             uploadSource.Contains("Registry.GetOrigin(contentHashEarly)", StringComparison.Ordinal)
             && uploadSource.Contains("UploadGate.Decide(", StringComparison.Ordinal)
@@ -925,11 +932,28 @@ internal static class Program
         var strikeBlock = strikePos >= 0 && strikeEnd > strikePos
             ? pauseSource.Substring(strikePos, strikeEnd - strikePos)
             : string.Empty;
-        Check("F-M890: the third strike pauses the source instead of dropping it for the run",
+        // F-M1130 (Betreiberanweisung 20.12.2026: „Also überall wo kein api mitlauft plus subsource
+        // hourly wie gehabt"): der dritte Strich trennt seither die beiden Sorten Quelle. Ohne
+        // Kontingent (kein CanQuota) nimmt er sie aus dem Lauf und setzt ein eigenes Feuer nach der
+        // Stundenregel; mit Kontingent bleibt es bei F-M890 (Zwangspause, danach von vorn).
+        Check("F-M890/F-M1130: the third strike splits sources without a quota from those with one",
             strikeBlock.Length > 0
-            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal)
-            && !strikeBlock.Contains("MerkeQuelleTot(", StringComparison.Ordinal),
+            && strikeBlock.Contains("if (Stundenfeuer(name))", StringComparison.Ordinal)
+            && strikeBlock.Contains("MerkeQuelleTot(name, sofort: true);", StringComparison.Ordinal)
+            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal),
             $"{strikeBlock.Length} Zeichen im Strike-Block");
+        Check("F-M1130: the split follows the capability — no quota means hour fire",
+            pauseSource.Contains("private bool Stundenfeuer(string key)", StringComparison.Ordinal)
+            && pauseSource.Contains("_sources.Capabilities(key) is { CanQuota: false }", StringComparison.Ordinal),
+            "Stundenfeuer liest CanQuota");
+        Check("F-M1130: the dedicated fire uses the hour rule (anchor hour after next, 5..35 min)",
+            pauseSource.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
+            && pauseSource.Contains("upload: false,\n                    DateTime.UtcNow,\n                    \"hour\",", StringComparison.Ordinal)
+            && coordinatorSrc.Contains("ScheduleHourRecoveryFire(upload, Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal),
+            "Feuer mit Fenster hour");
+        Check("F-M1130: the non-answer path takes the same split",
+            CountOccurrences(pauseSource, "if (Stundenfeuer(") >= 2,
+            $"{CountOccurrences(pauseSource, "if (Stundenfeuer(")} Aufrufe");
         Check("F-M890: the pause is JobSpacingMinutes, clamped like the rest of the plugin",
             pauseSource.Contains("Math.Clamp(_config.JobSpacingMinutes, 5, 120)", StringComparison.Ordinal)
             && pauseSource.Contains("_pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);", StringComparison.Ordinal),
@@ -3533,7 +3557,7 @@ internal static class Program
                     && downloadSource.Contains("if (rawAttempt.Bytes is { Length: >= 100 })", StringComparison.Ordinal));
                 // F-M686: der regulaere Abruf ist der Aufruf von FetchArchiveAsync (dort steht der
                 // Auftrag an die Engine) — gemessen wird die Stelle, an der er im Lauf steht.
-                int abrufStelle594 = downloadSource.IndexOf("await FetchArchiveAsync(cand.NId", StringComparison.Ordinal);
+                int abrufStelle594 = downloadSource.IndexOf("await FetchArchiveAsync(caps, cand, ct", StringComparison.Ordinal);
                 string vorDemAbruf594 = abrufStelle594 > 400
                     ? downloadSource.Substring(0, abrufStelle594)
                     : string.Empty;
@@ -4995,7 +5019,7 @@ internal static class Program
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false)", StringComparison.Ordinal)
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false)", StringComparison.Ordinal)
             && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
             && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
@@ -6358,11 +6382,13 @@ internal static class Program
             reihe867Leer.Length == 3 && reihe867Leer[0] == "subsource" && reihe867Leer[1] == "subdl" && reihe867Leer[2] == "os",
             string.Join(", ", reihe867Leer));
         string quota867 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        // F-M1122: seit dem Umbau zieht QuotaOrder() die Anzeige-Reihenfolge heran; die Zeilen
+        // entstehen je Quelle (Source?key=...), die Reihenfolge gilt fuer die Sammelantwort.
         Check(
             "F-M867: die Kontingent-Zeilen werden nach dieser Reihenfolge geordnet",
-            quota867.Contains("registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key))", StringComparison.Ordinal)
-            && quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
-            && quota867.Contains(".DisplayKeys(plugin.Configuration)", StringComparison.Ordinal),
+            quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
+            && quota867.Contains(".DisplayKeys(plugin?.Configuration)", StringComparison.Ordinal)
+            && quota867.Contains("foreach (var key in QuotaOrder())", StringComparison.Ordinal),
             "Ordnung im Endpunkt geprueft");
 
 

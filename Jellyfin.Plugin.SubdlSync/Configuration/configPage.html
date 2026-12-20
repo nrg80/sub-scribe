@@ -201,14 +201,36 @@
                                 <span class="subdl-label">subf2m.co</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <!-- F-M1128: addic7ed.com steht zwischen subf2m.co und tvsubtitles.net
+                                 (F-M1127). Ohne Konto und ohne Schluessel: die Zeile zeigt nur, ob die
+                                 Seite antwortet. -->
+                            <div class="subdl-status-row" id="Addic7edStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">addic7ed.com</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <div class="subdl-status-row" id="TvstStatus">
                                 <span class="subdl-light"></span>
                                 <span class="subdl-label">tvsubtitles.net</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <!-- F-M1120: yts-subs.com steht direkt vor moviesubtitles.org. Ohne Konto
+                                 und ohne Schluessel ist die Ampel die Erreichbarkeit der Seite. -->
+                            <div class="subdl-status-row" id="YtsStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">yts-subs.com</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <div class="subdl-status-row" id="MstStatus">
                                 <span class="subdl-light"></span>
                                 <span class="subdl-label">moviesubtitles.org</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
+                            <!-- F-M1118: wyzie.io steht vorletzter, direkt ueber opensubtitles.com.
+                                 Mit Schluessel: GET /usage ist auf jedem Schluessel kostenlos. -->
+                            <div class="subdl-status-row" id="WyzieStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">wyzie.io API</span>
                                 <span class="subdl-msg">—</span>
                             </div>
                             <div class="subdl-status-row" id="OsStatus">
@@ -434,13 +456,13 @@
                         <h3>Download</h3>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheDays">Disk cache — days on disk (packs and extracts)</label>
-                            <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="1" max="90" />
-                            <div class="fieldDescription">Keeps downloaded subtitle packs and extracted subtitle tracks on disk for this many days and reuses them. Range 1–90 days. Default: 15.</div>
+                            <input id="DownloadArchiveCacheDays" name="DownloadArchiveCacheDays" type="number" is="emby-input" min="2" max="90" />
+                            <div class="fieldDescription">Keeps downloaded subtitle packs and extracted subtitle tracks on disk for this many days and reuses them. Range 2–90 days. Default: 15.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="DownloadArchiveCacheMaxMb">Disk cache — ceiling (MB, packs and extracts)</label>
-                            <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="8" max="1024" />
-                            <div class="fieldDescription">Size ceiling for the disk cache — downloaded packs and extracted tracks share it; the oldest entries are dropped first. Range 8–1024 MB. Default: 256.</div>
+                            <input id="DownloadArchiveCacheMaxMb" name="DownloadArchiveCacheMaxMb" type="number" is="emby-input" min="16" max="1024" />
+                            <div class="fieldDescription">Size ceiling for the disk cache — downloaded packs and extracted tracks share it; the oldest entries are dropped first. Range 16–1024 MB. Default: 256.</div>
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
@@ -1012,6 +1034,13 @@
         /* Die Hilfe steht als Titel am Schalter (Mauszeiger), nicht als Zeile — die Reihe soll eine
            Reihe bleiben. */
         .subdl-badge .fieldDescription { display: none; }
+        /* F-M1121: Bibliotheks-Reihen — Schalter nebeneinander, Ueberschrift davor. */
+        .subdl-source-strips { margin: 0.55em 0 0.8em 0; }
+        /* F-M1123 (20.12.2026): Ueberschrift auf eigener Zeile, die Schalter darunter in einer
+           Reihe — vorher stand beides in derselben Zeile. */
+        .subdl-source-strip { display: block; margin: 0.45em 0 0.75em 0; }
+        .subdl-strip-caption { display: block; font-size: 0.9em; opacity: 0.75; margin-bottom: 0.3em; }
+        .subdl-strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1em; }
         .subdl-source-hint { font-size: 0.9em; color: #ffc107; margin: 0.3em 0; }
         /* F-M707 (Betreiberansage 22.11.2026: "Das on/off bitte in der spalte zentrieren"): die Ampel
            bekommt eine eigene Spalte fester Breite und steht darin mittig. */
@@ -1402,11 +1431,11 @@
                         document.querySelector('#DownloadScoreWeightDownload').value = config.DownloadScoreWeightDownload;
                                                 document.querySelector('#DownloadOnArrival').checked = config.DownloadOnArrival;
                         document.querySelector('#DownloadDryRun').checked = config.DownloadDryRun;
-                        document.querySelector('#DownloadArchiveCacheDays').value = Math.min(90, Math.max(1, config.DownloadArchiveCacheDays ?? 15));
+                        document.querySelector('#DownloadArchiveCacheDays').value = Math.min(90, Math.max(2, config.DownloadArchiveCacheDays ?? 15));
                         // F-M883: die Banner-Muster als Text, eine Zeile je Ausdruck.
                         document.querySelector('#DownloadBannerPatterns').value = config.DownloadBannerPatterns
                             ?? 'tvsubtitles.net\nmoviesubtitles.org\naddic7ed.com';
-                        document.querySelector('#DownloadArchiveCacheMaxMb').value = Math.min(1024, Math.max(8, config.DownloadArchiveCacheMaxMb ?? 256));
+                        document.querySelector('#DownloadArchiveCacheMaxMb').value = Math.min(1024, Math.max(16, config.DownloadArchiveCacheMaxMb ?? 256));
 
                         // F-M23 (rework 25.09.2026): the counters live in the database now, so the GUI
                         // asks the plugin API instead of the configuration.
@@ -1837,185 +1866,148 @@ workers.forEach(function (w) {
                 }
                 window.subdlLoadRunProgress = subdlLoadRunProgress;
 
+                // F-M1122 (Betreiberanweisung 20.12.2026: „es wird anscheinend gewartet bis antworten
+                // von allen apis vorliegen und dann gezeichnet. das einfach pro source pollen und dann
+                // einzeln zeichnen"): jede Quelle bekommt ihren eigenen Abruf. Der Kasten wird EINMAL
+                // als Platzhalterreihe angelegt und dann Stück für Stück gefüllt — die langsamste
+                // Quelle hält die übrigen Balken nicht mehr auf.
+                // F-M1122b (gleiche Anweisung: „die api bars von os und wyzi bitte tauschen"):
+                // wyzie.io steht VOR opensubtitles.com, genau wie seine Lampe auf der Seite.
+                var subdlQuotaOrder = ['subsource', 'subdl', 'subf2m', 'tvsubtitles', 'yts',
+                    'moviesubtitles', 'wyzie', 'os'];
+
+                // The bar colour states ONE thing only: how full the SERVER allowance is.
+                // 75 % -> yellow, 95 % -> red, below that the accent. A local deferral does not
+                // recolour it (03.10.2026, user decision): the fill and our own wait are separate
+                // facts, and a yellow bar at 66 % read as if the allowance were nearly spent.
+                function subdlQuotaBar(label, used, limit, reset, reason) {
+                    function n(v) { return (typeof v === 'number') ? v.toLocaleString() : v; }
+                    // F-M839: keine Grenze, kein Balken — dann steht der Grund als Text da
+                    // (etwa „sign in failed (HTTP 503)"). Vorher zeichnete die Seite
+                    // "0 / -1" und behauptete damit einen Verbrauch, den es nicht gibt.
+                    if (!(limit > 0)) {
+                        return '<div class="subdl-quota-row"><div class="subdl-quota-label"><span>'
+                            + label + '</span><span>' + (reason || 'no numbers') + '</span></div></div>';
+                    }
+                    var pct = (limit > 0) ? Math.min(100, (used / limit) * 100) : 0;
+                    var cls = pct >= 95 ? 'danger' : (pct >= 75 ? 'warn' : '');
+                    return '<div class="subdl-quota-row">' +
+                        '<div class="subdl-quota-label"><span>' + label + '</span><span>' + n(used) + ' / ' + n(limit) + '</span></div>' +
+                        '<div class="subdl-bar"><div class="subdl-bar-fill ' + cls + '" style="width:' + pct.toFixed(1) + '%;"></div></div>' +
+                        (reset ? '<div class="subdl-quota-reset">resets ' + reset + '</div>' : '') +
+                        '</div>';
+                }
+
+                // F-M1122: zeichnet den Block EINER Quelle. Name, Tarif und Richtung kommen aus der
+                // Antwort der Quelle selbst — die Seite rechnet hier nichts und zählt nichts.
+                function subdlQuotaDraw(key, name, rows) {
+                    var block = document.querySelector('#ScribeQuotaBox [data-quota-source="' + key + '"]');
+                    if (!block) { return; }
+                    if (!rows || !rows.length) { block.style.display = 'none'; return; }
+                    var tarif = '';
+                    for (var i = 0; i < rows.length; i++) {
+                        if (rows[i] && rows[i].plan) { tarif = rows[i].plan; break; }
+                    }
+                    var teile = ['<div class="subdl-quota-source-name">'
+                        + name + (tarif ? ' — plan: ' + tarif : '') + '</div>'];
+                    for (var j = 0; j < rows.length; j++) {
+                        var z = rows[j];
+                        if (!z) { continue; }
+                        var etikett = z.direction === 'downloads' ? (name + ' downloads')
+                            : (z.direction === 'requests' ? (name + ' requests')
+                            : (name + ' ' + (z.direction || 'requests')));
+                        var wann = z.resetAtUtc && !isNaN(new Date(z.resetAtUtc).getTime())
+                            ? subdlFmtTime(z.resetAtUtc) : '';
+                        teile.push(subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason));
+                    }
+                    block.innerHTML = teile.join('');
+                    block.style.display = 'block';
+                }
+
                 function subdlLoadQuota() {
+                    var box = document.querySelector('#ScribeQuotaBox');
+                    if (!box) { return; }
+                    if (box.getAttribute('data-layout') !== 'per-source') {
+                        var platz = [];
+                        for (var q = 0; q < subdlQuotaOrder.length; q++) {
+                            platz.push('<div class="subdl-quota-source" data-quota-source="'
+                                + subdlQuotaOrder[q] + '" style="display:none;"></div>');
+                        }
+                        box.innerHTML = platz.join('');
+                        box.setAttribute('data-layout', 'per-source');
+                    }
+                    box.style.display = 'block';
+                    // Ein Abruf je Quelle, und das Zeichnen hängt an SEINER Antwort — nicht am
+                    // Sammelabruf. Eine Quelle, die nicht antwortet, lässt ihren Platz leer.
+                    for (var b = 0; b < subdlQuotaOrder.length; b++) {
+                        (function (key) {
+                            var u = ApiClient.getUrl('Plugins/SubdlQuota/Source');
+                            u += (u.indexOf('?') === -1 ? '?' : '&')
+                                + 'key=' + encodeURIComponent(key) + '&_t=' + Date.now();
+                            fetch(u, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); })
+                                .then(function (res) {
+                                    if (!res || !res.rows) { return; }
+                                    subdlQuotaDraw(key, res.name || key, res.rows);
+                                }, function () { /* Quelle antwortet nicht: Platz bleibt leer */ });
+                        })(subdlQuotaOrder[b]);
+                    }
+                    subdlLoadQuotaLocal();
+                }
+
+                // F-M288/F-M294: der lokale Aufschub und die Notizen kommen weiter aus dem
+                // Sammelabruf — sie beschreiben unsere Uhr, nicht das Kontingent einer Quelle.
+                // F-M811: der Alt-Fallback zeichnet nur dann, wenn der Server noch gar keine
+                // Quellenzeilen kennt (ältere Fassung).
+                function subdlLoadQuotaLocal() {
                     var box = document.querySelector('#ScribeQuotaBox');
                     if (!box) { return; }
                     var subdlQ = ApiClient.getUrl('Plugins/SubdlQuota/Get');
                     subdlQ += (subdlQ.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
                     fetch(subdlQ, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); }).then(function (res) {
-                        function n(v) { return (typeof v === 'number') ? v.toLocaleString() : v; }
-                        function t(iso) {
-                            // FetchedAt is UTC ISO — render in the viewer's timezone (Europe/Berlin)
-                            return isNaN(new Date(iso).getTime()) ? '' : 'Updated ' + subdlFmtTime(iso);
-                        }
-                        if (res && res.error) {
-                            if (res.error === 'no-api-key') {
-                                box.textContent = 'No API key configured.';
-                            } else {
-                                box.textContent = 'Unavailable (' + res.error + ')';
-                            }
-                            box.style.display = 'block';
-                            // The deferral line is fed by this same answer — a stale line would outlive
-                            // the data it came from, so it is cleared with every failed read.
-                            var dlErr = document.querySelector('#ScribeLocalDeferLine');
-                            if (dlErr) { dlErr.textContent = ''; }
-                            return;
-                        }
-                        // (15.09.2026): docs-shaped rendering —
-                        // Plan / search / downloads, errors as 429 line.
-                        // Old "API requests today... as of" form dropped
-                        // (user decision 15.09.2026).
-                        // F-M811: die Antwort darf auch ohne die alten SubDL-Felder gezeichnet werden,
-                        // solange sie Quellenzeilen trägt — sonst verdeckt ein SubDL-Altfeld die
-                        // Balken der übrigen Quellen.
-                        var hatQuellen = !!(res && res.sources && res.sources.length);
-                        if (!res || (!res.search && !hatQuellen)) {
-                            box.textContent = 'Unavailable (bad response)';
-                            box.style.display = 'block';
-                            var dlBad = document.querySelector('#ScribeLocalDeferLine');
-                            if (dlBad) { dlBad.textContent = ''; }
-                            return;
-                        }
                         function resetLocal(iso) {
                             return isNaN(new Date(iso).getTime()) ? '' : subdlFmtTime(iso);
                         }
-                        // The bar colour states ONE thing only: how full the SERVER allowance is.
-                        // 75 % -> yellow, 95 % -> red, below that the accent. A local deferral does not
-                        // recolour it (03.10.2026, user decision): the fill and our own wait are separate
-                        // facts, and a yellow bar at 66 % read as if the allowance were nearly spent.
-                        // The local deferral is reported as its own line below the Workers list.
-                        function renderBar(label, used, limit, reset, reason) {
-                            // F-M839: keine Grenze, kein Balken — dann steht der Grund als Text da
-                            // (etwa „sign in failed (HTTP 503)"). Vorher zeichnete die Seite
-                            // "0 / -1" und behauptete damit einen Verbrauch, den es nicht gibt.
-                            if (!(limit > 0)) {
-                                return '<div class="subdl-quota-row"><div class="subdl-quota-label"><span>'
-                                    + label + '</span><span>' + (reason || 'no numbers') + '</span></div></div>';
-                            }
-                            var pct = (limit > 0) ? Math.min(100, (used / limit) * 100) : 0;
-                            var cls = pct >= 95 ? 'danger' : (pct >= 75 ? 'warn' : '');
-                            return '<div class="subdl-quota-row">' +
-                                '<div class="subdl-quota-label"><span>' + label + '</span><span>' + n(used) + ' / ' + n(limit) + '</span></div>' +
-                                '<div class="subdl-bar"><div class="subdl-bar-fill ' + cls + '" style="width:' + pct.toFixed(1) + '%;"></div></div>' +
-                                (reset ? '<div class="subdl-quota-reset">resets ' + reset + '</div>' : '') +
-                                '</div>';
-                        }
-                        // The LOCAL deferral and its cause. Worded like the Workers row, so the line
-                        // and the worker light tell the same story. It sits BELOW the Workers list in
-                        // the page's normal text colour (03.10.2026, user decision) — not under the
-                        // quota bars and not in a warning colour: a deferral is a state, not an alarm,
-                        // and the bars describe the server allowance only.
-                        // The deferral time comes from the scheduler's pending fire — the same value
-                        // the server-side log names as the restart time.
-                        var loc = res.local || {};
+                        var loc = (res && res.local) || {};
                         // The CAUSE is the server's own wording ("download quota/rate limit — rescheduled",
                         // "run lock busy — rescheduled", "cycle already active"), never a label invented
                         // here: a run-lock deferral is not a rate limit, and calling it one sends the
                         // reader after the wrong problem. The direction name is added, the rest is verbatim.
-                        // F-M288/F-M294 (reworked 03.10.2026, user decision): the line names EVERY
-                        // worker that has a deferred fire pending, whichever worker it is, together
-                        // with WHEN that fire is due. It is not gated on a direction being stopped:
-                        // the fire IS the deferral, and a worker that has one has work still owed.
-                        //
-                        // Earlier versions got this wrong twice, both measured on prod the same day.
-                        // The first rendered the line whenever a fire existed and kept saying
-                        // "Download: deferred — next attempt 4:37:00 AM" all day for a direction that
-                        // was running fine. The second gated on the direction being STOPPED, which a
-                        // Jellyfin restart could break: the restart rewrote the row, the gate read
-                        // false, and the line vanished while the fire was still pending — the exact
-                        // state it exists to report. A pending fire is now the single, sufficient
-                        // condition, and it is read per worker rather than for two directions.
                         var deferred = (loc && loc.deferred) || [];
                         var localLines = deferred.map(function (d) {
                             // F-M359: day + time, so a fire on Tuesday does not read like this morning.
                             var when = d.due ? subdlFmtDayTime(d.due) : '';
                             var reason = d.reason || 'deferred';
                             var when2 = d.due2 ? subdlFmtDayTime(d.due2) : '';
-                            // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit — sonst
-                            // blieb das Tagesfeuer unsichtbar, obwohl es in der Datei stand.
+                            // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit.
                             return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '')
                                 + (when2 ? '; ' + (d.due2Kind || 'daily') + ' fire ' + when2 : '');
                         });
-                        // F-M352 (operator order 19.10.2026): the switched-off directions and the manual-only workers ride on THIS
-                        // line — "als statustext da wo auch das deferred fire at x pm steht". Appended after
-                        // the deferral notes, same separator, no second line anywhere on the page.
+                        // F-M352: die abgeschalteten Richtungen und die Nur-Hand-Arbeiter reiten auf
+                        // DIESER Zeile — ein Statustext, keine zweite Zeile irgendwo auf der Seite.
                         var offNotes = (loc && loc.notes) || [];
                         offNotes.forEach(function (t) { localLines.push(t); });
                         var deferLine = document.querySelector('#ScribeLocalDeferLine');
                         if (deferLine) {
-                            // Plain text, page default colour. Empty when nothing is deferred and nothing
-                            // is off — then the line carries no text and takes no visual space.
                             deferLine.textContent = localLines.join('  ·  ');
                         }
-                        var lines = [];
-                        // F-M811 (Betreiber-Auftrag 29.11.2026: „muss jetzt SubDL plan: free,
-                        // Opensubtitles plan: XXX"): EIN Block je Quelle — Name, Tarif, then the bars
-                        // the source itself reports. The page names no source and counts nothing
-                        // itself: `name`, `plan`, `direction`, `used`, `limit` and `resetAtUtc` all
-                        // come from the answer, so a fifth source appears here without a change here.
-                        // The old SubDL-only rendering stays as the fallback for an answer that has no
-                        // `sources` yet (older server, cached page).
-                        if (hatQuellen) {
-                            var reihenfolge = [], proQuelle = {};
-                            for (var i = 0; i < res.sources.length; i++) {
-                                var r = res.sources[i];
-                                if (!r || !r.key) { continue; }
-                                if (!proQuelle[r.key]) { proQuelle[r.key] = []; reihenfolge.push(r.key); }
-                                proQuelle[r.key].push(r);
-                            }
-                            for (var k = 0; k < reihenfolge.length; k++) {
-                                var key = reihenfolge[k], zeilen = proQuelle[key];
-                                var name = zeilen[0].name || key;
-                                var tarif = '';
-                                for (var z = 0; z < zeilen.length; z++) {
-                                    if (zeilen[z].plan) { tarif = zeilen[z].plan; break; }
-                                }
-                                // F-M859: der Block einer Quelle bekommt einen Rahmen; die Zeilen sammeln
-                                // sich erst hier, damit der Rahmen sie umschliesst.
-                                var quellenBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">'
-                                    + name + (tarif ? ' — plan: ' + tarif : '') + '</div>'];
-                                for (var z2 = 0; z2 < zeilen.length; z2++) {
-                                    var zeile = zeilen[z2];
-                                    // F-M839: das Etikett kommt aus der Antwort. „downloads"/„requests"
-                                    // behalten ihre gewohnte Form, ein Fenster („requests (day)") steht
-                                    // woertlich da — die fuenfte Quelle kennt kein Abruf-Kontingent.
-                                    var etikett = zeile.direction === 'downloads' ? (name + ' downloads')
-                                        : (zeile.direction === 'requests' ? (name + ' requests')
-                                        : (name + ' ' + (zeile.direction || 'requests')));
-                                    var wann = zeile.resetAtUtc ? resetLocal(zeile.resetAtUtc) : '';
-                                    quellenBlock.push(renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason));
-                                }
-                                quellenBlock.push('</div>');
-                                lines.push(quellenBlock.join(''));
-                            }
-                        } else {
+                        // F-M811: ältere Server ohne Quellenzeilen — dann der alte Block.
+                        var hatQuellen = !!(res && res.sources && res.sources.length);
+                        if (!hatQuellen) {
                             var altBlock = ['<div class="subdl-quota-source"><div class="subdl-quota-source-name">SubDL.com — plan: '
-                                + (res.plan || 'Free') + '</div>'];
-                            altBlock.push(renderBar('SubDL.com API calls', res.search.used, res.search.limit, resetLocal(res.search.reset_at)));
-                            if (res.downloads) {
-                                altBlock.push(renderBar('SubDL downloads', res.downloads.used, res.downloads.limit, resetLocal(res.downloads.reset_at)));
+                                + ((res && res.plan) || 'Free') + '</div>'];
+                            if (res && res.search) {
+                                altBlock.push(subdlQuotaBar('SubDL.com API calls', res.search.used, res.search.limit,
+                                    resetLocal(res.search.reset_at)));
+                            }
+                            if (res && res.downloads) {
+                                altBlock.push(subdlQuotaBar('SubDL downloads', res.downloads.used, res.downloads.limit,
+                                    resetLocal(res.downloads.reset_at)));
                             }
                             altBlock.push('</div>');
-                            lines.push(altBlock.join(''));
+                            box.innerHTML = altBlock.join('');
+                            box.removeAttribute('data-layout');
                         }
-                        // F-M879 (Betreiberanweisung 02.12.2026: „Balkendiagramm netto jeweils was für das
-                        // limit gemeldet wurde"): die Balken zeigen die Zahlen und Fristen der Quellen
-                        // selbst — nichts gerechnet, nichts addiert.
-                        // F-M881 (Betreiberanweisung 02.12.2026, wörtlich: „Das recovery fire gehört nur in
-                        // die workers zeile und nur wenn es ansteht. Den Auftrag das da reinzuschreiben hat
-                        // niemand gegeben"): die Zeile „Recovery fire" steht NICHT mehr im Quota-Kasten —
-                        // sie gehört zur Workers-Liste, weil sie unseren Wartezeitpunkt beschreibt und
-                        // nicht das Kontingent der Quelle.
-                        box.innerHTML = lines.join('');
-                        // The footer stamp is NOT written here any more (30.09.2026): this loader runs
-                        // on a 60 s poll and the server caches the quota answer for 5 minutes, so its
-                        // fetchedAt could be minutes behind while claiming to be the page's refresh
-                        // time. Only the Refresh button stamps that line now.
-                        box.style.display = 'block';
-
-                    }, function () {
-                        box.style.display = 'none';
-                    });
+                    }, function () { /* Sammelabruf still: die Balken stehen schon. */ });
                 }
 
                 // NF-8 (20.09.2026 rev.3): stop button — simply creates.stop-upload
@@ -2319,12 +2311,12 @@ workers.forEach(function (w) {
                         config.DownloadScoreWeightDownload = parseInt(document.querySelector('#DownloadScoreWeightDownload').value, 10); if (isNaN(config.DownloadScoreWeightDownload)) { config.DownloadScoreWeightDownload = 1; }
                                                 config.DownloadOnArrival = document.querySelector('#DownloadOnArrival').checked;
                         config.DownloadDryRun = document.querySelector('#DownloadDryRun').checked;
-                        config.DownloadArchiveCacheDays = Math.min(90, Math.max(1, parseInt(document.querySelector('#DownloadArchiveCacheDays').value || '15', 10) || 15));
+                        config.DownloadArchiveCacheDays = Math.min(90, Math.max(2, parseInt(document.querySelector('#DownloadArchiveCacheDays').value || '15', 10) || 15));
                         // F-M883: Roh-Text uebernehmen, Zeilen trimmen, leere weg — die Pruefung der
                         // Ausdruecke macht das Plugin beim Start (ein Tippfehler darf nichts blockieren).
                         config.DownloadBannerPatterns = (document.querySelector('#DownloadBannerPatterns').value || '')
                             .split('\n').map(z => z.trim()).filter(z => z.length > 0).join('\n');
-                        config.DownloadArchiveCacheMaxMb = Math.min(1024, Math.max(8, parseInt(document.querySelector('#DownloadArchiveCacheMaxMb').value || '256', 10) || 256));
+                        config.DownloadArchiveCacheMaxMb = Math.min(1024, Math.max(16, parseInt(document.querySelector('#DownloadArchiveCacheMaxMb').value || '256', 10) || 256));
                         // Union of both library views — a tick in either the
                         // General or the Download tab selects the library.
                         var selected = [];
@@ -2370,8 +2362,11 @@ workers.forEach(function (w) {
                     ['#SubdlLoginStatus', 'subdlLogin'],
                     ['#ScribeApiStatus', 'subdl'],
                     ['#Subf2mStatus', 'subf2m'],
+                    ['#Addic7edStatus', 'addic7ed'],
                     ['#TvstStatus', 'tvst'],
+                    ['#YtsStatus', 'yts'],
                     ['#MstStatus', 'mst'],
+                    ['#WyzieStatus', 'wyzie'],
                     ['#OsStatus', 'os'],
                     ['#OsLoginStatus', 'osLogin']
                 ];
@@ -2673,6 +2668,10 @@ workers.forEach(function (w) {
 
                     // F-M693: steht dieses Feld in der Reihe der Moeglichkeiten oben auf der Karte?
                     badge: subdlSourceWert(feld, 'group') === 'badges',
+                    // F-M1121: eine Bibliotheks-Zeile ("strip:free library") wird als Streifen
+                    // gerendert — die Schalter nebeneinander, die Ueberschrift davor.
+                    strip: (subdlSourceWert(feld, 'group') || '').indexOf('strip:') === 0
+                        ? String(subdlSourceWert(feld, 'group')).slice(6) : null,
                     visibleWhen: vw ? {
                         field: subdlSourceWert(vw, 'field'),
                         value: subdlSourceWert(vw, 'value')
@@ -2768,6 +2767,37 @@ workers.forEach(function (w) {
                     strip.appendChild(row);
                 }
                 return strip;
+            }
+
+            // F-M1121 (Betreiberanweisung 20.12.2026): Felder mit der Gruppe "strip:<Text>" stehen
+            // als EINE Reihe nebeneinander, die Ueberschrift davor. Der Renderer ist derselbe wie
+            // fuer jede Zeile — die Schalter tragen dieselben Kennungen und werden mitgespeichert;
+            // nur die Anordnung ist eine andere. Reihenfolge und Gruppen kommen aus der Deklaration
+            // der Quelle, nicht aus dieser Seite.
+            function subdlSourceStrips(entry) {
+                var list = entry.fields || [];
+                var box = null;
+                var offen = null;
+                for (var i = 0; i < list.length; i++) {
+                    if (!list[i].strip) { continue; }
+                    if (!box) { box = subdlSourceEl('div', 'subdl-source-strips'); }
+                    if (offen !== list[i].strip) {
+                        offen = list[i].strip;
+                        // F-M1123 (Betreiberanweisung 20.12.2026: "die checkboxen bitte in einer neuen
+                        // zeile -> free libraries neue zeile charlie, oscar .... pro libraries neue
+                        // zeile foxtrot, india etc."): die Ueberschrift steht auf EIGENER Zeile,
+                        // die Schalter stehen in der Zeile darunter.
+                        var streifen = subdlSourceEl('div', 'subdl-source-strip');
+                        streifen.setAttribute('data-source-strip', offen);
+                        streifen.appendChild(subdlSourceEl('span', 'subdl-strip-caption', offen));
+                        streifen.appendChild(subdlSourceEl('div', 'subdl-strip-row'));
+                        box.appendChild(streifen);
+                    }
+                    var reihe = subdlSourceField(entry, list[i]);
+                    reihe.classList.add('subdl-badge');
+                    box.lastChild.lastChild.appendChild(reihe);
+                }
+                return box;
             }
 
             function subdlSourceField(entry, field) {
@@ -3059,6 +3089,9 @@ workers.forEach(function (w) {
                 var badges = subdlSourceBadges(entry);
                 if (badges) { card.appendChild(badges); }
 
+                var strips = subdlSourceStrips(entry);
+                if (strips) { card.appendChild(strips); }
+
                 if (entry.hint) {
                     card.appendChild(subdlSourceEl('div', 'subdl-source-hint', entry.hint));
                 }
@@ -3066,7 +3099,7 @@ workers.forEach(function (w) {
                 var fields = subdlSourceEl('div', 'subdl-source-fields');
                 var list = entry.fields || [];
                 for (var i = 0; i < list.length; i++) {
-                    if (list[i].badge) { continue; }
+                    if (list[i].badge || list[i].strip) { continue; }
                     fields.appendChild(subdlSourceField(entry, list[i]));
                 }
                 card.appendChild(fields);
@@ -3279,11 +3312,16 @@ workers.forEach(function (w) {
                     .map(function (k) { return k.trim(); })
                     .filter(function (k, i, a) { return k && a.indexOf(k) === i; });
 
-                // Gespeicherte Reihenfolge zuerst, Unbekanntes faellt weg, Ungenanntes wird angehaengt —
-                // eine neue Quelle verschwindet nicht, sie steht hinten.
+                // Gespeicherte Reihenfolge zuerst, Unbekanntes faellt weg. F-M1124 (Betreiberanweisung
+                // 20.12.2026: „yts subs in der endpoint order bitte wie gesagt vor moviesubtitles"):
+                // eine Quelle, die die gespeicherte Liste NICHT nennt, bekommt ihren SITZPLATZ, nicht
+                // das Ende. Vorher landete eine nach dem Speichern neu hinzugekommene Quelle hinter
+                // opensubtitles, obwohl Karten, Ampel und Lauf sie vor moviesubtitles fuehren.
                 var reihe = gespeichert.filter(function (k) { return vorhanden.indexOf(k) >= 0; });
                 for (var i = 0; i < vorhanden.length; i++) {
-                    if (reihe.indexOf(vorhanden[i]) < 0 && vorhanden[i]) { reihe.push(vorhanden[i]); }
+                    if (vorhanden[i] && reihe.indexOf(vorhanden[i]) < 0) {
+                        reihe.splice(Math.min(i, reihe.length), 0, vorhanden[i]);
+                    }
                 }
                 subdlOrderKeys = reihe;
             }

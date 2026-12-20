@@ -1,11 +1,14 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with six subtitle sites —
+Sub Scribe keeps your Jellyfin library subtitled. It works with nine subtitle sites —
 [SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
-[moviesubtitles.org](https://www.moviesubtitles.org),
+[yts-subs.com](https://yts-subs.com), [moviesubtitles.org](https://www.moviesubtitles.org),
 [opensubtitles.com](https://www.opensubtitles.com),
-[subsource.net](https://subsource.net) and
-[subf2m.co](https://subf2m.co). It **downloads** the subtitles that are missing for
+[subsource.net](https://subsource.net),
+[subf2m.co](https://subf2m.co),
+[addic7ed.com](https://www.addic7ed.com) and
+[wyzie.io](https://sub.wyzie.io). The default order they are asked in is subsource.net, subf2m.co,
+addic7ed.com, tvsubtitles.net, yts-subs.com, moviesubtitles.org, SubDL.com, opensubtitles.com, wyzie.io. It **downloads** the subtitles that are missing for
 the languages and libraries you pick, **synchronizes them against the file's own embedded subtitle**, and **uploads** the
 subtitle tracks that already sit inside your own media files. The audio track is read only when a file carries no subtitle of its own. Every source has a download switch of its own and,
 where the site accepts an upload, an upload switch; you decide in which order the sources are asked.
@@ -13,6 +16,18 @@ where the site accepts an upload, an upload switch; you decide in which order th
 Written by an **AI agent** under the maintainer's direction.
 
 Licensed under **GPL-3.0-or-later** — see [LICENSE](LICENSE).
+
+## Key features
+
+- **Auto-Sync** — the feature the rest is built around: a subtitle that arrives is fitted to the
+  media file's own audio, so it sits on the right line instead of a few seconds beside it. The file's
+  embedded subtitle is the reference; the audio track is read only when the file carries none.
+  Every download reports whether the fit was significant, and a subtitle that could not be fitted keeps
+  its original and stays open. How it works: [docs/AUTOSYNC.md](docs/AUTOSYNC.md).
+- **Download** — the missing subtitle, in the languages and for the libraries you pick, from nine
+  sites in the order you set.
+- **Upload** — the subtitle tracks that already sit inside your own media files, sent to the sites
+  that accept them, with the quality gates and duplicate protection of the download side.
 
 ## What it looks like
 
@@ -46,7 +61,10 @@ The **upload** tab has the same shape, with its own gates. It is off by default.
   [opensubtitles.com](https://www.opensubtitles.com) consumer key
   (`Key from your opensubtitles.com account page.`) with an optional account login — without the
   login that source fetches five subtitles a day instead of twenty. [subf2m.co](https://subf2m.co)
-  needs no credential at all. A source without its credentials is skipped and the remaining sources
+  needs no credential at all, [yts-subs.com](https://yts-subs.com) needs none either, and
+  [wyzie.io](https://sub.wyzie.io) takes one (`Key at sub.wyzie.io/redeem.`), which carries four
+  libraries at a thousand requests a day.
+  A source without its credentials is skipped and the remaining sources
   keep running.
 
 ## Installation
@@ -94,7 +112,11 @@ Open **Dashboard → Plugins → Sub Scribe** and fill in:
    source simply drops out of the chain.
 7. **subsource.net key** — *required for subsource.net only*; a free key is enough
    (`Free API key after registration at subsource.net.`). Without it that source stays out of the chain.
-8. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
+8. **yts-subs.com** — films only and *no credential at all*; the source drops out of a series search
+   by itself.
+9. **wyzie.io key** — *required for wyzie.io only*; the key from `sub.wyzie.io/redeem` is enough.
+   Without it that source stays out of the chain.
+10. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
    fetches five subtitles a day, the login raises that to twenty.
 
 Save.
@@ -102,8 +124,8 @@ Save.
 ## Upload (off by default)
 
 The upload side sends the subtitle tracks that are embedded in your media files. You turn it on in the source's own card under
-**Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net and
-subf2m.co, which have no upload route.
+**Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net,
+subf2m.co, addic7ed.com, yts-subs.com and wyzie.io, which have no upload route.
 Every source whose upload switch is on is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
 consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
 default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
@@ -147,10 +169,12 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The six sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
-  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
+- The nine sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/YTS.md](docs/YTS.md),
+  [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
   [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md),
-  [docs/SUBF2M.md](docs/SUBF2M.md). How a new source is wired stands as a checklist in
+  [docs/SUBF2M.md](docs/SUBF2M.md), [docs/ADDIC7ED.md](docs/ADDIC7ED.md),
+  [docs/WYZIE.md](docs/WYZIE.md). How a new source is wired stands as a checklist in
   [the specification, §21](docs/SPECIFICATION.md#21-adding-another-source-checklist-and-pitfalls)
 - How a single upload is formed: [docs/SINGLE-UPLOAD.md](docs/SINGLE-UPLOAD.md)
 - How a season pack download runs: [docs/SEASON-PACK-DOWNLOAD.md](docs/SEASON-PACK-DOWNLOAD.md)

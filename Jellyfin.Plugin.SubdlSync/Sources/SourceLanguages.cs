@@ -40,6 +40,18 @@ public static class SourceLanguages
         Subf2m.Subf2mEngine.SourceKey => new SourceLanguageVoice(
             Subf2m.Subf2mLanguages.ToSite, Subf2m.Subf2mLanguages.FromSite,
             Subf2m.Subf2mLanguages.Supported),
+        Wyzie.WyzieEngine.SourceKey => new SourceLanguageVoice(
+            Wyzie.WyzieLanguages.ToSite, Wyzie.WyzieLanguages.FromSite,
+            Wyzie.WyzieLanguages.Supported),
+        Yts.YtsEngine.SourceKey => new SourceLanguageVoice(
+            Yts.YtsLanguages.ToSite, Yts.YtsLanguages.FromSite,
+            Yts.YtsLanguages.Supported),
+
+        // F-M1126: addic7ed.com carries its languages as NUMBERS; the table answers with the id and reads
+        // both the printed name and the id back.
+        Addic7ed.Addic7edEngine.SourceKey => new SourceLanguageVoice(
+            Addic7ed.Addic7edLanguages.ToSite, Addic7ed.Addic7edLanguages.FromSite,
+            Addic7ed.Addic7edLanguages.Supported),
         _ => null,
     };
 

@@ -124,6 +124,40 @@ public static class SourceStore
     /// </summary>
     public const string Subf2m = "subf2m";
 
+    /// <summary>
+    /// The seventh source (wyzie.io). The same value as <c>Sources.Wyzie.WyzieEngine.SourceKey</c>.
+    /// <para>
+    /// Like the fifth and the sixth it has no legacy column of the matrix migration and therefore does
+    /// NOT stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch
+    /// mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in
+    /// its row (the F-M827 trap).
+    /// </para>
+    /// </summary>
+    public const string Wyzie = "wyzie";
+
+    /// <summary>
+    /// The eighth source (yts-subs.com). The same value as <c>Sources.Yts.YtsEngine.SourceKey</c>.
+    /// <para>
+    /// Like the fifth to seventh it has no legacy column of the matrix migration and therefore does
+    /// NOT stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a
+    /// fetch mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would
+    /// land in its row (the F-M827 trap).
+    /// </para>
+    /// </summary>
+    public const string Yts = "yts";
+
+    /// <summary>
+    /// F-M1126: the ninth source (addic7ed.com). The same value as
+    /// <c>Sources.Addic7ed.Addic7edEngine.SourceKey</c>.
+    /// <para>
+    /// Like the fifth to eighth it has no legacy column of the matrix migration and therefore does NOT
+    /// stand in <see cref="Sources"/> — only in <see cref="MarkSources"/>, because it carries a fetch
+    /// mark. Without this entry <c>SourceNameOf</c> would fall back to SubDL and the mark would land in
+    /// its row (the F-M827 trap).
+    /// </para>
+    /// </summary>
+    public const string Addic7ed = "addic7ed";
+
     /// <summary>All three sources in the order in which they are reported.</summary>
     public static readonly string[] Sources = { Subdl, TvSubtitles, MovieSubtitles };
 
@@ -135,7 +169,7 @@ public static class SourceStore
     /// </summary>
     public static readonly string[] MarkSources =
     {
-        Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource, Subf2m,
+        Subdl, TvSubtitles, MovieSubtitles, OpenSubtitles, Subsource, Subf2m, Wyzie, Yts, Addic7ed,
     };
 
     /// <summary>

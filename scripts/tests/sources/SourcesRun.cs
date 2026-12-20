@@ -47,6 +47,9 @@ using Jellyfin.Plugin.SubScribe.Sources.Subdl;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Tvst;
+using Jellyfin.Plugin.SubScribe.Sources.Wyzie;
+using Jellyfin.Plugin.SubScribe.Sources.Yts;
+using Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SourcesRun;
@@ -187,11 +190,12 @@ internal static class Program
         config.TvSubtitlesUploadEnabled = false;
         var ohneTvst = SourceRegistry.Build(context, config);
 
-        Check(mitTvst.Engines.Count == 6,
-            "F-M682 (c): die Registry gibt die sechs Engines als Liste heraus",
+        // F-M1126: die neunte Quelle kommt dazu — addic7ed.com steht an dritter Stelle (F-M1127).
+        Check(mitTvst.Engines.Count == 9,
+            "F-M682 (c): die Registry gibt die neun Engines als Liste heraus",
             string.Join(", ", mitTvst.Keys));
 
-        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
+        Check(mitTvst.Keys.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
             "F-M682 (c): die Schlüssel sind die Werte, die der Bestand in seiner Quellen-Spalte führt",
             string.Join(", ", mitTvst.Keys));
 
@@ -223,8 +227,8 @@ internal static class Program
         var msubCap = mitTvst.ByKey("moviesubtitles")!.Capabilities;
         Check(subdlCap.SearchesByImdb && !subdlCap.SearchesByName && subdlCap.CanSeasonPacks
               && tvstCap.SearchesByName && !tvstCap.SearchesByImdb
-              && msubCap.SearchesByName && !msubCap.CanSeasonPacks && !msubCap.CanReport,
-            "F-M682: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs und ohne Meldeweg)",
+              && msubCap.SearchesByName && !msubCap.CanSeasonPacks && msubCap.CanReport,
+            "F-M682: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs, aber mit Meldeweg seit F-M1114)",
             "subdl imdb=" + subdlCap.SearchesByImdb + " packs=" + subdlCap.CanSeasonPacks
             + ", tvst name=" + tvstCap.SearchesByName + ", msub packs=" + msubCap.CanSeasonPacks
             + " report=" + msubCap.CanReport);
@@ -348,8 +352,9 @@ internal static class Program
         Check(ohneTvst.PackSlot().SequenceEqual(new[] { "subdl" }),
             "F-M682: ohne tvst-Upload-Schalter ist der Slot `subdl` — wie vor der Umstellung",
             string.Join(", ", ohneTvst.PackSlot()));
-        Check(mitTvst.PackSlot().SequenceEqual(new[] { "subdl", "tvsubtitles" }),
-            "F-M682/F-M680: mit eingeschaltetem tvst-Schalter ist der Slot `subdl, tvsubtitles` — dieselbe Antwort wie vorher",
+        // F-M1127: seit der neuen Vorgabe steht tvst VOR subdl — der Slot fuehrt ihn zuerst.
+        Check(mitTvst.PackSlot().SequenceEqual(new[] { "tvsubtitles", "subdl" }),
+            "F-M682/F-M680: mit eingeschaltetem tvst-Schalter ist der Slot `tvsubtitles, subdl` (Sitzreihe, F-M1127)",
             string.Join(", ", mitTvst.PackSlot()));
 
         // -----------------------------------------------------------------------------------------
@@ -436,7 +441,8 @@ internal static class Program
 
             // ---- A/C: der Endpunkt liefert jedes erklärte Feld, und kein erfundenes ----
             var sicht = Jellyfin.Plugin.SubScribe.Api.SourceSettingsView.Build(registry, tmp);
-            Check(sicht.Count == 6 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
+            // F-M1126: neun Quellen seit addic7ed.com.
+            Check(sicht.Count == 9 && sicht.Select(e => e.Key).SequenceEqual(registry.Keys),
                 "F-M683 (C): der Endpunkt liefert je Quelle einen Eintrag, in der Reihenfolge der Registry",
                 string.Join(", ", sicht.Select(e => e.Key)));
 
@@ -482,37 +488,59 @@ internal static class Program
             // nur den Download (F-M508).
             var erwarteteFelder = new[]
             {
-                // F-M836 (Betreiberansage 30.11.2026: „Ss ist no.1."): die fuenfte Quelle fuehrt die Reihe —
-                // ihre Felder stehen deshalb zuerst. NUR der Download: einen Upload-Weg gibt es nicht,
-                // also auch kein Abgabe-Badge; der Schluessel ist Pflicht, und seit F-M831 stehen die
-                // zwei Packs-Schalter danach — wie bei SubDL.
-                "subsource downloadEnabled = true", "subsource apiKey = [leer]",
-                "subsource packsEnabled = true", "subsource preferSeasonZip = true",
-                "subdl uploadEnabled = false", "subdl downloadEnabled = true",
-                "subdl packsEnabled = true", "subdl reportEnabled = true",
-                "subdl apiKey = [leer]", "subdl account = [leer]", "subdl password = [leer]",
-                "subdl preferSeasonZip = true",
-                // F-M711: die drei frueheren "SubDL only"-Einstellungen sind jetzt Felder dieser Quelle.
-                "subdl uploadContinueAfterLimit = true", "subdl downloadContinueAfterLimit = true",
-                "subdl allowAiTranslatedSubs = false",
-                // F-M933: subf2m.co steht direkt ueber tvsubtitles.net. Kein Upload-Badge (kein Weg),
-                // kein Zugangsfeld: Download, Packs, die Vorliebe fuer das Staffelpack und der Filter
-                // auf die Bewertung good — dessen Vorgabe ist AUS (Ansage 09.12.2026).
-                "subf2m downloadEnabled = true", "subf2m packsEnabled = true",
-                "subf2m preferSeasonZip = true", "subf2m goodTagOnly = false",
-                "tvsubtitles uploadEnabled = false", "tvsubtitles downloadEnabled = true",
-                "tvsubtitles packsEnabled = true", "tvsubtitles reportEnabled = true",
+                // F-M1127 (Bedieneranweisung 20.12.2026): die Reihenfolge der Erklaerung folgt der
+                // Sitzreihe — subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie.
+                "subsource downloadEnabled = true",
+                "subsource apiKey = [leer]",
+                "subsource packsEnabled = true",
+                "subsource preferSeasonZip = true",
+                "subf2m downloadEnabled = true",
+                "subf2m packsEnabled = true",
+                "subf2m preferSeasonZip = true",
+                "subf2m goodTagOnly = false",
+                "addic7ed downloadEnabled = true",
+                "tvsubtitles uploadEnabled = false",
+                "tvsubtitles downloadEnabled = true",
+                "tvsubtitles packsEnabled = true",
+                "tvsubtitles reportEnabled = true",
                 "tvsubtitles preferSeasonZip = true",
-                // F-M712: moviesubtitles.org fuehrt jetzt auch einen Upload-Schalter — Vorgabe AUS.
-                "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
-                // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
-                // (die Adresse steht im Client), kein Pack- und kein Melde-Schalter — beides kann sie
-                // nicht. Die Vorgabe der Abgabe ist AUS, wie bei den anderen.
-                "os uploadEnabled = false", "os downloadEnabled = true",
-                "os apiKey = [leer]", "os account = [leer]", "os password = [leer]",
-                // Die dokumentierte Suche-Einstellung ai_translated als Schalter dieser Quelle — AUS,
-                // wie die Plugin-Einstellung fuer SubDL.
+                "yts downloadEnabled = true",
+                "moviesubtitles uploadEnabled = false",
+                "moviesubtitles downloadEnabled = true",
+                "moviesubtitles reportEnabled = true",
+                "subdl uploadEnabled = false",
+                "subdl downloadEnabled = true",
+                "subdl packsEnabled = true",
+                "subdl reportEnabled = true",
+                "subdl apiKey = [leer]",
+                "subdl account = [leer]",
+                "subdl password = [leer]",
+                "subdl preferSeasonZip = true",
+                "subdl uploadContinueAfterLimit = true",
+                "subdl downloadContinueAfterLimit = true",
+                "subdl allowAiTranslatedSubs = false",
+                "os uploadEnabled = false",
+                "os downloadEnabled = true",
+                "os apiKey = [leer]",
+                "os account = [leer]",
+                "os password = [leer]",
                 "os allowAiTranslatedSubs = false",
+                "wyzie downloadEnabled = true",
+                "wyzie apiKey = [leer]",
+                "wyzie charlie = true",
+                "wyzie oscar = true",
+                "wyzie quebec = true",
+                "wyzie xray = true",
+                "wyzie foxtrot = false",
+                "wyzie india = false",
+                "wyzie juliet = false",
+                "wyzie mike = false",
+                "wyzie papa = false",
+                "wyzie romeo = false",
+                "wyzie zulu = false",
+                "wyzie tango = false",
+                "wyzie delta = false",
+                "wyzie aiTranslations = false"
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
@@ -544,35 +572,67 @@ internal static class Program
             var reiheSerie = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(reiheKonfig, isSeries: true);
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
-            Check(reiheFilm.Count == 5
-                  && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
-                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
+            // F-M1126: die neunte Quelle (addic7ed.com) traegt Serien UND Filme — beide Reihen wachsen um eins.
+            Check(reiheFilm.Count == 8
+                  && reiheFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
+                     < Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && reiheFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
+                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, genannte Quellen behalten ihre Folge, keine faellt heraus",
                 string.Join(", ", reiheFilm));
-            Check(reiheSerie.Count == 5
-                  && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
-                  && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheSerie[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+            Check(reiheSerie.Count == 7
+                  && reiheSerie.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
+                  && Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
+                     < Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && reiheSerie.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
                 "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
+
+            // F-M1124 (gemessen auf prod am 20.12.2026): die gespeicherte Liste nennt sieben Quellen
+            // und yts nicht. yts muss dann VOR moviesubtitles stehen (Sitz 5/8), nicht dahinter.
+            var wieProd = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
+            {
+                SourceOrderList = "subsource,subdl,subf2m,tvsubtitles,moviesubtitles,os,wyzie",
+            };
+            var reiheProd = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(wieProd, isSeries: false);
+            Check(reiheProd.Count == 8
+                  && Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                     < Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles),
+                "F-M1124: eine Quelle, die die gespeicherte Liste nicht nennt, nimmt ihren Sitzplatz ein — auf der Prod-Liste steht yts vor moviesubtitles",
+                string.Join(", ", reiheProd));
 
             var nurSubdl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
                 SourceOrderList = "subdl",
             };
+            static int Position(IReadOnlyList<Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider> reihe,
+                Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider gesucht)
+            {
+                for (var i = 0; i < reihe.Count; i++)
+                {
+                    if (reihe[i] == gesucht)
+                    {
+                        return i;
+                    }
+                }
+
+                return -1;
+            }
+
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
-            Check(restFilm.Count == 5
-                  && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && restFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
-                "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
+            // F-M1124 (Betreiberanweisung 20.12.2026): was die Liste nicht nennt, nimmt seinen
+            // SITZPLATZ ein — nicht das Ende. yts steht damit vor moviesubtitles, auch wenn die
+            // gespeicherte Liste sieben alte Quellen nennt und yts nicht kennt.
+            Check(restFilm.Count == 8
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                     < Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles)
+                  && Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m)
+                     < Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && restFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie,
+                "F-M698/F-M833/F-M1124: keine Quelle faellt still heraus, und eine ungenannte Quelle nimmt ihren Sitzplatz ein",
                 string.Join(", ", restFilm));
 
             var ohneListe = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -693,8 +753,8 @@ internal static class Program
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.TvSubtitles) + "/"
                     + schalterConfig.IsDownloadEnabled(SubtitleProvider.MovieSubtitles));
 
-                Check(alleAn.PackSlot().SequenceEqual(new[] { "subdl", "tvsubtitles" }),
-                    "F-M709: mit Packs an stehen beide Behaelter-Quellen im Slot",
+                Check(alleAn.PackSlot().SequenceEqual(new[] { "tvsubtitles", "subdl" }),
+                    "F-M709: mit Packs an stehen beide Behaelter-Quellen im Slot (tvst zuerst, F-M1127)",
                     string.Join(", ", alleAn.PackSlot()));
 
                 Check(alleAn.ByKey(SubdlEngine.SourceKey)!.Capabilities.CanReport
@@ -953,8 +1013,8 @@ internal static class Program
             // F-M833 (Betreiberansage 30.11.2026): subsource.net steht auf dem dritten Sitz, und der
             // Hilfetext seines Schluesselfelds ist der Satz der SubDL-Karte mit der Adresse dieser Seite.
             var sitzReihe = SourceRegistry.Seats.Select(x => x.Key).ToList();
-            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subdl", "subf2m", "tvsubtitles", "moviesubtitles", "os" }),
-                "F-M836/F-M933: die Standardreihenfolge ist subsource, subdl, subf2m, tvst, mst, os — subf2m.co steht direkt ueber tvsubtitles.net (Karten, Register und der Rueckfall der Abfrage lesen sie)",
+            Check(sitzReihe.SequenceEqual(new[] { "subsource", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "subdl", "os", "wyzie" }),
+                "F-M1127: die Standardreihenfolge ist subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie (Bedieneranweisung 20.12.2026) — Karten, Register und der Rueckfall der Abfrage lesen sie",
                 "Reihe: " + string.Join(",", sitzReihe));
             // F-M833: die Karten und die Abfrage lesen die GEBAUTE Registry, nicht die Sitzliste — beide
             // müssen dieselbe Folge tragen. Am 30.11.2026 stand hier nur die Sitzliste auf Platz 3, die
@@ -984,11 +1044,11 @@ internal static class Program
             var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
-                  && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled" })
+                  && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "reportEnabled" })
                   && subsourceBadges.SequenceEqual(new[] { "downloadEnabled", "packsEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
                 "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles nur der Download (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
+                + "moviesubtitles Abgabe, Download und seit F-M1117 den Report (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
                 + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
@@ -1675,14 +1735,17 @@ internal static class Program
         string laufDatei = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));
         Check(laufDatei.Contains("Handle = c.Handle ?? string.Empty,", StringComparison.Ordinal),
             "F-M808: der Kandidat der Hauptsuche bekommt den Griff der Quelle");
-        Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? cand.Url : cand.Handle", StringComparison.Ordinal),
-            "F-M808: der Nebenquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
+        // F-M1125: es gibt EINE Abrufstelle; sie nimmt den Griff des Kandidaten und faellt nur
+        // dann auf die Eintrags-Kennung zurueck, wenn keiner da ist.
+        Check(laufDatei.Contains("string? griff = cand.Handle;", StringComparison.Ordinal)
+              && laufDatei.Contains("griff = \"n:\" + cand.NId;", StringComparison.Ordinal),
+            "F-M808: der Abruf nimmt den Griff, die Kennung nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(hit.Handle) ? hit.Url : hit.Handle", StringComparison.Ordinal),
             "F-M808: der Zusatzquellen-Abruf nimmt den Griff, die Adresse nur als Rueckfall");
         Check(laufDatei.Contains("string.IsNullOrEmpty(cand.Handle) ? \"u:\" + cand.Url : cand.Handle", StringComparison.Ordinal),
             "F-M808: das Behaelter-Mitglied wird ueber den Griff geholt");
-        Check(laufDatei.Contains("string.IsNullOrEmpty(handle) ? \"n:\" + nId : handle", StringComparison.Ordinal),
-            "F-M808: die Hauptsuche kleidet nur noch ohne Griff in die Altform n:");
+        Check(!laufDatei.Contains("handle ?? \"n:\" + nId", StringComparison.Ordinal),
+            "F-M808: die Altform n: entsteht nur als Rueckfall, nie als Vorrang vor dem Griff");
         Check(!laufDatei.Contains("new Sources.SourceFetchRequest(cand.Url)", StringComparison.Ordinal)
               && !laufDatei.Contains("new Sources.SourceFetchRequest(hit.Url)", StringComparison.Ordinal),
             "F-M808: keine Abrufstelle gibt die Adresse ungeprueft als Griff aus");
@@ -1743,8 +1806,9 @@ internal static class Program
             ratenStellen++;
         }
 
-        Check(ratenStellen >= 2,
-            "F-M809: BEIDE Kandidaten-Abrufe geben die Raten mit");
+        // F-M1125: eine Abrufstelle statt zwei — sie muss die Raten tragen.
+        Check(ratenStellen >= 1,
+            "F-M809: der Kandidaten-Abruf gibt die Raten mit");
         Check(osDatei.Contains("DownloadAsync(dateiId, request.InFps, request.OutFps, ct)", StringComparison.Ordinal),
             "F-M809: die Engine reicht die Raten an den Client durch");
 
@@ -1857,12 +1921,13 @@ internal static class Program
             string quelle = File.ReadAllText(datei);
             if (!quelle.Contains("CanOfferSeasonPacks = true", StringComparison.Ordinal)) continue;
             string name = Path.GetFileNameWithoutExtension(datei);
+            // F-M1125: einen zweiten Weg ("Hauptweg" ueber eine Faehigkeit) gibt es nicht mehr —
+            // JEDE pack-faehige Quelle nennt den Archiv-Cache selbst.
             bool eigeneAblage = quelle.Contains("ArchiveCache", StringComparison.Ordinal);
-            bool hauptweg = quelle.Contains("OwnsArchiveFetch = true", StringComparison.Ordinal);
-            packQuellen.Add((eigeneAblage || hauptweg) ? name : name + " (OHNE)");
-            Check(eigeneAblage || hauptweg,
-                "F-M849: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
-                "weder eigene Ablage noch Hauptweg");
+            packQuellen.Add(eigeneAblage ? name : name + " (OHNE)");
+            Check(eigeneAblage,
+                "F-M849/F-M1125: " + name + " bietet Behaelter an und benutzt die gemeinsame Ablage",
+                "keine Ablage im Quelltext");
         }
         Check(packQuellen.Count >= 3, "F-M849: die pack-faehigen Quellen sind gezaehlt (" + packQuellen.Count + ")");
         Check(!packQuellen.Any(x => x.EndsWith("(OHNE)", StringComparison.Ordinal)),
@@ -1920,6 +1985,322 @@ internal static class Program
         Check(sf980.Contains("PutBody(cacheSchluessel", StringComparison.Ordinal)
               && !sf980.Contains("imZip > 1 && _context.ArchiveCache", StringComparison.Ordinal),
             "F-M980: subf2m legt auch den Einzelabruf ab (die alte Grenze nur-mehr-als-eine-Datei ist gefallen)");
+
+        // F-M1118: wyzie.io traegt KEINE Behälter, aber jeder Treffer IST eine Datei — die Ablage
+        // fragt vor dem Abruf, und der Schreibpfad steht wirklich im Code (ein Lese-Aufruf ohne
+        // Put waere eine tote Ablage, die jede Vorhandenheitspruefung besteht).
+        string wy1118 = File.ReadAllText(Path.Combine(sourcesDir, "Wyzie", "WyzieEngine.cs"));
+        Check(WyzieEngine.Seat.SearchesByImdb
+              && WyzieEngine.Seat.SearchesByTmdb
+              && !WyzieEngine.Seat.SearchesByName
+              && !WyzieEngine.Seat.SearchesByHash,
+            "F-M1118: wyzie.io wird nur ueber die IMDb- oder TMDb-Kennung gesucht, nie ueber den Namen "
+            + "(Betreiberanweisung 20.12.2026: \"nur ueber imdb oder tmdb id\")");
+        Check(wy1118.Contains("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+              && wy1118.Contains("speicher.PutBody(cacheSchluessel", StringComparison.Ordinal),
+            "F-M1118: wyzie.io liest die gemeinsame Ablage UND legt den Koerper ab (F-M980 gilt je Faehigkeit)");
+        Check(wy1118.IndexOf("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+              < wy1118.IndexOf("_client.DownloadAsync(url", StringComparison.Ordinal),
+            "F-M1118: die Ablage-Frage steht VOR dem Abruf — sonst kostet jeder Treffer eine Anfrage");
+        var paketAn1118 = new SourceSearchRequest
+        {
+            ImdbId = "tt0133093", Name = "The Matrix", Languages = new[] { "DEU" }, WantsPack = true,
+        };
+        var paketAus1118 = paketAn1118 with { WantsPack = false };
+        Check(Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAn1118, packless: true)
+              == Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118, packless: true)
+              && Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAn1118)
+                 != Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine.KeyOf(paketAus1118),
+            "F-M1118: eine Quelle ohne Behälter fragt Pack und Einzeldatei unter EINEM Schluessel — "
+            + "die Kandidatenliste wird damit breiter gecacht, ohne dass zwei gleiche Antworten entstehen");
+
+        // F-M1120: yts-subs.com — Filme, IMDb-Kennung, ein Abruf je Titel, kein Behaelter.
+        Check(YtsEngine.Seat.SearchesByImdb
+              && !YtsEngine.Seat.SearchesByTmdb
+              && !YtsEngine.Seat.SearchesByName
+              && !YtsEngine.Seat.SearchesByHash,
+            "F-M1120: yts-subs.com wird NUR ueber die IMDb-Kennung gesucht (Betreiberanweisung 20.12.2026: "
+            + "\"suche nur ueber imdb und falls unterstuetzt tmdb id\" — die Seite kennt keine TMDb-Kennung, "
+            + "die TMDb-Leiter des Laufs loest sie vorher auf)");
+        Check(!YtsEngine.Seat.ServesSeries && YtsEngine.Seat.ServesMovies,
+            "F-M1120: yts-subs.com traegt Filme, keine Serien (gemessen: Serien-Kennung antwortet 404)");
+        Check(!YtsEngine.Seat.CanOfferSeasonPacks
+              && YtsEngine.Seat.UsesEngineEndpoint,
+            "F-M1120: keine Behaelter, kein eigener Endpunkt — trotzdem verdrahtet (ohne UsesEngineEndpoint "
+            + "wuerde der Lauf die Quelle nie fragen, F-M933 k)");
+        Check(!YtsEngine.Seat.CanUpload && !YtsEngine.Seat.CanReport && !YtsEngine.Seat.CanQuota
+              && !YtsEngine.Seat.CanHearingImpaired,
+            "F-M1120: kein Upload, keine Meldung, kein Kontingent, keine HI-Marke — vier Aussagen statt vier leerer Erfolge");
+
+        string yts1120 = File.ReadAllText(Path.Combine(sourcesDir, "Yts", "YtsEngine.cs"));
+        Check(yts1120.Contains("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+              && yts1120.Contains("speicher.PutBody(cacheSchluessel", StringComparison.Ordinal)
+              && yts1120.IndexOf("ablage.TryGetBody(cacheSchluessel", StringComparison.Ordinal)
+                 < yts1120.IndexOf("_client.DownloadAsync(slug", StringComparison.Ordinal),
+            "F-M1120: yts-subs.com liest die gemeinsame Ablage VOR dem Abruf und legt den Koerper danach ab (F-M980)");
+
+        Check(YtsLanguages.FromSite("German") == "DEU"
+              && YtsLanguages.FromSite("german") == "DEU"
+              && YtsLanguages.FromSite("Chinese (Simplified)") == "ZHO"
+              && YtsLanguages.FromSite("brazilian-portuguese") == "POR"
+              && YtsLanguages.ToSite("deu") == "german"
+              && YtsLanguages.FromSite("english-german") is null
+              && YtsLanguages.FromSite("none") is null,
+            "F-M1120: die Sprachtafel liest beide Schreibweisen der Seite und laesst die Mehrsprachigen "
+            + "bewusst aus (F-M561: ein absichtliches Auslassen, kein Versehen)");
+        Check(YtsClient.Sprachteil("the-matrix-1999-chinese-simplified-yify-119081") == "chinese-simplified"
+              && YtsClient.Sprachteil("the-matrix-1999-german-yify-119081") == "german",
+            "F-M1120: die laengste bekannte Schreibweise gewinnt — chinese-simplified wird nicht zu chinese");
+
+        string ytsSeite = Path.Combine(root, "scripts/tests/sources/fixtures/yts_movie_tt0133093.html");
+        var ytsZeilen = YtsClient.ParseFilmSeite(File.ReadAllText(ytsSeite));
+        Check(ytsZeilen.Count > 100
+              && ytsZeilen.Any(z => z.Language == "DEU")
+              && ytsZeilen.Any(z => z.Language == "ARA")
+              && ytsZeilen.Select(z => z.Slug).Distinct(StringComparer.Ordinal).Count() == ytsZeilen.Count,
+            "F-M1120: die echte Filmseite wird gelesen — " + ytsZeilen.Count + " Zeilen, Sprachen ueber die "
+            + "Tafel, jede Zeile ein eigener Slug");
+
+        string griff1120 = YtsEngine.HandlePrefix + "the-matrix-1999-german-yify-119081";
+        Check(YtsEngine.TryParseGriff(griff1120, out string ytsSlug1120)
+              && ytsSlug1120 == "the-matrix-1999-german-yify-119081"
+              && !YtsEngine.TryParseGriff("wz:irgendwas", out _),
+            "F-M1120: der Griff traegt den Slug und nur der eigene Praefix wird gelesen");
+
+        using (var probe1120 = new System.IO.MemoryStream())
+        {
+            using (var zip1120 = new System.IO.Compression.ZipArchive(probe1120, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var eintrag1120 = zip1120.CreateEntry("Inception-German.srt");
+                using var strom1120 = eintrag1120.Open();
+                byte[] srt1120 = System.Text.Encoding.UTF8.GetBytes("1\r\n00:00:01,000 --> 00:00:02,000\r\nHallo\r\n");
+                strom1120.Write(srt1120, 0, srt1120.Length);
+            }
+
+            (byte[] gepackt1120, string name1120) = YtsClient.Entpacke(probe1120.ToArray());
+            Check(gepackt1120.Length > 0 && name1120 == "Inception-German.srt",
+                "F-M1120: das ZIP wird entpackt und die Untertiteldatei gewaehlt (" + name1120 + ", "
+                + gepackt1120.Length + " B)");
+        }
+
+        // F-M1120 (live gefunden am 20.12.2026 auf jf-test): der Lauf nennt seine Zielsprachen als
+        // "EN", die Zeile traegt "ENG" — ohne Bruecke fielen alle 402 Zeilen durch (0 Kandidaten).
+        Check(YtsEngine.Zielsprachen(new[] { "EN" }).Contains("ENG")
+              && YtsEngine.Zielsprachen(new[] { "ger" }).Contains("DEU")
+              && YtsEngine.Zielsprachen(new[] { "ENG" }).Contains("ENG"),
+            "F-M1120: die Zielsprachen des Laufs werden auf die Hausform gebracht (EN/eng/ENG → ENG)");
+        var ytsEnKandidaten = YtsEngine.Kandidaten(YtsClient.ParseFilmSeite(File.ReadAllText(ytsSeite)), new[] { "EN" });
+        Check(ytsEnKandidaten.Count > 50
+              && ytsEnKandidaten.All(k => k.Language == "ENG")
+              && ytsEnKandidaten.All(k => !k.HearingImpaired)
+              && ytsEnKandidaten.All(k => k.Handle.StartsWith(YtsEngine.HandlePrefix, StringComparison.Ordinal)),
+            "F-M1120: eine EN-Anfrage ergibt " + ytsEnKandidaten.Count + " Kandidaten — kein HI-Filter "
+            + "(die Seite markiert keine Variante, ein Filter warf live alle 402 Zeilen weg)");
+
+        (byte[] muelleimer1120, string nameMuell1120) = YtsClient.Entpacke(new byte[] { 0x00, 0x01, 0x02 });
+        Check(muelleimer1120.Length == 0, "F-M1120: ein Koerper ohne Untertitel wird nicht als Datei ausgegeben");
+
+        // -----------------------------------------------------------------------------------------
+        // F-M1126 (Betreiberanweisung 20.12.2026: "addic7ed.com als NEUNTE Quelle einbauen, Sitzplatz
+        // DIREKT VOR tvst"): Sitzplatz, Faehigkeiten und die Sprachpruefung JE ZEILE.
+        // Die Belege sind die ECHTEN Koerper der Machbarkeitsstudie vom 20.12.2026 (36 Anfragen, alle
+        // mit curl geholt); sie liegen als Fixture im Repo: eine Staffel in Deutsch (16 Zeilen) und eine
+        // Filmseite (4 Bloecke). Kein Netz, keine erfundene Seite.
+        // -----------------------------------------------------------------------------------------
+        var a7edKeys = mitTvst.Keys.ToList();
+        int a7edPlatz = a7edKeys.IndexOf(Addic7edEngine.SourceKey);
+        Check(a7edKeys.Count == 9
+              && a7edPlatz == 2
+              && a7edKeys[a7edPlatz + 1] == TvstEngine.SourceKey,
+            "F-M1126/F-M1127: addic7ed.com steht als dritte Quelle — DIREKT vor tvsubtitles.net",
+            string.Join(",", a7edKeys));
+
+        var a7edCap = SourceRegistry.Seat(Addic7edEngine.SourceKey)!;
+        Check(a7edCap.ServesSeries && a7edCap.ServesMovies,
+            "F-M1126: addic7ed.com traegt Serien UND Filme (gemessen: /show/1245, /serie/... und /movie/105322 antworten)");
+        Check(a7edCap.SearchesByName && !a7edCap.SearchesByImdb && !a7edCap.SearchesByTmdb && !a7edCap.SearchesByHash,
+            "F-M1126: gesucht wird NUR ueber den Namen — tt0944947 und 0944947 antworten '0 results found', "
+            + "und die Serienseite traegt keine externe Kennung");
+        Check(!a7edCap.CanUpload && !a7edCap.CanReport && !a7edCap.CanQuota
+              && !a7edCap.CanOfferSeasonPacks && !a7edCap.CanSeasonPacks
+              && a7edCap.UsesEngineEndpoint && a7edCap.CanHearingImpaired,
+            "F-M1126: kein Upload (/upload.php antwortet 404), keine Meldung, kein Kontingent und KEIN "
+            + "Behaelter (kein ZIP, kein Torrent; /downloadmultiple.php verlangt Login) — aber die "
+            + "HI-Marke der Zeile und der Abruf-Endpunkt");
+        var a7edFelder = Addic7edEngine.Declared;
+        Check(a7edFelder.Count == 1
+              && a7edFelder[0].Key == Addic7edEngine.FieldDownloadEnabled
+              && a7edFelder[0].IsBadge
+              && a7edFelder[0].Default == "true",
+            "F-M1126: genau EIN Feld — der Download-Schalter, Vorgabe an; kein Schluessel, kein Konto, "
+            + "keine Bibliothek zu waehlen");
+
+        string a7edFilm = File.ReadAllText(Path.Combine(root, "scripts/tests/sources/fixtures/addic7ed_movie_105322.html"));
+        string a7edStaffel = File.ReadAllText(Path.Combine(root, "scripts/tests/sources/fixtures/addic7ed_season1_german.html"));
+
+        var a7edSeiteSprachen = System.Text.RegularExpressions.Regex
+            .Matches(a7edFilm, "<option value=\"(\\d+)\">([^<]+)</option>")
+            .Where(m => m.Groups[1].Value != "0")
+            .Select(m => (Id: m.Groups[1].Value, Name: System.Net.WebUtility.HtmlDecode(m.Groups[2].Value.Trim())))
+            .ToList();
+        Check(a7edSeiteSprachen.Count == 65
+              && a7edSeiteSprachen.All(o => Addic7edLanguages.FromSite(o.Name) is { Length: 3 } code
+                                            && Addic7edLanguages.FromSite(o.Id) == code)
+              && Addic7edLanguages.Supported.Count == 65,
+            "F-M1126: die Sprachtafel IST die Liste der Seite — 65 Eintraege, jeder Name und jede Nummer "
+            + "ergibt denselben Hauscode, keiner fehlt und keiner ist erfunden");
+        Check(Addic7edLanguages.ToSite("DEU") == "11"
+              && Addic7edLanguages.ToSite("en") == "1"
+              && Addic7edLanguages.ToSite("fra") == "8"
+              && Addic7edLanguages.ToSite("FIJ") is null,
+            "F-M1126: die Haussprache wird zur NUMMER der Seite — DEU 11, ENG 1, FRA 8; Fidschi fuehrt sie nicht");
+        Check(Addic7edLanguages.FromSite("German") == "DEU"
+              && Addic7edLanguages.FromSite("11") == "DEU"
+              && Addic7edLanguages.FromSite("Català") == "CAT"
+              && Addic7edLanguages.FromSite("catala") == "CAT"
+              && Addic7edLanguages.FromSite("All") is null
+              && Addic7edLanguages.FromSite(string.Empty) is null,
+            "F-M1126: die Zeile wird in beiden Schreibweisen gelesen — Name und Nummer, mit und ohne "
+            + "Akzent; 'All' ist keine Sprache");
+
+        var a7edZeilen = Addic7edClient.ParseStaffel(a7edStaffel);
+        var a7edErste = a7edZeilen.FirstOrDefault(z => z.Season == 1 && z.Episode == 1);
+        Check(a7edZeilen.Count == 16
+              && a7edZeilen.All(z => z.Printed == "German")
+              && a7edErste is not null
+              && a7edErste.Version == "FEVER"
+              && a7edErste.DownloadPath == "/updated/11/42883/12"
+              && a7edErste.SubId == "42883"
+              && a7edErste.Completed
+              && !a7edErste.HearingImpaired,
+            "F-M1126: die echte Staffeltafel wird gelesen — 16 deutsche Zeilen, Folge aus der Zeile, "
+            + "Abrufpfad /updated/11/42883/12 (die Sprache steckt im Pfad, die zweite Zahl ist ein "
+            + "Dateiindex, keine Sprache)");
+
+        var a7edDeu = Addic7edEngine.Kandidaten(a7edZeilen, "DEU", 1, 1, "/show/1245");
+        var a7edFra = Addic7edEngine.Kandidaten(a7edZeilen, "FRA", 1, 1, "/show/1245");
+        Check(a7edDeu.Count == 4
+              && a7edDeu.All(k => k.Language == "DEU" && k.Season == 1 && k.Episode == 1)
+              && a7edFra.Count == 0,
+            "F-M1126: die SPRACHE DER ZEILE entscheidet — vier deutsche Fassungen der Folge 1 und NULL "
+            + "fuer Franzoesisch aus derselben Tafel (die Seite antwortet auf eine unbekannte Sprache mit "
+            + "HTTP 200 und ALLEN Sprachen)");
+        var a7edFolge2 = Addic7edEngine.Kandidaten(a7edZeilen, "DEU", 1, 2, "/show/1245");
+        Check(a7edFolge2.Count == 3 && a7edFolge2.All(k => k.Episode == 2),
+            "F-M1126: aus derselben Staffeltafel wird die BESTELLTE Folge gesiebt — die Sonderfolge 0 "
+            + "und die Nachbarn bleiben draussen");
+
+        var a7edBloecke = Addic7edClient.ParseSeite(a7edFilm);
+        var a7edEnglisch = Addic7edEngine.Kandidaten(a7edBloecke, "ENG", 0, 0, "/movie/105322");
+        var a7edFilmFra = Addic7edEngine.Kandidaten(a7edBloecke, "FRA", 0, 0, "/movie/105322");
+        Check(a7edBloecke.Count == 4
+              && a7edBloecke.Any(z => z.HearingImpaired)
+              && a7edEnglisch.Count == 3
+              && a7edEnglisch.All(k => k.Language == "ENG")
+              && a7edEnglisch.Any(k => k.HearingImpaired)
+              && a7edEnglisch[0].EntryId == "105322"
+              && a7edEnglisch[0].Downloads == 1270
+              && a7edEnglisch[0].Author == "mintu95"
+              && a7edFilmFra.Count == 1 && a7edFilmFra[0].Language == "FRA",
+            "F-M1126: die echte Filmseite wird gelesen — vier Bloecke, drei englische und einer "
+            + "franzoesischer, je Block HI-Marke, Abrufe und Uploader");
+
+        Check(Addic7edEngine.TryParseGriff(a7edEnglisch[0].Handle, out string a7edSeite, out string a7edDatei)
+              && a7edSeite == "/movie/105322"
+              && a7edDatei == "/original/105322/3"
+              && !Addic7edEngine.TryParseGriff("2m:irgendwas", out _, out _)
+              && !Addic7edEngine.TryParseGriff(Addic7edEngine.HandlePrefix + "ohne-trenner", out _, out _),
+            "F-M1126: der Griff traegt Seite UND Datei — die Seite ist der Referer, den der Abruf braucht");
+
+        string a7edClientQuelle = File.ReadAllText(Path.Combine(sourcesDir, "Addic7ed", "Addic7edClient.cs"));
+        string a7edEngineQuelle = File.ReadAllText(Path.Combine(sourcesDir, "Addic7ed", "Addic7edEngine.cs"));
+        Check(a7edClientQuelle.Contains("TryAddWithoutValidation(\"Referer\"", StringComparison.Ordinal)
+              && a7edClientQuelle.Contains("&langs=\" + Uri.EscapeDataString(langs)", StringComparison.Ordinal)
+              && a7edClientQuelle.Contains("&hd=-1&hi=-1", StringComparison.Ordinal)
+              && a7edEngineQuelle.Contains("Addic7edLanguages.FromSite(zeile.Printed)", StringComparison.Ordinal),
+            "F-M1126: der Abruf setzt den Referer (ohne ihn antwortet die Seite mit 302 auf die "
+            + "Folgenseite), die Staffeltafel fragt pipe-getrennte NUMMERN, und die Sprachpruefung steht "
+            + "an der ZEILE im Code");
+
+        // Der ganze Weg ohne Netz: Name -> Seriennummer -> Staffeltafel -> Kandidaten. Der Doppelgaenger
+        // beantwortet die Namenssuche so, wie die echte Kette sie hinterlaesst (die Umleitung ist
+        // gefolgt, die Antwort steht auf /show/1245).
+        var a7edFaenger = new Addic7edFixture(a7edStaffel);
+        var a7edEngine = new Addic7edEngine(
+            null,
+            new SourceEngineContext(new HttpClient(a7edFaenger), NullLogger.Instance, TimeProvider.System),
+            seasonPacks: false);
+        var a7edAntwort = a7edEngine.SearchAsync(
+            new SourceSearchRequest
+            {
+                Name = "Game of Thrones",
+                IsSeries = true,
+                Season = 1,
+                Episode = 1,
+                Languages = new[] { "deu" },
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+        Check(a7edAntwort.Fault is null
+              && a7edAntwort.Candidates.Count == 4
+              && a7edAntwort.Candidates.All(k => k.Language == "DEU" && k.Season == 1 && k.Episode == 1)
+              && a7edAntwort.Candidates.All(k => k.Handle.StartsWith(Addic7edEngine.HandlePrefix, StringComparison.Ordinal))
+              && a7edFaenger.Urls.Count == 2
+              && a7edFaenger.Urls[1].Contains("show=1245", StringComparison.Ordinal)
+              && a7edFaenger.Urls[1].Contains("season=1", StringComparison.Ordinal)
+              && (a7edFaenger.Urls[1].Contains("langs=|11|", StringComparison.Ordinal)
+                  || a7edFaenger.Urls[1].Contains("langs=%7C11%7C", StringComparison.Ordinal)),
+            "F-M1126: der ganze Weg ohne Netz — Name, Seriennummer, Staffeltafel mit pipe-getrennten "
+            + "NUMMERN, vier deutsche Fassungen der Folge 1 in zwei Anfragen",
+            string.Join(" | ", a7edFaenger.Urls));
+
+        // Und die zwei Faelle, in denen die Quelle NICHTS fragen darf: ohne Namen und mit einer Sprache,
+        // die die Seite nicht fuehrt. Beide sind "keine Suchgrundlage" — kein Fehler, keine Anfrage.
+        var a7edStille = new StatusFänger();
+        var a7edStillEngine = new Addic7edEngine(
+            null,
+            new SourceEngineContext(new HttpClient(a7edStille), NullLogger.Instance, TimeProvider.System),
+            seasonPacks: false);
+        var a7edOhneNamen = a7edStillEngine.SearchAsync(
+            new SourceSearchRequest { IsSeries = true, Season = 1, Episode = 1, Languages = new[] { "deu" } },
+            CancellationToken.None).GetAwaiter().GetResult();
+        var a7edUnbekannt = a7edStillEngine.SearchAsync(
+            new SourceSearchRequest
+            {
+                Name = "Game of Thrones",
+                IsSeries = true,
+                Season = 1,
+                Episode = 1,
+                Languages = new[] { "FIJ" },
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+        Check(a7edOhneNamen.Fault?.Kind == SourceFault.NoSearchBase
+              && a7edUnbekannt.Fault?.Kind == SourceFault.NoSearchBase
+              && a7edStille.Urls.Count == 0,
+            "F-M1126: ohne Namen und mit einer Sprache, die die Seite nicht fuehrt, fragt die Quelle "
+            + "NICHTS — beide Faelle sind 'keine Suchgrundlage', kein Fehler und keine Anfrage",
+            a7edStille.Urls.Count + " Anfrage(n)");
+
+        // F-M1121 (Betreiberanweisung 20.12.2026: "free nebenander, darunter pro nebeneinander" und
+        // "vielleicht auch nur mit einer ueberschrift: free libraries charlie, oscar ...."):
+        // die vier freien Bibliotheken stehen in EINER Reihe, die neun Pro-Bibliotheken in der naechsten.
+        var frei1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupFree).ToList();
+        var pro1121 = WyzieEngine.Declared.Where(f => f.Group == WyzieEngine.GroupPro).ToList();
+        Check(frei1121.Count == 4 && pro1121.Count == 9
+              && frei1121.Select(f => f.Key).SequenceEqual(new[] { "charlie", "oscar", "quebec", "xray" })
+              && pro1121.Select(f => f.Key).SequenceEqual(
+                  new[] { "foxtrot", "india", "juliet", "mike", "papa", "romeo", "zulu", "tango", "delta" })
+              && WyzieEngine.Declared.Where(f => f.Group is not null && f.Group.StartsWith("strip:", StringComparison.Ordinal))
+                  .All(f => f.Help is null),
+            "F-M1121: vier freie Bibliotheken in einer Reihe, neun Pro in der naechsten — die Ueberschrift "
+            + "traegt das Wort, der einzelne Schalter nur seinen Codenamen (frei=" + frei1121.Count
+            + ", pro=" + pro1121.Count + ")");
+
+        string seite1121 = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
+        Check(seite1121.Contains("subdlSourceStrips", StringComparison.Ordinal)
+              && seite1121.Contains("data-source-strip", StringComparison.Ordinal)
+              && seite1121.Contains("strip:", StringComparison.Ordinal),
+            "F-M1121: die Seite rendert eine 'strip:'-Gruppe als eigene Reihe mit Ueberschrift — dieselben "
+            + "Schalter, nur eine andere Anordnung (die Deklaration der Quelle bleibt die Quelle der Wahrheit)");
 
         Console.WriteLine("(v) Drosseln wirken auch fuer subsource und os (F-M842)");
 
@@ -1998,8 +2379,10 @@ internal static class Program
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
             "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
 
+        // F-M1122: die Balken einer Quelle entstehen jetzt in subdlQuotaBar und werden aus der
+        // Antwort DIESER Quelle gezeichnet.
         Check(seiteText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
-              && seiteText.Contains("renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason)", StringComparison.Ordinal),
+              && seiteText.Contains("subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason)", StringComparison.Ordinal),
             "F-M839: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
 
         Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
@@ -2034,10 +2417,11 @@ internal static class Program
             "F-M811: keine Verzweigung ueber einen Quellenschluessel im Kontingent-Endpunkt");
 
         string seite = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        Check(seite.Contains("res.sources[i]", StringComparison.Ordinal)
+        // F-M1122: die Ueberschrift je Quelle steht im Renderer EINES Quellenblocks.
+        Check(seite.Contains("subdlQuotaDraw", StringComparison.Ordinal)
               && seite.Contains("' — plan: ' + tarif", StringComparison.Ordinal),
             "F-M811: die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif");
-        Check(seite.Contains("zeile.direction === 'downloads'", StringComparison.Ordinal),
+        Check(seite.Contains("z.direction === 'downloads'", StringComparison.Ordinal),
             "F-M811: die Balken richten sich nach dem Zaehler, den die Zeile nennt");
 
         // -----------------------------------------------------------------------------------------
@@ -3134,14 +3518,16 @@ internal static class Program
         // ENGINE, nicht am Namen: wer sucht, sagt auch, was er gehoert hat.
         var engineMitSuche = Directory.GetFiles(sourcesDir, "*Engine.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) is "SubsourceEngine.cs" or "SubdlEngine.cs" or "TvstEngine.cs"
-                or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs")
+                or "MsubEngine.cs" or "OsEngine.cs" or "Subf2mEngine.cs" or "WyzieEngine.cs"
+                or "YtsEngine.cs" or "Addic7edEngine.cs")
             .ToList();
-        Check(engineMitSuche.Count == 6, "F-M866: alle sechs Engines gefunden (" + engineMitSuche.Count + ")");
+        Check(engineMitSuche.Count == 9, "F-M866: alle neun Engines gefunden (" + engineMitSuche.Count + ")");
         var ohneAuskunft = new List<string>();
         foreach (var engineTyp in new[]
                  {
                      typeof(SubsourceEngine), typeof(SubdlEngine), typeof(TvstEngine),
                      typeof(MsubEngine), typeof(OsEngine), typeof(Subf2mEngine),
+                     typeof(Addic7edEngine),
                  })
         {
             // Nachgesehen am TYP, nicht im Text: die Selbstauskunft ist ein geschachtelter Typ, der die
@@ -3567,6 +3953,38 @@ internal static class Program
             => Task.FromResult(SourceSendAnswer.Failed("Trockenlauf"));
 
         /// <inheritdoc />
+        public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+            => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
+    }
+
+    private sealed class LangsameQuelle : ISourceEngine
+    {
+        private int _aufrufe;
+
+        public int Aufrufe => _aufrufe;
+
+        public SourceCapabilities Capabilities { get; } = new()
+        {
+            Key = "langsamequelle" + Guid.NewGuid().ToString("N")[..6],
+            DisplayName = "Langsame Quelle",
+        };
+
+        public IReadOnlyList<SourceField> Fields { get; } = Array.Empty<SourceField>();
+
+        public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref _aufrufe);
+            await Task.Delay(400, ct).ConfigureAwait(false);
+            var liste = new List<SourceCandidate> { new("l1", "DEU", false, "Langsam S01E01", false) };
+            return new SourceSearchAnswer(liste, null);
+        }
+
+        public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+            => Task.FromResult(SourceFetchAnswer.Because(SourceFaultInfo.NotFound("Trockenlauf")));
+
+        public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+            => Task.FromResult(SourceSendAnswer.Failed("Trockenlauf"));
+
         public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
             => Task.FromResult(SourceReportAnswer.Failed("Trockenlauf"));
     }
@@ -4100,19 +4518,29 @@ internal static class Program
                 fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
-        // moviesubtitles.org hat KEINEN Meldeweg: der Auftrag antwortet „geht nicht" und spricht nicht
-        // mit der Seite. Das ist die ehrliche Antwort und keine Auslassung.
+        // F-M1114: moviesubtitles.org HAT einen Meldeweg (report_bad.php) — derselbe Rumpf wie tvst,
+        // dieselbe Wirkung: angenommen, beschäftigt, fehlgeschlagen.
+        foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
-            var huelle = new MsubUploadFixture { Fall = "accepted" };
+            var huelle = new MsubUploadFixture { Fall = fall };
             var client = new MovieSubtitlesClient(new HttpClient(huelle));
             var engine = new MsubEngine(
                 client,
                 new SourceEngineContext(new HttpClient(huelle), NullLogger.Instance, TimeProvider.System, Msub: client));
             SourceReportAnswer antwort = await engine.ReportAsync(
-                new SourceReportRequest("102", SourceReportKind.Missing, "x"), CancellationToken.None).ConfigureAwait(false);
-            Check(antwort.Outcome == SourceOutcome.Failed && huelle.Calls.Count == 0,
-                "F-M687 (g5) moviesubtitles: kein Meldeweg — der Auftrag antwortet Failed und schickt nichts",
-                antwort.Outcome + ", Anfragen " + huelle.Calls.Count);
+                new SourceReportRequest("102", SourceReportKind.Missing, "Package 7 ('X', EN) no usable cues."),
+                CancellationToken.None).ConfigureAwait(false);
+
+            Check(huelle.MeldeAufrufe == 1 && huelle.LetzterMeldeRumpf?.Contains("name=sid", StringComparison.Ordinal) == true
+                  && huelle.LetzterMeldeRumpf!.Contains("name=go", StringComparison.Ordinal)
+                  && huelle.LetzterMeldeRumpf!.Contains("name=message", StringComparison.Ordinal),
+                "F-M1114 moviesubtitles-Meldung " + fall + ": eine Anfrage an report_bad.php mit sid, go und message",
+                "Anfragen " + huelle.MeldeAufrufe + ", Rumpf " + (huelle.LetzterMeldeRumpf ?? "-").Length + " B");
+            SourceOutcome erwartet = fall == "accepted" ? SourceOutcome.Accepted
+                : fall == "busy" ? SourceOutcome.Busy : SourceOutcome.Failed;
+            Check(antwort.Outcome == erwartet,
+                "F-M1114 moviesubtitles-Meldung " + fall + ": der Ausgang der Seite wird als " + erwartet + " gebucht",
+                "neu " + antwort.Outcome + " / " + antwort.Reason);
         }
 
         // --- (g6) der Wächter: keine echte Adresse ----------------------------------------------
@@ -4337,6 +4765,12 @@ internal static class Program
         /// <summary>Gets wie oft der Film über die Suche gesucht wurde (muss 0 bleiben: die Nummer führt).</summary>
         public int FilmSuchen { get; private set; }
 
+        /// <summary>Gets die Zahl der Meldeaufrufe an report_bad.php (F-M1114).</summary>
+        public int MeldeAufrufe { get; private set; }
+
+        /// <summary>Gets der Rumpf des letzten Meldeaufrufs (F-M1114).</summary>
+        public string? LetzterMeldeRumpf { get; private set; }
+
         /// <inheritdoc />
         protected override HttpResponseMessage Antwort(HttpRequestMessage request, string rumpf)
         {
@@ -4346,6 +4780,18 @@ internal static class Program
             {
                 FilmSuchen++;
                 return Html("<html></html>");
+            }
+
+            if (pfad.EndsWith("/report_bad.php", StringComparison.Ordinal))
+            {
+                MeldeAufrufe++;
+                LetzterMeldeRumpf = rumpf;
+                return Fall switch
+                {
+                    "accepted" => Html("<html><body>Thank you for your report.</body></html>"),
+                    "busy" => new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests),
+                    _ => new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError),
+                };
             }
 
             if (pfad.EndsWith("/add.php", StringComparison.Ordinal))
@@ -4983,8 +5429,11 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles" }),
-            "F-M730 (2): alle sechs Quellen melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource, subf2m)",
+        // F-M1128 (Betreiberbefund 20.12.2026: „Ja Connections ampel nachziehen"): addic7ed.com hat
+        // jetzt seine eigene Kachel — der Statusblock der Seite fuehrt neun Lichter, in Sitzreihenfolge
+        // (F-M1127). Die Ampel ist die Erreichbarkeit der Seite: kein Konto, kein Schluessel.
+        Check(anbieter.SequenceEqual(new[] { "addic7ed", "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie", "yts" }),
+            "F-M1128: die neun Quellen mit eigener Ampel melden sich selbst (subsource, subf2m, addic7ed, tvsubtitles, yts, moviesubtitles, subdl, os, wyzie)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
@@ -5263,6 +5712,56 @@ internal static class Program
     }
 
     /// <summary>
+    /// F-M1126: der Doppelgaenger von addic7ed.com. Er beantwortet die Namenssuche so, wie die echte
+    /// Kette sie hinterlaesst — die Umleitung ist bereits gefolgt und die Antwort steht auf
+    /// <c>/show/1245</c> — und die Staffeltafel mit dem gesicherten Koerper vom 20.12.2026. Kein Netz.
+    /// </summary>
+    private sealed class Addic7edFixture : HttpMessageHandler
+    {
+        private readonly string _staffel;
+
+        public Addic7edFixture(string staffelHtml) => _staffel = staffelHtml;
+
+        /// <summary>Gets die angefragten Adressen in der Reihenfolge des Aufrufs.</summary>
+        public List<string> Urls { get; } = new();
+
+        /// <inheritdoc />
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string url = request.RequestUri?.ToString() ?? string.Empty;
+            Urls.Add(url);
+
+            if (url.Contains("/search.php?", StringComparison.Ordinal))
+            {
+                var antwort = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(string.Empty),
+                };
+
+                // Ein umleitender Handler hinterlaesst die ENDADRESSE; genau das bildet der Doppelgaenger
+                // nach, damit der Code die Seriennummer so liest wie live.
+                antwort.RequestMessage = new HttpRequestMessage(
+                    HttpMethod.Get, "https://www.addic7ed.com/show/1245");
+                return Task.FromResult(antwort);
+            }
+
+            if (url.Contains("ajax_loadShow.php", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(_staffel),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            {
+                Content = new StringContent("<title>Addic7ed - You shouldn't be here"),
+            });
+        }
+    }
+
+    /// <summary>
     /// Ein Handler, der die Login-Anfrage festhaelt. Antwortet mit 200 und einem Rumpf, der keine
     /// Auskunft gibt — die Pruefung misst die ANFRAGE, nicht die Antwort.
     /// </summary>
@@ -5378,17 +5877,33 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm[^3] == SubtitleProvider.Subsource
-              && reiheSerie[^3] == SubtitleProvider.Subsource
-              && reiheKurz.Contains(SubtitleProvider.Subsource)
-              && reiheFilm[^2] == SubtitleProvider.Subf2m
-              && reiheSerie[^2] == SubtitleProvider.Subf2m
-              && reiheKurz[^2] == SubtitleProvider.Subf2m
-              && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
-              && reiheFilm.Count == 5 && reiheSerie.Count == 5 && reiheKurz.Count == 5,
-            "F-M833: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor opensubtitles, und ohne die Reihenfolge der genannten zu verschieben",
+        // F-M1124: relative Plätze statt End-Indizes — die Aussage ist „yts vor moviesubtitles",
+        // nicht „yts auf Platz fünf von sieben".
+        int Pos(IReadOnlyList<SubtitleProvider> r, SubtitleProvider p)
+        {
+            for (var i = 0; i < r.Count; i++)
+            {
+                if (r[i] == p)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        // (Der gespeicherte Lauf nennt moviesubtitles zuerst — dort bleibt es vorn; die Aussage
+        // „vor moviesubtitles" gilt fuer die Quelle, die eine Liste NICHT nennt, siehe F-M1124.)
+        Check(Pos(reiheFilm, SubtitleProvider.Yts) >= 0
+              && Pos(reiheFilm, SubtitleProvider.Yts) < Pos(reiheFilm, SubtitleProvider.OpenSubtitles)
+              && Pos(reiheFilm, SubtitleProvider.Subf2m) < Pos(reiheFilm, SubtitleProvider.Yts)
+              && !reiheSerie.Contains(SubtitleProvider.Yts)
+              && Pos(reiheKurz, SubtitleProvider.Yts) < Pos(reiheKurz, SubtitleProvider.OpenSubtitles)
+              && reiheFilm.LastOrDefault() == SubtitleProvider.Wyzie
+              && reiheSerie.LastOrDefault() == SubtitleProvider.Wyzie
+              && reiheKurz.LastOrDefault() == SubtitleProvider.Wyzie
+              && reiheFilm.Count == 8 && reiheSerie.Count == 7 && reiheKurz.Count == 8,
+            "F-M833/F-M1120: die fuenfte Quelle steht in der Frage-Reihenfolge jedes Laufs auf ihrem Sitz — vor moviesubtitles und opensubtitles; yts-subs.com traegt keine Serien und fehlt dort",
             "film=" + string.Join(",", reiheFilm) + " serie=" + string.Join(",", reiheSerie)
             + " liste=subdl → " + string.Join(",", reiheKurz));
 
@@ -5594,6 +6109,32 @@ internal static class Program
                 "Anfragen=" + aufzeichner997.Anfragen.Count + " Episode=" + (aufzeichner997.Anfragen.Count > 0 ? aufzeichner997.Anfragen[0].Episode?.ToString() ?? "null" : "—")
                 + " Treffer3=" + antwort3_997.Candidates.Count + " Treffer4=" + antwort4_997.Candidates.Count
                 + " Folgen4=" + string.Join(",", antwort4_997.Candidates.Select(k => k.Episode)));
+
+            // F-M1119: dieselbe Frage laeuft EINMAL. Zwei Aufrufer, ein Schluessel, eine Antwort —
+            // sonst zahlt jeder zweite Arbeiter eine Anfrage fuer dieselbe Frage (im Produktionslauf
+            // 20.12.2026 zweimal "The Hunger Games" innerhalb von 1,7 s).
+            var langsam1119 = new LangsameQuelle();
+            var gehuellt1119 = new Jellyfin.Plugin.SubScribe.Sources.CachedSearchEngine(langsam1119, null, new[] { "DEU" });
+            var anfrage1119 = new SourceSearchRequest
+            {
+                ImdbId = "tt" + Guid.NewGuid().ToString("N")[..7],
+                Name = "Die Matrix",
+                Languages = new[] { "DEU" },
+            };
+            Task<SourceSearchAnswer> lauf1 = gehuellt1119.SearchAsync(anfrage1119, CancellationToken.None);
+            Task<SourceSearchAnswer> lauf2 = gehuellt1119.SearchAsync(anfrage1119, CancellationToken.None);
+            Task.WaitAll(lauf1, lauf2);
+            Check(
+                langsam1119.Aufrufe == 1,
+                "F-M1119: zwei gleichzeitige Aufrufer mit demselben Schluessel kosten EINE Anfrage — der zweite wartet auf die laufende Antwort",
+                "Aufrufe der Quelle=" + langsam1119.Aufrufe);
+            Check(
+                lauf1.Result.Candidates.Count == 1
+                && lauf2.Result.Candidates.Count == 1
+                && !ReferenceEquals(lauf1.Result, null)
+                && string.Equals(lauf1.Result.Candidates[0].ReleaseName, lauf2.Result.Candidates[0].ReleaseName, StringComparison.Ordinal),
+                "F-M1119: beide Aufrufer bekommen dieselbe verengte Antwort — keine leere und keine fremde",
+                "Treffer1=" + lauf1.Result.Candidates.Count + " Treffer2=" + lauf2.Result.Candidates.Count);
 
             // (9) Das Kontingent ist je Quelle eindeutig: die Vorgabe des Laufs bleibt SubDLs Antwort,
             //     und nach dem Schlüssel gefragt antwortet die vierte Quelle selbst (/infos/user).

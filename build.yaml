@@ -10,21 +10,33 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.229"
+version: "12.4.3.5"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
-overview: "Sync subtitles with SubDL.com, tvsubtitles.net, moviesubtitles.org, opensubtitles.com, subsource.net and subf2m.co — download missing and upload new subtitles."
+overview: "Sync subtitles with SubDL.com, tvsubtitles.net, yts-subs.com, moviesubtitles.org, opensubtitles.com, subsource.net, subf2m.co, addic7ed.com and wyzie.io — download missing, upload new, and Auto-Sync fits each subtitle to the file's audio."
 description: >
-  Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, moviesubtitles.org,
-  opensubtitles.com, subsource.net and subf2m.co: it downloads what is missing and uploads your own. Each
-  source has its own switches. A TMDb API Key is required. Created by AI under the directions of the
-  maintainer.
+  Sub Scribe brings subtitles to Jellyfin from SubDL.com, tvsubtitles.net, yts-subs.com,
+  moviesubtitles.org, opensubtitles.com, subsource.net, subf2m.co, addic7ed.com and wyzie.io,
+  and Auto-Sync fits each subtitle to the file's audio. A TMDb API Key is required. Created by
+  AI under the directions of the maintainer.
 category: "Subtitles"
 artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.5: the third strike now splits by capability — a source without a quota endpoint (addic7ed, moviesubtitles, tvsubtitles, subf2m, yts-subs) leaves the run and gets its own fire on the hour rule (hour after next plus 5 to 35 minutes), while sources with a quota keep the JobSpacing pause.
+  v12.4.3.4: addic7ed.com gets its own traffic light on the status tab — the ninth source was the only one without a row. The light knocks at the site (no account, no key) and sits between subf2m.co and tvsubtitles.net, following the order of the sources.
+  v12.4.3.3: Auto-Sync is named as a key feature in the catalogue overview, the card text and the README; no behaviour change.
+  v12.4.3.2: the catalogue, the README and the plugin card name addic7ed.com as the ninth site; the default order stays subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie. No behaviour change.
+  v12.4.3.1: the default question order is subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie; and addic7ed.com is the ninth source — searched by name, its languages are numeric ids, the download needs the page as Referer, and every row is a single file (no season packs, no upload).
+  v12.4.3.0: SubDL is a source like the other seven — its fetch runs through its own engine and it uses the run's shared archive cache; the capability that marked it as the special case is gone.
+  v12.4.2.235: the quota bars are fetched per source and drawn one after another, so the slowest source no longer holds back the others; wyzie.io now stands before opensubtitles.com, as its light does.
+  v12.4.2.234: the first live run of yts-subs.com found two defects the offline tests could not see — the run's two-letter target languages fell through the three-letter filter (402 rows read, 0 candidates), and a hearing-impaired filter threw away every row. Both are fixed and covered by two new checks.
+  v12.4.2.233: yts-subs.com is the eighth source — the subtitle archive of the YIFY films, searched by IMDb id and sitting directly in front of moviesubtitles.org. The wyzie card now shows its libraries as two rows: the free four, then the nine Pro ones.
+  v12.4.2.232: the same search question is asked once, not twice — a second worker waits for the answer already on its way instead of spending a second request (production showed two searches for one title inside 1,7 s).
+  v12.4.2.231: wyzie.io is the seventh source — one interface in front of thirteen subtitle libraries, four free ones switched on and nine Pro ones off, searched only by IMDb or TMDb id, with a status light and one shared daily allowance of 1.000 requests on a free key.
+  v12.4.2.230: a film whose title already exists there with another year is created at moviesubtitles.org instead of skipped (9 in the last run), that site's card carries a report switch, and the cache floors are 2 days and 16 MB.
   v12.4.2.229: the disk cache for packs and extracted tracks has a floor and a ceiling now — 1 to 90 days, 8 to 1024 MB, set in the download tab and clamped on every run.
   v12.4.2.228: uploads to moviesubtitles.org check the film form at the right address — a film that exists is uploaded, a missing one is created once and then used.
   v12.4.2.227: the "already uploaded" note now belongs to the episode and language, not to the single file — a second release of the same episode is no longer sent again.

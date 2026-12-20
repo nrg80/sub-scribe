@@ -68,6 +68,9 @@ def run_suite(repo, name, spec):
     # A suite that opens the real store must run with real globalization (the store carries a `de`
     # collation); the rest run invariant, which is faster and matches the build flag.
     env = dict(os.environ)
+    # Der Bau sperrt den Direktaufruf einer Suite (Directory.Build.props, ScribeSuiteRunnerGate);
+    # counts ist einer der drei erlaubten Aufrufer.
+    env["SCRIBE_SUITE_RUNNER"] = "counts"
     if spec.get("invariant", True):
         env["DOTNET_SYSTEM_GLOBALIZATION_INVARIANT"] = "1"
     else:

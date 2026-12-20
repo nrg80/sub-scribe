@@ -20,6 +20,18 @@
 
     <!-- Testprojekte unter scripts/ bekommen die Repo-Wurzel als Konstante, statt eines
          fest verdrahteten Pfads. Geschrieben wird sie beim Bauen, nicht von Hand gepflegt. -->
+    <!-- Sperre statt Merkzettel (Bediener 20.12.2026: "das thema hatten wir jetzt x mal ohne
+         besserung"): ein Satz im Skill hat den Direktaufruf nicht verhindert, und ein Direktaufruf
+         kostet auf dem Pi vier Minuten je Suite. Deshalb sitzt die Regel im Bau: ein Projekt unter
+         scripts/ uebersetzt sich nur noch, wenn der Aufrufer sich nennt. Erlaubt sind die drei Wege,
+         die den Umfang bestimmen — affected.sh (Diff), release.sh (volle Runde) und counts (Bindung).
+         Bewusster Einzelaufruf bleibt moeglich, aber sichtbar: SCRIBE_SUITE_RUNNER=manual davor. -->
+    <Target Name="ScribeSuiteRunnerGate"
+            BeforeTargets="Restore;PrepareForBuild"
+            Condition="$(MSBuildProjectDirectory.Contains('scripts')) and '$(SCRIBE_SUITE_RUNNER)' == ''">
+        <Error Text="Direktaufruf einer Suite gesperrt (Pi: ~4 Minuten je Suite). Betroffene Suiten: 'bash scripts/tests/affected.sh --run'. Volle Runde: 'scripts/release.sh'. Bewusst einzeln: 'SCRIBE_SUITE_RUNNER=manual dotnet run --project scripts/tests/&lt;suite&gt;/&lt;suite&gt;.csproj -c Release -- $PWD'." />
+    </Target>
+
     <Target Name="ScribeWriteRepoRoot" BeforeTargets="BeforeCompile"
             Condition="$(MSBuildProjectDirectory.Contains('scripts'))">
         <PropertyGroup>
