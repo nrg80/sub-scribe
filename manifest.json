@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.2",
-        "changelog": "v12.4.3.2: the catalogue, the README and the plugin card name addic7ed.com as the ninth site; the default order stays subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie. No behaviour change.",
+        "version": "12.4.3.3",
+        "changelog": "v12.4.3.3: Auto-Sync is named as a key feature in the catalogue overview, the card text and the README; no behaviour change.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.2-dev/Jellyfin.Plugin.SubdlSync_12.4.3.2.zip",
-        "checksum": "ab260e2951fc71102ecfa3681cdd0a6c",
-        "timestamp": "2026-12-20T13:58:29Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.3-dev/Jellyfin.Plugin.SubdlSync_12.4.3.3.zip",
+        "checksum": "7261c603d2dcea631373e6291a8a6450",
+        "timestamp": "2026-12-20T14:07:27Z"
       }
     ]
   }
