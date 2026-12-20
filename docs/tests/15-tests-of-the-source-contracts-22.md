@@ -70,3 +70,7 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T701:** dieselbe Frage laeuft einmal, nicht zweimal (F-M1119), in `sources`. **2 Pruefungen**. Zwei gleichzeitige Aufrufer mit demselben Schluessel loesen genau EINE Anfrage an die Quelle aus — der zweite wartet auf die laufende Antwort und verengt sie fuer sich. Beide bekommen dieselbe Trefferliste, keine leere und keine fremde.
 
+**T702:** yts-subs.com als achte Quelle (F-M1120), in `sources`. **11 Pruefungen**. Die Quelle wird nur ueber die IMDb-Kennung gesucht, traegt Filme und keine Serien, hat keine Behaelter, keinen Upload, keine Meldung, kein Kontingent und keine HI-Marke. Die Ablage wird vor dem Abruf gelesen und danach geschrieben. Die Sprachtafel liest beide Schreibweisen der Seite und laesst die vier Doppelsprachigen und `none` bewusst aus. Auf einer echten gesicherten Filmseite werden 229 Zeilen gelesen; die laengste bekannte Schreibweise gewinnt (`chinese-simplified` vor `chinese`); der Griff traegt den Slug; das ZIP wird entpackt, ein Koerper ohne Untertitel nicht.
+
+**T703:** die Bibliotheks-Reihen der wyzie-Karte (F-M1121), in `sources`. **2 Pruefungen**. Vier freie Bibliotheken stehen in einer Gruppe `strip:free libraries`, neun Pro in `strip:pro libraries`; die einzelnen Schalter tragen keinen Hilfetext mehr, weil die Ueberschrift das Wort traegt. Die Seite hat den Renderer, der eine solche Gruppe als eigene Reihe mit Ueberschrift baut.
+

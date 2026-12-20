@@ -247,6 +247,9 @@ public class ScribeStatusController : ControllerBase
             // wyzie.io has a key and a quota: its tile is the reachability of the key (GET /usage is
             // free on every key).
             Wyzie = Kachel("wyzie", "wyzie.io API"),
+
+            // yts-subs.com has neither account nor key: its tile is the reachability of the site.
+            Yts = Kachel("yts", "yts-subs.com Seite"),
             Directories = CheckDirectories(cfg),
             Timestamp = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         };
@@ -991,6 +994,12 @@ public class ScribeStatusController : ControllerBase
         /// <c>GET /usage</c>, which is free on every key and answers 401 for a wrong one.
         /// </summary>
         public ApiStatusDto Wyzie { get; set; } = new();
+
+        /// <summary>
+        /// The eighth source (yts-subs.com). It keeps ONE light — the site is asked for its home
+        /// page, there is no account and no key.
+        /// </summary>
+        public ApiStatusDto Yts { get; set; } = new();
         public List<DirectoryStatusDto> Directories { get; set; } = new();
         public string Timestamp { get; set; } = string.Empty;
     }

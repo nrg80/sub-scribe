@@ -70,7 +70,11 @@ public sealed class SourceRegistry
         // moviesubtitles.org, opensubtitles.com.
         // F-M1118 (operator instruction 20.12.2026: "in der sortierreihenfolge bitte standardmäßig
         // vorletzter vor os"): wyzie.io sits second-to-last, directly in front of opensubtitles.com.
-        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, MsubEngine.Seat, Wyzie.WyzieEngine.Seat, OsEngine.Seat };
+        // F-M1120 (operator instruction 20.12.2026: "bitte einbauen, vor moviesubtitles"):
+        // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
+        // far more films there, but its strength is English, so it must not stand before the
+        // German-carrying sources.
+        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, Wyzie.WyzieEngine.Seat, OsEngine.Seat };
 
     /// <summary>F-M768: the seat of a source, or null for a name this build does not know.</summary>
     /// <param name="key">The source key.</param>
@@ -242,6 +246,14 @@ public sealed class SourceRegistry
             seasonPacks: config.IsUploadEnabled(SubtitleProvider.Subf2m),
             Settings(context, Subf2mEngine.SourceKey, Subf2mEngine.Declared));
 
+        // yts-subs.com: no credentials, no API — it reads HTML and is addressed by IMDb id. Films
+        // only, one file per row, no container.
+        var yts = new Yts.YtsEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Yts.YtsEngine.SourceKey, Yts.YtsEngine.Declared));
+
         // wyzie.io: one interface in front of thirteen libraries, addressed by NATO codenames. Its key
         // and its library switches sit in its own file; there is no upload route and no container.
         var wyzie = new Wyzie.WyzieEngine(
@@ -276,6 +288,7 @@ public sealed class SourceRegistry
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
@@ -432,6 +445,15 @@ public sealed class SourceRegistry
                 "subf2m",
                 "subf2m (subf2m.co)",
                 Subf2m.Subf2mClient.BaseUrl,
+                context,
+                zeitlimit: TimeSpan.FromSeconds(25)),
+
+            // yts-subs.com: no account, no key — a light that knocks at the site.
+            new ReachabilityStatus(
+                Yts.YtsEngine.SourceKey,
+                "yts",
+                "yts-subs (yts-subs.com)",
+                Yts.YtsClient.BaseUrl,
                 context,
                 zeitlimit: TimeSpan.FromSeconds(25)),
 

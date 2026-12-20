@@ -206,6 +206,13 @@
                                 <span class="subdl-label">tvsubtitles.net</span>
                                 <span class="subdl-msg">—</span>
                             </div>
+                            <!-- F-M1120: yts-subs.com steht direkt vor moviesubtitles.org. Ohne Konto
+                                 und ohne Schluessel ist die Ampel die Erreichbarkeit der Seite. -->
+                            <div class="subdl-status-row" id="YtsStatus">
+                                <span class="subdl-light"></span>
+                                <span class="subdl-label">yts-subs.com</span>
+                                <span class="subdl-msg">—</span>
+                            </div>
                             <div class="subdl-status-row" id="MstStatus">
                                 <span class="subdl-light"></span>
                                 <span class="subdl-label">moviesubtitles.org</span>
@@ -1019,6 +1026,10 @@
         /* Die Hilfe steht als Titel am Schalter (Mauszeiger), nicht als Zeile — die Reihe soll eine
            Reihe bleiben. */
         .subdl-badge .fieldDescription { display: none; }
+        /* F-M1121: Bibliotheks-Reihen — Schalter nebeneinander, Ueberschrift davor. */
+        .subdl-source-strips { margin: 0.55em 0 0.8em 0; }
+        .subdl-source-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1em; margin: 0.25em 0; }
+        .subdl-strip-caption { min-width: 7em; font-size: 0.9em; opacity: 0.75; }
         .subdl-source-hint { font-size: 0.9em; color: #ffc107; margin: 0.3em 0; }
         /* F-M707 (Betreiberansage 22.11.2026: "Das on/off bitte in der spalte zentrieren"): die Ampel
            bekommt eine eigene Spalte fester Breite und steht darin mittig. */
@@ -2378,6 +2389,7 @@ workers.forEach(function (w) {
                     ['#ScribeApiStatus', 'subdl'],
                     ['#Subf2mStatus', 'subf2m'],
                     ['#TvstStatus', 'tvst'],
+                    ['#YtsStatus', 'yts'],
                     ['#MstStatus', 'mst'],
                     ['#WyzieStatus', 'wyzie'],
                     ['#OsStatus', 'os'],
@@ -2681,6 +2693,10 @@ workers.forEach(function (w) {
 
                     // F-M693: steht dieses Feld in der Reihe der Moeglichkeiten oben auf der Karte?
                     badge: subdlSourceWert(feld, 'group') === 'badges',
+                    // F-M1121: eine Bibliotheks-Zeile ("strip:free library") wird als Streifen
+                    // gerendert — die Schalter nebeneinander, die Ueberschrift davor.
+                    strip: (subdlSourceWert(feld, 'group') || '').indexOf('strip:') === 0
+                        ? String(subdlSourceWert(feld, 'group')).slice(6) : null,
                     visibleWhen: vw ? {
                         field: subdlSourceWert(vw, 'field'),
                         value: subdlSourceWert(vw, 'value')
@@ -2776,6 +2792,32 @@ workers.forEach(function (w) {
                     strip.appendChild(row);
                 }
                 return strip;
+            }
+
+            // F-M1121 (Betreiberanweisung 20.12.2026): Felder mit der Gruppe "strip:<Text>" stehen
+            // als EINE Reihe nebeneinander, die Ueberschrift davor. Der Renderer ist derselbe wie
+            // fuer jede Zeile — die Schalter tragen dieselben Kennungen und werden mitgespeichert;
+            // nur die Anordnung ist eine andere. Reihenfolge und Gruppen kommen aus der Deklaration
+            // der Quelle, nicht aus dieser Seite.
+            function subdlSourceStrips(entry) {
+                var list = entry.fields || [];
+                var box = null;
+                var offen = null;
+                for (var i = 0; i < list.length; i++) {
+                    if (!list[i].strip) { continue; }
+                    if (!box) { box = subdlSourceEl('div', 'subdl-source-strips'); }
+                    if (offen !== list[i].strip) {
+                        offen = list[i].strip;
+                        var streifen = subdlSourceEl('div', 'subdl-source-strip');
+                        streifen.setAttribute('data-source-strip', offen);
+                        streifen.appendChild(subdlSourceEl('span', 'subdl-strip-caption', offen));
+                        box.appendChild(streifen);
+                    }
+                    var reihe = subdlSourceField(entry, list[i]);
+                    reihe.classList.add('subdl-badge');
+                    box.lastChild.appendChild(reihe);
+                }
+                return box;
             }
 
             function subdlSourceField(entry, field) {
@@ -3067,6 +3109,9 @@ workers.forEach(function (w) {
                 var badges = subdlSourceBadges(entry);
                 if (badges) { card.appendChild(badges); }
 
+                var strips = subdlSourceStrips(entry);
+                if (strips) { card.appendChild(strips); }
+
                 if (entry.hint) {
                     card.appendChild(subdlSourceEl('div', 'subdl-source-hint', entry.hint));
                 }
@@ -3074,7 +3119,7 @@ workers.forEach(function (w) {
                 var fields = subdlSourceEl('div', 'subdl-source-fields');
                 var list = entry.fields || [];
                 for (var i = 0; i < list.length; i++) {
-                    if (list[i].badge) { continue; }
+                    if (list[i].badge || list[i].strip) { continue; }
                     fields.appendChild(subdlSourceField(entry, list[i]));
                 }
                 card.appendChild(fields);

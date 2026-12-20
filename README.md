@@ -1,8 +1,8 @@
 # Sub Scribe
 
-Sub Scribe keeps your Jellyfin library subtitled. It works with seven subtitle sites —
+Sub Scribe keeps your Jellyfin library subtitled. It works with eight subtitle sites —
 [SubDL.com](https://subdl.com), [tvsubtitles.net](https://www.tvsubtitles.net),
-[moviesubtitles.org](https://www.moviesubtitles.org),
+[yts-subs.com](https://yts-subs.com), [moviesubtitles.org](https://www.moviesubtitles.org),
 [opensubtitles.com](https://www.opensubtitles.com),
 [subsource.net](https://subsource.net),
 [subf2m.co](https://subf2m.co) and
@@ -47,8 +47,9 @@ The **upload** tab has the same shape, with its own gates. It is off by default.
   [opensubtitles.com](https://www.opensubtitles.com) consumer key
   (`Key from your opensubtitles.com account page.`) with an optional account login — without the
   login that source fetches five subtitles a day instead of twenty. [subf2m.co](https://subf2m.co)
-  needs no credential at all, and [wyzie.io](https://sub.wyzie.io) takes a free key
-  (`Free key from sub.wyzie.io/redeem.`), which carries four libraries at a thousand requests a day.
+  needs no credential at all, [yts-subs.com](https://yts-subs.com) needs none either, and
+  [wyzie.io](https://sub.wyzie.io) takes one (`Key at sub.wyzie.io/redeem.`), which carries four
+  libraries at a thousand requests a day.
   A source without its credentials is skipped and the remaining sources
   keep running.
 
@@ -97,9 +98,11 @@ Open **Dashboard → Plugins → Sub Scribe** and fill in:
    source simply drops out of the chain.
 7. **subsource.net key** — *required for subsource.net only*; a free key is enough
    (`Free API key after registration at subsource.net.`). Without it that source stays out of the chain.
-8. **wyzie.io key** — *required for wyzie.io only*; a free key from `sub.wyzie.io/redeem` is enough.
+8. **yts-subs.com** — films only and *no credential at all*; the source drops out of a series search
+   by itself.
+9. **wyzie.io key** — *required for wyzie.io only*; the key from `sub.wyzie.io/redeem` is enough.
    Without it that source stays out of the chain.
-9. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
+10. **opensubtitles.com key** and, if you have an account, its **login** — both optional. The key alone
    fetches five subtitles a day, the login raises that to twenty.
 
 Save.
@@ -108,7 +111,7 @@ Save.
 
 The upload side sends the subtitle tracks that are embedded in your media files. You turn it on in the source's own card under
 **Essential → Endpoint configuration**: each card carries an `Upload` switch, except subsource.net,
-subf2m.co and wyzie.io, which have no upload route.
+subf2m.co, yts-subs.com and wyzie.io, which have no upload route.
 Every source whose upload switch is on is then tried, in the source order you configured. opensubtitles.com is the exception in practice: its
 consumer key is not allowed to upload (`403 uploads_not_enabled`), so its upload switch is off by
 default and the site leaves the chain. A source is skipped — and the next one still runs — when it is
@@ -152,8 +155,9 @@ Do not release by tagging and pushing alone: a release must carry exactly one as
 - The daily allowance of a source: [docs/QUOTA.md](docs/QUOTA.md)
 - The settings page as the operator meets it: [docs/GUI.md](docs/GUI.md)
 - How a season pack is formed, and when it may be formed: [docs/SEASON-PACK-UPLOAD.md](docs/SEASON-PACK-UPLOAD.md)
-- The seven sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
-  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
+- The eight sites, one paper each: [docs/SUBDL.md](docs/SUBDL.md),
+  [docs/TVSUBTITLES.md](docs/TVSUBTITLES.md), [docs/YTS.md](docs/YTS.md),
+  [docs/MOVIESUBTITLES.md](docs/MOVIESUBTITLES.md),
   [docs/OPENSUBTITLES.md](docs/OPENSUBTITLES.md), [docs/SUBSOURCE.md](docs/SUBSOURCE.md),
   [docs/SUBF2M.md](docs/SUBF2M.md), [docs/WYZIE.md](docs/WYZIE.md). How a new source is wired stands as a checklist in
   [the specification, §21](docs/SPECIFICATION.md#21-adding-another-source-checklist-and-pitfalls)

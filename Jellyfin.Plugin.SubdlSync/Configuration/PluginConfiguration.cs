@@ -225,6 +225,16 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     Wyzie,
+
+    /// <summary>
+    /// The eighth source: yts-subs.com, the subtitle archive of the YIFY/YTS film releases. Films
+    /// only, addressed by IMDb id, one subtitle file per row.
+    /// <para>
+    /// The value stands at the END of the list so that the existing numbers stay unchanged, and it is
+    /// at the same time the source key.
+    /// </para>
+    /// </summary>
+    Yts,
 }
 
 /// <summary>
@@ -1121,6 +1131,9 @@ public class PluginConfiguration : BasePluginConfiguration
             + "thirteen subtitle libraries (NATO codenames). Download: on by default. The four free "
             + "libraries are on, the nine Pro libraries are switches that stand off; machine-translated "
             + "rows are dropped unless the AI switch is on. Upload and reporting: no route exists.",
+        SubtitleProvider.Yts => "yts-subs.com — films only, an HTML page without interface and without "
+            + "access. Download: on by default (IMDb id as the key, no account). Upload and reporting: "
+            + "no route exists.",
         _ => null,
     };
     /// F-M509 (operator clarification 15.11.2026: "Seperate into subdl and tvst. Tvst is splitted into

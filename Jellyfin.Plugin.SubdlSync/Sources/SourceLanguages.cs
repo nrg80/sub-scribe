@@ -43,6 +43,9 @@ public static class SourceLanguages
         Wyzie.WyzieEngine.SourceKey => new SourceLanguageVoice(
             Wyzie.WyzieLanguages.ToSite, Wyzie.WyzieLanguages.FromSite,
             Wyzie.WyzieLanguages.Supported),
+        Yts.YtsEngine.SourceKey => new SourceLanguageVoice(
+            Yts.YtsLanguages.ToSite, Yts.YtsLanguages.FromSite,
+            Yts.YtsLanguages.Supported),
         _ => null,
     };
 

@@ -11,6 +11,7 @@ using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Jellyfin.Plugin.SubScribe.Sources.Subsource;
 using Jellyfin.Plugin.SubScribe.Sources.Wyzie;
+using Jellyfin.Plugin.SubScribe.Sources.Yts;
 
 // T158 / F-M352 (operator order 19.10.2026): a worker that cannot start reads "off".
 // The conditions are the code's own hard refusals, so they are driven through the REAL gate.
@@ -49,6 +50,14 @@ SourceSettingsFile.Save(schalterDir, Subf2mEngine.SourceKey, Subf2mEngine.Declar
 // Und für die siebte Quelle: wyzie.io tritt mit Vorgabe AN an (Download an, vier freie Bibliotheken
 // an) — ohne eigenen Eintrag bliebe "alles aus" auch hier eine halbe Aussage.
 SourceSettingsFile.Save(schalterDir, WyzieEngine.SourceKey, WyzieEngine.Declared, new Dictionary<string, string>
+{
+    [SourceSwitches.DownloadField] = "false",
+    [SourceSwitches.UploadField] = "false",
+});
+
+// Und für die achte Quelle: yts-subs.com tritt mit Vorgabe AN an (nur Download) — ohne eigenen
+// Eintrag bliebe "alles aus" auch hier eine halbe Aussage.
+SourceSettingsFile.Save(schalterDir, YtsEngine.SourceKey, YtsEngine.Declared, new Dictionary<string, string>
 {
     [SourceSwitches.DownloadField] = "false",
     [SourceSwitches.UploadField] = "false",

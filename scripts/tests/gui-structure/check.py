@@ -3065,8 +3065,10 @@ def main():
           and "function subdlSourceBadges(entry)" in quellen
           and "if (badges) { card.appendChild(badges); }" in quellen,
           "eine Reihe Schalter statt einer Aufzaehlung")
+    # F-M1121 (20.12.2026): neben den Badges stehen jetzt auch die Bibliotheks-Reihen ("strip:") —
+    # beide werden oben gezeichnet und dürfen unten NICHT noch einmal als Zeile erscheinen.
     check("F-M693: badge fields are drawn once — not again as a row below",
-          "if (list[i].badge) { continue; }" in quellen
+          "if (list[i].badge || list[i].strip) { continue; }" in quellen
           and "row.classList.add('subdl-badge')" in quellen,
           "derselbe Feld-Renderer, kein zweiter Weg durch die Werte")
     # F-M695 (Betreiberbefund 22.11.2026: "Save Button still not the blue type elsewhere used in the gui"):

@@ -54,6 +54,12 @@ public sealed class WyzieEngine : ISourceEngine
     /// <summary>Field: download direction.</summary>
     public const string FieldDownloadEnabled = "downloadEnabled";
 
+    /// <summary>F-M1121: the strip of the free libraries — one row, caption in front.</summary>
+    public const string GroupFree = "strip:free libraries";
+
+    /// <summary>F-M1121: the strip of the Pro libraries — the row below.</summary>
+    public const string GroupPro = "strip:pro libraries";
+
     /// <summary>
     /// Field: take machine-translated rows as well. Off is the default — then the search sends
     /// <c>machine=exclude</c> and the service drops its own AI rows and the machine-translated
@@ -171,19 +177,27 @@ public sealed class WyzieEngine : ISourceEngine
             // source first, exactly as at subsource.net.
             new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true",
                 Group: SourceField.Badges),
+            // F-M745/F-M1121 (operator instruction 20.12.2026: "bitte sub.wyzie/reedem als link wie
+            // alle anderen auch, das wort free bitte weglassen"): the address is a link like on the
+            // other cards, and the sentence says key, not free key.
             new(FieldApiKey, "API key", SourceFieldKind.Secret, Default: string.Empty,
                 Required: true,
-                Help: "Free key from sub.wyzie.io/redeem."),
+                Help: "Key at sub.wyzie.io/redeem.",
+                HelpUrl: "https://sub.wyzie.io/redeem",
+                HelpLink: "sub.wyzie.io/redeem"),
         };
 
         foreach (string bibliothek in FreeSources)
         {
+            // F-M1121 (operator instruction 20.12.2026: "free nebenander, darunter pro nebeneinander"):
+            // the libraries stand as two strips — the free four in one row, the nine Pro ones in the
+            // next. The caption carries the word, the switches carry only their codename.
             felder.Add(new SourceField(
                 bibliothek,
                 bibliothek,
                 SourceFieldKind.Switch,
                 Default: "true",
-                Help: "Free library. Every library named in a search costs one request."));
+                Group: GroupFree));
         }
 
         foreach (string bibliothek in ProSources)
@@ -193,7 +207,7 @@ public sealed class WyzieEngine : ISourceEngine
                 bibliothek,
                 SourceFieldKind.Switch,
                 Default: "false",
-                Help: "Pro library — needs a Pro key. Off: a free key cannot query it."));
+                Group: GroupPro));
         }
 
         felder.Add(new SourceField(
