@@ -244,6 +244,10 @@ public class ScribeStatusController : ControllerBase
             // of the site.
             Subf2m = Kachel("subf2m", "subf2m.co Seite"),
 
+            // F-M1128: addic7ed.com sits right below subf2m.co in the row (F-M1127). It has neither
+            // account nor key on the search path; the tile is the reachability of the site.
+            Addic7ed = Kachel("addic7ed", "addic7ed (addic7ed.com)"),
+
             // wyzie.io has a key and a quota: its tile is the reachability of the key (GET /usage is
             // free on every key).
             Wyzie = Kachel("wyzie", "wyzie.io API"),
@@ -988,6 +992,12 @@ public class ScribeStatusController : ControllerBase
         /// so the tile shows whether it answers at all.
         /// </summary>
         public ApiStatusDto Subf2m { get; set; } = new();
+
+        /// <summary>
+        /// addic7ed.com (F-M1128). It keeps ONE light — the site is asked for its start page; the
+        /// source has no account and no key on the search path.
+        /// </summary>
+        public ApiStatusDto Addic7ed { get; set; } = new();
 
         /// <summary>
         /// The seventh source (wyzie.io). It keeps ONE light — the cheapest question is

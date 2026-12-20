@@ -464,6 +464,17 @@ public sealed class SourceRegistry
                 context,
                 zeitlimit: TimeSpan.FromSeconds(25)),
 
+            // F-M1128: addic7ed.com sits between subf2m.co and tvsubtitles.net (F-M1127). No account,
+            // no key on the search path — the light knocks at the site. Its pages are the slowest in the
+            // row (a search measures 30 s and more), so exactly this light gets tvst's wide limit.
+            new ReachabilityStatus(
+                Addic7ed.Addic7edEngine.SourceKey,
+                "addic7ed",
+                "addic7ed (addic7ed.com)",
+                Addic7ed.Addic7edClient.BaseUrl,
+                context,
+                zeitlimit: TimeSpan.FromSeconds(40)),
+
             // yts-subs.com: no account, no key — a light that knocks at the site.
             new ReachabilityStatus(
                 Yts.YtsEngine.SourceKey,

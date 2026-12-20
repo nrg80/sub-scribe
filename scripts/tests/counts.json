@@ -2829,6 +2829,12 @@
       "checks": 1,
       "requirement": "F-M1127",
       "title": "Vorgabe der Frage-Reihenfolge: subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie"
+    },
+    "T709": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M1128",
+      "title": "Ampel der neunten Quelle addic7ed.com im Statusblock"
     }
   }
 }

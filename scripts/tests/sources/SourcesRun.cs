@@ -5429,12 +5429,11 @@ internal static class Program
         var context = new SourceEngineContext(new HttpClient(), NullLogger.Instance, TimeProvider.System);
         var registry = SourceRegistry.BuildStatus(context, new PluginConfiguration());
         var anbieter = registry.Status.Select(s => s.Key).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        // F-M1126: addic7ed.com steht (noch) NICHT in dieser Liste — der Statusblock der Seite fuehrt acht
-        // Kacheln, und diese Anweisung hat die Oberflaeche nicht angefasst. Die Quelle ist deshalb hier
-        // ausdruecklich NICHT vergessen, sondern offen: ihre Anfragen zaehlt die Verkehrstafel
-        // (SourceTraffic.KnownKeys), ihre Suchen stehen im Log und in den Antwortzeilen.
-        Check(anbieter.SequenceEqual(new[] { "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie", "yts" }),
-            "F-M730 (2): die acht Quellen mit eigener Ampel melden sich selbst (subdl, tvsubtitles, moviesubtitles, os, subsource, subf2m, wyzie, yts) — addic7ed.com hat noch keine Ampel (F-M1126)",
+        // F-M1128 (Betreiberbefund 20.12.2026: „Ja Connections ampel nachziehen"): addic7ed.com hat
+        // jetzt seine eigene Kachel — der Statusblock der Seite fuehrt neun Lichter, in Sitzreihenfolge
+        // (F-M1127). Die Ampel ist die Erreichbarkeit der Seite: kein Konto, kein Schluessel.
+        Check(anbieter.SequenceEqual(new[] { "addic7ed", "moviesubtitles", "os", "subdl", "subf2m", "subsource", "tvsubtitles", "wyzie", "yts" }),
+            "F-M1128: die neun Quellen mit eigener Ampel melden sich selbst (subsource, subf2m, addic7ed, tvsubtitles, yts, moviesubtitles, subdl, os, wyzie)",
             anbieter.Length == 0 ? "keine" : string.Join(", ", anbieter));
 
         // (3) Eine Quelle ohne Konto antwortet mit einem gruenen Licht — echt gemessen, mit eigenem Handler.
