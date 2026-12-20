@@ -12,9 +12,9 @@
         "version": "12.4.3.8",
         "changelog": "v12.4.3.8: the retired store harness is gone — its suite never ran in the gate, stopped building on 12 December, and is now marked retired in the catalogue instead of claiming coverage.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.8-dev/Jellyfin.Plugin.SubdlSync_12.4.3.8.zip",
-        "checksum": "834c0f6f06a3cc660b0e5bf41745b25d",
-        "timestamp": "2026-12-20T19:45:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.8/Jellyfin.Plugin.SubdlSync_12.4.3.8.zip",
+        "checksum": "4208ad568196e03a50085938318cd18d",
+        "timestamp": "2026-12-20T20:15:42Z"
       }
     ]
   }
