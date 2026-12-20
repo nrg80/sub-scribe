@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.7",
-        "changelog": "v12.4.3.7: the withdrawn index leaves no hole in RAM — the store inventory is memoised for five seconds and dropped on every write and delete, so no access walks 4,800 entries and allocates one object per file.",
+        "version": "12.4.3.8",
+        "changelog": "v12.4.3.8: the retired store harness is gone — its suite never ran in the gate, stopped building on 12 December, and is now marked retired in the catalogue instead of claiming coverage.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.7-dev/Jellyfin.Plugin.SubdlSync_12.4.3.7.zip",
-        "checksum": "f0e2944907384efb3d909ee7e784b771",
-        "timestamp": "2026-12-20T19:29:40Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.8-dev/Jellyfin.Plugin.SubdlSync_12.4.3.8.zip",
+        "checksum": "834c0f6f06a3cc660b0e5bf41745b25d",
+        "timestamp": "2026-12-20T19:45:02Z"
       }
     ]
   }
