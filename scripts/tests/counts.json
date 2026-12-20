@@ -2799,6 +2799,18 @@
       "checks": 2,
       "requirement": "F-M1121",
       "title": "free libraries und pro libraries als zwei Reihen auf der Karte"
+    },
+    "T704": {
+      "suite": "gui-structure",
+      "checks": 3,
+      "requirement": "F-M1122",
+      "title": "Kontingent-Balken je Quelle geholt und Stueck fuer Stueck gezeichnet"
+    },
+    "T705": {
+      "suite": "gui-structure",
+      "checks": 2,
+      "requirement": "F-M1123",
+      "title": "Bibliotheksstreifen in zwei Zeilen, Quelle-Karte englisch"
     }
   }
 }

@@ -340,6 +340,7 @@ sys.exit(0 if any(v.get("suite") == sys.argv[1] for v in d["tests"].values()) el
 PY
     done
 
+    export SCRIBE_SUITE_RUNNER=release.sh
     for suite in anchorgate forcedtitle aifilter; do
         betroffen "$suite" || { ok "(nicht betroffen: $suite)"; continue; }
         OUT="$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 /opt/data/.dotnet/dotnet run \

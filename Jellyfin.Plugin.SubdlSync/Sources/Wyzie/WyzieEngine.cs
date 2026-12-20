@@ -212,10 +212,12 @@ public sealed class WyzieEngine : ISourceEngine
 
         felder.Add(new SourceField(
             FieldAiTranslations,
-            "Ki-Übersetzungen",
+            // F-M1123 (operator finding 20.12.2026: "im wyzi gui ist wieder deutscher text
+            // gelandet"): the page is English — the label and its help sentence follow.
+            "AI translations",
             SourceFieldKind.Switch,
             Default: "false",
-            Help: "Nimmt maschinell übersetzte Zeilen mit. Aus: machine=exclude."));
+            Help: "Includes machine-translated rows. Off: machine=exclude."));
 
         return felder;
     }

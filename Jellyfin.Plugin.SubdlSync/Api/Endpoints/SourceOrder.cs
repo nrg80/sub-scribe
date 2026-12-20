@@ -134,12 +134,20 @@ public static class SourceOrder
             }
         }
 
-        foreach (SourceCapabilities sitz in SourceRegistry.Seats)
+        // F-M1124 (Betreiberanweisung 20.12.2026: „yts subs in der endpoint order bitte wie gesagt vor
+        // moviesubtitles"): a source the stored list does not name takes its SEAT position, not the
+        // end. Before, a list saved before a source existed pushed the new one behind opensubtitles,
+        // although cards, lights and every run place it before moviesubtitles.
+        var sitze = SourceRegistry.Seats.ToList();
+        for (var i = 0; i < sitze.Count; i++)
         {
-            if (!reihe.Contains(sitz.Key, StringComparer.OrdinalIgnoreCase))
+            if (reihe.Contains(sitze[i].Key, StringComparer.OrdinalIgnoreCase))
             {
-                reihe.Add(sitz.Key);
+                continue;
             }
+
+            var ziel = Math.Min(i, reihe.Count);
+            reihe.Insert(ziel, sitze[i].Key);
         }
 
         return reihe;
@@ -212,16 +220,39 @@ public static class SourceOrder
         }
 
         // 2. what the list does not name: the seat of the old two-value setting first, then the
-        //    main search, then all remaining seats of this media type in registry order.
+        //    main search.
         var order = config?.DownloadOrder ?? PluginConfiguration.DownloadSourceOrder.TvSubtitlesFirst;
         foreach (SourceCapabilities lead in Lead(seats, order, isSeries))
         {
             Add(lead);
         }
 
-        foreach (SourceCapabilities seat in seats)
+        // 3. the rest. F-M1124 (operator instruction 20.12.2026: „yts subs in der endpoint order
+        //    bitte wie gesagt vor moviesubtitles"): a source the stored list does NOT name takes its
+        //    SEAT position instead of the end. Measured on prod: the stored list named seven sources
+        //    and not yts, so yts was asked AFTER moviesubtitles and opensubtitles, although cards,
+        //    lights and the seat order place it before moviesubtitles. Only when no list is stored do
+        //    the remaining seats follow in registry order (the old behaviour, unchanged).
+        if (Split(config?.SourceOrderList).Any())
         {
-            Add(seat);
+            // Der Platz wird unter den Quellen DIESER Medienart gezaehlt: eine Filmquelle, die bei
+            // Serien fehlt, verschiebt den Sitz der naechsten nicht (erster Versuch zaehlte im
+            // gesamten Register und setzte yts bei Filmen damit wieder hinter moviesubtitles).
+            var dienend = seats.Where(seat => seat.Serves(isSeries)).ToList();
+            for (var i = 0; i < dienend.Count; i++)
+            {
+                if (!reihe.Any(r => r.Key == dienend[i].Key))
+                {
+                    reihe.Insert(Math.Min(i, reihe.Count), dienend[i]);
+                }
+            }
+        }
+        else
+        {
+            foreach (SourceCapabilities seat in seats)
+            {
+                Add(seat);
+            }
         }
 
         return reihe;

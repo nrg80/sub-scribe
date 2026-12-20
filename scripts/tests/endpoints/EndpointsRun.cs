@@ -6358,11 +6358,13 @@ internal static class Program
             reihe867Leer.Length == 3 && reihe867Leer[0] == "subsource" && reihe867Leer[1] == "subdl" && reihe867Leer[2] == "os",
             string.Join(", ", reihe867Leer));
         string quota867 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        // F-M1122: seit dem Umbau zieht QuotaOrder() die Anzeige-Reihenfolge heran; die Zeilen
+        // entstehen je Quelle (Source?key=...), die Reihenfolge gilt fuer die Sammelantwort.
         Check(
             "F-M867: die Kontingent-Zeilen werden nach dieser Reihenfolge geordnet",
-            quota867.Contains("registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key))", StringComparison.Ordinal)
-            && quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
-            && quota867.Contains(".DisplayKeys(plugin.Configuration)", StringComparison.Ordinal),
+            quota867.Contains("Api.Endpoints.SourceOrder", StringComparison.Ordinal)
+            && quota867.Contains(".DisplayKeys(plugin?.Configuration)", StringComparison.Ordinal)
+            && quota867.Contains("foreach (var key in QuotaOrder())", StringComparison.Ordinal),
             "Ordnung im Endpunkt geprueft");
 
 

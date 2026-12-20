@@ -391,7 +391,10 @@ def main():
     # quota covers BOTH the API/search allowance and the download allowance
     # Operator order 16.11.2026: both bars belong to SubDL and say so — the tvst family has its
     # own lights now, so an unlabelled "Downloads" bar would be read as the whole plugin's.
-    check("quota loader renders the SubDL.com API calls bar", "renderBar('SubDL.com API calls'" in html)
+    # F-M1122: der Balken einer Quelle entsteht jetzt in subdlQuotaBar; der Alt-Fallback zeichnet
+    # die SubDL-Balken weiter, wenn der Server noch keine Quellenzeilen kennt.
+    check("quota loader renders the SubDL.com API calls bar",
+          ("renderBar('SubDL.com API calls'" in html) or ("subdlQuotaBar('SubDL.com API calls'" in html))
     # F-M807: die Seite schickt das Token mit. Jede Route des Plugins verlangt eine Anmeldung (F-M805);
     # ein blankes fetch() traegt keinen Kopf und bekommt 401 — die Ampeln standen dann auf "failed".
     stelle808 = html.find("function subdlAuthHeaders(")
@@ -407,7 +410,23 @@ def main():
           html.count("subdlAuthHeaders(") >= 6,
           f"{html.count('subdlAuthHeaders(')} Stellen")
 
-    check("quota loader renders the SubDL downloads bar", "renderBar('SubDL downloads'" in html)
+    check("quota loader renders the SubDL downloads bar",
+          ("renderBar('SubDL downloads'" in html) or ("subdlQuotaBar('SubDL downloads'" in html))
+    # F-M1122: eine Quelle pro Abruf, gezeichnet sobald SIE antwortet — nicht erst, wenn alle da sind.
+    check("F-M1122: der Kasten holt die Balken je Quelle (Plugins/SubdlQuota/Source)",
+          "Plugins/SubdlQuota/Source" in html and "key=' + encodeURIComponent(key)" in html)
+    check("F-M1122: jeder Block wird aus SEINER Antwort gezeichnet (subdlQuotaDraw je key)",
+          "function subdlQuotaDraw(" in html and "subdlQuotaDraw(key, res.name || key, res.rows)" in html)
+    # F-M1123: der Streifen besteht aus zwei Zeilen — Ueberschrift allein, Schalter darunter.
+    check("F-M1123: der Bibliotheksstreifen traegt Ueberschrift und Schalterreihe getrennt",
+          "subdlSourceEl('div', 'subdl-strip-row')" in html
+          and "subdlSourceEl('span', 'subdl-strip-caption'" in html)
+    check("F-M1123: die Streifen-CSS stellt die Ueberschrift auf eine eigene Zeile",
+          ".subdl-strip-caption { display: block;" in html
+          and ".subdl-strip-row { display: flex;" in html)
+    check("F-M1122: die Balken stehen in Ampelfolge, wyzie vor opensubtitles",
+          "subdlQuotaOrder = ['subsource', 'subdl', 'subf2m', 'tvsubtitles', 'yts'," in html
+          and html.index("'wyzie', 'os']") > html.index("subdlQuotaOrder = ["))
     # status covers the lights AND the library read/write rows
     check("status loader renders the library read/write rows",
           "#ScribeDirStatusList" in html)

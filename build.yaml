@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.2.234"
+version: "12.4.2.235"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.2.235: the quota bars are fetched per source and drawn one after another, so the slowest source no longer holds back the others; wyzie.io now stands before opensubtitles.com, as its light does.
   v12.4.2.234: the first live run of yts-subs.com found two defects the offline tests could not see — the run's two-letter target languages fell through the three-letter filter (402 rows read, 0 candidates), and a hearing-impaired filter threw away every row. Both are fixed and covered by two new checks.
   v12.4.2.233: yts-subs.com is the eighth source — the subtitle archive of the YIFY films, searched by IMDb id and sitting directly in front of moviesubtitles.org. The wyzie card now shows its libraries as two rows: the free four, then the nine Pro ones.
   v12.4.2.232: the same search question is asked once, not twice — a second worker waits for the answer already on its way instead of spending a second request (production showed two searches for one title inside 1,7 s).

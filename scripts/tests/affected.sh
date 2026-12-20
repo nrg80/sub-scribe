@@ -58,6 +58,13 @@ for f in "${FILES[@]}"; do
             add spec-doc ;;
         Jellyfin.Plugin.SubdlSync/Configuration/configPage.html)
             add gui-structure ;;
+        # Die Sitzplatz-Regel und der Quota-Dienst haben bis 20.12.2026 keine Zuordnung gehabt und
+        # damit jede Aenderung an ihnen in die volle Runde gezwungen. Die Suiten sind gemessen:
+        # `grep -rl <Symbol> scripts/tests --include=*.cs`.
+        Jellyfin.Plugin.SubdlSync/Api/Endpoints/SourceOrder.cs)
+            add sources; add endpoints; add offstate ;;
+        Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs)
+            add sources; add endpoints; add offstate; add runonce; add stopfire; add seasonpack ;;
         Jellyfin.Plugin.SubdlSync/Api/ArchiveDiskCache.cs|Jellyfin.Plugin.SubdlSync/Api/ArchiveKey.cs)
             add archivecache; add tvsubtitles; add endpoints ;;
         Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs|Jellyfin.Plugin.SubdlSync/Api/Endpoints/TvSubtitles*)
@@ -88,8 +95,8 @@ for f in "${FILES[@]}"; do
             add endpoints; add reporting ;;
         Jellyfin.Plugin.SubdlSync/*.csproj|build.yaml|manifest.json)
             : ;;   # Version und Release-Artefakt: kein Pruefgegenstand
-        scripts/*.sh|scripts/*.py|scripts/tests/affected.sh)
-            : ;;   # Werkzeug: kein Pruefgegenstand
+        scripts/*.sh|scripts/*.py|scripts/tests/affected.sh|Directory.Build.props)
+            : ;;   # Werkzeug: kein Pruefgegenstand (die Bau-Sperre prueft sich selbst)
         *)
             ALL=1 ;;
     esac
@@ -126,6 +133,8 @@ if [[ $RUN -eq 0 ]]; then
     exit 0
 fi
 
+# Der Bau verlangt eine Aufrufer-Kennung (Directory.Build.props, ScribeSuiteRunnerGate).
+export SCRIBE_SUITE_RUNNER=affected.sh
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0
 export LD_LIBRARY_PATH="/opt/data/jf-test/libicu/usr/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PluginDir="$ROOT/Jellyfin.Plugin.SubdlSync/bin/Release/net10.0"

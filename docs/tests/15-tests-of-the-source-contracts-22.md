@@ -74,3 +74,7 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 
 **T703:** die Bibliotheks-Reihen der wyzie-Karte (F-M1121), in `sources`. **2 Pruefungen**. Vier freie Bibliotheken stehen in einer Gruppe `strip:free libraries`, neun Pro in `strip:pro libraries`; die einzelnen Schalter tragen keinen Hilfetext mehr, weil die Ueberschrift das Wort traegt. Die Seite hat den Renderer, der eine solche Gruppe als eigene Reihe mit Ueberschrift baut.
 
+**T704:** die Kontingent-Balken je Quelle (F-M1122), in `gui-structure`. **3 Pruefungen**. Der Kasten holt `Plugins/SubdlQuota/Source` mit der Kennung einer Quelle und zeichnet jeden Block aus SEINER Antwort; eine langsame Quelle haelt die anderen nicht auf. Die Reihenfolge der Balken ist die Ampelfolge — wyzie.io steht vor opensubtitles.com.
+
+**T705:** Bibliotheksstreifen in zwei Zeilen, Karte in Englisch (F-M1123), in `gui-structure`. **2 Pruefungen**. Der Streifen traegt die Ueberschrift auf eigener Zeile und die Schalter in einer Reihe darunter; Renderer und CSS werden beide geprueft.
+

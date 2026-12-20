@@ -53,7 +53,14 @@ public class ScribeQuota : ControllerBase
     // counters, opensubtitles.com one). They are cached separately because they take a
     // different path (quota query per source instead of one /me call) — and with the same
     // five-minute deadline, so that reloading the page triggers no third-party calls.
-    private static (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)? _cachedRows;
+    //
+    // F-M1122 (operator order 20.12.2026: "es wird anscheinend gewartet bis antworten von allen apis
+    // vorliegen und dann gezeichnet. das einfach pro source pollen und dann einzeln zeichnen"):
+    // the cache is per SOURCE, not one list for everything. A page that asks one source at a time
+    // draws each bar as soon as that source answers, instead of waiting for the slowest one.
+    private static readonly System.Collections.Generic.Dictionary<string, (DateTime ExpiresUtc, System.Collections.Generic.List<object> Rows)> _cachedRows =
+        new(StringComparer.Ordinal);
+
     private static readonly object RowsLock = new();
 
     /// <summary>
@@ -477,13 +484,73 @@ public class ScribeQuota : ControllerBase
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>One row per counter and source; empty as long as the registry does not stand.</returns>
+    /// <summary>
+    /// F-M1122 (operator order 20.12.2026: „das einfach pro source pollen und dann einzeln
+    /// zeichnen"): the rows of ONE source. The page asks source by source and draws each bar the
+    /// moment its answer is there — before, one answer carried every source and the page waited
+    /// for the slowest one before it drew anything.
+    /// </summary>
+    /// <param name="key">The source key as `GET /Plugins/SubdlSync/Sources` names it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>JSON: { key, name, rows } — `rows` empty when the source keeps no quota.</returns>
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Source(string key, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return BadRequest(new { error = "missing-key" });
+        }
+
+        var rows = await QuotaRowsForSourceAsync(key, cancellationToken).ConfigureAwait(false);
+        return Ok(new { key, name = QuelleName(key), cached = true, rows });
+    }
+
+    /// <summary>
+    /// Every row of every source, in the page's order. Kept for callers of the old answer; the page
+    /// itself no longer uses it (F-M1122 — it polls <see cref="Source"/> per source instead).
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The rows of all sources.</returns>
     private async Task<System.Collections.Generic.List<object>> QuotaRowsAsync(CancellationToken ct)
+    {
+        var rows = new System.Collections.Generic.List<object>();
+        foreach (var key in QuotaOrder())
+        {
+            rows.AddRange(await QuotaRowsForSourceAsync(key, ct).ConfigureAwait(false));
+        }
+
+        return rows;
+    }
+
+    // F-M867 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
+    // the order subsouce, subdl, os"): the bars follow the same order as cards, tabs and runs — the
+    // operator's stored list, otherwise the seats. The order of the self-report is NOT authoritative
+    // for that: it leads with SubDL, because that is where the account sits, and the bars would
+    // thereby lag behind the page.
+    // F-M1122: wyzie.io stands BEFORE opensubtitles.com, exactly like its light on the page.
+    private static System.Collections.Generic.List<string> QuotaOrder()
+    {
+        var plugin = Plugin.Instance;
+        var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
+            .DisplayKeys(plugin?.Configuration)
+            .ToList();
+        return reihe;
+    }
+
+    /// <summary>
+    /// The rows of one source, read from that source itself and cached for five minutes.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The rows of the source (one per direction it keeps a quota for).</returns>
+    private async Task<System.Collections.Generic.List<object>> QuotaRowsForSourceAsync(string key, CancellationToken ct)
     {
         lock (RowsLock)
         {
-            if (_cachedRows.HasValue && _cachedRows.Value.ExpiresUtc > DateTime.UtcNow)
+            if (_cachedRows.TryGetValue(key, out var hit) && hit.ExpiresUtc > DateTime.UtcNow)
             {
-                return _cachedRows.Value.Rows;
+                return hit.Rows;
             }
         }
 
@@ -505,16 +572,7 @@ public class ScribeQuota : ControllerBase
                     DataFolder: plugin.DataFolderPath),
                 plugin.Configuration ?? new PluginConfiguration());
 
-            // F-M867 (operator instruction 01.12.2026: "the qouta bars on gui status please also into
-            // the order subsouce, subdl, os"): the bars follow the same order as
-            // cards, tabs and runs — the operator's stored list, otherwise the seats. The
-            // order of the self-report is NOT authoritative for that: it leads with SubDL, because
-            // that is where the account sits, and the bars would thereby lag behind the page.
-            var reihe = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder
-                .DisplayKeys(plugin.Configuration)
-                .ToList();
-
-            foreach (var quelle in registry.Status.OrderBy(quelle => Rang(reihe, quelle.Key)))
+            foreach (var quelle in registry.Status.Where(q => string.Equals(q.Key, key, StringComparison.Ordinal)))
             {
                 foreach (var richtung in new[] { true, false })
                 {
@@ -549,9 +607,9 @@ public class ScribeQuota : ControllerBase
                         continue;
                     }
 
-                    // F-M839: only a source WITHOUT a quota gets no row. One that
-                    // keeps one and just cannot read it at the moment keeps its row — otherwise a
-                    // failed login (HTTP 503, measured 30.11.2026) takes the bar with it.
+                    // F-M839: only a source WITHOUT a quota gets no row. One that keeps one and just
+                    // cannot read it at the moment keeps its row — otherwise a failed login
+                    // (HTTP 503, measured 30.11.2026) takes the bar with it.
                     if (!antwort.KeepsQuota)
                     {
                         continue;
@@ -595,10 +653,49 @@ public class ScribeQuota : ControllerBase
 
         lock (RowsLock)
         {
-            _cachedRows = (DateTime.UtcNow.AddMinutes(5), rows);
+            _cachedRows[key] = (DateTime.UtcNow.AddMinutes(5), rows);
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// The display name of a source key, for the page's per-source answer.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns>The name the source carries in the status list, or the key itself.</returns>
+    private static string QuelleName(string key)
+    {
+        try
+        {
+            var plugin = Plugin.Instance;
+            if (plugin == null)
+            {
+                return key;
+            }
+
+            using var http = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(5));
+            var registry = Jellyfin.Plugin.SubScribe.Sources.SourceRegistry.BuildStatus(
+                new Jellyfin.Plugin.SubScribe.Sources.SourceEngineContext(
+                    http,
+                    Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                    TimeProvider.System,
+                    DataFolder: plugin.DataFolderPath),
+                plugin.Configuration ?? new PluginConfiguration());
+            foreach (var q in registry.Status)
+            {
+                if (string.Equals(q.Key, key, StringComparison.Ordinal))
+                {
+                    return q.Name;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // A name is decoration; the key is enough for the page.
+        }
+
+        return key;
     }
 
     // F-M811: the old answer (plan/search/fetches from SubDL) plus the rows of all sources. The old

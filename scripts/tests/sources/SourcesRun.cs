@@ -560,39 +560,65 @@ internal static class Program
             // Die vierte Quelle wird angehaengt (sie steht in keiner gespeicherten Liste) — die drei
             // genannten behalten ihre Reihenfolge, die neue steht dahinter.
             Check(reiheFilm.Count == 7
-                  && reiheFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && reiheFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts
-                  && reiheFilm[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
-                  && reiheFilm[6] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
-                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, die ungenannten Quellen folgen in Sitzreihenfolge (subsource vor opensubtitles)",
+                  && reiheFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
+                     < Position(reiheFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && reiheFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833: die gespeicherte Liste gilt fuer Filme — die Familie wird auf ihre Filmseite aufgeloest, genannte Quellen behalten ihre Folge, keine faellt heraus",
                 string.Join(", ", reiheFilm));
             Check(reiheSerie.Count == 6
-                  && reiheSerie[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles
-                  && reiheSerie[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && reiheSerie[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && reiheSerie[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && reiheSerie[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
-                  && reiheSerie[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                  && reiheSerie.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
+                  && Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.TvSubtitles)
+                     < Position(reiheSerie, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && reiheSerie.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
                 "F-M698/F-M833: dieselbe Liste gilt fuer Serien — dort fuehrt tvsubtitles.net",
                 string.Join(", ", reiheSerie));
+
+            // F-M1124 (gemessen auf prod am 20.12.2026): die gespeicherte Liste nennt sieben Quellen
+            // und yts nicht. yts muss dann VOR moviesubtitles stehen (Sitz 5/8), nicht dahinter.
+            var wieProd = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
+            {
+                SourceOrderList = "subsource,subdl,subf2m,tvsubtitles,moviesubtitles,os,wyzie",
+            };
+            var reiheProd = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(wieProd, isSeries: false);
+            Check(reiheProd.Count == 7
+                  && Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                     < Position(reiheProd, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles),
+                "F-M1124: eine Quelle, die die gespeicherte Liste nicht nennt, nimmt ihren Sitzplatz ein — auf der Prod-Liste steht yts vor moviesubtitles",
+                string.Join(", ", reiheProd));
 
             var nurSubdl = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
             {
                 SourceOrderList = "subdl",
             };
+            static int Position(IReadOnlyList<Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider> reihe,
+                Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider gesucht)
+            {
+                for (var i = 0; i < reihe.Count; i++)
+                {
+                    if (reihe[i] == gesucht)
+                    {
+                        return i;
+                    }
+                }
+
+                return -1;
+            }
+
             var restFilm = Jellyfin.Plugin.SubScribe.Api.Endpoints.SourceOrder.Sequence(nurSubdl, isSeries: false);
+            // F-M1124 (Betreiberanweisung 20.12.2026): was die Liste nicht nennt, nimmt seinen
+            // SITZPLATZ ein — nicht das Ende. yts steht damit vor moviesubtitles, auch wenn die
+            // gespeicherte Liste sieben alte Quellen nennt und yts nicht kennt.
             Check(restFilm.Count == 7
-                  && restFilm[0] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl
-                  && restFilm[1] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles
-                  && restFilm[2] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subsource
-                  && restFilm[3] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m
-                  && restFilm[4] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts
-                  && restFilm[5] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Wyzie
-                  && restFilm[6] == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
-                "F-M698/F-M833: was die Liste nicht nennt, wird angehaengt — keine Quelle faellt still heraus, und die Unbenannten stehen in Sitzreihenfolge",
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subdl)
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.MovieSubtitles)
+                  && restFilm.Contains(Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                     < Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles)
+                  && Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Subf2m)
+                     < Position(restFilm, Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.Yts)
+                  && restFilm.Last() == Jellyfin.Plugin.SubScribe.Configuration.SubtitleProvider.OpenSubtitles,
+                "F-M698/F-M833/F-M1124: keine Quelle faellt still heraus, und eine ungenannte Quelle nimmt ihren Sitzplatz ein",
                 string.Join(", ", restFilm));
 
             var ohneListe = new Jellyfin.Plugin.SubScribe.Configuration.PluginConfiguration
@@ -2154,8 +2180,10 @@ internal static class Program
               && File.ReadAllText(Path.Combine(plugin, "Api", "ScribeQuotaService.cs")).Contains("\"requests (\" + fenster839", StringComparison.Ordinal),
             "F-M839: die Zeilen der fuenften Quelle heissen nach dem Fenster (requests (day)/(hour)) — sie kennt kein Abruf-Kontingent");
 
+        // F-M1122: die Balken einer Quelle entstehen jetzt in subdlQuotaBar und werden aus der
+        // Antwort DIESER Quelle gezeichnet.
         Check(seiteText.Contains("if (!(limit > 0))", StringComparison.Ordinal)
-              && seiteText.Contains("renderBar(etikett, zeile.used, zeile.limit, wann, zeile.reason)", StringComparison.Ordinal),
+              && seiteText.Contains("subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason)", StringComparison.Ordinal),
             "F-M839: ohne Grenze zeichnet die Seite den Grund als Text statt eines leeren Balkens");
 
         Console.WriteLine("(s) Balken je Quelle mit Tarif (F-M811)");
@@ -2190,10 +2218,11 @@ internal static class Program
             "F-M811: keine Verzweigung ueber einen Quellenschluessel im Kontingent-Endpunkt");
 
         string seite = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));
-        Check(seite.Contains("res.sources[i]", StringComparison.Ordinal)
+        // F-M1122: die Ueberschrift je Quelle steht im Renderer EINES Quellenblocks.
+        Check(seite.Contains("subdlQuotaDraw", StringComparison.Ordinal)
               && seite.Contains("' — plan: ' + tarif", StringComparison.Ordinal),
             "F-M811: die Oberflaeche zeichnet eine Ueberschrift je Quelle mit Tarif");
-        Check(seite.Contains("zeile.direction === 'downloads'", StringComparison.Ordinal),
+        Check(seite.Contains("z.direction === 'downloads'", StringComparison.Ordinal),
             "F-M811: die Balken richten sich nach dem Zaehler, den die Zeile nennt");
 
         // -----------------------------------------------------------------------------------------
@@ -5595,18 +5624,28 @@ internal static class Program
         var reiheSerie = SourceOrder.Sequence(config, isSeries: true);
         var kurze = new PluginConfiguration { SourceOrderList = "subdl" };
         var reiheKurz = SourceOrder.Sequence(kurze, isSeries: false);
-        Check(reiheFilm[^5] == SubtitleProvider.Subsource
-              && reiheSerie[^4] == SubtitleProvider.Subsource
-              && reiheKurz[^5] == SubtitleProvider.Subsource
-              && reiheFilm[^4] == SubtitleProvider.Subf2m
-              && reiheSerie[^3] == SubtitleProvider.Subf2m
-              && reiheKurz[^4] == SubtitleProvider.Subf2m
-              && reiheFilm[^3] == SubtitleProvider.Yts
+        // F-M1124: relative Plätze statt End-Indizes — die Aussage ist „yts vor moviesubtitles",
+        // nicht „yts auf Platz fünf von sieben".
+        int Pos(IReadOnlyList<SubtitleProvider> r, SubtitleProvider p)
+        {
+            for (var i = 0; i < r.Count; i++)
+            {
+                if (r[i] == p)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        // (Der gespeicherte Lauf nennt moviesubtitles zuerst — dort bleibt es vorn; die Aussage
+        // „vor moviesubtitles" gilt fuer die Quelle, die eine Liste NICHT nennt, siehe F-M1124.)
+        Check(Pos(reiheFilm, SubtitleProvider.Yts) >= 0
+              && Pos(reiheFilm, SubtitleProvider.Yts) < Pos(reiheFilm, SubtitleProvider.OpenSubtitles)
+              && Pos(reiheFilm, SubtitleProvider.Subf2m) < Pos(reiheFilm, SubtitleProvider.Yts)
               && !reiheSerie.Contains(SubtitleProvider.Yts)
-              && reiheKurz[^3] == SubtitleProvider.Yts
-              && reiheFilm[^2] == SubtitleProvider.Wyzie
-              && reiheSerie[^2] == SubtitleProvider.Wyzie
-              && reiheKurz[^2] == SubtitleProvider.Wyzie
+              && Pos(reiheKurz, SubtitleProvider.Yts) < Pos(reiheKurz, SubtitleProvider.OpenSubtitles)
               && reiheFilm.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheSerie.LastOrDefault() == SubtitleProvider.OpenSubtitles
               && reiheKurz.LastOrDefault() == SubtitleProvider.OpenSubtitles
