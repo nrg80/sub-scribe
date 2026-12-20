@@ -2817,6 +2817,18 @@
       "checks": 1,
       "requirement": "F-M1125",
       "title": "SubDL holt ueber seine Engine wie jede andere Quelle"
+    },
+    "T707": {
+      "suite": "sources",
+      "checks": 16,
+      "requirement": "F-M1126",
+      "title": "addic7ed.com als neunte Quelle — Namenssuche, numerische Sprachen, Sprachpruefung je Zeile"
+    },
+    "T708": {
+      "suite": "sources",
+      "checks": 1,
+      "requirement": "F-M1127",
+      "title": "Vorgabe der Frage-Reihenfolge: subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie"
     }
   }
 }

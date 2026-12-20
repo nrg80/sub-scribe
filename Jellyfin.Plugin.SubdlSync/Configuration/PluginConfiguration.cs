@@ -235,6 +235,18 @@ public enum SubtitleProvider
     /// </para>
     /// </summary>
     Yts,
+
+    /// <summary>
+    /// F-M1126: the ninth source — addic7ed.com. Series AND films, searched by NAME only (no IMDb and
+    /// no TMDb route), languages as numeric ids, one file per row, no upload and no container.
+    /// <para>
+    /// The value stands at the END of the list so that the existing numbers stay unchanged (Subdl 0,
+    /// TvSubtitles 1, MovieSubtitles 2, OpenSubtitles 3, Subsource 4, Subf2m 5, Wyzie 6, Yts 7) — the
+    /// same rule as with <see cref="MovieSubtitles"/> and with <see cref="UpdateInterval"/>. The value
+    /// is at the same time the source key, so that the registry is asked by the same name.
+    /// </para>
+    /// </summary>
+    Addic7ed,
 }
 
 /// <summary>

@@ -126,6 +126,10 @@ public static class SourceSwitches
 
             // yts-subs.com never had a legacy value either — it has a download switch and nothing else.
             Yts.YtsEngine.SourceKey => (false, true),
+
+            // F-M1126: addic7ed.com never had a legacy value either — its download switch stands in its
+            // own file from the start, and it has no upload route at all.
+            Addic7ed.Addic7edEngine.SourceKey => (false, true),
             _ => (null, null),
         };
     }
@@ -175,6 +179,9 @@ public static class SourceSwitches
         SubtitleProvider.Subf2m => Subf2m.Subf2mEngine.SourceKey,
         SubtitleProvider.Wyzie => Wyzie.WyzieEngine.SourceKey,
         SubtitleProvider.Yts => Yts.YtsEngine.SourceKey,
+
+        // F-M1126: the ninth source.
+        SubtitleProvider.Addic7ed => Addic7ed.Addic7edEngine.SourceKey,
         SubtitleProvider.Subdl => SubdlEngine.SourceKey,
 
         // F-M769: a value that this build does not know gets NO foreign key lent to it —

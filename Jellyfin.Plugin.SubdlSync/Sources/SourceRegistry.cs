@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 using Jellyfin.Plugin.SubScribe.Sources.Msub;
 using Jellyfin.Plugin.SubScribe.Sources.Os;
 using Jellyfin.Plugin.SubScribe.Sources.Subdl;
@@ -74,7 +75,13 @@ public sealed class SourceRegistry
         // yts-subs.com sits directly in front of moviesubtitles.org — it answers faster and carries
         // far more films there, but its strength is English, so it must not stand before the
         // German-carrying sources.
-        new[] { SubsourceEngine.Seat, SubdlEngine.Seat, Subf2mEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, Wyzie.WyzieEngine.Seat, OsEngine.Seat };
+        // F-M1126 (operator instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"): addic7ed.com sits
+        // directly in front of tvsubtitles.net — both media types, German included, but it is addressed
+        // by NAME only, so a run that knows just an id cannot enter it and it must not lead.
+        // F-M1127 (Bedieneranweisung 20.12.2026): "1. subsource, 2: sub2fm, 3: addic7ed, 4: tvst,
+        // 5: yts-subs, 6: mst, 7: subdl 8: os, 9: wyzie" — die Vorgabe der Reihenfolge, nicht die
+        // gespeicherte Liste des Bedieners (die weiter Vorrang hat).
+        new[] { SubsourceEngine.Seat, Subf2mEngine.Seat, Addic7edEngine.Seat, TvstEngine.Seat, Yts.YtsEngine.Seat, MsubEngine.Seat, SubdlEngine.Seat, OsEngine.Seat, Wyzie.WyzieEngine.Seat };
 
     /// <summary>F-M768: the seat of a source, or null for a name this build does not know.</summary>
     /// <param name="key">The source key.</param>
@@ -254,6 +261,14 @@ public sealed class SourceRegistry
             seasonPacks: false,
             Settings(context, Yts.YtsEngine.SourceKey, Yts.YtsEngine.Declared));
 
+        // F-M1126: addic7ed.com — no credentials and no interface, it reads HTML and is addressed by
+        // NAME. Both media types, one file per row, no container and no upload route.
+        var addic7ed = new Addic7edEngine(
+            null,
+            context,
+            seasonPacks: false,
+            Settings(context, Addic7edEngine.SourceKey, Addic7edEngine.Declared));
+
         // wyzie.io: one interface in front of thirteen libraries, addressed by NATO codenames. Its key
         // and its library switches sit in its own file; there is no upload route and no container.
         var wyzie = new Wyzie.WyzieEngine(
@@ -280,18 +295,19 @@ public sealed class SourceRegistry
 
         var gehoert = new ISourceEngine[]
         {
-            // F-M833: the order in which the sources are asked is the seat row — subsource.net sits in
-            // third place. This list is the second bearer of the same statement: the SEATS say
-            // what a source is, here it says in which sequence the engines are built. The check run
-            // compares both lists so they cannot drift apart (T476).
+            // F-M833: the order in which the sources are asked is the seat row — this list is the
+            // second bearer of the same statement (the check run compares both lists, T476).
+            // F-M1127: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
+            // msub, subdl, os, wyzie.
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
             Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
         };
 
         // F-M729: the account upkeep stands next to the four jobs. Today only SubDL can do it —

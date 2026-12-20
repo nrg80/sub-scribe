@@ -59,6 +59,18 @@ public static class Provenance
     public const string Subsource = "subsource";
 
     /// <summary>
+    /// F-M1126: the ninth source, addic7ed.com. The same value as its engine key
+    /// (<c>Sources.Addic7ed.Addic7edEngine.SourceKey</c>).
+    /// <para>
+    /// Like <see cref="Subsource"/> it needs NO special case in <see cref="Parse"/>: the enumeration
+    /// value is mapped onto exactly this name via <c>SourceSwitches.KeyOf</c>, and the loop finds it by
+    /// itself. The constant stands here so that a reader sees which names this build knows, and so that
+    /// the rows of the store have a word for it.
+    /// </para>
+    /// </summary>
+    public const string Addic7ed = "addic7ed";
+
+    /// <summary>
     /// F-M486: the store value for a source.
     /// </summary>
     /// <param name="provider">The source.</param>

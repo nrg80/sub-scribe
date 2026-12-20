@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.0"
+version: "12.4.3.1"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.1: the default question order is subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie; and addic7ed.com is the ninth source — searched by name, its languages are numeric ids, the download needs the page as Referer, and every row is a single file (no season packs, no upload).
   v12.4.3.0: SubDL is a source like the other seven — its fetch runs through its own engine and it uses the run's shared archive cache; the capability that marked it as the special case is gone.
   v12.4.2.235: the quota bars are fetched per source and drawn one after another, so the slowest source no longer holds back the others; wyzie.io now stands before opensubtitles.com, as its light does.
   v12.4.2.234: the first live run of yts-subs.com found two defects the offline tests could not see — the run's two-letter target languages fell through the three-letter filter (402 rows read, 0 candidates), and a hearing-impaired filter threw away every row. Both are fixed and covered by two new checks.

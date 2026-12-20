@@ -22,6 +22,8 @@ file per row — see [YTS.md](YTS.md).
 
 **wyzie.io brings no endpoint class either.** Each hit carries its own token link, which the engine fetches itself (the pipeline calls that engine's `FetchAsync`), and it has no upload line at all: the interface has no submit route. Its codenames, its per-library billing and its one free usage route stand in [WYZIE.md](WYZIE.md).
 
+**addic7ed.com brings no endpoint class either.** The download address is not derivable: `/original/<subid>/<version>` carries no language, `/updated/<lang>/<subid>/<version>` does. The row's own `href` is therefore taken over unchanged. The handle also carries the page the row came from, because the site answers a download without a `Referer` with a 302 onto the episode page. The engine fetches the file itself (the pipeline calls that engine's `FetchAsync`), it has no upload line (`/upload.php` answers 404 "You shouldn't be here") and no container. Its name-only route, its numeric languages and its per-row language check stand in [ADDIC7ED.md](ADDIC7ED.md).
+
 ## The seam
 
 ```csharp

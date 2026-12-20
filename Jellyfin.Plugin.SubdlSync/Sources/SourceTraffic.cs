@@ -365,7 +365,7 @@ public static class SourceTraffic
 
     /// <summary>Gets the sources of this build — the same keys as in the inventory (F-M933).</summary>
     public static IReadOnlyList<string> KnownKeys { get; } =
-        new[] { "subdl", "tvsubtitles", "moviesubtitles", "os", "subsource", "subf2m", "wyzie", "yts" };
+        new[] { "subsource", "subdl", "subf2m", "addic7ed", "tvsubtitles", "yts", "moviesubtitles", "wyzie", "os" };
 
     /// <summary>F-M684: the counter of ONE source; it is created on first access with zeros.</summary>
     /// <param name="key">The source key.</param>
