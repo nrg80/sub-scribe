@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.2.233",
-        "changelog": "v12.4.2.233: yts-subs.com is the eighth source — the subtitle archive of the YIFY films, searched by IMDb id and sitting directly in front of moviesubtitles.org. The wyzie card now shows its libraries as two rows: the free four, then the nine Pro ones.",
+        "version": "12.4.2.234",
+        "changelog": "v12.4.2.234: the first live run of yts-subs.com found two defects the offline tests could not see — the run's two-letter target languages fell through the three-letter filter (402 rows read, 0 candidates), and a hearing-impaired filter threw away every row. Both are fixed and covered by two new checks.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.233-dev/Jellyfin.Plugin.SubdlSync_12.4.2.233.zip",
-        "checksum": "a427d596649f73596ee6334191d5438d",
-        "timestamp": "2026-12-20T11:04:23Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.2.234-dev/Jellyfin.Plugin.SubdlSync_12.4.2.234.zip",
+        "checksum": "480d5776c8de9af83b9d56f9bdd71bef",
+        "timestamp": "2026-12-20T11:44:40Z"
       }
     ]
   }
