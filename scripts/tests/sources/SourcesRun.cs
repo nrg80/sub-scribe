@@ -223,8 +223,8 @@ internal static class Program
         var msubCap = mitTvst.ByKey("moviesubtitles")!.Capabilities;
         Check(subdlCap.SearchesByImdb && !subdlCap.SearchesByName && subdlCap.CanSeasonPacks
               && tvstCap.SearchesByName && !tvstCap.SearchesByImdb
-              && msubCap.SearchesByName && !msubCap.CanSeasonPacks && !msubCap.CanReport,
-            "F-M682: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs und ohne Meldeweg)",
+              && msubCap.SearchesByName && !msubCap.CanSeasonPacks && msubCap.CanReport,
+            "F-M682: die Fähigkeiten beschreiben die Quellen ehrlich (SubDL über Id, tvst über Namen, Film ohne Packs, aber mit Meldeweg seit F-M1114)",
             "subdl imdb=" + subdlCap.SearchesByImdb + " packs=" + subdlCap.CanSeasonPacks
             + ", tvst name=" + tvstCap.SearchesByName + ", msub packs=" + msubCap.CanSeasonPacks
             + " report=" + msubCap.CanReport);
@@ -504,7 +504,9 @@ internal static class Program
                 "tvsubtitles packsEnabled = true", "tvsubtitles reportEnabled = true",
                 "tvsubtitles preferSeasonZip = true",
                 // F-M712: moviesubtitles.org fuehrt jetzt auch einen Upload-Schalter — Vorgabe AUS.
+                // F-M1117: und seit sie meldet (F-M1114), den Melde-Schalter wie jede meldende Quelle.
                 "moviesubtitles uploadEnabled = false", "moviesubtitles downloadEnabled = true",
+                "moviesubtitles reportEnabled = true",
                 // Die vierte Quelle: zwei Badges (Abgabe und Abruf) und ihr Zugang. Kein Adressfeld
                 // (die Adresse steht im Client), kein Pack- und kein Melde-Schalter — beides kann sie
                 // nicht. Die Vorgabe der Abgabe ist AUS, wie bei den anderen.
@@ -984,11 +986,11 @@ internal static class Program
             var subsourceBadges = SubsourceEngine.Declared.Where(f => f.IsBadge).Select(f => f.Key).ToList();
             Check(badges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "packsEnabled", "reportEnabled" })
                   && tvstBadges.SequenceEqual(badges)
-                  && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled" })
+                  && msubBadges.SequenceEqual(new[] { "uploadEnabled", "downloadEnabled", "reportEnabled" })
                   && subsourceBadges.SequenceEqual(new[] { "downloadEnabled", "packsEnabled" })
                   && SubdlEngine.Declared.Where(f => f.Key is "apiKey" or "account" or "preferSeasonZip").All(f => !f.IsBadge),
                 "F-M693: die Badges sind upload/download/packs/report — SubDL und tvsubtitles alle vier, "
-                + "moviesubtitles nur der Download (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
+                + "moviesubtitles Abgabe, Download und seit F-M1117 den Report (F-M508), subsource Download und Packs (F-M831), und kein Zugangsfeld steht in der Reihe",
                 "subdl=" + string.Join(",", badges) + " tvst=" + string.Join(",", tvstBadges)
                 + " msub=" + string.Join(",", msubBadges) + " subsource=" + string.Join(",", subsourceBadges));
 
@@ -4100,19 +4102,29 @@ internal static class Program
                 fall + ": alt " + alt.Outcome + " / neu " + neu.Outcome);
         }
 
-        // moviesubtitles.org hat KEINEN Meldeweg: der Auftrag antwortet „geht nicht" und spricht nicht
-        // mit der Seite. Das ist die ehrliche Antwort und keine Auslassung.
+        // F-M1114: moviesubtitles.org HAT einen Meldeweg (report_bad.php) — derselbe Rumpf wie tvst,
+        // dieselbe Wirkung: angenommen, beschäftigt, fehlgeschlagen.
+        foreach (string fall in new[] { "accepted", "busy", "failed" })
         {
-            var huelle = new MsubUploadFixture { Fall = "accepted" };
+            var huelle = new MsubUploadFixture { Fall = fall };
             var client = new MovieSubtitlesClient(new HttpClient(huelle));
             var engine = new MsubEngine(
                 client,
                 new SourceEngineContext(new HttpClient(huelle), NullLogger.Instance, TimeProvider.System, Msub: client));
             SourceReportAnswer antwort = await engine.ReportAsync(
-                new SourceReportRequest("102", SourceReportKind.Missing, "x"), CancellationToken.None).ConfigureAwait(false);
-            Check(antwort.Outcome == SourceOutcome.Failed && huelle.Calls.Count == 0,
-                "F-M687 (g5) moviesubtitles: kein Meldeweg — der Auftrag antwortet Failed und schickt nichts",
-                antwort.Outcome + ", Anfragen " + huelle.Calls.Count);
+                new SourceReportRequest("102", SourceReportKind.Missing, "Package 7 ('X', EN) no usable cues."),
+                CancellationToken.None).ConfigureAwait(false);
+
+            Check(huelle.MeldeAufrufe == 1 && huelle.LetzterMeldeRumpf?.Contains("name=sid", StringComparison.Ordinal) == true
+                  && huelle.LetzterMeldeRumpf!.Contains("name=go", StringComparison.Ordinal)
+                  && huelle.LetzterMeldeRumpf!.Contains("name=message", StringComparison.Ordinal),
+                "F-M1114 moviesubtitles-Meldung " + fall + ": eine Anfrage an report_bad.php mit sid, go und message",
+                "Anfragen " + huelle.MeldeAufrufe + ", Rumpf " + (huelle.LetzterMeldeRumpf ?? "-").Length + " B");
+            SourceOutcome erwartet = fall == "accepted" ? SourceOutcome.Accepted
+                : fall == "busy" ? SourceOutcome.Busy : SourceOutcome.Failed;
+            Check(antwort.Outcome == erwartet,
+                "F-M1114 moviesubtitles-Meldung " + fall + ": der Ausgang der Seite wird als " + erwartet + " gebucht",
+                "neu " + antwort.Outcome + " / " + antwort.Reason);
         }
 
         // --- (g6) der Wächter: keine echte Adresse ----------------------------------------------
@@ -4337,6 +4349,12 @@ internal static class Program
         /// <summary>Gets wie oft der Film über die Suche gesucht wurde (muss 0 bleiben: die Nummer führt).</summary>
         public int FilmSuchen { get; private set; }
 
+        /// <summary>Gets die Zahl der Meldeaufrufe an report_bad.php (F-M1114).</summary>
+        public int MeldeAufrufe { get; private set; }
+
+        /// <summary>Gets der Rumpf des letzten Meldeaufrufs (F-M1114).</summary>
+        public string? LetzterMeldeRumpf { get; private set; }
+
         /// <inheritdoc />
         protected override HttpResponseMessage Antwort(HttpRequestMessage request, string rumpf)
         {
@@ -4346,6 +4364,18 @@ internal static class Program
             {
                 FilmSuchen++;
                 return Html("<html></html>");
+            }
+
+            if (pfad.EndsWith("/report_bad.php", StringComparison.Ordinal))
+            {
+                MeldeAufrufe++;
+                LetzterMeldeRumpf = rumpf;
+                return Fall switch
+                {
+                    "accepted" => Html("<html><body>Thank you for your report.</body></html>"),
+                    "busy" => new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests),
+                    _ => new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError),
+                };
             }
 
             if (pfad.EndsWith("/add.php", StringComparison.Ordinal))

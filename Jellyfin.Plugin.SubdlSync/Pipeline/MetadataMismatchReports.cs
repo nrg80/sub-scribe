@@ -33,15 +33,13 @@ public static class MetadataMismatchReports
     /// <param name="releaseName">Release name as listed.</param>
     /// <param name="language">Language of the entry.</param>
     /// <param name="version">Plugin version, taken from the assembly.</param>
-    /// <param name="account">SubDL account filing the report.</param>
     /// <returns>Category and comment, or null when the report cannot name its subject.</returns>
     public static ReportText? Build(
         FieldShapeFinding? finding,
         string? subId,
         string? releaseName,
         string? language,
-        string? version,
-        string? account)
+        string? version)
     {
         if (finding == null || string.IsNullOrWhiteSpace(subId))
         {
@@ -57,8 +55,7 @@ public static class MetadataMismatchReports
             + ", received: " + finding.Received + ")\n"
             + "Subtitle: " + subId.Trim() + " ('" + release + "', " + lang + ")\n\n"
             + "Automated report by Sub Scribe (Jellyfin plugin) v"
-            + (string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim())
-            + ", account " + (string.IsNullOrWhiteSpace(account) ? "unknown" : account.Trim()) + ".";
+            + (string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim()) + ".";
 
         return new ReportText(BrokenSubtitleReports.CategoryMetadata, comment);
     }

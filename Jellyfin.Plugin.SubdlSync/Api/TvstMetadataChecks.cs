@@ -62,7 +62,7 @@ public static class TvstMetadataChecks
             string text = string.IsNullOrWhiteSpace(subtitleId)
                 ? Jellyfin.Plugin.SubScribe.Pipeline.MetadataMismatchReports.BuildSite(f, "tvsubtitles.net", version).Comment
                 : Jellyfin.Plugin.SubScribe.Pipeline.MetadataMismatchReports
-                    .Build(f, subtitleId, release, string.Empty, version, "tvsubtitles.net")?.Comment ?? string.Empty;
+                    .Build(f, subtitleId, release, string.Empty, version)?.Comment ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(text))
             {

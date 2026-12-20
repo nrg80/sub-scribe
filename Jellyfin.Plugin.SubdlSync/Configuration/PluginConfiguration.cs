@@ -776,7 +776,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the size ceiling of the archive cache in megabytes (F-M370). When the cache
     /// grows past it the oldest archives are dropped first. The value is clamped to
     /// <see cref="ArchiveCacheBounds.MinMb"/>..<see cref="ArchiveCacheBounds.MaxMb"/> megabytes
-    /// (F-M1113, operator 19.12.2026: "min 8 MB, max 1024 MB"); 512 MB at first, 256 MB since F-M428.
+    /// (F-M1113, operator 19.12.2026: "min 2 days, 16 MB, max 90 days, 1024 MB"); 512 MB at first, 256 MB since F-M428.
     /// </summary>
     // F-M428: ceiling lowered from 512 MB to 256 MB. Measured on 02.11.2026: the whole library's packs
     // fit well below it, so the smaller ceiling costs no extra fetches.

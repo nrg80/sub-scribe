@@ -270,21 +270,21 @@ internal static class Program
         // ── F-M1113: untere und obere Grenze fuer den Datei-Cache ──────────────
         Console.WriteLine("Bounds for the file cache");
         var grenzen = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/ArchiveCacheBounds.cs"));
-        Check(grenzen.Contains("MinDays = 1", StringComparison.Ordinal)
+        Check(grenzen.Contains("MinDays = 2", StringComparison.Ordinal)
               && grenzen.Contains("MaxDays = 90", StringComparison.Ordinal)
-              && grenzen.Contains("MinMb = 8", StringComparison.Ordinal)
+              && grenzen.Contains("MinMb = 16", StringComparison.Ordinal)
               && grenzen.Contains("MaxMb = 1024", StringComparison.Ordinal),
-            "F-M1113: die Grenzen stehen als Konstanten (1/90 Tage, 8/1024 MB)");
-        Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 1
+            "F-M1113: die Grenzen stehen als Konstanten (2/90 Tage, 16/1024 MB)");
+        Check(Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(0) == 2
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Days(91) == 90
-              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 8
+              && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(0) == 16
               && Jellyfin.Plugin.SubScribe.Configuration.ArchiveCacheBounds.Megabytes(2048) == 1024,
             "F-M1113: Werte ausserhalb der Grenzen werden auf die Grenze gezogen");
         Check(pipe.Contains("ArchiveCacheBounds.Days(_config.DownloadArchiveCacheDays)", StringComparison.Ordinal)
               && pipe.Contains("ArchiveCacheBounds.Megabytes(_config.DownloadArchiveCacheMaxMb)", StringComparison.Ordinal),
             "F-M1113: der Download-Lauf gibt die gedeckelten Werte an die Ablage");
-        Check(page.Contains("min=\"1\" max=\"90\"", StringComparison.Ordinal)
-              && page.Contains("min=\"8\" max=\"1024\"", StringComparison.Ordinal),
+        Check(page.Contains("min=\"2\" max=\"90\"", StringComparison.Ordinal)
+              && page.Contains("min=\"16\" max=\"1024\"", StringComparison.Ordinal),
             "F-M1113: die beiden Felder tragen die Grenzen als min/max");
         Check(page.Contains("extracted subtitle tracks", StringComparison.Ordinal)
               && page.Contains("packs and extracts", StringComparison.Ordinal),

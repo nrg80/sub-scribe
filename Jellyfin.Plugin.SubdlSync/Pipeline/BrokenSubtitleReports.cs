@@ -190,10 +190,9 @@ public static class BrokenSubtitleReports
     /// <param name="language">Language the candidate was requested for.</param>
     /// <param name="finding">Naked finding from one of the helpers above.</param>
     /// <param name="version">Plugin version, taken from the assembly.</param>
-    /// <param name="account">SubDL account that files the report.</param>
     /// <returns>Category and comment, or null.</returns>
     public static ReportText? Build(
-        string? subdlId, string? releaseName, string? language, string? finding, string? version, string? account,
+        string? subdlId, string? releaseName, string? language, string? finding, string? version,
         string? mediaFile = null)
     {
         if (string.IsNullOrWhiteSpace(finding) || string.IsNullOrWhiteSpace(subdlId))
@@ -259,9 +258,10 @@ public static class BrokenSubtitleReports
             return null;
         }
 
+        // F-M1116: no account clause. The site knows which account sends — it answers the login itself,
+        // and a name in the text adds nothing a reader there cannot already see.
         string attribution = "Automated report by Sub Scribe (Jellyfin plugin) v"
-            + (string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim())
-            + ", account " + (string.IsNullOrWhiteSpace(account) ? "unknown" : account.Trim()) + ".";
+            + (string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim()) + ".";
 
         return new ReportText(category, sentence + "\n\n" + attribution);
     }

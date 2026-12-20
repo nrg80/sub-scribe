@@ -7991,8 +7991,7 @@ public sealed class DownloadPipeline : IDisposable
 
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            kennung, cand.ReleaseName, lang, finding, version, _api.AccountName,
-            Path.GetFileName(mediaPath));
+            kennung, cand.ReleaseName, lang, finding, version, Path.GetFileName(mediaPath));
         if (text == null)
         {
             return;
@@ -8029,9 +8028,9 @@ public sealed class DownloadPipeline : IDisposable
         }
 
         // F-M893: the same condition as in the candidate path (QueueReportForMember). Without a reporting path
-        // no job is created: subsource, os and moviesubtitles have CanReport = false, and a
-        // job for them would be a dispatch to a source that does not know the id. Before, the
-        // check was missing — subsource numbers were queued silently as "subdl".
+        // no job is created: subsource and os have CanReport = false, and a job for them would be a dispatch
+        // to a source that does not know the id. Before, the check was missing — subsource numbers were
+        // queued silently as "subdl". (moviesubtitles reported none until F-M1114; since then it does.)
         if (string.IsNullOrWhiteSpace(row.Source)
             || !Sources.SourceSwitches.ReportsBroken(row.Source, _config)
             || _sources.ByKey(row.Source)?.Capabilities.CanReport != true)
@@ -8045,7 +8044,7 @@ public sealed class DownloadPipeline : IDisposable
         // (own file, own retention of 65 days).
         string version = typeof(DownloadPipeline).Assembly.GetName().Version?.ToString() ?? string.Empty;
         ReportText? text = BrokenSubtitleReports.Build(
-            row.NId, row.ReleaseName, row.Language, row.Finding, version, _api.AccountName, row.MediaFile);
+            row.NId, row.ReleaseName, row.Language, row.Finding, version, row.MediaFile);
         if (text == null)
         {
             return;

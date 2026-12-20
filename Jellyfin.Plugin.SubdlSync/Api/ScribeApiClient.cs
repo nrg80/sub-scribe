@@ -53,7 +53,6 @@ public sealed class ScribeApiClient
     private string? _token;
 
     /// <summary>F-M450: account name from the login answer, used to sign automated reports.</summary>
-    public string AccountName { get; private set; } = string.Empty;
 
     /// <summary>
     /// F-M529: the fields of the LAST search that arrived in a shape SubDL's documentation does not
@@ -774,14 +773,8 @@ public sealed class ScribeApiClient
         _token = root.GetProperty("token").GetString();
         _tokenObtained = DateTime.UtcNow;
 
-        // F-M450: the account NAME (not the login mail) is what an automated report signs itself
-        // with — "account midevildynasty". It is read here because the login is the only answer
-        // that carries it, and a report must never spell out the owner's address.
-        if (root.TryGetProperty("userData", out var ud) && ud.ValueKind == JsonValueKind.Object
-            && ud.TryGetProperty("name", out var un) && un.ValueKind == JsonValueKind.String)
-        {
-            AccountName = un.GetString() ?? string.Empty;
-        }
+        // F-M1116: no account name is read and none is sent — the site answers the login itself,
+        // and a report does not spell out the owner's address either way.
         LogInfo("SubDL login OK");
         return _token!;
         }
@@ -1630,7 +1623,7 @@ public sealed class ScribeApiClient
                             foreach (var f in falsch)
                             {
                                 var meldung = Pipeline.MetadataMismatchReports.Build(
-                                    f, ident.SubId, ident.Name, ident.Language, version, AccountName);
+                                    f, ident.SubId, ident.Name, ident.Language, version);
                                 befund.Add(new JsonAnomalyRecord(
                                     f.Path, f.Received, f.Kind, f.Documented, ident.SubId, ident.Name, ident.Language));
                                 if (meldung == null)

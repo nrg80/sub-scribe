@@ -23,9 +23,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 /// F-M682: the movie address of the second source behind the boundary. Thin adapter on
 /// <see cref="MovieSubtitlesClient"/>.
 /// <para>
-/// This source knows movies only: it searches by name (and compares title AND year strictly), it
-/// knows no season containers, and it has no report route — <see cref="SourceCapabilities.CanReport"/>
-/// is therefore false, and <see cref="ReportAsync"/> only answers that it is not possible.
+/// This source knows movies only: it searches by name (and compares title AND year strictly) and it
+/// knows no season containers. Since F-M1114 it also reports: the entry page carries a "Report bad"
+/// form at <c>report_bad.php</c>, so <see cref="SourceCapabilities.CanReport"/> is true and
+/// <see cref="ReportAsync"/> sends through it.
 /// </para>
 /// </summary>
 public sealed class MsubEngine : ISourceEngine
@@ -58,6 +59,13 @@ public sealed class MsubEngine : ISourceEngine
     /// <summary>F-M691: the download switch in the own file of this source.</summary>
     public const string FieldDownloadEnabled = SourceSwitches.DownloadField;
 
+    /// <summary>
+    /// F-M1117: the report switch in the own file of this source. The site takes reports since
+    /// F-M1114 (<c>POST report_bad.php</c>); every source that can report carries its own switch
+    /// (F-M693), as tvsubtitles does — without the field the decision hung on the global legacy switch.
+    /// </summary>
+    public const string FieldReportEnabled = SourceSwitches.ReportField;
+
     /// <summary>F-M683: the key of the address in the own file of this source.</summary>
     public const string FieldBaseUrl = "baseUrl";
 
@@ -77,6 +85,9 @@ public sealed class MsubEngine : ISourceEngine
         new(FieldUploadEnabled, "Upload", SourceFieldKind.Switch, Default: "false",
             Group: SourceField.Badges, Help: null),
         new(FieldDownloadEnabled, "Download", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
+            Help: null),
+        // F-M1117: the report switch — on by default, the site takes the report without a login.
+        new(FieldReportEnabled, "Report", SourceFieldKind.Switch, Default: "true", Group: SourceField.Badges,
             Help: null),
         // F-M692: the address is no longer a field — it is fixed in the client of this build.
         // F-M695 (operator finding 22.11.2026: "Not sure what access means for mst."): the field
@@ -161,7 +172,7 @@ public sealed class MsubEngine : ISourceEngine
         // F-M696: moviesubtitles.org carries movies exclusively.
         ServesSeries = false,
         ServesMovies = true,
-        CanReport = false,
+        CanReport = true,   // F-M1114: report_bad.php?sid=<entry> exists and answers
         CanHearingImpaired = false,
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,
@@ -561,10 +572,35 @@ public sealed class MsubEngine : ISourceEngine
     /// <inheritdoc />
     public async Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(request);
 
-        // This site has no report route: there is no answer, so no verdict — Failed.
-        return SourceReportAnswer.Failed("moviesubtitles.org has no reporting channel");
+        if (string.IsNullOrWhiteSpace(request.RemoteId))
+        {
+            return SourceReportAnswer.Failed("no remote id");
+        }
+
+        try
+        {
+            ScribeReportResult ergebnis = await _client
+                .ReportBadAsync(request.RemoteId, request.Text, ct)
+                .ConfigureAwait(false);
+
+            // F-M1114: the reason comes from the attempt itself — accepted, busy, failed.
+            return ergebnis.Outcome switch
+            {
+                ScribeReportOutcome.Accepted => SourceReportAnswer.Accepted(),
+                ScribeReportOutcome.Busy => SourceReportAnswer.Busy(null, ergebnis.Detail ?? "HTTP 429"),
+                _ => SourceReportAnswer.Failed(ergebnis.Detail ?? "the page did not confirm the report"),
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return SourceReportAnswer.Failed(ex.Message);
+        }
     }
 
     /// <summary>

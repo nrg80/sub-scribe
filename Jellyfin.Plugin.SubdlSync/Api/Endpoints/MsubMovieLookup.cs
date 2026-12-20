@@ -96,12 +96,11 @@ public sealed class MsubMovieLookup
 
         if (check.Status == MovieSubtitlesAddStatus.Refuse)
         {
-            string jahr = check.FoundYear > 0
-                ? check.FoundYear.ToString(CultureInfo.InvariantCulture)
-                : "none";
+            // F-M1115: only the SAME year twice refuses. A namesake with another year falls through
+            // to the creation below — the site keeps such pairs itself.
             return new SourceTitleAnswer(
                 SourceTitleState.NotFound,
-                Reason: $"the page carries the title with another year (found {jahr}, {check.Hits} hit(s))");
+                $"the page carries the title with this year more than once ({check.Hits} hit(s))");
         }
 
         if (check.Status == MovieSubtitlesAddStatus.Unclear)

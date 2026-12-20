@@ -1094,7 +1094,7 @@ internal static class Program
         var probe = new Jellyfin.Plugin.SubScribe.Api.FieldShapeFinding(
             "framerate", "framerate", "23.98", "Number", "a whole number");
         var text = Jellyfin.Plugin.SubScribe.Pipeline.MetadataMismatchReports.Build(
-            probe, "3676577-8593549", "The.Odyssey.2026.720p.WEBRip", "en", "12.1.12.413", "konto");
+            probe, "3676577-8593549", "The.Odyssey.2026.720p.WEBRip", "en", "12.1.12.413");
         Check(text != null && text!.Category == Jellyfin.Plugin.SubScribe.Pipeline.BrokenSubtitleReports.CategoryMetadata,
             "F-M531: a format mismatch is filed as wrong release info");
         var zeilen = (text?.Comment ?? string.Empty).Split('\n');

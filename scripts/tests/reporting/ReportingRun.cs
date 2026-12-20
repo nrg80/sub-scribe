@@ -15,7 +15,7 @@
 // therefore cover the four things that can silently go wrong:
 //
 //   1. THE TEXT. Bare finding, no request, no measurement history — exactly the wording that was
-//      agreed. The attribution names plugin version and account, never the login mail.
+//      agreed. The attribution names the plugin version only — no account, no login mail (F-M1116).
 //   2. THE CATEGORY. Incomplete subtitle, wrong metadata, or "other" — decided by the finding, and
 //      an unclassifiable finding is not reported at all.
 //   3. FILING IN THE RUN THAT SAW IT. A defect is filed in the same run, without a second fetch;
@@ -62,7 +62,7 @@ internal static class ReportingRun
 
     private static string? Comment(string? finding) =>
         BrokenSubtitleReports.Build("3767750-8689923", "Breaking.Bad.S04E01.Box.Cutter.WEB-DL", "en", finding,
-            "12.1.12.343", "midevildynasty")?.Comment;
+            "12.1.12.343")?.Comment;
 
     private static int Main(string[] args)
     {
@@ -74,12 +74,18 @@ internal static class ReportingRun
         Check(empty.StartsWith("Package 3767750-8689923 ('Breaking.Bad.S04E01.Box.Cutter.WEB-DL', EN) downloads with 0 bytes.",
                 StringComparison.Ordinal),
             "an empty answer is named with the byte count, not described");
-        Check(empty.Contains("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343, account midevildynasty.", StringComparison.Ordinal),
-            "the attribution carries plugin version and account");
-        Check(!empty.Contains("attempt", StringComparison.OrdinalIgnoreCase)
-              && !empty.Contains("please", StringComparison.OrdinalIgnoreCase)
-              && !empty.Contains("verified", StringComparison.OrdinalIgnoreCase),
-            "no measurement history and no request in the text");
+        Check(empty.Contains("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343.", StringComparison.Ordinal)
+              && !empty.Contains("account", StringComparison.OrdinalIgnoreCase),
+            "the attribution carries the plugin version and no account name (F-M1116)");
+
+        // F-M1116: keine Meldung nennt ein Konto — auch nicht an SubDL; die Seite kennt den Absender.
+        string? ohneKonto = BrokenSubtitleReports.Build(
+            "3767750-8689923", "Breaking.Bad.S04E01.Box.Cutter.WEB-DL", "en",
+            BrokenSubtitleReports.NoCues, "12.1.12.343")?.Comment;
+        Check(ohneKonto != null
+              && ohneKonto.EndsWith("Automated report by Sub Scribe (Jellyfin plugin) v12.1.12.343.", StringComparison.Ordinal)
+              && !ohneKonto.Contains("account", StringComparison.OrdinalIgnoreCase),
+            "F-M1116: keine Meldung nennt ein Konto");
 
         Check((Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(": no usable cues.", StringComparison.Ordinal),
             "a defective structure says what is wrong");
@@ -94,20 +100,20 @@ internal static class ReportingRun
             "a wrong language is named without repeating the language in the package line");
 
         // --- 2. the category --------------------------------------------------
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.EmptyPayload(0), "v", "a")?.Category
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.EmptyPayload(0), "v")?.Category
               == BrokenSubtitleReports.CategoryIncomplete, "an empty package counts as an incomplete subtitle");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.NoCues, "v", "a")?.Category
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.NoCues, "v")?.Category
               == BrokenSubtitleReports.CategoryIncomplete, "a defective structure counts as an incomplete subtitle");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.RuntimeMismatch(10, 99), "v", "a")?.Category
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.RuntimeMismatch(10, 99), "v")?.Category
               == BrokenSubtitleReports.CategoryOther, "a runtime mismatch lands in \"other\"");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.WrongLanguage("FR"), "v", "a")?.Category
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.WrongLanguage("FR"), "v")?.Category
               == BrokenSubtitleReports.CategoryMetadata, "a wrong language is wrong metadata");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", "something else entirely", "v", "a") == null,
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", "something else entirely", "v") == null,
             "an unclassifiable finding is not reported");
-        Check(BrokenSubtitleReports.Build(string.Empty, "r", "DE", BrokenSubtitleReports.NoCues, "v", "a") == null,
+        Check(BrokenSubtitleReports.Build(string.Empty, "r", "DE", BrokenSubtitleReports.NoCues, "v") == null,
             "without a SubDL id nothing is reported");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.WrongLanguage("FR"), "v", "a") != null
-              && BrokenSubtitleReports.Build("1-2", "r", string.Empty, BrokenSubtitleReports.WrongLanguage("FR"), "v", "a") == null,
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.WrongLanguage("FR"), "v") != null
+              && BrokenSubtitleReports.Build("1-2", "r", string.Empty, BrokenSubtitleReports.WrongLanguage("FR"), "v") == null,
             "a language report needs the language it was requested for");
 
         // --- 2b. the gate wording becomes the finding -------------------------
@@ -127,7 +133,7 @@ internal static class ReportingRun
             "the tolerance of the runtime gate survives into the text");
         string? mitDatei = BrokenSubtitleReports.Build(
             "ZSYjzoshjd", "The.Middle.S04 HDTV.XviD-FUM", "EN",
-            BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240), "12.4.2.40", "konto",
+            BrokenSubtitleReports.RuntimeMismatch(2394, 1290, 240), "12.4.2.40",
             "The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv")?.Comment;
         Check((mitDatei ?? string.Empty).StartsWith(
                 "Package ZSYjzoshjd ('The.Middle.S04 HDTV.XviD-FUM', EN) — for \"The Middle.S04E02.MULTI.1080p.WEB-DL.H265-FTMVHD.mkv\":",
@@ -139,7 +145,7 @@ internal static class ReportingRun
         Check(!(Comment(BrokenSubtitleReports.NoCues) ?? string.Empty).Contains(" — for ", StringComparison.Ordinal),
             "without a measured file the text invents no episode");
         Check(BrokenSubtitleReports.Build(
-                "1-2", "r", "DE", BrokenSubtitleReports.NoCues, "v", "a", string.Empty)?.Category
+                "1-2", "r", "DE", BrokenSubtitleReports.NoCues, "v", string.Empty)?.Category
               == BrokenSubtitleReports.CategoryIncomplete,
             "an empty file name is the same as none");
 
@@ -149,7 +155,7 @@ internal static class ReportingRun
             "a pack report names the member the gate measured");
         Check(memberReport?.Category == BrokenSubtitleReports.CategoryOther,
             "the member name does not change the category");
-        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.FewCues(7) + " ('x.srt')", "v", "a")?.Category
+        Check(BrokenSubtitleReports.Build("1-2", "r", "DE", BrokenSubtitleReports.FewCues(7) + " ('x.srt')", "v")?.Category
               == BrokenSubtitleReports.CategoryIncomplete,
             "even a finding that is classified by its tail still lands right with a member name");
 
@@ -236,8 +242,8 @@ internal static class ReportingRun
             "the report goes to the site's report endpoint");
         Check(api.Contains("== 429", StringComparison.Ordinal) && api.Contains("ScribeReportOutcome.Busy", StringComparison.Ordinal),
             "a rate-limited report is reported back as deferred");
-        Check(api.Contains("ud.TryGetProperty(\"name\"", StringComparison.Ordinal),
-            "the attribution uses the account name, not the login mail");
+        Check(!api.Contains("AccountName", StringComparison.Ordinal),
+            "F-M1116: kein Kontoname wird gelesen oder gesendet");
 
         // --- 3c. a refusal is not a defect (measured 09.11.2026) ---------------
         string outcomeSource = Read(plugin, "Api/DownloadOutcome.cs");
@@ -307,10 +313,12 @@ internal static class ReportingRun
               && page.IndexOf("AllowAiTranslatedSubs", StringComparison.Ordinal) < 0,
             "F-M747: the runtime field stays, and no global report switch is left on the page");
         Check(Read(plugin, "Sources/Subdl/SubdlEngine.cs").Contains("FieldReportEnabled, \"Report\"", StringComparison.Ordinal)
-              && Read(plugin, "Sources/Tvst/TvstEngine.cs").Contains("FieldReportEnabled, \"Report\"", StringComparison.Ordinal),
-            "F-M747: both sources with a report route declare the tick in their own card");
-        Check(!Read(plugin, "Sources/Msub/MsubEngine.cs").Contains("reportEnabled", StringComparison.OrdinalIgnoreCase),
-            "F-M747: the source without a report route carries no tick");
+              && Read(plugin, "Sources/Tvst/TvstEngine.cs").Contains("FieldReportEnabled, \"Report\"", StringComparison.Ordinal)
+              && Read(plugin, "Sources/Msub/MsubEngine.cs").Contains("FieldReportEnabled, \"Report\"", StringComparison.Ordinal),
+            "F-M747/F-M1117: every source with a report route declares the tick in its own card");
+        Check(!Read(plugin, "Sources/Os/OsEngine.cs").Contains("reportEnabled", StringComparison.OrdinalIgnoreCase)
+              && !Read(plugin, "Sources/Subsource/SubsourceEngine.cs").Contains("reportEnabled", StringComparison.OrdinalIgnoreCase),
+            "F-M747: a source without a report route carries no tick");
 
         string summaryLine = Regex.Match(pipeline, @"{Reported} reported \(\{ReportsDeferred\} deferred\)").Value;
         Check(summaryLine.Length > 0, "the run summary names reports and deferrals");
