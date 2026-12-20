@@ -2608,24 +2608,6 @@
       "requirement": "F-M1090",
       "title": "Staffel-Index einmal lesen"
     },
-    "T672": {
-      "suite": "endpoints",
-      "checks": 6,
-      "requirement": "F-M1091",
-      "title": "Cache-Index in eigener Datei"
-    },
-    "T673": {
-      "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M1092",
-      "title": "Index führt die Sprache"
-    },
-    "T674": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M1093",
-      "title": "Index von aussen lesbar"
-    },
     "T675": {
       "suite": "endpoints",
       "checks": 3,
@@ -2841,6 +2823,12 @@
       "checks": 3,
       "requirement": "F-M1130",
       "title": "Dritter Strich ohne API -> Stundenfeuer; mit API bleibt die Zwangspause"
+    },
+    "T711": {
+      "suite": "endpoints",
+      "checks": 12,
+      "requirement": "F-M1131",
+      "title": "Cache-Index zurueckgenommen: Bestand kommt aus dem Verzeichnis"
     }
   }
 }

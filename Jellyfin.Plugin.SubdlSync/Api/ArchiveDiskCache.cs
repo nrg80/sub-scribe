@@ -172,9 +172,6 @@ public sealed class ArchiveDiskCache
     /// <param name="megabytes">Size ceiling in MB; 0 disables the cache.</param>
     public void Configure(string? dataFolder, int days, int megabytes)
     {
-        // F-M1091: the index lives next to the store and is configured together with the store.
-        Registry.CacheIndex.Configure(dataFolder);
-
         lock (_sync)
         {
             _ttlDays = days < 0 ? 0 : days;
@@ -239,7 +236,6 @@ public sealed class ArchiveDiskCache
                 var info = new FileInfo(path);
                 if (!info.Exists || info.Length == 0)
                 {
-                    IndexSafe(() => Registry.CacheIndex.Forget(KindOf(key), key)); // F-M1091
                     Misses++;
                     Log("miss \"{Key}\" — no archive on disk (F-M767)", key);
                     return false;
@@ -254,7 +250,6 @@ public sealed class ArchiveDiskCache
                     return false;
                 }
 
-                IndexSafe(() => Registry.CacheIndex.Touch(KindOf(key), key)); // F-M1091
                 bytes = File.ReadAllBytes(path);
 
                 // Touch: retention counts from the last USE, so a pack that keeps serving
@@ -338,7 +333,6 @@ public sealed class ArchiveDiskCache
                 string temp = path + ".tmp";
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
-                IndexSafe(() => Registry.CacheIndex.Record(KindOf(key), key, path, bytes.Length, language)); // F-M1091/F-M1092
                 Stores++;
                 Log(
                     "stored \"{Key}\" — {Bytes} B; {Count} archive(s) / {Total} B on disk (F-M767)",
@@ -623,13 +617,8 @@ public sealed class ArchiveDiskCache
             return 0;
         }
 
-        // F-M1091: the index knows the sum — the full pass is only the fallback now.
-        long summe = 0;
-        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out _, out summe)) && summe > 0)
-        {
-            return summe;
-        }
-
+        // F-M1131: the directory IS the answer. Measured on the operator's Pi: 4.800 entries cost
+        // 21,5 ms — cheaper than a second bookkeeping that can drift.
         try
         {
             return System.IO.Directory.EnumerateFiles(_directory, "*.zip")
@@ -652,13 +641,7 @@ public sealed class ArchiveDiskCache
             return 0;
         }
 
-        // F-M1091: count from the index, full pass only as fallback.
-        int anzahl = 0;
-        if (IndexSafe(() => Registry.CacheIndex.TryTotals(null, out anzahl, out _)) && anzahl > 0)
-        {
-            return anzahl;
-        }
-
+        // F-M1131: counted from the directory, see SizeBytes above.
         try
         {
             return System.IO.Directory.EnumerateFiles(_directory, "*.zip").Count();
@@ -682,40 +665,6 @@ public sealed class ArchiveDiskCache
     /// </summary>
     /// <param name="key">Logical cache key.</param>
     /// <returns>File name including the <c>.zip</c> suffix.</returns>
-    /// <summary>
-    /// F-M1091: the index is information, not a condition — an index whose dependency is missing in this
-    /// process (test runs load the plugin without <c>Microsoft.Data.Sqlite</c>) must not block an
-    /// access and must not terminate a process.
-    /// </summary>
-    private static bool IndexSafe(Func<bool> aktion)
-    {
-        try
-        {
-            return aktion();
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    private static void IndexSafe(Action aktion)
-    {
-        try
-        {
-            aktion();
-        }
-        catch (Exception)
-        {
-        }
-    }
-
-    /// <summary>
-    /// F-M1091: the kind of an entry. The extracted tracks share the store with the archives
-    /// but carry their own prefix — that way extraction and subtitle store stay separate in the index.
-    /// </summary>
-    private static string KindOf(string key)
-        => key.StartsWith("track-", StringComparison.Ordinal) ? "extract" : "archive";
 
     private string PathFor(string key)
     {
@@ -904,7 +853,6 @@ public sealed class ArchiveDiskCache
         try
         {
             File.Delete(path);
-            IndexSafe(() => Registry.CacheIndex.ForgetPath(path)); // F-M1091
             Removed++;
             Log("removed \"{File}\" — {Reason} (F-M767)", Path.GetFileName(path), reason);
         }

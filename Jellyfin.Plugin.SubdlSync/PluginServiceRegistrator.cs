@@ -70,19 +70,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // F-M729/F-M730: the credential does NOT live here any more. Each engine sets it from its own file
         // (`sources/<key>.json`) as soon as it uses the client — the plugin configuration is no
         // second store for the sources any more.
-        // F-M1091: only HERE does the real service run — the cache index stays off in test runs,
-        // because the native SQLite provider is not started there and a call would kill the process.
-        Registry.CacheIndex.MarkHostReady();
-        try
-        {
-            // F-M1091: the index is up from startup, not only from the first run — otherwise diagnostics
-            // report "off" although the store has long been filled.
-            Registry.CacheIndex.Configure(Plugin.Instance?.DataFolderPath);
-        }
-        catch (Exception)
-        {
-        }
-
         var api = new ScribeApiClient(http);
         // The handler is built before the client, but the client owns the log channel: route the
         // retry lines back into it so a hidden retry still shows up.

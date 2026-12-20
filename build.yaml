@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.5"
+version: "12.4.3.6"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.6: the cache index is withdrawn — the directory is the inventory again (21.5 ms for 4,800 entries), the diagnostics row counts the store itself, and no second bookkeeping can drift against the disk.
   v12.4.3.5: the third strike now splits by capability — a source without a quota endpoint (addic7ed, moviesubtitles, tvsubtitles, subf2m, yts-subs) leaves the run and gets its own fire on the hour rule (hour after next plus 5 to 35 minutes), while sources with a quota keep the JobSpacing pause.
   v12.4.3.4: addic7ed.com gets its own traffic light on the status tab — the ninth source was the only one without a row. The light knocks at the site (no account, no key) and sits between subf2m.co and tvsubtitles.net, following the order of the sources.
   v12.4.3.3: Auto-Sync is named as a key feature in the catalogue overview, the card text and the README; no behaviour change.

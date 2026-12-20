@@ -227,18 +227,54 @@ public class ScribeDiagnosticsController : ControllerBase
     /// <param name="db">The shared database access (only for the row count).</param>
     /// <returns>The measured values of the process.</returns>
     /// <summary>
-    /// F-M1091: the cache inventory as the index keeps it. Empty means: the index is off (process
-    /// without a native SQLite store) or not filled yet.
+    /// F-M1131 (operator instruction 20.12.2026: "Ich seh den sinn nicht"): the inventory is read from
+    /// the directory again. The index that used to carry it is gone — a scan of 4.800 entries cost
+    /// 21,5 ms on this host, and a second bookkeeping can drift against the disk it describes.
     /// </summary>
     /// <returns>One row per kind with count and size.</returns>
     private static string CacheIndexText(string? dataFolder)
     {
         try
         {
-            // F-M1091: diagnostics is where the operator looks — it must not call the index
-            // "off" just because no run has configured it since the start.
-            Registry.CacheIndex.Configure(dataFolder);
-            return Registry.CacheIndex.Describe();
+            string dir = System.IO.Path.Combine(dataFolder ?? string.Empty, "archive-cache");
+            if (!System.IO.Directory.Exists(dir))
+            {
+                return "cache index: no store";
+            }
+
+            int archiv = 0;
+            int tracks = 0;
+            long archivBytes = 0;
+            long trackBytes = 0;
+            foreach (string pfad in System.IO.Directory.EnumerateFiles(dir, "*.zip"))
+            {
+                var datei = new System.IO.FileInfo(pfad);
+                if (!datei.Exists)
+                {
+                    continue;
+                }
+
+                // The extracted tracks share the store with the archives and carry the prefix of
+                // their key (F-M1091); the prefix survives into the file name (F-M981).
+                if (datei.Name.StartsWith("track-", StringComparison.Ordinal))
+                {
+                    tracks++;
+                    trackBytes += datei.Length;
+                }
+                else
+                {
+                    archiv++;
+                    archivBytes += datei.Length;
+                }
+            }
+
+            return string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "cache index: archive {0} ({1:0.0} MB), extract {2} ({3:0.0} MB)",
+                archiv,
+                archivBytes / 1048576.0,
+                tracks,
+                trackBytes / 1048576.0);
         }
         catch (Exception)
         {

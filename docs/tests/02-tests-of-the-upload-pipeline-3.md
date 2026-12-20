@@ -85,11 +85,16 @@
 
 **T671:** Der Staffel-Index wird einmal gelesen (F-M1090). **4 Pruefungen** in `endpoints`. Die erste verlangt den gedeckelten Index, die zweite den Trefferpfad vor dem Lesen, die dritte das Fuellen nach Erfolg, die vierte die Freigabe am Laufende.
 
-**T672:** Der Cachebestand steht in einer eigenen Datenbank (F-M1091). **6 Pruefungen** in `endpoints`: eigene Datei, Schema mit `last_used`/`hits`, Zeile beim Ablegen, Treffer zieht nach, Loeschen/Ablauf raeumt die Zeile, Reset leert und Refresh schreibt neu.
 
-**T673:** Der Cache-Index fuehrt die Sprache (F-M1092). **4 Pruefungen** in `endpoints`: Spalte im Schema, Nachziehen bei bestehender Datei, Ableitung aus dem Schluessel, Durchreichen aus dem Abruf.
 
-**T674:** Der Cache-Index ist von aussen lesbar (F-M1093). **2 Pruefungen** in `endpoints`: die Diagnose traegt das Feld, und es kommt aus dem Index.
+
+**T672:** Der Cachebestand stand in einer eigenen Datenbank (F-M1091). **Aufgegangen in T711**: der Index ist mit F-M1131 zurueckgenommen, die Nummer bleibt fuer die lueckenlose Zaehlung stehen.
+
+**T673:** Der Cache-Index fuehrte die Sprache (F-M1092). **Aufgegangen in T711**: mit dem Index entfaellt die Spalte, die Sprache wird nur noch durchgereicht.
+
+**T674:** Der Cache-Index war von aussen lesbar (F-M1093). **Aufgegangen in T711**: die Diagnosezeile bleibt, sie liest seither das Verzeichnis.
+
+**T711:** Der Cache-Index ist zurueckgenommen (F-M1131). **12 Pruefungen** in `endpoints`. Geprueft wird: die Indexdatei fehlt, kein Code greift mehr auf einen Index zu, Bestand und Groesse kommen aus dem Verzeichnis. Dazu das Feld der Diagnose, das selbst zaehlt und Archive von Tracks am Praefix `track-` trennt. Treffer und atomares Ablegen sind unveraendert, kein `Forget` mehr, der Db-Reset bleibt. Die Sprache wird durchgereicht, aber nicht mehr gefuehrt.
 
 **T675:** Die ZIP-Bytes werden einmal gehalten (F-M1094). **3 Pruefungen** in `endpoints`: der Vorrat ist gedeckelt, der Treffer steht vor dem Plattenzugriff, und die Freigabe raeumt ihn mit ab.
 

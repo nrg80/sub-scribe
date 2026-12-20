@@ -172,16 +172,8 @@ public class ScribeDatabaseRefreshTask : IScheduledTask
                 archiv.Configure(dataDir, Configuration.ArchiveCacheBounds.Days(cfg.DownloadArchiveCacheDays), Configuration.ArchiveCacheBounds.Megabytes(cfg.DownloadArchiveCacheMaxMb));
                 int archivWeg = archiv.Trim();
 
-                // F-M1091: the cache index is RE-WRITTEN here. The disk is the truth, the
-                // index follows it: vanished files drop out of it, new ones enter.
-                // Without this anchor the index would never become complete again after a reset.
-                int indexZeilen = Registry.CacheIndex.Rebuild(
-                    archiv.DirectoryPath ?? string.Empty, "*.zip");
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe-Refresh] cache index rewritten — {Rows} archive/track entrie(s) on disk (F-M1091).",
-                    indexZeilen);
-
+                // F-M1131: there is no second bookkeeping any more. The trim above already walks
+                // the directory and reports what it found (F-M767) — that IS the inventory.
                 int tmdbWeg = Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Trim();
 
                 // F-M963: the old TMDb store is removed seven days after the move. It is the
