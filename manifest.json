@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.11",
-        "changelog": "v12.4.3.11: while a direction works, its lamp shows the run — the bar and the worker row now read from the same source.",
+        "version": "12.4.3.12",
+        "changelog": "v12.4.3.12: a quota reset that lands on another day now names the day — \"resets 1:00 AM\" alone read like the same night.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.11-dev/Jellyfin.Plugin.SubdlSync_12.4.3.11.zip",
-        "checksum": "6314399cf1477839d67cee37044ed329",
-        "timestamp": "2026-12-21T08:03:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.12-dev/Jellyfin.Plugin.SubdlSync_12.4.3.12.zip",
+        "checksum": "1b823d53daac030b9f09632ef37bf3c2",
+        "timestamp": "2026-12-21T20:51:51Z"
       }
     ]
   }
