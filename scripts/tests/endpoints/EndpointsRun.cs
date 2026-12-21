@@ -7165,6 +7165,18 @@ internal static class Program
                 "if (_key.Length == 0)") == 1,
             "die Pruefung steht hinter dem ersten Netzzugriff");
 
+        // F-M1134 (Betreiber 21.12.2026: "Run wenn die Ampel nicht auf run steht irritiert mich"):
+        // der Balken bewegt sich nur, solange die Ampel fuer diese Richtung "run" sagt.
+        var seite=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1134: die Seite merkt sich den Zustand jeder Ampel",
+            seite.Contains("window.subdlWorkerOutcomes", StringComparison.Ordinal)
+            && seite.Contains("window.subdlWorkerOutcomes[workers[wi].Id]", StringComparison.Ordinal),
+            "der Ampelzustand wird nicht gehalten");
+        Check("F-M1134: der Balken fragt die Ampel, bevor er laeuft",
+            CountOccurrences(seite, "ampele === 'run'") == 1
+            && seite.Contains("var laeuft = !!s.running && (!ampele || ampele === 'run');", StringComparison.Ordinal),
+            "der Balken laeuft ohne die Ampel");
+
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");
