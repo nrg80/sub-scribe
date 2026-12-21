@@ -7165,6 +7165,22 @@ internal static class Program
                 "if (_key.Length == 0)") == 1,
             "die Pruefung steht hinter dem ersten Netzzugriff");
 
+        // F-M1135 (Betreiber 21.12.2026: "beides sollte reflektieren was gerade passiert"):
+        // waehrend eine Richtung laeuft, ist der Laufzeitzustand die Wahrheit fuer die Ampel.
+        var status=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M1135: die Ampel liest den Laufzeitzustand",
+            status.Contains("Registry.LiveRunProgress.Get(upload: false)", StringComparison.Ordinal)
+            && status.Contains("Registry.LiveRunProgress.Get(upload: true)", StringComparison.Ordinal),
+            "der Laufzeitzustand wird nicht gelesen");
+        Check("F-M1135: der Zustand wird je Richtung ueberschrieben",
+            status.Contains("Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload)", StringComparison.Ordinal)
+            && status.Contains("return Registry.WorkerRunRegistry.Outcome.Running;", StringComparison.Ordinal),
+            "die Ueberschreibung fehlt");
+        Check("F-M1135: die Zeile zeigt den Laufzeittakt statt des alten Grundes",
+            status.Contains("return download.Text();", StringComparison.Ordinal)
+            && status.Contains("return upload.Text();", StringComparison.Ordinal),
+            "der Laufzeittakt fehlt");
+
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");

@@ -116,3 +116,4 @@
 
 **T691:** Die Quittung haengt an der Folge (F-M1111). **2 Pruefungen** in `endpoints`: der Folgenschluessel wird gebildet, und die Skip-Frage liest ihn vor der Dateiebene.
 
+**T713:** Die Ampel zeigt waehrend des Laufs den Lauf (F-M1135). **3 Pruefungen** in `endpoints`. Geprueft wird: der Endpunkt liest den Laufzeitzustand, der Zustand wird je Richtung ueberschrieben, und die Zeile daneben zeigt den Takt statt des alten Grundes.

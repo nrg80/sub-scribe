@@ -2841,6 +2841,12 @@
       "checks": 3,
       "requirement": "F-M1133",
       "title": "wyzie prueft den Schluessel vor dem Aufruf"
+    },
+    "T713": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1135",
+      "title": "die Ampel zeigt waehrend des Laufs den Lauf"
     }
   }
 }

@@ -589,6 +589,54 @@ public class ScribeStatusController : ControllerBase
     /// </summary>
     /// <returns>One entry per worker with its last run.</returns>
     /// <summary>F-M401: true when this row describes a run that is in flight right now.</summary>
+    /// <summary>
+    /// F-M1135: the outcome of a worker for the moment it is asked. A direction that is working
+    /// now answers "run", whatever the stored row says — the two displays then read from one source.
+    /// </summary>
+    /// <param name="id">The worker key.</param>
+    /// <param name="stored">The stored outcome of the last finished run.</param>
+    /// <param name="download">The live download run.</param>
+    /// <param name="upload">The live upload run.</param>
+    /// <returns>"run" while that direction works, otherwise the stored value.</returns>
+    private static string LiveOutcome(string id, string stored, Registry.LiveRunSnapshot download, Registry.LiveRunSnapshot upload)
+    {
+        if (string.Equals(id, Registry.WorkerRunRegistry.DownloadWorkerKey, StringComparison.Ordinal) && download.Running)
+        {
+            return Registry.WorkerRunRegistry.Outcome.Running;
+        }
+
+        if (string.Equals(id, Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal) && upload.Running)
+        {
+            return Registry.WorkerRunRegistry.Outcome.Running;
+        }
+
+        return stored;
+    }
+
+    /// <summary>
+    /// F-M1135: the line beside the lamp while the direction works — the progress text of that run.
+    /// Without it the row would read "run" and still carry the reason of the last finished run.
+    /// </summary>
+    /// <param name="id">The worker key.</param>
+    /// <param name="stored">The stored detail.</param>
+    /// <param name="download">The live download run.</param>
+    /// <param name="upload">The live upload run.</param>
+    /// <returns>The live text while that direction works, otherwise the stored text.</returns>
+    private static string LiveDetail(string id, string stored, Registry.LiveRunSnapshot download, Registry.LiveRunSnapshot upload)
+    {
+        if (string.Equals(id, Registry.WorkerRunRegistry.DownloadWorkerKey, StringComparison.Ordinal) && download.Running)
+        {
+            return download.Text();
+        }
+
+        if (string.Equals(id, Registry.WorkerRunRegistry.UploadWorkerKey, StringComparison.Ordinal) && upload.Running)
+        {
+            return upload.Text();
+        }
+
+        return stored;
+    }
+
     private static bool IsLive(Data.WorkerRunEntity row)
         => string.Equals(row.Outcome, Registry.WorkerRunRegistry.Outcome.Running, StringComparison.Ordinal);
 
@@ -703,6 +751,14 @@ public class ScribeStatusController : ControllerBase
         var workerFires = new System.Collections.Generic.Dictionary<string, DateTime>(pendingFires, StringComparer.Ordinal);
         workerFires.Remove("SubDLPostprocessTask");
 
+        // F-M1135 (operator 21.12.2026, verbatim: "beides sollte reflektieren was gerade passiert"):
+        // while a direction works, its lamp IS the live state. The stored row is written when the run
+        // ends — and a deferral can be stored while the queue is still being worked through — so the
+        // page showed "defer" beside a moving bar on 21.12. The live progress is the truth for the
+        // moment; the row stays the truth for a finished run.
+        var liveDownload = Registry.LiveRunProgress.Get(upload: false);
+        var liveUpload = Registry.LiveRunProgress.Get(upload: true);
+
         // F-M881 (operator instruction 02.12.2026, verbatim: "The recovery fire belongs only in the workers
         // line and only when it is due. Nobody gave the order to write that in there"): the
         // restart belongs to the workers list, not in the quota box. Only a
@@ -732,8 +788,8 @@ public class ScribeStatusController : ControllerBase
                 r.Name,
                 Started = r.Started?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Ended = r.Ended?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                r.Outcome,
-                r.Detail,
+                Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload),
+                Detail = LiveDetail(r.Id, r.Detail, liveDownload, liveUpload),
                 // F-M401 (operator order 02.11.2026): while a worker runs, the dry flag is the LIVE one.
                 // The stored row is written when the run ENDS ("run" can also be written by the wait cap
                 // of a cycle that is still working), so reading the row alone left "run" without the
