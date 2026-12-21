@@ -585,3 +585,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T654:** Eine auslaufende Generation laesst ihren Kontext los (F-M1072), in `endpoints`. **2 Prüfungen**: das Abhaengen nennt alle sechs Registries, und ein Dienst am Anwendungsende ruft es.
 
 **T655:** Der Index eines Scans lebt einen Lauf (F-M1073), in `endpoints`. **2 Prüfungen**: die Registratur kann ihren Index freigeben, und der Seeder tut es am Laufende.
+
+**T714:** Die Reset-Zeile nennt den Tag (F-M1136). **3 Pruefungen** in `endpoints`. Geprueft wird: der Tagesformatierer vergleicht mit dem laufenden Tag, die Quellenzeile nutzt ihn, und der Sammelblock des SubDL-Kontingents ebenfalls.

@@ -7165,6 +7165,20 @@ internal static class Program
                 "if (_key.Length == 0)") == 1,
             "die Pruefung steht hinter dem ersten Netzzugriff");
 
+        // F-M1136 (Betreiber 21.12.2026: "Nur datum in Zeile", danach "Fuer alle api quotas dann"):
+        // eine Reset-Zeile nennt den Tag, wenn der Reset auf einen anderen Tag faellt.
+        var seiteQuota=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1136: die Reset-Zeile kennt den Tag",
+            seiteQuota.Contains("var subdlFmtReset = function (iso)", StringComparison.Ordinal)
+            && seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
+            "der Tagesvergleich fehlt");
+        Check("F-M1136: die Quellenzeile nutzt den Tagesformatierer",
+            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal),
+            "die Quellenzeile formatiert weiter ohne Tag");
+        Check("F-M1136: der Sammelblock nutzt denselben Formatierer",
+            seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
+            "der Sammelblock formatiert weiter ohne Tag");
+
         // F-M1135 (Betreiber 21.12.2026: "beides sollte reflektieren was gerade passiert"):
         // waehrend eine Richtung laeuft, ist der Laufzeitzustand die Wahrheit fuer die Ampel.
         var status=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));

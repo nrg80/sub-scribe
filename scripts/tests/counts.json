@@ -2847,6 +2847,12 @@
       "checks": 3,
       "requirement": "F-M1135",
       "title": "die Ampel zeigt waehrend des Laufs den Lauf"
+    },
+    "T714": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1136",
+      "title": "die Reset-Zeile nennt den Tag"
     }
   }
 }

@@ -1134,6 +1134,22 @@
                 return day + ' ' + time;
             };
 
+            // F-M1136 (operator 21.12.2026, verbatim: "Nur datum in Zeile"): a reset that lands on
+            // ANOTHER day must name that day. The row read "resets 1:00:00 AM" at 20:45 and looked
+            // like a comeback in four hours of the same night — the pool comes back tomorrow.
+            var subdlFmtReset = function (iso) {
+                var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
+                if (isNaN(d.getTime())) { return ''; }
+                var zeit = subdlFmtTime(d);
+                var jetzt = new Date();
+                var heute = d.getFullYear() === jetzt.getFullYear()
+                    && d.getMonth() === jetzt.getMonth()
+                    && d.getDate() === jetzt.getDate();
+                if (heute) { return zeit; }
+                var tag = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.';
+                return tag + ' ' + zeit;
+            };
+
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
             function subdlShowTab(tab) {
                 var sections = document.querySelectorAll('.subdl-tab');
@@ -1917,7 +1933,7 @@ workers.forEach(function (w) {
                             : (z.direction === 'requests' ? (name + ' requests')
                             : (name + ' ' + (z.direction || 'requests')));
                         var wann = z.resetAtUtc && !isNaN(new Date(z.resetAtUtc).getTime())
-                            ? subdlFmtTime(z.resetAtUtc) : '';
+                            ? subdlFmtReset(z.resetAtUtc) : '';
                         teile.push(subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason));
                     }
                     block.innerHTML = teile.join('');
@@ -1965,7 +1981,8 @@ workers.forEach(function (w) {
                     subdlQ += (subdlQ.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
                     fetch(subdlQ, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); }).then(function (res) {
                         function resetLocal(iso) {
-                            return isNaN(new Date(iso).getTime()) ? '' : subdlFmtTime(iso);
+                            // F-M1136: auch hier gilt der Tag, wenn der Reset auf einen anderen Tag faellt.
+                            return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);
                         }
                         var loc = (res && res.local) || {};
                         // The CAUSE is the server's own wording ("download quota/rate limit — rescheduled",
