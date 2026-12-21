@@ -1580,18 +1580,6 @@
                             var list = document.querySelector('#WorkerRunList');
                             if (!list) { return; }
                             var workers = (d && d.Workers) || [];
-                            // F-M1134 (operator 21.12.2026, verbatim: "Run wenn die Ampel nicht auf run
-                            // steht irritiert mich"): the bar and the lamp must not tell two stories. The
-                            // progress endpoint carries its own "running" flag, the lamp carries the stored
-                            // worker row; on 21.12. the bar stood at 1 694 of 1 694 while the Download row
-                            // already read "defer". The row state is kept here, and the bar asks for it
-                            // before it moves.
-                            window.subdlWorkerOutcomes = window.subdlWorkerOutcomes || {};
-                            for (var wi = 0; wi < workers.length; wi++) {
-                                if (workers[wi] && workers[wi].Id) {
-                                    window.subdlWorkerOutcomes[workers[wi].Id] = workers[wi].Outcome || '';
-                                }
-                            }
                             var line = document.querySelector('#WorkersLine');
                             if (line) {
                                 line.textContent = 'The last run of each worker.';
@@ -1841,10 +1829,7 @@ workers.forEach(function (w) {
                         var links = document.createElement('span');
                         links.textContent = name;
                         var rechts = document.createElement('span');
-                        // F-M1134: the bar moves only while the lamp for this direction says "run".
-                        var richtung = (name === 'Download') ? 'SubdlSyncDownloadTask' : 'SubdlSyncUploadTask';
-                        var ampele = (window.subdlWorkerOutcomes || {})[richtung];
-                        var laeuft = !!s.running && (!ampele || ampele === 'run');
+                        var laeuft = !!s.running;
                         function zahl(v) { var n = Number(v); return isFinite(n) ? n : 0; }
                         var total = zahl(s.total);
                         var done = zahl(s.done);

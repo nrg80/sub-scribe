@@ -2841,12 +2841,6 @@
       "checks": 3,
       "requirement": "F-M1133",
       "title": "wyzie prueft den Schluessel vor dem Aufruf"
-    },
-    "T713": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M1134",
-      "title": "der Balken laeuft nur bei Ampel run"
     }
   }
 }

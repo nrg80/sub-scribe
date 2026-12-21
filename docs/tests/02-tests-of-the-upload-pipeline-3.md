@@ -116,5 +116,3 @@
 
 **T691:** Die Quittung haengt an der Folge (F-M1111). **2 Pruefungen** in `endpoints`: der Folgenschluessel wird gebildet, und die Skip-Frage liest ihn vor der Dateiebene.
 
-
-**T713:** Der Balken laeuft nur bei Ampel 'run' (F-M1134). **2 Pruefungen** in `endpoints`. Geprueft wird: die Seite haelt den Zustand jeder Ampel, und der Balken fragt ihn vor jeder Bewegung.
