@@ -2432,7 +2432,9 @@ workers.forEach(function (w) {
                         var dLampe = d.Light || d.light || 'grey';
                         var dText = d.Message || d.message || '';
                         row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(dLampe).toLowerCase()] || colors.grey) + ';"></span>' +
-                            '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
+                            // F-M1138: the stream (F-M1099) writes camelCase — `libraryName`. Only reading
+                            // `LibraryName` left the name empty and the fallback printed a bare "?".
+                            '<span class="subdl-label">' + (d.LibraryName || d.libraryName || d.Path || d.path || '?') + '</span>' +
                             // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
                             '<span class="subdl-msg">' + dText + '</span>';
                         dirList.appendChild(row);

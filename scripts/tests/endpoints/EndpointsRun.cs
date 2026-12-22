@@ -7166,6 +7166,17 @@ internal static class Program
                 "if (_key.Length == 0)") == 1,
             "die Pruefung steht hinter dem ersten Netzzugriff");
 
+        // F-M1138 (Betreiber 22.12.2026: "Bei libary dirs steht in letzter Zeit ein Fragezeichen"):
+        // der Strom schreibt camelCase, die Seite las nur PascalCase — der Name fiel auf "?" zurueck.
+        var seite1138=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1138: die Bibliothekszeile liest den Namen in beiden Schreibweisen",
+            seite1138.Contains("(d.LibraryName || d.libraryName || d.Path || d.path || '?')", StringComparison.Ordinal),
+            "der Name faellt weiter auf das Fragezeichen zurueck");
+        Check("F-M1138: der Strom liefert den Namen klein geschrieben",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
+            "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
+
         // F-M1137 (Betreiber 22.12.2026: "Klingt nicht nach einmal"): der Tageszaehler von /usage
         // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
         var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));
