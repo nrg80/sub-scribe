@@ -7165,6 +7165,33 @@ internal static class Program
                 "if (_key.Length == 0)") == 1,
             "die Pruefung steht hinter dem ersten Netzzugriff");
 
+        // F-M1137 (Betreiber 22.12.2026: "Klingt nicht nach einmal"): der Tageszaehler von /usage
+        // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
+        var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));
+        Check("F-M1137: der Entscheid ist rein und kennt drei Faelle",
+            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset? resetAtUtc, DateTimeOffset jetzt, bool held, long? probeReset)", StringComparison.Ordinal)
+            && wyzieZustand.Contains(": Entscheid.Probe;", StringComparison.Ordinal),
+            "der reine Entscheid fehlt");
+        Check("F-M1137: gehalten sperrt, offener Topf fragt normal",
+            wyzieZustand.Contains("if (held)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("if (balance > 0)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("return probeReset == frist.ToUnixTimeSeconds() ? Entscheid.Gesperrt : Entscheid.Probe;", StringComparison.Ordinal),
+            "die Regeln stehen nicht im Entscheid");
+        var wyzieStatusQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieStatus.cs"));
+        Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
+            wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
+            && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),
+            "der Vermerk vor der Probe fehlt");
+        var wyzieEngineQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1137: die Probe kostet eine Anfrage, nicht vier",
+            wyzieEngineQuelle.Contains("bibliotheken = new[] { bibliotheken[0] };", StringComparison.Ordinal)
+            && wyzieEngineQuelle.Contains("verbraucht.Pending = false;", StringComparison.Ordinal),
+            "die Einzelanfrage der Probe fehlt");
+        var rucksetzQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
+        Check("F-M1137: ein Plugin-Reset nimmt den Probe-Vermerk mit",
+            rucksetzQuelle.Contains("\"wyzie-quota-state.json\"", StringComparison.Ordinal),
+            "der Vermerk ueberlebt den Reset");
+
         // F-M1136 (Betreiber 21.12.2026: "Nur datum in Zeile", danach "Fuer alle api quotas dann"):
         // eine Reset-Zeile nennt den Tag, wenn der Reset auf einen anderen Tag faellt.
         var seiteQuota=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));

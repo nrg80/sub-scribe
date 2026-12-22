@@ -698,7 +698,9 @@ public class ScribeReset : ControllerBase
         "download-search-state.json",
         "download-search-meta.json",
         "id-not-found-state.json",
-        "qa-fail-state.json"
+        "qa-fail-state.json",
+        // F-M1137: the wyzie probe belongs to a reset window — a plugin reset takes it along.
+        "wyzie-quota-state.json"
 
         // F-M983: "cycle-queues.json" is NO longer listed here. The file is not legacy data but
         // running state of the dispatcher: it used to be renamed while the dispatcher kept

@@ -2853,6 +2853,12 @@
       "checks": 3,
       "requirement": "F-M1136",
       "title": "die Reset-Zeile nennt den Tag"
+    },
+    "T715": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1137",
+      "title": "genau eine Probe je Reset-Fenster"
     }
   }
 }

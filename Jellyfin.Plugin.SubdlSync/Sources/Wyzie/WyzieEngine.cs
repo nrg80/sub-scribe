@@ -292,6 +292,21 @@ public sealed class WyzieEngine : ISourceEngine
 
         var kandidaten = new List<SourceCandidate>();
 
+        // F-M1137: a probe owed from an expired reset window costs ONE request, not one per sub-source.
+        // The state file says whether such a probe is pending; the first answer settles it, whatever it says.
+        IReadOnlyList<string> bibliotheken = Libraries;
+        string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
+        bool probe = false;
+        if (ordner.Length > 0)
+        {
+            WyzieQuotaState.Zustand gemerkt = WyzieQuotaState.Lies(ordner);
+            if (gemerkt.Pending && bibliotheken.Count > 1)
+            {
+                bibliotheken = new[] { bibliotheken[0] };
+                probe = true;
+            }
+        }
+
         foreach (string sprache in request.Languages)
         {
             string? siteCode = WyzieLanguages.ToSite(sprache);
@@ -305,7 +320,7 @@ public sealed class WyzieEngine : ISourceEngine
                 .SearchAsync(
                     kennung,
                     siteCode,
-                    Libraries,
+                    bibliotheken,
                     ExcludeMachine,
                     request.Season,
                     request.Episode,
@@ -313,8 +328,18 @@ public sealed class WyzieEngine : ISourceEngine
                     ct)
                 .ConfigureAwait(false);
 
+            if (probe)
+            {
+                // Spent, not repeated: the window keeps its probe whether this answer was a hit, an
+                // empty box or a refusal. One read, one write — no second look at the file.
+                WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+                verbraucht.Pending = false;
+                WyzieQuotaState.Schreib(ordner, verbraucht);
+                probe = false;
+            }
+
             _context.Trace?.Invoke(
-                $"wyzie Suche \"{kennung}\" [{siteCode}] über {string.Join(",", Libraries)} — "
+                $"wyzie Suche \"{kennung}\" [{siteCode}] über {string.Join(",", bibliotheken)} — "
                 + $"{antwort.Hits.Count} Treffer (HTTP {antwort.Status}, Kosten {_client.LastCost})");
 
             if (antwort.Status == 429 || antwort.Status == 402)
