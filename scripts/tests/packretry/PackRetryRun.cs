@@ -454,8 +454,10 @@ internal static class Program
             "F-M421: an id that came with the answer is named too, not only a fetched one");
         Check(upload.Contains("deferred upload ids: {Hit} of {Open} assigned with one list fetch (F-M588)", StringComparison.Ordinal),
             "F-M421: the fetch that brings the ids names what it assigned");
-        Check(upload.Contains("still have no SubDL id", StringComparison.Ordinal)
-              && upload.Contains("no handle to delete them", StringComparison.Ordinal),
+        // F-M412: the deletion of a single beside its pack was given up — the warning names the gap in
+        // the record, not a missing delete handle.
+        Check(upload.Contains("stayed without SubDL id", StringComparison.Ordinal)
+              && upload.Contains("the uploads themselves went up", StringComparison.Ordinal),
             "F-M421: an upload without an id warns instead of staying silent");
         Check(coordPackSrc.Contains("no pack id for {Imdb} S{Season}", StringComparison.Ordinal),
             "F-M421: a pack without an id names the fallback to its name");

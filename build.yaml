@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.13"
+version: "12.4.3.14"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.14: deleting the single once a pack replaces it is gone from the code — the docs and the warning followed.
   v12.4.3.13: wyzie's day pool is probed once per reset window — the counter only rolls over on the next billed request, which a reader never sends.
   v12.4.3.12: a quota reset that lands on another day now names the day — "resets 1:00 AM" alone read like the same night.
   v12.4.3.11: while a direction works, its lamp shows the run — the bar and the worker row now read from the same source.

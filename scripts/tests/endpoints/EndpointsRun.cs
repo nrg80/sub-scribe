@@ -2545,7 +2545,8 @@ internal static class Program
             && registrySource588.Contains("SourceStore.SetDeferredUploadId(", StringComparison.Ordinal)
             && uploadSource588.Contains("Registry.SetDeferredSubdlId(", StringComparison.Ordinal)
             && uploadSource588.Contains("new Sources.SourceSubmissionQuery(Published: true, MaxPages: 2)", StringComparison.Ordinal)
-            && uploadSource588.Contains("their singles stay beside a pack that replaces them", StringComparison.Ordinal));
+            // F-M412: die Meldung nennt seit dem Rueckbau die Luecke im Vermerk, nicht mehr das Loeschen.
+            && uploadSource588.Contains("stayed without SubDL id", StringComparison.Ordinal));
 
         // --- F-M587: Quellen gleichzeitig, mySubtitles nur Seite 1 --------------------------------
         var uploadSource587 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
