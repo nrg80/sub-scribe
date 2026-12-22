@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.13",
-        "changelog": "v12.4.3.13: wyzie's day pool is probed once per reset window — the counter only rolls over on the next billed request, which a reader never sends.",
+        "version": "12.4.3.14",
+        "changelog": "v12.4.3.14: deleting the single once a pack replaces it is gone from the code — the docs and the warning followed.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.13-dev/Jellyfin.Plugin.SubdlSync_12.4.3.13.zip",
-        "checksum": "e729002803340bb2e41c24f89e34ad10",
-        "timestamp": "2026-12-22T05:44:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.14-dev/Jellyfin.Plugin.SubdlSync_12.4.3.14.zip",
+        "checksum": "4046d092024751e62d18c00ceb057a56",
+        "timestamp": "2026-12-22T08:04:23Z"
       }
     ]
   }
