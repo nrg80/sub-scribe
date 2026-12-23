@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.17",
-        "changelog": "v12.4.3.17: wyzie answers both hearing-impaired sides in one request, so a title costs one call instead of two.",
+        "version": "12.4.3.18",
+        "changelog": "v12.4.3.18: a series is resolved once instead of once per episode — addic7ed, tvsubtitles and moviesubtitles.org keep their number per series.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.17-dev/Jellyfin.Plugin.SubdlSync_12.4.3.17.zip",
-        "checksum": "1e6c1bb036d9b52e2520396ac1b49802",
-        "timestamp": "2026-12-23T16:03:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.18-dev/Jellyfin.Plugin.SubdlSync_12.4.3.18.zip",
+        "checksum": "b1dc8fc939472b62cd9bc973b48f9c74",
+        "timestamp": "2026-12-23T17:13:31Z"
       }
     ]
   }
