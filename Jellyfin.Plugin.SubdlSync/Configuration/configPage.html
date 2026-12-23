@@ -1146,7 +1146,10 @@
                     && d.getMonth() === jetzt.getMonth()
                     && d.getDate() === jetzt.getDate();
                 if (heute) { return zeit; }
-                var tag = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.';
+                // F-M1140 (operator 23.12.2026: "die Datumsangabe am api balken ist immer noch nicht auf
+                // das Format angewendet was wir anderswo benutzen"): same numeric date as the rest of the
+                // page (`subdlFmtDateTime`, en-US: 12/24/2026), not the dotted German form built here.
+                var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });
                 return tag + ' ' + zeit;
             };
 

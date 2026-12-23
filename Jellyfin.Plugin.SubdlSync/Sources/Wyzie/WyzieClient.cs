@@ -99,7 +99,7 @@ public sealed class WyzieClient
     /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
     public async Task<WyzieAnswer> SearchAsync(
         string imdbId,
-        string language,
+        string? language,
         IReadOnlyList<string> sources,
         bool excludeMachine,
         int? season,
@@ -109,8 +109,15 @@ public sealed class WyzieClient
     {
         ResetStatus();
 
-        string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim())
-            + "&language=" + Uri.EscapeDataString(language);
+        string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
+
+        // F-M1139: no language in the query = every language in one answer. The API answers rows in
+        // all languages when the parameter is absent (measured 23.12.2026: 330 rows, dozens of
+        // languages, still ONE request). The caller narrows afterwards from the same answer.
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            adresse += "&language=" + Uri.EscapeDataString(language);
+        }
 
         if (sources.Count > 0)
         {

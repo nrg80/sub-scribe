@@ -74,6 +74,10 @@
 
 **T716:** Der Bibliotheksname steht in beiden Schreibweisen (F-M1138). **2 Pruefungen** in `endpoints`: die Seite liest `LibraryName`/`libraryName`/`Path`/`path`, und der Strom schreibt nachweislich camelCase (`JsonSerializerDefaults.Web`).
 
+**T717:** wyzie wird einmal je Titel ohne Sprachfilter gefragt (F-M1139). **3 Pruefungen** in `endpoints`: der Motor uebergibt `null` statt einer Sprache, der Client laesst `&language=` bei fehlender Angabe weg, und die Treffer werden lokal ueber `WyzieLanguages.FromSite` nach Haussprache gesiebt.
+
+**T718:** Das Reset-Datum am Kontinentbalken traegt das Seitenformat (F-M1140). **2 Pruefungen** in `endpoints`: die Zeile baut ihr Datum mit `toLocaleDateString('en-US', …)`, und die alte Punktform kommt im Code nicht mehr vor.
+
 **T683:** Die Seite malt beide Schreibweisen der Statuszeile (F-M1102). **3 Pruefungen** in `gui-structure`: `malen` liest `Light` und `light`, die Verzeichnisliste ebenso, und der Strompfad ruft dieselbe Malfunktion.
 
 **T685:** Jede Statuszeile malt zuerst ihren eigenen Abruf (F-M1105). **3 Pruefungen** in `gui-structure`: `subdlLoadStatus` ruft `einzeln()` auf, bevor der Strom geöffnet wird; der Strom-Zweig hat keinen Rückfall mehr auf `einzeln()`; und `einzeln` fragt jede der acht Quellen einzeln ab.

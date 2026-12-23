@@ -7177,6 +7177,32 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1139 (Betreiber 23.12.2026: "Season plus sprachen alle hits und die Kandidatenliste in den
+        // api cache?"): wyzie rechnet je Unterquelle ab, deshalb EIN Aufruf ohne Sprachfilter statt
+        // einem Aufruf je Sprache.
+        var wyzieEngine1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        var wyzieClient1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1139: der Motor fragt ohne Sprachfilter an",
+            wyzieEngine1139.Contains("kennung,\n                null,", StringComparison.Ordinal)
+            || wyzieEngine1139.Contains("kennung,\r\n                null,", StringComparison.Ordinal),
+            "der Motor uebergibt weiter eine Sprache — dann kostet jede Sprache eigene Aufrufe");
+        Check("F-M1139: der Client laesst den Sprachparameter weg, wenn keiner gefragt ist",
+            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal),
+            "der Client haengt &language= unbedingt an");
+        Check("F-M1139: die Treffer werden lokal nach Haussprache gesiebt",
+            wyzieEngine1139.Contains("WyzieLanguages.FromSite(treffer.Language)", StringComparison.Ordinal),
+            "ohne lokale Sprachpruefung kaemen fremde Sprachen als Kandidaten");
+
+        // F-M1140 (Betreiber 23.12.2026): die Reset-Zeile am Kontingentbalken traegt dasselbe Datum wie
+        // der Rest der Seite (en-US, 12/24/2026), nicht die deutsche Punktform.
+        var seite1140 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1140: die Reset-Zeile nutzt das Seitenformat",
+            seite1140.Contains("var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal),
+            "die Reset-Zeile baut ihr Datum weiter selbst");
+        Check("F-M1140: die alte Punktform ist weg",
+            !seite1140.Contains("('0' + (d.getMonth() + 1)).slice(-2) + '.';", StringComparison.Ordinal),
+            "die deutsche Punktform steht noch im Code");
+
         // F-M1137 (Betreiber 22.12.2026: "Klingt nicht nach einmal"): der Tageszaehler von /usage
         // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
         var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));

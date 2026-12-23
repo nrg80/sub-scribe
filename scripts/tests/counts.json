@@ -2865,6 +2865,18 @@
       "checks": 2,
       "requirement": "F-M1138",
       "title": "Bibliotheksname in beiden Schreibweisen"
+    },
+    "T717": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1139",
+      "title": "wyzie fragt einmal ohne Sprachfilter"
+    },
+    "T718": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1140",
+      "title": "Reset-Datum im Seitenformat"
     }
   }
 }

@@ -15,6 +15,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Language;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 
@@ -307,99 +308,119 @@ public sealed class WyzieEngine : ISourceEngine
             }
         }
 
+        // F-M1139 (Betreiber 23.12.2026: "Season plus Sprachen alle Hits und die Kandidatenliste in den
+        // api cache"): ONE question, no language in it. Measured on the live API the same day:
+        // `language=en,de` costs one request; without the parameter the answer carries every language
+        // (330 rows, dozens of languages) and is still ONE request. The request is therefore asked
+        // once and the requested languages are narrowed out of that one answer — instead of one
+        // request per language, which cost four requests per language and library.
+        var gewuenscht = new HashSet<string>(StringComparer.Ordinal);
         foreach (string sprache in request.Languages)
         {
-            string? siteCode = WyzieLanguages.ToSite(sprache);
-            if (siteCode is null)
+            string? kanonisch = LanguageMapper.Canonical(sprache);
+            if (kanonisch is null)
             {
                 _context.Trace?.Invoke($"wyzie kennt die Sprache '{sprache}' nicht");
                 continue;
             }
 
-            WyzieAnswer antwort = await _client
-                .SearchAsync(
-                    kennung,
-                    siteCode,
-                    bibliotheken,
-                    ExcludeMachine,
-                    request.Season,
-                    request.Episode,
-                    request.HearingImpaired,
-                    ct)
-                .ConfigureAwait(false);
+            gewuenscht.Add(kanonisch);
+        }
 
-            if (probe)
+        if (gewuenscht.Count == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "wyzie.io knows none of the languages this request names"));
+        }
+
+        WyzieAnswer antwort = await _client
+            .SearchAsync(
+                kennung,
+                null,
+                bibliotheken,
+                ExcludeMachine,
+                request.Season,
+                request.Episode,
+                request.HearingImpaired,
+                ct)
+            .ConfigureAwait(false);
+
+        if (probe)
+        {
+            // Spent, not repeated: the window keeps its probe whether this answer was a hit, an
+            // empty box or a refusal. One read, one write — no second look at the file.
+            WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+            verbraucht.Pending = false;
+            WyzieQuotaState.Schreib(ordner, verbraucht);
+            probe = false;
+        }
+
+        _context.Trace?.Invoke(
+            $"wyzie Suche \"{kennung}\" [alle Sprachen gefragt: {string.Join(",", gewuenscht)}] über "
+            + $"{string.Join(",", bibliotheken)} — {antwort.Hits.Count} Treffer (HTTP {antwort.Status}, Kosten {_client.LastCost})");
+
+        if (antwort.Status == 429 || antwort.Status == 402)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
+                _client.RetryAfterSeconds,
+                antwort.Error ?? "wyzie.io refused the search (HTTP " + antwort.Status + ")"));
+        }
+
+        if (antwort.Status is 401 or 403)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
+                antwort.Error ?? "wyzie.io refused the key (HTTP " + antwort.Status + ")"));
+        }
+
+        if (antwort.Status == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+        }
+
+        foreach (WyzieHit treffer in antwort.Hits)
+        {
+            // F-M1139: the answer carries every language. A row belongs to this request when its own
+            // language (or, for a regional tag like `en-GB`, its base) is one of the asked ones.
+            // The row's own field is still checked — an unknown code is answered with whatever.
+            string haus = WyzieLanguages.FromSite(treffer.Language)
+                ?? WyzieLanguages.FromSite(treffer.Language.Split('-')[0])
+                ?? string.Empty;
+
+            if (haus.Length == 0 || !gewuenscht.Contains(haus))
             {
-                // Spent, not repeated: the window keeps its probe whether this answer was a hit, an
-                // empty box or a refusal. One read, one write — no second look at the file.
-                WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
-                verbraucht.Pending = false;
-                WyzieQuotaState.Schreib(ordner, verbraucht);
-                probe = false;
+                continue;
             }
 
-            _context.Trace?.Invoke(
-                $"wyzie Suche \"{kennung}\" [{siteCode}] über {string.Join(",", bibliotheken)} — "
-                + $"{antwort.Hits.Count} Treffer (HTTP {antwort.Status}, Kosten {_client.LastCost})");
-
-            if (antwort.Status == 429 || antwort.Status == 402)
+            if (request.HearingImpaired is { } variante && treffer.HearingImpaired != variante)
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
-                    _client.RetryAfterSeconds,
-                    antwort.Error ?? "wyzie.io refused the search (HTTP " + antwort.Status + ")"));
+                continue;
             }
 
-            if (antwort.Status is 401 or 403)
+            // F-M1029 (the same rule as at subsource.net): a row the service marks as
+            // machine translated is not a candidate unless the operator asked for them.
+            if (ExcludeMachine && (treffer.Machine || treffer.Ai))
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
-                    antwort.Error ?? "wyzie.io refused the key (HTTP " + antwort.Status + ")"));
+                continue;
             }
 
-            if (antwort.Status == 0)
+            string release = treffer.Release.Length > 0
+                ? treffer.Release
+                : treffer.FileName.Length > 0 ? treffer.FileName : treffer.Id;
+
+            kandidaten.Add(new SourceCandidate(
+                Griff(treffer.Id, treffer.Url, treffer.FileName),
+                SourceNeutral.CandidateLanguage(treffer.Language, WyzieLanguages.FromSite),
+                treffer.HearingImpaired,
+                release,
+                false)
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
-            }
-
-            foreach (WyzieHit treffer in antwort.Hits)
-            {
-                // An unknown language code is answered with rows in whatever language, so every
-                // row's own field is checked instead of trusting the query.
-                if (!string.Equals(treffer.Language, siteCode, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (request.HearingImpaired is { } variante && treffer.HearingImpaired != variante)
-                {
-                    continue;
-                }
-
-                // F-M1029 (the same rule as at subsource.net): a row the service marks as
-                // machine translated is not a candidate unless the operator asked for them.
-                if (ExcludeMachine && (treffer.Machine || treffer.Ai))
-                {
-                    continue;
-                }
-
-                string release = treffer.Release.Length > 0
-                    ? treffer.Release
-                    : treffer.FileName.Length > 0 ? treffer.FileName : treffer.Id;
-
-                kandidaten.Add(new SourceCandidate(
-                    Griff(treffer.Id, treffer.Url, treffer.FileName),
-                    SourceNeutral.CandidateLanguage(treffer.Language, WyzieLanguages.FromSite),
-                    treffer.HearingImpaired,
-                    release,
-                    false)
-                {
-                    Season = request.Season ?? 0,
-                    Episode = request.Episode ?? 0,
-                    EntryId = treffer.Id,
-                    Address = treffer.Url,
-                    OriginalName = treffer.FileName.Length > 0 ? treffer.FileName : null,
-                    Downloads = treffer.RankScore,
-                });
-            }
+                Season = request.Season ?? 0,
+                Episode = request.Episode ?? 0,
+                EntryId = treffer.Id,
+                Address = treffer.Url,
+                OriginalName = treffer.FileName.Length > 0 ? treffer.FileName : null,
+                Downloads = treffer.RankScore,
+            });
         }
 
         return new SourceSearchAnswer(kandidaten);
