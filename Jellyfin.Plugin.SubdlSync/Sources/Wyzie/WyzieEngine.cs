@@ -94,6 +94,14 @@ public sealed class WyzieEngine : ISourceEngine
         // Every row carries `isHearingImpaired`, and `hi=true` asks for the variant.
         CanHearingImpaired = true,
 
+        // F-M1141 (operator 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
+        // zusammenfassen?"): the open answer already carries BOTH sides — measured the same day on
+        // three titles: tt0118715 open 163 rows with 18 HI vs `hi=true` 18 rows, none missing;
+        // tt0898266 S01E01 103 rows with 2 HI vs 2, none missing; tt0212671 S04E22 28 rows with 1 HI
+        // vs 1, none missing. So the second request bought nothing. The cache asks once without the
+        // marker and narrows the side locally afterwards.
+        SearchSweepsBothHiSides = true,
+
         // One row = one file. No season archive was measured and none is claimed.
         CanOfferSeasonPacks = false,
         CanSeasonPacks = false,

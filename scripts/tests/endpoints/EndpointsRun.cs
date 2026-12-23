@@ -7177,6 +7177,20 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1141 (Betreiber 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
+        // zusammenfassen?"): die offene Antwort traegt beide HI-Seiten, also EINE Anfrage.
+        var wyzieEngine1141 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1141: wyzie traegt beide HI-Seiten in einer Antwort",
+            wyzieEngine1141.Contains("SearchSweepsBothHiSides = true", StringComparison.Ordinal),
+            "ohne den Schalter fragt der Cache HI und Nicht-HI getrennt");
+        Check("F-M1141: der Motor siebt die gewuenschte Seite weiter lokal heraus",
+            wyzieEngine1141.Contains("treffer.HearingImpaired != variante", StringComparison.Ordinal),
+            "die Seite wird nicht mehr je Treffer geprueft");
+        var cache1141 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/CachedSearchEngine.cs"));
+        Check("F-M1141: der Cache fragt dann ohne HI-Merkmal",
+            cache1141.Contains("HearingImpaired = _sweepsHi ? null : request.HearingImpaired", StringComparison.Ordinal),
+            "der Cache gibt das Merkmal trotzdem weiter");
+
         // F-M1139 (Betreiber 23.12.2026: "Season plus sprachen alle hits und die Kandidatenliste in den
         // api cache?"): wyzie rechnet je Unterquelle ab, deshalb EIN Aufruf ohne Sprachfilter statt
         // einem Aufruf je Sprache.

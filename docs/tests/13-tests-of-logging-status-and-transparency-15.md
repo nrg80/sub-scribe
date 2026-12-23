@@ -82,3 +82,4 @@
 
 **T685:** Jede Statuszeile malt zuerst ihren eigenen Abruf (F-M1105). **3 Pruefungen** in `gui-structure`: `subdlLoadStatus` ruft `einzeln()` auf, bevor der Strom geöffnet wird; der Strom-Zweig hat keinen Rückfall mehr auf `einzeln()`; und `einzeln` fragt jede der acht Quellen einzeln ab.
 
+**T719:** wyzie fragt beide HI-Seiten in einer Anfrage (F-M1141). **3 Pruefungen** in `endpoints`: der Motor setzt `SearchSweepsBothHiSides`, er siebt die gewuenschte Seite je Treffer heraus, und der Cache gibt bei diesem Schalter kein HI-Merkmal weiter.

@@ -2877,6 +2877,12 @@
       "checks": 2,
       "requirement": "F-M1140",
       "title": "Reset-Datum im Seitenformat"
+    },
+    "T719": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1141",
+      "title": "wyzie fragt beide HI-Seiten in einer Anfrage"
     }
   }
 }
