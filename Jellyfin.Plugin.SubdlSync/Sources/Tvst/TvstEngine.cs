@@ -551,13 +551,41 @@ public sealed class TvstEngine : ISourceEngine
     }
 
     /// <summary>
+    /// F-M1142: the series for a name — first from the remembered number (one fact per series, not
+    /// per file), only otherwise from the site. Measured 23.12.2026: this site's show list took 9 to
+    /// 44 s, and a run over 55 episodes of one series paid it again for every episode because the
+    /// stored number hangs on the media hash.
+    /// </summary>
+    /// <param name="name">The name, as it is written.</param>
+    /// <param name="jahr">The year, when the request knows one.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The site's series number, or null.</returns>
+    private async Task<int?> ResolveShowAsync(string? name, int? jahr, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        if (SiteNumberCache.TryGet("tvst", name, jahr, out int gemerkt))
+        {
+            return gemerkt;
+        }
+
+        int? nummer = await ResolveShowFromSiteAsync(name, jahr, ct).ConfigureAwait(false);
+        SiteNumberCache.Put("tvst", name, jahr, nummer);
+        return nummer;
+    }
+
+    /// <summary>
     /// F-M480: the series for a name — first via the series list, then via the site search; the
     /// comparison is the same narrow one both times (case and whitespace do not count).
     /// </summary>
     /// <param name="name">The name, as it is written.</param>
+    /// <param name="jahr">The year, when the request knows one.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The site's series number, or null.</returns>
-    private async Task<int?> ResolveShowAsync(string? name, int? jahr, CancellationToken ct)
+    private async Task<int?> ResolveShowFromSiteAsync(string? name, int? jahr, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
         {

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.17"
+version: "12.4.3.18"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.18: a series is resolved once instead of once per episode — addic7ed, tvsubtitles and moviesubtitles.org keep their number per series.
   v12.4.3.17: wyzie answers both hearing-impaired sides in one request, so a title costs one call instead of two.
   v12.4.3.16: wyzie is asked once without a language filter and the languages are sifted from that one answer — four instead of eight calls per title.
   v12.4.3.15: the library rows show their name again — the stream spells it libraryName, the page only read LibraryName.

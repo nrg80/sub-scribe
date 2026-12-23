@@ -2883,6 +2883,12 @@
       "checks": 3,
       "requirement": "F-M1141",
       "title": "wyzie fragt beide HI-Seiten in einer Anfrage"
+    },
+    "T720": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1142",
+      "title": "Seriennummer je Serie gemerkt statt je Datei"
     }
   }
 }

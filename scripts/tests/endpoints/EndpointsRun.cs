@@ -7177,6 +7177,32 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1142 (Betreiber 23.12.2026: "Laesst sich das cachen?"): die Nummer einer Serie wird je
+        // SERIE gemerkt, nicht je Datei — sonst zahlt jede Folge die Suche erneut.
+        var siteNumberCache = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));
+        Check("F-M1142: der Speicher haengt am Namen samt Jahr, nicht am Datei-Hash",
+            siteNumberCache.Contains("source + \"|\" + gefaltet + \"|\"", StringComparison.Ordinal),
+            "der Schluessel nennt Name und Jahr nicht");
+        Check("F-M1142: Treffer leben lang, Fehlschlaege kurz",
+            siteNumberCache.Contains("ApiSearchCache.PutFact", StringComparison.Ordinal)
+            && siteNumberCache.Contains("string.Empty", StringComparison.Ordinal),
+            "ein \"nicht gefunden\" wird nicht kurz gehalten");
+        var tvstEngine1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
+        Check("F-M1142: tvst liest und schreibt die Seriennummer",
+            tvstEngine1142.Contains("SiteNumberCache.TryGet(\"tvst\"", StringComparison.Ordinal)
+            && tvstEngine1142.Contains("SiteNumberCache.Put(\"tvst\"", StringComparison.Ordinal),
+            "tvst fragt die Seite weiter bei jeder Folge");
+        var addic7edClient1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
+        Check("F-M1142: addic7ed merkt die Nummer der Seite",
+            addic7edClient1142.Contains("SiteNumberCache.Put(\"addic7ed\"", StringComparison.Ordinal)
+            && addic7edClient1142.Contains("SiteNumberCache.TryGetValue(\"addic7ed\"", StringComparison.Ordinal),
+            "addic7ed loest die Serie bei jeder Folge neu auf");
+        var msubResolver1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
+        Check("F-M1142: mst merkt die Filmnummer je Titel und Jahr",
+            msubResolver1142.Contains("SiteNumberCache.TryGet(\"msub\"", StringComparison.Ordinal)
+            && msubResolver1142.Contains("SiteNumberCache.Put(\"msub\"", StringComparison.Ordinal),
+            "mst sucht denselben Film erneut");
+
         // F-M1141 (Betreiber 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
         // zusammenfassen?"): die offene Antwort traegt beide HI-Seiten, also EINE Anfrage.
         var wyzieEngine1141 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));

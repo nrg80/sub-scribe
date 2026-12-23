@@ -14,6 +14,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Registry;
+using Jellyfin.Plugin.SubScribe.Sources;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Api.Endpoints;
@@ -168,7 +169,21 @@ public sealed class MsubMovieResolver
             return new MsubMovieResolution(null, MsubMovieStatus.NoYear);
         }
 
-        var movieId = await _client.FindMovieAsync(title, movie.ReleaseYear, ct).ConfigureAwait(false);
+        // F-M1142 (operator order 23.12.2026: "Laesst sich das cachen?"): the number the site named
+        // for THIS title once. The store above hangs on the media hash, so a second file of the same
+        // film pays the site's search again; this fact hangs on title and year. Measured 23.12.2026:
+        // search.php answers in 5.3 s, the film page itself in 0.36 s.
+        int? movieId;
+        if (SiteNumberCache.TryGet("msub", title, movie.ReleaseYear, out int gemerkt))
+        {
+            movieId = gemerkt;
+        }
+        else
+        {
+            movieId = await _client.FindMovieAsync(title, movie.ReleaseYear, ct).ConfigureAwait(false);
+            SiteNumberCache.Put("msub", title, movie.ReleaseYear, movieId);
+        }
+
         if (movieId is not > 0)
         {
             Log("[moviesubtitles] {Media}: '{Title}' ({Year}) steht nicht (oder nicht eindeutig) in der Suche der Seite — die Quelle wird übersprungen.",

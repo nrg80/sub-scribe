@@ -16,6 +16,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Sources;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
@@ -192,6 +193,23 @@ public sealed class Addic7edClient
             return Addic7edResolve.Nichts(0, "no name");
         }
 
+        // F-M1142 (operator order 23.12.2026: "Laesst sich das cachen?"): the site's OWN number for
+        // this name is remembered once — measured in one prod run: 43 requests of 10 to 38 s, all of
+        // them the same series resolved again. Only a number the site really named is stored.
+        if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            string[] teile = gemerkt.Split('|');
+            if (teile.Length >= 2
+                && teile[0] is "show" or "movie"
+                && int.TryParse(teile[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl)
+                && zahl > 0)
+            {
+                LastStatus = 200;
+                return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (F-M1142)");
+            }
+        }
+
         string adresse = BaseUrl + "/search.php?search=" + Uri.EscapeDataString(name.Trim());
         using HttpResponseMessage antwort = await SendeAsync(
             adresse, BaseUrl + "/", HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -208,6 +226,9 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
             && showId > 0)
         {
+            // F-M1142: the number the site named is kept — the next episode of this series reads it
+            // instead of paying the same 10 to 38 s again.
+            SiteNumberCache.Put("addic7ed", name, null, showId);
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -215,6 +236,7 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
+            SiteNumberCache.Put("addic7ed", name, null, movieId); // F-M1142
             return new Addic7edResolve("movie", movieId, string.Empty, LastStatus, "film " + movieId.ToString(CultureInfo.InvariantCulture));
         }
 
