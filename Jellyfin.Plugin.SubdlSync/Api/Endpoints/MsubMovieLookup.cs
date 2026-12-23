@@ -73,6 +73,15 @@ public sealed class MsubMovieLookup
             return new SourceTitleAnswer(SourceTitleState.NotAskable, Reason: "the record names no year");
         }
 
+        // F-M1147 (Betreiber 23.12.2026: "Mst Upload-Pruefung einfuehren"): the download side has
+        // already answered this question — a film it found stands in the shelf with its number
+        // (14 days). Reading it saves the 5,3 s search (measured). Only a HIT is taken here: a miss
+        // must still run through the duplicate protection below before anything is created.
+        if (SiteNumberCache.TryGet("msub", name, year.Value, out int gemerkt))
+        {
+            return new SourceTitleAnswer(SourceTitleState.Ready, Id(gemerkt));
+        }
+
         MovieSubtitlesAddCheck check;
         try
         {

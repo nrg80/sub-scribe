@@ -2907,6 +2907,24 @@
       "checks": 2,
       "requirement": "F-M1146",
       "title": "Ein Fehlschlag wird nicht sofort neu gefragt"
+    },
+    "T724": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1147",
+      "title": "Die Upload-Pruefung liest den gemerkten Film"
+    },
+    "T725": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1148",
+      "title": "Die Serienliste von tvst liegt eine Stunde im Regal"
+    },
+    "T726": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1149",
+      "title": "Die Filmlisten von mst liegen eine Stunde im Regal"
     }
   }
 }

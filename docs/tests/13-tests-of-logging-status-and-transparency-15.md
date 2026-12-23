@@ -91,3 +91,9 @@
 **T722:** addic7ed-Staffelseite im Regal (F-M1145). **3 Pruefungen** in `endpoints`: der Regalplatz ist eigener Art, der Schluessel nennt Serie, Staffel und Sprache mit einer Stunde Lebensdauer, und ein Treffer steht im Trace und an der Antwort.
 
 **T723:** Ein Fehlschlag wird nicht sofort neu gefragt (F-M1146). **2 Pruefungen** in `endpoints`: das Regal unterscheidet einen frischen leeren Wert von einer offenen Frage, und tvst wie mst respektieren ihn.
+
+**T724:** Die Upload-Pruefung liest den gemerkten Film (F-M1147). **1 Pruefung** in `endpoints`: die Nummer aus dem Regal wird vor der Suche genommen, ein Fehlschlag aber nicht.
+
+**T725:** Die Serienliste von tvst liegt eine Stunde im Regal (F-M1148). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer und beide Regalwege stehen im Client.
+
+**T726:** Die Filmlisten von mst liegen eine Stunde im Regal (F-M1149). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer, Ablage als geparste Liste und alle drei Listenwege.

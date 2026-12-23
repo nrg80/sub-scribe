@@ -55,6 +55,12 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
+    /// <summary>F-M1148: the shelf key for the site's series list (the select of the upload page).</summary>
+    public const string ShowsPageScope = "page:tvst:shows";
+
+    /// <summary>F-M1148: one hour — the list grows when the site adds a series, not by the minute.</summary>
+    public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1);
+
     /// <summary>F-M995: store area of the season page — one row per series and season.</summary>
     public const string SeasonScope = "page:tvst:season:1";
 
@@ -384,11 +390,26 @@ public sealed class TvSubtitlesClient
             return _showsCache;
         }
 
+        // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): the list is 210 KB and costs
+        // 11,3 s (measured). It only lived in this instance's memory, so every restart and every new
+        // client fetched it again — and both directions need it: the download resolves through it,
+        // the upload looks the series up in it (TvstShowLookup).
+        if (ApiSearchCache.TryGet(ShowsPageScope, "shows", out string? gemerkt))
+        {
+            var ausRegal = ParseShows(gemerkt ?? string.Empty);
+            if (ausRegal.Count > 0)
+            {
+                _showsCache = ausRegal;
+                return ausRegal;
+            }
+        }
+
         var html = await GetStringAsync(BaseUrl + "/add.html", null, cancellationToken).ConfigureAwait(false);
         var shows = ParseShows(html);
         if (shows.Count > 0)
         {
             _showsCache = shows;
+            ApiSearchCache.Put(ShowsPageScope, "shows", html, ShowsPageLifetime);
         }
 
         return shows;

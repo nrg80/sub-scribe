@@ -7177,6 +7177,39 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1149 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): alle drei
+        // Filmlisten (Buchstabenliste, Suche, Upload-Filter) gehen durch EINEN Weg ins Regal.
+        var msubClient1149 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        Check("F-M1149: die Filmlisten von mst liegen eine Stunde im Regal",
+            msubClient1149.Contains("public const string MovieListScope = \"page:msub:list\"", StringComparison.Ordinal)
+            && msubClient1149.Contains("public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
+            // die Buchstabenliste ist als HTML groesser als das Regal (512 KB) — abgelegt wird die geparste Liste
+            && msubClient1149.Contains("JsonSerializer.Serialize(liste)", StringComparison.Ordinal)
+            && msubClient1149.Contains("JsonSerializer.Deserialize<List<MovieSubtitlesMovie>>(gemerkt)", StringComparison.Ordinal)
+            // alle drei Listenwege laufen ueber den Helfer
+            && System.Text.RegularExpressions.Regex.Matches(msubClient1149, "return await ListAsync\\(").Count == 3,
+            "eine der drei Filmlisten geht am Regal vorbei");
+
+        // F-M1147 (Betreiber 23.12.2026: "Mst Upload-Pruefung einfuehren"): der Upload liest die
+        // Antwort des Downloads aus dem Regal, statt die 5,3-s-Suche erneut zu stellen.
+        var msubLookup1147 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieLookup.cs"));
+        Check("F-M1147: die Upload-Pruefung liest die gemerkte Filmnummer zuerst",
+            msubLookup1147.Contains("SiteNumberCache.TryGet(\"msub\", name, year.Value, out int gemerkt)", StringComparison.Ordinal)
+            && msubLookup1147.Contains("SourceTitleState.Ready, Id(gemerkt)", StringComparison.Ordinal)
+            // nur ein Treffer wird genommen: ein Fehlschlag muss durch die Doppelpruefung, sonst entstuende ein Duplikat
+            && !msubLookup1147.Contains("IsKnownMissing", StringComparison.Ordinal),
+            "der Upload fragt die Seite erneut, obwohl die Nummer im Regal steht");
+
+        // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): die 210 KB / 11,3 s teure
+        // Serienliste liegt eine Stunde im Regal und wird von beiden Richtungen gelesen.
+        var tvstClient1148 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1148: die Serienliste liegt eine Stunde im Regal",
+            tvstClient1148.Contains("public const string ShowsPageScope = \"page:tvst:shows\"", StringComparison.Ordinal)
+            && tvstClient1148.Contains("public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
+            && tvstClient1148.Contains("ApiSearchCache.TryGet(ShowsPageScope, \"shows\", out string? gemerkt)", StringComparison.Ordinal)
+            && tvstClient1148.Contains("ApiSearchCache.Put(ShowsPageScope, \"shows\", html, ShowsPageLifetime)", StringComparison.Ordinal),
+            "die Serienliste wird bei jedem Abruf neu geholt");
+
         // F-M1146 (Betreiber 23.12.2026: "Ja"): ein frisches "gefragt und nichts gefunden" wird von
         // "noch nie gefragt" unterschieden — sonst fragt jede weitere Folge dieselbe Serie erneut.
         var nummerRegal1146 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));

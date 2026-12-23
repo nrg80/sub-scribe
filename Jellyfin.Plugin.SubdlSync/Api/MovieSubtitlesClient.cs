@@ -64,6 +64,12 @@ public sealed class MovieSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects (301) to <c>https://www.</c>.</summary>
     public const string BaseUrl = "https://www.moviesubtitles.org";
 
+    /// <summary>F-M1149: the shelf key for the site's film lists (letter list, search, upload filter).</summary>
+    public const string MovieListScope = "page:msub:list";
+
+    /// <summary>F-M1149: one hour — a list only changes when the site adds a film, not by the minute.</summary>
+    public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
+
     /// <summary>
     /// F-M735: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
     /// only the bridge remains for the callers that hold the fetch in hand anyway.
@@ -297,9 +303,10 @@ public sealed class MovieSubtitlesClient
             ? char.ToUpperInvariant(letter).ToString()
             : "#";
         var slug = suffix == "#" ? "0" : suffix;
-        var html = await GetTextAsync(BaseUrl + "/movies-" + slug + ".html", null, cancellationToken)
-            .ConfigureAwait(false);
-        return ParseMovieList(html);
+        return await ListAsync(
+            "letter:" + slug,
+            BaseUrl + "/movies-" + slug + ".html",
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -318,10 +325,12 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("search term missing", nameof(query));
         }
 
-        var url = BaseUrl + "/search.php?q=" + Uri.EscapeDataString(query.Trim());
-        var html = await GetTextAsync(url, null, cancellationToken, tolerateErrorStatus: true)
-            .ConfigureAwait(false);
-        return ParseMovieList(html);
+        var term = query.Trim();
+        return await ListAsync(
+            "search:" + term.ToUpperInvariant(),
+            BaseUrl + "/search.php?q=" + Uri.EscapeDataString(term),
+            cancellationToken,
+            tolerateErrorStatus: true).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -340,9 +349,58 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("filter term missing", nameof(query));
         }
 
-        var url = BaseUrl + "/add.php?filter=" + Uri.EscapeDataString(query.Trim());
-        var html = await GetTextAsync(url, null, cancellationToken).ConfigureAwait(false);
-        return ParseMovieList(html);
+        var term = query.Trim();
+        return await ListAsync(
+            "filter:" + term.ToUpperInvariant(),
+            BaseUrl + "/add.php?filter=" + Uri.EscapeDataString(term),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// F-M1149 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): every film list of the
+    /// site goes through here — the letter list (<c>movies-M.html</c>, 631 KB measured), the search and
+    /// the upload filter. The answer rests one hour in the shelf. Stored is the PARSED list, not the
+    /// page: the letter list is larger than the shelf's body limit (512 KB) as HTML.
+    /// </summary>
+    /// <param name="key">The shelf key: letter, search term or filter term.</param>
+    /// <param name="url">The page to ask when the shelf is empty.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="tolerateErrorStatus">True: a 500 with a readable body is an answer.</param>
+    /// <returns>The films the page lists.</returns>
+    private async Task<IReadOnlyList<MovieSubtitlesMovie>> ListAsync(
+        string key, string url, CancellationToken cancellationToken, bool tolerateErrorStatus = false)
+    {
+        if (ApiSearchCache.TryGet(MovieListScope, key, out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            try
+            {
+                var ausRegal = System.Text.Json.JsonSerializer.Deserialize<List<MovieSubtitlesMovie>>(gemerkt);
+                if (ausRegal is { Count: > 0 })
+                {
+                    return ausRegal;
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // A row we cannot read is a row we ignore — the page is asked again below.
+            }
+        }
+
+        var html = await GetTextAsync(url, null, cancellationToken, tolerateErrorStatus).ConfigureAwait(false);
+        var liste = ParseMovieList(html);
+        if (liste.Count > 0)
+        {
+            try
+            {
+                ApiSearchCache.Put(MovieListScope, key, System.Text.Json.JsonSerializer.Serialize(liste), MovieListLifetime);
+            }
+            catch (NotSupportedException)
+            {
+                // Not serialisable means not stored — the list itself is still returned.
+            }
+        }
+
+        return liste;
     }
 
     /// <summary>
