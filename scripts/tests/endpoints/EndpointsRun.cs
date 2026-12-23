@@ -7239,6 +7239,19 @@ internal static class Program
             // Der Wert muss die Art tragen ("show|122"), sonst passt er nicht zur Leseform — genau daran
             // ging die Ersparnis am 23.12. verloren: geschrieben wurde "122", gelesen wurde "show|122".
             && addic7edClient1142.Contains("\"show|\" + showId", StringComparison.Ordinal),
+        // tvst und mst tragen dieselbe Frage (F-M1142) — dort schreiben und lesen BEIDE Seiten die reine
+        // Zahl, deshalb fehlt ihnen der Formfehler von addic7ed. Der Test haelt das fest, damit die drei
+        // Stellen nicht auseinanderlaufen.
+        var tvst1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
+        var msub1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
+        Check("F-M1142: tvst und mst schreiben die Zahl, die sie auch lesen",
+            tvst1142.Contains("SiteNumberCache.Put(\"tvst\", name, jahr, nummer)", StringComparison.Ordinal)
+            && tvst1142.Contains("SiteNumberCache.TryGet(\"tvst\", name, jahr, out int gemerkt)", StringComparison.Ordinal)
+            && msub1142.Contains("SiteNumberCache.Put(\"msub\", title, movie.ReleaseYear, movieId)", StringComparison.Ordinal)
+            && msub1142.Contains("SiteNumberCache.TryGet(\"msub\", title, movie.ReleaseYear, out int gemerkt)", StringComparison.Ordinal)
+            && !tvst1142.Contains("SiteNumberCache.PutValue", StringComparison.Ordinal)
+            && !msub1142.Contains("SiteNumberCache.PutValue", StringComparison.Ordinal),
+            "bei tvst oder mst weichen Schreibform und Leseform ab");
             "addic7ed loest die Serie bei jeder Folge neu auf");
         var msubResolver1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
         Check("F-M1142: mst merkt die Filmnummer je Titel und Jahr",

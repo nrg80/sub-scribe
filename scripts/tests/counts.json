@@ -2886,7 +2886,7 @@
     },
     "T720": {
       "suite": "endpoints",
-      "checks": 5,
+      "checks": 6,
       "requirement": "F-M1142",
       "title": "Seriennummer je Serie gemerkt statt je Datei"
     },
