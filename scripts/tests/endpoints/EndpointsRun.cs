@@ -7177,6 +7177,18 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1146 (Betreiber 23.12.2026: "Ja"): ein frisches "gefragt und nichts gefunden" wird von
+        // "noch nie gefragt" unterschieden — sonst fragt jede weitere Folge dieselbe Serie erneut.
+        var nummerRegal1146 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));
+        Check("F-M1146: das Regal kennt den Unterschied zwischen Fehlschlag und offener Frage",
+            nummerRegal1146.Contains("public static bool IsKnownMissing(", StringComparison.Ordinal)
+            && nummerRegal1146.Contains("TryGetFact(Kind, subject, out string? wert) && string.IsNullOrWhiteSpace(wert)", StringComparison.Ordinal),
+            "ein Fehlschlag ist von einer offenen Frage nicht zu unterscheiden");
+        Check("F-M1146: tvst und mst respektieren den frischen Fehlschlag",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs")).Contains("SiteNumberCache.IsKnownMissing(\"tvst\"", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs")).Contains("SiteNumberCache.IsKnownMissing(\"msub\"", StringComparison.Ordinal),
+            "der Fehlschlag wird beim naechsten Aufruf ignoriert");
+
         // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): die Staffelseite von addic7ed
         // wird je Serie, Staffel und Sprache EINMAL geholt und ins Regal gelegt.
         var addic7ed1145 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));

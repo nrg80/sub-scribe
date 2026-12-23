@@ -89,3 +89,5 @@
 **T721:** Staffelfrage bei wyzie.io und kein Pro-Kennzeichen an der Karte (F-M1143/F-M1144). **4 Pruefungen** in `endpoints`: der Schalter ist der gemeinsame Packs-Schalter, die Staffelfrage geht an `/search/season` je Sprache, der Client liest `results` und `pending`, und ein Pro-Kennzeichen steht weder an der Karte noch im Vertrag.
 
 **T722:** addic7ed-Staffelseite im Regal (F-M1145). **3 Pruefungen** in `endpoints`: der Regalplatz ist eigener Art, der Schluessel nennt Serie, Staffel und Sprache mit einer Stunde Lebensdauer, und ein Treffer steht im Trace und an der Antwort.
+
+**T723:** Ein Fehlschlag wird nicht sofort neu gefragt (F-M1146). **2 Pruefungen** in `endpoints`: das Regal unterscheidet einen frischen leeren Wert von einer offenen Frage, und tvst wie mst respektieren ihn.

@@ -178,6 +178,11 @@ public sealed class MsubMovieResolver
         {
             movieId = gemerkt;
         }
+        else if (SiteNumberCache.IsKnownMissing("msub", title, movie.ReleaseYear))
+        {
+            // F-M1146: the same film is not searched again within the short miss lifetime.
+            movieId = null;
+        }
         else
         {
             movieId = await _client.FindMovieAsync(title, movie.ReleaseYear, ct).ConfigureAwait(false);

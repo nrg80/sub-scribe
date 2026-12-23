@@ -2901,6 +2901,12 @@
       "checks": 3,
       "requirement": "F-M1145",
       "title": "addic7ed-Staffelseite im Regal"
+    },
+    "T723": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1146",
+      "title": "Ein Fehlschlag wird nicht sofort neu gefragt"
     }
   }
 }

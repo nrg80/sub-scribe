@@ -121,6 +121,26 @@ public static class SiteNumberCache
     }
 
     /// <summary>
+    /// F-M1146 (Betreiber 23.12.2026: "Ja"): tells a fresh "asked and found nothing" apart from "never
+    /// asked". Without it, an empty value is thrown away by <see cref="TryGetValue"/> and the same
+    /// series is asked again on the next episode — the short miss lifetime would never do its work.
+    /// </summary>
+    /// <param name="source">The seat of the source.</param>
+    /// <param name="name">The series or film name.</param>
+    /// <param name="year">The year, when known.</param>
+    /// <returns>True when the shelf holds a fresh empty answer for this subject.</returns>
+    public static bool IsKnownMissing(string source, string? name, int? year)
+    {
+        string subject = Subject(source, name, year);
+        if (subject.Length == 0 || !ApiSearchCache.Enabled)
+        {
+            return false;
+        }
+
+        return ApiSearchCache.TryGetFact(Kind, subject, out string? wert) && string.IsNullOrWhiteSpace(wert);
+    }
+
+    /// <summary>
     /// Remembers a value a site has named — the number alone or number and slug behind a bar.
     /// </summary>
     /// <param name="source">The seat of the source.</param>

@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.21"
+version: "12.4.3.22"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.22: a fresh "asked and found nothing" is respected, so the same series is not asked again (tvst, mst).
   v12.4.3.21: addic7ed stores the site number in the form it reads back — the cache finally saves the lookup; the Pro badge is removed again.
   v12.4.3.20: addic7ed keeps the season table per series, season and language — one fetch instead of one per episode.
   v12.4.3.19: wyzie can ask a whole season in one call (Packs switch, off by default) and names its Pro routes on the card.

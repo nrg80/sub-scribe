@@ -572,6 +572,13 @@ public sealed class TvstEngine : ISourceEngine
             return gemerkt;
         }
 
+        // F-M1146: a fresh "asked and found nothing" is respected — the site is not asked again on the
+        // next episode of a series it does not know.
+        if (SiteNumberCache.IsKnownMissing("tvst", name, jahr))
+        {
+            return null;
+        }
+
         int? nummer = await ResolveShowFromSiteAsync(name, jahr, ct).ConfigureAwait(false);
         SiteNumberCache.Put("tvst", name, jahr, nummer);
         return nummer;
