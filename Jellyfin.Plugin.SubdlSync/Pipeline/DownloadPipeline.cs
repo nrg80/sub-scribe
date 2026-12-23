@@ -3935,6 +3935,18 @@ public sealed class DownloadPipeline : IDisposable
                                                     "[Sub Scribe-D] HI original NOT kept for {File} [{Lang}] — no free slot in the reserved range 51–99",
                                                     Path.GetFileName(mediaPath), lang);
                                             }
+                                            else if (string.Equals(
+                                                         hiGoodAsDownloaded ? hiHash : ContentHashRegistry.ComputeHash(hiUnsync!),
+                                                         hiHash,
+                                                         StringComparison.Ordinal))
+                                            {
+                                                // F-M1153: same rule on the HI variant's name space — an
+                                                // original that repeats the corrected file byte for byte is
+                                                // not kept (measured 23.12.2026: 281 such groups .51 == .53).
+                                                LogUtil.PerItem(_config.LogMode, _logger,
+                                                    "[Sub Scribe-D] HI original NOT kept for {File} [{Lang}] — the corrected HI file already holds exactly this content (same checksum, F-M1153)",
+                                                    Path.GetFileName(mediaPath), lang);
+                                            }
                                             else
                                             {
                                                 try
@@ -5049,6 +5061,24 @@ public sealed class DownloadPipeline : IDisposable
                                 LogUtil.PerItem(_config.LogMode, _logger,
                                     "[Sub Scribe-D] original NOT kept for {File} [{Lang}] — no free slot in the reserved range 51–99",
                                     Path.GetFileName(mediaPath), lang);
+                            }
+                            else if (string.Equals(
+                                         goodAsDownloaded ? contentHash : ContentHashRegistry.ComputeHash(unsyncPayload!),
+                                         contentHash,
+                                         StringComparison.Ordinal))
+                            {
+                                // F-M1153 (Betreiber 23.12.2026: "Auch das 5xer braucht nicht mehr
+                                // gespeichert werden wenn es das 0xer schon so gibt"): the reserved
+                                // copy is only worth its place when it holds DIFFERENT content. For a
+                                // "no proven gain" file both files are the same bytes anyway (F-M321),
+                                // and a fit that moved nothing produces the same text on both sides.
+                                // Measured on the library 23.12.2026: 394 of 762 byte-identical
+                                // groups were exactly this pair (.01 == .51), all pure weight. The
+                                // corrected file keeps its registry row and its upload lock; the
+                                // reserved row existed only to describe a file that no longer exists.
+                                LogUtil.PerItem(_config.LogMode, _logger,
+                                    "[Sub Scribe-D] original NOT kept for {File} [{Lang}] — the corrected file {Corrected} already holds exactly this content (same checksum, F-M1153)",
+                                    Path.GetFileName(mediaPath), lang, Path.GetFileName(targetPath));
                             }
                             else
                             {

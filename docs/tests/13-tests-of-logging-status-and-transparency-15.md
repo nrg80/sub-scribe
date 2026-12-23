@@ -103,3 +103,5 @@
 **T728:** Die Jahresliste der Serien wird gelesen (F-M1151). **4 Pruefungen** in `tvsubtitles` gegen die echte Seite (`fixtures/tvshows.html`, 600.160 Bytes): Umfang, die Jahre von Malcolm in the Middle, ein brauchbares Startjahr je Zeile, und eine Serie mit einem Jahr statt einer Spanne.
 
 **T729:** Gleicher Inhalt wird nicht ein zweites Mal geschrieben (F-M1152). **3 Pruefungen** in `endpoints`: die Pruefung steht vor dem Schreiben, verglichen wird der Inhalts-Hash, und die reservierten Originale (51+) zaehlen nicht als Kopie.
+
+**T730:** Kein reserviertes Original, das die Korrektur nur wiederholt (F-M1153). **3 Pruefungen** in `endpoints`: der Verzicht ist der Zweig vor dem Schreiben, verglichen wird der Inhalts-Hash, und die HI-Variante folgt derselben Regel.

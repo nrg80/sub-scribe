@@ -2943,6 +2943,12 @@
       "checks": 3,
       "requirement": "F-M1152",
       "title": "Gleicher Inhalt wird nicht ein zweites Mal geschrieben"
+    },
+    "T730": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1153",
+      "title": "Kein reserviertes Original, das die Korrektur nur wiederholt"
     }
   }
 }

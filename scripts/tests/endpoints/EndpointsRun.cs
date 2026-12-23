@@ -7177,6 +7177,20 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1153 (Betreiber 23.12.2026): das 5xer wird nicht mehr geschrieben, wenn es dem
+        // 0xer byte-gleich waere.
+        var pipe1153 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int skip1153 = pipe1153.IndexOf("original NOT kept for {File} [{Lang}] — the corrected file {Corrected}", StringComparison.Ordinal);
+        int write1153 = pipe1153.IndexOf("await AtomicWriteAsync(\n                                    originalPath", StringComparison.Ordinal);
+        Check("F-M1153: der Verzicht auf das 5xer ist der Zweig VOR dem Schreiben",
+            skip1153 > 0 && write1153 > skip1153,
+            "der Zweig steht hinter dem Schreiben oder fehlt");
+        Check("F-M1153: verglichen wird der Inhalts-Hash des Originals mit dem der Korrektur",
+            pipe1153.Contains("goodAsDownloaded ? contentHash : ContentHashRegistry.ComputeHash(unsyncPayload!),\n                                         contentHash", StringComparison.Ordinal));
+        Check("F-M1153: die HI-Variante folgt derselben Regel",
+            pipe1153.Contains("hiGoodAsDownloaded ? hiHash : ContentHashRegistry.ComputeHash(hiUnsync!),", StringComparison.Ordinal)
+            && pipe1153.Contains("HI original NOT kept for {File}", StringComparison.Ordinal));
+
         // F-M1152 (Betreiber 23.12.2026): ein Fund, dessen Inhalt byte-gleich schon im
         // Korrekturblock liegt, wird nicht ein zweites Mal geschrieben.
         var pipe1152 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
