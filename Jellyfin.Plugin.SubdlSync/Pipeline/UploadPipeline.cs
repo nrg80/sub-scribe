@@ -5628,7 +5628,9 @@ public sealed class UploadPipeline : IPackFiller
         if (getroffen < offen)
         {
             _logger.LogWarning(
-                "[Sub Scribe] {Left} upload(s) of this run still have no SubDL id — their singles stay beside a pack that replaces them, because there is no handle to delete them (F-M421/F-M588).",
+                // F-M412: deleting the single once a pack replaces it was given up — the id is a record,
+                // not a delete handle. The warning therefore names the gap, not a promise.
+                "[Sub Scribe] {Left} upload(s) of this run stayed without SubDL id — the record is incomplete, the uploads themselves went up (F-M412/F-M421).",
                 offen - getroffen);
         }
 

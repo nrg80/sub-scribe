@@ -72,7 +72,36 @@
 
 **T681:** Einzeldateien und Pakete in der Schlusszeile (F-M1100). **2 Pruefungen** in `endpoints`: die Download-Zeile nennt "single file(s)", die Statistikzeile trennt "singles:" und "packs:".
 
+**T716:** Der Bibliotheksname steht in beiden Schreibweisen (F-M1138). **2 Pruefungen** in `endpoints`: die Seite liest `LibraryName`/`libraryName`/`Path`/`path`, und der Strom schreibt nachweislich camelCase (`JsonSerializerDefaults.Web`).
+
+**T717:** wyzie wird einmal je Titel ohne Sprachfilter gefragt (F-M1139). **3 Pruefungen** in `endpoints`: der Motor uebergibt `null` statt einer Sprache, der Client laesst `&language=` bei fehlender Angabe weg, und die Treffer werden lokal ueber `WyzieLanguages.FromSite` nach Haussprache gesiebt.
+
+**T718:** Das Reset-Datum am Kontinentbalken traegt das Seitenformat (F-M1140). **2 Pruefungen** in `endpoints`: die Zeile baut ihr Datum mit `toLocaleDateString('en-US', …)`, und die alte Punktform kommt im Code nicht mehr vor.
+
 **T683:** Die Seite malt beide Schreibweisen der Statuszeile (F-M1102). **3 Pruefungen** in `gui-structure`: `malen` liest `Light` und `light`, die Verzeichnisliste ebenso, und der Strompfad ruft dieselbe Malfunktion.
 
 **T685:** Jede Statuszeile malt zuerst ihren eigenen Abruf (F-M1105). **3 Pruefungen** in `gui-structure`: `subdlLoadStatus` ruft `einzeln()` auf, bevor der Strom geöffnet wird; der Strom-Zweig hat keinen Rückfall mehr auf `einzeln()`; und `einzeln` fragt jede der acht Quellen einzeln ab.
 
+**T719:** wyzie fragt beide HI-Seiten in einer Anfrage (F-M1141). **3 Pruefungen** in `endpoints`: der Motor setzt `SearchSweepsBothHiSides`, er siebt die gewuenschte Seite je Treffer heraus, und der Cache gibt bei diesem Schalter kein HI-Merkmal weiter.
+
+**T720:** Seriennummer je Serie gemerkt statt je Datei (F-M1142). **6 Pruefungen** in `endpoints`: der Schluessel nennt Name und Jahr, Treffer und Fehlschlaege werden unterschiedlich lange gehalten, alle drei betroffenen Quellen lesen und schreiben den Speicher, und Schreib- und Leseform stimmen bei tvst und mst ueberein (bei addic7ed traegt der Wert die Art, `show|122`).
+
+**T721:** Staffelfrage bei wyzie.io und kein Pro-Kennzeichen an der Karte (F-M1143/F-M1144). **4 Pruefungen** in `endpoints`: der Schalter ist der gemeinsame Packs-Schalter, die Staffelfrage geht an `/search/season` je Sprache, der Client liest `results` und `pending`, und ein Pro-Kennzeichen steht weder an der Karte noch im Vertrag.
+
+**T722:** addic7ed-Staffelseite im Regal (F-M1145). **3 Pruefungen** in `endpoints`: der Regalplatz ist eigener Art, der Schluessel nennt Serie, Staffel und Sprache mit einer Stunde Lebensdauer, und ein Treffer steht im Trace und an der Antwort.
+
+**T723:** Ein Fehlschlag wird nicht sofort neu gefragt (F-M1146). **2 Pruefungen** in `endpoints`: das Regal unterscheidet einen frischen leeren Wert von einer offenen Frage, und tvst wie mst respektieren ihn.
+
+**T724:** Die Upload-Pruefung liest den gemerkten Film (F-M1147). **1 Pruefung** in `endpoints`: die Nummer aus dem Regal wird vor der Suche genommen, ein Fehlschlag aber nicht.
+
+**T725:** Die Serienliste von tvst liegt eine Stunde im Regal (F-M1148). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer und beide Regalwege stehen im Client.
+
+**T726:** Die Filmlisten von mst liegen eine Stunde im Regal (F-M1149). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer, Ablage als geparste Liste und alle drei Listenwege.
+
+**T727:** Die Buchstabenliste geht der Suche voran (F-M1150). **2 Pruefungen** in `endpoints`: die Liste wird vor der Suche gefragt (Artikel hinter dem Komma), und ein Nichttreffer wird nicht als Abwesenheit gelesen.
+
+**T728:** Die Jahresliste der Serien wird gelesen (F-M1151). **4 Pruefungen** in `tvsubtitles` gegen die echte Seite (`fixtures/tvshows.html`, 600.160 Bytes): Umfang, die Jahre von Malcolm in the Middle, ein brauchbares Startjahr je Zeile, und eine Serie mit einem Jahr statt einer Spanne.
+
+**T729:** Gleicher Inhalt wird nicht ein zweites Mal geschrieben (F-M1152). **3 Pruefungen** in `endpoints`: die Pruefung steht vor dem Schreiben, verglichen wird der Inhalts-Hash, und die reservierten Originale (51+) zaehlen nicht als Kopie.
+
+**T730:** Kein reserviertes Original, das die Korrektur nur wiederholt (F-M1153). **3 Pruefungen** in `endpoints`: der Verzicht ist der Zweig vor dem Schreiben, verglichen wird der Inhalts-Hash, und die HI-Variante folgt derselben Regel.

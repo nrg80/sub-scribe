@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.8"
+version: "12.4.3.26"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,23 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.26: the reserved original is only kept when it differs from the corrected file.
+  v12.4.3.25: a finding whose content already lies beside the media file is not written a second time.
+  v12.4.3.24: at mst the letter list answers before the search; the tvst series list with years rests an hour in the shelf and answers the year question without a search.
+  v12.4.3.23: the tvst series list rests an hour in the shelf; the mst upload check reads the remembered film number; the film lists of mst rest an hour in the shelf.
+  v12.4.3.22: a fresh "asked and found nothing" is respected, so the same series is not asked again (tvst, mst).
+  v12.4.3.21: addic7ed stores the site number in the form it reads back — the cache finally saves the lookup; the Pro badge is removed again.
+  v12.4.3.20: addic7ed keeps the season table per series, season and language — one fetch instead of one per episode.
+  v12.4.3.19: wyzie can ask a whole season in one call (Packs switch, off by default) and names its Pro routes on the card.
+  v12.4.3.18: a series is resolved once instead of once per episode — addic7ed, tvsubtitles and moviesubtitles.org keep their number per series.
+  v12.4.3.17: wyzie answers both hearing-impaired sides in one request, so a title costs one call instead of two.
+  v12.4.3.16: wyzie is asked once without a language filter and the languages are sifted from that one answer — four instead of eight calls per title.
+  v12.4.3.15: the library rows show their name again — the stream spells it libraryName, the page only read LibraryName.
+  v12.4.3.14: deleting the single once a pack replaces it is gone from the code — the docs and the warning followed.
+  v12.4.3.13: wyzie's day pool is probed once per reset window — the counter only rolls over on the next billed request, which a reader never sends.
+  v12.4.3.12: a quota reset that lands on another day now names the day — "resets 1:00 AM" alone read like the same night.
+  v12.4.3.11: while a direction works, its lamp shows the run — the bar and the worker row now read from the same source.
+  v12.4.3.9: a source without a key now says no before it knocks — wyzie checked its key only after the server answered 401, while opensubtitles and subsource skip the same situation up front.
   v12.4.3.8: the retired store harness is gone — its suite never ran in the gate, stopped building on 12 December, and is now marked retired in the catalogue instead of claiming coverage.
   v12.4.3.7: the withdrawn index leaves no hole in RAM — the store inventory is memoised for five seconds and dropped on every write and delete, so no access walks 4,800 entries and allocates one object per file.
   v12.4.3.6: the cache index is withdrawn — the directory is the inventory again (21.5 ms for 4,800 entries), the diagnostics row counts the store itself, and no second bookkeeping can drift against the disk.

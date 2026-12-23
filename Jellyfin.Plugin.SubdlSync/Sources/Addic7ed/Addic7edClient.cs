@@ -16,6 +16,8 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
+using Jellyfin.Plugin.SubScribe.Sources;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 
@@ -52,7 +54,11 @@ public sealed record Addic7edRow(
 /// <param name="Rows">The rows in the site's order.</param>
 /// <param name="Status">The HTTP status (0 = no request went out).</param>
 /// <param name="Error">Why it failed, when it did.</param>
-public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status, string? Error);
+public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status, string? Error)
+{
+    /// <summary>Gets F-M1145: true when the page came out of the shelf — no request went out.</summary>
+    public bool ServedFromCache { get; init; }
+}
 
 /// <summary>
 /// What the name search found: the site's series number, its film number, or — when the site answers
@@ -113,6 +119,18 @@ public sealed class Addic7edClient
 
     /// <summary>The film page a redirect leads to.</summary>
     public const string MoviePfad = "/movie/";
+
+    /// <summary>
+    /// F-M1145: the shelf the season tables live in — the scope name shows up in the diagnostics beside
+    /// the answer scopes, so a look at the counters tells whether the table is being reused.
+    /// </summary>
+    public const string SeasonPageScope = "page:addic7ed:season";
+
+    /// <summary>
+    /// F-M1145: how long a season table may serve. One hour, the same as every other page answer —
+    /// long enough to cover a run over a season, short enough that a newly added subtitle is seen.
+    /// </summary>
+    public static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(60);
 
     /// <summary>One row of the season table.</summary>
     private static readonly Regex TabellenZeile = new(
@@ -192,6 +210,24 @@ public sealed class Addic7edClient
             return Addic7edResolve.Nichts(0, "no name");
         }
 
+        // F-M1142 (operator order 23.12.2026: "Laesst sich das cachen?"): the site's OWN number for
+        // this name is remembered once — measured in one prod run: 43 requests of 10 to 38 s, all of
+        // them the same series resolved again. Only a number the site really named is stored.
+        if (SiteNumberCache.TryGetValue("addic7ed", name, null, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            string[] teile = gemerkt.Split('|');
+            if (teile.Length >= 2
+                && teile[0] is "show" or "movie"
+                && int.TryParse(teile[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl)
+                && zahl > 0)
+            {
+                LastStatus = 200;
+                _trace?.Invoke($"addic7ed Nummer {zahl} für \"{name}\" aus dem Regal (F-M1142)");
+                return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (F-M1142)");
+            }
+        }
+
         string adresse = BaseUrl + "/search.php?search=" + Uri.EscapeDataString(name.Trim());
         using HttpResponseMessage antwort = await SendeAsync(
             adresse, BaseUrl + "/", HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -208,6 +244,9 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[ShowPfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int showId)
             && showId > 0)
         {
+            // F-M1142: the number the site named is kept — the next episode of this series reads it
+            // instead of paying the same 10 to 38 s again.
+            SiteNumberCache.PutValue("addic7ed", name, null, "show|" + showId.ToString(CultureInfo.InvariantCulture));
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -215,6 +254,7 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
+            SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // F-M1142
             return new Addic7edResolve("movie", movieId, string.Empty, LastStatus, "film " + movieId.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -269,6 +309,22 @@ public sealed class Addic7edClient
             + "&langs=" + Uri.EscapeDataString(langs)
             + "&hd=-1&hi=-1";
 
+        // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): the season table is a page about
+        // the SERIES and the season, not about the file — measured the same day: 6,3 s for German and
+        // 7,5 s for English, paid again for every single episode of that season. It therefore goes into
+        // the answer shelf (one hour, as every other page answer), and an episode of the same season
+        // reads it instead of asking again.
+        string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|"
+            + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
+
+        if (ApiSearchCache.TryGet(SeasonPageScope, seitenSchluessel, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            LastStatus = 200;
+            _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} aus dem Regal (F-M1145)");
+            return new Addic7edAnswer(ParseStaffel(gemerkt), 200, null) { ServedFromCache = true };
+        }
+
         string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
         using HttpResponseMessage antwort = await SendeAsync(
             adresse, referer, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
@@ -281,6 +337,8 @@ public sealed class Addic7edClient
         }
 
         string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        ApiSearchCache.Put(SeasonPageScope, seitenSchluessel, html, SeasonPageLifetime);
+        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} geholt und ins Regal gelegt (F-M1145)");
         return new Addic7edAnswer(ParseStaffel(html), LastStatus, null);
     }
 

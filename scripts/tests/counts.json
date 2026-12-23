@@ -2835,6 +2835,120 @@
       "suite": "retired",
       "checks": 15,
       "title": "stillgelegt mit der Suite storex"
+    },
+    "T712": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1133",
+      "title": "wyzie prueft den Schluessel vor dem Aufruf"
+    },
+    "T713": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1135",
+      "title": "die Ampel zeigt waehrend des Laufs den Lauf"
+    },
+    "T714": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1136",
+      "title": "die Reset-Zeile nennt den Tag"
+    },
+    "T715": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1137",
+      "title": "genau eine Probe je Reset-Fenster"
+    },
+    "T716": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1138",
+      "title": "Bibliotheksname in beiden Schreibweisen"
+    },
+    "T717": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1139",
+      "title": "wyzie fragt einmal ohne Sprachfilter"
+    },
+    "T718": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1140",
+      "title": "Reset-Datum im Seitenformat"
+    },
+    "T719": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1141",
+      "title": "wyzie fragt beide HI-Seiten in einer Anfrage"
+    },
+    "T720": {
+      "suite": "endpoints",
+      "checks": 6,
+      "requirement": "F-M1142",
+      "title": "Seriennummer je Serie gemerkt statt je Datei"
+    },
+    "T721": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1143",
+      "title": "Staffelfrage bei wyzie und kein Pro-Kennzeichen"
+    },
+    "T722": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1145",
+      "title": "addic7ed-Staffelseite im Regal"
+    },
+    "T723": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1146",
+      "title": "Ein Fehlschlag wird nicht sofort neu gefragt"
+    },
+    "T724": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1147",
+      "title": "Die Upload-Pruefung liest den gemerkten Film"
+    },
+    "T725": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1148",
+      "title": "Die Serienliste von tvst liegt eine Stunde im Regal"
+    },
+    "T726": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1149",
+      "title": "Die Filmlisten von mst liegen eine Stunde im Regal"
+    },
+    "T727": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1150",
+      "title": "Die Buchstabenliste geht der Suche voran"
+    },
+    "T728": {
+      "suite": "tvsubtitles",
+      "checks": 4,
+      "requirement": "F-M1151",
+      "title": "Die Jahresliste der Serien wird gelesen"
+    },
+    "T729": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1152",
+      "title": "Gleicher Inhalt wird nicht ein zweites Mal geschrieben"
+    },
+    "T730": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1153",
+      "title": "Kein reserviertes Original, das die Korrektur nur wiederholt"
     }
   }
 }

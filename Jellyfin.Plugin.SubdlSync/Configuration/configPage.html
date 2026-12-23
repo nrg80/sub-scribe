@@ -1134,6 +1134,25 @@
                 return day + ' ' + time;
             };
 
+            // F-M1136 (operator 21.12.2026, verbatim: "Nur datum in Zeile"): a reset that lands on
+            // ANOTHER day must name that day. The row read "resets 1:00:00 AM" at 20:45 and looked
+            // like a comeback in four hours of the same night — the pool comes back tomorrow.
+            var subdlFmtReset = function (iso) {
+                var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
+                if (isNaN(d.getTime())) { return ''; }
+                var zeit = subdlFmtTime(d);
+                var jetzt = new Date();
+                var heute = d.getFullYear() === jetzt.getFullYear()
+                    && d.getMonth() === jetzt.getMonth()
+                    && d.getDate() === jetzt.getDate();
+                if (heute) { return zeit; }
+                // F-M1140 (operator 23.12.2026: "die Datumsangabe am api balken ist immer noch nicht auf
+                // das Format angewendet was wir anderswo benutzen"): same numeric date as the rest of the
+                // page (`subdlFmtDateTime`, en-US: 12/24/2026), not the dotted German form built here.
+                var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });
+                return tag + ' ' + zeit;
+            };
+
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
             function subdlShowTab(tab) {
                 var sections = document.querySelectorAll('.subdl-tab');
@@ -1917,7 +1936,7 @@ workers.forEach(function (w) {
                             : (z.direction === 'requests' ? (name + ' requests')
                             : (name + ' ' + (z.direction || 'requests')));
                         var wann = z.resetAtUtc && !isNaN(new Date(z.resetAtUtc).getTime())
-                            ? subdlFmtTime(z.resetAtUtc) : '';
+                            ? subdlFmtReset(z.resetAtUtc) : '';
                         teile.push(subdlQuotaBar(etikett, z.used, z.limit, wann, z.reason));
                     }
                     block.innerHTML = teile.join('');
@@ -1965,7 +1984,8 @@ workers.forEach(function (w) {
                     subdlQ += (subdlQ.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
                     fetch(subdlQ, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); }).then(function (res) {
                         function resetLocal(iso) {
-                            return isNaN(new Date(iso).getTime()) ? '' : subdlFmtTime(iso);
+                            // F-M1136: auch hier gilt der Tag, wenn der Reset auf einen anderen Tag faellt.
+                            return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);
                         }
                         var loc = (res && res.local) || {};
                         // The CAUSE is the server's own wording ("download quota/rate limit — rescheduled",
@@ -2415,7 +2435,9 @@ workers.forEach(function (w) {
                         var dLampe = d.Light || d.light || 'grey';
                         var dText = d.Message || d.message || '';
                         row.innerHTML = '<span class="subdl-light" style="background:' + (colors[String(dLampe).toLowerCase()] || colors.grey) + ';"></span>' +
-                            '<span class="subdl-label">' + (d.LibraryName || '?') + '</span>' +
+                            // F-M1138: the stream (F-M1099) writes camelCase — `libraryName`. Only reading
+                            // `LibraryName` left the name empty and the fallback printed a bare "?".
+                            '<span class="subdl-label">' + (d.LibraryName || d.libraryName || d.Path || d.path || '?') + '</span>' +
                             // F-M355: die Zeile nennt Bibliothek und Zustand — der Pfad steht nicht doppelt.
                             '<span class="subdl-msg">' + dText + '</span>';
                         dirList.appendChild(row);

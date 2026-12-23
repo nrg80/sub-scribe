@@ -3935,6 +3935,18 @@ public sealed class DownloadPipeline : IDisposable
                                                     "[Sub Scribe-D] HI original NOT kept for {File} [{Lang}] — no free slot in the reserved range 51–99",
                                                     Path.GetFileName(mediaPath), lang);
                                             }
+                                            else if (string.Equals(
+                                                         hiGoodAsDownloaded ? hiHash : ContentHashRegistry.ComputeHash(hiUnsync!),
+                                                         hiHash,
+                                                         StringComparison.Ordinal))
+                                            {
+                                                // F-M1153: same rule on the HI variant's name space — an
+                                                // original that repeats the corrected file byte for byte is
+                                                // not kept (measured 23.12.2026: 281 such groups .51 == .53).
+                                                LogUtil.PerItem(_config.LogMode, _logger,
+                                                    "[Sub Scribe-D] HI original NOT kept for {File} [{Lang}] — the corrected HI file already holds exactly this content (same checksum, F-M1153)",
+                                                    Path.GetFileName(mediaPath), lang);
+                                            }
                                             else
                                             {
                                                 try
@@ -4858,6 +4870,29 @@ public sealed class DownloadPipeline : IDisposable
 
                 string contentHash = ContentHashRegistry.ComputeHash(content);
 
+                // F-M1152 (Betreiber 23.12.2026: "Pruefen konnte man bestenfalls ob das srt es schon
+                // mit genau der checksum da liegt und dann das doppelt schreiben verhindern"):
+                // a fetch whose content already lies beside the media file in the CORRECTED block is
+                // not written a second time. Measured 23.12.2026: the same German subtitle came out of
+                // the archive twice and the run wrote `.deu.02.srt` next to a byte-identical
+                // `.deu.01.srt` (both md5 f7e647842727f0849d1af3bc515eefce); the second file bought
+                // nothing and Jellyfin listed both as the same language. The comparison is the CONTENT
+                // hash and nothing else — a second file that really differs is still written, and the
+                // reserved originals (51+) never count as the copy the operator already has.
+                if (await IdenticalCorrectedSidecarAsync(contentHash, mediaPath, lang, effectiveHi, ct)
+                        .ConfigureAwait(false) is { } schonDa)
+                {
+                    LogUtil.PerItem(_config.LogMode, _logger,
+                        "[Sub Scribe-D] NOT WRITTEN {File} [{Lang}] — the same content already lies there as {Existing} (same checksum, F-M1152); no second file, no second slot",
+                        Path.GetFileName(mediaPath), lang, Path.GetFileName(schonDa));
+                    // The existing file is named as the saved path on purpose: a run that was
+                    // interrupted after the write and before the library refresh leaves the file
+                    // UNSEEN by Jellyfin — the skip must not also skip the hand-over.
+                    RememberSavedLibrary(item, schonDa);
+                    ReportOutcome(item, ItemOutcome.Done);
+                    continue;
+                }
+
                 // 13.09.2026 (user decision): F-M39 re-download skip REMOVED — the
                 // seeder owns all pre-queue checks. The download action itself
                 // still records the content hash below so the seeder's checks
@@ -5026,6 +5061,24 @@ public sealed class DownloadPipeline : IDisposable
                                 LogUtil.PerItem(_config.LogMode, _logger,
                                     "[Sub Scribe-D] original NOT kept for {File} [{Lang}] — no free slot in the reserved range 51–99",
                                     Path.GetFileName(mediaPath), lang);
+                            }
+                            else if (string.Equals(
+                                         goodAsDownloaded ? contentHash : ContentHashRegistry.ComputeHash(unsyncPayload!),
+                                         contentHash,
+                                         StringComparison.Ordinal))
+                            {
+                                // F-M1153 (Betreiber 23.12.2026: "Auch das 5xer braucht nicht mehr
+                                // gespeichert werden wenn es das 0xer schon so gibt"): the reserved
+                                // copy is only worth its place when it holds DIFFERENT content. For a
+                                // "no proven gain" file both files are the same bytes anyway (F-M321),
+                                // and a fit that moved nothing produces the same text on both sides.
+                                // Measured on the library 23.12.2026: 394 of 762 byte-identical
+                                // groups were exactly this pair (.01 == .51), all pure weight. The
+                                // corrected file keeps its registry row and its upload lock; the
+                                // reserved row existed only to describe a file that no longer exists.
+                                LogUtil.PerItem(_config.LogMode, _logger,
+                                    "[Sub Scribe-D] original NOT kept for {File} [{Lang}] — the corrected file {Corrected} already holds exactly this content (same checksum, F-M1153)",
+                                    Path.GetFileName(mediaPath), lang, Path.GetFileName(targetPath));
                             }
                             else
                             {
@@ -7575,6 +7628,60 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="item">Item a subtitle was just saved for.</param>
     /// <param name="savedPath">The subtitle file that was written, if this call is a real save.</param>
+    /// <summary>
+    /// F-M1152: the sidecar of this language that already carries exactly this content, or null.
+    /// <para>
+    /// Only the CORRECTED block counts (slots 01–49). A file in the reserved block is the
+    /// unprocessed original a correction keeps for the record — the operator asked for that pair,
+    /// so it must never be the reason a real finding is not written.
+    /// </para>
+    /// </summary>
+    /// <param name="contentHash">The hash of the text that is about to be written.</param>
+    /// <param name="mediaPath">The media file the sidecar belongs to.</param>
+    /// <param name="lang">The language of the finding.</param>
+    /// <param name="hi">Whether the finding is the hearing-impaired variant.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The path of the identical sidecar, or null when there is none.</returns>
+    private static async Task<string?> IdenticalCorrectedSidecarAsync(
+        string contentHash, string mediaPath, string lang, bool hi, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var eintrag in SidecarNaming.List(mediaPath))
+            {
+                if (eintrag.Lang is null
+                    || !string.Equals(eintrag.Lang, lang, StringComparison.OrdinalIgnoreCase)
+                    || eintrag.HearingImpaired != hi
+                    || eintrag.Forced
+                    || SidecarNaming.IsOriginalSidecar(eintrag.Path, mediaPath))
+                {
+                    continue;
+                }
+
+                string vorhanden;
+                try
+                {
+                    vorhanden = await SubtitleTextDecoding.ReadAsync(eintrag.Path, lang, ct).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    continue;   // an unreadable file is no proof of anything
+                }
+
+                if (string.Equals(ContentHashRegistry.ComputeHash(vorhanden), contentHash, StringComparison.Ordinal))
+                {
+                    return eintrag.Path;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // No listing = no proof. The fetch is written as before rather than lost.
+        }
+
+        return null;
+    }
+
     private void RememberSavedLibrary(BaseItem item, string? savedPath = null)
     {
         try

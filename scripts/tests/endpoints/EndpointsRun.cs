@@ -2545,7 +2545,8 @@ internal static class Program
             && registrySource588.Contains("SourceStore.SetDeferredUploadId(", StringComparison.Ordinal)
             && uploadSource588.Contains("Registry.SetDeferredSubdlId(", StringComparison.Ordinal)
             && uploadSource588.Contains("new Sources.SourceSubmissionQuery(Published: true, MaxPages: 2)", StringComparison.Ordinal)
-            && uploadSource588.Contains("their singles stay beside a pack that replaces them", StringComparison.Ordinal));
+            // F-M412: die Meldung nennt seit dem Rueckbau die Luecke im Vermerk, nicht mehr das Loeschen.
+            && uploadSource588.Contains("stayed without SubDL id", StringComparison.Ordinal));
 
         // --- F-M587: Quellen gleichzeitig, mySubtitles nur Seite 1 --------------------------------
         var uploadSource587 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -7148,6 +7149,306 @@ internal static class Program
             adc.Contains("string? language = null", StringComparison.Ordinal)
             && !adc.Contains("lang TEXT", StringComparison.Ordinal),
             "das Durchreichen oder das Entfernen fehlt");
+        // F-M1133 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
+        // wyzie sagt NEIN, bevor es anklopft — wie opensubtitles und subsource.
+        var wz1133=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1133: wyzie haelt den Schluessel selbst",
+            wz1133.Contains("private readonly string _key;", StringComparison.Ordinal)
+            && wz1133.Contains("_key = _settings.Secret(FieldApiKey);", StringComparison.Ordinal),
+            "der Schluessel wird nicht gehalten");
+        Check("F-M1133: die Suche prueft den Schluessel vor dem Aufruf",
+            wz1133.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
+            && CountOccurrences(wz1133, "sub.wyzie.io needs an API key") >= 2,
+            "die Vorpruefung fehlt");
+        Check("F-M1133: die Vorpruefung steht vor dem Netzzugriff",
+            CountOccurrences(
+                Substring(wz1133, "public async Task<SourceSearchAnswer> SearchAsync", "_client.ResetStatus();"),
+                "if (_key.Length == 0)") == 1,
+            "die Pruefung steht hinter dem ersten Netzzugriff");
+
+        // F-M1138 (Betreiber 22.12.2026: "Bei libary dirs steht in letzter Zeit ein Fragezeichen"):
+        // der Strom schreibt camelCase, die Seite las nur PascalCase — der Name fiel auf "?" zurueck.
+        var seite1138=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1138: die Bibliothekszeile liest den Namen in beiden Schreibweisen",
+            seite1138.Contains("(d.LibraryName || d.libraryName || d.Path || d.path || '?')", StringComparison.Ordinal),
+            "der Name faellt weiter auf das Fragezeichen zurueck");
+        Check("F-M1138: der Strom liefert den Namen klein geschrieben",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"))
+                .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
+            "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
+
+        // F-M1153 (Betreiber 23.12.2026): das 5xer wird nicht mehr geschrieben, wenn es dem
+        // 0xer byte-gleich waere.
+        var pipe1153 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int skip1153 = pipe1153.IndexOf("original NOT kept for {File} [{Lang}] — the corrected file {Corrected}", StringComparison.Ordinal);
+        int write1153 = pipe1153.IndexOf("await AtomicWriteAsync(\n                                    originalPath", StringComparison.Ordinal);
+        Check("F-M1153: der Verzicht auf das 5xer ist der Zweig VOR dem Schreiben",
+            skip1153 > 0 && write1153 > skip1153,
+            "der Zweig steht hinter dem Schreiben oder fehlt");
+        Check("F-M1153: verglichen wird der Inhalts-Hash des Originals mit dem der Korrektur",
+            pipe1153.Contains("goodAsDownloaded ? contentHash : ContentHashRegistry.ComputeHash(unsyncPayload!),\n                                         contentHash", StringComparison.Ordinal));
+        Check("F-M1153: die HI-Variante folgt derselben Regel",
+            pipe1153.Contains("hiGoodAsDownloaded ? hiHash : ContentHashRegistry.ComputeHash(hiUnsync!),", StringComparison.Ordinal)
+            && pipe1153.Contains("HI original NOT kept for {File}", StringComparison.Ordinal));
+
+        // F-M1152 (Betreiber 23.12.2026): ein Fund, dessen Inhalt byte-gleich schon im
+        // Korrekturblock liegt, wird nicht ein zweites Mal geschrieben.
+        var pipe1152 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int pruefung1152 = pipe1152.IndexOf("IdenticalCorrectedSidecarAsync(contentHash, mediaPath, lang, effectiveHi, ct)", StringComparison.Ordinal);
+        int schreiben1152 = pipe1152.IndexOf("await AtomicWriteAsync(targetPath, writeBytes, ct)", StringComparison.Ordinal);
+        Check("F-M1152: die Pruefung steht VOR dem Schreiben",
+            pruefung1152 > 0 && schreiben1152 > pruefung1152,
+            "das zweite Schreiben passiert, bevor die Pruefung greift");
+        Check("F-M1152: verglichen wird der Inhalts-Hash, nicht der Dateiname",
+            pipe1152.Contains("ContentHashRegistry.ComputeHash(vorhanden)", StringComparison.Ordinal)
+            && pipe1152.Contains("string.Equals(ContentHashRegistry.ComputeHash(vorhanden), contentHash, StringComparison.Ordinal)", StringComparison.Ordinal));
+        Check("F-M1152: die reservierten Originale (51+) zaehlen nicht als Kopie",
+            pipe1152.Contains("SidecarNaming.IsOriginalSidecar(eintrag.Path, mediaPath)", StringComparison.Ordinal));
+
+        // F-M1150 (Betreiber 23.12.2026: "Ok"): die Buchstabenliste geht der Suche VORAN — ein
+        // Treffer dort ist die ganze Antwort, ein Nichttreffer beweist nichts und faellt in die Suche.
+        var msub1150 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        int vorSuche = msub1150.IndexOf("TryFindInLetterListAsync(title, year, cancellationToken)", StringComparison.Ordinal);
+        int suche = msub1150.IndexOf("foreach (var term in SearchTerms(title))", StringComparison.Ordinal);
+        Check("F-M1150: die Buchstabenliste wird vor der Suche gefragt",
+            vorSuche > 0 && suche > vorSuche
+            && msub1150.Contains("private async Task<int?> TryFindInLetterListAsync(", StringComparison.Ordinal)
+            // der Artikel steht hinter dem Komma: "The Matrix" steht unter M, nicht unter T
+            && msub1150.Contains("var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel", StringComparison.Ordinal)
+            && msub1150.Contains(": name;", StringComparison.Ordinal)
+            && msub1150.Contains("? ohneArtikel[0]", StringComparison.Ordinal),
+            "die Suche laeuft, obwohl die Liste die Antwort schon hat");
+        // Ein Nichttreffer darf NIE "gibt es nicht" heissen: die Liste ist ein Stoeberverzeichnis.
+        Check("F-M1150: ein Nichttreffer in der Liste beweist nichts",
+            msub1150.Contains("the list is a browse index, films\n        // without subtitles are not in it", StringComparison.Ordinal)
+            || msub1150.Contains("A MISS proves nothing", StringComparison.Ordinal),
+            "ein Nichttreffer wird als Abwesenheit gelesen");
+
+        // F-M1149 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): alle drei
+        // Filmlisten (Buchstabenliste, Suche, Upload-Filter) gehen durch EINEN Weg ins Regal.
+        var msubClient1149 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        Check("F-M1149: die Filmlisten von mst liegen eine Stunde im Regal",
+            msubClient1149.Contains("public const string MovieListScope = \"page:msub:list\"", StringComparison.Ordinal)
+            && msubClient1149.Contains("public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
+            // die Buchstabenliste ist als HTML groesser als das Regal (512 KB) — abgelegt wird die geparste Liste
+            && msubClient1149.Contains("JsonSerializer.Serialize(liste)", StringComparison.Ordinal)
+            && msubClient1149.Contains("JsonSerializer.Deserialize<List<MovieSubtitlesMovie>>(gemerkt)", StringComparison.Ordinal)
+            // alle drei Listenwege laufen ueber den Helfer
+            && System.Text.RegularExpressions.Regex.Matches(msubClient1149, "return await ListAsync\\(").Count == 3,
+            "eine der drei Filmlisten geht am Regal vorbei");
+
+        // F-M1147 (Betreiber 23.12.2026: "Mst Upload-Pruefung einfuehren"): der Upload liest die
+        // Antwort des Downloads aus dem Regal, statt die 5,3-s-Suche erneut zu stellen.
+        var msubLookup1147 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieLookup.cs"));
+        Check("F-M1147: die Upload-Pruefung liest die gemerkte Filmnummer zuerst",
+            msubLookup1147.Contains("SiteNumberCache.TryGet(\"msub\", name, year.Value, out int gemerkt)", StringComparison.Ordinal)
+            && msubLookup1147.Contains("SourceTitleState.Ready, Id(gemerkt)", StringComparison.Ordinal)
+            // nur ein Treffer wird genommen: ein Fehlschlag muss durch die Doppelpruefung, sonst entstuende ein Duplikat
+            && !msubLookup1147.Contains("IsKnownMissing", StringComparison.Ordinal),
+            "der Upload fragt die Seite erneut, obwohl die Nummer im Regal steht");
+
+        // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): die 210 KB / 11,3 s teure
+        // Serienliste liegt eine Stunde im Regal und wird von beiden Richtungen gelesen.
+        var tvstClient1148 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1148: die Serienliste liegt eine Stunde im Regal",
+            tvstClient1148.Contains("public const string ShowsPageScope = \"page:tvst:shows\"", StringComparison.Ordinal)
+            && tvstClient1148.Contains("public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
+            && tvstClient1148.Contains("ApiSearchCache.TryGet(ShowsPageScope, \"shows\", out string? gemerkt)", StringComparison.Ordinal)
+            && tvstClient1148.Contains("ApiSearchCache.Put(ShowsPageScope, \"shows\", html, ShowsPageLifetime)", StringComparison.Ordinal),
+            "die Serienliste wird bei jedem Abruf neu geholt");
+
+        // F-M1146 (Betreiber 23.12.2026: "Ja"): ein frisches "gefragt und nichts gefunden" wird von
+        // "noch nie gefragt" unterschieden — sonst fragt jede weitere Folge dieselbe Serie erneut.
+        var nummerRegal1146 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));
+        Check("F-M1146: das Regal kennt den Unterschied zwischen Fehlschlag und offener Frage",
+            nummerRegal1146.Contains("public static bool IsKnownMissing(", StringComparison.Ordinal)
+            && nummerRegal1146.Contains("TryGetFact(Kind, subject, out string? wert) && string.IsNullOrWhiteSpace(wert)", StringComparison.Ordinal),
+            "ein Fehlschlag ist von einer offenen Frage nicht zu unterscheiden");
+        Check("F-M1146: tvst und mst respektieren den frischen Fehlschlag",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs")).Contains("SiteNumberCache.IsKnownMissing(\"tvst\"", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs")).Contains("SiteNumberCache.IsKnownMissing(\"msub\"", StringComparison.Ordinal),
+            "der Fehlschlag wird beim naechsten Aufruf ignoriert");
+
+        // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): die Staffelseite von addic7ed
+        // wird je Serie, Staffel und Sprache EINMAL geholt und ins Regal gelegt.
+        var addic7ed1145 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
+        Check("F-M1145: die Staffelseite liegt im Regal statt je Folge neu",
+            addic7ed1145.Contains("SeasonPageScope = \"page:addic7ed:season\"", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ApiSearchCache.TryGet(SeasonPageScope", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ApiSearchCache.Put(SeasonPageScope", StringComparison.Ordinal),
+            "die Staffelseite wird nicht gehalten");
+        Check("F-M1145: der Schluessel nennt Serie, Staffel und Sprache",
+            addic7ed1145.Contains("string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + \"|\"", StringComparison.Ordinal)
+            && addic7ed1145.Contains("SeasonPageLifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            "der Schluessel oder die Lebensdauer fehlt");
+        Check("F-M1145: ein Treffer sagt es im Trace, und keine Anfrage geht hinaus",
+            addic7ed1145.Contains("aus dem Regal (F-M1145)", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ServedFromCache = true", StringComparison.Ordinal),
+            "der Treffer ist weder sichtbar noch als Treffer gekennzeichnet");
+
+        // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" / "Auch mit pack Schalter fuer whyzie"):
+        // die Staffelfrage von wyzie und das Pro-Kennzeichen.
+        var wyzieEngine1143 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1143: wyzie haengt am gemeinsamen Packs-Schalter",
+            wyzieEngine1143.Contains("FieldPacksEnabled = SourceSwitches.PacksField", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled)", StringComparison.Ordinal),
+            "der Staffelschalter ist kein Packs-Schalter");
+        Check("F-M1143: die Staffelfrage fragt /search/season je Sprache",
+            wyzieEngine1143.Contains("StaffelAsync(", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("_client\n                .SearchSeasonAsync(", StringComparison.Ordinal),
+            "die Engine fragt /search/season nicht");
+        var wyzieClient1143 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1143: der Client liest results und pending der Staffelantwort",
+            wyzieClient1143.Contains("/search/season?id=", StringComparison.Ordinal)
+            && wyzieClient1143.Contains("\"results\"", StringComparison.Ordinal)
+            && wyzieClient1143.Contains("\"pending\"", StringComparison.Ordinal),
+            "die Staffelantwort wird nicht gelesen");
+        Check("F-M1144: ein Kennzeichen fuer Pro-Wege steht nicht mehr an der Karte",
+            !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html")).Contains("subdlSourcePro", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs")).Contains("ProFeatures", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("CanUpload = false", StringComparison.Ordinal),
+            "das Kennzeichen steht noch an der Karte");
+
+        // F-M1142 (Betreiber 23.12.2026: "Laesst sich das cachen?"): die Nummer einer Serie wird je
+        // SERIE gemerkt, nicht je Datei — sonst zahlt jede Folge die Suche erneut.
+        var siteNumberCache = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));
+        Check("F-M1142: der Speicher haengt am Namen samt Jahr, nicht am Datei-Hash",
+            siteNumberCache.Contains("source + \"|\" + gefaltet + \"|\"", StringComparison.Ordinal),
+            "der Schluessel nennt Name und Jahr nicht");
+        Check("F-M1142: Treffer leben lang, Fehlschlaege kurz",
+            siteNumberCache.Contains("ApiSearchCache.PutFact", StringComparison.Ordinal)
+            && siteNumberCache.Contains("string.Empty", StringComparison.Ordinal),
+            "ein \"nicht gefunden\" wird nicht kurz gehalten");
+        var tvstEngine1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
+        Check("F-M1142: tvst liest und schreibt die Seriennummer",
+            tvstEngine1142.Contains("SiteNumberCache.TryGet(\"tvst\"", StringComparison.Ordinal)
+            && tvstEngine1142.Contains("SiteNumberCache.Put(\"tvst\"", StringComparison.Ordinal),
+            "tvst fragt die Seite weiter bei jeder Folge");
+        var addic7edClient1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
+        Check("F-M1142: addic7ed merkt die Nummer der Seite",
+            addic7edClient1142.Contains("SiteNumberCache.PutValue(\"addic7ed\"", StringComparison.Ordinal)
+            && addic7edClient1142.Contains("SiteNumberCache.TryGetValue(\"addic7ed\"", StringComparison.Ordinal)
+            // Der Wert muss die Art tragen ("show|122"), sonst passt er nicht zur Leseform — genau daran
+            // ging die Ersparnis am 23.12. verloren: geschrieben wurde "122", gelesen wurde "show|122".
+            && addic7edClient1142.Contains("\"show|\" + showId", StringComparison.Ordinal),
+            "addic7ed loest die Serie bei jeder Folge neu auf");
+
+        // tvst und mst tragen dieselbe Frage (F-M1142) — dort schreiben und lesen BEIDE Seiten die reine
+        // Zahl, deshalb fehlt ihnen der Formfehler von addic7ed. Der Test haelt das fest, damit die drei
+        // Stellen nicht auseinanderlaufen.
+        var tvst1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
+        var msub1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
+        Check("F-M1142: tvst und mst schreiben die Zahl, die sie auch lesen",
+            tvst1142.Contains("SiteNumberCache.Put(\"tvst\", name, jahr, nummer)", StringComparison.Ordinal)
+            && tvst1142.Contains("SiteNumberCache.TryGet(\"tvst\", name, jahr, out int gemerkt)", StringComparison.Ordinal)
+            && msub1142.Contains("SiteNumberCache.Put(\"msub\", title, movie.ReleaseYear, movieId)", StringComparison.Ordinal)
+            && msub1142.Contains("SiteNumberCache.TryGet(\"msub\", title, movie.ReleaseYear, out int gemerkt)", StringComparison.Ordinal)
+            && !tvst1142.Contains("SiteNumberCache.PutValue", StringComparison.Ordinal)
+            && !msub1142.Contains("SiteNumberCache.PutValue", StringComparison.Ordinal),
+            "bei tvst oder mst weichen Schreibform und Leseform ab");
+        var msubResolver1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
+        Check("F-M1142: mst merkt die Filmnummer je Titel und Jahr",
+            msubResolver1142.Contains("SiteNumberCache.TryGet(\"msub\"", StringComparison.Ordinal)
+            && msubResolver1142.Contains("SiteNumberCache.Put(\"msub\"", StringComparison.Ordinal),
+            "mst sucht denselben Film erneut");
+
+        // F-M1141 (Betreiber 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
+        // zusammenfassen?"): die offene Antwort traegt beide HI-Seiten, also EINE Anfrage.
+        var wyzieEngine1141 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1141: wyzie traegt beide HI-Seiten in einer Antwort",
+            wyzieEngine1141.Contains("SearchSweepsBothHiSides = true", StringComparison.Ordinal),
+            "ohne den Schalter fragt der Cache HI und Nicht-HI getrennt");
+        Check("F-M1141: der Motor siebt die gewuenschte Seite weiter lokal heraus",
+            wyzieEngine1141.Contains("treffer.HearingImpaired != variante", StringComparison.Ordinal),
+            "die Seite wird nicht mehr je Treffer geprueft");
+        var cache1141 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/CachedSearchEngine.cs"));
+        Check("F-M1141: der Cache fragt dann ohne HI-Merkmal",
+            cache1141.Contains("HearingImpaired = _sweepsHi ? null : request.HearingImpaired", StringComparison.Ordinal),
+            "der Cache gibt das Merkmal trotzdem weiter");
+
+        // F-M1139 (Betreiber 23.12.2026: "Season plus sprachen alle hits und die Kandidatenliste in den
+        // api cache?"): wyzie rechnet je Unterquelle ab, deshalb EIN Aufruf ohne Sprachfilter statt
+        // einem Aufruf je Sprache.
+        var wyzieEngine1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        var wyzieClient1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1139: der Motor fragt ohne Sprachfilter an",
+            wyzieEngine1139.Contains("kennung,\n                null,", StringComparison.Ordinal)
+            || wyzieEngine1139.Contains("kennung,\r\n                null,", StringComparison.Ordinal),
+            "der Motor uebergibt weiter eine Sprache — dann kostet jede Sprache eigene Aufrufe");
+        Check("F-M1139: der Client laesst den Sprachparameter weg, wenn keiner gefragt ist",
+            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal),
+            "der Client haengt &language= unbedingt an");
+        Check("F-M1139: die Treffer werden lokal nach Haussprache gesiebt",
+            wyzieEngine1139.Contains("WyzieLanguages.FromSite(treffer.Language)", StringComparison.Ordinal),
+            "ohne lokale Sprachpruefung kaemen fremde Sprachen als Kandidaten");
+
+        // F-M1140 (Betreiber 23.12.2026): die Reset-Zeile am Kontingentbalken traegt dasselbe Datum wie
+        // der Rest der Seite (en-US, 12/24/2026), nicht die deutsche Punktform.
+        var seite1140 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1140: die Reset-Zeile nutzt das Seitenformat",
+            seite1140.Contains("var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal),
+            "die Reset-Zeile baut ihr Datum weiter selbst");
+        Check("F-M1140: die alte Punktform ist weg",
+            !seite1140.Contains("('0' + (d.getMonth() + 1)).slice(-2) + '.';", StringComparison.Ordinal),
+            "die deutsche Punktform steht noch im Code");
+
+        // F-M1137 (Betreiber 22.12.2026: "Klingt nicht nach einmal"): der Tageszaehler von /usage
+        // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
+        var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));
+        Check("F-M1137: der Entscheid ist rein und kennt drei Faelle",
+            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset? resetAtUtc, DateTimeOffset jetzt, bool held, long? probeReset)", StringComparison.Ordinal)
+            && wyzieZustand.Contains(": Entscheid.Probe;", StringComparison.Ordinal),
+            "der reine Entscheid fehlt");
+        Check("F-M1137: gehalten sperrt, offener Topf fragt normal",
+            wyzieZustand.Contains("if (held)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("if (balance > 0)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("return probeReset == frist.ToUnixTimeSeconds() ? Entscheid.Gesperrt : Entscheid.Probe;", StringComparison.Ordinal),
+            "die Regeln stehen nicht im Entscheid");
+        var wyzieStatusQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieStatus.cs"));
+        Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
+            wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
+            && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),
+            "der Vermerk vor der Probe fehlt");
+        var wyzieEngineQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1137: die Probe kostet eine Anfrage, nicht vier",
+            wyzieEngineQuelle.Contains("bibliotheken = new[] { bibliotheken[0] };", StringComparison.Ordinal)
+            && wyzieEngineQuelle.Contains("verbraucht.Pending = false;", StringComparison.Ordinal),
+            "die Einzelanfrage der Probe fehlt");
+        var rucksetzQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeReset.cs"));
+        Check("F-M1137: ein Plugin-Reset nimmt den Probe-Vermerk mit",
+            rucksetzQuelle.Contains("\"wyzie-quota-state.json\"", StringComparison.Ordinal),
+            "der Vermerk ueberlebt den Reset");
+
+        // F-M1136 (Betreiber 21.12.2026: "Nur datum in Zeile", danach "Fuer alle api quotas dann"):
+        // eine Reset-Zeile nennt den Tag, wenn der Reset auf einen anderen Tag faellt.
+        var seiteQuota=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1136: die Reset-Zeile kennt den Tag",
+            seiteQuota.Contains("var subdlFmtReset = function (iso)", StringComparison.Ordinal)
+            && seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
+            "der Tagesvergleich fehlt");
+        Check("F-M1136: die Quellenzeile nutzt den Tagesformatierer",
+            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal),
+            "die Quellenzeile formatiert weiter ohne Tag");
+        Check("F-M1136: der Sammelblock nutzt denselben Formatierer",
+            seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
+            "der Sammelblock formatiert weiter ohne Tag");
+
+        // F-M1135 (Betreiber 21.12.2026: "beides sollte reflektieren was gerade passiert"):
+        // waehrend eine Richtung laeuft, ist der Laufzeitzustand die Wahrheit fuer die Ampel.
+        var status=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        Check("F-M1135: die Ampel liest den Laufzeitzustand",
+            status.Contains("Registry.LiveRunProgress.Get(upload: false)", StringComparison.Ordinal)
+            && status.Contains("Registry.LiveRunProgress.Get(upload: true)", StringComparison.Ordinal),
+            "der Laufzeitzustand wird nicht gelesen");
+        Check("F-M1135: der Zustand wird je Richtung ueberschrieben",
+            status.Contains("Outcome = LiveOutcome(r.Id, r.Outcome, liveDownload, liveUpload)", StringComparison.Ordinal)
+            && status.Contains("return Registry.WorkerRunRegistry.Outcome.Running;", StringComparison.Ordinal),
+            "die Ueberschreibung fehlt");
+        Check("F-M1135: die Zeile zeigt den Laufzeittakt statt des alten Grundes",
+            status.Contains("return download.Text();", StringComparison.Ordinal)
+            && status.Contains("return upload.Text();", StringComparison.Ordinal),
+            "der Laufzeittakt fehlt");
+
         // F-M1090: Staffel-Index einmal lesen.
         var tv1090=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1090: der Index ist gedeckelt", tv1090.Contains("private const int PackIndexLimit = 128;", StringComparison.Ordinal), "die Grenze fehlt");

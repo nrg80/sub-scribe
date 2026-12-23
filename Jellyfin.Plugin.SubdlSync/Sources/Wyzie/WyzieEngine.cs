@@ -15,6 +15,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Language;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 
@@ -68,6 +69,14 @@ public sealed class WyzieEngine : ISourceEngine
     /// </summary>
     public const string FieldAiTranslations = "aiTranslations";
 
+    /// <summary>
+    /// F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" und "Auch mit pack Schalter fuer whyzie"): the
+    /// season question runs on the SAME "Packs" switch every other source uses, so the page shows one
+    /// kind of switch and not a private one. Off by default — the document names the price as
+    /// "episodes x one search", charged up front for the whole season.
+    /// </summary>
+    public const string FieldPacksEnabled = SourceSwitches.PacksField;
+
     /// <summary>The four libraries a free key may query.</summary>
     public static readonly IReadOnlyList<string> FreeSources = new[] { "charlie", "oscar", "quebec", "xray" };
 
@@ -85,6 +94,10 @@ public sealed class WyzieEngine : ISourceEngine
         DisplayName = "wyzie.io",
         TabName = "wyzie",
         ShortName = "wyzie",
+        // The document at sub.wyzie.io/openapi.json (49 paths, read on 23.12.2026) carries no route
+        // that publishes a subtitle: POST /upload carries a VIDEO into the Censor pipeline, /sync
+        // re-times an own subtitle and never stores it. The upload slot therefore stays closed, and
+        // the operator's decision of 23.12.2026 ("3") leaves wyzie as a pure place to find subtitles.
         CanUpload = false,
         CanReport = false,
         ServesSeries = true,
@@ -92,6 +105,14 @@ public sealed class WyzieEngine : ISourceEngine
 
         // Every row carries `isHearingImpaired`, and `hi=true` asks for the variant.
         CanHearingImpaired = true,
+
+        // F-M1141 (operator 23.12.2026: "Laesst sich hi und non hi nicht auch in einer suche
+        // zusammenfassen?"): the open answer already carries BOTH sides — measured the same day on
+        // three titles: tt0118715 open 163 rows with 18 HI vs `hi=true` 18 rows, none missing;
+        // tt0898266 S01E01 103 rows with 2 HI vs 2, none missing; tt0212671 S04E22 28 rows with 1 HI
+        // vs 1, none missing. So the second request bought nothing. The cache asks once without the
+        // marker and narrows the side locally afterwards.
+        SearchSweepsBothHiSides = true,
 
         // One row = one file. No season archive was measured and none is claimed.
         CanOfferSeasonPacks = false,
@@ -121,6 +142,15 @@ public sealed class WyzieEngine : ISourceEngine
     public static IReadOnlyList<SourceField> Declared { get; } = Bauen();
 
     private readonly WyzieClient _client;
+
+    /// <summary>
+    /// F-M1133 (Betreiber-Hinweis 20.12.2026: "sind ja mehr quellen die einen api key haben moechten"):
+    /// the key is kept here as well, so the source can say NO before it knocks. Without it, wyzie sent a
+    /// request, collected <c>401 API key required</c> from the server and logged a source error — while
+    /// opensubtitles and subsource skip the same situation up front.
+    /// </summary>
+    private readonly string _key;
+
     private readonly SourceEngineContext _context;
     private readonly SourceSettings _settings;
 
@@ -137,8 +167,8 @@ public sealed class WyzieEngine : ISourceEngine
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
-        string schluessel = _settings.Secret(FieldApiKey);
-        _client = client ?? new WyzieClient(context.Http, schluessel, context.Trace);
+        _key = _settings.Secret(FieldApiKey);
+        _client = client ?? new WyzieClient(context.Http, _key, context.Trace);
 
         Libraries = GewaehlteBibliotheken(_settings);
         ExcludeMachine = !_settings.Switch(FieldAiTranslations);
@@ -147,6 +177,9 @@ public sealed class WyzieEngine : ISourceEngine
 
         Capabilities = Seat with
         {
+            // F-M1143: the season question only when the operator turned it on — the capability is
+            // what makes the answer store ask a season in one key instead of one per episode.
+            SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? false,
             Diagnostics = new WyzieDiagnostics(_client),
         };
     }
@@ -218,6 +251,17 @@ public sealed class WyzieEngine : ISourceEngine
             Default: "false",
             Help: "Includes machine-translated rows. Off: machine=exclude."));
 
+        // F-M1143 (operator 23.12.2026: "Auch mit pack Schalter fuer whyzie"): the same "Packs"
+        // switch the other sources carry. Off by default, because the document names the price of the
+        // season question — "episodes x one search", charged up front for the whole season.
+        felder.Add(new SourceField(
+            FieldPacksEnabled,
+            "Packs",
+            SourceFieldKind.Switch,
+            Default: "false",
+            Group: SourceField.Badges,
+            Help: "One call for the whole season. Costs episodes x one search, charged up front."));
+
         return felder;
     }
 
@@ -243,6 +287,12 @@ public sealed class WyzieEngine : ISourceEngine
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (_key.Length == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "sub.wyzie.io needs an API key — the source carries none"));
+        }
 
         _client.ResetStatus();
 
@@ -277,54 +327,225 @@ public sealed class WyzieEngine : ISourceEngine
 
         var kandidaten = new List<SourceCandidate>();
 
+        // F-M1137: a probe owed from an expired reset window costs ONE request, not one per sub-source.
+        // The state file says whether such a probe is pending; the first answer settles it, whatever it says.
+        IReadOnlyList<string> bibliotheken = Libraries;
+        string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
+        bool probe = false;
+        if (ordner.Length > 0)
+        {
+            WyzieQuotaState.Zustand gemerkt = WyzieQuotaState.Lies(ordner);
+            if (gemerkt.Pending && bibliotheken.Count > 1)
+            {
+                bibliotheken = new[] { bibliotheken[0] };
+                probe = true;
+            }
+        }
+
+        // F-M1139 (Betreiber 23.12.2026: "Season plus Sprachen alle Hits und die Kandidatenliste in den
+        // api cache"): ONE question, no language in it. Measured on the live API the same day:
+        // `language=en,de` costs one request; without the parameter the answer carries every language
+        // (330 rows, dozens of languages) and is still ONE request. The request is therefore asked
+        // once and the requested languages are narrowed out of that one answer — instead of one
+        // request per language, which cost four requests per language and library.
+        var gewuenscht = new HashSet<string>(StringComparer.Ordinal);
         foreach (string sprache in request.Languages)
         {
-            string? siteCode = WyzieLanguages.ToSite(sprache);
-            if (siteCode is null)
+            string? kanonisch = LanguageMapper.Canonical(sprache);
+            if (kanonisch is null)
             {
                 _context.Trace?.Invoke($"wyzie kennt die Sprache '{sprache}' nicht");
                 continue;
             }
 
-            WyzieAnswer antwort = await _client
-                .SearchAsync(
-                    kennung,
-                    siteCode,
-                    Libraries,
-                    ExcludeMachine,
-                    request.Season,
-                    request.Episode,
-                    request.HearingImpaired,
-                    ct)
+            gewuenscht.Add(kanonisch);
+        }
+
+        if (gewuenscht.Count == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "wyzie.io knows none of the languages this request names"));
+        }
+
+        // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte"): the season question. The interface offers
+        // ONE call for every episode of a season (`/search/season`, documented in
+        // sub.wyzie.io/openapi.json) — the answer carries, per episode, the subtitle the service itself
+        // picked. The price is named by the document as well: episodes × one search, charged up front,
+        // which is why the switch is off by default and why the operator decides per source.
+        if (Capabilities.SearchTakesSeasonAlone
+            && request.IsSeries
+            && request.Season is > 0
+            && request.Episode is null)
+        {
+            return await StaffelAsync(kennung, request, gewuenscht, bibliotheken, probe, ordner, ct)
+                .ConfigureAwait(false);
+        }
+
+        WyzieAnswer antwort = await _client
+            .SearchAsync(
+                kennung,
+                null,
+                bibliotheken,
+                ExcludeMachine,
+                request.Season,
+                request.Episode,
+                request.HearingImpaired,
+                ct)
+            .ConfigureAwait(false);
+
+        if (probe)
+        {
+            // Spent, not repeated: the window keeps its probe whether this answer was a hit, an
+            // empty box or a refusal. One read, one write — no second look at the file.
+            WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+            verbraucht.Pending = false;
+            WyzieQuotaState.Schreib(ordner, verbraucht);
+            probe = false;
+        }
+
+        _context.Trace?.Invoke(
+            $"wyzie Suche \"{kennung}\" [alle Sprachen gefragt: {string.Join(",", gewuenscht)}] über "
+            + $"{string.Join(",", bibliotheken)} — {antwort.Hits.Count} Treffer (HTTP {antwort.Status}, Kosten {_client.LastCost})");
+
+        if (antwort.Status == 429 || antwort.Status == 402)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
+                _client.RetryAfterSeconds,
+                antwort.Error ?? "wyzie.io refused the search (HTTP " + antwort.Status + ")"));
+        }
+
+        if (antwort.Status is 401 or 403)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
+                antwort.Error ?? "wyzie.io refused the key (HTTP " + antwort.Status + ")"));
+        }
+
+        if (antwort.Status == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
+        }
+
+        foreach (WyzieHit treffer in antwort.Hits)
+        {
+            // F-M1139: the answer carries every language. A row belongs to this request when its own
+            // language (or, for a regional tag like `en-GB`, its base) is one of the asked ones.
+            // The row's own field is still checked — an unknown code is answered with whatever.
+            string haus = WyzieLanguages.FromSite(treffer.Language)
+                ?? WyzieLanguages.FromSite(treffer.Language.Split('-')[0])
+                ?? string.Empty;
+
+            if (haus.Length == 0 || !gewuenscht.Contains(haus))
+            {
+                continue;
+            }
+
+            if (request.HearingImpaired is { } variante && treffer.HearingImpaired != variante)
+            {
+                continue;
+            }
+
+            // F-M1029 (the same rule as at subsource.net): a row the service marks as
+            // machine translated is not a candidate unless the operator asked for them.
+            if (ExcludeMachine && (treffer.Machine || treffer.Ai))
+            {
+                continue;
+            }
+
+            string release = treffer.Release.Length > 0
+                ? treffer.Release
+                : treffer.FileName.Length > 0 ? treffer.FileName : treffer.Id;
+
+            kandidaten.Add(new SourceCandidate(
+                Griff(treffer.Id, treffer.Url, treffer.FileName),
+                SourceNeutral.CandidateLanguage(treffer.Language, WyzieLanguages.FromSite),
+                treffer.HearingImpaired,
+                release,
+                false)
+            {
+                Season = request.Season ?? 0,
+                Episode = request.Episode ?? 0,
+                EntryId = treffer.Id,
+                Address = treffer.Url,
+                OriginalName = treffer.FileName.Length > 0 ? treffer.FileName : null,
+                Downloads = treffer.RankScore,
+            });
+        }
+
+        return new SourceSearchAnswer(kandidaten);
+    }
+
+    /// <summary>
+    /// F-M1143: one question per language for the whole season — the rows the service picked, one per
+    /// episode. Each row becomes a candidate of its own episode, so the run keeps deciding per episode
+    /// whether it takes the file; only the ASKING is shortened.
+    /// </summary>
+    /// <param name="kennung">The IMDb or TMDb id.</param>
+    /// <param name="request">The question.</param>
+    /// <param name="gewuenscht">The languages the request names, canonical.</param>
+    /// <param name="bibliotheken">The libraries this run asks.</param>
+    /// <param name="probe">Whether a probe is owed from an expired reset window.</param>
+    /// <param name="ordner">The plugin's data folder.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The candidates of the whole season.</returns>
+    private async Task<SourceSearchAnswer> StaffelAsync(
+        string kennung,
+        SourceSearchRequest request,
+        IReadOnlySet<string> gewuenscht,
+        IReadOnlyList<string> bibliotheken,
+        bool probe,
+        string ordner,
+        CancellationToken ct)
+    {
+        var kandidaten = new List<SourceCandidate>();
+        var offen = new List<int>();
+        int status = 0;
+        string? fehler = null;
+
+        foreach (string haus in gewuenscht)
+        {
+            string? seite = WyzieLanguages.ToSite(haus);
+            if (string.IsNullOrWhiteSpace(seite))
+            {
+                continue;
+            }
+
+            WyzieSeasonAnswer antwort = await _client
+                .SearchSeasonAsync(kennung, request.Season ?? 0, seite, bibliotheken, ExcludeMachine, null, ct)
                 .ConfigureAwait(false);
 
+            if (probe && status == 0 && antwort.Status > 0)
+            {
+                WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+                verbraucht.Pending = false;
+                WyzieQuotaState.Schreib(ordner, verbraucht);
+                probe = false;
+            }
+
+            status = antwort.Status;
+            fehler ??= antwort.Error;
+            offen.AddRange(antwort.Pending);
+
             _context.Trace?.Invoke(
-                $"wyzie Suche \"{kennung}\" [{siteCode}] über {string.Join(",", Libraries)} — "
-                + $"{antwort.Hits.Count} Treffer (HTTP {antwort.Status}, Kosten {_client.LastCost})");
+                $"wyzie Staffel \"{kennung}\" S{request.Season:D2} [{seite}] über "
+                + $"{string.Join(",", bibliotheken)} — {antwort.Rows.Count} Folgen (HTTP {antwort.Status}, "
+                + $"Kosten {_client.LastCost}, offen {antwort.Pending.Count})");
 
-            if (antwort.Status == 429 || antwort.Status == 402)
+            if (antwort.Status is 429 or 402 or 401 or 403 or 0)
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
-                    _client.RetryAfterSeconds,
-                    antwort.Error ?? "wyzie.io refused the search (HTTP " + antwort.Status + ")"));
+                // The whole season is refused: no point asking the next language.
+                break;
             }
 
-            if (antwort.Status is 401 or 403)
+            foreach (WyzieSeasonRow zeile in antwort.Rows)
             {
-                return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
-                    antwort.Error ?? "wyzie.io refused the key (HTTP " + antwort.Status + ")"));
-            }
+                WyzieHit treffer = zeile.Hit;
 
-            if (antwort.Status == 0)
-            {
-                return SourceSearchAnswer.Because(SourceFaultInfo.Transient(antwort.Error));
-            }
-
-            foreach (WyzieHit treffer in antwort.Hits)
-            {
-                // An unknown language code is answered with rows in whatever language, so every
-                // row's own field is checked instead of trusting the query.
-                if (!string.Equals(treffer.Language, siteCode, StringComparison.OrdinalIgnoreCase))
+                // The same narrowing as the single question: only rows of an asked language, only the
+                // asked side of the hearing-impaired pair, and never a machine row unless asked.
+                string haus2 = WyzieLanguages.FromSite(treffer.Language)
+                    ?? WyzieLanguages.FromSite(treffer.Language.Split('-')[0])
+                    ?? string.Empty;
+                if (haus2.Length == 0 || !gewuenscht.Contains(haus2))
                 {
                     continue;
                 }
@@ -334,8 +555,6 @@ public sealed class WyzieEngine : ISourceEngine
                     continue;
                 }
 
-                // F-M1029 (the same rule as at subsource.net): a row the service marks as
-                // machine translated is not a candidate unless the operator asked for them.
                 if (ExcludeMachine && (treffer.Machine || treffer.Ai))
                 {
                     continue;
@@ -353,7 +572,7 @@ public sealed class WyzieEngine : ISourceEngine
                     false)
                 {
                     Season = request.Season ?? 0,
-                    Episode = request.Episode ?? 0,
+                    Episode = zeile.Episode,
                     EntryId = treffer.Id,
                     Address = treffer.Url,
                     OriginalName = treffer.FileName.Length > 0 ? treffer.FileName : null,
@@ -362,6 +581,25 @@ public sealed class WyzieEngine : ISourceEngine
             }
         }
 
+        if (status is 429 or 402)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
+                _client.RetryAfterSeconds,
+                fehler ?? "wyzie.io refused the season question (HTTP " + status + ")"));
+        }
+
+        if (status is 401 or 403)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
+                fehler ?? "wyzie.io refused the key (HTTP " + status + ")"));
+        }
+
+        if (status == 0 && kandidaten.Count == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(fehler));
+        }
+
+        _ = offen;
         return new SourceSearchAnswer(kandidaten);
     }
 
@@ -369,6 +607,13 @@ public sealed class WyzieEngine : ISourceEngine
     public async Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (_key.Length == 0)
+        {
+            // No key, no download: the address would answer 401 after a round trip we do not need.
+            return SourceFetchAnswer.Because(SourceFaultInfo.AuthFailed(
+                "sub.wyzie.io needs an API key — the source carries none"));
+        }
 
         if (!TryParseGriff(request.Handle, out string id, out string url, out string dateiname))
         {

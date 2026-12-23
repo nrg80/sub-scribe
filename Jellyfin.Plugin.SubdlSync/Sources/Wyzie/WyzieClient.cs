@@ -99,7 +99,7 @@ public sealed class WyzieClient
     /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
     public async Task<WyzieAnswer> SearchAsync(
         string imdbId,
-        string language,
+        string? language,
         IReadOnlyList<string> sources,
         bool excludeMachine,
         int? season,
@@ -109,8 +109,15 @@ public sealed class WyzieClient
     {
         ResetStatus();
 
-        string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim())
-            + "&language=" + Uri.EscapeDataString(language);
+        string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
+
+        // F-M1139: no language in the query = every language in one answer. The API answers rows in
+        // all languages when the parameter is absent (measured 23.12.2026: 330 rows, dozens of
+        // languages, still ONE request). The caller narrows afterwards from the same answer.
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            adresse += "&language=" + Uri.EscapeDataString(language);
+        }
 
         if (sources.Count > 0)
         {
@@ -274,41 +281,10 @@ public sealed class WyzieClient
 
             foreach (JsonElement zeile in dokument.RootElement.EnumerateArray())
             {
-                string id = Text(zeile, "id");
-                string url = Text(zeile, "url");
-                if (id.Length == 0 || url.Length == 0)
+                if (ParseHit(zeile) is { } treffer1)
                 {
-                    continue;
+                    treffer.Add(treffer1);
                 }
-
-                var releases = new List<string>();
-                if (zeile.TryGetProperty("releases", out JsonElement liste) && liste.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (JsonElement eintrag in liste.EnumerateArray())
-                    {
-                        if (eintrag.ValueKind == JsonValueKind.String)
-                        {
-                            string? wert = eintrag.GetString();
-                            if (!string.IsNullOrWhiteSpace(wert))
-                            {
-                                releases.Add(wert);
-                            }
-                        }
-                    }
-                }
-
-                treffer.Add(new WyzieHit(
-                    id,
-                    url,
-                    Text(zeile, "language"),
-                    Wahr(zeile, "isHearingImpaired"),
-                    Wahr(zeile, "ai"),
-                    Wahr(zeile, "machine"),
-                    Text(zeile, "release"),
-                    releases,
-                    Text(zeile, "fileName"),
-                    Text(zeile, "source"),
-                    Zahl(zeile, "rank")));
             }
         }
         catch (JsonException)
@@ -317,6 +293,211 @@ public sealed class WyzieClient
         }
 
         return treffer;
+    }
+
+    /// <summary>
+    /// F-M1143 (Betreiber 23.12.2026: "Bau ein bitte"): ONE question for a whole season —
+    /// <c>GET /search/season</c> lists the season's aired episodes and answers, for each of them, the
+    /// subtitle the service itself picked (<c>best=1</c>). Documented under
+    /// <c>https://sub.wyzie.io/openapi.json</c> ("The best subtitle for every episode of a season",
+    /// measured 23.12.2026: <c>tt0212671</c> season 4 episode 10 answered in 3,5 s with cost 1).
+    /// <para>
+    /// The price is named by the document: episodes × one search, charged up front. It is therefore
+    /// NOT cheaper than asking each episode — only fewer requests, and the answer can be kept whole.
+    /// </para>
+    /// </summary>
+    /// <param name="imdbId">The IMDb id (<c>tt…</c>).</param>
+    /// <param name="season">The season number.</param>
+    /// <param name="language">One language, or null for the service's default.</param>
+    /// <param name="sources">The enabled codenames.</param>
+    /// <param name="excludeMachine">Drops machine-translated and AI rows.</param>
+    /// <param name="episodes">Only these episodes ("numbers and ranges"), or null for the whole season.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The rows of the season and the status; an empty list with status 0 when nothing went out.</returns>
+    public async Task<WyzieSeasonAnswer> SearchSeasonAsync(
+        string imdbId,
+        int season,
+        string? language,
+        IReadOnlyList<string> sources,
+        bool excludeMachine,
+        string? episodes,
+        CancellationToken ct)
+    {
+        ResetStatus();
+
+        string adresse = BaseUrl + "/search/season?id=" + Uri.EscapeDataString(imdbId.Trim())
+            + "&season=" + season.ToString(CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            adresse += "&language=" + Uri.EscapeDataString(language);
+        }
+
+        if (sources.Count > 0)
+        {
+            adresse += "&source=" + Uri.EscapeDataString(string.Join(",", sources));
+        }
+
+        if (!string.IsNullOrWhiteSpace(episodes))
+        {
+            adresse += "&episodes=" + Uri.EscapeDataString(episodes.Trim());
+        }
+
+        if (excludeMachine)
+        {
+            adresse += "&machine=exclude";
+        }
+
+        adresse += "&key=" + Uri.EscapeDataString(_key);
+
+        try
+        {
+            using HttpResponseMessage antwort = await _http
+                .GetAsync(adresse, HttpCompletionOption.ResponseContentRead, ct)
+                .ConfigureAwait(false);
+
+            LiesKopfzeilen(antwort);
+            string rumpf = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            LastStatus = (int)antwort.StatusCode;
+
+            if (!antwort.IsSuccessStatusCode)
+            {
+                return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), LastStatus, LiesFehler(rumpf));
+            }
+
+            (IReadOnlyList<WyzieSeasonRow> zeilen, IReadOnlyList<int> offen) = ParseSeason(rumpf);
+            return new WyzieSeasonAnswer(zeilen, offen, LastStatus, null);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LastStatus = 0;
+            return new WyzieSeasonAnswer(Array.Empty<WyzieSeasonRow>(), Array.Empty<int>(), 0, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The rows of a season answer — one per episode the service could fill. Episodes it left
+    /// <c>pending</c> are reported beside the rows, so the caller can ask for them again.
+    /// </summary>
+    /// <param name="json">The body.</param>
+    /// <returns>The rows and the pending episode numbers.</returns>
+    public static (IReadOnlyList<WyzieSeasonRow> Rows, IReadOnlyList<int> Pending) ParseSeason(string? json)
+    {
+        var zeilen = new List<WyzieSeasonRow>();
+        var offen = new List<int>();
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (zeilen, offen);
+        }
+
+        try
+        {
+            using JsonDocument dokument = JsonDocument.Parse(json, JsonOptions);
+            JsonElement wurzel = dokument.RootElement;
+            if (wurzel.ValueKind != JsonValueKind.Object)
+            {
+                return (zeilen, offen);
+            }
+
+            if (wurzel.TryGetProperty("pending", out JsonElement wartend) && wartend.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement eintrag in wartend.EnumerateArray())
+                {
+                    if (eintrag.ValueKind == JsonValueKind.Number && eintrag.TryGetInt32(out int nummer) && nummer > 0)
+                    {
+                        offen.Add(nummer);
+                    }
+                }
+            }
+
+            if (!wurzel.TryGetProperty("results", out JsonElement liste) || liste.ValueKind != JsonValueKind.Array)
+            {
+                return (zeilen, offen);
+            }
+
+            foreach (JsonElement eintrag in liste.EnumerateArray())
+            {
+                if (eintrag.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                int folge = Zahl(eintrag, "episode");
+                if (folge <= 0 || !Wahr(eintrag, "ok"))
+                {
+                    continue;
+                }
+
+                if (!eintrag.TryGetProperty("subtitle", out JsonElement untertitel) || untertitel.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                if (ParseHit(untertitel) is { } treffer)
+                {
+                    zeilen.Add(new WyzieSeasonRow(folge, Text(eintrag, "name"), treffer));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return (zeilen, offen);
+        }
+
+        return (zeilen, offen);
+    }
+
+    /// <summary>
+    /// One row of a search answer — the field reading both the list answer and the season answer use.
+    /// </summary>
+    /// <param name="zeile">The JSON object of one hit.</param>
+    /// <returns>The hit, or null when the object names no id or no link.</returns>
+    private static WyzieHit? ParseHit(JsonElement zeile)
+    {
+        if (zeile.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        string id = Text(zeile, "id");
+        string url = Text(zeile, "url");
+        if (id.Length == 0 || url.Length == 0)
+        {
+            return null;
+        }
+
+        var releases = new List<string>();
+        if (zeile.TryGetProperty("releases", out JsonElement liste) && liste.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement eintrag in liste.EnumerateArray())
+            {
+                if (eintrag.ValueKind == JsonValueKind.String)
+                {
+                    string? wert = eintrag.GetString();
+                    if (!string.IsNullOrWhiteSpace(wert))
+                    {
+                        releases.Add(wert);
+                    }
+                }
+            }
+        }
+
+        return new WyzieHit(
+            id,
+            url,
+            Text(zeile, "language"),
+            Wahr(zeile, "isHearingImpaired"),
+            Wahr(zeile, "ai"),
+            Wahr(zeile, "machine"),
+            Text(zeile, "release"),
+            releases,
+            Text(zeile, "fileName"),
+            Text(zeile, "source"),
+            Zahl(zeile, "rank"));
     }
 
     /// <summary>
@@ -502,6 +683,29 @@ public sealed record WyzieHit(
     string FileName,
     string Source,
     int RankScore);
+
+/// <summary>
+/// F-M1143: one row of a season answer — the episode number, its name and the hit the service picked
+/// for it.
+/// </summary>
+/// <param name="Episode">The episode number.</param>
+/// <param name="Name">The episode's name, when the service names one.</param>
+/// <param name="Hit">The hit.</param>
+public sealed record WyzieSeasonRow(int Episode, string Name, WyzieHit Hit);
+
+/// <summary>
+/// F-M1143: the answer of <c>GET /search/season</c> — one row per filled episode, beside it the
+/// episodes the service left pending, the status and the reason of a failure.
+/// </summary>
+/// <param name="Rows">The rows.</param>
+/// <param name="Pending">The episodes the service answered as pending (ask again with them).</param>
+/// <param name="Status">The HTTP status (0 = no request went out).</param>
+/// <param name="Error">The message of the source, when it refused.</param>
+public sealed record WyzieSeasonAnswer(
+    IReadOnlyList<WyzieSeasonRow> Rows,
+    IReadOnlyList<int> Pending,
+    int Status,
+    string? Error);
 
 /// <summary>The answer of a search: the hits, the status and the reason of a failure.</summary>
 /// <param name="Hits">The hits.</param>
