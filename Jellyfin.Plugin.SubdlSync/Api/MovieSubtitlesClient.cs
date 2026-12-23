@@ -427,6 +427,18 @@ public sealed class MovieSubtitlesClient
     public async Task<int?> FindMovieAsync(
         string? title, int? year, CancellationToken cancellationToken = default)
     {
+        // F-M1150 (Betreiber 23.12.2026: "Ok"): the letter list goes FIRST, the search only when it
+        // does not answer. One letter page carries every film of that letter (measured: "M" = 1.523
+        // films, 631 KB, 0,7 s) and rests an hour in the shelf (F-M1149), while the search costs 5,3 s
+        // for ONE film. A hit in the list is a full answer — the list carries name AND year, so the
+        // same strict comparison decides. A MISS proves nothing: the list is a browse index, films
+        // without subtitles are not in it, so it never means "does not exist" — that is why the search
+        // stays behind it and not instead of it.
+        if (await TryFindInLetterListAsync(title, year, cancellationToken).ConfigureAwait(false) is { } imVerzeichnis)
+        {
+            return imVerzeichnis;
+        }
+
         foreach (var term in SearchTerms(title))
         {
             IReadOnlyList<MovieSubtitlesMovie> films;
@@ -498,6 +510,48 @@ public sealed class MovieSubtitlesClient
 
         return terms;
     }
+
+    /// <summary>
+    /// F-M1150: the film in the site's own letter list — the cheap first look before the search.
+    /// </summary>
+    /// <param name="title">The title as it is written.</param>
+    /// <param name="year">The year, or null/0 when it is unknown.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The film number, or null when the list does not answer (then the search decides).</returns>
+    private async Task<int?> TryFindInLetterListAsync(
+        string? title, int? year, CancellationToken cancellationToken)
+    {
+        var (name, _) = SplitTitleYear(title);
+        if (name.Length < 2)
+        {
+            return null;
+        }
+
+        // The site files a title under its own first letter, and an article is written behind the
+        // comma: "The Matrix" stands as "Matrix, The" under M — not under T.
+        var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel
+            ? name[artikel.Length..].Trim().TrimStart(',')
+            : name;
+        var buchstabe = ohneArtikel.Length > 0 && char.IsAsciiLetter(ohneArtikel[0])
+            ? ohneArtikel[0]
+            : '#';
+
+        try
+        {
+            var liste = await MoviesAsync(buchstabe, cancellationToken).ConfigureAwait(false);
+            return ResolveMovie(liste, title, year);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // An unreadable list is no answer — the search below still gets its attempt.
+            return null;
+        }
+    }
+
     /// <param name="movieId">The film id (the same number as the <c>tvid</c> of the upload form).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page as parsed. A film without subtitles answers HTTP 200 with an empty entry list.</returns>

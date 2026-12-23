@@ -1352,6 +1352,26 @@ internal static class Program
             // Ein liegengebliebenes Testverzeichnis darf die Suite nicht entscheiden.
         }
 
+        // ---- F-M1151: die Jahresliste (tvshows.html) gegen die Seite, die der Dienst WIRKLICH
+        // ausgeliefert hat (fixtures/tvshows.html, abgerufen 23.12.2026, 600.160 Bytes) -----------
+        var jahresSeite = await File.ReadAllTextAsync(Path.Combine(_fixtures, "tvshows.html")).ConfigureAwait(false);
+        var jahresKarte = TvSubtitlesClient.ParseShowYears(jahresSeite);
+        Check("F-M1151: die Jahresliste liefert die Serien der Seite", jahresKarte.Count >= 2800,
+            jahresKarte.Count + " Eintraege");
+        Check("F-M1151: Malcolm in the Middle traegt seine Jahre",
+            jahresKarte.TryGetValue(422, out var malcolm)
+            && malcolm.Name == "Malcolm in the Middle" && malcolm.First == 2000 && malcolm.Last == 2006,
+            jahresKarte.TryGetValue(422, out var m2) ? m2.ToString() : "422 fehlt");
+        // Die Seite selbst schreibt bei 12 Serien eine Spanne, deren Ende VOR dem Anfang liegt
+        // (gemessen 23.12.2026: "Bob Hearts Abishola 2019-2004"). Das ist ihr Fehler, nicht unserer —
+        // verglichen wird ohnehin nur das Startjahr, deshalb wird hier nur das Startjahr geprueft.
+        Check("F-M1151: jede Zeile traegt ein brauchbares Startjahr",
+            jahresKarte.Values.All(j => j.First >= 1900 && j.First <= 2100),
+            jahresKarte.Values.Count(j => j.First < 1900 || j.First > 2100) + " ohne Startjahr");
+        Check("F-M1151: eine Serie mit einem Jahr statt einer Spanne",
+            jahresKarte.TryGetValue(1769, out var einzeln) && einzeln.First == einzeln.Last,
+            jahresKarte.TryGetValue(1769, out var e2) ? e2.ToString() : "1769 fehlt");
+
         if (_failures > 0)
         {
 

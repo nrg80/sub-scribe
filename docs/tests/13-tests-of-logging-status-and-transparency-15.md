@@ -97,3 +97,7 @@
 **T725:** Die Serienliste von tvst liegt eine Stunde im Regal (F-M1148). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer und beide Regalwege stehen im Client.
 
 **T726:** Die Filmlisten von mst liegen eine Stunde im Regal (F-M1149). **1 Pruefung** in `endpoints`: Schluessel, Lebensdauer, Ablage als geparste Liste und alle drei Listenwege.
+
+**T727:** Die Buchstabenliste geht der Suche voran (F-M1150). **2 Pruefungen** in `endpoints`: die Liste wird vor der Suche gefragt (Artikel hinter dem Komma), und ein Nichttreffer wird nicht als Abwesenheit gelesen.
+
+**T728:** Die Jahresliste der Serien wird gelesen (F-M1151). **4 Pruefungen** in `tvsubtitles` gegen die echte Seite (`fixtures/tvshows.html`, 600.160 Bytes): Umfang, die Jahre von Malcolm in the Middle, ein brauchbares Startjahr je Zeile, und eine Serie mit einem Jahr statt einer Spanne.

@@ -7177,6 +7177,25 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1150 (Betreiber 23.12.2026: "Ok"): die Buchstabenliste geht der Suche VORAN — ein
+        // Treffer dort ist die ganze Antwort, ein Nichttreffer beweist nichts und faellt in die Suche.
+        var msub1150 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        int vorSuche = msub1150.IndexOf("TryFindInLetterListAsync(title, year, cancellationToken)", StringComparison.Ordinal);
+        int suche = msub1150.IndexOf("foreach (var term in SearchTerms(title))", StringComparison.Ordinal);
+        Check("F-M1150: die Buchstabenliste wird vor der Suche gefragt",
+            vorSuche > 0 && suche > vorSuche
+            && msub1150.Contains("private async Task<int?> TryFindInLetterListAsync(", StringComparison.Ordinal)
+            // der Artikel steht hinter dem Komma: "The Matrix" steht unter M, nicht unter T
+            && msub1150.Contains("var ohneArtikel = LeadingArticle.Match(name) is { Success: true } artikel", StringComparison.Ordinal)
+            && msub1150.Contains(": name;", StringComparison.Ordinal)
+            && msub1150.Contains("? ohneArtikel[0]", StringComparison.Ordinal),
+            "die Suche laeuft, obwohl die Liste die Antwort schon hat");
+        // Ein Nichttreffer darf NIE "gibt es nicht" heissen: die Liste ist ein Stoeberverzeichnis.
+        Check("F-M1150: ein Nichttreffer in der Liste beweist nichts",
+            msub1150.Contains("the list is a browse index, films\n        // without subtitles are not in it", StringComparison.Ordinal)
+            || msub1150.Contains("A MISS proves nothing", StringComparison.Ordinal),
+            "ein Nichttreffer wird als Abwesenheit gelesen");
+
         // F-M1149 (Betreiber 23.12.2026: "Auch die movieliste mst 1h ins regal"): alle drei
         // Filmlisten (Buchstabenliste, Suche, Upload-Filter) gehen durch EINEN Weg ins Regal.
         var msubClient1149 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));

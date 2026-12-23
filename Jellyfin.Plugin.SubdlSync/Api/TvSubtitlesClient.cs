@@ -61,6 +61,12 @@ public sealed class TvSubtitlesClient
     /// <summary>F-M1148: one hour — the list grows when the site adds a series, not by the minute.</summary>
     public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1);
 
+    /// <summary>F-M1151: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
+    public const string ShowYearsScope = "page:tvst:shows-years";
+
+    /// <summary>F-M1151: one hour, like the plain series list.</summary>
+    public static readonly TimeSpan ShowYearsLifetime = TimeSpan.FromHours(1);
+
     /// <summary>F-M995: store area of the season page — one row per series and season.</summary>
     public const string SeasonScope = "page:tvst:season:1";
 
@@ -413,6 +419,101 @@ public sealed class TvSubtitlesClient
         }
 
         return shows;
+    }
+
+    /// <summary>
+    /// F-M1151 (Betreiber 23.12.2026: "Ok"): the series list WITH years — the site's own table at
+    /// <c>tvshows.html</c>. Measured 23.12.2026: 2.825 series, 600 KB, 12,1 s; it carries every series
+    /// of the upload list but two, and every one of them has a year ("2000-2006" or "2024"). One fetch
+    /// per hour replaces the per-series year search, which cost 5–10 s each.
+    /// <para>
+    /// Stored is the PARSED map, not the page: 600 KB is over the shelf's body limit (512 KB).
+    /// </para>
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Series number to name and years; empty when the page answers nothing readable.</returns>
+    public async Task<IReadOnlyDictionary<int, ShowYears>> ShowYearsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (ApiSearchCache.TryGet(ShowYearsScope, "list", out string? gemerkt) && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            try
+            {
+                var ausRegal = System.Text.Json.JsonSerializer.Deserialize<Dictionary<int, ShowYears>>(gemerkt);
+                if (ausRegal is { Count: > 0 })
+                {
+                    return ausRegal;
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // A row we cannot read is a row we ignore — the page is asked again below.
+            }
+        }
+
+        var html = await GetStringAsync(BaseUrl + "/tvshows.html", null, cancellationToken).ConfigureAwait(false);
+        var karte = ParseShowYears(html);
+        if (karte.Count > 0)
+        {
+            ApiSearchCache.Put(
+                ShowYearsScope, "list", System.Text.Json.JsonSerializer.Serialize(karte), ShowYearsLifetime);
+        }
+
+        return karte;
+    }
+
+    /// <summary>
+    /// F-M1151: reads the years table — one row per series: rank, link with the name, seasons, episodes,
+    /// entries and the years as the LAST cell ("2000-2006" or "2024"). The last cell is taken and not
+    /// "the first four-digit number": episode counts can be four digits as well.
+    /// </summary>
+    /// <param name="html">The page source.</param>
+    /// <returns>Series number to name and years; empty for a page without rows.</returns>
+    public static IReadOnlyDictionary<int, ShowYears> ParseShowYears(string html)
+    {
+        var karte = new Dictionary<int, ShowYears>();
+        if (string.IsNullOrEmpty(html))
+        {
+            return karte;
+        }
+
+        foreach (Match zeile in Regex.Matches(html, "<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            var inhalt = zeile.Groups[1].Value;
+            var link = Regex.Match(
+                inhalt,
+                "tvshow-(?<Id>\\d+)-\\d+\\.html\"[^>]*>\\s*<b>(?<Name>[^<]+)</b>",
+                RegexOptions.IgnoreCase);
+            if (!link.Success)
+            {
+                continue;
+            }
+
+            var zellen = Regex.Matches(inhalt, "<td[^>]*>(?<Wert>[^<]*)</td>", RegexOptions.IgnoreCase);
+            if (zellen.Count == 0)
+            {
+                continue;
+            }
+
+            var jahr = Regex.Match(
+                zellen[zellen.Count - 1].Groups["Wert"].Value.Trim(),
+                "^(?<Von>\\d{4})(?:-(?<Bis>\\d{4}))?$");
+            if (!jahr.Success
+                || !int.TryParse(link.Groups["Id"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int nummer)
+                || !int.TryParse(jahr.Groups["Von"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int von))
+            {
+                continue;
+            }
+
+            int bis = jahr.Groups["Bis"].Success
+                && int.TryParse(jahr.Groups["Bis"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ende)
+                ? ende
+                : von;
+
+            karte[nummer] = new ShowYears(WebUtility.HtmlDecode(link.Groups["Name"].Value).Trim(), von, bis);
+        }
+
+        return karte;
     }
 
     /// <summary>
@@ -2816,6 +2917,17 @@ public sealed class TvSubtitlesClient
 /// <param name="Release">The release cell's text, empty when the entry has none.</param>
 /// <param name="Age">The timestamp the page shows, as written.</param>
 /// <param name="HearingImpaired">F-M662: the entry carries the site's ear icon (<c>images/hi.png</c>).</param>
+/// <summary>
+/// F-M1151: one row of the site's years table — the series' name and its years.
+/// </summary>
+/// <param name="Name">The name as the site writes it.</param>
+/// <param name="First">The first air year (the left number of "2000-2006", or the year itself).</param>
+/// <param name="Last">The last air year; equal to <paramref name="First"/> for a series still running.</param>
+public sealed record ShowYears(string Name, int First, int Last);
+
+/// <summary>
+/// F-M1151: one entry of a series page.
+/// </summary>
 public sealed record TvSubtitlesEntry(
     string SubtitleId, string Language, string Rip, string Release, string Age, bool HearingImpaired = false);
 

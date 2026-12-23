@@ -2925,6 +2925,18 @@
       "checks": 1,
       "requirement": "F-M1149",
       "title": "Die Filmlisten von mst liegen eine Stunde im Regal"
+    },
+    "T727": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1150",
+      "title": "Die Buchstabenliste geht der Suche voran"
+    },
+    "T728": {
+      "suite": "tvsubtitles",
+      "checks": 4,
+      "requirement": "F-M1151",
+      "title": "Die Jahresliste der Serien wird gelesen"
     }
   }
 }

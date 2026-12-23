@@ -606,6 +606,32 @@ public sealed class TvstEngine : ISourceEngine
         // the same there. Only the site search adds the period; only it can say whether the
         // namesake carries our year at all. If it does not, there is NO upload: that
         // would be a foreign series (measured 03.12.2026: "Trinity Blood" was given the year 2026 this way).
+        // F-M1151 (Betreiber 23.12.2026: "Ok"): the years table answers the common case without any
+        // search. Measured: one fetch of tvshows.html (12,1 s, 2.825 series with years) instead of a
+        // 5–10 s search per series. Only the CLEAR case is taken here — the series stands in the list
+        // and its first air year IS our year. Everything else (a namesake, a year inside a range, a
+        // series the table does not carry) keeps the old way below, because that is where the refusal
+        // rule of F-M892 lives.
+        if (jahr is int unserJahr && genau is int ausListe)
+        {
+            try
+            {
+                var jahre = await _client.ShowYearsAsync(ct).ConfigureAwait(false);
+                if (jahre.TryGetValue(ausListe, out ShowYears? eintrag) && eintrag.First == unserJahr)
+                {
+                    return ausListe;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _context.Logger?.LogDebug("tvst: die Jahresliste antwortet nicht: {Msg} (F-M1151)", ex.Message);
+            }
+        }
+
         if (jahr is int unser)
         {
             var mitJahr = await _client.SearchShowsWithYearsAsync(name, ct).ConfigureAwait(false);
