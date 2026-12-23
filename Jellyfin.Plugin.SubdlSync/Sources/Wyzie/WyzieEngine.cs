@@ -69,6 +69,14 @@ public sealed class WyzieEngine : ISourceEngine
     /// </summary>
     public const string FieldAiTranslations = "aiTranslations";
 
+    /// <summary>
+    /// F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" und "Auch mit pack Schalter fuer whyzie"): the
+    /// season question runs on the SAME "Packs" switch every other source uses, so the page shows one
+    /// kind of switch and not a private one. Off by default — the document names the price as
+    /// "episodes x one search", charged up front for the whole season.
+    /// </summary>
+    public const string FieldPacksEnabled = SourceSwitches.PacksField;
+
     /// <summary>The four libraries a free key may query.</summary>
     public static readonly IReadOnlyList<string> FreeSources = new[] { "charlie", "oscar", "quebec", "xray" };
 
@@ -86,8 +94,17 @@ public sealed class WyzieEngine : ISourceEngine
         DisplayName = "wyzie.io",
         TabName = "wyzie",
         ShortName = "wyzie",
+        // F-M1143 (Betreiber 23.12.2026: "Auch den Upload gekennzeichnet als pro feature"): the
+        // document at sub.wyzie.io/openapi.json names POST /upload — but as a Pro route that carries a
+        // VIDEO into the Censor pipeline, not a subtitle into a catalogue. The upload slot therefore
+        // stays closed here; what exists is named as a Pro feature instead (ProFeatures below).
         CanUpload = false,
         CanReport = false,
+
+        // F-M1143: what only a paid key reaches, named so the card can mark it. Measured against the
+        // document on 23.12.2026 — 49 paths, of which these four carry "Pro" in their own words, and
+        // /search/batch refuses browser keys.
+        ProFeatures = new[] { "upload", "sync", "censor", "transcribe", "batch" },
         ServesSeries = true,
         ServesMovies = true,
 
@@ -165,6 +182,9 @@ public sealed class WyzieEngine : ISourceEngine
 
         Capabilities = Seat with
         {
+            // F-M1143: the season question only when the operator turned it on — the capability is
+            // what makes the answer store ask a season in one key instead of one per episode.
+            SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled) ?? false,
             Diagnostics = new WyzieDiagnostics(_client),
         };
     }
@@ -235,6 +255,19 @@ public sealed class WyzieEngine : ISourceEngine
             SourceFieldKind.Switch,
             Default: "false",
             Help: "Includes machine-translated rows. Off: machine=exclude."));
+
+        // F-M1143 (operator 23.12.2026: "Auch mit pack Schalter fuer whyzie"): the same "Packs"
+        // switch the other sources carry. Off by default, because the document names the price of the
+        // season question — "episodes x one search", charged up front for the whole season.
+        felder.Add(new SourceField(
+            FieldPacksEnabled,
+            "Packs",
+            SourceFieldKind.Switch,
+            Default: "false",
+            Group: SourceField.Badges,
+            Help: "Asks /search/season: one question for the whole season instead of one per episode. "
+                + "Costs episodes x one search, charged up front — the same total when the whole season "
+                + "is asked, more when only a few episodes are missing."));
 
         return felder;
     }
@@ -341,6 +374,20 @@ public sealed class WyzieEngine : ISourceEngine
                 "wyzie.io knows none of the languages this request names"));
         }
 
+        // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte"): the season question. The interface offers
+        // ONE call for every episode of a season (`/search/season`, documented in
+        // sub.wyzie.io/openapi.json) — the answer carries, per episode, the subtitle the service itself
+        // picked. The price is named by the document as well: episodes × one search, charged up front,
+        // which is why the switch is off by default and why the operator decides per source.
+        if (Capabilities.SearchTakesSeasonAlone
+            && request.IsSeries
+            && request.Season is > 0
+            && request.Episode is null)
+        {
+            return await StaffelAsync(kennung, request, gewuenscht, bibliotheken, probe, ordner, ct)
+                .ConfigureAwait(false);
+        }
+
         WyzieAnswer antwort = await _client
             .SearchAsync(
                 kennung,
@@ -431,6 +478,135 @@ public sealed class WyzieEngine : ISourceEngine
             });
         }
 
+        return new SourceSearchAnswer(kandidaten);
+    }
+
+    /// <summary>
+    /// F-M1143: one question per language for the whole season — the rows the service picked, one per
+    /// episode. Each row becomes a candidate of its own episode, so the run keeps deciding per episode
+    /// whether it takes the file; only the ASKING is shortened.
+    /// </summary>
+    /// <param name="kennung">The IMDb or TMDb id.</param>
+    /// <param name="request">The question.</param>
+    /// <param name="gewuenscht">The languages the request names, canonical.</param>
+    /// <param name="bibliotheken">The libraries this run asks.</param>
+    /// <param name="probe">Whether a probe is owed from an expired reset window.</param>
+    /// <param name="ordner">The plugin's data folder.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The candidates of the whole season.</returns>
+    private async Task<SourceSearchAnswer> StaffelAsync(
+        string kennung,
+        SourceSearchRequest request,
+        IReadOnlySet<string> gewuenscht,
+        IReadOnlyList<string> bibliotheken,
+        bool probe,
+        string ordner,
+        CancellationToken ct)
+    {
+        var kandidaten = new List<SourceCandidate>();
+        var offen = new List<int>();
+        int status = 0;
+        string? fehler = null;
+
+        foreach (string haus in gewuenscht)
+        {
+            string? seite = WyzieLanguages.ToSite(haus);
+            if (string.IsNullOrWhiteSpace(seite))
+            {
+                continue;
+            }
+
+            WyzieSeasonAnswer antwort = await _client
+                .SearchSeasonAsync(kennung, request.Season ?? 0, seite, bibliotheken, ExcludeMachine, null, ct)
+                .ConfigureAwait(false);
+
+            if (probe && status == 0 && antwort.Status > 0)
+            {
+                WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+                verbraucht.Pending = false;
+                WyzieQuotaState.Schreib(ordner, verbraucht);
+                probe = false;
+            }
+
+            status = antwort.Status;
+            fehler ??= antwort.Error;
+            offen.AddRange(antwort.Pending);
+
+            _context.Trace?.Invoke(
+                $"wyzie Staffel \"{kennung}\" S{request.Season:D2} [{seite}] über "
+                + $"{string.Join(",", bibliotheken)} — {antwort.Rows.Count} Folgen (HTTP {antwort.Status}, "
+                + $"Kosten {_client.LastCost}, offen {antwort.Pending.Count})");
+
+            if (antwort.Status is 429 or 402 or 401 or 403 or 0)
+            {
+                // The whole season is refused: no point asking the next language.
+                break;
+            }
+
+            foreach (WyzieSeasonRow zeile in antwort.Rows)
+            {
+                WyzieHit treffer = zeile.Hit;
+
+                // The same narrowing as the single question: only rows of an asked language, only the
+                // asked side of the hearing-impaired pair, and never a machine row unless asked.
+                string haus2 = WyzieLanguages.FromSite(treffer.Language)
+                    ?? WyzieLanguages.FromSite(treffer.Language.Split('-')[0])
+                    ?? string.Empty;
+                if (haus2.Length == 0 || !gewuenscht.Contains(haus2))
+                {
+                    continue;
+                }
+
+                if (request.HearingImpaired is { } variante && treffer.HearingImpaired != variante)
+                {
+                    continue;
+                }
+
+                if (ExcludeMachine && (treffer.Machine || treffer.Ai))
+                {
+                    continue;
+                }
+
+                string release = treffer.Release.Length > 0
+                    ? treffer.Release
+                    : treffer.FileName.Length > 0 ? treffer.FileName : treffer.Id;
+
+                kandidaten.Add(new SourceCandidate(
+                    Griff(treffer.Id, treffer.Url, treffer.FileName),
+                    SourceNeutral.CandidateLanguage(treffer.Language, WyzieLanguages.FromSite),
+                    treffer.HearingImpaired,
+                    release,
+                    false)
+                {
+                    Season = request.Season ?? 0,
+                    Episode = zeile.Episode,
+                    EntryId = treffer.Id,
+                    Address = treffer.Url,
+                    OriginalName = treffer.FileName.Length > 0 ? treffer.FileName : null,
+                    Downloads = treffer.RankScore,
+                });
+            }
+        }
+
+        if (status is 429 or 402)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.RateLimited(
+                _client.RetryAfterSeconds,
+                fehler ?? "wyzie.io refused the season question (HTTP " + status + ")"));
+        }
+
+        if (status is 401 or 403)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.AuthFailed(
+                fehler ?? "wyzie.io refused the key (HTTP " + status + ")"));
+        }
+
+        if (status == 0 && kandidaten.Count == 0)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(fehler));
+        }
+
+        _ = offen;
         return new SourceSearchAnswer(kandidaten);
     }
 

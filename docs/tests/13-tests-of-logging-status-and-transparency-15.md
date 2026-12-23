@@ -85,3 +85,5 @@
 **T719:** wyzie fragt beide HI-Seiten in einer Anfrage (F-M1141). **3 Pruefungen** in `endpoints`: der Motor setzt `SearchSweepsBothHiSides`, er siebt die gewuenschte Seite je Treffer heraus, und der Cache gibt bei diesem Schalter kein HI-Merkmal weiter.
 
 **T720:** Seriennummer je Serie gemerkt statt je Datei (F-M1142). **5 Pruefungen** in `endpoints`: der Schluessel nennt Name und Jahr, Treffer und Fehlschlaege werden unterschiedlich lange gehalten, und alle drei betroffenen Quellen lesen und schreiben den Speicher.
+
+**T721:** Staffelfrage und Pro-Kennzeichen bei wyzie.io (F-M1143/F-M1144). **5 Pruefungen** in `endpoints`: der Schalter ist der gemeinsame Packs-Schalter, die Staffelfrage geht an `/search/season` je Sprache, der Client liest `results` und `pending`, die Pro-Namen stehen am Platz der Quelle und die Karte zeigt sie.

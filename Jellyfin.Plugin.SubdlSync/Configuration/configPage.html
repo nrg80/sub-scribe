@@ -2725,6 +2725,17 @@ workers.forEach(function (w) {
                     var name = SUBDL_SOURCE_CAP_KEYS[i];
                     neu[name] = subdlSourceWert(caps, name) === true;
                 }
+                // F-M1143 (Betreiber 23.12.2026: "Auch den Upload gekennzeichnet als pro feature"):
+                // was eine Quelle nur mit bezahltem Schluessel kann, kommt als Namensliste an — sie
+                // steht als Kennzeichen an der Karte, damit niemand einen Weg sucht, den der freie
+                // Schluessel nicht traegt.
+                var profi = subdlSourceWert(caps, 'proFeatures');
+                neu.proFeatures = [];
+                if (profi && profi.length) {
+                    for (var p = 0; p < profi.length; p++) {
+                        if (profi[p]) { neu.proFeatures.push(String(profi[p])); }
+                    }
+                }
                 return neu;
             }
 
@@ -3070,6 +3081,18 @@ workers.forEach(function (w) {
                 return tag;
             }
 
+            // F-M1143: das Pro-Kennzeichen — "Pro: upload, sync" mit erklaerendem Titel.
+            function subdlSourcePro(entry) {
+                var faehig = entry.capabilities || {};
+                var liste = faehig.proFeatures || [];
+                if (!liste.length) { return null; }
+                var tag = subdlSourceEl('span', 'subdl-source-serves', 'Pro: ' + liste.join(', '));
+                tag.title = 'Only with a paid (Pro) key. wyzie.io names upload, sync, censor, '
+                    + 'transcribe and batch as Pro — the upload carries a video into the Censor '
+                    + 'pipeline, it does not publish a subtitle.';
+                return tag;
+            }
+
             function subdlSourceRenderCard(entry) {
                 var card = document.createElement('div');
                 card.className = 'subdl-source-card';
@@ -3089,6 +3112,9 @@ workers.forEach(function (w) {
                 // nicht aus ihrem Namen — deshalb steht sie auch als Variable im Endpunkt.
                 var art = subdlSourceServes(entry);
                 if (art) { head.appendChild(art); }
+
+                var profi = subdlSourcePro(entry);
+                if (profi) { head.appendChild(profi); }
 
                 // Betreiberbefund 25.11.2026 ("3x on/off ist ein bisschen viel auf einer seite.
                 // Vorschlag: als Ampel aus der tabauswahl raus"): der Zustand steht NICHT mehr im

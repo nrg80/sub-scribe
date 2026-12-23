@@ -287,6 +287,19 @@ public sealed record SourceCapabilities
     public bool CanUpload { get; init; }
 
     /// <summary>
+    /// Gets F-M1143 (Betreiber 23.12.2026: "Auch den Upload gekennzeichnet als pro feature"): what a
+    /// source offers ONLY with a paid key, as short names. The card marks them, so nobody looks for a
+    /// route that the free key does not carry.
+    /// <para>
+    /// wyzie.io is the case this was written for: its document names <c>POST /upload</c>, <c>/sync</c>,
+    /// <c>/censor</c> and <c>/transcribe</c> as Pro, and the upload moves a VIDEO into the Censor
+    /// pipeline — it is not a way to publish a subtitle. <see cref="CanUpload"/> therefore stays false
+    /// there, and the Pro feature stands as a name, not as a promise of the upload slot.
+    /// </para>
+    /// </summary>
+    public IReadOnlyList<string> ProFeatures { get; init; } = Array.Empty<string>();
+
+    /// <summary>
     /// Gets F-M762: does the upload of this source have a follow-up? SubDL hands out a
     /// handle number on upload and delivers the final entry number only later — that follow-up is
     /// the reason an upload run schedules an appointment at all. The other sources do not have it.

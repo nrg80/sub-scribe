@@ -7177,6 +7177,32 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" / "Auch mit pack Schalter fuer whyzie"):
+        // die Staffelfrage von wyzie und das Pro-Kennzeichen.
+        var wyzieEngine1143 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1143: wyzie haengt am gemeinsamen Packs-Schalter",
+            wyzieEngine1143.Contains("FieldPacksEnabled = SourceSwitches.PacksField", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("SearchTakesSeasonAlone = SourceSwitches.Flag(SourceKey, FieldPacksEnabled)", StringComparison.Ordinal),
+            "der Staffelschalter ist kein Packs-Schalter");
+        Check("F-M1143: die Staffelfrage fragt /search/season je Sprache",
+            wyzieEngine1143.Contains("StaffelAsync(", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("_client\n                .SearchSeasonAsync(", StringComparison.Ordinal),
+            "die Engine fragt /search/season nicht");
+        var wyzieClient1143 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1143: der Client liest results und pending der Staffelantwort",
+            wyzieClient1143.Contains("/search/season?id=", StringComparison.Ordinal)
+            && wyzieClient1143.Contains("\"results\"", StringComparison.Ordinal)
+            && wyzieClient1143.Contains("\"pending\"", StringComparison.Ordinal),
+            "die Staffelantwort wird nicht gelesen");
+        Check("F-M1143: die Pro-Funktionen stehen als Namen am Platz der Quelle",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs")).Contains("IReadOnlyList<string> ProFeatures", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("ProFeatures = new[] { \"upload\"", StringComparison.Ordinal),
+            "kein Pro-Kennzeichen am Platz der Quelle");
+        Check("F-M1143: die Karte liest und zeigt das Pro-Kennzeichen",
+            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html")).Contains("subdlSourcePro(entry)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SourceSettingsView.cs")).Contains("capabilities.ProFeatures", StringComparison.Ordinal),
+            "die GUI bekommt das Kennzeichen nicht");
+
         // F-M1142 (Betreiber 23.12.2026: "Laesst sich das cachen?"): die Nummer einer Serie wird je
         // SERIE gemerkt, nicht je Datei — sonst zahlt jede Folge die Suche erneut.
         var siteNumberCache = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SiteNumberCache.cs"));

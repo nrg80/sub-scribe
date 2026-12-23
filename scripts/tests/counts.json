@@ -2889,6 +2889,12 @@
       "checks": 5,
       "requirement": "F-M1142",
       "title": "Seriennummer je Serie gemerkt statt je Datei"
+    },
+    "T721": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1143",
+      "title": "Staffelfrage und Pro-Kennzeichen bei wyzie"
     }
   }
 }

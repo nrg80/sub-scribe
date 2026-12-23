@@ -58,6 +58,8 @@ public sealed record SourcePaceView(int UploadsPerHour, double MinCallPauseSecon
 /// language bridge as a function, but with its results for the languages the run uses.
 /// </summary>
 /// <param name="CanUpload">Does the source accept own subtitles?</param>
+/// <param name="ProFeatures">F-M1143: what only a paid key reaches ("upload", "sync", …) — empty for a
+/// source that names none.</param>
 /// <param name="CanReport">Does it have a report path?</param>
 /// <param name="CanHearingImpaired">Does it separate the HI version?</param>
 /// <param name="CanOfferSeasonPacks">Can it accept containers at all?</param>
@@ -72,6 +74,7 @@ public sealed record SourcePaceView(int UploadsPerHour, double MinCallPauseSecon
 /// <param name="Languages">Its language bridge for DEU, ENG, FRA and SPA (ISO → source code, null = does not know it).</param>
 public sealed record SourceCapabilityView(
     bool CanUpload,
+    IReadOnlyList<string> ProFeatures,
     bool CanReport,
     bool CanHearingImpaired,
     bool CanOfferSeasonPacks,
@@ -385,6 +388,7 @@ public static class SourceSettingsView
 
         return new SourceCapabilityView(
             capabilities.CanUpload,
+            capabilities.ProFeatures,
             capabilities.CanReport,
             capabilities.CanHearingImpaired,
             capabilities.CanOfferSeasonPacks,
