@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.24",
-        "changelog": "v12.4.3.24: at mst the letter list answers before the search; the tvst series list with years rests an hour in the shelf and answers the year question without a search.",
+        "version": "12.4.3.25",
+        "changelog": "v12.4.3.25: a finding whose content already lies beside the media file is not written a second time.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.24-dev/Jellyfin.Plugin.SubdlSync_12.4.3.24.zip",
-        "checksum": "a95b7ce9a7ebdc571a3b7c181e1cc10d",
-        "timestamp": "2026-12-23T19:14:45Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.25-dev/Jellyfin.Plugin.SubdlSync_12.4.3.25.zip",
+        "checksum": "47c8ac4ee0e8fb68d6d24aeba81b59dd",
+        "timestamp": "2026-12-23T20:18:12Z"
       }
     ]
   }
