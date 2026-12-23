@@ -94,17 +94,12 @@ public sealed class WyzieEngine : ISourceEngine
         DisplayName = "wyzie.io",
         TabName = "wyzie",
         ShortName = "wyzie",
-        // F-M1143 (Betreiber 23.12.2026: "Auch den Upload gekennzeichnet als pro feature"): the
-        // document at sub.wyzie.io/openapi.json names POST /upload — but as a Pro route that carries a
-        // VIDEO into the Censor pipeline, not a subtitle into a catalogue. The upload slot therefore
-        // stays closed here; what exists is named as a Pro feature instead (ProFeatures below).
+        // The document at sub.wyzie.io/openapi.json (49 paths, read on 23.12.2026) carries no route
+        // that publishes a subtitle: POST /upload carries a VIDEO into the Censor pipeline, /sync
+        // re-times an own subtitle and never stores it. The upload slot therefore stays closed, and
+        // the operator's decision of 23.12.2026 ("3") leaves wyzie as a pure place to find subtitles.
         CanUpload = false,
         CanReport = false,
-
-        // F-M1143: what only a paid key reaches, named so the card can mark it. Measured against the
-        // document on 23.12.2026 — 49 paths, of which these four carry "Pro" in their own words, and
-        // /search/batch refuses browser keys.
-        ProFeatures = new[] { "upload", "sync", "censor", "transcribe", "batch" },
         ServesSeries = true,
         ServesMovies = true,
 

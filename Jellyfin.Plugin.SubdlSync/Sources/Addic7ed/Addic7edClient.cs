@@ -246,7 +246,7 @@ public sealed class Addic7edClient
         {
             // F-M1142: the number the site named is kept — the next episode of this series reads it
             // instead of paying the same 10 to 38 s again.
-            SiteNumberCache.Put("addic7ed", name, null, showId);
+            SiteNumberCache.PutValue("addic7ed", name, null, "show|" + showId.ToString(CultureInfo.InvariantCulture));
             return new Addic7edResolve("show", showId, string.Empty, LastStatus, "series " + showId.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -254,7 +254,7 @@ public sealed class Addic7edClient
             && int.TryParse(pfad[MoviePfad.Length..].Trim('/'), NumberStyles.Integer, CultureInfo.InvariantCulture, out int movieId)
             && movieId > 0)
         {
-            SiteNumberCache.Put("addic7ed", name, null, movieId); // F-M1142
+            SiteNumberCache.PutValue("addic7ed", name, null, "movie|" + movieId.ToString(CultureInfo.InvariantCulture)); // F-M1142
             return new Addic7edResolve("movie", movieId, string.Empty, LastStatus, "film " + movieId.ToString(CultureInfo.InvariantCulture));
         }
 

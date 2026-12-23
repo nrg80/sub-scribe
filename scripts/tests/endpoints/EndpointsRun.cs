@@ -7211,14 +7211,11 @@ internal static class Program
             && wyzieClient1143.Contains("\"results\"", StringComparison.Ordinal)
             && wyzieClient1143.Contains("\"pending\"", StringComparison.Ordinal),
             "die Staffelantwort wird nicht gelesen");
-        Check("F-M1143: die Pro-Funktionen stehen als Namen am Platz der Quelle",
-            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs")).Contains("IReadOnlyList<string> ProFeatures", StringComparison.Ordinal)
-            && wyzieEngine1143.Contains("ProFeatures = new[] { \"upload\"", StringComparison.Ordinal),
-            "kein Pro-Kennzeichen am Platz der Quelle");
-        Check("F-M1143: die Karte liest und zeigt das Pro-Kennzeichen",
-            ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html")).Contains("subdlSourcePro(entry)", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SourceSettingsView.cs")).Contains("capabilities.ProFeatures", StringComparison.Ordinal),
-            "die GUI bekommt das Kennzeichen nicht");
+        Check("F-M1144: ein Kennzeichen fuer Pro-Wege steht nicht mehr an der Karte",
+            !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html")).Contains("subdlSourcePro", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/SourceContract.cs")).Contains("ProFeatures", StringComparison.Ordinal)
+            && wyzieEngine1143.Contains("CanUpload = false", StringComparison.Ordinal),
+            "das Kennzeichen steht noch an der Karte");
 
         // F-M1142 (Betreiber 23.12.2026: "Laesst sich das cachen?"): die Nummer einer Serie wird je
         // SERIE gemerkt, nicht je Datei — sonst zahlt jede Folge die Suche erneut.
@@ -7237,8 +7234,11 @@ internal static class Program
             "tvst fragt die Seite weiter bei jeder Folge");
         var addic7edClient1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
         Check("F-M1142: addic7ed merkt die Nummer der Seite",
-            addic7edClient1142.Contains("SiteNumberCache.Put(\"addic7ed\"", StringComparison.Ordinal)
-            && addic7edClient1142.Contains("SiteNumberCache.TryGetValue(\"addic7ed\"", StringComparison.Ordinal),
+            addic7edClient1142.Contains("SiteNumberCache.PutValue(\"addic7ed\"", StringComparison.Ordinal)
+            && addic7edClient1142.Contains("SiteNumberCache.TryGetValue(\"addic7ed\"", StringComparison.Ordinal)
+            // Der Wert muss die Art tragen ("show|122"), sonst passt er nicht zur Leseform — genau daran
+            // ging die Ersparnis am 23.12. verloren: geschrieben wurde "122", gelesen wurde "show|122".
+            && addic7edClient1142.Contains("\"show|\" + showId", StringComparison.Ordinal),
             "addic7ed loest die Serie bei jeder Folge neu auf");
         var msubResolver1142 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/Endpoints/MsubMovieResolver.cs"));
         Check("F-M1142: mst merkt die Filmnummer je Titel und Jahr",

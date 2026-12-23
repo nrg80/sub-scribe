@@ -2892,9 +2892,9 @@
     },
     "T721": {
       "suite": "endpoints",
-      "checks": 5,
+      "checks": 4,
       "requirement": "F-M1143",
-      "title": "Staffelfrage und Pro-Kennzeichen bei wyzie"
+      "title": "Staffelfrage bei wyzie und kein Pro-Kennzeichen"
     },
     "T722": {
       "suite": "endpoints",
