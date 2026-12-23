@@ -7177,6 +7177,23 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): die Staffelseite von addic7ed
+        // wird je Serie, Staffel und Sprache EINMAL geholt und ins Regal gelegt.
+        var addic7ed1145 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
+        Check("F-M1145: die Staffelseite liegt im Regal statt je Folge neu",
+            addic7ed1145.Contains("SeasonPageScope = \"page:addic7ed:season\"", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ApiSearchCache.TryGet(SeasonPageScope", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ApiSearchCache.Put(SeasonPageScope", StringComparison.Ordinal),
+            "die Staffelseite wird nicht gehalten");
+        Check("F-M1145: der Schluessel nennt Serie, Staffel und Sprache",
+            addic7ed1145.Contains("string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + \"|\"", StringComparison.Ordinal)
+            && addic7ed1145.Contains("SeasonPageLifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            "der Schluessel oder die Lebensdauer fehlt");
+        Check("F-M1145: ein Treffer sagt es im Trace, und keine Anfrage geht hinaus",
+            addic7ed1145.Contains("aus dem Regal (F-M1145)", StringComparison.Ordinal)
+            && addic7ed1145.Contains("ServedFromCache = true", StringComparison.Ordinal),
+            "der Treffer ist weder sichtbar noch als Treffer gekennzeichnet");
+
         // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" / "Auch mit pack Schalter fuer whyzie"):
         // die Staffelfrage von wyzie und das Pro-Kennzeichen.
         var wyzieEngine1143 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));

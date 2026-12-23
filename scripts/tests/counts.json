@@ -2895,6 +2895,12 @@
       "checks": 5,
       "requirement": "F-M1143",
       "title": "Staffelfrage und Pro-Kennzeichen bei wyzie"
+    },
+    "T722": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1145",
+      "title": "addic7ed-Staffelseite im Regal"
     }
   }
 }

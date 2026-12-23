@@ -16,6 +16,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Sources;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
@@ -53,7 +54,11 @@ public sealed record Addic7edRow(
 /// <param name="Rows">The rows in the site's order.</param>
 /// <param name="Status">The HTTP status (0 = no request went out).</param>
 /// <param name="Error">Why it failed, when it did.</param>
-public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status, string? Error);
+public sealed record Addic7edAnswer(IReadOnlyList<Addic7edRow> Rows, int Status, string? Error)
+{
+    /// <summary>Gets F-M1145: true when the page came out of the shelf — no request went out.</summary>
+    public bool ServedFromCache { get; init; }
+}
 
 /// <summary>
 /// What the name search found: the site's series number, its film number, or — when the site answers
@@ -114,6 +119,18 @@ public sealed class Addic7edClient
 
     /// <summary>The film page a redirect leads to.</summary>
     public const string MoviePfad = "/movie/";
+
+    /// <summary>
+    /// F-M1145: the shelf the season tables live in — the scope name shows up in the diagnostics beside
+    /// the answer scopes, so a look at the counters tells whether the table is being reused.
+    /// </summary>
+    public const string SeasonPageScope = "page:addic7ed:season";
+
+    /// <summary>
+    /// F-M1145: how long a season table may serve. One hour, the same as every other page answer —
+    /// long enough to cover a run over a season, short enough that a newly added subtitle is seen.
+    /// </summary>
+    public static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(60);
 
     /// <summary>One row of the season table.</summary>
     private static readonly Regex TabellenZeile = new(
@@ -206,6 +223,7 @@ public sealed class Addic7edClient
                 && zahl > 0)
             {
                 LastStatus = 200;
+                _trace?.Invoke($"addic7ed Nummer {zahl} für \"{name}\" aus dem Regal (F-M1142)");
                 return new Addic7edResolve(teile[0], zahl, teile.Length > 2 ? teile[2] : string.Empty, 200, "remembered (F-M1142)");
             }
         }
@@ -291,6 +309,22 @@ public sealed class Addic7edClient
             + "&langs=" + Uri.EscapeDataString(langs)
             + "&hd=-1&hi=-1";
 
+        // F-M1145 (Betreiber 23.12.2026: "Dann addicted verbessern"): the season table is a page about
+        // the SERIES and the season, not about the file — measured the same day: 6,3 s for German and
+        // 7,5 s for English, paid again for every single episode of that season. It therefore goes into
+        // the answer shelf (one hour, as every other page answer), and an episode of the same season
+        // reads it instead of asking again.
+        string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|"
+            + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
+
+        if (ApiSearchCache.TryGet(SeasonPageScope, seitenSchluessel, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            LastStatus = 200;
+            _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} aus dem Regal (F-M1145)");
+            return new Addic7edAnswer(ParseStaffel(gemerkt), 200, null) { ServedFromCache = true };
+        }
+
         string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
         using HttpResponseMessage antwort = await SendeAsync(
             adresse, referer, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
@@ -303,6 +337,8 @@ public sealed class Addic7edClient
         }
 
         string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        ApiSearchCache.Put(SeasonPageScope, seitenSchluessel, html, SeasonPageLifetime);
+        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} geholt und ins Regal gelegt (F-M1145)");
         return new Addic7edAnswer(ParseStaffel(html), LastStatus, null);
     }
 
