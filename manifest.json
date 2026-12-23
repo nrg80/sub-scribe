@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.21",
-        "changelog": "v12.4.3.21: addic7ed stores the site number in the form it reads back — the cache finally saves the lookup; the Pro badge is removed again.",
+        "version": "12.4.3.22",
+        "changelog": "v12.4.3.22: a fresh \"asked and found nothing\" is respected, so the same series is not asked again (tvst, mst).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.21-dev/Jellyfin.Plugin.SubdlSync_12.4.3.21.zip",
-        "checksum": "b7e3852bf920abc01f3f8e2edb308ba8",
-        "timestamp": "2026-12-23T18:25:01Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.22-dev/Jellyfin.Plugin.SubdlSync_12.4.3.22.zip",
+        "checksum": "33a45a29c208dc4072385e12dcea8091",
+        "timestamp": "2026-12-23T18:34:45Z"
       }
     ]
   }
