@@ -265,9 +265,7 @@ public sealed class WyzieEngine : ISourceEngine
             SourceFieldKind.Switch,
             Default: "false",
             Group: SourceField.Badges,
-            Help: "Asks /search/season: one question for the whole season instead of one per episode. "
-                + "Costs episodes x one search, charged up front — the same total when the whole season "
-                + "is asked, more when only a few episodes are missing."));
+            Help: "One call for the whole season. Costs episodes x one search, charged up front."));
 
         return felder;
     }

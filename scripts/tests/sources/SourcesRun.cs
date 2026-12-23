@@ -540,7 +540,10 @@ internal static class Program
                 "wyzie zulu = false",
                 "wyzie tango = false",
                 "wyzie delta = false",
-                "wyzie aiTranslations = false"
+                "wyzie aiTranslations = false",
+                // F-M1143 (Betreiber 23.12.2026: "Auch mit pack Schalter fuer whyzie"): die Staffelfrage
+                // haengt am gemeinsamen Packs-Schalter und ist standardmaessig aus.
+                "wyzie packsEnabled = false"
             };
             Check(!SubdlEngine.Declared.Any(f => f.Key == SubdlEngine.FieldBaseUrl)
                   && !TvstEngine.Declared.Any(f => f.Key == TvstEngine.FieldBaseUrl)
