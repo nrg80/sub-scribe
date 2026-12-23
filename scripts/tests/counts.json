@@ -2937,6 +2937,12 @@
       "checks": 4,
       "requirement": "F-M1151",
       "title": "Die Jahresliste der Serien wird gelesen"
+    },
+    "T729": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1152",
+      "title": "Gleicher Inhalt wird nicht ein zweites Mal geschrieben"
     }
   }
 }

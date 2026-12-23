@@ -7177,6 +7177,20 @@ internal static class Program
                 .Contains("JsonSerializerDefaults.Web", StringComparison.Ordinal),
             "der Strom schreibt nicht camelCase — dann waere die Zeile oben grundlos");
 
+        // F-M1152 (Betreiber 23.12.2026): ein Fund, dessen Inhalt byte-gleich schon im
+        // Korrekturblock liegt, wird nicht ein zweites Mal geschrieben.
+        var pipe1152 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        int pruefung1152 = pipe1152.IndexOf("IdenticalCorrectedSidecarAsync(contentHash, mediaPath, lang, effectiveHi, ct)", StringComparison.Ordinal);
+        int schreiben1152 = pipe1152.IndexOf("await AtomicWriteAsync(targetPath, writeBytes, ct)", StringComparison.Ordinal);
+        Check("F-M1152: die Pruefung steht VOR dem Schreiben",
+            pruefung1152 > 0 && schreiben1152 > pruefung1152,
+            "das zweite Schreiben passiert, bevor die Pruefung greift");
+        Check("F-M1152: verglichen wird der Inhalts-Hash, nicht der Dateiname",
+            pipe1152.Contains("ContentHashRegistry.ComputeHash(vorhanden)", StringComparison.Ordinal)
+            && pipe1152.Contains("string.Equals(ContentHashRegistry.ComputeHash(vorhanden), contentHash, StringComparison.Ordinal)", StringComparison.Ordinal));
+        Check("F-M1152: die reservierten Originale (51+) zaehlen nicht als Kopie",
+            pipe1152.Contains("SidecarNaming.IsOriginalSidecar(eintrag.Path, mediaPath)", StringComparison.Ordinal));
+
         // F-M1150 (Betreiber 23.12.2026: "Ok"): die Buchstabenliste geht der Suche VORAN — ein
         // Treffer dort ist die ganze Antwort, ein Nichttreffer beweist nichts und faellt in die Suche.
         var msub1150 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
