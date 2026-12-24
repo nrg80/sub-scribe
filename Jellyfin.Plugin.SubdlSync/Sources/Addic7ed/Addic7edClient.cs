@@ -297,9 +297,11 @@ public sealed class Addic7edClient
         }
 
         // Several series may carry the same S/E; the one whose line carries the wanted name wins,
-        // otherwise the site's first.
-        string gesucht = Addic7edLanguages.Normalisieren(name);
-        string slug = passend.FirstOrDefault(z => Addic7edLanguages.Normalisieren(z.Text).Contains(gesucht, StringComparison.Ordinal)).Slug;
+        // otherwise the site's first. Compared in the punctuation-free form (F-M1154): the printed row
+        // carries the episode title behind a colon and a dash.
+        string gesucht = Addic7edLanguages.TitelForm(name);
+        string slug = passend.FirstOrDefault(z =>
+            Addic7edLanguages.TitelForm(z.Text).Contains(gesucht, StringComparison.Ordinal)).Slug;
         bool benannt = !string.IsNullOrEmpty(slug);
         if (!benannt)
         {

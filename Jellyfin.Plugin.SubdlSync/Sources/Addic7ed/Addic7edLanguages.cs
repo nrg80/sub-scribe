@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Jellyfin.Plugin.SubScribe.Language;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
@@ -197,6 +198,30 @@ public static class Addic7edLanguages
                 .Replace('ú', 'u')
                 .Replace('ç', 'c')
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>
+    /// F-M1154: the form two TITLES are compared in — every character that is not a letter or a digit
+    /// falls away. The site prints a result row as "The Walking Dead: Dead City - 01x01 - Old
+    /// Acquaintances", so the colon alone made the strict comparison of the printed row AND the name
+    /// fail — measured in the run of 24.12.2026 on the test instance: the slug was NOT remembered, and
+    /// the next episode paid the same search again. Spaces, colons and dashes are no part of a title.
+    /// </summary>
+    /// <param name="text">The spelling.</param>
+    /// <returns>The comparable form without punctuation and without blanks.</returns>
+    public static string TitelForm(string text)
+    {
+        var bau = new StringBuilder((text ?? string.Empty).Length);
+        foreach (char c in Normalisieren(text))
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                bau.Append(c);
+            }
+        }
+
+        return bau.ToString();
+    }
+
 
     private static IReadOnlyDictionary<int, (string Site, string Code)> Bauen()
     {

@@ -6376,9 +6376,9 @@ internal static class Program
                 Path.Combine(a7edWurzel, "scripts/tests/sources/fixtures/addic7ed_movie_105322.html"));
             string a7edListe =
                 "<table>"
-                + "<tr><td><a href=\"serie/Game-of-Thrones/1/1/Game-of-Thrones\">Game of Thrones</a></td></tr>"
-                + "<tr><td><a href=\"serie/Game-of-Thrones/1/2/Game-of-Thrones\">Game of Thrones</a></td></tr>"
-                + "<tr><td><a href=\"serie/Game-of-Thrones/1/3/Game-of-Thrones\">Game of Thrones</a></td></tr>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/1/Game-of-Thrones\">Game of Thrones - 01x01 - Winter Is Coming</a></td></tr>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/2/Game-of-Thrones\">Game of Thrones - 01x02 - The Kingsroad</a></td></tr>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/3/Game-of-Thrones\">Game of Thrones - 01x03 - Lord Snow</a></td></tr>"
                 + "</table>";
 
             var a7edSlugFaenger = new Addic7edFixture(a7edSeite, a7edListe);
