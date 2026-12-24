@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.26"
+version: "12.4.3.30"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,10 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.30: a probe marker that is still pending no longer counts as spent — reading the quota row alone used to burn the whole day for wyzie.
+  v12.4.3.29: the wyzie probe now hangs on the newest day in days[] instead of reset_at — the provider moves reset_at ahead while the counter still shows the exhausted day, so the probe never fired and a whole day pool stayed unused.
+  v12.4.3.28: the remembered slug is compared without punctuation, so a printed result row with a colon and a dash still counts as this title.
+  v12.4.3.27: addic7ed remembers the slug of a flat result list (one search per title instead of one per episode) and drops a title for the rest of the run after two empty answers.
   v12.4.3.26: the reserved original is only kept when it differs from the corrected file.
   v12.4.3.25: a finding whose content already lies beside the media file is not written a second time.
   v12.4.3.24: at mst the letter list answers before the search; the tvst series list with years rests an hour in the shelf and answers the year question without a search.

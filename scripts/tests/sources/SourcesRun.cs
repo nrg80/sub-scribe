@@ -5723,7 +5723,13 @@ internal static class Program
     {
         private readonly string _staffel;
 
-        public Addic7edFixture(string staffelHtml) => _staffel = staffelHtml;
+        private readonly string? _liste;
+
+        public Addic7edFixture(string staffelHtml, string? liste = null)
+        {
+            _staffel = staffelHtml;
+            _liste = liste;
+        }
 
         /// <summary>Gets die angefragten Adressen in der Reihenfolge des Aufrufs.</summary>
         public List<string> Urls { get; } = new();
@@ -5737,6 +5743,16 @@ internal static class Program
 
             if (url.Contains("/search.php?", StringComparison.Ordinal))
             {
+                // F-M1154: die Seite antwortet nicht immer mit einer Umleitung — bei mehrdeutigen Namen
+                // kommt die flache Trefferliste. Genau dieser Fall wird hier nachgebildet.
+                if (_liste is not null)
+                {
+                    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(_liste),
+                    });
+                }
+
                 var antwort = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent(string.Empty),
@@ -5750,6 +5766,16 @@ internal static class Program
             }
 
             if (url.Contains("ajax_loadShow.php", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(_staffel),
+                });
+            }
+
+            // F-M1154: der Weg ueber die Trefferliste fragt die FOLGENSEITE (/serie/<slug>/<s>/<e>/<sprache>).
+            // Sie traegt die Zeilen der Staffel; die Folge steht in der Adresse.
+            if (url.Contains("/serie/", StringComparison.Ordinal))
             {
                 return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
@@ -6336,6 +6362,93 @@ internal static class Program
             catch (IOException)
             {
             }
+        }
+
+        // F-M1154 / F-M1155 (Betreiberanweisung 24.12.2026: "1 und 3"): addic7ed merkt sich, was die
+        // Seite selbst genannt hat, und laesst einen Titel nach zwei leeren Antworten fuer den Rest des
+        // Laufs in Ruhe. Fuer F-M1154 haengt der Pruefstand das Regal ein, wie der Betrieb es tut.
+        string a7edRegal = Path.Combine(Path.GetTempPath(), "scribe-a7ed-regal-" + Guid.NewGuid().ToString("N"));
+        Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Attach(a7edRegal, null);
+        try
+        {
+            string a7edWurzel = Path.GetDirectoryName(plugin) ?? plugin;
+            string a7edSeite = File.ReadAllText(
+                Path.Combine(a7edWurzel, "scripts/tests/sources/fixtures/addic7ed_movie_105322.html"));
+            string a7edListe =
+                "<table>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/1/Game-of-Thrones\">Game of Thrones - 01x01 - Winter Is Coming</a></td></tr>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/2/Game-of-Thrones\">Game of Thrones - 01x02 - The Kingsroad</a></td></tr>"
+                + "<tr><td><a href=\"serie/Game-of-Thrones/1/3/Game-of-Thrones\">Game of Thrones - 01x03 - Lord Snow</a></td></tr>"
+                + "</table>";
+
+            var a7edSlugFaenger = new Addic7edFixture(a7edSeite, a7edListe);
+            var a7edSlugEngine = new Addic7edEngine(
+                null,
+                new SourceEngineContext(new HttpClient(a7edSlugFaenger), NullLogger.Instance, TimeProvider.System),
+                seasonPacks: false);
+            for (int folge = 1; folge <= 3; folge++)
+            {
+                a7edSlugEngine.SearchAsync(
+                    new SourceSearchRequest
+                    {
+                        Name = "Game of Thrones",
+                        IsSeries = true,
+                        Season = 1,
+                        Episode = folge,
+                        Languages = new[] { "eng" },
+                    },
+                    CancellationToken.None).GetAwaiter().GetResult();
+            }
+
+            int a7edSuchen1154 = a7edSlugFaenger.Urls.Count(u => u.Contains("/search.php?", StringComparison.Ordinal));
+            bool a7edRegal1154 =
+                Jellyfin.Plugin.SubScribe.Sources.SiteNumberCache.TryGetValue(
+                    "addic7ed", "Game of Thrones", null, out string? a7edGemerkt1154)
+                && a7edGemerkt1154 == "slug|Game-of-Thrones";
+            Check(a7edSuchen1154 == 1 && a7edRegal1154 && a7edSlugFaenger.Urls.Count == 4,
+                "F-M1154: die flache Trefferliste nennt nur den Slug — er wird gemerkt, und drei Folgen "
+                + "zahlen EINE Suche statt drei (eine Suche, drei Folgenseiten)",
+                a7edSuchen1154 + " Suche(n), " + a7edSlugFaenger.Urls.Count + " Anfrage(n), Regal "
+                + (a7edGemerkt1154 ?? "leer") + " | " + string.Join(" | ", a7edSlugFaenger.Urls));
+
+            var a7edLeerFaenger = new Addic7edFixture(a7edSeite, "<table></table>");
+            var a7edLeerEngine = new Addic7edEngine(
+                null,
+                new SourceEngineContext(new HttpClient(a7edLeerFaenger), NullLogger.Instance, TimeProvider.System),
+                seasonPacks: false);
+            var a7edLeerAntworten = new List<SourceSearchAnswer>();
+            for (int folge = 1; folge <= 4; folge++)
+            {
+                a7edLeerAntworten.Add(a7edLeerEngine.SearchAsync(
+                    new SourceSearchRequest
+                    {
+                        Name = "Star Trek Picard",
+                        IsSeries = true,
+                        Season = 1,
+                        Episode = folge,
+                        Languages = new[] { "deu" },
+                    },
+                    CancellationToken.None).GetAwaiter().GetResult());
+            }
+
+            int a7edFragen1155 = a7edLeerFaenger.Urls.Count(u => u.Contains("/search.php?", StringComparison.Ordinal));
+            Check(a7edFragen1155 == 2
+                  && a7edLeerAntworten.Count == 4
+                  && a7edLeerAntworten.All(a => a.Fault is null && a.Candidates.Count == 0),
+                "F-M1155: zweimal leer und der Titel ist fuer diesen Lauf erledigt — vier Folgen, zwei "
+                + "Anfragen, kein Fehler",
+                a7edFragen1155 + " Anfrage(n)");
+        }
+        finally
+        {
+            Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Clear();
+
+            // Das Regal wieder abschalten: der Betrieb haengt es beim Start ein, dieser Block nur fuer
+            // seine beiden Pruefungen — sonst liefen alle folgenden Quellenpruefungen mit Zwischenspeicher.
+            System.Reflection.FieldInfo? a7edRegalFeld = typeof(Jellyfin.Plugin.SubScribe.Api.ApiSearchCache)
+                .GetField("_db", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            (a7edRegalFeld?.GetValue(null) as System.Data.Common.DbConnection)?.Dispose();
+            a7edRegalFeld?.SetValue(null, null);
         }
     }
 
