@@ -8,6 +8,7 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -159,6 +160,17 @@ public sealed class Addic7edEngine : ISourceEngine
     /// <summary>Gets the settings that were read.</summary>
     public SourceSettings Settings => _settings;
 
+    /// <summary>
+    /// F-M1155: two empty answers and the title is done for THIS run. Measured on 24.12.2026:
+    /// addic7ed answered 398 questions with a 4 % hit rate and ate 87 % of the run time, because the
+    /// same title was asked again for every single episode. The memory lives exactly as long as the
+    /// engine, and the engine lives exactly one run.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, int> _ohneFund = new(StringComparer.Ordinal);
+
+    /// <summary>The number of empty answers after which a title is left alone for this run.</summary>
+    private const int OhneFundGrenze = 2;
+
     /// <inheritdoc />
     public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
     {
@@ -211,6 +223,29 @@ public sealed class Addic7edEngine : ISourceEngine
                 "addic7ed.com is addressed per language; the request names none"));
         }
 
+        // F-M1155: a title that stayed empty twice in this run is not asked a third time. The site's
+        // own "nothing here" is not a fault of ours — it is an answer that holds for this run.
+        string merkKey = SiteNumberCache.Fold(request.Name) + "|" + (request.IsSeries
+            ? "S" + (request.Season ?? 0).ToString(CultureInfo.InvariantCulture)
+            : "film");
+        if (_ohneFund.TryGetValue(merkKey, out int leer) && leer >= OhneFundGrenze)
+        {
+            _context.Trace?.Invoke(
+                $"addic7ed \"{request.Name}\" — zweimal leer, für diesen Lauf nicht mehr gefragt (F-M1155)");
+            return SourceSearchAnswer.Empty;
+        }
+
+        void Verbuchen(int treffer)
+        {
+            if (treffer > 0)
+            {
+                _ohneFund.TryRemove(merkKey, out _);
+                return;
+            }
+
+            _ohneFund.AddOrUpdate(merkKey, 1, (_, alt) => alt + 1);
+        }
+
         Addic7edResolve ziel;
         try
         {
@@ -243,6 +278,7 @@ public sealed class Addic7edEngine : ISourceEngine
         if (!ziel.Found)
         {
             // The site's own statement about its holdings is no fault of ours: no candidates, no strike.
+            Verbuchen(0);
             return SourceSearchAnswer.Empty;
         }
 
@@ -265,6 +301,7 @@ public sealed class Addic7edEngine : ISourceEngine
 
             _context.Trace?.Invoke(
                 $"addic7ed Seite {seite} — {antwort.Rows.Count} Block/Blöcke, {kandidaten.Count} Kandidat(en)");
+            Verbuchen(kandidaten.Count);
             return new SourceSearchAnswer(kandidaten);
         }
 
@@ -313,6 +350,7 @@ public sealed class Addic7edEngine : ISourceEngine
             kandidaten.AddRange(teil);
         }
 
+        Verbuchen(kandidaten.Count);
         return new SourceSearchAnswer(kandidaten);
     }
 

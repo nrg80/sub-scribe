@@ -217,6 +217,22 @@ public sealed class Addic7edClient
             && !string.IsNullOrWhiteSpace(gemerkt))
         {
             string[] teile = gemerkt.Split('|');
+
+            // F-M1154: the search page does not always hand over a series NUMBER — when it answers
+            // the flat result list, the only lasting thing it names is the SLUG. That slug was
+            // thrown away, so every single episode of that title paid the same search again
+            // (measured 24.12.2026: 793 searches for 66 titles, 213 of them real, median 7.1 s,
+            // 31.6 s at the top — Star Trek Picard paid it once per episode). The slug addresses the
+            // episode page just as well, so it is kept like the number.
+            if (teile.Length >= 2
+                && teile[0] == "slug"
+                && !string.IsNullOrWhiteSpace(teile[1]))
+            {
+                LastStatus = 200;
+                _trace?.Invoke($"addic7ed Kennung \"{teile[1]}\" für \"{name}\" aus dem Regal (F-M1154)");
+                return new Addic7edResolve("slug", 0, teile[1], 200, "remembered (F-M1154)");
+            }
+
             if (teile.Length >= 2
                 && teile[0] is "show" or "movie"
                 && int.TryParse(teile[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int zahl)
@@ -284,9 +300,18 @@ public sealed class Addic7edClient
         // otherwise the site's first.
         string gesucht = Addic7edLanguages.Normalisieren(name);
         string slug = passend.FirstOrDefault(z => Addic7edLanguages.Normalisieren(z.Text).Contains(gesucht, StringComparison.Ordinal)).Slug;
-        if (string.IsNullOrEmpty(slug))
+        bool benannt = !string.IsNullOrEmpty(slug);
+        if (!benannt)
         {
             slug = passend[0].Slug;
+        }
+
+        // F-M1154: only a slug the site named FOR THIS TITLE is kept — the next episode of this title
+        // then reads it instead of paying the same search again. The fallback row (several series on
+        // the same S/E, none carrying our name) is a guess and is never remembered.
+        if (benannt)
+        {
+            SiteNumberCache.PutValue("addic7ed", name, null, "slug|" + slug);
         }
 
         return new Addic7edResolve("slug", 0, slug, LastStatus, "result list → " + slug);
