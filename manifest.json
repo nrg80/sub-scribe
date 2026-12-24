@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.29",
-        "changelog": "v12.4.3.29: the wyzie probe now hangs on the newest day in days[] instead of reset_at — the provider moves reset_at ahead while the counter still shows the exhausted day, so the probe never fired and a whole day pool stayed unused.",
+        "version": "12.4.3.30",
+        "changelog": "v12.4.3.30: a probe marker that is still pending no longer counts as spent — reading the quota row alone used to burn the whole day for wyzie.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.29-dev/Jellyfin.Plugin.SubdlSync_12.4.3.29.zip",
-        "checksum": "2ada51862ab6dc8facfd445ffd0124e2",
-        "timestamp": "2026-12-24T02:47:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.30-dev/Jellyfin.Plugin.SubdlSync_12.4.3.30.zip",
+        "checksum": "14f361315835db2b598a57f62b93d392",
+        "timestamp": "2026-12-24T02:53:17Z"
       }
     ]
   }
