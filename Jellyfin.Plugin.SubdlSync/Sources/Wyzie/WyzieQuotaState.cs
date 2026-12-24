@@ -51,7 +51,10 @@ public static class WyzieQuotaState
     /// <summary>What the file holds.</summary>
     public sealed class Zustand
     {
-        /// <summary>Gets or sets the <c>reset_at</c> (unix seconds) of the window the probe belongs to.</summary>
+        /// <summary>
+        /// Gets or sets the window the probe belongs to — the first second of the UTC DAY it was made in
+        /// (unix seconds), not the provider's <c>reset_at</c> (F-M1156).
+        /// </summary>
         public long Reset { get; set; }
 
         /// <summary>Gets or sets when that probe was allowed, ISO-8601 in UTC.</summary>
@@ -62,15 +65,32 @@ public static class WyzieQuotaState
     }
 
     /// <summary>
+    /// The window a probe belongs to: the first second of the UTC day it was made in, as unix seconds.
+    /// <para>
+    /// F-M1156: the window is the DAY, not <c>reset_at</c>. The provider writes <c>reset_at</c> forward to
+    /// the NEXT midnight while the counter still shows the exhausted day (measured 24.12.2026 03:39 local:
+    /// <c>balance 0</c>, <c>daily_used 1000</c>, <c>reset_at</c> = 25.12. 01:00, newest <c>days[]</c> entry
+    /// 23.12.). A probe gated on <c>reset_at</c> never fires and the day is lost.
+    /// </para>
+    /// </summary>
+    /// <param name="jetzt">The moment of the question.</param>
+    /// <returns>The window mark of the day that contains <paramref name="jetzt"/>.</returns>
+    public static long Fenster(DateTimeOffset jetzt)
+    {
+        DateOnly tag = DateOnly.FromDateTime(jetzt.UtcDateTime);
+        return new DateTimeOffset(tag.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+    }
+
+    /// <summary>
     /// The decision itself — pure, no file and no network, so the test bench can hand it cases.
     /// </summary>
     /// <param name="balance">The remaining requests as <c>/usage</c> reports them.</param>
-    /// <param name="resetAtUtc">The reset time of that window, null when the answer names none.</param>
     /// <param name="jetzt">The moment of the question.</param>
     /// <param name="held">Whether the key is on hold — that stays a hard block.</param>
-    /// <param name="probeReset">The window a probe was already made for, null when none was made.</param>
+    /// <param name="probeFenster">The day a probe was already made for, null when none was made.</param>
+    /// <param name="letzterTag">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
     /// <returns>Free, blocked, or allowed to probe once.</returns>
-    public static Entscheid Entscheide(int balance, DateTimeOffset? resetAtUtc, DateTimeOffset jetzt, bool held, long? probeReset)
+    public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, DateOnly? letzterTag)
     {
         if (held)
         {
@@ -82,12 +102,16 @@ public static class WyzieQuotaState
             return Entscheid.Frei;
         }
 
-        if (resetAtUtc is not { } frist || frist > jetzt)
+        // The counter names TODAY: the pool really is spent for this day, nothing to probe.
+        DateOnly heute = DateOnly.FromDateTime(jetzt.UtcDateTime);
+        if (letzterTag is { } tag && tag >= heute)
         {
             return Entscheid.Gesperrt;
         }
 
-        return probeReset == frist.ToUnixTimeSeconds() ? Entscheid.Gesperrt : Entscheid.Probe;
+        // The counter stands on an older day: the rollover never happened because only /usage was read.
+        // Exactly one billed request per day may go out and trigger it.
+        return probeFenster == Fenster(jetzt) ? Entscheid.Gesperrt : Entscheid.Probe;
     }
 
     /// <summary>The path of the state file inside the plugin's data folder.</summary>

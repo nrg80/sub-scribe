@@ -7396,15 +7396,35 @@ internal static class Program
         // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
         var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));
         Check("F-M1137: der Entscheid ist rein und kennt drei Faelle",
-            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset? resetAtUtc, DateTimeOffset jetzt, bool held, long? probeReset)", StringComparison.Ordinal)
+            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, DateOnly? letzterTag)", StringComparison.Ordinal)
             && wyzieZustand.Contains(": Entscheid.Probe;", StringComparison.Ordinal),
             "der reine Entscheid fehlt");
         Check("F-M1137: gehalten sperrt, offener Topf fragt normal",
             wyzieZustand.Contains("if (held)", StringComparison.Ordinal)
             && wyzieZustand.Contains("if (balance > 0)", StringComparison.Ordinal)
-            && wyzieZustand.Contains("return probeReset == frist.ToUnixTimeSeconds() ? Entscheid.Gesperrt : Entscheid.Probe;", StringComparison.Ordinal),
+            && wyzieZustand.Contains("return probeFenster == Fenster(jetzt) ? Entscheid.Gesperrt : Entscheid.Probe;", StringComparison.Ordinal),
             "die Regeln stehen nicht im Entscheid");
+        // F-M1156 (Betreiber 24.12.2026: "man muesste wyzie irgendwie anstossen damit es zum reset auch
+        // wirklich das frei api quota anzeigt"): das Fenster ist der TAG, nicht reset_at — der Anbieter
+        // schiebt reset_at schon auf die naechste Mitternacht, waehrend days[] noch den erschoepften Tag
+        // traegt. Ein Entscheid, der auf reset_at wartet, feuert nie.
+        Check("F-M1156: das Fenster ist der Tag, nicht reset_at",
+            wyzieZustand.Contains("public static long Fenster(DateTimeOffset jetzt)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("DateOnly heute = DateOnly.FromDateTime(jetzt.UtcDateTime);", StringComparison.Ordinal)
+            && wyzieZustand.Contains("if (letzterTag is { } tag && tag >= heute)", StringComparison.Ordinal),
+            "der Entscheid haengt weiter an reset_at — die Probe feuert dann nie");
+        Check("F-M1156: reset_at steuert den Entscheid nicht mehr",
+            !wyzieZustand.Contains("if (resetAtUtc is not { } frist || frist > jetzt)", StringComparison.Ordinal),
+            "die alte reset_at-Bedingung steht noch im Entscheid");
+        var wyzieClient1146=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
         var wyzieStatusQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieStatus.cs"));
+        Check("F-M1156: der Client liest den neuesten Tag aus days[]",
+            wyzieClient1146.Contains("DateOnly? letzterTag = null;", StringComparison.Ordinal)
+            && wyzieClient1146.Contains("LetzterTagUtc = letzterTag,", StringComparison.Ordinal),
+            "days[] wird nicht gelesen — ohne ihn ist nicht zu sehen, dass der Zaehler alt ist");
+        Check("F-M1156: der Vermerk traegt den Tag, nicht reset_at",
+            wyzieStatusQuelle.Contains("Reset = WyzieQuotaState.Fenster(jetzt),", StringComparison.Ordinal),
+            "der Vermerk speichert weiter reset_at und erlaubt am selben Tag eine zweite Probe");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),

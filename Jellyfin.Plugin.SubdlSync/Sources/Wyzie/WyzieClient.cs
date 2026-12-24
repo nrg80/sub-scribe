@@ -535,13 +535,38 @@ public sealed class WyzieClient
 
             bool held = wurzel.TryGetProperty("held", out JsonElement h) && h.ValueKind == JsonValueKind.True;
 
+            // F-M1156: der neueste Tag aus days[] — er sagt, zu welchem Tag der Zaehler gehoert.
+            DateOnly? letzterTag = null;
+            if (wurzel.TryGetProperty("days", out JsonElement tage) && tage.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement tag in tage.EnumerateArray())
+                {
+                    if (tag.ValueKind == JsonValueKind.Object
+                        && tag.TryGetProperty("date", out JsonElement d)
+                        && d.ValueKind == JsonValueKind.String
+                        && DateOnly.TryParseExact(
+                            d.GetString(),
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None,
+                            out DateOnly gelesen)
+                        && (letzterTag is null || gelesen > letzterTag.Value))
+                    {
+                        letzterTag = gelesen;
+                    }
+                }
+            }
+
             return new WyzieUsage(
                 Text(wurzel, "key_type"),
                 Zahl(wurzel, "balance"),
                 limit,
                 Zahl(wurzel, "daily_used"),
                 reset,
-                held);
+                held)
+            {
+                LetzterTagUtc = letzterTag,
+            };
         }
         catch (JsonException)
         {
@@ -726,4 +751,17 @@ public sealed record WyzieUsage(
     int? DailyLimit,
     int DailyUsed,
     DateTimeOffset? ResetAtUtc,
-    bool Held);
+    bool Held)
+{
+    /// <summary>
+    /// Gets the newest day that <c>/usage</c> reports in <c>days[]</c> — the day the counter belongs to.
+    /// <para>
+    /// F-M1156: this is the field the probe decision hangs on. <c>reset_at</c> alone cannot decide it,
+    /// because the provider moves it forward to the NEXT midnight while the counter still shows the
+    /// exhausted day (measured 24.12.2026 03:39 local: <c>balance 0</c>, <c>daily_used 1000</c>,
+    /// <c>reset_at</c> = 25.12. 01:00, newest entry <c>days[]</c> = 23.12.). A rule that waits for
+    /// <c>reset_at</c> to pass therefore never fires, and the whole day is lost.
+    /// </para>
+    /// </summary>
+    public DateOnly? LetzterTagUtc { get; init; }
+}

@@ -160,20 +160,21 @@ public sealed class WyzieStatus : ISourceStatus
             string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
             WyzieQuotaState.Zustand gemerkt = ordner.Length > 0 ? WyzieQuotaState.Lies(ordner) : new WyzieQuotaState.Zustand();
             long? probeFenster = gemerkt.Reset > 0 ? gemerkt.Reset : null;
+            var jetzt = DateTimeOffset.UtcNow;
             var entscheid = WyzieQuotaState.Entscheide(
                 nutzung.Balance,
-                nutzung.ResetAtUtc,
-                DateTimeOffset.UtcNow,
+                jetzt,
                 nutzung.Held,
-                probeFenster);
+                probeFenster,
+                nutzung.LetzterTagUtc);
 
-            if (entscheid == WyzieQuotaState.Entscheid.Probe && ordner.Length > 0 && nutzung.ResetAtUtc is { } fenster)
+            if (entscheid == WyzieQuotaState.Entscheid.Probe && ordner.Length > 0)
             {
                 // Written BEFORE the probe goes out: a crash during the request must not buy a second one.
                 WyzieQuotaState.Schreib(ordner, new WyzieQuotaState.Zustand
                 {
-                    Reset = fenster.ToUnixTimeSeconds(),
-                    ProbedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                    Reset = WyzieQuotaState.Fenster(jetzt),
+                    ProbedAt = jetzt.ToString("O", CultureInfo.InvariantCulture),
                     Pending = true,
                 });
             }
