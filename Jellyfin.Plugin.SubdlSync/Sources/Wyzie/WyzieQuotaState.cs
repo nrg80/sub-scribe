@@ -88,9 +88,10 @@ public static class WyzieQuotaState
     /// <param name="jetzt">The moment of the question.</param>
     /// <param name="held">Whether the key is on hold — that stays a hard block.</param>
     /// <param name="probeFenster">The day a probe was already made for, null when none was made.</param>
+    /// <param name="probePending">Whether that probe is still owed (written, not yet sent).</param>
     /// <param name="letzterTag">The newest day in <c>days[]</c> — the day the counter belongs to.</param>
     /// <returns>Free, blocked, or allowed to probe once.</returns>
-    public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, DateOnly? letzterTag)
+    public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, bool probePending, DateOnly? letzterTag)
     {
         if (held)
         {
@@ -111,7 +112,14 @@ public static class WyzieQuotaState
 
         // The counter stands on an older day: the rollover never happened because only /usage was read.
         // Exactly one billed request per day may go out and trigger it.
-        return probeFenster == Fenster(jetzt) ? Entscheid.Gesperrt : Entscheid.Probe;
+        // F-M1156: a marker that is still PENDING is an owed probe, not a spent one — reading the quota
+        // row (admin page, status call) must not burn the day without a request ever leaving.
+        if (probeFenster == Fenster(jetzt) && !probePending)
+        {
+            return Entscheid.Gesperrt;
+        }
+
+        return Entscheid.Probe;
     }
 
     /// <summary>The path of the state file inside the plugin's data folder.</summary>

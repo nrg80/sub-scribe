@@ -7396,13 +7396,13 @@ internal static class Program
         // springt erst beim naechsten bezahlten Aufruf um — also genau eine Probe je Fenster.
         var wyzieZustand=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieQuotaState.cs"));
         Check("F-M1137: der Entscheid ist rein und kennt drei Faelle",
-            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, DateOnly? letzterTag)", StringComparison.Ordinal)
-            && wyzieZustand.Contains(": Entscheid.Probe;", StringComparison.Ordinal),
+            wyzieZustand.Contains("public static Entscheid Entscheide(int balance, DateTimeOffset jetzt, bool held, long? probeFenster, bool probePending, DateOnly? letzterTag)", StringComparison.Ordinal)
+            && wyzieZustand.Contains("return Entscheid.Probe;", StringComparison.Ordinal),
             "der reine Entscheid fehlt");
         Check("F-M1137: gehalten sperrt, offener Topf fragt normal",
             wyzieZustand.Contains("if (held)", StringComparison.Ordinal)
             && wyzieZustand.Contains("if (balance > 0)", StringComparison.Ordinal)
-            && wyzieZustand.Contains("return probeFenster == Fenster(jetzt) ? Entscheid.Gesperrt : Entscheid.Probe;", StringComparison.Ordinal),
+            && wyzieZustand.Contains("if (probeFenster == Fenster(jetzt) && !probePending)", StringComparison.Ordinal),
             "die Regeln stehen nicht im Entscheid");
         // F-M1156 (Betreiber 24.12.2026: "man muesste wyzie irgendwie anstossen damit es zum reset auch
         // wirklich das frei api quota anzeigt"): das Fenster ist der TAG, nicht reset_at — der Anbieter

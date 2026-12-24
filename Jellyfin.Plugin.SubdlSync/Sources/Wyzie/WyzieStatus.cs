@@ -166,6 +166,7 @@ public sealed class WyzieStatus : ISourceStatus
                 jetzt,
                 nutzung.Held,
                 probeFenster,
+                gemerkt.Pending,
                 nutzung.LetzterTagUtc);
 
             if (entscheid == WyzieQuotaState.Entscheid.Probe && ordner.Length > 0)
