@@ -706,33 +706,36 @@ public sealed class SeasonPackCoordinator
                 // F-M433 (operator order 03.11.2026, "wieso geht Tracker einzeln hoch?"): the store only
                 // knows what was already uploaded or observed. A season whose texts are going up for the
                 // FIRST time looked like a season without that language — the pack was refused and every
-                // episode went up as a single, straight from its file. So the files are asked before the
-                // pack is dropped; looking at a stream list costs no extraction, which is why F-M416's
-                // saving still holds for the case it was meant for (no track at all).
-                var carried = new HashSet<int>();
-                foreach (int episode in SeasonPack.AiredNumbers(aired))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (_filler.FileCarriesLanguage(imdbId, season, episode, lang, hi))
-                    {
-                        carried.Add(episode);
-                    }
-                }
+                // episode went up as a single, straight from its file.
+                // F-M1175: the files are no longer asked one by one. The census says once which languages
+                // each episode carries; it costs a header read, not an extraction, and it cannot answer
+                // "nothing" just because Jellyfin has not looked into a fresh file yet.
+                bool wholeSeason = _filler.SeasonCensusCarries(
+                    imdbId, season, aired, lang, hi, out int carried, out string missingEpisodes);
 
-                if (!SeasonPack.IsComplete(aired, carried))
+                if (!wholeSeason)
                 {
                     LogUtil.Normal(
                         _logger,
-                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: {Have} of {Aired} episode(s) carry this language in the store and {Carried} of {Aired} in their own file — no pack for it, this pass sends nothing.",
-                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried.Count);
-                    Refuse(imdbId, season, lang, hi, "the files do not carry this language in every aired episode");
+                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: {Have} of {Aired} episode(s) carry this language in the store, the census finds {Carried} of {Aired} and misses {Missing} — no pack for it, this pass sends nothing.",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried, missingEpisodes);
+
+                    // F-M1175: NO verdict is written here. The old one ("the files do not carry this
+                    // language") was written from a live stream question that answers "nothing" right
+                    // after arrival — and it then refused the season for good. The census goes stale by
+                    // itself when a file changes, so the next run asks again.
+                    LastRefusal = "the census does not find this language in every aired episode";
+                    LastRefusalIndependentOfLanguage = false;
                     return null;
                 }
 
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] season pack planned from the files — {Imdb} S{Season} [{Lang}]: the store knows {Have} of {Aired}, but all {Carried} file(s) carry the language themselves (F-M433).",
-                    imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried.Count);
+                if (!SeasonPack.IsComplete(aired, withLanguage))
+                {
+                    LogUtil.Normal(
+                        _logger,
+                        "[Sub Scribe] season pack planned from the files — {Imdb} S{Season} [{Lang}]: the store knows {Have} of {Aired}, the census finds it in all {Aired} file(s) (F-M1175).",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count);
+                }
             }
         }
 

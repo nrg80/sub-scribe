@@ -79,6 +79,21 @@ public interface IPackFiller
     bool FileCarriesLanguage(string imdbId, int season, int episode, string lang, bool hearingImpaired);
 
     /// <summary>
+    /// F-M1175: the same question for a WHOLE season, answered from the written census instead of from
+    /// a live look at every file. The census is read once (ffprobe on the container's header, no text
+    /// decoded), stays valid until a file changes and is the only file witness the pack decision uses.
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="aired">Aired episode numbers.</param>
+    /// <param name="lang">SubDL language code.</param>
+    /// <param name="hearingImpaired">HI/SDH variant.</param>
+    /// <param name="carried">How many aired episodes the census finds with that language.</param>
+    /// <param name="missing">The episodes the census misses, comma separated, "-" when none.</param>
+    /// <returns>True when every aired episode carries it.</returns>
+    bool SeasonCensusCarries(string imdbId, int season, IReadOnlyList<int> aired, string lang, bool hearingImpaired, out int carried, out string missing);
+
+    /// <summary>
     /// F-M433: the language pairs the files of a season carry. The pack plan starts from the store's
     /// languages; this adds the ones only the files know, so a first-time season can still be a pack.
     /// </summary>

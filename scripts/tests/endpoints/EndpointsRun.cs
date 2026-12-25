@@ -2598,7 +2598,11 @@ internal static class Program
             && upload1175.Contains("private Dictionary<int, HashSet<(string Language, bool Hi)>> SeasonCensus(", StringComparison.Ordinal)
             && upload1175.Contains("season census — {Imdb} S{Season}", StringComparison.Ordinal)
             && !upload1175.Contains("SeasonFileWitness", StringComparison.Ordinal)
-            && !upload1175.Contains("FileWitness(", StringComparison.Ordinal));
+            && !upload1175.Contains("FileWitness(", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("_filler.SeasonCensusCarries(", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("_filler.FileCarriesLanguage(", StringComparison.Ordinal));
         Check("F-M1175: die Paar-Ebene schreibt kein \"kein Pack\"-Urteil mehr",
             !upload1175.Contains("neither the store nor the files", StringComparison.Ordinal)
             && upload1175.Contains("the store knows {Known} of {Aired} episode(s), the census misses {Missing}", StringComparison.Ordinal));

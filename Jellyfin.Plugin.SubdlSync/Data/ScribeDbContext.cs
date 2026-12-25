@@ -2997,6 +2997,14 @@ public sealed class ScribeSqliteContext : DbContext
             e.ToTable("pack_seasons");
             e.HasKey(x => x.Id);
         });
+
+        // F-M1175: the season census of the files. The table name is spelled out for the same
+        // reason as the neighbours: the raw CREATE above and the model must agree.
+        modelBuilder.Entity<SeasonCensusEntity>(e =>
+        {
+            e.ToTable("season_census");
+            e.HasKey(x => x.Id);
+        });
     }
 }
 

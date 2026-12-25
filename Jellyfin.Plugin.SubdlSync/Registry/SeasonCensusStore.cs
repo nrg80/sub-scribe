@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Jellyfin.Plugin.SubScribe.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Registry;
 
@@ -23,6 +24,14 @@ public static class SeasonCensusStore
 {
     /// <summary>Prefix of every key, so a census row is recognisable in the store.</summary>
     public const string KeyPrefix = "census|";
+
+    /// <summary>
+    /// F-M1175: version of the reading rules, stored inside the row. A row written by an older rule is
+    /// no finding any more — it is read again instead of being trusted (measured 25.12.2026: the first
+    /// version tested the whole stream title against the SDH marker instead of its single words, so
+    /// every track of „12 12 12" stood as plain although its title ends in „(SDH)").
+    /// </summary>
+    public const string FormatMark = "v2";
 
     /// <summary>Marks a hearing-impaired track inside the stored list.</summary>
     public const string HiMark = "|1";
@@ -49,7 +58,7 @@ public static class SeasonCensusStore
     /// <param name="tracks">Language and variant of every subtitle track of the file.</param>
     /// <returns>The storable form.</returns>
     public static string Encode(IEnumerable<(string Language, bool Hi)> tracks)
-        => string.Join(
+        => FormatMark + "|" + string.Join(
             ",",
             (tracks ?? Enumerable.Empty<(string Language, bool Hi)>())
                 .Where(t => !string.IsNullOrWhiteSpace(t.Language))
@@ -69,6 +78,14 @@ public static class SeasonCensusStore
         {
             return ergebnis;
         }
+
+        // F-M1175: a row of an older reading rule is no finding — it is read again.
+        if (!stored.StartsWith(FormatMark + "|", StringComparison.Ordinal))
+        {
+            return ergebnis;
+        }
+
+        stored = stored[(FormatMark.Length + 1)..];
 
         foreach (string teil in stored.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -175,9 +192,12 @@ public static class SeasonCensusStore
                 db.SaveChanges();
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Writing the census is an improvement, never a precondition: the next run reads again.
+            // Writing the census is an improvement, never a precondition — but a silent write hid a
+            // table-mapping bug once (25.12.2026: the model wrote to a table that did not exist), so
+            // the failure is named.
+            db.Logger?.LogWarning("[Sub Scribe] the season census of {Imdb} S{Season}E{Episode} could not be written ({Msg}).", imdbId, season, episode, ex.Message);
         }
     }
 
