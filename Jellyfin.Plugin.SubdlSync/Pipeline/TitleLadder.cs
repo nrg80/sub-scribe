@@ -99,6 +99,19 @@ internal static class TitleLadder
             }
 
             letzterGrund = grund(ergebnis) ?? "?";
+
+            // F-M1170: a client timeout is no attempt that failed — the source is out for the rest of
+            // this run. No second pass, no note on the title, nothing closed: a disturbance must not
+            // burn a rung of the ladder (same rule as F-M610, measured 25.12.2026 — a transport error
+            // had closed "tt32375763" until 28.12.).
+            if (string.Equals(letzterGrund, "timeout", StringComparison.Ordinal))
+            {
+                LogUtil.PerItem(logMode, logger,
+                    "[Sub Scribe] {Source} title {Title}: no answer (client timeout) — no verdict, nothing closed, the source is out for this run (F-M1170)",
+                    quelle, titelId);
+                return (ergebnis, false, false);
+            }
+
             letzteStoerung = stoerung?.Invoke(ergebnis) ?? false;
             if (!letzteStoerung)
             {

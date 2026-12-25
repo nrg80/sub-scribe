@@ -3003,6 +3003,12 @@
       "checks": 3,
       "requirement": "F-M1167",
       "title": "Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt"
+    },
+    "T740": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1170",
+      "title": "A silent source ends only its own part of the run"
     }
   }
 }

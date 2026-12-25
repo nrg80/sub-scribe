@@ -1069,7 +1069,7 @@ internal static class Program
             && !uploadSource.Contains("var vonZweiter = false;", StringComparison.Ordinal));
         Check("each endpoint's switch is asked right before its start — through ONE helper, skip instead of break (F-M495)",
             // F-M713: derselbe eine Helfer, jetzt mit dem Ausfall-Zusatz.
-            uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal)
+            uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key) && !Sources.SourceTraffic.IsOutForRun(key)", StringComparison.Ordinal)
             && uploadSource.Contains("if (!SourceAllowed(quelle))", StringComparison.Ordinal)
             && uploadSource.Contains("source {Source} skipped: that source is switched off, nothing sent", StringComparison.Ordinal)
             && !uploadSource.Contains("_config.IsUploadEnabled(Configuration.SubtitleProvider.Subdl)", StringComparison.Ordinal)
@@ -2524,6 +2524,31 @@ internal static class Program
             && uploadSource590.Contains("bool alleImTimeout = jeQuelle.All(r => !r.Ok && r.Reason == \"timeout\");", StringComparison.Ordinal)
             && uploadSource590.Contains("if (_quellenAusfaelleInFolge >= 3)", StringComparison.Ordinal)
             && uploadSource590.Contains("bool alleQuellenWeg = false;", StringComparison.Ordinal));
+
+        // --- F-M1170: ein Timeout nimmt EINE Quelle raus, nicht den Lauf --------------------------
+        var audited1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/AuditedSourceEngine.cs"));
+        var traffic1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceTraffic.cs"));
+        var ladder1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/TitleLadder.cs"));
+        var pack1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1170: der Client-Timeout der Quelle wird zur Antwort statt zur Ausnahme",
+            audited1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && audited1170.Contains("SourceTraffic.MarkOutForRun(key);", StringComparison.Ordinal)
+            && audited1170.Contains("return SourceSendAnswer.Failed(\"timeout\");", StringComparison.Ordinal)
+            && audited1170.Contains("it stays out for the rest of \"", StringComparison.Ordinal));
+        Check("F-M1170: der Ausfall-Merker gilt fuer den Lauf und wird am Laufanfang geleert",
+            traffic1170.Contains("public static bool MarkOutForRun(string? key)", StringComparison.Ordinal)
+            && traffic1170.Contains("public static bool IsOutForRun(string? key)", StringComparison.Ordinal)
+            && traffic1170.Contains("OutForRun.Clear();", StringComparison.Ordinal));
+        Check("F-M1170: die Titel-Leiter beendet sich bei Timeout ohne Urteil und ohne Sperre",
+            ladder1170.Contains("if (string.Equals(letzterGrund, \"timeout\", StringComparison.Ordinal))", StringComparison.Ordinal)
+            && ladder1170.Contains("no verdict, nothing closed, the source is out for this run (F-M1170)", StringComparison.Ordinal)
+            && ladder1170.Contains("return (ergebnis, false, false);", StringComparison.Ordinal));
+        Check("F-M1170: der Lauf endet erst, wenn alle aktiven Quellen draussen sind",
+            uploadSource590.Contains("every active source is out of this run", StringComparison.Ordinal)
+            && uploadSource590.Contains("aktiveQuellen.Count > 0 && draussen.Count == aktiveQuellen.Count", StringComparison.Ordinal));
+        Check("F-M1170: eine stumme Kontoliste beim Pack beendet den Lauf nicht",
+            pack1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
+            && pack1170.Contains("pack id unknown (F-M1170)", StringComparison.Ordinal));
 
         // --- F-M589: die Pause haengt an der Spur, nicht an der Datei ----------------------------
         var uploadSource589 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -4327,7 +4352,7 @@ internal static class Program
             && !uploadSource.Contains("SubdlUploadEnabled", StringComparison.Ordinal)
             // F-M713: der eine Prüfpunkt fragt Schalter UND Ausfall — die Kette liest weiterhin keinen
             // Schalter direkt, sie fragt nur diesen Helfer.
-            && uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key)", StringComparison.Ordinal));
+            && uploadSource.Contains("_sources.UploadOn(key) && !_quellenAus.Contains(key) && !Sources.SourceTraffic.IsOutForRun(key)", StringComparison.Ordinal));
 
         // Die Marke der Film-Adresse haelt nur fuer sie — und sie schreibt ihre eigenen Spalten.
         string msubMarkRoot = Path.Combine(Path.GetTempPath(), "endpoints-msubmark-" + Environment.ProcessId);

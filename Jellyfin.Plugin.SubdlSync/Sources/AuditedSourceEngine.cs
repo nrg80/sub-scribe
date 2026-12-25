@@ -193,9 +193,28 @@ public sealed class AuditedSourceEngine : ISourceEngine
             {
                 antwort = await _inner.SendAsync(request, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException ex)
+            {
+                // F-M1170 (operator order 25.12.2026: „alle aktiven Quellen müssen rausfallen, damit der
+                // ganze Lauf beendet wird. Ansonsten laufen die Quellen weiter, die noch gehen"): a client
+                // timeout is no verdict about the text and no reason to end the run. The source goes out
+                // for the REST of this run, every other source keeps sending, and the caller gets a
+                // plain "no answer" (outcome Failed, reason timeout) instead of an exception. Before,
+                // this exception travelled up through the title ladder and the pack path — both have no
+                // catch — and ended the whole run although the other sources were healthy (measured
+                // 25.12.2026: a 90 s tvsubtitles timeout ended a run after 191 of 649 entries, 0 uploaded).
+                uhr.Stop();
+                SourceTraffic.MarkOutForRun(key);
+                SourceTraffic.NoteAnswer(key, SourceFaultInfo.Transient(ex.Message));
+                _logger.LogWarning(
+                    "[Sub Scribe-Q] {Source} did not answer within its client timeout — it stays out for the rest of "
+                    + "this run, the other sources keep going (F-M1170).",
+                    key);
+                return SourceSendAnswer.Failed("timeout");
             }
             catch (Exception ex)
             {

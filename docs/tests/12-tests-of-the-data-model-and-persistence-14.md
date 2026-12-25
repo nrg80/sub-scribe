@@ -194,6 +194,8 @@ The three old SubDL fields (`Username`, `Password`, `ApiKey`) have disappeared f
 
 **T379:** A timeout takes the source out for the rest of the run (F-M715), in `sources`. **1 check**: the timeout branch of the upload enters the source into `_quellenAus`, names F-M715 and lets the other source continue.
 
+**T740:** A silent source ends only its own part of the run (F-M1170), in `endpoints`. **5 checks**. The audited send turns a client timeout into an answer with reason `timeout` and puts the source on the run list, and that list is cleared at the start of a run. The title ladder ends at once and closes nothing. The run stops only when every active source is out, and a pack whose account list stays silent keeps its id unknown instead of ending the run.
+
 **T380:** A vanished row does not end the cleanup run (F-M716), in `seasonpack`. **2 checks**: `DeleteMany` skips `EntityState.Deleted`, and `SaveChanges` catches the `DbUpdateConcurrencyException`, ticks the row off as done and repeats the write.
 
 **T381:** The repetition after a vanished row runs in a loop (F-M717), in `seasonpack`. **2 checks**: `RetryAfterVanishedRows` is called, and the loop (`runde <= 200`) writes one row per round with count and round number.

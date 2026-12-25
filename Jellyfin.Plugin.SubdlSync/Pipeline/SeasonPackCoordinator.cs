@@ -1689,9 +1689,16 @@ public sealed class SeasonPackCoordinator
                 .ConfigureAwait(false);
             entries = antwort.Ok ? antwort.Submissions : null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            // F-M1170: a client timeout while READING the account's own list is no reason to end the
+            // whole run — the pack id stays unknown and the sending decides on its own.
+            _logger.LogDebug("[Sub Scribe] mySubtitles did not answer in time — pack id unknown (F-M1170).");
+            return null;
         }
         catch (Exception ex)
         {
@@ -1725,9 +1732,15 @@ public sealed class SeasonPackCoordinator
                 .ConfigureAwait(false);
             published = antwort.Ok ? antwort.Submissions : null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            // F-M1170: same rule for the published list — a timeout is no run abort.
+            _logger.LogDebug("[Sub Scribe] myPublishedSubtitles did not answer in time — pack id unknown (F-M1170).");
+            return null;
         }
         catch (Exception ex)
         {
