@@ -107,3 +107,5 @@
 **T730:** Kein reserviertes Original, das die Korrektur nur wiederholt (F-M1153). **3 Pruefungen** in `endpoints`: der Verzicht ist der Zweig vor dem Schreiben, verglichen wird der Inhalts-Hash, und die HI-Variante folgt derselben Regel.
 
 **T731:** Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt (F-M1157). **3 Pruefungen** in `endpoints`: der tvst-Sprachbericht ruft `SeasonHtmlAsync` und holt die Staffelseite nicht mehr selbst; mst fragt und fuellt `page:msub:movie`; f2m fragt und fuellt `page:subf2m:entries`.
+
+**T732:** Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel (F-M1158). **3 Pruefungen** in `endpoints`: `KeyOf` laesst den Namen bei `SearchesByName = false` und vorhandener Kennung fallen, die Huelle reicht den Schalter der Quelle durch, und subdl steht auf `SearchesByName = false`.

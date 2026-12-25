@@ -54,6 +54,7 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// gesuchten … mit in die gecachte kandidatenliste").
     /// </summary>
     private readonly bool _packless;
+    private readonly bool _searchesByName;
 
     /// <summary>
     /// F-M1119: one question per key at a time. Measured on production 20.12.2026: two workers asked
@@ -86,6 +87,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         _sweepsHi = inner.Capabilities.SearchSweepsBothHiSides;
         _seasonAlone = inner.Capabilities.SearchTakesSeasonAlone;
         _packless = !inner.Capabilities.CanOfferSeasonPacks;
+        _searchesByName = inner.Capabilities.SearchesByName;
     }
 
     /// <inheritdoc />
@@ -112,8 +114,15 @@ public sealed class CachedSearchEngine : ISourceEngine
     /// F-M1118: the source offers no season pack. Then the pack marker stays out of the key — a
     /// question for a pack and one for a single file are the same question to it.
     /// </param>
+    /// <param name="searchesByName">
+    /// F-M1158: does the source EVER search by a name? A source that goes by id alone (subdl,
+    /// wyzie, yts — `SearchesByName` is off there) never sees the file name, so the name cannot
+    /// change its answer and stays out of the key as soon as an id is there. Measured 24.12.2026:
+    /// 25 subdl questions, all of them films, each key led by its file name — and with the name
+    /// taken out still 25 different keys, because every film was asked once.
+    /// </param>
     /// <returns>The key.</returns>
-    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false)
+    public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false, bool searchesByName = true)
     {
         if (request is null)
         {
@@ -121,7 +130,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         }
 
         bool kennungDa = !string.IsNullOrWhiteSpace(request.ImdbId) || !string.IsNullOrWhiteSpace(request.TmdbId);
-        bool nameDraussen = seasonQuestion && kennungDa;
+        bool nameDraussen = kennungDa && (seasonQuestion || !searchesByName);
         var b = new StringBuilder(160);
         b.Append(nameDraussen ? "-" : Norm(request.Name)).Append('|')
          .Append(nameDraussen ? "-" : Norm(request.OriginalName)).Append('|')
@@ -154,7 +163,7 @@ public sealed class CachedSearchEngine : ISourceEngine
         SourceSearchRequest keyReq = _seasonAlone && request is { IsSeries: true, Season: > 0, Episode: > 0 }
             ? request with { Episode = null, OsHash = null }
             : request;
-        string key = KeyOf(keyReq, _sweepsHi, seasonQuestion: !ReferenceEquals(keyReq, request), packless: _packless);
+        string key = KeyOf(keyReq, _sweepsHi, seasonQuestion: !ReferenceEquals(keyReq, request), packless: _packless, searchesByName: _searchesByName);
 
         if (TryRead(key) is { } kept)
         {

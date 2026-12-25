@@ -5020,7 +5020,7 @@ internal static class Program
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false)", StringComparison.Ordinal)
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false, bool searchesByName = true)", StringComparison.Ordinal)
             && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
             && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
@@ -7445,6 +7445,21 @@ internal static class Program
             && f2mQuelle1157.Contains("ApiSearchCache.TryGet(EntriesPageScope, schluessel, out string? gemerkt)", StringComparison.Ordinal)
             && f2mQuelle1157.Contains("ApiSearchCache.Put(EntriesPageScope, schluessel, html, EntriesPageLifetime);", StringComparison.Ordinal),
             "die Sprachseite von f2m liegt weiter ohne Regal");
+        // F-M1158 (Betreiber 25.12.2026: "Die hi non hi Diskussion bei subdl hatten wir schon fuer
+        // serien. Bitte fuer movies genauso handeln"): eine Quelle, die NIE ueber einen Namen sucht,
+        // sieht den Dateinamen nicht — er gehoert dann auch nicht in den Schluessel.
+        var cacheQuelle1158=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/CachedSearchEngine.cs"));
+        Check("F-M1158: der Name faellt aus dem Schluessel, wenn die Quelle ihn nie anfragt",
+            cacheQuelle1158.Contains("bool nameDraussen = kennungDa && (seasonQuestion || !searchesByName);", StringComparison.Ordinal),
+            "der Dateiname bleibt im Schluessel einer id-Quelle");
+        Check("F-M1158: die Huelle liest den Namensschalter der Quelle",
+            cacheQuelle1158.Contains("_searchesByName = inner.Capabilities.SearchesByName;", StringComparison.Ordinal)
+            && cacheQuelle1158.Contains("packless: _packless, searchesByName: _searchesByName);", StringComparison.Ordinal),
+            "der Schalter der Quelle erreicht den Schluessel nicht");
+        var subdlQuelle1158=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        Check("F-M1158: subdl sucht nach Kennung, nicht nach Namen",
+            subdlQuelle1158.Contains("SearchesByName = false,", StringComparison.Ordinal),
+            "subdl nimmt den Namen fuer die Suche — dann muss er im Schluessel bleiben");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),

@@ -2955,6 +2955,12 @@
       "checks": 3,
       "requirement": "F-M1157",
       "title": "Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt"
+    },
+    "T732": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1158",
+      "title": "Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel"
     }
   }
 }
