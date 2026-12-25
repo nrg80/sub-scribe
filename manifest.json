@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.49",
-        "changelog": "v12.4.3.49: the scan writes a Debug line that counts what the store did — marks, table loads, in-memory finds, projections — so the next optimisation is measured instead of guessed (F-M1172).",
+        "version": "12.4.3.50",
+        "changelog": "v12.4.3.50: the scan detail line carries the [D] marker at information level — a real debug record never reached the production log (F-M1172).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.49-dev/Jellyfin.Plugin.SubdlSync_12.4.3.49.zip",
-        "checksum": "17815ffbbd18d29d1fe855d53b189f3c",
-        "timestamp": "2026-12-25T13:52:11Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.50-dev/Jellyfin.Plugin.SubdlSync_12.4.3.50.zip",
+        "checksum": "b3ed1cdd8640e7cbafcbf4ba28428991",
+        "timestamp": "2026-12-25T14:22:52Z"
       }
     ]
   }
