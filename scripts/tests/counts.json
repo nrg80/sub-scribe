@@ -3009,6 +3009,24 @@
       "checks": 5,
       "requirement": "F-M1170",
       "title": "A silent source ends only its own part of the run"
+    },
+    "T741": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1171",
+      "title": "A composed key is searched as two columns"
+    },
+    "T742": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1172",
+      "title": "Der Scan zaehlt nach, was der Speicher getan hat"
+    },
+    "T743": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1173",
+      "title": "Die Marken eines Titels kommen aus einer Abfrage"
     }
   }
 }

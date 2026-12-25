@@ -2550,6 +2550,70 @@ internal static class Program
             pack1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && pack1170.Contains("pack id unknown (F-M1170)", StringComparison.Ordinal));
 
+        // --- F-M1173: die Marken eines Titels kommen aus einer Abfrage -----------------------------
+        var store1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        var seeder1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        var db1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1173: die gebuendelte Ladung filtert ueber den Praefix des Medien-Hash",
+            store1173.Contains("public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)", StringComparison.Ordinal)
+            && store1173.Contains("var praefixe = new List<string> { \"h:\" + mediaHash.ToLowerInvariant() + \"|\" };", StringComparison.Ordinal)
+            && store1173.Contains("praefixe.Add(datei.FileId);", StringComparison.Ordinal)
+            && store1173.Contains("praefixe.Add(\"e:\" + datei.ImdbId + \"|\");", StringComparison.Ordinal)
+            && store1173.Contains("db.Uploads.LoadRange(praefix, ende)", StringComparison.Ordinal));
+        Check("F-M1173: der Markenleser fragt zuerst das Fenster",
+            store1173.Contains("if (lager != null && GehoertZumFenster(subjectId))", StringComparison.Ordinal)
+            && store1173.Contains("private static bool GehoertZumFenster(string subjectId)", StringComparison.Ordinal)
+            && store1173.Contains("if (lager.TryGetValue(schluessel, out var bekannt))", StringComparison.Ordinal));
+        Check("F-M1173: gelesen wird als Index-Range, nicht als LIKE",
+            store1173.Contains("var upload = db.Uploads.FindByIdDetached(schluessel);", StringComparison.Ordinal)
+            && db1173.Contains("public List<TEntity> LoadRange(string anfang, string ende)", StringComparison.Ordinal)
+            && store1173.Contains("public static void EndItemMarks()", StringComparison.Ordinal)
+            && store1173.Contains("_itemMarks = null;", StringComparison.Ordinal));
+        Check("F-M1173: der Scan schliesst das Fenster auch im Fehlerfall",
+            seeder1173.Contains("Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);", StringComparison.Ordinal)
+            && seeder1173.Contains("Data.SourceStore.EndItemMarks();", StringComparison.Ordinal)
+            && seeder1173.Contains("finally", StringComparison.Ordinal));
+
+        // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
+        var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));
+        var db1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1172: der Zaehler kennt Marken, Tabellen-Vollstaende, Suchen und Projektionen",
+            probe1172.Contains("public static void MarkRead(long ms)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void RowLoad(long ms, int rows)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void FindCall(long ms, int rows)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void ProjectCall(long ms, int rows)", StringComparison.Ordinal));
+        Check("F-M1172: alle vier Stellen fuehren den Zaehler",
+            db1172.Contains("StoreProbe.RowLoad(StoreProbe.Stop(uhr), _rowCache.Count);", StringComparison.Ordinal)
+            && db1172.Contains("StoreProbe.FindCall(StoreProbe.Stop(uhr), treffer.Count);", StringComparison.Ordinal)
+            && db1172.Contains("StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs")).Contains("StoreProbe.MarkRead(StoreProbe.Stop(uhr));", StringComparison.Ordinal));
+        var seeder1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1172: die Scan-Zeile trennt Medienhash von der Quellenpruefung",
+            seeder1172.Contains("profil.HashMs += itemTakt.ElapsedMilliseconds - vorHash;", StringComparison.Ordinal)
+            && seeder1172.Contains("media hash {Hash} ms, source check {Quellen} ms", StringComparison.Ordinal)
+            && seeder1172.Contains("Data.StoreProbe.Take()", StringComparison.Ordinal));
+        Check("F-M1172: die Zeile geht mit [D]-Marker bei Information hinaus",
+            seeder1172.Contains("LogUtil.Detail(", StringComparison.Ordinal)
+            && seeder1172.Contains("[Sub Scribe-Seed] scan detail ({Direction}, F-M1172)", StringComparison.Ordinal));
+
+        // --- F-M1171: der zusammengesetzte Schluessel wird als zwei Spalten gesucht ----------------
+        var dbContext1171 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1171: der Satz traegt den Paar-Ausdruck neben dem uebersetzbaren",
+            dbContext1171.Contains("Expression<Func<TEntity, string, string, bool>>? keySqlPair", StringComparison.Ordinal)
+            && dbContext1171.Contains("_keySqlPair = keySqlPair;", StringComparison.Ordinal));
+        Check("F-M1171: die Suche trennt am LETZTEN Trenner und fragt zwei Spalten",
+            dbContext1171.Contains("int trenner = id.LastIndexOf('|');", StringComparison.Ordinal)
+            && dbContext1171.Contains("string subject = id[..trenner];", StringComparison.Ordinal)
+            && dbContext1171.Contains("string source = id[(trenner + 1)..];", StringComparison.Ordinal)
+            && dbContext1171.Contains("private Expression<Func<TEntity, bool>>? WhereById(string id)", StringComparison.Ordinal));
+        Check("F-M1171: Belege und Referenzen sind mit dem Paar-Ausdruck angemeldet",
+            dbContext1171.Contains("Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + \"|\" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);", StringComparison.Ordinal)
+            && dbContext1171.Contains("References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + \"|\" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);", StringComparison.Ordinal));
+        Check("F-M1171: der Leser fragt die Zwei-Spalten-Suche zuerst",
+            dbContext1171.Contains("var where = WhereById(id);", StringComparison.Ordinal)
+            && dbContext1171.Contains("return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);", StringComparison.Ordinal)
+            && dbContext1171.Contains("new ZweiFeldBinder(_keySqlPair.Parameters[1], _keySqlPair.Parameters[2], subject, source)", StringComparison.Ordinal));
+
         // --- F-M589: die Pause haengt an der Spur, nicht an der Datei ----------------------------
         var uploadSource589 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M589: das Pausen-Flag wird je Kandidat gesetzt, nicht je Datei",
@@ -6881,8 +6945,8 @@ internal static class Program
             "der losgeloeste Schluesselzugriff fehlt");
         Check(
             "F-M1052: MarkOf liest Belege und Urteile losgeloest",
-            store1051.Contains("db.Uploads.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal)
-            && store1051.Contains("db.References.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal),
+            store1051.Contains("db.Uploads.FindByIdDetached(schluessel)", StringComparison.Ordinal)
+            && store1051.Contains("db.References.FindByIdDetached(schluessel)", StringComparison.Ordinal),
             "MarkOf laedt weiter die Area");
         // F-M1053: die Spurensuche fragt die Datenbank.
         var hash1053 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));

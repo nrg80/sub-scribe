@@ -561,11 +561,149 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
+        // F-M1173: while an item's marks are loaded, the answer comes from that one load.
+        // Measured 25.12.2026 (F-M1172): 26,028 single lookups per scan, 12.3 ms each — 320 of the
+        // 464 seconds of the source check. The index was right, the CALL COUNT was not.
+        string schluessel = subjectId + "|" + source;
+        var lager = _itemMarks;
+        if (lager != null && GehoertZumFenster(subjectId))
+        {
+            if (lager.TryGetValue(schluessel, out var bekannt))
+            {
+                StoreProbe.MarkHit();
+                return bekannt;
+            }
+
+            StoreProbe.MarkHit();
+            return Mark.Empty(source, MarkKind.Track);
+        }
+
+        // F-M1172: the mark read is counted (count and time), because the scan cannot say
+        // how much of its "sources" phase is marks until somebody counts them.
+        long uhr = StoreProbe.Start();
+
         // F-M1052: reading a mark does not mean loading the area.
-        var upload = db.Uploads.FindByIdDetached(subjectId + "|" + source);
-        var reference = db.References.FindByIdDetached(subjectId + "|" + source);
+        var upload = db.Uploads.FindByIdDetached(schluessel);
+        var reference = db.References.FindByIdDetached(schluessel);
+        StoreProbe.MarkRead(StoreProbe.Stop(uhr));
         return Merge(upload, reference, source);
     }
+
+    /// <summary>
+    /// F-M1173: loads every mark of ONE item (all its subject keys, all sources) with one query per
+    /// source table, and answers the following <see cref="MarkOf"/> calls from it.
+    /// <para>
+    /// The window is one item: marks are read there, never written, so nothing can go stale. The
+    /// prefix is the media hash — every subject key of a file starts with it.
+    /// </para>
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="mediaHash">The media hash of the item, or null to leave the cache off.</param>
+    /// <returns>How many marks were loaded.</returns>
+    public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)
+    {
+        EndItemMarks();
+        if (db == null || string.IsNullOrEmpty(mediaHash))
+        {
+            return 0;
+        }
+
+        // Drei Praefixe gehoeren zu EINEM Titel, weil es drei Arten von Gegenstandsschluessel gibt:
+        // h:<hash>| für den Anker, e:<imdb>| für die Folge (gilt fuer alle Folgen einer Serie) und
+        // #<fileid> für Spur und Sidecar. Der erste Versuch lud nur den Hash-Praefix und traf keinen
+        // einzigen Schluessel — gemessen 25.12.2026: 26.028 Markenlesungen blieben 26.028.
+        var datei = FileByHash(db, mediaHash);
+        var praefixe = new List<string> { "h:" + mediaHash.ToLowerInvariant() + "|" };
+        if (datei != null)
+        {
+            if (!string.IsNullOrEmpty(datei.FileId))
+            {
+                praefixe.Add(datei.FileId);
+            }
+
+            if (!string.IsNullOrEmpty(datei.ImdbId))
+            {
+                praefixe.Add("e:" + datei.ImdbId + "|");
+            }
+        }
+
+        var uploads = new List<UploadEntity>();
+        var referenzen = new List<ReferenceEntity>();
+        foreach (var praefix in praefixe)
+        {
+            // Obergrenze ist das Zeichen U+FFFF: alle unsere Schluessel sind ASCII, also liegt
+            // jeder Nachfolger eines Praefixes darunter. So bleibt es eine Index-Range.
+            string ende = praefix + "\uffff";
+            uploads.AddRange(db.Uploads.LoadRange(praefix, ende));
+            referenzen.AddRange(db.References.LoadRange(praefix, ende));
+        }
+
+        var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
+        foreach (var u in uploads)
+        {
+            lager[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
+        }
+
+        foreach (var r in referenzen)
+        {
+            string k = r.SubjectId + "|" + r.Source;
+            lager.TryGetValue(k, out var bestehend);
+            var nurReferenz = Merge(null, r, r.Source);
+
+            // F-M1173: eine Referenz ohne Beleg ist der Normalfall (nur ein Fund, keine Abgabe).
+            // Der Zugriff auf das fehlende Beleg-Objekt hat den ersten Lauf abgebrochen —
+            // gemessen 25.12.2026: "Library scan failed: Object reference not set to an instance of an object"
+            // nach zehn Sekunden.
+            lager[k] = bestehend == null
+                ? nurReferenz
+                : nurReferenz with
+                {
+                    ClosedAt = bestehend.ClosedAt,
+                    Fingerprint = bestehend.Fingerprint,
+                    MtimeUnix = bestehend.MtimeUnix,
+                    RefusalReason = bestehend.RefusalReason,
+                    RefusedAt = bestehend.RefusedAt,
+                    RefusalSignature = bestehend.RefusalSignature,
+                };
+        }
+
+        _itemPrefixes = praefixe;
+        _itemMarks = lager;
+        return lager.Count;
+    }
+
+    /// <summary>F-M1173: does this subject key belong to the loaded item?</summary>
+    /// <param name="subjectId">The subject key.</param>
+    /// <returns>True when one of the loaded prefixes carries it.</returns>
+    private static bool GehoertZumFenster(string subjectId)
+    {
+        var praefixe = _itemPrefixes;
+        if (praefixe == null)
+        {
+            return false;
+        }
+
+        foreach (var praefix in praefixe)
+        {
+            if (subjectId.StartsWith(praefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>F-M1173: closes the window opened by <see cref="BeginItemMarks"/>.</summary>
+    public static void EndItemMarks()
+    {
+        _itemPrefixes = null;
+        _itemMarks = null;
+    }
+
+    /// <summary>F-M1173: the marks of one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
+    private static List<string>? _itemPrefixes;
+    private static Dictionary<string, Mark>? _itemMarks;
 
     /// <summary>
     /// The mark of a TRACK at ONE POSITION: closed means "uploaded for this source",
