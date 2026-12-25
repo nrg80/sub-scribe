@@ -2550,6 +2550,24 @@ internal static class Program
             pack1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && pack1170.Contains("pack id unknown (F-M1170)", StringComparison.Ordinal));
 
+        // --- F-M1171: der zusammengesetzte Schluessel wird als zwei Spalten gesucht ----------------
+        var dbContext1171 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1171: der Satz traegt den Paar-Ausdruck neben dem uebersetzbaren",
+            dbContext1171.Contains("Expression<Func<TEntity, string, string, bool>>? keySqlPair", StringComparison.Ordinal)
+            && dbContext1171.Contains("_keySqlPair = keySqlPair;", StringComparison.Ordinal));
+        Check("F-M1171: die Suche trennt am LETZTEN Trenner und fragt zwei Spalten",
+            dbContext1171.Contains("int trenner = id.LastIndexOf('|');", StringComparison.Ordinal)
+            && dbContext1171.Contains("string subject = id[..trenner];", StringComparison.Ordinal)
+            && dbContext1171.Contains("string source = id[(trenner + 1)..];", StringComparison.Ordinal)
+            && dbContext1171.Contains("private Expression<Func<TEntity, bool>>? WhereById(string id)", StringComparison.Ordinal));
+        Check("F-M1171: Belege und Referenzen sind mit dem Paar-Ausdruck angemeldet",
+            dbContext1171.Contains("Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + \"|\" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);", StringComparison.Ordinal)
+            && dbContext1171.Contains("References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + \"|\" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);", StringComparison.Ordinal));
+        Check("F-M1171: der Leser fragt die Zwei-Spalten-Suche zuerst",
+            dbContext1171.Contains("var where = WhereById(id);", StringComparison.Ordinal)
+            && dbContext1171.Contains("return _db.Set<TEntity>().AsNoTracking().FirstOrDefault(where);", StringComparison.Ordinal)
+            && dbContext1171.Contains("new ZweiFeldBinder(_keySqlPair.Parameters[1], _keySqlPair.Parameters[2], subject, source)", StringComparison.Ordinal));
+
         // --- F-M589: die Pause haengt an der Spur, nicht an der Datei ----------------------------
         var uploadSource589 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M589: das Pausen-Flag wird je Kandidat gesetzt, nicht je Datei",

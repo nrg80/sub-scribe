@@ -196,6 +196,8 @@ The three old SubDL fields (`Username`, `Password`, `ApiKey`) have disappeared f
 
 **T740:** A silent source ends only its own part of the run (F-M1170), in `endpoints`. **5 checks**. The audited send turns a client timeout into an answer with reason `timeout` and puts the source on the run list, and that list is cleared at the start of a run. The title ladder ends at once and closes nothing. The run stops only when every active source is out, and a pack whose account list stays silent keeps its id unknown instead of ending the run.
 
+**T741:** A composed key is searched as two columns (F-M1171), in `endpoints`. **4 checks**. The set carries a pair expression beside the translated one, the lookup splits the key at the last separator, both source tables are registered with the pair form, and the reader asks that lookup first.
+
 **T380:** A vanished row does not end the cleanup run (F-M716), in `seasonpack`. **2 checks**: `DeleteMany` skips `EntityState.Deleted`, and `SaveChanges` catches the `DbUpdateConcurrencyException`, ticks the row off as done and repeats the write.
 
 **T381:** The repetition after a vanished row runs in a loop (F-M717), in `seasonpack`. **2 checks**: `RetryAfterVanishedRows` is called, and the loop (`runde <= 200`) writes one row per round with count and round number.

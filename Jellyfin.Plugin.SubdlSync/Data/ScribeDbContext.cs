@@ -540,8 +540,8 @@ public sealed class ScribeDbContext : IDisposable
         WorkerRuns = new ScribeSet<WorkerRunEntity>(_db, e => e.Id);
         Packs = new ScribeSet<PackEntity>(_db, e => e.SeasonKey, onNew: AssignNewPack);
         PackTracks = new ScribeSet<PackTrackEntity>(_db, e => e.Key);
-        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
-        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source);
+        Uploads = new ScribeSet<UploadEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);
+        References = new ScribeSet<ReferenceEntity>(_db, e => e.Key, keySql: e => e.SubjectId + "|" + e.Source, keySqlPair: (e, subject, source) => e.SubjectId == subject && e.Source == source);
         BadApples = new ScribeSet<BadAppleEntity>(_db, e => e.Key);
 
         CheckSchemaVersion();
@@ -3000,6 +3000,15 @@ public sealed class ScribeSet<TEntity>
 
     /// <summary>F-M1052: the same key as an expression, so that the database can read it.</summary>
     private readonly Expression<Func<TEntity, string>>? _keySql;
+
+    /// <summary>
+    /// F-M1171: the same key, but split into its two columns — and therefore readable through the
+    /// index that the primary key already carries. The concatenated form
+    /// (<c>SubjectId || '|' || Source</c>) cannot use that index: SQLite has to build the text for
+    /// every row before it can compare. Measured 25.12.2026: 7,156 mark reads per upload scan,
+    /// 2 lookups each, about 120-150 ms per lookup — 13 to 17 minutes for one scan of 1,896 files.
+    /// </summary>
+    private readonly Expression<Func<TEntity, string, string, bool>>? _keySqlPair;
     private bool _dirty = true;
 
     /// <summary>
@@ -3011,13 +3020,76 @@ public sealed class ScribeSet<TEntity>
         ScribeSqliteContext db,
         Func<TEntity, string> keyText,
         Action<TEntity>? onNew = null,
-        Expression<Func<TEntity, string>>? keySql = null)
+        Expression<Func<TEntity, string>>? keySql = null,
+        Expression<Func<TEntity, string, string, bool>>? keySqlPair = null)
     {
         _db = db;
         _keyText = keyText;
         _onNew = onNew;
         _keySql = keySql;
+        _keySqlPair = keySqlPair;
         _db.OnAfterSave(DetachForgotten);
+    }
+
+    /// <summary>
+    /// F-M1171: the WHERE clause for one business key — as two equalities on the two columns when the
+    /// key is composed of exactly two, otherwise over the one translated expression. Returns null when
+    /// the key cannot be read from the database at all.
+    /// </summary>
+    /// <param name="id">The business key, as <see cref="_keyText"/> builds it.</param>
+    /// <returns>The predicate, or null.</returns>
+    private Expression<Func<TEntity, bool>>? WhereById(string id)
+    {
+        if (_keySqlPair != null)
+        {
+            // The source key never carries the separator; the subject may (hash|pos|lang|hi).
+            int trenner = id.LastIndexOf('|');
+            if (trenner > 0)
+            {
+                string subject = id[..trenner];
+                string source = id[(trenner + 1)..];
+                return Expression.Lambda<Func<TEntity, bool>>(
+                    new ZweiFeldBinder(_keySqlPair.Parameters[1], _keySqlPair.Parameters[2], subject, source)
+                        .Visit(_keySqlPair.Body)!,
+                    _keySqlPair.Parameters[0]);
+            }
+        }
+
+        if (_keySql != null)
+        {
+            return Expression.Lambda<Func<TEntity, bool>>(
+                Expression.Equal(_keySql.Body, Expression.Constant(id)),
+                _keySql.Parameters);
+        }
+
+        return null;
+    }
+
+    /// <summary>F-M1171: puts the two key parts in place of the two value parameters; the entity stays.</summary>
+    private sealed class ZweiFeldBinder : ExpressionVisitor
+    {
+        private readonly ParameterExpression _a;
+        private readonly ParameterExpression _b;
+        private readonly string _wertA;
+        private readonly string _wertB;
+
+        public ZweiFeldBinder(ParameterExpression a, ParameterExpression b, string wertA, string wertB)
+        {
+            _a = a;
+            _b = b;
+            _wertA = wertA;
+            _wertB = wertB;
+        }
+
+        protected override Expression VisitParameter(ParameterExpression node)
+        {
+            if (node == _a)
+            {
+                return Expression.Constant(_wertA);
+            }
+
+            return node == _b ? Expression.Constant(_wertB) : base.VisitParameter(node);
+        }
     }
 
     /// <summary>F-M1071: rows that nobody needs any more after writing.</summary>
@@ -3260,12 +3332,10 @@ public sealed class ScribeSet<TEntity>
         // old path went via Rows() and thereby pulled the whole table into the context — for one row.
         // The row stays tracked nonetheless: the write path needs the instance that gets saved,
         // and for a tracked query EF returns the instance already tracked.
-        if (_keySql != null)
+        // F-M1171: two-part keys go over their two columns so the primary-key index answers them.
+        var where = WhereById(id);
+        if (where != null)
         {
-            var where = Expression.Lambda<Func<TEntity, bool>>(
-                Expression.Equal(_keySql.Body, Expression.Constant(id)),
-                _keySql.Parameters);
-
             lock (_db.Gate)
             {
                 return _db.Set<TEntity>().FirstOrDefault(where);
@@ -3296,14 +3366,13 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The row or null; without a translatable key the old path.</returns>
     public TEntity? FindByIdDetached(string id)
     {
-        if (_keySql == null)
+        // F-M1171: two-part keys are read through their two columns — the primary-key index answers
+        // them, instead of building the concatenated text for every row of the table.
+        var where = WhereById(id);
+        if (where == null)
         {
             return FindById(id);
         }
-
-        var where = Expression.Lambda<Func<TEntity, bool>>(
-            Expression.Equal(_keySql.Body, Expression.Constant(id)),
-            _keySql.Parameters);
 
         lock (_db.Gate)
         {

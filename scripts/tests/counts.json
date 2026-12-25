@@ -3009,6 +3009,12 @@
       "checks": 5,
       "requirement": "F-M1170",
       "title": "A silent source ends only its own part of the run"
+    },
+    "T741": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1171",
+      "title": "A composed key is searched as two columns"
     }
   }
 }
