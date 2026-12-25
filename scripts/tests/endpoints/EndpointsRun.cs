@@ -517,6 +517,21 @@ internal static class Program
             && tvSatz.Contains("origin:tvsubtitles", StringComparison.Ordinal)
             && Provenance.OriginBlockedReason(null) is null,
             (Provenance.OriginBlockedReason("subdl") ?? "-") + " | " + (Provenance.OriginBlockedReason("tvsubtitles") ?? "-"));
+        // F-M1166 (operator 25.12.2026: "Der punkt ist die Querkontaminationslogik funktioniert
+        // vermutlich für die hinzugefügten Quellen nicht, obwohl ich um eine allgemeine
+        // Berücksichtigung gebeten habe"): die Herkunftspruefung ist nur dann allgemein, wenn JEDE
+        // Quelle den Rundlauf schafft — Name(Quelle) muss sich wieder zu derselben Quelle parsen
+        // lassen, und der Name muss den Upload sperren. Bis hier standen in dieser Pruefung nur
+        // subdl und tvsubtitles; die sieben hinzugefuegten Quellen waren ungeprueft.
+        var herkunftsRundlauf = Enum.GetValues<SubtitleProvider>()
+            .Select(quelle => (Quelle: quelle, Name: Provenance.Name(quelle), Zurueck: Provenance.Parse(Provenance.Name(quelle))))
+            .ToList();
+        Check("F-M1166: jede Quelle kommt durch Name und Parse zurueck",
+            herkunftsRundlauf.All(x => x.Zurueck == x.Quelle),
+            string.Join(", ", herkunftsRundlauf.Where(x => x.Zurueck != x.Quelle).Select(x => x.Name + "->" + x.Zurueck)));
+        Check("F-M1166: jede gespeicherte Herkunft sperrt den Upload",
+            herkunftsRundlauf.All(x => !Provenance.MayUpload(x.Name)),
+            string.Join(", ", herkunftsRundlauf.Where(x => Provenance.MayUpload(x.Name)).Select(x => x.Name)));
         Check("unknown provenance stays allowed everywhere — a hand copy or an embedded track",
             Provenance.MayUpload(null)
             && Provenance.MayUpload(null)
@@ -3289,12 +3304,14 @@ internal static class Program
                     // Negativkontrolle: ohne bekannte Herkunft ist die Spur NICHT terminal — die Regel greift nur dort
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.Subdl)
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.TvSubtitles)
-                    && uploadSource.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal));
+                    // F-M1167: die lose Datei fragt jetzt nach JEDER Spur, nicht mehr nach der Herkunft allein.
+                    && uploadSource.Contains("registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash)", StringComparison.Ordinal));
 
                 // Die Queue fragt dieselbe Sache je Quelle (F-M500 im Seeder): ein Upload bei der anderen
                 // Quelle haelt die zweite nicht mehr aus der Queue.
                 Check("die Queue liest \"bekannt\" nicht mehr quellenblind (F-M500)",
-                    uploadSource.Contains("registry.IsContentUploadedForAnotherSource(contentHashProbe, quelle)", StringComparison.Ordinal)
+                    // F-M1167: die lose Datei fragt nach jeder Spur — die quellenblinde Frage steht dort nicht mehr.
+                    uploadSource.Contains("registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash)", StringComparison.Ordinal)
                     && !seederSource.Contains("if (registry.IsContentKnown(Registry.ContentHashRegistry.ComputeHash(content)))", StringComparison.Ordinal));
             }
         }
@@ -7623,6 +7640,15 @@ internal static class Program
         var maintenanceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/MaintenanceContract.cs"));
         var subsourceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceStatus.cs"));
         var quotaDienstQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        var uploadTorQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        // F-M1167 (Betreiber 25.12.2026: "Irgendeine Herkunft reicht ja" — nach "Es koennten ja
+        // Handkopien sein"): fuer eine LOSE Datei genuegt JEDE Spur; nur ohne jede Zeile geht sie hoch.
+        Check("F-M1167: die lose Datei fragt nach jeder Spur, nicht nur nach der Herkunft",
+            uploadTorQuelle.Contains("if (registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash))", StringComparison.Ordinal),
+            "das Tor prueft weiter nur die Herkunft");
+        Check("F-M1167: die alte Herkunft-only-Abfrage ist weg",
+            !uploadTorQuelle.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal),
+            "die alte Abfrage steht noch im Code");
         // F-M1164 (Betreiber 25.12.2026: "Nur fuer subsource ist das so", nachdem die Tageszeile
         // "state Spent, 5186/7200 left, next 2026-12-25 06:00" meldete): der Balken zeigt die Wahrheit
         // SEINES Topfes, auch wenn das Urteil am anderen Topf haengt.

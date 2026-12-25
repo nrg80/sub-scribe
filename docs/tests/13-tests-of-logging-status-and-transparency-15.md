@@ -119,3 +119,5 @@
 **T737:** Der Ist-Stand des Regals in jedem Lauf (F-M1163). **3 Pruefungen** in `endpoints`. Die Zeile `held by scope` existiert mit Zeilensumme, Dateigroesse und Deckel. Sie laeuft auf Debug. Sie steht vor der Abbruchpruefung des Zaehlers und erscheint damit auch in einer Stunde ohne Anfragen.
 
 **T738:** Der Balken zeigt die Wahrheit seines eigenen Topfes (F-M1164). **3 Pruefungen** in `endpoints`: `SourceQuotaAnswer` traegt eine Balkenzeile `BarRow`, die leere Stunde gibt dem Tagesbalken seine eigenen Zahlen statt Urteil und Frist der Stunde, und der Quotendienst baut die Reihe aus `BarRow`.
+
+**T739:** Fuer eine lose Datei genuegt jede Spur im Bestand (F-M1167). **2 Pruefungen** in `endpoints`: das Tor fragt `GetSidecar` **oder** `IsContentKnown`, und die alte Herkunft-only-Abfrage steht nicht mehr im Code.

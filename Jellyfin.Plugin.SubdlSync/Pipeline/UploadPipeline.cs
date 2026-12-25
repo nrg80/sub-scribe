@@ -3596,14 +3596,14 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            if (registry.GetOrigin(looseHash).Origin is not null)
-            {
-                continue;
-            }
-
-            string contentHashProbe = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.ComputeHash(looseContent);
-            if (registry.IsContentKnown(contentHashProbe)
-                && !registry.IsContentUploadedForAnotherSource(contentHashProbe, quelle))
+            // F-M1167 (operator 25.12.2026: "Irgendeine Herkunft reicht ja", nach "Es könnten ja
+            // Handkopien sein"): JEDE Spur genuegt. Eine lose Datei, die der Bestand in irgendeiner
+            // Form kennt — heruntergeladen, abgelehnt, hochgeladen, beobachtet —, stammt nicht von
+            // seinem Schreibtisch. Hoch gehen darf nur, was gar keine Zeile hat; genau das ist die
+            // Handkopie. Vorher fragte diese Stelle (a) nach der Herkunft und (b) nach "Inhalt bekannt,
+            // aber anderswo noch nicht hochgeladen" — und liess damit genau die alten Seitenwagen
+            // durch, um die es am 25.12. ging (zwei deutsche Dateien ohne jede Zeile).
+            if (registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash))
             {
                 continue;
             }

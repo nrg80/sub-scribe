@@ -2997,6 +2997,12 @@
       "checks": 3,
       "requirement": "F-M1164",
       "title": "Der Balken zeigt die Wahrheit seines eigenen Topfes"
+    },
+    "T739": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1167",
+      "title": "Fuer eine lose Datei genuegt jede Spur im Bestand"
     }
   }
 }
