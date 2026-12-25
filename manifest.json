@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.41",
-        "changelog": "v12.4.3.41: the subsource day bar no longer borrows the hour's verdict, and every reset line now names its date and time the way the rest of the page does (F-M1164, F-M1165).",
+        "version": "12.4.3.42",
+        "changelog": "v12.4.3.42: a loose subtitle file that the store knows in any way is no longer uploaded — only a file without a single row counts as the operator's own copy (F-M1167).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.41-dev/Jellyfin.Plugin.SubdlSync_12.4.3.41.zip",
-        "checksum": "67ff8732b86b09aac04aac8d69222b67",
-        "timestamp": "2026-12-25T06:52:59Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.42-dev/Jellyfin.Plugin.SubdlSync_12.4.3.42.zip",
+        "checksum": "5f95148c760fdab885b91ce7d72f9fa9",
+        "timestamp": "2026-12-25T07:36:04Z"
       }
     ]
   }
