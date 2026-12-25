@@ -615,6 +615,10 @@ public class ScribeQuota : ControllerBase
                         continue;
                     }
 
+                    // F-M1164: the row shows the truth of ITS pot. When the verdict belongs to the
+                    // other pot, the answer carries the row's own numbers in `BarRow` — the run
+                    // keeps reading the verdict above.
+                    var reihe = antwort.BarRow ?? antwort;
                     rows.Add(new
                     {
                         key = quelle.Key,
@@ -630,12 +634,15 @@ public class ScribeQuota : ControllerBase
                             : (richtung ? "downloads" : "requests")
                                 + (antwort.Period is { Length: > 0 } periode1045 ? " (" + periode1045 + ")" : string.Empty),
                         plan = antwort.Plan,
-                        state = antwort.State.ToString(),
-                        limit = antwort.Limit,
-                        remaining = antwort.Remaining,
-                        used = antwort.Limit > 0 && antwort.Remaining >= 0 ? antwort.Limit - antwort.Remaining : 0,
-                        resetAtUtc = antwort.ResetAtUtc?.ToString("O"),
-                        reason = antwort.Reason
+                        // F-M1164: the row shows the truth of ITS pot. When the verdict belongs to
+                        // the other pot, the answer carries the row's own numbers in `BarRow` —
+                        // the run keeps reading the verdict above.
+                        state = reihe.State.ToString(),
+                        limit = reihe.Limit,
+                        remaining = reihe.Remaining,
+                        used = reihe.Limit > 0 && reihe.Remaining >= 0 ? reihe.Limit - reihe.Remaining : 0,
+                        resetAtUtc = reihe.ResetAtUtc?.ToString("O"),
+                        reason = reihe.Reason
                     });
                 }
             }

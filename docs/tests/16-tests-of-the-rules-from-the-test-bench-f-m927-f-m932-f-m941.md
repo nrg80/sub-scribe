@@ -586,7 +586,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T655:** Der Index eines Scans lebt einen Lauf (F-M1073), in `endpoints`. **2 Prüfungen**: die Registratur kann ihren Index freigeben, und der Seeder tut es am Laufende.
 
-**T714:** Die Reset-Zeile nennt den Tag (F-M1136). **3 Pruefungen** in `endpoints`. Geprueft wird: der Tagesformatierer vergleicht mit dem laufenden Tag, die Quellenzeile nutzt ihn, und der Sammelblock des SubDL-Kontingents ebenfalls
+**T714:** Die Reset-Zeile traegt Datum und Uhrzeit wie der Rest der Seite (F-M1165, abgeloest von F-M1136/F-M1140). **3 Pruefungen** in `endpoints`. Geprueft wird: `subdlFmtReset` gibt an `subdlFmtDateTime` ab, die Ausnahme fuer den heutigen Tag ist verschwunden, und beide Aufrufstellen (Quellenzeile und Sammelblock) nutzen denselben Formatierer.
 
 **T715:** Genau eine Probe je Reset-Fenster (F-M1137). **5 Pruefungen** in `endpoints`. Geprueft wird: der reine Entscheid mit drei Faellen, die Regeln (gehalten sperrt, offener Topf fragt normal, verbrauchte Probe sperrt), der Vermerk vor der Anfrage, die Einzelanfrage der Probe und dass ein Plugin-Reset den Vermerk mitnimmt..
 

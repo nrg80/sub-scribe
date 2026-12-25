@@ -7392,8 +7392,12 @@ internal static class Program
         // F-M1140 (Betreiber 23.12.2026): die Reset-Zeile am Kontingentbalken traegt dasselbe Datum wie
         // der Rest der Seite (en-US, 12/24/2026), nicht die deutsche Punktform.
         var seite1140 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        // F-M1165 hat die Zeile auf `subdlFmtDateTime` umgestellt: das Datum entsteht jetzt an EINER
+        // Stelle. Geprueft wird deshalb, dass der Formatierer der Seite selbst numerisch en-US baut
+        // und die Reset-Zeile nichts Eigenes mehr danebenstellt.
         Check("F-M1140: die Reset-Zeile nutzt das Seitenformat",
-            seite1140.Contains("var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal),
+            seite1140.Contains("var date = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal)
+            && seite1140.Contains("return subdlFmtDateTime(d);", StringComparison.Ordinal),
             "die Reset-Zeile baut ihr Datum weiter selbst");
         Check("F-M1140: die alte Punktform ist weg",
             !seite1140.Contains("('0' + (d.getMonth() + 1)).slice(-2) + '.';", StringComparison.Ordinal),
@@ -7599,19 +7603,39 @@ internal static class Program
             rucksetzQuelle.Contains("\"wyzie-quota-state.json\"", StringComparison.Ordinal),
             "der Vermerk ueberlebt den Reset");
 
-        // F-M1136 (Betreiber 21.12.2026: "Nur datum in Zeile", danach "Fuer alle api quotas dann"):
-        // eine Reset-Zeile nennt den Tag, wenn der Reset auf einen anderen Tag faellt.
+        // F-M1165 (Betreiber 25.12.2026, an der subsource-Zeile "resets 7:00:00 AM": "Und das
+        // Datumsformat?", auf den Vorschlag: "Ok"): die Reset-Zeile traegt das Datum IMMER und sieht
+        // aus wie der Rest der Seite -- eine Form, keine Ausnahme. F-M1136 haengte den Tag nur bei
+        // einem anderen Tag an, F-M1140 richtete nur seine Schreibweise; die Sekunden blieben.
         var seiteQuota=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
-        Check("F-M1136: die Reset-Zeile kennt den Tag",
+        Check("F-M1165: die Reset-Zeile nimmt den Formatierer der Seite",
             seiteQuota.Contains("var subdlFmtReset = function (iso)", StringComparison.Ordinal)
-            && seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
-            "der Tagesvergleich fehlt");
-        Check("F-M1136: die Quellenzeile nutzt den Tagesformatierer",
-            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal),
-            "die Quellenzeile formatiert weiter ohne Tag");
-        Check("F-M1136: der Sammelblock nutzt denselben Formatierer",
-            seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
-            "der Sammelblock formatiert weiter ohne Tag");
+            && seiteQuota.Contains("return subdlFmtDateTime(d);", StringComparison.Ordinal),
+            "die Reset-Zeile baut ihr Format weiter selbst");
+        Check("F-M1165: keine Ausnahme fuer den heutigen Tag",
+            !seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
+            "die Zeile laesst das Datum am selben Tag wieder weg");
+        Check("F-M1165: die Quellenzeile und der Sammelblock nutzen denselben Formatierer",
+            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal)
+            && seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
+            "eine der beiden Stellen formatiert anders");
+
+        var maintenanceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/MaintenanceContract.cs"));
+        var subsourceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceStatus.cs"));
+        var quotaDienstQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        // F-M1164 (Betreiber 25.12.2026: "Nur fuer subsource ist das so", nachdem die Tageszeile
+        // "state Spent, 5186/7200 left, next 2026-12-25 06:00" meldete): der Balken zeigt die Wahrheit
+        // SEINES Topfes, auch wenn das Urteil am anderen Topf haengt.
+        Check("F-M1164: die Antwort kann eine eigene Balkenzeile tragen",
+            maintenanceQuelle.Contains("public SourceQuotaAnswer? BarRow { get; init; }", StringComparison.Ordinal),
+            "die Antwort kennt keine Balkenzeile");
+        Check("F-M1164: die leere Stunde gibt dem Tagesbalken seine eigenen Zahlen",
+            subsourceQuelle.Contains("BarRow = forDownload", StringComparison.Ordinal)
+            && subsourceQuelle.Contains("the hour is empty, out for this run", StringComparison.Ordinal),
+            "der Tagesbalken erbt weiter Urteil und Frist der Stunde");
+        Check("F-M1164: die Quellenzeile liest die Balkenzeile",
+            quotaDienstQuelle.Contains("var reihe = antwort.BarRow ?? antwort;", StringComparison.Ordinal),
+            "der Quotendienst kennt die Balkenzeile nicht");
 
         // F-M1135 (Betreiber 21.12.2026: "beides sollte reflektieren was gerade passiert"):
         // waehrend eine Richtung laeuft, ist der Laufzeitzustand die Wahrheit fuer die Ampel.

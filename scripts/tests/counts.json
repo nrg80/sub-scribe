@@ -2851,8 +2851,8 @@
     "T714": {
       "suite": "endpoints",
       "checks": 3,
-      "requirement": "F-M1136",
-      "title": "die Reset-Zeile nennt den Tag"
+      "requirement": "F-M1165",
+      "title": "Reset-Zeile traegt Datum und Uhrzeit wie der Rest der Seite"
     },
     "T715": {
       "suite": "endpoints",
@@ -2991,6 +2991,12 @@
       "checks": 3,
       "requirement": "F-M1163",
       "title": "Ist-Stand je Bereich in jedem Lauf"
+    },
+    "T738": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1164",
+      "title": "Der Balken zeigt die Wahrheit seines eigenen Topfes"
     }
   }
 }

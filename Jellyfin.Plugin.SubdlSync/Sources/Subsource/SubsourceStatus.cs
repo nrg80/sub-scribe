@@ -230,6 +230,25 @@ public sealed class SubsourceStatus : ISourceStatus
                 KeepsQuota = true,
                 Plan = "Free",
                 Window = forDownload ? "day" : "hour",
+                // F-M1164: the empty hour takes the SOURCE out of the run for this cycle — the day
+                // row has nothing to do with it. Measured 25.12.2026: the day row read
+                // "state Spent, 5186/7200 left, next 2026-12-25 06:00", i.e. it borrowed the hour's
+                // verdict and the hour's appointment while two thirds of the day were free.
+                BarRow = forDownload
+                    ? new SourceQuotaAnswer(
+                        SourceQuotaState.Available,
+                        Limit: topf.DayLimit ?? 0,
+                        Remaining: topf.DayRemaining ?? 0,
+                        ResetAtUtc: null,
+                        Reason: "day " + (topf.DayRemaining?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                                + " of " + (topf.DayLimit?.ToString(CultureInfo.InvariantCulture) ?? "?")
+                                + " left — the hour is empty, out for this run")
+                    {
+                        KeepsQuota = true,
+                        Plan = "Free",
+                        Window = "day",
+                    }
+                    : null,
             };
         }
 

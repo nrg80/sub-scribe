@@ -1150,23 +1150,17 @@
                 return day + ' ' + time;
             };
 
-            // F-M1136 (operator 21.12.2026, verbatim: "Nur datum in Zeile"): a reset that lands on
-            // ANOTHER day must name that day. The row read "resets 1:00:00 AM" at 20:45 and looked
-            // like a comeback in four hours of the same night — the pool comes back tomorrow.
+            // F-M1165 (operator 25.12.2026 on the subsource row that read "resets 7:00:00 AM" while
+            // every other row named its day -- "Und das Datumsformat?" and, to the proposal, "Ok"):
+            // the reset line carries the date ALWAYS and is written exactly like the rest of the
+            // page. F-M1136 appended the day only when the reset fell on another day, so a reset on
+            // the same evening looked like a second, poorer format; F-M1140 fixed the date's shape
+            // but left that exception standing, and the time kept its seconds (F-M1139) that no
+            // other line of the page has. One formatter, no exception -- subdlFmtDateTime.
             var subdlFmtReset = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
                 if (isNaN(d.getTime())) { return ''; }
-                var zeit = subdlFmtTime(d);
-                var jetzt = new Date();
-                var heute = d.getFullYear() === jetzt.getFullYear()
-                    && d.getMonth() === jetzt.getMonth()
-                    && d.getDate() === jetzt.getDate();
-                if (heute) { return zeit; }
-                // F-M1140 (operator 23.12.2026: "die Datumsangabe am api balken ist immer noch nicht auf
-                // das Format angewendet was wir anderswo benutzen"): same numeric date as the rest of the
-                // page (`subdlFmtDateTime`, en-US: 12/24/2026), not the dotted German form built here.
-                var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });
-                return tag + ' ' + zeit;
+                return subdlFmtDateTime(d);
             };
 
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
