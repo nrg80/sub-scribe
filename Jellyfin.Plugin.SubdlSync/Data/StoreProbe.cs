@@ -32,6 +32,7 @@ public static class StoreProbe
 {
     private static long _markReads;
     private static long _markMs;
+    private static long _markHits;
     private static long _rowLoads;
     private static long _rowRows;
     private static long _rowMs;
@@ -45,6 +46,7 @@ public static class StoreProbe
     /// <summary>The counters at one moment, taken with <see cref="Take"/>.</summary>
     /// <param name="MarkReads">Mark reads (<c>SourceStore.MarkOf</c>).</param>
     /// <param name="MarkMs">Time spent inside those reads.</param>
+    /// <param name="MarkHits">Mark answers served from the item window.</param>
     /// <param name="RowLoads">Full table loads that the row cache had to perform.</param>
     /// <param name="RowRows">Rows the loads brought in.</param>
     /// <param name="RowMs">Time spent loading them.</param>
@@ -57,6 +59,7 @@ public static class StoreProbe
     public readonly record struct Snapshot(
         long MarkReads,
         long MarkMs,
+        long MarkHits,
         long RowLoads,
         long RowRows,
         long RowMs,
@@ -73,6 +76,7 @@ public static class StoreProbe
         public Snapshot Minus(Snapshot start) => new(
             MarkReads - start.MarkReads,
             MarkMs - start.MarkMs,
+            MarkHits - start.MarkHits,
             RowLoads - start.RowLoads,
             RowRows - start.RowRows,
             RowMs - start.RowMs,
@@ -89,6 +93,7 @@ public static class StoreProbe
     public static Snapshot Take() => new(
         Interlocked.Read(ref _markReads),
         Interlocked.Read(ref _markMs),
+        Interlocked.Read(ref _markHits),
         Interlocked.Read(ref _rowLoads),
         Interlocked.Read(ref _rowRows),
         Interlocked.Read(ref _rowMs),
@@ -115,6 +120,9 @@ public static class StoreProbe
         Interlocked.Increment(ref _markReads);
         Interlocked.Add(ref _markMs, ms);
     }
+
+    /// <summary>F-M1173: one mark answer taken from the item window, without a query.</summary>
+    public static void MarkHit() => Interlocked.Increment(ref _markHits);
 
     /// <summary>One full table load.</summary>
     /// <param name="ms">Its duration.</param>

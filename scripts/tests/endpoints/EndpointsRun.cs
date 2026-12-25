@@ -2553,16 +2553,20 @@ internal static class Program
         // --- F-M1173: die Marken eines Titels kommen aus einer Abfrage -----------------------------
         var store1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         var seeder1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        var db1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         Check("F-M1173: die gebuendelte Ladung filtert ueber den Praefix des Medien-Hash",
             store1173.Contains("public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)", StringComparison.Ordinal)
-            && store1173.Contains("string prefix = mediaHash + \"|\";", StringComparison.Ordinal)
-            && store1173.Contains("db.Uploads.LoadWhere(e => e.SubjectId.StartsWith(prefix));", StringComparison.Ordinal)
-            && store1173.Contains("db.References.LoadWhere(e => e.SubjectId.StartsWith(prefix));", StringComparison.Ordinal));
+            && store1173.Contains("var praefixe = new List<string> { \"h:\" + mediaHash.ToLowerInvariant() + \"|\" };", StringComparison.Ordinal)
+            && store1173.Contains("praefixe.Add(datei.FileId);", StringComparison.Ordinal)
+            && store1173.Contains("praefixe.Add(\"e:\" + datei.ImdbId + \"|\");", StringComparison.Ordinal)
+            && store1173.Contains("db.Uploads.LoadRange(praefix, ende)", StringComparison.Ordinal));
         Check("F-M1173: der Markenleser fragt zuerst das Fenster",
-            store1173.Contains("if (lager != null && _itemPrefix != null && subjectId.StartsWith(_itemPrefix, StringComparison.Ordinal))", StringComparison.Ordinal)
+            store1173.Contains("if (lager != null && GehoertZumFenster(subjectId))", StringComparison.Ordinal)
+            && store1173.Contains("private static bool GehoertZumFenster(string subjectId)", StringComparison.Ordinal)
             && store1173.Contains("if (lager.TryGetValue(schluessel, out var bekannt))", StringComparison.Ordinal));
-        Check("F-M1173: ein Schluessel ausserhalb des Praefixes geht an die Datenbank",
+        Check("F-M1173: gelesen wird als Index-Range, nicht als LIKE",
             store1173.Contains("var upload = db.Uploads.FindByIdDetached(schluessel);", StringComparison.Ordinal)
+            && db1173.Contains("public List<TEntity> LoadRange(string anfang, string ende)", StringComparison.Ordinal)
             && store1173.Contains("public static void EndItemMarks()", StringComparison.Ordinal)
             && store1173.Contains("_itemMarks = null;", StringComparison.Ordinal));
         Check("F-M1173: der Scan schliesst das Fenster auch im Fehlerfall",

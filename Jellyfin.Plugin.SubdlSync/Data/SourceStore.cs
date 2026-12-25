@@ -566,13 +566,15 @@ public static class SourceStore
         // 464 seconds of the source check. The index was right, the CALL COUNT was not.
         string schluessel = subjectId + "|" + source;
         var lager = _itemMarks;
-        if (lager != null && _itemPrefix != null && subjectId.StartsWith(_itemPrefix, StringComparison.Ordinal))
+        if (lager != null && GehoertZumFenster(subjectId))
         {
             if (lager.TryGetValue(schluessel, out var bekannt))
             {
+                StoreProbe.MarkHit();
                 return bekannt;
             }
 
+            StoreProbe.MarkHit();
             return Mark.Empty(source, MarkKind.Track);
         }
 
@@ -606,9 +608,35 @@ public static class SourceStore
             return 0;
         }
 
-        string prefix = mediaHash + "|";
-        var uploads = db.Uploads.LoadWhere(e => e.SubjectId.StartsWith(prefix));
-        var referenzen = db.References.LoadWhere(e => e.SubjectId.StartsWith(prefix));
+        // Drei Praefixe gehoeren zu EINEM Titel, weil es drei Arten von Gegenstandsschluessel gibt:
+        // h:<hash>| für den Anker, e:<imdb>| für die Folge (gilt fuer alle Folgen einer Serie) und
+        // #<fileid> für Spur und Sidecar. Der erste Versuch lud nur den Hash-Praefix und traf keinen
+        // einzigen Schluessel — gemessen 25.12.2026: 26.028 Markenlesungen blieben 26.028.
+        var datei = FileByHash(db, mediaHash);
+        var praefixe = new List<string> { "h:" + mediaHash.ToLowerInvariant() + "|" };
+        if (datei != null)
+        {
+            if (!string.IsNullOrEmpty(datei.FileId))
+            {
+                praefixe.Add(datei.FileId);
+            }
+
+            if (!string.IsNullOrEmpty(datei.ImdbId))
+            {
+                praefixe.Add("e:" + datei.ImdbId + "|");
+            }
+        }
+
+        var uploads = new List<UploadEntity>();
+        var referenzen = new List<ReferenceEntity>();
+        foreach (var praefix in praefixe)
+        {
+            // Obergrenze ist das Zeichen U+FFFF: alle unsere Schluessel sind ASCII, also liegt
+            // jeder Nachfolger eines Praefixes darunter. So bleibt es eine Index-Range.
+            string ende = praefix + "\uffff";
+            uploads.AddRange(db.Uploads.LoadRange(praefix, ende));
+            referenzen.AddRange(db.References.LoadRange(praefix, ende));
+        }
 
         var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
         foreach (var u in uploads)
@@ -631,20 +659,42 @@ public static class SourceStore
             };
         }
 
-        _itemPrefix = prefix;
+        _itemPrefixes = praefixe;
         _itemMarks = lager;
         return lager.Count;
+    }
+
+    /// <summary>F-M1173: does this subject key belong to the loaded item?</summary>
+    /// <param name="subjectId">The subject key.</param>
+    /// <returns>True when one of the loaded prefixes carries it.</returns>
+    private static bool GehoertZumFenster(string subjectId)
+    {
+        var praefixe = _itemPrefixes;
+        if (praefixe == null)
+        {
+            return false;
+        }
+
+        foreach (var praefix in praefixe)
+        {
+            if (subjectId.StartsWith(praefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>F-M1173: closes the window opened by <see cref="BeginItemMarks"/>.</summary>
     public static void EndItemMarks()
     {
-        _itemPrefix = null;
+        _itemPrefixes = null;
         _itemMarks = null;
     }
 
-    /// <summary>F-M1173: the marks one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
-    private static string? _itemPrefix;
+    /// <summary>F-M1173: the marks of one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
+    private static List<string>? _itemPrefixes;
     private static Dictionary<string, Mark>? _itemMarks;
 
     /// <summary>

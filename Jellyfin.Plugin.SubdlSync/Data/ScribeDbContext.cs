@@ -3364,6 +3364,35 @@ public sealed class ScribeSet<TEntity>
         return zeilen;
     }
 
+    /// <summary>
+    /// F-M1173: the rows of ONE subject prefix, as an index RANGE query.
+    /// <para>
+    /// Deliberately not <c>StartsWith</c>: that becomes <c>LIKE</c>, and SQLite can only use the index
+    /// for LIKE when the case-insensitive comparison is switched off — without it every item costs a
+    /// full table scan, which is exactly what the measurement showed (26,028 single lookups stayed
+    /// 26,028 and 3,754 full scans came on top). A range on the primary key always uses the index.
+    /// </para>
+    /// </summary>
+    /// <param name="anfang">Inclusive lower bound of the key.</param>
+    /// <param name="ende">Exclusive upper bound of the key.</param>
+    /// <returns>The rows in that range.</returns>
+    public List<TEntity> LoadRange(string anfang, string ende)
+    {
+        long uhr = StoreProbe.Start();
+        string tabelle = _db.Model.FindEntityType(typeof(TEntity))?.GetTableName() ?? typeof(TEntity).Name.ToLowerInvariant();
+        List<TEntity> zeilen;
+        lock (_db.Gate)
+        {
+            zeilen = _db.Set<TEntity>()
+                .FromSqlRaw($"SELECT * FROM \"{tabelle}\" WHERE SubjectId >= {{0}} AND SubjectId < {{1}}", anfang, ende)
+                .AsNoTracking()
+                .ToList();
+        }
+
+        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);
+        return zeilen;
+    }
+
     /// <summary>One row by its business key, or null.</summary>
     /// <param name="id">Business key.</param>
     /// <returns>The row, or null.</returns>
