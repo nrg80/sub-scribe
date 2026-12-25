@@ -109,3 +109,5 @@
 **T731:** Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt (F-M1157). **3 Pruefungen** in `endpoints`: der tvst-Sprachbericht ruft `SeasonHtmlAsync` und holt die Staffelseite nicht mehr selbst; mst fragt und fuellt `page:msub:movie`; f2m fragt und fuellt `page:subf2m:entries`.
 
 **T732:** Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel (F-M1158). **3 Pruefungen** in `endpoints`: `KeyOf` laesst den Namen bei `SearchesByName = false` und vorhandener Kennung fallen, die Huelle reicht den Schalter der Quelle durch, und subdl steht auf `SearchesByName = false`.
+
+**T734:** Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus (F-M1160). **5 Pruefungen** in `endpoints`: beide Konfigurationsfelder gibt es mit Vorgabe an, der Tag- und der Stundenzweig pruefen den Schalter vor dem Stellen, ein bereits gestelltes Feuer wird bei ausgeschaltetem Schalter verworfen statt bedient, die Worker-Zeile meldet dann keinen Termin mehr, und die Seite traegt je ein Kaestchen in beiden Abschnitten.

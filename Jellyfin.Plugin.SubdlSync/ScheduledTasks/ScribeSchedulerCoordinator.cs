@@ -467,6 +467,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">The requesting source, or empty.</param>
     public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)
     {
+        if (!RecoveryFiresEnabled(upload))
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
@@ -532,6 +541,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)
     {
+        if (!RecoveryFiresEnabled(upload))
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
@@ -931,6 +949,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// The seeder has no fire of its own: it runs inside a cycle, driven by whichever direction
     /// triggered it. The five keys below are exactly the workers that can hold one.
     /// </para>
+    /// <para>
+    /// F-M1160: a direction whose recovery switch is OFF reports no fire at all — the same answer the
+    /// tick gives when it drops a pending one. Otherwise the Workers line would keep naming a due
+    /// time for a fire that will never be served.
+    /// </para>
     /// </summary>
     /// <returns>Worker key → the moment (UTC) that worker's fire is due. Empty when nothing is pending.</returns>
     public System.Collections.Generic.Dictionary<string, DateTime> GetPendingFires()
@@ -962,12 +985,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // deadline is what AnchorJobGate.DeferralElapsed lets through, so the display must not show it.
         var nowUtc = DateTime.UtcNow;
 
-        if (down.HasValue && nowUtc < down.Value)
+        if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
         {
             result[Registry.WorkerRunRegistry.DownloadWorkerKey] = down.Value;
         }
 
-        if (up.HasValue && nowUtc < up.Value)
+        if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)
         {
             result[Registry.WorkerRunRegistry.UploadWorkerKey] = up.Value;
         }
@@ -1173,6 +1196,24 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             "[Sub Scribe] no recovery fire for {Direction} — an arrival run does not arm one; a scheduled run does (F-M889).",
             upload ? "upload" : "download");
         return true;
+    }
+
+    /// <summary>
+    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
+    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
+    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
+    /// </summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>True when fires may be armed and served.</returns>
+    private static bool RecoveryFiresEnabled(bool upload)
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config is null)
+        {
+            return true;
+        }
+
+        return upload ? config.UploadRecoveryFireEnabled : config.DownloadRecoveryFireEnabled;
     }
 
     private void ScheduleRecoveryFireInternal(
@@ -1479,6 +1520,46 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>True when this tick handled the direction (fired or deferred).</returns>
     private bool TryFireDueDirection(bool upload, DateTime nowUtc)
     {
+        // F-M1160: the operator switch takes BOTH fires of a direction out — the day window and the
+        // hour window. A fire that is still pending (armed before the switch was turned off, or
+        // restored from recovery-fires.json after a restart) is dropped here: a switch that only
+        // stopped NEW fires would leave the old one standing and fire it anyway.
+        if (!RecoveryFiresEnabled(upload))
+        {
+            bool tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
+            bool stundeOffen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+            if (tagOffen || stundeOffen)
+            {
+                if (upload)
+                {
+                    _recoveryFireUploadUtc = null;
+                    _recoveryFireUploadWhy = null;
+                    _hourFireUploadUtc = null;
+                    _hourFireUploadWhy = null;
+                    _recoveryFireUploadSources.Clear();
+                    _hourFireUploadSources.Clear();
+                }
+                else
+                {
+                    _recoveryFireDownloadUtc = null;
+                    _recoveryFireDownloadWhy = null;
+                    _hourFireDownloadUtc = null;
+                    _hourFireDownloadWhy = null;
+                    _recoveryFireDownloadSources.Clear();
+                    _hourFireDownloadSources.Clear();
+                }
+
+                PersistRecoveryFires();
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe] Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).",
+                    upload ? "upload" : "download",
+                    tagOffen && stundeOffen ? "day and hour" : tagOffen ? "day" : "hour");
+            }
+
+            return false;
+        }
+
         var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
         var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
         bool tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;

@@ -7460,6 +7460,34 @@ internal static class Program
         Check("F-M1158: subdl sucht nach Kennung, nicht nach Namen",
             subdlQuelle1158.Contains("SearchesByName = false,", StringComparison.Ordinal),
             "subdl nimmt den Namen fuer die Suche — dann muss er im Schluessel bleiben");
+        // F-M1160 (Betreiber 25.12.2026: "einen toogle um beides das daily und hourly recovery fire
+        // abzuschalten. In download gui und upload gui"): ein Schalter je Richtung, beide Fenster.
+        var konfig1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check("F-M1160: beide Schalter gibt es und stehen auf an",
+            konfig1160.Contains("public bool DownloadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal)
+            && konfig1160.Contains("public bool UploadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal),
+            "die Schalter fehlen oder stehen auf aus");
+        var koord1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1160: Tag- und Stundenzweig fragen den Schalter vor dem Stellen",
+            koord1160.Contains("private static bool RecoveryFiresEnabled(bool upload)", StringComparison.Ordinal)
+            && koord1160.Contains("Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal)
+            && koord1160.Contains("Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal),
+            "einer der beiden Zweige stellt weiter ohne Schalter");
+        Check("F-M1160: ein schon gestelltes Feuer wird bei aus verworfen",
+            koord1160.Contains("Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).", StringComparison.Ordinal)
+            && koord1160.Contains("_hourFireDownloadSources.Clear();", StringComparison.Ordinal),
+            "ein gestelltes Feuer ueberlebt das Ausschalten");
+        Check("F-M1160: die Worker-Zeile meldet bei aus kein Feuer",
+            koord1160.Contains("if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)", StringComparison.Ordinal)
+            && koord1160.Contains("if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)", StringComparison.Ordinal),
+            "GetPendingFires nennt weiter einen Termin, den es nicht bedienen wird");
+        var seite1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1160: je ein Kaestchen im Download- und im Upload-Abschnitt",
+            seite1160.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && seite1160.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && seite1160.Contains("config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;", StringComparison.Ordinal)
+            && seite1160.Contains("config.UploadRecoveryFireEnabled !== false", StringComparison.Ordinal),
+            "die Seite zeigt oder speichert einen der Schalter nicht");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),

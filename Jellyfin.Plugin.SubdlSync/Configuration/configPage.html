@@ -466,6 +466,13 @@
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
+                                <input id="DownloadRecoveryFireEnabled" name="DownloadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — download</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
                                 <input id="DownloadDryRun" name="DownloadDryRun" type="checkbox" is="emby-checkbox" />
                                 <span>Dry run — download (debug)</span>
                             </label>
@@ -503,6 +510,13 @@
                         </div>
 
                                                 <h3>Upload</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="UploadRecoveryFireEnabled" name="UploadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — upload</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
+                        </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="DryRun" name="DryRun" type="checkbox" is="emby-checkbox" />
@@ -1440,6 +1454,9 @@
                         document.querySelector('#DownloadLanguagesDisplay').value = (config.DownloadLanguages || '');
                         document.querySelector('#DownloadOnlyMissing').checked = config.DownloadOnlyMissing;
                         document.querySelector('#DownloadHearingImpaired').checked = config.DownloadHearingImpaired;
+                        // F-M1160: default ON — an unset field in an older configuration must not switch fires off.
+                        document.querySelector('#DownloadRecoveryFireEnabled').checked = config.DownloadRecoveryFireEnabled !== false;
+                        document.querySelector('#UploadRecoveryFireEnabled').checked = config.UploadRecoveryFireEnabled !== false;
                         document.querySelector('#DownloadRuntimeToleranceSharePercent').value = config.DownloadRuntimeToleranceSharePercent;
                         document.querySelector('#AllocateMissingLanguageCodes').checked = config.AllocateMissingLanguageCodes;
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
@@ -2321,6 +2338,9 @@ workers.forEach(function (w) {
                         config.DownloadLanguages = document.querySelector('#DownloadLanguagesDisplay').value;
                         config.DownloadOnlyMissing = document.querySelector('#DownloadOnlyMissing').checked;
                         config.DownloadHearingImpaired = document.querySelector('#DownloadHearingImpaired').checked;
+                        // F-M1160: one switch per direction, both recovery windows.
+                        config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;
+                        config.UploadRecoveryFireEnabled = document.querySelector('#UploadRecoveryFireEnabled').checked;
                         config.DownloadRuntimeToleranceSharePercent = (function () { var v = parseInt(document.querySelector('#DownloadRuntimeToleranceSharePercent').value, 10); return isNaN(v) ? 12 : v; })();
                         config.AllocateMissingLanguageCodes = document.querySelector('#AllocateMissingLanguageCodes').checked;
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;

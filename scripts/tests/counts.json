@@ -2967,6 +2967,12 @@
       "checks": 4,
       "requirement": "F-M1159",
       "title": "Kein anonymer Zugriff auf opensubtitles.com"
+    },
+    "T734": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1160",
+      "title": "Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus"
     }
   }
 }
