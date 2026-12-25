@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.48",
-        "changelog": "v12.4.3.48: the upload scan reads its marks through the primary-key index instead of scanning the whole table for every mark (F-M1171).",
+        "version": "12.4.3.49",
+        "changelog": "v12.4.3.49: the scan writes a Debug line that counts what the store did — marks, table loads, in-memory finds, projections — so the next optimisation is measured instead of guessed (F-M1172).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.48-dev/Jellyfin.Plugin.SubdlSync_12.4.3.48.zip",
-        "checksum": "10baa91e66368ad6c69d573798118165",
-        "timestamp": "2026-12-25T13:08:56Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.49-dev/Jellyfin.Plugin.SubdlSync_12.4.3.49.zip",
+        "checksum": "17815ffbbd18d29d1fe855d53b189f3c",
+        "timestamp": "2026-12-25T13:52:11Z"
       }
     ]
   }
