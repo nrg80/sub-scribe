@@ -2701,10 +2701,20 @@ internal static class Program
             "F-M818: die Erreichbarkeit wird mit der kleinen Auskunft gefragt (/infos/formats), nicht am Konto");
         Check(osStatus2.Contains("if (!HatKonto)", StringComparison.Ordinal),
             "F-M818: ohne Konto geht die Ampel NICHT an /infos/user (das antwortet 401 und faerbte rot)");
-        Check(osStatus2.Contains("No key, 5 free downloads daily", StringComparison.Ordinal),
-            "F-M818/F-M820: ohne Konto sagt die Login-Zeile 'No key, 5 free downloads daily'");
-        Check(osStatus2.Contains("no account: nothing to count", StringComparison.Ordinal),
-            "F-M818: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'nothing to count'");
+        // F-M1159 (Betreiber 25.12.2026): kein anonymer Zugriff mehr — ohne Konto ist die Zeile eine
+        // WARNUNG, die nennt was fehlt, und es gibt auch keinen kostenlosen Abruf mehr.
+        Check(osStatus2.Contains("not configured — API key and login required", StringComparison.Ordinal),
+            "F-M1159: ohne Konto sagt die Login-Zeile 'not configured — API key and login required'");
+        Check(osStatus2.Contains("not configured: API key and login required", StringComparison.Ordinal),
+            "F-M1159: ohne Konto gibt es keine Kontingent-Zeile, sondern die Auskunft 'not configured'");
+        string osClient1159 = File.ReadAllText(Path.Combine(plugin, "Api", "OpenSubtitlesClient.cs"));
+        Check(!osStatus2.Contains("No key, 5 free downloads daily", StringComparison.Ordinal)
+              && !osClient1159.Contains("5 per day per key", StringComparison.Ordinal),
+            "F-M1159: die kostenlosen fuenf Abrufe sind aus Karte und Client verschwunden");
+        string osEngine1159 = File.ReadAllText(Path.Combine(plugin, "Sources", "Os", "OsEngine.cs"));
+        Check(osEngine1159.Contains("if (!_client.HasCredentials)", StringComparison.Ordinal)
+              && osEngine1159.Contains("needs an API key AND a login", StringComparison.Ordinal),
+            "F-M1159: die Engine verlangt Kennung UND Konto, bevor eine Anfrage hinausgeht");
         Check(osStatus2.Contains("private bool HatKonto", StringComparison.Ordinal)
               && osStatus2.Contains("_settings.Secret(OsEngine.FieldPassword).Length > 0", StringComparison.Ordinal),
             "F-M818: Konto heisst Benutzer UND Kennwort gesetzt — ein halbes Paar zaehlt nicht");
@@ -2743,9 +2753,9 @@ internal static class Program
             "F-M820: die Zeilen heissen 'OpenSubtitles.com API' und 'OpenSubtitles.com Login'");
         Check(osStatus2.Contains("await client.ReachAsync(ct)", StringComparison.Ordinal),
             "F-M820: die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto");
-        Check(osStatus2.Contains("Message: \"No key, 5 free downloads daily\"", StringComparison.Ordinal)
-              && osStatus2.Contains("LoginLightKey, LoginLightLabel, SourceHealth.Good", StringComparison.Ordinal),
-            "F-M820: ohne Zugangsdaten ist die Login-Zeile GRUEN und nennt 'No key, 5 free downloads daily'");
+        Check(osStatus2.Contains("Message: \"not configured — API key and login required\"", StringComparison.Ordinal)
+              && osStatus2.Contains("LoginLightKey, LoginLightLabel, SourceHealth.Warn", StringComparison.Ordinal),
+            "F-M1159/F-M820: ohne Zugangsdaten ist die Login-Zeile GELB und sagt, was fehlt");
         Check(osStatus2.Contains("Configured: true, Message: \"OK\"", StringComparison.Ordinal),
             "F-M820: mit Konto sagt die Login-Zeile 'OK' — wie subdl.com");
         string seiteDatei = File.ReadAllText(Path.Combine(plugin, "Configuration", "configPage.html"));

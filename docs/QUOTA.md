@@ -12,7 +12,7 @@ questions the plugin cannot answer at all.
 Three sources keep one, and the registry asks the quota task of whichever source promises it, not of a
 name. subdl.com answers with the numbers of its tariff tier (Free 2.000 searches and 50 downloads a
 day, up to 60.000 and 5.000 on Max). opensubtitles.com answers with its daily download allowance —
-twenty a day on a signed-in account, five in a twenty-four-hour window anonymously, a thousand on a
+twenty a day on a signed-in account (an account is required — F-M1159 removed the anonymous five; a thousand on a
 VIP plan, reset at midnight UTC. subsource.net answers with its own two windows (1.800 an hour and
 7.200 a day on a free key) and reports them in the headers of every answer (F-M830). wyzie.io answers
 with one day pool of 1.000 requests on a free key, read from a route that costs nothing, so search and

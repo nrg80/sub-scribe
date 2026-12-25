@@ -267,6 +267,15 @@ public sealed class OsEngine : ISourceEngine
                 "opensubtitles.com needs an API key — the source carries none"));
         }
 
+        // F-M1159 (operator order 25.12.2026): no anonymous search, no free five a day. The source is
+        // usable with an API key AND an account — anything else asks a service that would answer with
+        // a quota of five and no account behind it.
+        if (!_client.HasCredentials)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.NoSearchBase(
+                "opensubtitles.com needs an API key AND a login — the source carries no account"));
+        }
+
         if (request.WantsPack)
         {
             // The source carries no containers; a pack order is not a question here but a no.

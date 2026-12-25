@@ -2961,6 +2961,12 @@
       "checks": 3,
       "requirement": "F-M1158",
       "title": "Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel"
+    },
+    "T733": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M1159",
+      "title": "Kein anonymer Zugriff auf opensubtitles.com"
     }
   }
 }

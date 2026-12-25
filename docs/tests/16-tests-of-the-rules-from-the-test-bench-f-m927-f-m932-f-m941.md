@@ -269,7 +269,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T462:** Geheimfelder löschen (F-M819), in `sources`. **4 Prüfungen** plus die umgestellte Prüfung aus F-M683. `null` heißt „ich sage nichts dazu" (Wert bleibt), der ausdrücklich leere Text löscht den Eintrag und steht in `written`, die alte Regel (leer = unverändert) ist fort.
 
 
-**T463:** Zwei Ampel-Zeilen für opensubtitles.com (F-M820), in `sources`. **6 Prüfungen**. Eigene Schlüssel `os` und `osLogin`, Etiketten „OpenSubtitles.com API" und „OpenSubtitles.com Login". Die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto. Ohne Zugangsdaten ist die Login-Zeile **grün** und sagt „No key, 5 free downloads daily"; mit Konto sagt sie „OK". Die Seite zeichnet die zweite Zeile und liest den Schlüssel `OsLogin`.
+**T463:** Zwei Ampel-Zeilen für opensubtitles.com (F-M820), in `sources`. **6 Prüfungen**. Eigene Schlüssel `os` und `osLogin`, Etiketten „OpenSubtitles.com API" und „OpenSubtitles.com Login". Die API-Zeile fragt die Erreichbarkeit (kleine Auskunft), nicht das Konto. Ohne Zugangsdaten ist die Login-Zeile **gelb** und sagt „not configured — API key and login required" (F-M1159 nahm die kostenlosen fünf Abrufe heraus); mit Konto sagt sie „OK". Die Seite zeichnet die zweite Zeile und liest den Schlüssel `OsLogin`.
 
 **T464:** Der 406 geht ins Recovery-Feuer (F-M821), in `sources`. **5 Prüfungen**. `reset_time_utc` an der Wurzel ist eine Zeichenkette (vorher als Objekt erwartet und verworfen); die Klartext-Form („renewed in … (… UTC)") wird gelesen; `WaitOutDailyLimitAsync` nimmt die Frist der Antwort zuerst; beide Abrufstellen (Haupt- und Nebenquelle) delegieren über `DelegateSourceRateLimitAsync`; das Protokoll sagt es.
 
@@ -589,3 +589,5 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 **T714:** Die Reset-Zeile nennt den Tag (F-M1136). **3 Pruefungen** in `endpoints`. Geprueft wird: der Tagesformatierer vergleicht mit dem laufenden Tag, die Quellenzeile nutzt ihn, und der Sammelblock des SubDL-Kontingents ebenfalls
 
 **T715:** Genau eine Probe je Reset-Fenster (F-M1137). **5 Pruefungen** in `endpoints`. Geprueft wird: der reine Entscheid mit drei Faellen, die Regeln (gehalten sperrt, offener Topf fragt normal, verbrauchte Probe sperrt), der Vermerk vor der Anfrage, die Einzelanfrage der Probe und dass ein Plugin-Reset den Vermerk mitnimmt..
+
+**T733:** Kein anonymer Zugriff auf opensubtitles.com (F-M1159). **4 Pruefungen** in `sources`: ohne Konto ist die Login-Zeile gelb und sagt „not configured — API key and login required", die Kontingent-Auskunft nennt denselben Grund, der Satz „5 free downloads" steht nirgends mehr im Code, und die Engine verlangt Kennung und Konto vor jeder Anfrage.

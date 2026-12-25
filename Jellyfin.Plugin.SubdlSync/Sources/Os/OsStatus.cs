@@ -110,13 +110,13 @@ public sealed class OsStatus : ISourceStatus
         int remaining = -1;
         DateTimeOffset? reset = null;
 
-        // The login: without an account it stays green and names the price for that (operator instruction
-        // 29.11.2026: "No key, 5 free downloads daily"). With an account a login really happens — the same
-        // question the fetch asks.
+        // F-M1159 (operator order 25.12.2026: "Der 5 free downloads für os bitte rausnehmen. Os requires
+        // configuration api plus login"): there is no anonymous use any more. Without an account the
+        // row is a warning that says what is missing — it is not a green line quoting a price.
         if (!HatKonto)
         {
-            lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Good,
-                Configured: false, Message: "No key, 5 free downloads daily"));
+            lichter.Add(new SourceStatusLight(LoginLightKey, LoginLightLabel, SourceHealth.Warn,
+                Configured: false, Message: "not configured — API key and login required"));
         }
         else
         {
@@ -194,11 +194,11 @@ public sealed class OsStatus : ISourceStatus
 
         // F-M818: the counter hangs on the account (`/infos/user` requires a token, measured). Without an account
         // there is thus nothing to count — and no row: "no number" is a statement, not a zero
-        // (F-M733). The fetch itself then runs anonymously (5 per 24 hours instead of 20 per day, measured).
+        // (F-M733). F-M1159: and no fetch either — the source is not used without an account.
         if (!HatKonto)
         {
             await Task.CompletedTask.ConfigureAwait(false);
-            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "no account: nothing to count");
+            return new SourceQuotaAnswer(SourceQuotaState.Unreadable, Reason: "not configured: API key and login required");
         }
 
         try
