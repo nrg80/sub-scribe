@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.30",
-        "changelog": "v12.4.3.30: a probe marker that is still pending no longer counts as spent — reading the quota row alone used to burn the whole day for wyzie.",
+        "version": "12.4.3.31",
+        "changelog": "v12.4.3.31: the tvst language report fetched the season page itself and kept it only in RAM, so the page shelf stayed empty (87 fetches for 52 pages, zero cache lines); the other sources' pages had no shelf at all. The report now reads through the shelf, and mst's film page and f2m's language page got one.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.30-dev/Jellyfin.Plugin.SubdlSync_12.4.3.30.zip",
-        "checksum": "14f361315835db2b598a57f62b93d392",
-        "timestamp": "2026-12-24T02:53:17Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.31-dev/Jellyfin.Plugin.SubdlSync_12.4.3.31.zip",
+        "checksum": "dc8d7684cc381a80479eba27a80507f3",
+        "timestamp": "2026-12-25T01:17:48Z"
       }
     ]
   }
