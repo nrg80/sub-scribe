@@ -38,9 +38,14 @@ What is stored is the track, its language, the site and the id.
 
 It deletes nothing, it never passes a minted marker off as an id of the site, and it never sends a forced
 track. A subtitle that was downloaded from any site never goes up at all: not back to where it came from, and
-not to any other site either. The origin alone decides that, once per file, before any site is looked at. What
+not to any other site either. The store answers that once per file, before any site is looked at. What
 a site already holds of our own texts is a second and separate question, read from that site's own submission
 id rather than from a shared flag, and it holds for an embedded track and for a loose sidecar alike.
+
+A loose subtitle beside the media file is no candidate at all as soon as the store knows one own act about it:
+fetched, refused while fetching, or uploaded to any site. A receipt at one site closes the file for every site,
+because a text that went up once is no longer the operator's own. A bare sighting is no verdict, and a file
+without a single row stays allowed — that file is the hand copy (F-M1167, F-M1168).
 
 A corrected copy inherits that lock from the original it was formed from (F-M806). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
@@ -80,4 +85,4 @@ extraction failure`, `LANGUAGE {File} — tagged {Tag}, detected {Lang}`, `UPLOA
 ## Where the rules live
 
 [SPECIFICATION.md](SPECIFICATION.md), mainly F-M284, F-M375, F-M429, F-M539, F-M556, F-M576, F-M581,
-F-M585, F-M588, F-M605, F-M799, F-M904 and F-M1101. Guarded by `endpoints`, `sources` and `packretry`.
+F-M585, F-M588, F-M605, F-M799, F-M904, F-M1101, F-M1167 and F-M1168. Guarded by `endpoints`, `sources` and `packretry`.
