@@ -105,3 +105,19 @@
 **T729:** Gleicher Inhalt wird nicht ein zweites Mal geschrieben (F-M1152). **3 Pruefungen** in `endpoints`: die Pruefung steht vor dem Schreiben, verglichen wird der Inhalts-Hash, und die reservierten Originale (51+) zaehlen nicht als Kopie.
 
 **T730:** Kein reserviertes Original, das die Korrektur nur wiederholt (F-M1153). **3 Pruefungen** in `endpoints`: der Verzicht ist der Zweig vor dem Schreiben, verglichen wird der Inhalts-Hash, und die HI-Variante folgt derselben Regel.
+
+**T731:** Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt (F-M1157). **3 Pruefungen** in `endpoints`: der tvst-Sprachbericht ruft `SeasonHtmlAsync` und holt die Staffelseite nicht mehr selbst; mst fragt und fuellt `page:msub:movie`; f2m fragt und fuellt `page:subf2m:entries`.
+
+**T732:** Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel (F-M1158). **3 Pruefungen** in `endpoints`: `KeyOf` laesst den Namen bei `SearchesByName = false` und vorhandener Kennung fallen, die Huelle reicht den Schalter der Quelle durch, und subdl steht auf `SearchesByName = false`.
+
+**T734:** Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus (F-M1160). **7 Pruefungen** in `endpoints`. Beide Konfigurationsfelder gibt es mit Vorgabe an. Tag- und Stundenzweig pruefen den Schalter vor dem Stellen. Ein gestelltes Feuer wird bei aus verworfen statt bedient. Die Worker-Zeile meldet dann keinen Termin mehr. Die Seite traegt je ein Kaestchen in beiden Abschnitten. Zwei weitere Pruefungen halten die Lage fest: jeder Schalter steht im Richtungs-Reiter direkt hinter dem Folgelauf-Kaestchen, und zwischen beiden liegt kein Reiterwechsel.
+
+**T735:** wyzie-Reset-Ping (F-M1161). **4 Pruefungen** in `endpoints`. Die Engine hat `ResetPingAsync` und schreibt den Vermerk vor der Anfrage. Ohne Schluessel geht nichts hinaus. Der Scheduler rechnet den Termin als Fensterbeginn plus 5 bis 10 Minuten und merkt sich den Tag.
+
+**T736:** Ein Tor fuer jede HTML-Seite (F-M1162). **5 Pruefungen** in `endpoints`. Das Tor `page:html` hat eine einheitliche Frist von 60 Minuten. Der Schluessel laesst den Versionsstempel weg. Alle fuenf HTML-Quellen rufen `HtmlShelf.GetAsync` und geben ihren Logger mit — sonst bliebe ihr Seitenverkehr unsichtbar. Neben dem Tor steht kein privates Seitenregal mehr.
+
+**T737:** Der Ist-Stand des Regals in jedem Lauf (F-M1163). **3 Pruefungen** in `endpoints`. Die Zeile `held by scope` existiert mit Zeilensumme, Dateigroesse und Deckel. Sie laeuft auf Debug. Sie steht vor der Abbruchpruefung des Zaehlers und erscheint damit auch in einer Stunde ohne Anfragen.
+
+**T738:** Der Balken zeigt die Wahrheit seines eigenen Topfes (F-M1164). **3 Pruefungen** in `endpoints`: `SourceQuotaAnswer` traegt eine Balkenzeile `BarRow`, die leere Stunde gibt dem Tagesbalken seine eigenen Zahlen statt Urteil und Frist der Stunde, und der Quotendienst baut die Reihe aus `BarRow`.
+
+**T739:** Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt (F-M1167/F-M1168). **3 Pruefungen** in `endpoints`: das Tor fragt Herkunft **oder** Fund-Spur, die alte Herkunft-only-Abfrage steht nicht mehr im Code, und `HasFindTrace` zaehlt nur `downloaded` und `rejected` — eine Upload-Quittung entscheidet keine fremde Quelle.

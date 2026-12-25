@@ -553,6 +553,21 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the hearing-impaired (SDH) variant is additionally downloaded when available (F-M42b). Default off: regular subs only.</summary>
     public bool DownloadHearingImpaired { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the download side may arm recovery fires at all
+    /// (F-M1160, operator order 25.12.2026: "einen toggle um beides das daily und hourly recovery
+    /// fire abzuschalten … in download gui und upload gui"). ONE switch covers BOTH fires of this
+    /// direction — the day window (quota reset) and the hour window (empty hour, third strike).
+    /// Default on: an installation that never touched the switch keeps the behaviour it knows.
+    /// </summary>
+    public bool DownloadRecoveryFireEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the upload side may arm recovery fires at all
+    /// (F-M1160) — the same one switch for the day and the hour window.
+    /// </summary>
+    public bool UploadRecoveryFireEnabled { get; set; } = true;
+
     /// <summary>Gets or sets the FPS tolerance in percent for the pre-download FPS check (F-M43 stage 1). 0 = disabled.</summary>
     public int DownloadFpsTolerancePercent { get; set; } = 1;
 

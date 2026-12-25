@@ -141,7 +141,7 @@ public sealed class Addic7edEngine : ISourceEngine
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
-        _client = client ?? new Addic7edClient(context.Http, context.Trace);
+        _client = client ?? new Addic7edClient(context.Http, context.Trace, context.Logger);
 
         _ = seasonPacks;
 

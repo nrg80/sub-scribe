@@ -3596,14 +3596,13 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            if (registry.GetOrigin(looseHash).Origin is not null)
-            {
-                continue;
-            }
-
-            string contentHashProbe = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.ComputeHash(looseContent);
-            if (registry.IsContentKnown(contentHashProbe)
-                && !registry.IsContentUploadedForAnotherSource(contentHashProbe, quelle))
+            // F-M1167/F-M1168 (operator 25.12.2026: "Irgendeine Herkunft reicht ja", "Hochgeladen ja
+            // eigentlich pro source"): eine lose Datei ist kein eigener Kandidat mehr, sobald eine Herkunft
+            // an ihr steht ODER der Bestand sie als FUND kennt (heruntergeladen oder beim Abholen
+            // abgelehnt). Eine Upload-Quittung sperrt hier bewusst NICHT: sie gilt je Quelle und wird oben
+            // je Ziel gefragt — was bei einer Quelle liegt, darf zu einer zweiten gehen. Ohne jede Spur
+            // ist die Datei die Handkopie des Betreibers.
+            if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFindTrace(looseHash))
             {
                 continue;
             }

@@ -2851,8 +2851,8 @@
     "T714": {
       "suite": "endpoints",
       "checks": 3,
-      "requirement": "F-M1136",
-      "title": "die Reset-Zeile nennt den Tag"
+      "requirement": "F-M1165",
+      "title": "Reset-Zeile traegt Datum und Uhrzeit wie der Rest der Seite"
     },
     "T715": {
       "suite": "endpoints",
@@ -2949,6 +2949,60 @@
       "checks": 3,
       "requirement": "F-M1153",
       "title": "Kein reserviertes Original, das die Korrektur nur wiederholt"
+    },
+    "T731": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1157",
+      "title": "Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt"
+    },
+    "T732": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1158",
+      "title": "Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel"
+    },
+    "T733": {
+      "suite": "sources",
+      "checks": 4,
+      "requirement": "F-M1159",
+      "title": "Kein anonymer Zugriff auf opensubtitles.com"
+    },
+    "T734": {
+      "suite": "endpoints",
+      "checks": 7,
+      "requirement": "F-M1160",
+      "title": "Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus"
+    },
+    "T735": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1161",
+      "title": "wyzie-Reset-Ping zum Fensterbeginn plus 5 bis 20 Minuten"
+    },
+    "T736": {
+      "suite": "endpoints",
+      "checks": 5,
+      "requirement": "F-M1162",
+      "title": "Ein Tor fuer jede HTML-Seite"
+    },
+    "T737": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1163",
+      "title": "Ist-Stand je Bereich in jedem Lauf"
+    },
+    "T738": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1164",
+      "title": "Der Balken zeigt die Wahrheit seines eigenen Topfes"
+    },
+    "T739": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1167",
+      "title": "Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt"
     }
   }
 }

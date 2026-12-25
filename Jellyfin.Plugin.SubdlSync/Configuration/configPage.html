@@ -598,6 +598,14 @@
                         </label>
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
                         </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="UploadRecoveryFireEnabled" name="UploadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — upload</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
+                        </div>
                     <h3>Quality gates (before upload)</h3>
                         <div class="fieldDescription">Quality gates for uploads. All on by default.</div>
 
@@ -657,6 +665,14 @@
                         <span>Follow-up rounds for downloads (2..n)</span>
                         </label>
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadRecoveryFireEnabled" name="DownloadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — download</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
                         </div>
 
                         <div class="checkboxContainer checkboxContainer-withDescription">
@@ -1134,23 +1150,17 @@
                 return day + ' ' + time;
             };
 
-            // F-M1136 (operator 21.12.2026, verbatim: "Nur datum in Zeile"): a reset that lands on
-            // ANOTHER day must name that day. The row read "resets 1:00:00 AM" at 20:45 and looked
-            // like a comeback in four hours of the same night — the pool comes back tomorrow.
+            // F-M1165 (operator 25.12.2026 on the subsource row that read "resets 7:00:00 AM" while
+            // every other row named its day -- "Und das Datumsformat?" and, to the proposal, "Ok"):
+            // the reset line carries the date ALWAYS and is written exactly like the rest of the
+            // page. F-M1136 appended the day only when the reset fell on another day, so a reset on
+            // the same evening looked like a second, poorer format; F-M1140 fixed the date's shape
+            // but left that exception standing, and the time kept its seconds (F-M1139) that no
+            // other line of the page has. One formatter, no exception -- subdlFmtDateTime.
             var subdlFmtReset = function (iso) {
                 var d = (iso instanceof Date) ? iso : new Date(subdlAsUtc(iso));
                 if (isNaN(d.getTime())) { return ''; }
-                var zeit = subdlFmtTime(d);
-                var jetzt = new Date();
-                var heute = d.getFullYear() === jetzt.getFullYear()
-                    && d.getMonth() === jetzt.getMonth()
-                    && d.getDate() === jetzt.getDate();
-                if (heute) { return zeit; }
-                // F-M1140 (operator 23.12.2026: "die Datumsangabe am api balken ist immer noch nicht auf
-                // das Format angewendet was wir anderswo benutzen"): same numeric date as the rest of the
-                // page (`subdlFmtDateTime`, en-US: 12/24/2026), not the dotted German form built here.
-                var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });
-                return tag + ' ' + zeit;
+                return subdlFmtDateTime(d);
             };
 
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
@@ -1440,6 +1450,9 @@
                         document.querySelector('#DownloadLanguagesDisplay').value = (config.DownloadLanguages || '');
                         document.querySelector('#DownloadOnlyMissing').checked = config.DownloadOnlyMissing;
                         document.querySelector('#DownloadHearingImpaired').checked = config.DownloadHearingImpaired;
+                        // F-M1160: default ON — an unset field in an older configuration must not switch fires off.
+                        document.querySelector('#DownloadRecoveryFireEnabled').checked = config.DownloadRecoveryFireEnabled !== false;
+                        document.querySelector('#UploadRecoveryFireEnabled').checked = config.UploadRecoveryFireEnabled !== false;
                         document.querySelector('#DownloadRuntimeToleranceSharePercent').value = config.DownloadRuntimeToleranceSharePercent;
                         document.querySelector('#AllocateMissingLanguageCodes').checked = config.AllocateMissingLanguageCodes;
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
@@ -2321,6 +2334,9 @@ workers.forEach(function (w) {
                         config.DownloadLanguages = document.querySelector('#DownloadLanguagesDisplay').value;
                         config.DownloadOnlyMissing = document.querySelector('#DownloadOnlyMissing').checked;
                         config.DownloadHearingImpaired = document.querySelector('#DownloadHearingImpaired').checked;
+                        // F-M1160: one switch per direction, both recovery windows.
+                        config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;
+                        config.UploadRecoveryFireEnabled = document.querySelector('#UploadRecoveryFireEnabled').checked;
                         config.DownloadRuntimeToleranceSharePercent = (function () { var v = parseInt(document.querySelector('#DownloadRuntimeToleranceSharePercent').value, 10); return isNaN(v) ? 12 : v; })();
                         config.AllocateMissingLanguageCodes = document.querySelector('#AllocateMissingLanguageCodes').checked;
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;

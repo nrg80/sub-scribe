@@ -141,15 +141,15 @@ public sealed class OpenSubtitlesClient
     /// <summary>Gets the status of the last request; 0 when no response arrived.</summary>
     public int LastStatus { get; private set; }
 
-    /// <summary>Gets a value indicating whether a token is present (logged in or anonymous).</summary>
+    /// <summary>Gets a value indicating whether a token is present (logged in — F-M1159: there is no anonymous use).</summary>
     public bool HasToken => !string.IsNullOrEmpty(_token) && _clock.GetUtcNow() < _tokenUntil;
 
     /// <summary>Gets a value indicating whether credentials are stored with which a login would be possible.</summary>
     public bool HasCredentials => Username.Length > 0 && Password.Length > 0;
 
     /// <summary>
-    /// Logs the account in and stores the token. Without credentials nothing is sent — search and
-    /// fetch also work anonymously (then 5 fetches per day per consumer key instead of 20).
+    /// Logs the account in and stores the token. Without credentials nothing is sent: since F-M1159 the
+    /// source is not used without an account at all — there is no free anonymous fetch any more.
     /// <para>
     /// The response for wrong credentials is a 401; it is NOT thrown here but
     /// reported as <c>false</c> — the engine decides what to make of it (AuthFailed).
@@ -435,8 +435,8 @@ public sealed class OpenSubtitlesClient
             return new OsTicket(0, string.Empty, string.Empty, -1, null, "no usable file id (digits only)");
         }
 
-        // Without credentials the fetch stays anonymous (5 per day per key); the login is not a
-        // requirement for the fetch, only for the higher quota.
+        // F-M1159: the login is not an option, it is the access. The engine refuses a source without
+        // an account before it gets here; this line keeps the call shape unchanged.
         await SignInAsync(force: false, ct).ConfigureAwait(false);
 
         var felder = new Dictionary<string, object>

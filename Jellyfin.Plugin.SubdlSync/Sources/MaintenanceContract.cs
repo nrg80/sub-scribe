@@ -295,6 +295,16 @@ public sealed record SourceQuotaAnswer(
     public bool KeepsQuota { get; init; }
 
     /// <summary>
+    /// F-M1164 (operator 25.12.2026, on the subsource bars: "Nur für subsource ist das so",
+    /// after the day row had reported "state Spent, 5186/7200 left, next 2026-12-25 06:00"):
+    /// what the BAR of this direction shows when the verdict belongs to the OTHER pot. The
+    /// answer keeps its own state — the run must still leave the source alone for this cycle —
+    /// but the page takes its numbers from here. Without it, a spent hour made the day row
+    /// claim "out for this run" beside 5,186 of 7,200 free, with the hour's appointment on it.
+    /// </summary>
+    public SourceQuotaAnswer? BarRow { get; init; }
+
+    /// <summary>
     /// F-M839: Does the report name a WINDOW instead of a direction? The fifth source knows no
     /// quota of its own — its limits are pure rates per window (operator question 30.11.2026:
     /// "Do we even have ss api limits or only rate limits"; the site's instructions name only

@@ -20,6 +20,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 
@@ -42,6 +43,8 @@ public sealed class Subf2mClient
     /// <summary>The site's address.</summary>
     public const string BaseUrl = "https://subf2m.co";
 
+
+
     /// <summary>Ordinal words of the season pages, as the site writes them.</summary>
     private static readonly string[] Ordinal =
     {
@@ -61,16 +64,19 @@ public sealed class Subf2mClient
 
     private readonly HttpClient _http;
     private readonly Action<string>? _trace;
+    private readonly Microsoft.Extensions.Logging.ILogger? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Subf2mClient"/> class.
     /// </summary>
     /// <param name="http">The run's HttpClient — passed in, never built here.</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    public Subf2mClient(HttpClient http, Action<string>? trace = null)
+    /// <param name="logger">The logger — F-M1162 needs it for the shelf's read/write lines.</param>
+    public Subf2mClient(HttpClient http, Action<string>? trace = null, Microsoft.Extensions.Logging.ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _trace = trace;
+        _logger = logger;
     }
 
     /// <summary>Gets the status of the last response (0 = no fetch).</summary>
@@ -272,8 +278,11 @@ public sealed class Subf2mClient
     public async Task<IReadOnlyList<Subf2mEintrag>> EntriesAsync(
         string slug, string siteCode, CancellationToken ct)
     {
+        // F-M1162: the language page is served by the one shelf inside GetStringAsync — the private
+        // page scope of F-M1157 is gone with it, so there is exactly ONE place that can ask the site.
         string html = await GetStringAsync(
             BaseUrl + "/subtitles/" + slug + "/" + siteCode, ct).ConfigureAwait(false) ?? string.Empty;
+
         return ParseEintraege(html, slug, siteCode);
     }
 
@@ -503,14 +512,27 @@ public sealed class Subf2mClient
 
     private async Task<string?> GetStringAsync(string adresse, CancellationToken ct)
     {
-        using var antwort = await SendeAsync(adresse, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
-        if (!antwort.IsSuccessStatusCode)
-        {
-            return null;
-        }
+        // F-M1162: every HTML read of this client goes through the one shelf — the search page was
+        // the last one that asked the site on every call.
+        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+            "subf2m",
+            adresse,
+            async token =>
+            {
+                using var antwort = await SendeAsync(adresse, token).ConfigureAwait(false);
+                int stand = (int)antwort.StatusCode;
+                if (!antwort.IsSuccessStatusCode)
+                {
+                    return new HtmlShelf.Fetch(stand, null);
+                }
 
-        return await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                return new HtmlShelf.Fetch(stand, await antwort.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            },
+            ct,
+            _logger).ConfigureAwait(false);
+
+        LastStatus = geholt.Status;
+        return geholt.Body;
     }
 
     private async Task<HttpResponseMessage> SendeAsync(string adresse, CancellationToken ct)

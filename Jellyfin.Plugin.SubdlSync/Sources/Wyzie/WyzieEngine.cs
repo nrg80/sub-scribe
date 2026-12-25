@@ -80,6 +80,13 @@ public sealed class WyzieEngine : ISourceEngine
     /// <summary>The four libraries a free key may query.</summary>
     public static readonly IReadOnlyList<string> FreeSources = new[] { "charlie", "oscar", "quebec", "xray" };
 
+    /// <summary>
+    /// F-M1161: the title the reset ping asks. Its answer is irrelevant — the request only has to be
+    /// BILLED, because that is what makes wyzie.io roll its day counter over. A well-known film id
+    /// keeps the answer cheap and the row count small.
+    /// </summary>
+    public const string ResetPingTitle = "tt0133093";
+
     /// <summary>The nine libraries that need a Pro key.</summary>
     public static readonly IReadOnlyList<string> ProSources =
         new[] { "foxtrot", "india", "juliet", "mike", "papa", "romeo", "zulu", "tango", "delta" };
@@ -192,6 +199,9 @@ public sealed class WyzieEngine : ISourceEngine
 
     /// <summary>Gets the settings that were read.</summary>
     public SourceSettings Settings => _settings;
+
+    /// <summary>Gets a value indicating whether this engine carries a key — F-M1161 pings only then.</summary>
+    public bool HasKey => _key.Length > 0;
 
     /// <summary>Gets the libraries this run asks (the switches that are on).</summary>
     public IReadOnlyList<string> Libraries { get; }
@@ -472,6 +482,84 @@ public sealed class WyzieEngine : ISourceEngine
         }
 
         return new SourceSearchAnswer(kandidaten);
+    }
+
+    /// <summary>
+    /// F-M1161 (operator order 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5
+    /// plus 20 Minuten, falls wyzie konfiguriert ist"): spend the day's probe at the reset instead of
+    /// leaving it to the next run. The counter of wyzie.io does not roll over on the clock — only a
+    /// BILLED request moves it (measured 22.12.2026), which is why the bar stayed on the old day
+    /// until a run happened. This is that one request: the same probe the search path spends, with
+    /// ONE library instead of the four, so the bar shows the new day a few minutes after the reset.
+    /// <para>
+    /// One probe per window is guaranteed by <see cref="WyzieQuotaState"/>: the marker is written
+    /// BEFORE the request, so neither a crash nor a second call buys another one.
+    /// </para>
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A sentence for the log — what was decided and what went out.</returns>
+    public async Task<string> ResetPingAsync(CancellationToken ct)
+    {
+        if (_key.Length == 0)
+        {
+            return "no key — nothing to ping";
+        }
+
+        string ordner = Jellyfin.Plugin.SubScribe.Plugin.Instance?.DataFolderPath ?? string.Empty;
+        if (ordner.Length == 0)
+        {
+            return "no data folder — the probe marker has nowhere to live";
+        }
+
+        WyzieUsage? nutzung = await _client.UsageAsync(ct).ConfigureAwait(false);
+        if (nutzung is null)
+        {
+            return "usage unreadable (HTTP " + _client.LastStatus.ToString(CultureInfo.InvariantCulture) + ")";
+        }
+
+        WyzieQuotaState.Zustand gemerkt = WyzieQuotaState.Lies(ordner);
+        var jetzt = DateTimeOffset.UtcNow;
+        var entscheid = WyzieQuotaState.Entscheide(
+            nutzung.Balance,
+            jetzt,
+            nutzung.Held,
+            gemerkt.Reset > 0 ? gemerkt.Reset : null,
+            gemerkt.Pending,
+            nutzung.LetzterTagUtc);
+
+        if (entscheid != WyzieQuotaState.Entscheid.Probe)
+        {
+            return "no probe owed (" + entscheid + ", balance " + nutzung.Balance.ToString(CultureInfo.InvariantCulture) + ")";
+        }
+
+        // Written BEFORE the request: a crash during the call must not buy a second one.
+        WyzieQuotaState.Schreib(ordner, new WyzieQuotaState.Zustand
+        {
+            Reset = WyzieQuotaState.Fenster(jetzt),
+            ProbedAt = jetzt.ToString("O", CultureInfo.InvariantCulture),
+            Pending = true,
+        });
+
+        IReadOnlyList<string> bibliotheken = Libraries;
+        WyzieAnswer antwort = await _client
+            .SearchAsync(
+                ResetPingTitle,
+                null,
+                bibliotheken.Count > 0 ? new[] { bibliotheken[0] } : new[] { "charlie" },
+                ExcludeMachine,
+                null,
+                null,
+                false,
+                ct)
+            .ConfigureAwait(false);
+
+        WyzieQuotaState.Zustand verbraucht = WyzieQuotaState.Lies(ordner);
+        verbraucht.Pending = false;
+        WyzieQuotaState.Schreib(ordner, verbraucht);
+
+        return "probe sent — HTTP " + antwort.Status.ToString(CultureInfo.InvariantCulture)
+            + ", cost " + _client.LastCost.ToString(CultureInfo.InvariantCulture)
+            + ", balance before " + nutzung.Balance.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>

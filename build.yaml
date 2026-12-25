@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.30"
+version: "12.4.3.45"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,21 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.45: an upload receipt closes its own source only; a find row (downloaded or refused) closes every source (F-M1168).
+  v12.4.3.44: an upload receipt at any source also blocks a loose subtitle everywhere — only a bare observation does not count (F-M1168).
+  v12.4.3.43: a loose subtitle is no own candidate once the store knows it as a find; an upload receipt still counts per source only (F-M1167, F-M1168).
+  v12.4.3.42: a loose subtitle file that the store knows in any way is no longer uploaded — only a file without a single row counts as the operator's own copy (F-M1167).
+  v12.4.3.41: the subsource day bar no longer borrows the hour's verdict, and every reset line now names its date and time the way the rest of the page does (F-M1164, F-M1165).
+  v12.4.3.40: yts, addic7ed and moviesubtitles read and wrote the page shelf without handing over a logger — their page traffic never appeared in the log; all five HTML sources now report it.
+  v12.4.3.39: the standing-of-the-store line never appeared — it was written at Debug, which the server filters out before the file; it now rides the plugin's own debug path like every other detail line.
+  v12.4.3.38: the two recovery-fire switches sit where they belong — in the download and the upload tab, under the follow-up rounds, not under Expert.
+  v12.4.3.37: the run now says what the store holds, per area, on debug — including the page shelf that came with the one gate.
+  v12.4.3.36: eleven of eighteen HTML reads still asked the site on every call; one shelf now carries every page under its URL, and the five private page scopes are gone.
+  v12.4.3.35: wyzie's day counter rolls over on the next billed request, so its bar kept the old day until a run happened; one probe request now goes out 5 to 20 minutes after the reset, when a key is configured.
+  v12.4.3.34: no switch gated a recovery fire; the download and upload tabs now carry one toggle each that takes out both the daily and the hourly fire of that direction, and drops a fire that is already pending.
+  v12.4.3.33: opensubtitles.com was still usable without an account and advertised five free downloads a day; the source now requires an API key and a login, and the login line warns what is missing.
+  v12.4.3.32: a film's cache key carried its file name even though an id-only source never sends that name; the name now falls out of the key whenever an id is there and the source does not search by name.
+  v12.4.3.31: the tvst language report fetched the season page itself and kept it only in RAM, so the page shelf stayed empty (87 fetches for 52 pages, zero cache lines); the other sources' pages had no shelf at all. The report now reads through the shelf, and mst's film page and f2m's language page got one.
   v12.4.3.30: a probe marker that is still pending no longer counts as spent — reading the quota row alone used to burn the whole day for wyzie.
   v12.4.3.29: the wyzie probe now hangs on the newest day in days[] instead of reset_at — the provider moves reset_at ahead while the counter still shows the exhausted day, so the probe never fired and a whole day pool stayed unused.
   v12.4.3.28: the remembered slug is compared without punctuation, so a printed result row with a colon and a dash still counts as this title.

@@ -17,6 +17,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 
@@ -95,16 +96,20 @@ public sealed class YtsClient
 
     private readonly HttpClient _http;
     private readonly Action<string>? _trace;
+    private readonly Microsoft.Extensions.Logging.ILogger? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="YtsClient"/> class.
     /// </summary>
     /// <param name="http">The run's HttpClient — passed in, never built here (F-M547).</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    public YtsClient(HttpClient http, Action<string>? trace = null)
+    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    public YtsClient(HttpClient http, Action<string>? trace = null,
+        Microsoft.Extensions.Logging.ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _trace = trace;
+        _logger = logger;
     }
 
     /// <summary>Gets the status of the last response (0 = no fetch).</summary>
@@ -126,24 +131,42 @@ public sealed class YtsClient
     {
         ResetStatus();
         string adresse = BaseUrl + "/movie-imdb/" + Uri.EscapeDataString(imdbId.Trim());
-        using HttpResponseMessage antwort = await SendeAsync(adresse, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
 
-        if (antwort.StatusCode == System.Net.HttpStatusCode.NotFound)
+        // F-M1162: the film page goes through the one shelf — the same page is otherwise read again
+        // on every run, although nothing about it changed within the hour.
+        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+            "yts",
+            adresse,
+            async token =>
+            {
+                using HttpResponseMessage a = await SendeAsync(adresse, token).ConfigureAwait(false);
+                int stand = (int)a.StatusCode;
+                if (!a.IsSuccessStatusCode)
+                {
+                    return new HtmlShelf.Fetch(stand, null);
+                }
+
+                return new HtmlShelf.Fetch(stand, await a.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            },
+            ct,
+            _logger).ConfigureAwait(false);
+
+        LastStatus = geholt.Status;
+
+        if (geholt.Status == (int)System.Net.HttpStatusCode.NotFound)
         {
             // Not an error: the site simply carries no film under this id. A series id lands here
             // too — that is the measured behaviour and the engine reports it as such.
             return new YtsAnswer(Array.Empty<YtsRow>(), LastStatus, Found: false, Error: null);
         }
 
-        if (!antwort.IsSuccessStatusCode)
+        if (geholt.Status != 200 || geholt.Body is null)
         {
             return new YtsAnswer(
                 Array.Empty<YtsRow>(), LastStatus, Found: false, Error: "yts-subs.com answered HTTP " + LastStatus);
         }
 
-        string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        IReadOnlyList<YtsRow> zeilen = ParseFilmSeite(html);
+        IReadOnlyList<YtsRow> zeilen = ParseFilmSeite(geholt.Body);
         return new YtsAnswer(zeilen, LastStatus, Found: true, Error: null);
     }
 

@@ -1334,7 +1334,10 @@ internal static class Program
             tvstClient.Contains("_seasonHtml", StringComparison.Ordinal)
             // F-M995: der dritte Leser ist die Zeilenauskunft (SeasonHtmlAsync) — alle drei haengen am
             // selben Merker, also bleibt es bei EINEM Abruf je Staffel und Lauf.
-            && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 3
+            // F-M1157: seit der Sprachbericht ueber SeasonHtmlAsync liest, haelt er keinen eigenen
+            // Merker mehr — es bleiben zwei Lesestellen (EpisodePagesAsync und SeasonHtmlAsync selbst),
+            // der eine Abruf je Staffel und Lauf bleibt.
+            && tvstClient.Split("_seasonHtml.TryGetValue").Length - 1 == 2
             && tvstClient.Contains("_seasonHtml.Remove((showId, season))", StringComparison.Ordinal)
             && tvstClient.Contains("_seasonLanguages.Clear();", StringComparison.Ordinal),
             "gemeinsamer HTML-Merker, zwei Leser, beide Aufraeumwege");

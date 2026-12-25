@@ -517,6 +517,21 @@ internal static class Program
             && tvSatz.Contains("origin:tvsubtitles", StringComparison.Ordinal)
             && Provenance.OriginBlockedReason(null) is null,
             (Provenance.OriginBlockedReason("subdl") ?? "-") + " | " + (Provenance.OriginBlockedReason("tvsubtitles") ?? "-"));
+        // F-M1166 (operator 25.12.2026: "Der punkt ist die Querkontaminationslogik funktioniert
+        // vermutlich für die hinzugefügten Quellen nicht, obwohl ich um eine allgemeine
+        // Berücksichtigung gebeten habe"): die Herkunftspruefung ist nur dann allgemein, wenn JEDE
+        // Quelle den Rundlauf schafft — Name(Quelle) muss sich wieder zu derselben Quelle parsen
+        // lassen, und der Name muss den Upload sperren. Bis hier standen in dieser Pruefung nur
+        // subdl und tvsubtitles; die sieben hinzugefuegten Quellen waren ungeprueft.
+        var herkunftsRundlauf = Enum.GetValues<SubtitleProvider>()
+            .Select(quelle => (Quelle: quelle, Name: Provenance.Name(quelle), Zurueck: Provenance.Parse(Provenance.Name(quelle))))
+            .ToList();
+        Check("F-M1166: jede Quelle kommt durch Name und Parse zurueck",
+            herkunftsRundlauf.All(x => x.Zurueck == x.Quelle),
+            string.Join(", ", herkunftsRundlauf.Where(x => x.Zurueck != x.Quelle).Select(x => x.Name + "->" + x.Zurueck)));
+        Check("F-M1166: jede gespeicherte Herkunft sperrt den Upload",
+            herkunftsRundlauf.All(x => !Provenance.MayUpload(x.Name)),
+            string.Join(", ", herkunftsRundlauf.Where(x => Provenance.MayUpload(x.Name)).Select(x => x.Name)));
         Check("unknown provenance stays allowed everywhere — a hand copy or an embedded track",
             Provenance.MayUpload(null)
             && Provenance.MayUpload(null)
@@ -3289,12 +3304,14 @@ internal static class Program
                     // Negativkontrolle: ohne bekannte Herkunft ist die Spur NICHT terminal — die Regel greift nur dort
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.Subdl)
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.TvSubtitles)
-                    && uploadSource.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal));
+                    // F-M1167: die lose Datei fragt jetzt nach JEDER Spur, nicht mehr nach der Herkunft allein.
+                    && uploadSource.Contains("registry.HasFindTrace(looseHash)", StringComparison.Ordinal));
 
                 // Die Queue fragt dieselbe Sache je Quelle (F-M500 im Seeder): ein Upload bei der anderen
                 // Quelle haelt die zweite nicht mehr aus der Queue.
                 Check("die Queue liest \"bekannt\" nicht mehr quellenblind (F-M500)",
-                    uploadSource.Contains("registry.IsContentUploadedForAnotherSource(contentHashProbe, quelle)", StringComparison.Ordinal)
+                    // F-M1167: die lose Datei fragt nach jeder Spur — die quellenblinde Frage steht dort nicht mehr.
+                    uploadSource.Contains("registry.HasFindTrace(looseHash)", StringComparison.Ordinal)
                     && !seederSource.Contains("if (registry.IsContentKnown(Registry.ContentHashRegistry.ComputeHash(content)))", StringComparison.Ordinal));
             }
         }
@@ -5020,7 +5037,7 @@ internal static class Program
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
-            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false)", StringComparison.Ordinal)
+            cached993.Contains("public static string KeyOf(SourceSearchRequest? request, bool sweepsBothHiSides = false, bool seasonQuestion = false, bool packless = false, bool searchesByName = true)", StringComparison.Ordinal)
             && cached993.Contains("public const string AnswerVersion = \"search:1\";", StringComparison.Ordinal)
             && cached993.Contains("_scope = \"answer:\" + (inner.Capabilities.Key ?? \"source\") + \":\" + AnswerVersion;", StringComparison.Ordinal));
         Check(
@@ -7249,12 +7266,14 @@ internal static class Program
 
         // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): die 210 KB / 11,3 s teure
         // Serienliste liegt eine Stunde im Regal und wird von beiden Richtungen gelesen.
+        var HtmlShelfQuelle = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/HtmlShelf.cs"));
         var tvstClient1148 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1148: die Serienliste liegt eine Stunde im Regal",
-            tvstClient1148.Contains("public const string ShowsPageScope = \"page:tvst:shows\"", StringComparison.Ordinal)
-            && tvstClient1148.Contains("public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
-            && tvstClient1148.Contains("ApiSearchCache.TryGet(ShowsPageScope, \"shows\", out string? gemerkt)", StringComparison.Ordinal)
-            && tvstClient1148.Contains("ApiSearchCache.Put(ShowsPageScope, \"shows\", html, ShowsPageLifetime)", StringComparison.Ordinal),
+            // F-M1162: das private Regal ist abgeloest — die Liste liegt jetzt im gemeinsamen Seitenregal,
+            // weil GetStringAsync jedes HTML durch HtmlShelf schickt.
+            tvstClient1148.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && tvstClient1148.Contains("\"tvsubtitles\"", StringComparison.Ordinal)
+            && tvstClient1148.Contains("GetStringAsync(BaseUrl + \"/add.html\"", StringComparison.Ordinal),
             "die Serienliste wird bei jedem Abruf neu geholt");
 
         // F-M1146 (Betreiber 23.12.2026: "Ja"): ein frisches "gefragt und nichts gefunden" wird von
@@ -7273,17 +7292,22 @@ internal static class Program
         // wird je Serie, Staffel und Sprache EINMAL geholt und ins Regal gelegt.
         var addic7ed1145 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
         Check("F-M1145: die Staffelseite liegt im Regal statt je Folge neu",
-            addic7ed1145.Contains("SeasonPageScope = \"page:addic7ed:season\"", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ApiSearchCache.TryGet(SeasonPageScope", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ApiSearchCache.Put(SeasonPageScope", StringComparison.Ordinal),
+            // F-M1162: die Staffelseite geht durch dasselbe Tor wie jede andere Seite.
+            addic7ed1145.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && addic7ed1145.Contains("SeiteMitRegalAsync(adresse, referer, ct)", StringComparison.Ordinal),
             "die Staffelseite wird nicht gehalten");
         Check("F-M1145: der Schluessel nennt Serie, Staffel und Sprache",
-            addic7ed1145.Contains("string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + \"|\"", StringComparison.Ordinal)
-            && addic7ed1145.Contains("SeasonPageLifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            // F-M1162: der Schluessel ist die URL der Seite — sie traegt Serie und Staffel, und die
+            // Sprache steht gar nicht auf der Seite (eine Staffelseite fuehrt alle Sprachen).
+            addic7ed1145.Contains("string adresse = BaseUrl + \"/ajax_loadShow.php?show=\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("public static string KeyOf(string url)", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("Lifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
             "der Schluessel oder die Lebensdauer fehlt");
         Check("F-M1145: ein Treffer sagt es im Trace, und keine Anfrage geht hinaus",
-            addic7ed1145.Contains("aus dem Regal (F-M1145)", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ServedFromCache = true", StringComparison.Ordinal),
+            // F-M1162: den Treffer meldet jetzt das Tor selbst (read hit/miss/write im Seitenlog).
+            HtmlShelfQuelle.Contains("\"read hit\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("\"read miss\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("\"write\"", StringComparison.Ordinal),
             "der Treffer ist weder sichtbar noch als Treffer gekennzeichnet");
 
         // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" / "Auch mit pack Schalter fuer whyzie"):
@@ -7385,8 +7409,12 @@ internal static class Program
         // F-M1140 (Betreiber 23.12.2026): die Reset-Zeile am Kontingentbalken traegt dasselbe Datum wie
         // der Rest der Seite (en-US, 12/24/2026), nicht die deutsche Punktform.
         var seite1140 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        // F-M1165 hat die Zeile auf `subdlFmtDateTime` umgestellt: das Datum entsteht jetzt an EINER
+        // Stelle. Geprueft wird deshalb, dass der Formatierer der Seite selbst numerisch en-US baut
+        // und die Reset-Zeile nichts Eigenes mehr danebenstellt.
         Check("F-M1140: die Reset-Zeile nutzt das Seitenformat",
-            seite1140.Contains("var tag = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal),
+            seite1140.Contains("var date = d.toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' });", StringComparison.Ordinal)
+            && seite1140.Contains("return subdlFmtDateTime(d);", StringComparison.Ordinal),
             "die Reset-Zeile baut ihr Datum weiter selbst");
         Check("F-M1140: die alte Punktform ist weg",
             !seite1140.Contains("('0' + (d.getMonth() + 1)).slice(-2) + '.';", StringComparison.Ordinal),
@@ -7425,6 +7453,159 @@ internal static class Program
         Check("F-M1156: der Vermerk traegt den Tag, nicht reset_at",
             wyzieStatusQuelle.Contains("Reset = WyzieQuotaState.Fenster(jetzt),", StringComparison.Ordinal),
             "der Vermerk speichert weiter reset_at und erlaubt am selben Tag eine zweite Probe");
+        // F-M1157 (Betreiber 24.12.2026: "Umgehungen schliessen und mst f2m nachziehen"): ein Regal
+        // greift nur, wenn JEDER Leser denselben Weg nimmt; gemessen am 24.12.2026: 87 tvst-Staffelabrufe
+        // bei 52 Seiten und keine einzige Zeile von page:tvst:season:1.
+        var tvstQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        // F-M1162 (Betreiber 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
+        // EIN Tor fuer jede HTML-Seite; kein Abrufweg darf daran vorbei.
+        // F-M1163 (Betreiber 25.12.2026: "Ok. Aber als debug. Und die api caches auch einbeziehen"):
+        // der Ist-Stand je Bereich steht ab jetzt in jeder Debug-Zeile eines Laufs.
+        var cacheQuelle1163 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ApiSearchCache.cs"));
+        Check("F-M1163: jeder Lauf nennt den Ist-Stand je Bereich",
+            cacheQuelle1163.Contains("private static void LogHeldByScope(", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)", StringComparison.Ordinal),
+            "der Ist-Stand je Bereich fehlt");
+        // F-M1163: a real LogDebug never reaches a Jellyfin log at its default level (measured 25.12.:
+        // 0 [DBG] lines in 109.640). The plugin therefore writes every line at Information and carries
+        // the level as a text marker — the standing line has to ride that same path to be readable.
+        Check("F-M1163: die Zeile faehrt den Debug-Weg des Plugins",
+            cacheQuelle1163.Contains("LogUtil.Detail(", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("\"held by scope: {Scopes}; sum {Rows} row(s)", StringComparison.Ordinal)
+            && !cacheQuelle1163.Contains("logger.LogDebug(\n            LogPrefix + \"held by scope:", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("LogHeldByScope(logger);", StringComparison.Ordinal),
+            "der Ist-Stand geht an Jellyfins Debug-Filter vorbei und erscheint nie");
+        Check("F-M1163: sie steht auch ohne gezaehlte Anfragen",
+            cacheQuelle1163.IndexOf("LogHeldByScope(logger);", StringComparison.Ordinal)
+            < cacheQuelle1163.IndexOf("if (RunCounts.Count == 0)", StringComparison.Ordinal),
+            "eine Stunde ohne Anfragen haette keine Zeile");
+        Check("F-M1162: ein Tor, eine Frist",
+            HtmlShelfQuelle.Contains("public const string Scope = \"page:html\";", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("Lifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            "das gemeinsame Seitenregal fehlt oder hat keine einheitliche Frist");
+        Check("F-M1162: der Schluessel ist die Adresse ohne Versionsstempel",
+            HtmlShelfQuelle.Contains("teil.StartsWith(\"client=\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("return rest.Count == 0 ? pfad : pfad + \"?\" + string.Join(\"&\", rest);", StringComparison.Ordinal),
+            "der Schluessel traegt den Versionsstempel und wirft bei jedem Release alles weg");
+        Check("F-M1162: alle fuenf HTML-Quellen fragen zuerst das Regal",
+            new[] { "Api/TvSubtitlesClient.cs", "Api/MovieSubtitlesClient.cs", "Sources/Addic7ed/Addic7edClient.cs", "Sources/Subf2m/Subf2mClient.cs", "Sources/Yts/YtsClient.cs" }
+                .All(f => ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", f)).Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)),
+            "mindestens eine HTML-Quelle geht weiter direkt ans Netz");
+        // F-M1162: a shelf call without the logger is a silent call — measured 25.12.: yts, addic7ed
+        // and moviesubtitles read and wrote pages, yet not one line of theirs appeared in the log.
+        Check("F-M1162: jede Seite meldet sich im Log",
+            new[] { "Api/TvSubtitlesClient.cs", "Api/MovieSubtitlesClient.cs", "Sources/Addic7ed/Addic7edClient.cs", "Sources/Subf2m/Subf2mClient.cs", "Sources/Yts/YtsClient.cs" }
+                .All(f => ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", f)) is var q
+                    && q.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+                    && q.Contains("_logger).ConfigureAwait(false);", StringComparison.Ordinal)
+                       || q.Contains("Logger).ConfigureAwait(false);", StringComparison.Ordinal)),
+            "eine HTML-Quelle liest das Regal ohne Logger — ihr Seitenverkehr bleibt unsichtbar");
+        Check("F-M1162: keine Seite wird zweimal gehalten",
+            HtmlShelfQuelle.Contains("public static void Put(string url, string? body, TimeSpan? lifetime = null)", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs")).Contains("MoviePageScope, schluessel", StringComparison.Ordinal),
+            "neben dem Tor steht noch ein privates Seitenregal");
+        Check("F-M1157: der Sprachbericht liest die Staffelseite aus dem Regal",
+            tvstQuelle1157.Contains("await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
+            && tvstQuelle1157.Split("/tvshow-{1}-{2}.html").Length == 2,
+            "der Sprachbericht holt die Staffelseite weiter selbst — das Regal bleibt leer");
+        var msubQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        Check("F-M1157: mst legt die Filmseite ins Regal",
+            msubQuelle1157.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && msubQuelle1157.Contains("\"mst\"", StringComparison.Ordinal),
+            "die Filmseite von mst liegt weiter ohne Regal");
+        var f2mQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
+        Check("F-M1157: f2m legt die Sprachseite ins Regal",
+            f2mQuelle1157.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && f2mQuelle1157.Contains("\"subf2m\"", StringComparison.Ordinal),
+            "die Sprachseite von f2m liegt weiter ohne Regal");
+        // F-M1158 (Betreiber 25.12.2026: "Die hi non hi Diskussion bei subdl hatten wir schon fuer
+        // serien. Bitte fuer movies genauso handeln"): eine Quelle, die NIE ueber einen Namen sucht,
+        // sieht den Dateinamen nicht — er gehoert dann auch nicht in den Schluessel.
+        var cacheQuelle1158=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/CachedSearchEngine.cs"));
+        Check("F-M1158: der Name faellt aus dem Schluessel, wenn die Quelle ihn nie anfragt",
+            cacheQuelle1158.Contains("bool nameDraussen = kennungDa && (seasonQuestion || !searchesByName);", StringComparison.Ordinal),
+            "der Dateiname bleibt im Schluessel einer id-Quelle");
+        Check("F-M1158: die Huelle liest den Namensschalter der Quelle",
+            cacheQuelle1158.Contains("_searchesByName = inner.Capabilities.SearchesByName;", StringComparison.Ordinal)
+            && cacheQuelle1158.Contains("packless: _packless, searchesByName: _searchesByName);", StringComparison.Ordinal),
+            "der Schalter der Quelle erreicht den Schluessel nicht");
+        var subdlQuelle1158=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        Check("F-M1158: subdl sucht nach Kennung, nicht nach Namen",
+            subdlQuelle1158.Contains("SearchesByName = false,", StringComparison.Ordinal),
+            "subdl nimmt den Namen fuer die Suche — dann muss er im Schluessel bleiben");
+        // F-M1160 (Betreiber 25.12.2026: "einen toogle um beides das daily und hourly recovery fire
+        // abzuschalten. In download gui und upload gui"): ein Schalter je Richtung, beide Fenster.
+        var konfig1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check("F-M1160: beide Schalter gibt es und stehen auf an",
+            konfig1160.Contains("public bool DownloadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal)
+            && konfig1160.Contains("public bool UploadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal),
+            "die Schalter fehlen oder stehen auf aus");
+        var koord1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1160: Tag- und Stundenzweig fragen den Schalter vor dem Stellen",
+            koord1160.Contains("private static bool RecoveryFiresEnabled(bool upload)", StringComparison.Ordinal)
+            && koord1160.Contains("Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal)
+            && koord1160.Contains("Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal),
+            "einer der beiden Zweige stellt weiter ohne Schalter");
+        Check("F-M1160: ein schon gestelltes Feuer wird bei aus verworfen",
+            koord1160.Contains("Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).", StringComparison.Ordinal)
+            && koord1160.Contains("_hourFireDownloadSources.Clear();", StringComparison.Ordinal),
+            "ein gestelltes Feuer ueberlebt das Ausschalten");
+        // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
+        // 20 Minuten, falls wyzie konfiguriert ist").
+        var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1161: die Engine kann den Ping selbst",
+            wyzie1161.Contains("public async Task<string> ResetPingAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && wyzie1161.Contains("public bool HasKey => _key.Length > 0;", StringComparison.Ordinal),
+            "ResetPingAsync oder HasKey fehlt");
+        Check("F-M1161: der Vermerk steht VOR der Anfrage",
+            wyzie1161.IndexOf("Pending = true,", StringComparison.Ordinal) < wyzie1161.IndexOf("SearchAsync(\n                ResetPingTitle", StringComparison.Ordinal) + 1
+            || wyzie1161.IndexOf("Pending = true", StringComparison.Ordinal) < wyzie1161.IndexOf("ResetPingTitle,", StringComparison.Ordinal),
+            "der Vermerk wird nach der Anfrage geschrieben");
+        Check("F-M1161: ohne Schluessel geht nichts hinaus",
+            wyzie1161.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
+            && wyzie1161.Contains("no key — nothing to ping", StringComparison.Ordinal),
+            "der Ping prueft den Schluessel nicht");
+        Check("F-M1161: der Termin ist Fensterbeginn plus 5 bis 10 Minuten, einmal je Tag",
+            koord1160.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
+            && koord1160.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
+            && koord1160.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
+            && koord1160.Contains("_wyziePingMarker", StringComparison.Ordinal),
+            "der Zeitgeber fehlt oder ist nicht auf einen Lauf je Tag begrenzt");
+        Check("F-M1160: die Worker-Zeile meldet bei aus kein Feuer",
+            koord1160.Contains("if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)", StringComparison.Ordinal)
+            && koord1160.Contains("if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)", StringComparison.Ordinal),
+            "GetPendingFires nennt weiter einen Termin, den es nicht bedienen wird");
+        var seite1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1160: je ein Kaestchen im Download- und im Upload-Abschnitt",
+            seite1160.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && seite1160.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && seite1160.Contains("config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;", StringComparison.Ordinal)
+            && seite1160.Contains("config.UploadRecoveryFireEnabled !== false", StringComparison.Ordinal),
+            "die Seite zeigt oder speichert einen der Schalter nicht");
+        // F-M1160 (Betreiber 25.12.2026: "Die Recovery fire toogles wollte ich nicht in expert gui
+        // sondern in upload and download gui unter 2...n follow up run haben"): der Schalter steht im
+        // Richtungs-Reiter, direkt hinter dem Folgelauf-Kaestchen — nicht im Expert-Reiter.
+        static int Abstand(string ganz, string von, string bis, string fehlt)
+        {
+            int a = ganz.IndexOf(von, StringComparison.Ordinal);
+            int b = ganz.IndexOf(bis, StringComparison.Ordinal);
+            if (a < 0 || b < 0 || b < a)
+            {
+                return -1;
+            }
+
+            string dazwischen = ganz[a..b];
+            return dazwischen.Contains("data-tab-content", StringComparison.Ordinal) ? -1 : b - a;
+        }
+
+        int abstandDownload = Abstand(seite1160, "id=\"FollowUpRoundsDownload\"", "id=\"DownloadRecoveryFireEnabled\"", string.Empty);
+        int abstandUpload = Abstand(seite1160, "id=\"FollowUpRoundsUpload\"", "id=\"UploadRecoveryFireEnabled\"", string.Empty);
+        Check("F-M1160: download-Schalter sitzt hinter dem Folgelauf-Kaestchen",
+            abstandDownload > 0 && abstandDownload < 1200,
+            "der download-Schalter steht nicht im Download-Reiter hinter dem Folgelauf-Kaestchen");
+        Check("F-M1160: upload-Schalter sitzt hinter dem Folgelauf-Kaestchen",
+            abstandUpload > 0 && abstandUpload < 1200,
+            "der upload-Schalter steht nicht im Upload-Reiter hinter dem Folgelauf-Kaestchen");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),
@@ -7439,19 +7620,61 @@ internal static class Program
             rucksetzQuelle.Contains("\"wyzie-quota-state.json\"", StringComparison.Ordinal),
             "der Vermerk ueberlebt den Reset");
 
-        // F-M1136 (Betreiber 21.12.2026: "Nur datum in Zeile", danach "Fuer alle api quotas dann"):
-        // eine Reset-Zeile nennt den Tag, wenn der Reset auf einen anderen Tag faellt.
+        // F-M1165 (Betreiber 25.12.2026, an der subsource-Zeile "resets 7:00:00 AM": "Und das
+        // Datumsformat?", auf den Vorschlag: "Ok"): die Reset-Zeile traegt das Datum IMMER und sieht
+        // aus wie der Rest der Seite -- eine Form, keine Ausnahme. F-M1136 haengte den Tag nur bei
+        // einem anderen Tag an, F-M1140 richtete nur seine Schreibweise; die Sekunden blieben.
         var seiteQuota=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
-        Check("F-M1136: die Reset-Zeile kennt den Tag",
+        Check("F-M1165: die Reset-Zeile nimmt den Formatierer der Seite",
             seiteQuota.Contains("var subdlFmtReset = function (iso)", StringComparison.Ordinal)
-            && seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
-            "der Tagesvergleich fehlt");
-        Check("F-M1136: die Quellenzeile nutzt den Tagesformatierer",
-            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal),
-            "die Quellenzeile formatiert weiter ohne Tag");
-        Check("F-M1136: der Sammelblock nutzt denselben Formatierer",
-            seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
-            "der Sammelblock formatiert weiter ohne Tag");
+            && seiteQuota.Contains("return subdlFmtDateTime(d);", StringComparison.Ordinal),
+            "die Reset-Zeile baut ihr Format weiter selbst");
+        Check("F-M1165: keine Ausnahme fuer den heutigen Tag",
+            !seiteQuota.Contains("d.getDate() === jetzt.getDate()", StringComparison.Ordinal),
+            "die Zeile laesst das Datum am selben Tag wieder weg");
+        Check("F-M1165: die Quellenzeile und der Sammelblock nutzen denselben Formatierer",
+            seiteQuota.Contains("? subdlFmtReset(z.resetAtUtc) : '';", StringComparison.Ordinal)
+            && seiteQuota.Contains("return isNaN(new Date(iso).getTime()) ? '' : subdlFmtReset(iso);", StringComparison.Ordinal),
+            "eine der beiden Stellen formatiert anders");
+
+        var maintenanceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/MaintenanceContract.cs"));
+        var subsourceQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceStatus.cs"));
+        var quotaDienstQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeQuotaService.cs"));
+        var uploadTorQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        // F-M1167 (Betreiber 25.12.2026: "Irgendeine Herkunft reicht ja" — nach "Es koennten ja
+        // Handkopien sein"): fuer eine LOSE Datei genuegt JEDE Spur; nur ohne jede Zeile geht sie hoch.
+        Check("F-M1167: die lose Datei fragt nach jeder Spur, nicht nur nach der Herkunft",
+            uploadTorQuelle.Contains("if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFindTrace(looseHash))", StringComparison.Ordinal),
+            "das Tor prueft weiter nur die Herkunft");
+        Check("F-M1167: die alte Herkunft-only-Abfrage ist weg",
+            !uploadTorQuelle.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal),
+            "die alte Abfrage steht noch im Code");
+        // F-M1168 (Betreiber 25.12.2026: "Hochgeladen ja eigentlich pro source"): die Fund-Spur sperrt
+        // ueberall, die Upload-Quittung nur bei ihrer Quelle.
+        var fundSpurQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1168: die Fund-Spur zaehlt nur geholt und abgelehnt",
+            fundSpurQuelle.Contains("public bool HasFindTrace(string? contentHash)", StringComparison.Ordinal)
+            && fundSpurQuelle.Contains("(x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected)", StringComparison.Ordinal),
+            "die Fund-Spur zaehlt die falschen Zeilen");
+        var fundSpur = fundSpurQuelle[fundSpurQuelle.IndexOf("public bool HasFindTrace", StringComparison.Ordinal)..];
+        fundSpur = fundSpur[..fundSpur.IndexOf("public bool", 20, StringComparison.Ordinal)];
+        Check("F-M1168: eine Upload-Quittung sperrt keine fremde Quelle",
+            !fundSpur.Contains("SubtitleStatus.Uploaded", StringComparison.Ordinal)
+            && uploadTorQuelle.Contains("registry.IsSidecarUploadedTo(looseHash, quelle)", StringComparison.Ordinal),
+            "die Quittung entscheidet ueber fremde Quellen mit");
+        // F-M1164 (Betreiber 25.12.2026: "Nur fuer subsource ist das so", nachdem die Tageszeile
+        // "state Spent, 5186/7200 left, next 2026-12-25 06:00" meldete): der Balken zeigt die Wahrheit
+        // SEINES Topfes, auch wenn das Urteil am anderen Topf haengt.
+        Check("F-M1164: die Antwort kann eine eigene Balkenzeile tragen",
+            maintenanceQuelle.Contains("public SourceQuotaAnswer? BarRow { get; init; }", StringComparison.Ordinal),
+            "die Antwort kennt keine Balkenzeile");
+        Check("F-M1164: die leere Stunde gibt dem Tagesbalken seine eigenen Zahlen",
+            subsourceQuelle.Contains("BarRow = forDownload", StringComparison.Ordinal)
+            && subsourceQuelle.Contains("the hour is empty, out for this run", StringComparison.Ordinal),
+            "der Tagesbalken erbt weiter Urteil und Frist der Stunde");
+        Check("F-M1164: die Quellenzeile liest die Balkenzeile",
+            quotaDienstQuelle.Contains("var reihe = antwort.BarRow ?? antwort;", StringComparison.Ordinal),
+            "der Quotendienst kennt die Balkenzeile nicht");
 
         // F-M1135 (Betreiber 21.12.2026: "beides sollte reflektieren was gerade passiert"):
         // waehrend eine Richtung laeuft, ist der Laufzeitzustand die Wahrheit fuer die Ampel.

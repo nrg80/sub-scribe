@@ -34,7 +34,7 @@ The status section shows this source in **two lines**, exactly like subdl.com (F
 key) — and `OpenSubtitles.com Login` — does the account answer (asked through `/infos/user`, needs the
 login). The login line **signs in afresh on every check** and never inherits a cached session (F-M828), so a
 wrong password turns it red immediately; subdl.com's login line has always worked that way. Without any
-credentials the login line stays **green** and says `No key, 5 free downloads daily`.
+credentials the login line is a **warning** and says `not configured — API key and login required` (F-M1159: there is no anonymous use).
 
 ## The subsource.net card
 

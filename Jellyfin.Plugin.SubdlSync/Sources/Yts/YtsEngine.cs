@@ -120,7 +120,7 @@ public sealed class YtsEngine : ISourceEngine
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
-        _client = client ?? new YtsClient(context.Http, context.Trace);
+        _client = client ?? new YtsClient(context.Http, context.Trace, context.Logger);
 
         _ = seasonPacks;
 

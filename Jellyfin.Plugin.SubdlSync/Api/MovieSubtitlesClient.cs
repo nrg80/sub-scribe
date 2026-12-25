@@ -20,7 +20,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Pipeline;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
@@ -69,6 +71,8 @@ public sealed class MovieSubtitlesClient
 
     /// <summary>F-M1149: one hour — a list only changes when the site adds a film, not by the minute.</summary>
     public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
+
+
 
     /// <summary>
     /// F-M735: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
@@ -261,6 +265,7 @@ public sealed class MovieSubtitlesClient
         "^(the|a|an)\\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly HttpClient _http;
+    private readonly ILogger? _logger;
 
     /// <summary>
     /// F-M521: the debug channel for moviesubtitles.org — same two lines per request as the series
@@ -277,9 +282,11 @@ public sealed class MovieSubtitlesClient
     /// </summary>
     /// <param name="http">The HttpClient to use. <see cref="ScribeApiClient.NewHttpClient"/> gives one
     /// that identifies itself as this plugin; a caller may pass its own for a test.</param>
-    public MovieSubtitlesClient(HttpClient http)
+    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    public MovieSubtitlesClient(HttpClient http, ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
+        _logger = logger;
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
         {
             // The site does not check the user agent (measured: same bytes with and without), but it
@@ -601,9 +608,15 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("movie id must be positive", nameof(movieId));
         }
 
+        string schluessel = movieId.ToString(CultureInfo.InvariantCulture);
+        _ = schluessel;
+
+        // F-M1162: the page itself is served by the one shelf inside GetTextAsync — the private film
+        // scope of F-M1157 is gone, so a second caller of the same URL cannot fetch it twice.
         var html = await GetTextAsync(
             string.Format(CultureInfo.InvariantCulture, "{0}/movie-{1}.html", BaseUrl, movieId),
             null, cancellationToken).ConfigureAwait(false);
+
         return ParseMoviePage(html);
     }
 
@@ -1978,16 +1991,33 @@ public sealed class MovieSubtitlesClient
     private async Task<string> GetTextAsync(
         string url, string? referer, CancellationToken cancellationToken, bool tolerateErrorStatus = false)
     {
-        using var response = await SendAsync(url, referer, cancellationToken).ConfigureAwait(false);
-        if (!tolerateErrorStatus)
+        // F-M1162: every page of this client goes through the one shelf — the subtitle page (F-M506)
+        // and the upload check were the two paths that asked the site on every call.
+        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+            "mst",
+            url,
+            async token =>
+            {
+                using var antwort = await SendAsync(url, referer, token).ConfigureAwait(false);
+                int stand = (int)antwort.StatusCode;
+                if (!antwort.IsSuccessStatusCode)
+                {
+                    return new HtmlShelf.Fetch(stand, null);
+                }
+
+                // F-M968: a page is read only up to 8 MB.
+                byte[]? bytes = await BodyLimit.ReadAsync(antwort, BodyLimit.Text, token).ConfigureAwait(false);
+                return new HtmlShelf.Fetch(stand, bytes is null ? null : Encoding.UTF8.GetString(bytes));
+            },
+            cancellationToken,
+            _logger).ConfigureAwait(false);
+
+        if (!tolerateErrorStatus && (geholt.Status < 200 || geholt.Status > 299))
         {
-            response.EnsureSuccessStatusCode();
+            throw new HttpRequestException("moviesubtitles.org answered HTTP " + geholt.Status.ToString(CultureInfo.InvariantCulture));
         }
 
-        // F-M968: a page is read only up to 8 MB.
-        byte[]? bytes = await BodyLimit.ReadAsync(response, BodyLimit.Text, cancellationToken).ConfigureAwait(false)
-                        ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
-        return Encoding.UTF8.GetString(bytes);
+        return geholt.Body ?? throw new IOException("page larger than " + BodyLimit.Describe(BodyLimit.Text));
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken cancellationToken)

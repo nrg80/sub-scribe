@@ -104,6 +104,19 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     public const int QuotaJitterLowMinutes = 30;
 
     /// <summary>
+    /// F-M1161 (operator order 25.12.2026: "die 5 plus 20 Minuten"): lower addition of the wyzie reset
+    /// ping. The provider's own reset is at the day boundary; the ping waits this many minutes, so it
+    /// does not race the reset itself.
+    /// </summary>
+    public const int WyziePingLowMinutes = 5;
+
+    /// <summary>
+    /// F-M1161 (operator correction 25.12.2026: "Plus 5 plus 10 Minuten"): upper addition of the wyzie
+    /// reset ping — 5 to 10 minutes after the reset.
+    /// </summary>
+    public const int WyziePingHighMinutes = 10;
+
+    /// <summary>
     /// F-M902 (operator instruction 04.12.2026: "The maximum of the pending daily limits is
     /// voted on: subdl download, subdl api, subsource api daily, ope subtitles daily. First max, then jitter 30 min
     /// to 240 min."): upper addition of the DAY fires — lowered from 300 to 240 minutes, because the roll
@@ -168,6 +181,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
     // run (manual run, arrival) does not run into the fire's restriction.
     private string[]? _firedScopeDownload;
+    // F-M1161: the day the wyzie reset ping was already tried (yyyyMMdd, UTC) — one attempt per day,
+    // so a failed or pointless ping does not hammer the free /usage endpoint on every tick.
+    private string? _wyziePingMarker;
+
     private string[]? _firedScopeUpload;
 
     // F-M156 (20.09.2026): one-time global catch-up. If any anchor window is
@@ -467,6 +484,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">The requesting source, or empty.</param>
     public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)
     {
+        if (!RecoveryFiresEnabled(upload))
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
@@ -532,6 +558,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)
     {
+        if (!RecoveryFiresEnabled(upload))
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         if (ArrivalArmsNoFire(upload))
         {
             return; // F-M889
@@ -931,6 +966,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// The seeder has no fire of its own: it runs inside a cycle, driven by whichever direction
     /// triggered it. The five keys below are exactly the workers that can hold one.
     /// </para>
+    /// <para>
+    /// F-M1160: a direction whose recovery switch is OFF reports no fire at all — the same answer the
+    /// tick gives when it drops a pending one. Otherwise the Workers line would keep naming a due
+    /// time for a fire that will never be served.
+    /// </para>
     /// </summary>
     /// <returns>Worker key → the moment (UTC) that worker's fire is due. Empty when nothing is pending.</returns>
     public System.Collections.Generic.Dictionary<string, DateTime> GetPendingFires()
@@ -962,12 +1002,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // deadline is what AnchorJobGate.DeferralElapsed lets through, so the display must not show it.
         var nowUtc = DateTime.UtcNow;
 
-        if (down.HasValue && nowUtc < down.Value)
+        if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)
         {
             result[Registry.WorkerRunRegistry.DownloadWorkerKey] = down.Value;
         }
 
-        if (up.HasValue && nowUtc < up.Value)
+        if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)
         {
             result[Registry.WorkerRunRegistry.UploadWorkerKey] = up.Value;
         }
@@ -1173,6 +1213,75 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             "[Sub Scribe] no recovery fire for {Direction} — an arrival run does not arm one; a scheduled run does (F-M889).",
             upload ? "upload" : "download");
         return true;
+    }
+
+    /// <summary>
+    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
+    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
+    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
+    /// </summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>True when fires may be armed and served.</returns>
+    /// <summary>
+    /// F-M1161: the one request that rolls wyzie.io's day counter over. It runs beside the tick, never
+    /// inside it — the tick may not wait on the network. Without a key nothing goes out, so an
+    /// installation that never configured wyzie sees one debug line and no traffic.
+    /// </summary>
+    /// <returns>A task that finishes when the ping is answered or refused.</returns>
+    private async Task RunWyzieResetPingAsync()
+    {
+        try
+        {
+            var plugin = Plugin.Instance;
+            if (plugin is null)
+            {
+                return;
+            }
+
+            using var http = Api.ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(60));
+            var registry = Sources.SourceRegistry.Build(
+                new Sources.SourceEngineContext(
+                    http,
+                    _logger,
+                    TimeProvider.System,
+                    DataFolder: plugin.DataFolderPath),
+                plugin.Configuration ?? new Configuration.PluginConfiguration());
+
+            var wyzie = registry.Engines
+                .OfType<Sources.Wyzie.WyzieEngine>()
+                .FirstOrDefault();
+
+            if (wyzie is null || !wyzie.HasKey)
+            {
+                LogUtil.Detail(_logger, "[Sub Scribe] wyzie reset ping skipped: no key configured (F-M1161).");
+                return;
+            }
+
+            string ergebnis = await wyzie.ResetPingAsync(CancellationToken.None).ConfigureAwait(false);
+            LogUtil.Normal(_logger, "[Sub Scribe] wyzie reset ping: {Result} (F-M1161).", ergebnis);
+        }
+        catch (Exception ex)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe] wyzie reset ping failed: {Msg} (F-M1161).", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
+    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
+    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
+    /// </summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>True when fires may be armed and served.</returns>
+    private static bool RecoveryFiresEnabled(bool upload)
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config is null)
+        {
+            return true;
+        }
+
+        return upload ? config.UploadRecoveryFireEnabled : config.DownloadRecoveryFireEnabled;
     }
 
     private void ScheduleRecoveryFireInternal(
@@ -1479,6 +1588,46 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>True when this tick handled the direction (fired or deferred).</returns>
     private bool TryFireDueDirection(bool upload, DateTime nowUtc)
     {
+        // F-M1160: the operator switch takes BOTH fires of a direction out — the day window and the
+        // hour window. A fire that is still pending (armed before the switch was turned off, or
+        // restored from recovery-fires.json after a restart) is dropped here: a switch that only
+        // stopped NEW fires would leave the old one standing and fire it anyway.
+        if (!RecoveryFiresEnabled(upload))
+        {
+            bool tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
+            bool stundeOffen = (upload ? _hourFireUploadUtc : _hourFireDownloadUtc).HasValue;
+            if (tagOffen || stundeOffen)
+            {
+                if (upload)
+                {
+                    _recoveryFireUploadUtc = null;
+                    _recoveryFireUploadWhy = null;
+                    _hourFireUploadUtc = null;
+                    _hourFireUploadWhy = null;
+                    _recoveryFireUploadSources.Clear();
+                    _hourFireUploadSources.Clear();
+                }
+                else
+                {
+                    _recoveryFireDownloadUtc = null;
+                    _recoveryFireDownloadWhy = null;
+                    _hourFireDownloadUtc = null;
+                    _hourFireDownloadWhy = null;
+                    _recoveryFireDownloadSources.Clear();
+                    _hourFireDownloadSources.Clear();
+                }
+
+                PersistRecoveryFires();
+                LogUtil.Normal(
+                    _logger,
+                    "[Sub Scribe] Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).",
+                    upload ? "upload" : "download",
+                    tagOffen && stundeOffen ? "day and hour" : tagOffen ? "day" : "hour");
+            }
+
+            return false;
+        }
+
         var tagFeuer = upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc;
         var stundenFeuer = upload ? _hourFireUploadUtc : _hourFireDownloadUtc;
         bool tagFaellig = tagFeuer.HasValue && nowUtc >= tagFeuer.Value;
@@ -1621,6 +1770,26 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         // happened (measured 26.09.2026 over every log: 0 "Database refresh fire at", 0
         // "OSHash-refresh fire at", 0 "Postprocessing fire at" — the only runs were
         // manual API triggers and one lock-recovery start).
+        // F-M1161 (operator order 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5
+        // plus 20 Minuten, falls wyzie konfiguriert ist", corrected the same night: "Plus 5 plus 10
+        // Minuten und ersatzweise weiterhin bei run..bitte nur triggern falls erforderlich. Dh wenn
+        // noch Kontingent frei nicht triggern."): the day counter of wyzie.io rolls over on the next
+        // BILLED request, not on the clock — until here the bar kept the old day until a run happened.
+        // One probe request 5..10 minutes after the reset settles that, and only when one is OWED: with
+        // a balance above zero the engine decides "Frei" and nothing goes out. The marker file in the
+        // plugin's data folder keeps it at ONE per day, so neither a restart nor this tick repeats it.
+        {
+            var tagBeginn = nowUtc.Date;
+            var pingFaellig = tagBeginn.AddMinutes(
+                StableOffset(upload: false, "wyzie", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes));
+            string tagMarke = tagBeginn.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            if (nowUtc >= pingFaellig && !string.Equals(_wyziePingMarker, tagMarke, StringComparison.Ordinal))
+            {
+                _wyziePingMarker = tagMarke;
+                _ = Task.Run(RunWyzieResetPingAsync);
+            }
+        }
+
         var now = DateTime.Now;
         // F-M368: `nowUtc` (declared above) is for deadlines, `now` is for anchors — local wall-clock
         // time. Keep both and never mix them: the mixed comparison is what made a "re-fire at 15:40 UTC"

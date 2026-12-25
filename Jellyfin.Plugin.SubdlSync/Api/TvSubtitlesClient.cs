@@ -21,6 +21,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 
 using Jellyfin.Plugin.SubScribe.Text;
@@ -55,11 +56,7 @@ public sealed class TvSubtitlesClient
     /// <summary>The site root. https only — the http endpoint redirects.</summary>
     public const string BaseUrl = "https://www.tvsubtitles.net";
 
-    /// <summary>F-M1148: the shelf key for the site's series list (the select of the upload page).</summary>
-    public const string ShowsPageScope = "page:tvst:shows";
 
-    /// <summary>F-M1148: one hour — the list grows when the site adds a series, not by the minute.</summary>
-    public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1);
 
     /// <summary>F-M1151: the shelf key for the series list WITH years (<c>tvshows.html</c>).</summary>
     public const string ShowYearsScope = "page:tvst:shows-years";
@@ -67,11 +64,7 @@ public sealed class TvSubtitlesClient
     /// <summary>F-M1151: one hour, like the plain series list.</summary>
     public static readonly TimeSpan ShowYearsLifetime = TimeSpan.FromHours(1);
 
-    /// <summary>F-M995: store area of the season page — one row per series and season.</summary>
-    public const string SeasonScope = "page:tvst:season:1";
 
-    /// <summary>F-M995: the season page is held for two hours; new episodes appear slowly.</summary>
-    private static readonly TimeSpan SeasonPageLifetime = TimeSpan.FromMinutes(120);
 
     /// <summary>
     /// F-M678: the browser identifier this module sends along even in a session of its own. Without it the
@@ -400,22 +393,13 @@ public sealed class TvSubtitlesClient
         // 11,3 s (measured). It only lived in this instance's memory, so every restart and every new
         // client fetched it again — and both directions need it: the download resolves through it,
         // the upload looks the series up in it (TvstShowLookup).
-        if (ApiSearchCache.TryGet(ShowsPageScope, "shows", out string? gemerkt))
-        {
-            var ausRegal = ParseShows(gemerkt ?? string.Empty);
-            if (ausRegal.Count > 0)
-            {
-                _showsCache = ausRegal;
-                return ausRegal;
-            }
-        }
-
+        // F-M1162: the series list is a page like any other — the one shelf inside GetStringAsync
+        // carries it now, so the private scope of F-M1148 is gone.
         var html = await GetStringAsync(BaseUrl + "/add.html", null, cancellationToken).ConfigureAwait(false);
         var shows = ParseShows(html);
         if (shows.Count > 0)
         {
             _showsCache = shows;
-            ApiSearchCache.Put(ShowsPageScope, "shows", html, ShowsPageLifetime);
         }
 
         return shows;
@@ -1034,27 +1018,11 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|" +
-            season.ToString(CultureInfo.InvariantCulture);
-        if (ApiSearchCache.TryGet(SeasonScope, seitenSchluessel, out string? abgelegt)
-            && !string.IsNullOrEmpty(abgelegt))
-        {
-            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read hit {Scope} \"{Key}\" — {Bytes} B (F-M995)",
-                SeasonScope, seitenSchluessel, abgelegt.Length);
-            return abgelegt;
-        }
-
+        // F-M1162: the season page is a page like any other — the shelf inside GetStringAsync holds
+        // it under its URL, so the private scope of F-M995/F-M1157 is gone.
         string url = string.Format(
             CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
         string html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
-        Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] read miss {Scope} \"{Key}\" — asking the site (F-M995)",
-            SeasonScope, seitenSchluessel);
-        if (!string.IsNullOrEmpty(html))
-        {
-            ApiSearchCache.Put(SeasonScope, seitenSchluessel, html, SeasonPageLifetime);
-            Pipeline.LogUtil.Detail(Logger, "[Sub Scribe-Page] write {Scope} \"{Key}\" — {Bytes} B, {Minutes} min (F-M995)",
-                SeasonScope, seitenSchluessel, html.Length, (int)SeasonPageLifetime.TotalMinutes);
-        }
 
         if (!string.IsNullOrEmpty(html))
         {
@@ -2040,27 +2008,11 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        string html;
-        lock (_seasonHtml)
-        {
-            _seasonHtml.TryGetValue((showId, season), out html!);
-        }
-
-        if (string.IsNullOrEmpty(html))
-        {
-            var url = string.Format(
-                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
-            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
-            lock (_seasonHtml)
-            {
-                if (_seasonHtml.Count >= MemoLimit)
-                {
-                    _seasonHtml.Clear();
-                }
-
-                _seasonHtml[(showId, season)] = html;
-            }
-        }
+        // F-M1157: the SAME page the episode list reads. Until here this report fetched
+        // /tvshow-<id>-<season>.html itself and only memoised it in RAM, so the stored page
+        // (F-M995, "page:tvst:season:1") was written or read by nobody: measured on 24.12.2026
+        // there were 87 season-page fetches for 52 pages in one day and not one cache line.
+        string html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
 
         var sprachen = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(html))
@@ -2832,8 +2784,23 @@ public sealed class TvSubtitlesClient
 
     private async Task<string> GetStringAsync(string url, string? referer, CancellationToken cancellationToken)
     {
-        var bytes = await GetBytesAsync(url, referer, cancellationToken).ConfigureAwait(false);
-        return Encoding.UTF8.GetString(bytes);
+        // F-M1162 (operator order 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen
+        // müsste"): every page of this client goes through the one shelf. Until here six of the ten
+        // fetch sites asked the site on every call — the search page, the show page, the episode
+        // index, the entry list and the subtitle page had no shelf at all.
+        HtmlShelf.Fetch geholt = await HtmlShelf.GetAsync(
+            "tvsubtitles",
+            WithClient(url),
+            async token =>
+            {
+                // GetBytesAsync keeps its own error handling: a non-2xx answer throws, LastStatus is set.
+                byte[] bytes = await GetBytesAsync(url, referer, token).ConfigureAwait(false);
+                return new HtmlShelf.Fetch(200, Encoding.UTF8.GetString(bytes));
+            },
+            cancellationToken,
+            Logger).ConfigureAwait(false);
+
+        return geholt.Body ?? string.Empty;
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken cancellationToken)
