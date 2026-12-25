@@ -42,10 +42,10 @@ not to any other site either. The store answers that once per file, before any s
 a site already holds of our own texts is a second and separate question, read from that site's own submission
 id rather than from a shared flag, and it holds for an embedded track and for a loose sidecar alike.
 
-A loose subtitle beside the media file is no candidate at all as soon as the store knows one own act about it:
-fetched, refused while fetching, or uploaded to any site. A receipt at one site closes the file for every site,
-because a text that went up once is no longer the operator's own. A bare sighting is no verdict, and a file
-without a single row stays allowed — that file is the hand copy (F-M1167, F-M1168).
+A loose subtitle beside the media file is no candidate at all as soon as the store knows it as a find: fetched,
+or refused while fetching. A receipt at one site closes that site only, and the other sites stay open, because
+that text is our own and may travel further. A bare sighting is no verdict, and a file without a single row
+stays allowed — that file is the hand copy (F-M1167, F-M1168).
 
 A corrected copy inherits that lock from the original it was formed from (F-M806). The copy beside
 the kept original (slots 51–99) carries different bytes, so the content hash alone cannot recognize
