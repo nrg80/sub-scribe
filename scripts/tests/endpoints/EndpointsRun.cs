@@ -2075,9 +2075,12 @@ internal static class Program
             && coord611.Contains("LastSkipReason = $\"no pack ({altGrund}), the verdict is stored with the files' signature (F-M611)\"", StringComparison.Ordinal)
             && coord611.Contains("LastRefusal = null;", StringComparison.Ordinal));
         Check("F-M611: beide Abbruchwege (vor und nach der Extraktion) hinterlassen ein Urteil",
-            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\",", StringComparison.Ordinal)
+            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\"", StringComparison.Ordinal)
             && coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join\");", StringComparison.Ordinal)
-            && coord611.Contains("Refuse(imdbId, season, lang, hi, \"the files do not carry this language in every aired episode\");", StringComparison.Ordinal));
+            // F-M1175: der dritte Weg — die Sprachfrage der Dateien — schreibt bewusst KEIN Urteil
+            // mehr; der Steckbrief verfaellt von selbst, wenn sich eine Datei aendert.
+            && coord611.Contains("NO verdict is written here", StringComparison.Ordinal)
+            && coord611.Contains("LastRefusal = \"the census does not find this language in every aired episode\";", StringComparison.Ordinal));
         Check("F-M611: die Pipeline reicht die Signatur aus der Planung an den Koordinator",
             up605.Contains("_saisonSignatur[(entry.Key.Item1, entry.Key.Item2)] = saisonSignatur;", StringComparison.Ordinal)
             && up605.Contains("packCoordinator.SeasonSignature =", StringComparison.Ordinal)
@@ -2296,7 +2299,9 @@ internal static class Program
                < coord600.IndexOf("var group = new List<Candidate>(aired.Count);", StringComparison.Ordinal));
         Check("F-M600: das Urteil ist dasselbe wie vorher — es kommt nur frueher",
             upload600.Contains("reason = $\"every track of this language is already refused in the store ({gesperrt.Count})\"", StringComparison.Ordinal)
-            && upload600.Contains("reason = \"no embedded text track for this language and variant\";", StringComparison.Ordinal)
+            // F-M1175: die leere Spurenliste ist kein Urteil mehr — der Steckbrief antwortet an ihrer Stelle.
+            && upload600.Contains("reason = \"the census finds no text track for this language and variant in the file\";", StringComparison.Ordinal)
+            && upload600.Contains("var steckbrief = SeasonCensus(imdbId, season, new[] { episode });", StringComparison.Ordinal)
             && upload600.Contains("return (null, \"every track of this language is already refused in the store\");", StringComparison.Ordinal));
 
         // --- F-M599: die Pack-Phase wird von innen vermessen ----------------------------------------
