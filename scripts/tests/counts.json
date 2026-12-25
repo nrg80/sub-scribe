@@ -2949,6 +2949,12 @@
       "checks": 3,
       "requirement": "F-M1153",
       "title": "Kein reserviertes Original, das die Korrektur nur wiederholt"
+    },
+    "T731": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1157",
+      "title": "Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt"
     }
   }
 }

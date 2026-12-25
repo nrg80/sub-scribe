@@ -71,6 +71,16 @@ public sealed class MovieSubtitlesClient
     public static readonly TimeSpan MovieListLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// F-M1157: the shelf key for a film's OWN page (<c>/movie-&lt;id&gt;.html</c>) — the page that
+    /// lists the entries of every language. It was the only page of this source without a shelf,
+    /// while addic7ed's season page had one since F-M995.
+    /// </summary>
+    public const string MoviePageScope = "page:msub:movie";
+
+    /// <summary>F-M1157: the same hour as the film lists — the page changes no faster.</summary>
+    public static readonly TimeSpan MoviePageLifetime = TimeSpan.FromHours(1);
+
+    /// <summary>
     /// F-M735: the site's language table lives with the source (<c>Sources.Msub.MsubLanguages</c>). Here
     /// only the bridge remains for the callers that hold the fetch in hand anyway.
     /// </summary>
@@ -601,9 +611,21 @@ public sealed class MovieSubtitlesClient
             throw new ArgumentException("movie id must be positive", nameof(movieId));
         }
 
+        string schluessel = movieId.ToString(CultureInfo.InvariantCulture);
+        if (ApiSearchCache.TryGet(MoviePageScope, schluessel, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            return ParseMoviePage(gemerkt);
+        }
+
         var html = await GetTextAsync(
             string.Format(CultureInfo.InvariantCulture, "{0}/movie-{1}.html", BaseUrl, movieId),
             null, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            ApiSearchCache.Put(MoviePageScope, schluessel, html, MoviePageLifetime);
+        }
+
         return ParseMoviePage(html);
     }
 

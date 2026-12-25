@@ -7425,6 +7425,26 @@ internal static class Program
         Check("F-M1156: der Vermerk traegt den Tag, nicht reset_at",
             wyzieStatusQuelle.Contains("Reset = WyzieQuotaState.Fenster(jetzt),", StringComparison.Ordinal),
             "der Vermerk speichert weiter reset_at und erlaubt am selben Tag eine zweite Probe");
+        // F-M1157 (Betreiber 24.12.2026: "Umgehungen schliessen und mst f2m nachziehen"): ein Regal
+        // greift nur, wenn JEDER Leser denselben Weg nimmt; gemessen am 24.12.2026: 87 tvst-Staffelabrufe
+        // bei 52 Seiten und keine einzige Zeile von page:tvst:season:1.
+        var tvstQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        Check("F-M1157: der Sprachbericht liest die Staffelseite aus dem Regal",
+            tvstQuelle1157.Contains("await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
+            && tvstQuelle1157.Split("/tvshow-{1}-{2}.html").Length == 2,
+            "der Sprachbericht holt die Staffelseite weiter selbst — das Regal bleibt leer");
+        var msubQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
+        Check("F-M1157: mst legt die Filmseite ins Regal",
+            msubQuelle1157.Contains("public const string MoviePageScope = \"page:msub:movie\";", StringComparison.Ordinal)
+            && msubQuelle1157.Contains("ApiSearchCache.TryGet(MoviePageScope, schluessel, out string? gemerkt)", StringComparison.Ordinal)
+            && msubQuelle1157.Contains("ApiSearchCache.Put(MoviePageScope, schluessel, html, MoviePageLifetime);", StringComparison.Ordinal),
+            "die Filmseite von mst liegt weiter ohne Regal");
+        var f2mQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
+        Check("F-M1157: f2m legt die Sprachseite ins Regal",
+            f2mQuelle1157.Contains("public const string EntriesPageScope = \"page:subf2m:entries\";", StringComparison.Ordinal)
+            && f2mQuelle1157.Contains("ApiSearchCache.TryGet(EntriesPageScope, schluessel, out string? gemerkt)", StringComparison.Ordinal)
+            && f2mQuelle1157.Contains("ApiSearchCache.Put(EntriesPageScope, schluessel, html, EntriesPageLifetime);", StringComparison.Ordinal),
+            "die Sprachseite von f2m liegt weiter ohne Regal");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),

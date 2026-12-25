@@ -105,3 +105,5 @@
 **T729:** Gleicher Inhalt wird nicht ein zweites Mal geschrieben (F-M1152). **3 Pruefungen** in `endpoints`: die Pruefung steht vor dem Schreiben, verglichen wird der Inhalts-Hash, und die reservierten Originale (51+) zaehlen nicht als Kopie.
 
 **T730:** Kein reserviertes Original, das die Korrektur nur wiederholt (F-M1153). **3 Pruefungen** in `endpoints`: der Verzicht ist der Zweig vor dem Schreiben, verglichen wird der Inhalts-Hash, und die HI-Variante folgt derselben Regel.
+
+**T731:** Ein Regal greift nur, wenn jeder Leser denselben Weg nimmt (F-M1157). **3 Pruefungen** in `endpoints`: der tvst-Sprachbericht ruft `SeasonHtmlAsync` und holt die Staffelseite nicht mehr selbst; mst fragt und fuellt `page:msub:movie`; f2m fragt und fuellt `page:subf2m:entries`.

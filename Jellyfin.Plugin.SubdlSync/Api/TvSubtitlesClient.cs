@@ -2040,27 +2040,11 @@ public sealed class TvSubtitlesClient
             }
         }
 
-        string html;
-        lock (_seasonHtml)
-        {
-            _seasonHtml.TryGetValue((showId, season), out html!);
-        }
-
-        if (string.IsNullOrEmpty(html))
-        {
-            var url = string.Format(
-                CultureInfo.InvariantCulture, "{0}/tvshow-{1}-{2}.html", BaseUrl, showId, season);
-            html = await GetStringAsync(url, null, cancellationToken).ConfigureAwait(false);
-            lock (_seasonHtml)
-            {
-                if (_seasonHtml.Count >= MemoLimit)
-                {
-                    _seasonHtml.Clear();
-                }
-
-                _seasonHtml[(showId, season)] = html;
-            }
-        }
+        // F-M1157: the SAME page the episode list reads. Until here this report fetched
+        // /tvshow-<id>-<season>.html itself and only memoised it in RAM, so the stored page
+        // (F-M995, "page:tvst:season:1") was written or read by nobody: measured on 24.12.2026
+        // there were 87 season-page fetches for 52 pages in one day and not one cache line.
+        string html = await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);
 
         var sprachen = new HashSet<string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(html))

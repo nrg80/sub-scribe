@@ -20,6 +20,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SubScribe.Api;
 
 namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 
@@ -41,6 +42,12 @@ public sealed class Subf2mClient
 {
     /// <summary>The site's address.</summary>
     public const string BaseUrl = "https://subf2m.co";
+
+    /// <summary>F-M1157: the shelf key for a title's language page (<c>/subtitles/&lt;slug&gt;/&lt;code&gt;</c>).</summary>
+    public const string EntriesPageScope = "page:subf2m:entries";
+
+    /// <summary>F-M1157: one hour, like the other page shelves — the page lists, it does not tick.</summary>
+    public static readonly TimeSpan EntriesPageLifetime = TimeSpan.FromHours(1);
 
     /// <summary>Ordinal words of the season pages, as the site writes them.</summary>
     private static readonly string[] Ordinal =
@@ -272,8 +279,22 @@ public sealed class Subf2mClient
     public async Task<IReadOnlyList<Subf2mEintrag>> EntriesAsync(
         string slug, string siteCode, CancellationToken ct)
     {
+        // F-M1157: the language page is the source's hot page (one fetch per title and language)
+        // and it had no shelf at all. Key is the path the page is addressed by.
+        string schluessel = slug + "|" + siteCode;
+        if (ApiSearchCache.TryGet(EntriesPageScope, schluessel, out string? gemerkt)
+            && !string.IsNullOrWhiteSpace(gemerkt))
+        {
+            return ParseEintraege(gemerkt, slug, siteCode);
+        }
+
         string html = await GetStringAsync(
             BaseUrl + "/subtitles/" + slug + "/" + siteCode, ct).ConfigureAwait(false) ?? string.Empty;
+        if (!string.IsNullOrEmpty(html))
+        {
+            ApiSearchCache.Put(EntriesPageScope, schluessel, html, EntriesPageLifetime);
+        }
+
         return ParseEintraege(html, slug, siteCode);
     }
 
