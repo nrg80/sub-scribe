@@ -2550,6 +2550,26 @@ internal static class Program
             pack1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && pack1170.Contains("pack id unknown (F-M1170)", StringComparison.Ordinal));
 
+        // --- F-M1173: die Marken eines Titels kommen aus einer Abfrage -----------------------------
+        var store1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        var seeder1173 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1173: die gebuendelte Ladung filtert ueber den Praefix des Medien-Hash",
+            store1173.Contains("public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)", StringComparison.Ordinal)
+            && store1173.Contains("string prefix = mediaHash + \"|\";", StringComparison.Ordinal)
+            && store1173.Contains("db.Uploads.LoadWhere(e => e.SubjectId.StartsWith(prefix));", StringComparison.Ordinal)
+            && store1173.Contains("db.References.LoadWhere(e => e.SubjectId.StartsWith(prefix));", StringComparison.Ordinal));
+        Check("F-M1173: der Markenleser fragt zuerst das Fenster",
+            store1173.Contains("if (lager != null && _itemPrefix != null && subjectId.StartsWith(_itemPrefix, StringComparison.Ordinal))", StringComparison.Ordinal)
+            && store1173.Contains("if (lager.TryGetValue(schluessel, out var bekannt))", StringComparison.Ordinal));
+        Check("F-M1173: ein Schluessel ausserhalb des Praefixes geht an die Datenbank",
+            store1173.Contains("var upload = db.Uploads.FindByIdDetached(schluessel);", StringComparison.Ordinal)
+            && store1173.Contains("public static void EndItemMarks()", StringComparison.Ordinal)
+            && store1173.Contains("_itemMarks = null;", StringComparison.Ordinal));
+        Check("F-M1173: der Scan schliesst das Fenster auch im Fehlerfall",
+            seeder1173.Contains("Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);", StringComparison.Ordinal)
+            && seeder1173.Contains("Data.SourceStore.EndItemMarks();", StringComparison.Ordinal)
+            && seeder1173.Contains("finally", StringComparison.Ordinal));
+
         // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
         var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));
         var db1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
@@ -2565,7 +2585,7 @@ internal static class Program
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs")).Contains("StoreProbe.MarkRead(StoreProbe.Stop(uhr));", StringComparison.Ordinal));
         var seeder1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1172: die Scan-Zeile trennt Medienhash von der Quellenpruefung",
-            seeder1172.Contains("profil.HashMs += hashMs;", StringComparison.Ordinal)
+            seeder1172.Contains("profil.HashMs += itemTakt.ElapsedMilliseconds - vorHash;", StringComparison.Ordinal)
             && seeder1172.Contains("media hash {Hash} ms, source check {Quellen} ms", StringComparison.Ordinal)
             && seeder1172.Contains("Data.StoreProbe.Take()", StringComparison.Ordinal));
         Check("F-M1172: die Zeile geht mit [D]-Marker bei Information hinaus",
@@ -6921,8 +6941,8 @@ internal static class Program
             "der losgeloeste Schluesselzugriff fehlt");
         Check(
             "F-M1052: MarkOf liest Belege und Urteile losgeloest",
-            store1051.Contains("db.Uploads.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal)
-            && store1051.Contains("db.References.FindByIdDetached(subjectId + \"|\" + source)", StringComparison.Ordinal),
+            store1051.Contains("db.Uploads.FindByIdDetached(schluessel)", StringComparison.Ordinal)
+            && store1051.Contains("db.References.FindByIdDetached(schluessel)", StringComparison.Ordinal),
             "MarkOf laedt weiter die Area");
         // F-M1053: die Spurensuche fragt die Datenbank.
         var hash1053 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));

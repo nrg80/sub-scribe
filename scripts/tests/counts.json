@@ -3021,6 +3021,12 @@
       "checks": 4,
       "requirement": "F-M1172",
       "title": "Der Scan zaehlt nach, was der Speicher getan hat"
+    },
+    "T743": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1173",
+      "title": "Die Marken eines Titels kommen aus einer Abfrage"
     }
   }
 }

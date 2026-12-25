@@ -508,9 +508,22 @@ public sealed class ScribeSeeder
                             System.IO.Path.GetFileName(mediaPath), ex.Message);
                     }
 
-                    var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
-                    long hashMs = itemTakt.ElapsedMilliseconds - vorHash;
-                    profil.HashMs += hashMs;
+                    profil.HashMs += itemTakt.ElapsedMilliseconds - vorHash;
+
+                    // F-M1173: the marks of THIS item are loaded once, in one query per source table —
+                    // the source check then answers every mark question from that load. Measured
+                    // 25.12.2026: 26,028 single lookups at 12.3 ms each (F-M1172).
+                    Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);
+                    List<Configuration.SubtitleProvider> todoQuellen;
+                    try
+                    {
+                        todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
+                    }
+                    finally
+                    {
+                        Data.SourceStore.EndItemMarks();
+                    }
+
                     profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
                     profil.GateItems++;
                     if (todoQuellen.Count > 0)

@@ -3341,6 +3341,29 @@ public sealed class ScribeSet<TEntity>
         return treffer;
     }
 
+    /// <summary>
+    /// F-M1173: many rows by one condition, read from the database in ONE query.
+    /// <para>
+    /// WHY: reading the marks of one item cost 26,028 single lookups per scan — 12.3 ms each,
+    /// 320 s of the 464 s that the source check took (measured 25.12.2026, F-M1172). The index was
+    /// already right; the number of calls was not. One query per item turns 14 lookups into one.
+    /// </para>
+    /// </summary>
+    /// <param name="where">The condition, translated by the database.</param>
+    /// <returns>The rows.</returns>
+    public List<TEntity> LoadWhere(Expression<Func<TEntity, bool>> where)
+    {
+        long uhr = StoreProbe.Start();
+        List<TEntity> zeilen;
+        lock (_db.Gate)
+        {
+            zeilen = _db.Set<TEntity>().AsNoTracking().Where(where).ToList();
+        }
+
+        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);
+        return zeilen;
+    }
+
     /// <summary>One row by its business key, or null.</summary>
     /// <param name="id">Business key.</param>
     /// <returns>The row, or null.</returns>

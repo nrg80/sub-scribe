@@ -561,16 +561,91 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
+        // F-M1173: while an item's marks are loaded, the answer comes from that one load.
+        // Measured 25.12.2026 (F-M1172): 26,028 single lookups per scan, 12.3 ms each — 320 of the
+        // 464 seconds of the source check. The index was right, the CALL COUNT was not.
+        string schluessel = subjectId + "|" + source;
+        var lager = _itemMarks;
+        if (lager != null && _itemPrefix != null && subjectId.StartsWith(_itemPrefix, StringComparison.Ordinal))
+        {
+            if (lager.TryGetValue(schluessel, out var bekannt))
+            {
+                return bekannt;
+            }
+
+            return Mark.Empty(source, MarkKind.Track);
+        }
+
         // F-M1172: the mark read is counted (count and time), because the scan cannot say
         // how much of its "sources" phase is marks until somebody counts them.
         long uhr = StoreProbe.Start();
 
         // F-M1052: reading a mark does not mean loading the area.
-        var upload = db.Uploads.FindByIdDetached(subjectId + "|" + source);
-        var reference = db.References.FindByIdDetached(subjectId + "|" + source);
+        var upload = db.Uploads.FindByIdDetached(schluessel);
+        var reference = db.References.FindByIdDetached(schluessel);
         StoreProbe.MarkRead(StoreProbe.Stop(uhr));
         return Merge(upload, reference, source);
     }
+
+    /// <summary>
+    /// F-M1173: loads every mark of ONE item (all its subject keys, all sources) with one query per
+    /// source table, and answers the following <see cref="MarkOf"/> calls from it.
+    /// <para>
+    /// The window is one item: marks are read there, never written, so nothing can go stale. The
+    /// prefix is the media hash — every subject key of a file starts with it.
+    /// </para>
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <param name="mediaHash">The media hash of the item, or null to leave the cache off.</param>
+    /// <returns>How many marks were loaded.</returns>
+    public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)
+    {
+        EndItemMarks();
+        if (db == null || string.IsNullOrEmpty(mediaHash))
+        {
+            return 0;
+        }
+
+        string prefix = mediaHash + "|";
+        var uploads = db.Uploads.LoadWhere(e => e.SubjectId.StartsWith(prefix));
+        var referenzen = db.References.LoadWhere(e => e.SubjectId.StartsWith(prefix));
+
+        var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
+        foreach (var u in uploads)
+        {
+            lager[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
+        }
+
+        foreach (var r in referenzen)
+        {
+            string k = r.SubjectId + "|" + r.Source;
+            lager.TryGetValue(k, out var bestehend);
+            lager[k] = Merge(null, r, r.Source) with
+            {
+                ClosedAt = bestehend.ClosedAt,
+                Fingerprint = bestehend.Fingerprint,
+                MtimeUnix = bestehend.MtimeUnix,
+                RefusalReason = bestehend.RefusalReason,
+                RefusedAt = bestehend.RefusedAt,
+                RefusalSignature = bestehend.RefusalSignature,
+            };
+        }
+
+        _itemPrefix = prefix;
+        _itemMarks = lager;
+        return lager.Count;
+    }
+
+    /// <summary>F-M1173: closes the window opened by <see cref="BeginItemMarks"/>.</summary>
+    public static void EndItemMarks()
+    {
+        _itemPrefix = null;
+        _itemMarks = null;
+    }
+
+    /// <summary>F-M1173: the marks one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
+    private static string? _itemPrefix;
+    private static Dictionary<string, Mark>? _itemMarks;
 
     /// <summary>
     /// The mark of a TRACK at ONE POSITION: closed means "uploaded for this source",
