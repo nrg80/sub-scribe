@@ -1957,9 +1957,13 @@ public sealed class ScribeSeeder
             // F-M1172 (operator order 25.12.2026: "measurement lines for seeder up and download,
             // debug level in the plugin"): the phases alone could not answer where the time sat —
             // "sources 464 s" names a block, not a cause. This line counts what the store did in it.
+            // Written with the [D] marker at INFORMATION, not at real debug level: Jellyfin filters
+            // a LogDebug record before the sink, so the first version of this line reached no log on
+            // production (measured 25.12.2026, 0 of 160,080 debug records written). The plugin's own
+            // mode stays the switch — the line appears exactly when LogMode is Debug (F-M684).
             var jetzt = Data.StoreProbe.Take();
             var seitStart = jetzt.Minus(ProbeStart);
-            LogUtil.Debug(
+            LogUtil.Detail(
                 logger,
                 "[Sub Scribe-Seed] scan detail ({Direction}, F-M1172): media hash {Hash} ms, source check {Quellen} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
                 direction,

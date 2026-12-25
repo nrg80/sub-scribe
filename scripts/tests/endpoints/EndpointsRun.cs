@@ -2568,8 +2568,8 @@ internal static class Program
             seeder1172.Contains("profil.HashMs += hashMs;", StringComparison.Ordinal)
             && seeder1172.Contains("media hash {Hash} ms, source check {Quellen} ms", StringComparison.Ordinal)
             && seeder1172.Contains("Data.StoreProbe.Take()", StringComparison.Ordinal));
-        Check("F-M1172: die Zeile geht auf Debug-Ebene hinaus",
-            seeder1172.Contains("LogUtil.Debug(", StringComparison.Ordinal)
+        Check("F-M1172: die Zeile geht mit [D]-Marker bei Information hinaus",
+            seeder1172.Contains("LogUtil.Detail(", StringComparison.Ordinal)
             && seeder1172.Contains("[Sub Scribe-Seed] scan detail ({Direction}, F-M1172)", StringComparison.Ordinal));
 
         // --- F-M1171: der zusammengesetzte Schluessel wird als zwei Spalten gesucht ----------------

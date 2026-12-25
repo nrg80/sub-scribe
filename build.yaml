@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.49"
+version: "12.4.3.50"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.50: the scan detail line carries the [D] marker at information level — a real debug record never reached the production log (F-M1172).
   v12.4.3.49: the scan writes a Debug line that counts what the store did — marks, table loads, in-memory finds, projections — so the next optimisation is measured instead of guessed (F-M1172).
   v12.4.3.48: the upload scan reads its marks through the primary-key index instead of scanning the whole table for every mark (F-M1171).
   v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out (F-M1170).
