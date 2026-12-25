@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.46"
+version: "12.4.3.47"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out (F-M1170).
   v12.4.3.46: the language-code switch writes the detected codes into the media file again; the statistics count only real writes (F-M1169).
   v12.4.3.45: an upload receipt closes its own source only; a find row (downloaded or refused) closes every source (F-M1168).
   v12.4.3.44: an upload receipt at any source also blocks a loose subtitle everywhere — only a bare observation does not count (F-M1168).

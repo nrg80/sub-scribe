@@ -374,12 +374,72 @@ public static class SourceTraffic
         => Table.GetOrAdd(string.IsNullOrWhiteSpace(key) ? "?" : key, k => new SourceCounter(k));
 
     /// <summary>
+    /// F-M1170: the sources that ran into their client timeout in THIS run. Operator order 25.12.2026:
+    /// a source that no longer answers goes out for the rest of the run, the remaining sources carry
+    /// the run to its end — and only when every upload-enabled source is out does the run end.
+    /// </summary>
+    private static readonly HashSet<string> OutForRun = new(StringComparer.Ordinal);
+
+    private static readonly object OutForRunLock = new();
+
+    /// <summary>
+    /// F-M1170: marks one source as out for the rest of the run. Called where the timeout happens
+    /// (the audited send), read where the run decides whom to ask.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <returns><c>true</c> when the source was not out yet.</returns>
+    public static bool MarkOutForRun(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        lock (OutForRunLock)
+        {
+            return OutForRun.Add(key);
+        }
+    }
+
+    /// <summary>F-M1170: whether the source is out for the rest of the current run.</summary>
+    /// <param name="key">The source key.</param>
+    /// <returns><c>true</c> when it is out.</returns>
+    public static bool IsOutForRun(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return false;
+        }
+
+        lock (OutForRunLock)
+        {
+            return OutForRun.Contains(key);
+        }
+    }
+
+    /// <summary>F-M1170: the sources that are out in this run, in the order they dropped out.</summary>
+    /// <returns>The keys.</returns>
+    public static IReadOnlyList<string> OutsOfRun()
+    {
+        lock (OutForRunLock)
+        {
+            return OutForRun.ToList();
+        }
+    }
+
+    /// <summary>
     /// F-M684: start of a run — the counters of the named sources stand at zero and the clock runs.
-    /// Sources that are not named keep their state.
+    /// Sources that are not named keep their state. F-M1170: the out-list of the previous run is
+    /// cleared here, a new run asks the failed sources again.
     /// </summary>
     /// <param name="keys">The sources of this run.</param>
     public static void BeginRun(IEnumerable<string>? keys)
     {
+        lock (OutForRunLock)
+        {
+            OutForRun.Clear();
+        }
+
         foreach (string key in keys ?? KnownKeys)
         {
             For(key).Reset();

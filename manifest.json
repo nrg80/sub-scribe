@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.46",
-        "changelog": "v12.4.3.46: the language-code switch writes the detected codes into the media file again; the statistics count only real writes (F-M1169).",
+        "version": "12.4.3.47",
+        "changelog": "v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out (F-M1170).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.46/Jellyfin.Plugin.SubdlSync_12.4.3.46.zip",
-        "checksum": "8f4769419450bb67e5f9688c606e6490",
-        "timestamp": "2026-12-25T11:26:16Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.47-dev/Jellyfin.Plugin.SubdlSync_12.4.3.47.zip",
+        "checksum": "702283f5fb8b1d22f9786aa39d9b157e",
+        "timestamp": "2026-12-25T12:24:09Z"
       }
     ]
   }

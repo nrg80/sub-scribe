@@ -1341,6 +1341,24 @@ public sealed class UploadPipeline : IPackFiller
                 itemIndex + 1, items.Count, item.Name, itemTakt.ElapsedMilliseconds);
             PhaseProbe.Start(_logger, itemIndex + 1, items.Count, item.Name);
             itemTakt.Restart();
+            // F-M1170: the run only ends when EVERY upload-enabled source is out of it. One source that
+            // stopped answering is no reason to drop the run — the others still carry it (operator
+            // order 25.12.2026). This sits on the same lever as F-M590, but asks per source instead of
+            // counting three tracks without an answer.
+            if (!alleQuellenWeg)
+            {
+                var aktiveQuellen = _sources.Keys.Where(_sources.UploadOn).ToList();
+                var draussen = aktiveQuellen.Where(k => !SourceAllowed(k)).ToList();
+                if (aktiveQuellen.Count > 0 && draussen.Count == aktiveQuellen.Count)
+                {
+                    alleQuellenWeg = true;
+                    LogUtil.Normal(
+                        _logger,
+                        "[Sub Scribe] upload: every active source is out of this run ({Sources}) — the run ends here (F-M1170).",
+                        string.Join(", ", draussen));
+                }
+            }
+
             if (alleQuellenWeg)
             {
                 break;
@@ -8522,7 +8540,9 @@ public sealed class UploadPipeline : IPackFiller
     /// </summary>
     /// <param name="key">The source key.</param>
     /// <returns>True when this source may send in this run.</returns>
-    private bool SourceAllowed(string key) => _sources.UploadOn(key) && !_quellenAus.Contains(key);
+    // F-M1170: a source that ran into its client timeout is out for the rest of this run — the shared
+    // list in SourceTraffic carries that, so every path (single track, title ladder, pack) sees it.
+    private bool SourceAllowed(string key) => _sources.UploadOn(key) && !_quellenAus.Contains(key) && !Sources.SourceTraffic.IsOutForRun(key);
 
     /// <summary>F-M769: the capabilities of the source of a stored provider (switches, readiness, peculiarities).</summary>
     /// <param name="provider">The provider.</param>
