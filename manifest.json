@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.38",
-        "changelog": "v12.4.3.38: the two recovery-fire switches sit where they belong — in the download and the upload tab, under the follow-up rounds, not under Expert.",
+        "version": "12.4.3.39",
+        "changelog": "v12.4.3.39: the standing-of-the-store line never appeared — it was written at Debug, which the server filters out before the file; it now rides the plugin's own debug path like every other detail line.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.38-dev/Jellyfin.Plugin.SubdlSync_12.4.3.38.zip",
-        "checksum": "dd16a725354a6251d1cb909263957d22",
-        "timestamp": "2026-12-25T03:30:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.39-dev/Jellyfin.Plugin.SubdlSync_12.4.3.39.zip",
+        "checksum": "384d3e3ba656e6b15695546f4e493b0a",
+        "timestamp": "2026-12-25T04:22:03Z"
       }
     ]
   }
