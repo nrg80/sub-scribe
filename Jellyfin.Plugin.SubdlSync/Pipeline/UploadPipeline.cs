@@ -287,6 +287,12 @@ public sealed class UploadPipeline : IPackFiller
     private ContentHashRegistry Registry => Plugin.Instance?.Registry ?? throw new InvalidOperationException("Plugin not initialized");
     private readonly TmdbImdbResolver _tmdb;
     private readonly PluginConfiguration _config;
+
+    /// <summary>F-M1175: the census of one season, kept for the duration of the run.</summary>
+    private readonly Dictionary<(string ImdbId, int Season), Dictionary<int, HashSet<(string Language, bool Hi)>>> _census = new();
+
+    /// <summary>F-M1175: the episodes the last census question found without the language.</summary>
+    private string _letzteFehlendeFolgen = "-";
     private readonly GlobalRateLimiter _limiter;
 
     /// <summary>
@@ -5434,39 +5440,24 @@ public sealed class UploadPipeline : IPackFiller
                         entry.Key.Item1, entry.Key.Item2, paarTag, urteilDrift);
                 }
 
-                // F-M1174: an empty track list is no statement about the language. Right after arrival
-                // Jellyfin has not looked into the file yet, and the plan wrote "the files do not carry
-                // it" into the store — a verdict that then stuck for good (measured 25.12.2026: 70 of 71
-                // variants refused for tt32375763 while the same files carry 37 languages; after the
-                // verdicts were cleared the very next run found all of them).
-                bool whole = SeasonPack.IsComplete(aired, mitSprache);
-                bool unread = false;
-                if (!whole)
-                {
-                    (whole, unread) = SeasonFileWitness(
-                        entry.Key.Item1, entry.Key.Item2, aired, language, hi);
-                }
+                // F-M1175: the census is the one file witness. The store first; what it does not know
+                // comes from the written finding about the files, never from a live stream question.
+                // No verdict is stored: the census goes stale by itself when a file changes, so a
+                // wrongly refused season cannot stick (measured 25.12.2026: 70 of 71 variants refused
+                // for tt32375763 while the same files carry 37 languages).
+                bool whole = SeasonPack.IsComplete(aired, mitSprache)
+                    || CensusCarries(entry.Key.Item1, entry.Key.Item2, aired, language, hi);
 
                 if (whole)
                 {
                     open.Add((language, hi));
                 }
-                else if (unread)
-                {
-                    LogUtil.PerItem(_config.LogMode,
-                        _logger,
-                        "[Sub Scribe] season pack deferred — {Imdb} S{Season} [{Lang}]: the track list of an episode is not readable yet (Jellyfin has not looked into the file) — nothing judged, the next run asks again.",
-                        entry.Key.Item1, entry.Key.Item2, paarTag);
-                }
                 else
                 {
-                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
-                        entry.Key.Item1, entry.Key.Item2, paarTag, paarSignatur, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack,
-                        "neither the store nor the files of every aired episode carry this language");
                     LogUtil.PerItem(_config.LogMode,
                         _logger,
-                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: neither the store nor the files of every aired episode carry this language — no pack for it, the single uploads of this run are unaffected.",
-                        entry.Key.Item1, entry.Key.Item2, paarTag);
+                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: the store knows {Known} of {Aired} episode(s), the census misses {Missing} — no pack for it, the single uploads of this run are unaffected.",
+                        entry.Key.Item1, entry.Key.Item2, paarTag, mitSprache.Count, aired.Count, _letzteFehlendeFolgen);
                 }
             }
 
@@ -5853,54 +5844,157 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>The candidate, or null when the episode cannot join the pack.</returns>
 
     /// <summary>
-    /// F-M1174: the season's file witness with the third answer — "not readable yet".
-    /// <para>
-    /// The old form answered "no" for every episode whose track list came back empty, and that
-    /// "no" was stored as a verdict. Right after arrival Jellyfin has not looked into the file, so
-    /// the list is empty although the file carries 45 subtitle tracks; the verdict then kept the
-    /// pack away for good.
-    /// </para>
+    /// F-M1175: the census of one season — which subtitle languages each episode's FILE carries,
+    /// read once with ffprobe (no text decoded) and kept in the store until the file changes.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
-    /// <param name="aired">Aired episodes.</param>
-    /// <param name="lang">SubDL language code.</param>
-    /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <returns>Whole = every aired episode carries it; Unknown = at least one could not be read.</returns>
-    private (bool Whole, bool Unknown) SeasonFileWitness(
-        string imdbId, int season, IEnumerable<int> aired, string lang, bool hearingImpaired)
+    /// <param name="aired">Aired episode numbers.</param>
+    /// <returns>Episode to its language set; episodes that could not be read are absent.</returns>
+    private Dictionary<int, HashSet<(string Language, bool Hi)>> SeasonCensus(
+        string imdbId, int season, IEnumerable<int> aired)
     {
-        var carried = new HashSet<int>();
-        bool unknown = false;
-        foreach (int episode in SeasonPack.AiredNumbers(aired))
+        var schluessel = (imdbId, season);
+        if (_census.TryGetValue(schluessel, out var vorhanden))
         {
-            var (traegt, unklar) = FileWitness(imdbId, season, episode, lang, hearingImpaired);
-            unknown |= unklar;
-            if (traegt)
-            {
-                carried.Add(episode);
-            }
+            return vorhanden;
         }
 
-        bool whole = SeasonPack.IsComplete(aired, carried);
-        return (whole, !whole && unknown);
+        var gespeichert = Jellyfin.Plugin.SubScribe.Registry.SeasonCensusStore.Read(
+            Plugin.Instance?.SharedDbContext?.Context, imdbId, season);
+        var ergebnis = new Dictionary<int, HashSet<(string Language, bool Hi)>>();
+        int neuGelesen = 0;
+        long gelesenMs = 0;
+
+        foreach (int episode in SeasonPack.AiredNumbers(aired))
+        {
+            BaseItem? item = EpisodeItem(imdbId, season, episode);
+            if (item?.Path == null)
+            {
+                continue;
+            }
+
+            long laenge = 0;
+            long ticks = 0;
+            try
+            {
+                var datei = new System.IO.FileInfo(item.Path);
+                if (!datei.Exists)
+                {
+                    continue;
+                }
+
+                laenge = datei.Length;
+                ticks = datei.LastWriteTimeUtc.Ticks;
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            if (gespeichert.TryGetValue(episode, out var zeile)
+                && zeile.FileLength == laenge
+                && zeile.FileWrittenTicks == ticks)
+            {
+                ergebnis[episode] = Jellyfin.Plugin.SubScribe.Registry.SeasonCensusStore.Decode(zeile.Languages);
+                continue;
+            }
+
+            var uhr = System.Diagnostics.Stopwatch.StartNew();
+            List<(int Position, string? Language, string? Title, bool Forced, string Codec)>? liste;
+            try
+            {
+                liste = FfmpegTools.ReadSubtitleInventoryAsync(
+                        _ffmpegPath, item.Path, _logger, CancellationToken.None)
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception)
+            {
+                liste = null;
+            }
+
+            uhr.Stop();
+            gelesenMs += uhr.ElapsedMilliseconds;
+            if (liste == null)
+            {
+                // Unreadable is not "carries nothing": the episode stays out of the census and the
+                // next run asks again.
+                continue;
+            }
+
+            neuGelesen++;
+            var sprachen = new HashSet<(string Language, bool Hi)>();
+            foreach (var spur in liste)
+            {
+                if (spur.Forced || !IsTextSubtitleCodec(spur.Codec))
+                {
+                    continue;
+                }
+
+                string? code = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(spur.Language);
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    continue;
+                }
+
+                bool hi = Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsHearingImpairedToken(spur.Title ?? string.Empty);
+                sprachen.Add((code!, hi));
+            }
+
+            Jellyfin.Plugin.SubScribe.Registry.SeasonCensusStore.Put(
+                Plugin.Instance?.SharedDbContext?.Context, imdbId, season, episode, sprachen, laenge, ticks);
+            ergebnis[episode] = sprachen;
+        }
+
+        _census[schluessel] = ergebnis;
+        LogUtil.Normal(
+            _logger,
+            "[Sub Scribe] season census — {Imdb} S{Season}: {Episodes} episode(s) in the book, {Read} newly read in {Ms} ms, {Kept} from the store (F-M1175).",
+            imdbId, season, ergebnis.Count, neuGelesen, gelesenMs, ergebnis.Count - neuGelesen);
+        return ergebnis;
     }
 
     /// <summary>
-    /// F-M1174: what ONE file says about one language, with the answer "not readable yet" when the
-    /// item has no stream list at all. A file that is not in the library and a file whose streams
-    /// are known but carry no such track stay a plain "no".
+    /// F-M1175: does the census carry this language in every aired episode? Sets
+    /// <see cref="_letzteFehlendeFolgen"/> for the log line.
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="aired">Aired episode numbers.</param>
+    /// <param name="lang">Language of the pair.</param>
+    /// <param name="hearingImpaired">HI/SDH variant of the pair.</param>
+    /// <returns>True when every aired episode's file carries it.</returns>
+    private bool CensusCarries(
+        string imdbId, int season, IEnumerable<int> aired, string lang, bool hearingImpaired)
+    {
+        var steckbrief = SeasonCensus(imdbId, season, aired);
+        string kanon = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(lang)
+                       ?? (lang ?? string.Empty).ToUpperInvariant();
+
+        var fehlend = new List<int>();
+        foreach (int episode in SeasonPack.AiredNumbers(aired))
+        {
+            if (!steckbrief.TryGetValue(episode, out var sprachen) || !sprachen.Contains((kanon, hearingImpaired)))
+            {
+                fehlend.Add(episode);
+            }
+        }
+
+        _letzteFehlendeFolgen = fehlend.Count == 0 ? "-" : string.Join(",", fehlend);
+        return fehlend.Count == 0 && steckbrief.Count > 0;
+    }
+
+    /// <summary>
+    /// F-M1175: the library item of one episode, matched by the series IMDb id the way the pack
+    /// phase reads it (F-M433) — never through the episode's own id.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
     /// <param name="episode">Episode number.</param>
-    /// <param name="lang">SubDL language code.</param>
-    /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <returns>Carries = the track is there; Unknown = the file was not looked into yet.</returns>
-    private (bool Carries, bool Unknown) FileWitness(
-        string imdbId, int season, int episode, string lang, bool hearingImpaired)
+    /// <returns>The item, or null when the episode is not in the library.</returns>
+    private BaseItem? EpisodeItem(string imdbId, int season, int episode)
     {
-        BaseItem? item = SeasonItems(imdbId, season).FirstOrDefault(candidate =>
+        return SeasonItems(imdbId, season).FirstOrDefault(candidate =>
         {
             var (candidateImdb, _, candidateSeason, candidateNumber, isSeries) = ResolveIdsRaw(candidate);
             return isSeries
@@ -5908,29 +6002,39 @@ public sealed class UploadPipeline : IPackFiller
                    && candidateSeason == season
                    && string.Equals(candidateImdb, imdbId, StringComparison.OrdinalIgnoreCase);
         });
+    }
 
-        if (item?.Path == null)
+    /// <summary>
+    /// F-M1175: a codec that carries subtitle TEXT. A bitmap track (PGS, VobSub) is no subtitle
+    /// text and does not count for an upload.
+    /// </summary>
+    /// <param name="codec">ffprobe's codec name.</param>
+    /// <returns>True for a text-based subtitle codec.</returns>
+    private static bool IsTextSubtitleCodec(string? codec)
+    {
+        switch ((codec ?? string.Empty).Trim().ToLowerInvariant())
         {
-            return (false, false);
+            case "subrip":
+            case "srt":
+            case "ass":
+            case "ssa":
+            case "mov_text":
+            case "webvtt":
+            case "text":
+            case "ttml":
+            case "subviewer":
+            case "microdvd":
+            case "sami":
+            case "realtext":
+            case "jacosub":
+            case "mpl2":
+            case "pjs":
+            case "stl":
+            case "vplayer":
+                return true;
+            default:
+                return false;
         }
-
-        IEnumerable<MediaStream>? alle;
-        try
-        {
-            alle = _mediaSourceManager.GetMediaStreams(item.Id) ?? item.GetMediaStreams();
-        }
-        catch (Exception)
-        {
-            return (false, true);
-        }
-
-        if (alle == null || !alle.Any())
-        {
-            // Jellyfin has not looked into the file yet — no statement about any language.
-            return (false, true);
-        }
-
-        return (FindFillStreams(item, lang, hearingImpaired).Count > 0, false);
     }
 
     /// <inheritdoc />

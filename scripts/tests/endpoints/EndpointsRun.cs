@@ -2574,25 +2574,39 @@ internal static class Program
             && seeder1173.Contains("Data.SourceStore.EndItemMarks();", StringComparison.Ordinal)
             && seeder1173.Contains("finally", StringComparison.Ordinal));
 
-        // --- F-M1174: eine leere Spurenliste ist keine Aussage ueber die Sprache -------------------
-        var upload1174 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-        Check("F-M1174: die Datei-Pruefung antwortet dreiwertig",
-            upload1174.Contains("private (bool Whole, bool Unknown) SeasonFileWitness(", StringComparison.Ordinal)
-            && upload1174.Contains("private (bool Carries, bool Unknown) FileWitness(", StringComparison.Ordinal)
-            && !upload1174.Contains("SeasonCarriesInFiles", StringComparison.Ordinal));
-        Check("F-M1174: ein Item ohne Spurenliste gilt als noch nicht gelesen",
-            upload1174.Contains("if (alle == null || !alle.Any())", StringComparison.Ordinal)
-            && upload1174.Contains("// Jellyfin has not looked into the file yet", StringComparison.Ordinal)
-            && upload1174.Contains("return (false, true);", StringComparison.Ordinal)
-            && upload1174.Contains("return (FindFillStreams(item, lang, hearingImpaired).Count > 0, false);", StringComparison.Ordinal));
-        Check("F-M1174: der Fall ohne Spurenliste schreibt kein Urteil",
-            upload1174.Contains("else if (unread)", StringComparison.Ordinal)
-            && upload1174.Contains("season pack deferred", StringComparison.Ordinal)
-            && upload1174.Contains("nothing judged, the next run asks again.", StringComparison.Ordinal));
-        Check("F-M1174: nur der belegte Fall schreibt das gespeicherte Urteil",
-            upload1174.Contains("Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(", StringComparison.Ordinal)
-            && upload1174.Contains("season pack skipped — {Imdb} S{Season} [{Lang}]: neither the store nor the files", StringComparison.Ordinal)
-            && upload1174.Contains("(whole, unread) = SeasonFileWitness(", StringComparison.Ordinal));
+        // --- F-M1175: der Steckbrief einer Staffel ersetzt die Frage an Jellyfin -----------------
+        var census1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SeasonCensusStore.cs"));
+        var db1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var ff1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/FfmpegTools.cs"));
+        var upload1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var purge1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SeasonPurge.cs"));
+        Check("F-M1175: der Steckbrief steht als eigene Ablage im Kontext",
+            census1175.Contains("public const string KeyPrefix = \"census|\";", StringComparison.Ordinal)
+            && db1175.Contains("EnsureSeasonCensusTable();", StringComparison.Ordinal)
+            && db1175.Contains("CREATE TABLE IF NOT EXISTS season_census (", StringComparison.Ordinal)
+            && db1175.Contains("public DbSet<SeasonCensusEntity> SeasonCensusRows", StringComparison.Ordinal));
+        Check("F-M1175: gelesen wird mit Kopfzeilen, nicht mit Extraktion",
+            ff1175.Contains("public static async Task<List<(int Position, string? Language, string? Title, bool Forced, string Codec)>?> ReadSubtitleInventoryAsync(", StringComparison.Ordinal)
+            && ff1175.Contains("stream=index,codec_name:stream_tags=language,title:stream_disposition=forced", StringComparison.Ordinal)
+            && !census1175.Contains("ExtractAllAsync", StringComparison.Ordinal));
+        Check("F-M1175: die Liste traegt Sprache und HI-Merkmal",
+            census1175.Contains("public const string HiMark = \"|1\";", StringComparison.Ordinal)
+            && census1175.Contains("public static string Encode(IEnumerable<(string Language, bool Hi)> tracks)", StringComparison.Ordinal)
+            && census1175.Contains("public static HashSet<(string Language, bool Hi)> Decode(string? stored)", StringComparison.Ordinal));
+        Check("F-M1175: die Pack-Entscheidung fragt nur Store und Steckbrief",
+            upload1175.Contains("|| CensusCarries(entry.Key.Item1, entry.Key.Item2, aired, language, hi);", StringComparison.Ordinal)
+            && upload1175.Contains("private Dictionary<int, HashSet<(string Language, bool Hi)>> SeasonCensus(", StringComparison.Ordinal)
+            && upload1175.Contains("season census — {Imdb} S{Season}", StringComparison.Ordinal)
+            && !upload1175.Contains("SeasonFileWitness", StringComparison.Ordinal)
+            && !upload1175.Contains("FileWitness(", StringComparison.Ordinal));
+        Check("F-M1175: die Paar-Ebene schreibt kein \"kein Pack\"-Urteil mehr",
+            !upload1175.Contains("neither the store nor the files", StringComparison.Ordinal)
+            && upload1175.Contains("the store knows {Known} of {Aired} episode(s), the census misses {Missing}", StringComparison.Ordinal));
+        Check("F-M1175: der Steckbrief verfaellt mit der Datei und beim Reset",
+            upload1175.Contains("zeile.FileLength == laenge", StringComparison.Ordinal)
+            && upload1175.Contains("zeile.FileWrittenTicks == ticks", StringComparison.Ordinal)
+            && purge1175.Contains("db.SeasonCensusRows.RemoveRange(steckbrief);", StringComparison.Ordinal)
+            && purge1175.Contains("zahlen[\"census\"] = steckbrief.Count;", StringComparison.Ordinal));
 
         // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
         var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));

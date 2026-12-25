@@ -3030,9 +3030,9 @@
     },
     "T744": {
       "suite": "endpoints",
-      "checks": 4,
-      "requirement": "F-M1174",
-      "title": "Eine leere Spurenliste ist keine Aussage ueber die Sprache"
+      "checks": 6,
+      "requirement": "F-M1175",
+      "title": "Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin"
     }
   }
 }

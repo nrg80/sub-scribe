@@ -118,4 +118,4 @@
 
 **T713:** Die Ampel zeigt waehrend des Laufs den Lauf (F-M1135). **3 Pruefungen** in `endpoints`. Geprueft wird: der Endpunkt liest den Laufzeitzustand, der Zustand wird je Richtung ueberschrieben, und die Zeile daneben zeigt den Takt statt des alten Grundes.
 
-**T744:** Eine leere Spurenliste ist keine Aussage ueber die Sprache (F-M1174). **4 Pruefungen** in `endpoints`. Geprueft wird: die Datei-Pruefung antwortet dreiwertig (da / nicht da / noch nicht gelesen), ein Item ohne Spurenliste gilt als „noch nicht gelesen", der Zweig „noch nicht gelesen" schreibt kein Urteil, und nur der belegte Fall schreibt das gespeicherte Urteil samt Meldung.
+**T744:** Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin (F-M1175). **6 Pruefungen** in `endpoints`. Geprueft wird: die Tabelle steht als eigene Ablage im Kontext, gelesen wird mit Kopfzeilen statt mit Extraktion. Die Liste traegt Sprache und HI-Merkmal, die Pack-Entscheidung fragt nur Store und Steckbrief. Es faellt kein „kein Pack"-Urteil mehr, und der Steckbrief verfaellt mit der Datei und beim Reset der Staffel.
