@@ -3015,6 +3015,12 @@
       "checks": 4,
       "requirement": "F-M1171",
       "title": "A composed key is searched as two columns"
+    },
+    "T742": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1172",
+      "title": "Der Scan zaehlt nach, was der Speicher getan hat"
     }
   }
 }

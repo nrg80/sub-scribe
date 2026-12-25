@@ -3193,10 +3193,16 @@ public sealed class ScribeSet<TEntity>
     /// <returns>The projection, one row per record.</returns>
     public List<TResult> Project<TResult>(Expression<Func<TEntity, TResult>> selector)
     {
+        // F-M1172: counted, so a scan can tell database work from everything else.
+        long uhr = StoreProbe.Start();
+        List<TResult> zeilen;
         lock (_db.Gate)
         {
-            return _db.Set<TEntity>().AsNoTracking().Select(selector).ToList();
+            zeilen = _db.Set<TEntity>().AsNoTracking().Select(selector).ToList();
         }
+
+        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);
+        return zeilen;
     }
 
     /// <summary>
@@ -3215,10 +3221,16 @@ public sealed class ScribeSet<TEntity>
         Expression<Func<TEntity, bool>> where,
         Expression<Func<TEntity, TResult>> selector)
     {
+        // F-M1172: counted, so a scan can tell database work from everything else.
+        long uhr = StoreProbe.Start();
+        List<TResult> zeilen;
         lock (_db.Gate)
         {
-            return _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
+            zeilen = _db.Set<TEntity>().AsNoTracking().Where(where).Select(selector).ToList();
         }
+
+        StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);
+        return zeilen;
     }
 
     /// <summary>
@@ -3317,10 +3329,16 @@ public sealed class ScribeSet<TEntity>
     public IEnumerable<TEntity> Find(Expression<Func<TEntity, bool>> predicate)
     {
         var compiled = predicate.Compile();
+        long uhr = StoreProbe.Start();
+        List<TEntity> treffer;
         lock (_db.Gate)
         {
-            return Rows().Where(compiled).ToList();
+            treffer = Rows().Where(compiled).ToList();
         }
+
+        // F-M1172: an in-memory find over a whole table is the expensive kind — it gets counted.
+        StoreProbe.FindCall(StoreProbe.Stop(uhr), treffer.Count);
+        return treffer;
     }
 
     /// <summary>One row by its business key, or null.</summary>
@@ -3744,7 +3762,10 @@ public sealed class ScribeSet<TEntity>
             // a second read returns that same instance rather than a detached copy that would be
             // re-attached and throw. These areas are small by construction (117 rows measured), so
             // holding them for the context's lifetime is the cheap side of the trade.
+            // F-M1172: a full load is the one thing a scan must not do per item — it gets counted.
+            long uhr = StoreProbe.Start();
             _rowCache = _db.Set<TEntity>().ToList();
+            StoreProbe.RowLoad(StoreProbe.Stop(uhr), _rowCache.Count);
             _dirty = false;
         }
 

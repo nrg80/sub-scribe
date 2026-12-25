@@ -561,9 +561,14 @@ public static class SourceStore
             return Mark.Empty(source, MarkKind.Track);
         }
 
+        // F-M1172: the mark read is counted (count and time), because the scan cannot say
+        // how much of its "sources" phase is marks until somebody counts them.
+        long uhr = StoreProbe.Start();
+
         // F-M1052: reading a mark does not mean loading the area.
         var upload = db.Uploads.FindByIdDetached(subjectId + "|" + source);
         var reference = db.References.FindByIdDetached(subjectId + "|" + source);
+        StoreProbe.MarkRead(StoreProbe.Stop(uhr));
         return Merge(upload, reference, source);
     }
 

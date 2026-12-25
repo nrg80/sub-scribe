@@ -2550,6 +2550,28 @@ internal static class Program
             pack1170.Contains("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal)
             && pack1170.Contains("pack id unknown (F-M1170)", StringComparison.Ordinal));
 
+        // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
+        var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));
+        var db1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        Check("F-M1172: der Zaehler kennt Marken, Tabellen-Vollstaende, Suchen und Projektionen",
+            probe1172.Contains("public static void MarkRead(long ms)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void RowLoad(long ms, int rows)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void FindCall(long ms, int rows)", StringComparison.Ordinal)
+            && probe1172.Contains("public static void ProjectCall(long ms, int rows)", StringComparison.Ordinal));
+        Check("F-M1172: alle vier Stellen fuehren den Zaehler",
+            db1172.Contains("StoreProbe.RowLoad(StoreProbe.Stop(uhr), _rowCache.Count);", StringComparison.Ordinal)
+            && db1172.Contains("StoreProbe.FindCall(StoreProbe.Stop(uhr), treffer.Count);", StringComparison.Ordinal)
+            && db1172.Contains("StoreProbe.ProjectCall(StoreProbe.Stop(uhr), zeilen.Count);", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs")).Contains("StoreProbe.MarkRead(StoreProbe.Stop(uhr));", StringComparison.Ordinal));
+        var seeder1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1172: die Scan-Zeile trennt Medienhash von der Quellenpruefung",
+            seeder1172.Contains("profil.HashMs += hashMs;", StringComparison.Ordinal)
+            && seeder1172.Contains("media hash {Hash} ms, source check {Quellen} ms", StringComparison.Ordinal)
+            && seeder1172.Contains("Data.StoreProbe.Take()", StringComparison.Ordinal));
+        Check("F-M1172: die Zeile geht auf Debug-Ebene hinaus",
+            seeder1172.Contains("LogUtil.Debug(", StringComparison.Ordinal)
+            && seeder1172.Contains("[Sub Scribe-Seed] scan detail ({Direction}, F-M1172)", StringComparison.Ordinal));
+
         // --- F-M1171: der zusammengesetzte Schluessel wird als zwei Spalten gesucht ----------------
         var dbContext1171 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         Check("F-M1171: der Satz traegt den Paar-Ausdruck neben dem uebersetzbaren",

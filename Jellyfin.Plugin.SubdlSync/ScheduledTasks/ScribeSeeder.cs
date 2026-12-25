@@ -296,7 +296,11 @@ public sealed class ScribeSeeder
             // would be guesswork. Seven numbers per scan, one line at the end, no behaviour changed.
             _scanRegistry = null;   // F-M1017: je Scan ein frischer Registry-Zugriff
             Registry.ContentHashRegistry.ResetGateStats();   // F-M1019
-            var profil = new ScanProfile { AllocatedAtStart = GC.GetTotalAllocatedBytes(false) }; // F-M1088
+            var profil = new ScanProfile
+            {
+                AllocatedAtStart = GC.GetTotalAllocatedBytes(false), // F-M1088
+                ProbeStart = Data.StoreProbe.Take(),             // F-M1172
+            };
             var listeTakt = System.Diagnostics.Stopwatch.StartNew();
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
@@ -486,6 +490,7 @@ public sealed class ScribeSeeder
                     // then stands only in the tvst queue — SubDL and mst no longer hold it open.
                     // F-M1017: ONE hash per episode, afterwards only passed through.
                     string? hashDerFolge = null;
+                    long vorHash = itemTakt.ElapsedMilliseconds;
                     try
                     {
                         // F-M1075 (operator 16.12.2026: "It is a waste for a small
@@ -504,6 +509,8 @@ public sealed class ScribeSeeder
                     }
 
                     var todoQuellen = UploadTodoSources(item, mediaPath, config, itemStreams, itemLoose, hashDerFolge);
+                    long hashMs = itemTakt.ElapsedMilliseconds - vorHash;
+                    profil.HashMs += hashMs;
                     profil.QuellenMs += itemTakt.ElapsedMilliseconds - vorQuellen;
                     profil.GateItems++;
                     if (todoQuellen.Count > 0)
@@ -1904,6 +1911,12 @@ public sealed class ScribeSeeder
         /// <summary>F-M1016: the source check per item (UploadTodoSources).</summary>
         public long QuellenMs { get; set; }
 
+        /// <summary>F-M1172: the part of <see cref="QuellenMs"/> that went into the media hash.</summary>
+        public long HashMs { get; set; }
+
+        /// <summary>F-M1172: the store counters when the scan started, for the difference.</summary>
+        public Data.StoreProbe.Snapshot ProbeStart { get; set; }
+
         /// <summary>F-M1016: how many items even entered the upload gate.</summary>
         public int GateItems { get; set; }
 
@@ -1940,6 +1953,33 @@ public sealed class ScribeSeeder
                 logger,
                 "[Sub Scribe-Seed] scan allocation (F-M1088): {Mb:0.0} MB for {Items} item(s), {PerItem:0.00} MB each",
                 allocMb, Items, Items == 0 ? 0 : allocMb / Items);
+
+            // F-M1172 (operator order 25.12.2026: "measurement lines for seeder up and download,
+            // debug level in the plugin"): the phases alone could not answer where the time sat —
+            // "sources 464 s" names a block, not a cause. This line counts what the store did in it.
+            var jetzt = Data.StoreProbe.Take();
+            var seitStart = jetzt.Minus(ProbeStart);
+            LogUtil.Debug(
+                logger,
+                "[Sub Scribe-Seed] scan detail ({Direction}, F-M1172): media hash {Hash} ms, source check {Quellen} ms of {GateItems} item(s) ({PerItem:0} ms each) — store: marks {Marks} in {MarkMs} ms ({PerMark:0.0} ms each), table loads {Loads} with {Rows} row(s) in {LoadMs} ms, in-memory finds {Finds} with {FindRows} row(s) in {FindMs} ms, projections {Projs} with {ProjRows} row(s) in {ProjMs} ms, database total {DbMs} ms",
+                direction,
+                HashMs,
+                QuellenMs,
+                GateItems,
+                GateItems == 0 ? 0 : (double)QuellenMs / GateItems,
+                seitStart.MarkReads,
+                seitStart.MarkMs,
+                seitStart.MarkReads == 0 ? 0 : (double)seitStart.MarkMs / seitStart.MarkReads,
+                seitStart.RowLoads,
+                seitStart.RowRows,
+                seitStart.RowMs,
+                seitStart.FindCalls,
+                seitStart.FindRows,
+                seitStart.FindMs,
+                seitStart.ProjectCalls,
+                seitStart.ProjectRows,
+                seitStart.ProjectMs,
+                seitStart.MarkMs + seitStart.RowMs + seitStart.FindMs + seitStart.ProjectMs);
             var fragen = Registry.ContentHashRegistry.GateStats();
             if (fragen != null)
             {
