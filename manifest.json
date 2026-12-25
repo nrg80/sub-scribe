@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.42",
-        "changelog": "v12.4.3.42: a loose subtitle file that the store knows in any way is no longer uploaded — only a file without a single row counts as the operator's own copy (F-M1167).",
+        "version": "12.4.3.43",
+        "changelog": "v12.4.3.43: a loose subtitle is no own candidate once the store knows it as a find; an upload receipt still counts per source only (F-M1167, F-M1168).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.42-dev/Jellyfin.Plugin.SubdlSync_12.4.3.42.zip",
-        "checksum": "5f95148c760fdab885b91ce7d72f9fa9",
-        "timestamp": "2026-12-25T07:36:04Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.43-dev/Jellyfin.Plugin.SubdlSync_12.4.3.43.zip",
+        "checksum": "6e769b560918b85a3d21ddbf6161cb84",
+        "timestamp": "2026-12-25T07:44:37Z"
       }
     ]
   }
