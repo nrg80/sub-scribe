@@ -7470,6 +7470,15 @@ internal static class Program
             new[] { "Api/TvSubtitlesClient.cs", "Api/MovieSubtitlesClient.cs", "Sources/Addic7ed/Addic7edClient.cs", "Sources/Subf2m/Subf2mClient.cs", "Sources/Yts/YtsClient.cs" }
                 .All(f => ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", f)).Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)),
             "mindestens eine HTML-Quelle geht weiter direkt ans Netz");
+        // F-M1162: a shelf call without the logger is a silent call — measured 25.12.: yts, addic7ed
+        // and moviesubtitles read and wrote pages, yet not one line of theirs appeared in the log.
+        Check("F-M1162: jede Seite meldet sich im Log",
+            new[] { "Api/TvSubtitlesClient.cs", "Api/MovieSubtitlesClient.cs", "Sources/Addic7ed/Addic7edClient.cs", "Sources/Subf2m/Subf2mClient.cs", "Sources/Yts/YtsClient.cs" }
+                .All(f => ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", f)) is var q
+                    && q.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+                    && q.Contains("_logger).ConfigureAwait(false);", StringComparison.Ordinal)
+                       || q.Contains("Logger).ConfigureAwait(false);", StringComparison.Ordinal)),
+            "eine HTML-Quelle liest das Regal ohne Logger — ihr Seitenverkehr bleibt unsichtbar");
         Check("F-M1162: keine Seite wird zweimal gehalten",
             HtmlShelfQuelle.Contains("public static void Put(string url, string? body, TimeSpan? lifetime = null)", StringComparison.Ordinal)
             && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs")).Contains("MoviePageScope, schluessel", StringComparison.Ordinal),

@@ -96,16 +96,20 @@ public sealed class YtsClient
 
     private readonly HttpClient _http;
     private readonly Action<string>? _trace;
+    private readonly Microsoft.Extensions.Logging.ILogger? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="YtsClient"/> class.
     /// </summary>
     /// <param name="http">The run's HttpClient — passed in, never built here (F-M547).</param>
     /// <param name="trace">Optional recorder (diagnostics only).</param>
-    public YtsClient(HttpClient http, Action<string>? trace = null)
+    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    public YtsClient(HttpClient http, Action<string>? trace = null,
+        Microsoft.Extensions.Logging.ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _trace = trace;
+        _logger = logger;
     }
 
     /// <summary>Gets the status of the last response (0 = no fetch).</summary>
@@ -144,7 +148,8 @@ public sealed class YtsClient
 
                 return new HtmlShelf.Fetch(stand, await a.Content.ReadAsStringAsync(token).ConfigureAwait(false));
             },
-            ct).ConfigureAwait(false);
+            ct,
+            _logger).ConfigureAwait(false);
 
         LastStatus = geholt.Status;
 

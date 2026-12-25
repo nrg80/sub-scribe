@@ -22,6 +22,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Pipeline;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
@@ -264,6 +265,7 @@ public sealed class MovieSubtitlesClient
         "^(the|a|an)\\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly HttpClient _http;
+    private readonly ILogger? _logger;
 
     /// <summary>
     /// F-M521: the debug channel for moviesubtitles.org — same two lines per request as the series
@@ -280,9 +282,11 @@ public sealed class MovieSubtitlesClient
     /// </summary>
     /// <param name="http">The HttpClient to use. <see cref="ScribeApiClient.NewHttpClient"/> gives one
     /// that identifies itself as this plugin; a caller may pass its own for a test.</param>
-    public MovieSubtitlesClient(HttpClient http)
+    /// <param name="logger">For the page shelf's read and write lines (F-M1162).</param>
+    public MovieSubtitlesClient(HttpClient http, ILogger? logger = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
+        _logger = logger;
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
         {
             // The site does not check the user agent (measured: same bytes with and without), but it
@@ -2005,7 +2009,8 @@ public sealed class MovieSubtitlesClient
                 byte[]? bytes = await BodyLimit.ReadAsync(antwort, BodyLimit.Text, token).ConfigureAwait(false);
                 return new HtmlShelf.Fetch(stand, bytes is null ? null : Encoding.UTF8.GetString(bytes));
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            _logger).ConfigureAwait(false);
 
         if (!tolerateErrorStatus && (geholt.Status < 200 || geholt.Status > 299))
         {

@@ -116,7 +116,7 @@ public sealed class MsubEngine : ISourceEngine
     public MsubEngine(MovieSubtitlesClient? client, SourceEngineContext context, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
-        _client = client ?? new MovieSubtitlesClient(context.Http);
+        _client = client ?? new MovieSubtitlesClient(context.Http, context.Logger);
         _weg = new Api.Endpoints.MovieSubtitlesDownloadEndpoint(_client, context.Logger);
         Settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
         // F-M695: the site requires no access — there is nothing to read.

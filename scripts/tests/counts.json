@@ -2982,7 +2982,7 @@
     },
     "T736": {
       "suite": "endpoints",
-      "checks": 4,
+      "checks": 5,
       "requirement": "F-M1162",
       "title": "Ein Tor fuer jede HTML-Seite"
     },
