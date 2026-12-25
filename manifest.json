@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.39",
-        "changelog": "v12.4.3.39: the standing-of-the-store line never appeared — it was written at Debug, which the server filters out before the file; it now rides the plugin's own debug path like every other detail line.",
+        "version": "12.4.3.41",
+        "changelog": "v12.4.3.41: the subsource day bar no longer borrows the hour's verdict, and every reset line now names its date and time the way the rest of the page does (F-M1164, F-M1165).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.39-dev/Jellyfin.Plugin.SubdlSync_12.4.3.39.zip",
-        "checksum": "384d3e3ba656e6b15695546f4e493b0a",
-        "timestamp": "2026-12-25T04:22:03Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.41-dev/Jellyfin.Plugin.SubdlSync_12.4.3.41.zip",
+        "checksum": "67ff8732b86b09aac04aac8d69222b67",
+        "timestamp": "2026-12-25T06:52:59Z"
       }
     ]
   }
