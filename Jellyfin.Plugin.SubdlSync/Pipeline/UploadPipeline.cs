@@ -5434,11 +5434,29 @@ public sealed class UploadPipeline : IPackFiller
                         entry.Key.Item1, entry.Key.Item2, paarTag, urteilDrift);
                 }
 
-                bool whole = SeasonPack.IsComplete(aired, mitSprache)
-                    || SeasonCarriesInFiles(entry.Key.Item1, entry.Key.Item2, aired, language, hi);
+                // F-M1174: an empty track list is no statement about the language. Right after arrival
+                // Jellyfin has not looked into the file yet, and the plan wrote "the files do not carry
+                // it" into the store — a verdict that then stuck for good (measured 25.12.2026: 70 of 71
+                // variants refused for tt32375763 while the same files carry 37 languages; after the
+                // verdicts were cleared the very next run found all of them).
+                bool whole = SeasonPack.IsComplete(aired, mitSprache);
+                bool unread = false;
+                if (!whole)
+                {
+                    (whole, unread) = SeasonFileWitness(
+                        entry.Key.Item1, entry.Key.Item2, aired, language, hi);
+                }
+
                 if (whole)
                 {
                     open.Add((language, hi));
+                }
+                else if (unread)
+                {
+                    LogUtil.PerItem(_config.LogMode,
+                        _logger,
+                        "[Sub Scribe] season pack deferred — {Imdb} S{Season} [{Lang}]: the track list of an episode is not readable yet (Jellyfin has not looked into the file) — nothing judged, the next run asks again.",
+                        entry.Key.Item1, entry.Key.Item2, paarTag);
                 }
                 else
                 {
@@ -5833,29 +5851,86 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="hearingImpaired">HI/SDH variant the pack is built for.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The candidate, or null when the episode cannot join the pack.</returns>
+
     /// <summary>
-    /// F-M433: do the files of a season carry this language in every aired episode? Cheap — stream lists,
-    /// no extraction. Used where a pack would otherwise be refused on the store's word alone.
+    /// F-M1174: the season's file witness with the third answer — "not readable yet".
+    /// <para>
+    /// The old form answered "no" for every episode whose track list came back empty, and that
+    /// "no" was stored as a verdict. Right after arrival Jellyfin has not looked into the file, so
+    /// the list is empty although the file carries 45 subtitle tracks; the verdict then kept the
+    /// pack away for good.
+    /// </para>
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
     /// <param name="aired">Aired episodes.</param>
     /// <param name="lang">SubDL language code.</param>
     /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <returns>True when every aired episode's file carries the language.</returns>
-    private bool SeasonCarriesInFiles(
+    /// <returns>Whole = every aired episode carries it; Unknown = at least one could not be read.</returns>
+    private (bool Whole, bool Unknown) SeasonFileWitness(
         string imdbId, int season, IEnumerable<int> aired, string lang, bool hearingImpaired)
     {
         var carried = new HashSet<int>();
+        bool unknown = false;
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
-            if (FileCarriesLanguage(imdbId, season, episode, lang, hearingImpaired))
+            var (traegt, unklar) = FileWitness(imdbId, season, episode, lang, hearingImpaired);
+            unknown |= unklar;
+            if (traegt)
             {
                 carried.Add(episode);
             }
         }
 
-        return SeasonPack.IsComplete(aired, carried);
+        bool whole = SeasonPack.IsComplete(aired, carried);
+        return (whole, !whole && unknown);
+    }
+
+    /// <summary>
+    /// F-M1174: what ONE file says about one language, with the answer "not readable yet" when the
+    /// item has no stream list at all. A file that is not in the library and a file whose streams
+    /// are known but carry no such track stay a plain "no".
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="episode">Episode number.</param>
+    /// <param name="lang">SubDL language code.</param>
+    /// <param name="hearingImpaired">HI/SDH variant.</param>
+    /// <returns>Carries = the track is there; Unknown = the file was not looked into yet.</returns>
+    private (bool Carries, bool Unknown) FileWitness(
+        string imdbId, int season, int episode, string lang, bool hearingImpaired)
+    {
+        BaseItem? item = SeasonItems(imdbId, season).FirstOrDefault(candidate =>
+        {
+            var (candidateImdb, _, candidateSeason, candidateNumber, isSeries) = ResolveIdsRaw(candidate);
+            return isSeries
+                   && candidateNumber == episode
+                   && candidateSeason == season
+                   && string.Equals(candidateImdb, imdbId, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (item?.Path == null)
+        {
+            return (false, false);
+        }
+
+        IEnumerable<MediaStream>? alle;
+        try
+        {
+            alle = _mediaSourceManager.GetMediaStreams(item.Id) ?? item.GetMediaStreams();
+        }
+        catch (Exception)
+        {
+            return (false, true);
+        }
+
+        if (alle == null || !alle.Any())
+        {
+            // Jellyfin has not looked into the file yet — no statement about any language.
+            return (false, true);
+        }
+
+        return (FindFillStreams(item, lang, hearingImpaired).Count > 0, false);
     }
 
     /// <inheritdoc />

@@ -2574,6 +2574,26 @@ internal static class Program
             && seeder1173.Contains("Data.SourceStore.EndItemMarks();", StringComparison.Ordinal)
             && seeder1173.Contains("finally", StringComparison.Ordinal));
 
+        // --- F-M1174: eine leere Spurenliste ist keine Aussage ueber die Sprache -------------------
+        var upload1174 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1174: die Datei-Pruefung antwortet dreiwertig",
+            upload1174.Contains("private (bool Whole, bool Unknown) SeasonFileWitness(", StringComparison.Ordinal)
+            && upload1174.Contains("private (bool Carries, bool Unknown) FileWitness(", StringComparison.Ordinal)
+            && !upload1174.Contains("SeasonCarriesInFiles", StringComparison.Ordinal));
+        Check("F-M1174: ein Item ohne Spurenliste gilt als noch nicht gelesen",
+            upload1174.Contains("if (alle == null || !alle.Any())", StringComparison.Ordinal)
+            && upload1174.Contains("// Jellyfin has not looked into the file yet", StringComparison.Ordinal)
+            && upload1174.Contains("return (false, true);", StringComparison.Ordinal)
+            && upload1174.Contains("return (FindFillStreams(item, lang, hearingImpaired).Count > 0, false);", StringComparison.Ordinal));
+        Check("F-M1174: der Fall ohne Spurenliste schreibt kein Urteil",
+            upload1174.Contains("else if (unread)", StringComparison.Ordinal)
+            && upload1174.Contains("season pack deferred", StringComparison.Ordinal)
+            && upload1174.Contains("nothing judged, the next run asks again.", StringComparison.Ordinal));
+        Check("F-M1174: nur der belegte Fall schreibt das gespeicherte Urteil",
+            upload1174.Contains("Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(", StringComparison.Ordinal)
+            && upload1174.Contains("season pack skipped — {Imdb} S{Season} [{Lang}]: neither the store nor the files", StringComparison.Ordinal)
+            && upload1174.Contains("(whole, unread) = SeasonFileWitness(", StringComparison.Ordinal));
+
         // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
         var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));
         var db1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));

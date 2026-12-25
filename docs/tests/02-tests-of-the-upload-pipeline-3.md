@@ -117,3 +117,5 @@
 **T691:** Die Quittung haengt an der Folge (F-M1111). **2 Pruefungen** in `endpoints`: der Folgenschluessel wird gebildet, und die Skip-Frage liest ihn vor der Dateiebene.
 
 **T713:** Die Ampel zeigt waehrend des Laufs den Lauf (F-M1135). **3 Pruefungen** in `endpoints`. Geprueft wird: der Endpunkt liest den Laufzeitzustand, der Zustand wird je Richtung ueberschrieben, und die Zeile daneben zeigt den Takt statt des alten Grundes.
+
+**T744:** Eine leere Spurenliste ist keine Aussage ueber die Sprache (F-M1174). **4 Pruefungen** in `endpoints`. Geprueft wird: die Datei-Pruefung antwortet dreiwertig (da / nicht da / noch nicht gelesen), ein Item ohne Spurenliste gilt als „noch nicht gelesen", der Zweig „noch nicht gelesen" schreibt kein Urteil, und nur der belegte Fall schreibt das gespeicherte Urteil samt Meldung.

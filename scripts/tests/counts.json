@@ -3027,6 +3027,12 @@
       "checks": 4,
       "requirement": "F-M1173",
       "title": "Die Marken eines Titels kommen aus einer Abfrage"
+    },
+    "T744": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1174",
+      "title": "Eine leere Spurenliste ist keine Aussage ueber die Sprache"
     }
   }
 }
