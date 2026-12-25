@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.33",
-        "changelog": "v12.4.3.33: opensubtitles.com was still usable without an account and advertised five free downloads a day; the source now requires an API key and a login, and the login line warns what is missing.",
+        "version": "12.4.3.37",
+        "changelog": "v12.4.3.37: the run now says what the store holds, per area, on debug — including the page shelf that came with the one gate.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.33-dev/Jellyfin.Plugin.SubdlSync_12.4.3.33.zip",
-        "checksum": "cf854427d3047d2e1539db86c2a6221f",
-        "timestamp": "2026-12-25T02:02:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.37-dev/Jellyfin.Plugin.SubdlSync_12.4.3.37.zip",
+        "checksum": "6ef408e448f15977971ff57d8b13c5e1",
+        "timestamp": "2026-12-25T03:18:35Z"
       }
     ]
   }
