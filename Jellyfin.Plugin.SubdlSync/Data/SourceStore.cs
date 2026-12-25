@@ -648,15 +648,23 @@ public static class SourceStore
         {
             string k = r.SubjectId + "|" + r.Source;
             lager.TryGetValue(k, out var bestehend);
-            lager[k] = Merge(null, r, r.Source) with
-            {
-                ClosedAt = bestehend.ClosedAt,
-                Fingerprint = bestehend.Fingerprint,
-                MtimeUnix = bestehend.MtimeUnix,
-                RefusalReason = bestehend.RefusalReason,
-                RefusedAt = bestehend.RefusedAt,
-                RefusalSignature = bestehend.RefusalSignature,
-            };
+            var nurReferenz = Merge(null, r, r.Source);
+
+            // F-M1173: eine Referenz ohne Beleg ist der Normalfall (nur ein Fund, keine Abgabe).
+            // Der Zugriff auf das fehlende Beleg-Objekt hat den ersten Lauf abgebrochen —
+            // gemessen 25.12.2026: "Library scan failed: Object reference not set to an instance of an object"
+            // nach zehn Sekunden.
+            lager[k] = bestehend == null
+                ? nurReferenz
+                : nurReferenz with
+                {
+                    ClosedAt = bestehend.ClosedAt,
+                    Fingerprint = bestehend.Fingerprint,
+                    MtimeUnix = bestehend.MtimeUnix,
+                    RefusalReason = bestehend.RefusalReason,
+                    RefusedAt = bestehend.RefusedAt,
+                    RefusalSignature = bestehend.RefusalSignature,
+                };
         }
 
         _itemPrefixes = praefixe;
