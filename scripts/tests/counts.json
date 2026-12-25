@@ -2973,6 +2973,12 @@
       "checks": 5,
       "requirement": "F-M1160",
       "title": "Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus"
+    },
+    "T735": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1161",
+      "title": "wyzie-Reset-Ping zum Fensterbeginn plus 5 bis 20 Minuten"
     }
   }
 }

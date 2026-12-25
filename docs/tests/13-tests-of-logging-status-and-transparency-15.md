@@ -110,4 +110,6 @@
 
 **T732:** Ein Name, den die Quelle nie sieht, faellt aus dem Schluessel (F-M1158). **3 Pruefungen** in `endpoints`: `KeyOf` laesst den Namen bei `SearchesByName = false` und vorhandener Kennung fallen, die Huelle reicht den Schalter der Quelle durch, und subdl steht auf `SearchesByName = false`.
 
-**T734:** Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus (F-M1160). **5 Pruefungen** in `endpoints`: beide Konfigurationsfelder gibt es mit Vorgabe an, der Tag- und der Stundenzweig pruefen den Schalter vor dem Stellen, ein bereits gestelltes Feuer wird bei ausgeschaltetem Schalter verworfen statt bedient, die Worker-Zeile meldet dann keinen Termin mehr, und die Seite traegt je ein Kaestchen in beiden Abschnitten.
+**T734:** Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus (F-M1160). **5 Pruefungen** in `endpoints`. Beide Konfigurationsfelder gibt es mit Vorgabe an. Tag- und Stundenzweig pruefen den Schalter vor dem Stellen. Ein gestelltes Feuer wird bei aus verworfen statt bedient. Die Worker-Zeile meldet dann keinen Termin mehr. Die Seite traegt je ein Kaestchen in beiden Abschnitten.
+
+**T735:** wyzie-Reset-Ping (F-M1161). **4 Pruefungen** in `endpoints`. Die Engine hat `ResetPingAsync` und schreibt den Vermerk vor der Anfrage. Ohne Schluessel geht nichts hinaus. Der Scheduler rechnet den Termin als Fensterbeginn plus 5 bis 10 Minuten und merkt sich den Tag.

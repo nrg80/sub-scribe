@@ -7477,6 +7477,27 @@ internal static class Program
             koord1160.Contains("Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).", StringComparison.Ordinal)
             && koord1160.Contains("_hourFireDownloadSources.Clear();", StringComparison.Ordinal),
             "ein gestelltes Feuer ueberlebt das Ausschalten");
+        // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
+        // 20 Minuten, falls wyzie konfiguriert ist").
+        var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1161: die Engine kann den Ping selbst",
+            wyzie1161.Contains("public async Task<string> ResetPingAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && wyzie1161.Contains("public bool HasKey => _key.Length > 0;", StringComparison.Ordinal),
+            "ResetPingAsync oder HasKey fehlt");
+        Check("F-M1161: der Vermerk steht VOR der Anfrage",
+            wyzie1161.IndexOf("Pending = true,", StringComparison.Ordinal) < wyzie1161.IndexOf("SearchAsync(\n                ResetPingTitle", StringComparison.Ordinal) + 1
+            || wyzie1161.IndexOf("Pending = true", StringComparison.Ordinal) < wyzie1161.IndexOf("ResetPingTitle,", StringComparison.Ordinal),
+            "der Vermerk wird nach der Anfrage geschrieben");
+        Check("F-M1161: ohne Schluessel geht nichts hinaus",
+            wyzie1161.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
+            && wyzie1161.Contains("no key — nothing to ping", StringComparison.Ordinal),
+            "der Ping prueft den Schluessel nicht");
+        Check("F-M1161: der Termin ist Fensterbeginn plus 5 bis 10 Minuten, einmal je Tag",
+            koord1160.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
+            && koord1160.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
+            && koord1160.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
+            && koord1160.Contains("_wyziePingMarker", StringComparison.Ordinal),
+            "der Zeitgeber fehlt oder ist nicht auf einen Lauf je Tag begrenzt");
         Check("F-M1160: die Worker-Zeile meldet bei aus kein Feuer",
             koord1160.Contains("if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)", StringComparison.Ordinal)
             && koord1160.Contains("if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)", StringComparison.Ordinal),
