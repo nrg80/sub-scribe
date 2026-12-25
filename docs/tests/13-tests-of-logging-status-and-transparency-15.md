@@ -120,4 +120,4 @@
 
 **T738:** Der Balken zeigt die Wahrheit seines eigenen Topfes (F-M1164). **3 Pruefungen** in `endpoints`: `SourceQuotaAnswer` traegt eine Balkenzeile `BarRow`, die leere Stunde gibt dem Tagesbalken seine eigenen Zahlen statt Urteil und Frist der Stunde, und der Quotendienst baut die Reihe aus `BarRow`.
 
-**T739:** Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt (F-M1167/F-M1168). **3 Pruefungen** in `endpoints`: das Tor fragt Herkunft **oder** Fund-Spur, die alte Herkunft-only-Abfrage steht nicht mehr im Code, und die Upload-Quittung bleibt eine Frage je Quelle; dazu `HasFetchTrace`, das nur `downloaded` und `rejected` zaehlt.
+**T739:** Eine lose Datei ist kein eigener Kandidat, sobald der Bestand einen eigenen Vorgang zu ihr kennt (F-M1167/F-M1168). **3 Pruefungen** in `endpoints`: das Tor fragt Herkunft **oder** Vorgang, die alte Herkunft-only-Abfrage steht nicht mehr im Code, und `HasOwnVerdict` zaehlt geholt, abgelehnt und hochgeladen — die blosse Beobachtung nicht.

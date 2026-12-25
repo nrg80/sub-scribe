@@ -2977,25 +2977,24 @@ public sealed class ContentHashRegistry : IDisposable
     }
 
     /// <summary>
-    /// F-M1168 (operator 25.12.2026: "Hochgeladen ja eigentlich pro source"): kennt der Bestand diesen Text
-    /// als FUND — also heruntergeladen oder beim Abholen abgelehnt? Das ist die Frage, die eine lose Datei
-    /// sperrt. Ein Upload-Quittung zaehlt hier NICHT: sie gilt je Quelle und wird je Quelle gefragt
-    /// (<see cref="IsSidecarUploadedTo"/>) — was bei SubDL liegt, liegt nicht bei tvsubtitles. Eine
-    /// Beobachtung zaehlt ebenfalls nicht: der Seeder sieht JEDE lose Datei einmal, auch die eigenen.
+    /// F-M1168 (operator 25.12.2026: "Irgendeine Herkunft reicht ja" / "Hochgeladen ja eigentlich pro source"
+    /// / "Ja sicher. Das sollte laengst so sein"): kennt der Bestand diesen Text als EIGENEN VORGANG — geholt,
+    /// beim Abholen abgelehnt, oder bei irgendeiner Quelle hochgeladen? Dann ist die lose Datei kein eigener
+    /// Kandidat mehr, und zwar bei JEDER Quelle: was bei SubDL liegt, liegt nicht bei tvsubtitles, aber es ist
+    /// auch nicht mehr der Text des Betreibers. Eine blosse Beobachtung zaehlt NICHT — der Seeder sieht jede
+    /// lose Datei einmal, auch die eigenen, und wuerde damit die Handkopie nach dem ersten Lauf sperren.
     /// </summary>
     /// <param name="contentHash">The content sum of the subtitle.</param>
-    /// <returns>True when a fetched or fetch-refused row carries this text.</returns>
-    public bool HasFetchTrace(string? contentHash)
+    /// <returns>True when a verdict row carries this text.</returns>
+    public bool HasOwnVerdict(string? contentHash)
     {
         if (string.IsNullOrEmpty(contentHash))
         {
             return false;
         }
 
-        return _db.Tracks.Exists(x => x.ContentHash == contentHash
-                && (x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected))
-            || _db.Sidecars.Exists(x => x.ContentHash == contentHash
-                && (x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected));
+        return _db.Tracks.Exists(x => x.ContentHash == contentHash && x.Status != SubtitleStatus.Observed)
+            || _db.Sidecars.Exists(x => x.ContentHash == contentHash && x.Status != SubtitleStatus.Observed);
     }
 
     public bool IsContentKnown(string? contentHash)

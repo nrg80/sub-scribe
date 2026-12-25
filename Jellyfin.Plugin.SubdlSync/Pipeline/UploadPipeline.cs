@@ -3596,13 +3596,13 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // F-M1167/F-M1168 (operator 25.12.2026: "Irgendeine Herkunft reicht ja" — und, zur
-            // Quittung: "Hochgeladen ja eigentlich pro source"): eine lose Datei ist kein eigener
-            // Kandidat, sobald der Bestand sie als FUND kennt (heruntergeladen oder beim Abholen
-            // abgelehnt), oder sobald eine Herkunft an ihr steht. Die Upload-Quittung zaehlt hier
-            // bewusst NICHT: sie gilt je Quelle und wird oben je Quelle gefragt — was bei SubDL liegt,
-            // liegt nicht bei tvsubtitles. Ohne jede Spur ist die Datei die Handkopie des Betreibers.
-            if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFetchTrace(looseHash))
+            // F-M1167/F-M1168 (operator 25.12.2026: "Irgendeine Herkunft reicht ja", "Hochgeladen ja
+            // eigentlich pro source", "Ja sicher. Das sollte laengst so sein"): eine lose Datei ist kein
+            // eigener Kandidat mehr, sobald eine Herkunft an ihr steht ODER der Bestand irgendeinen
+            // eigenen Vorgang zu diesem Text kennt — geholt, abgelehnt, oder bei irgendeiner Quelle
+            // hochgeladen. Nur die blosse Beobachtung zaehlt nicht (sonst waere die Handkopie nach dem
+            // ersten Seeder-Lauf gesperrt). Ohne jede Spur ist die Datei die Handkopie des Betreibers.
+            if (registry.GetOrigin(looseHash).Origin is not null || registry.HasOwnVerdict(looseHash))
             {
                 continue;
             }
