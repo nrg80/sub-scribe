@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.50",
-        "changelog": "v12.4.3.50: the scan detail line carries the [D] marker at information level — a real debug record never reached the production log (F-M1172).",
+        "version": "12.4.3.51",
+        "changelog": "v12.4.3.51: the marks of one item are read with one query per source table instead of fourteen single lookups (F-M1173).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.50-dev/Jellyfin.Plugin.SubdlSync_12.4.3.50.zip",
-        "checksum": "b3ed1cdd8640e7cbafcbf4ba28428991",
-        "timestamp": "2026-12-25T14:22:52Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.51-dev/Jellyfin.Plugin.SubdlSync_12.4.3.51.zip",
+        "checksum": "41cb20689a3a32d321c0f637645eb3ae",
+        "timestamp": "2026-12-25T14:58:14Z"
       }
     ]
   }
