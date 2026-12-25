@@ -115,3 +115,5 @@
 **T735:** wyzie-Reset-Ping (F-M1161). **4 Pruefungen** in `endpoints`. Die Engine hat `ResetPingAsync` und schreibt den Vermerk vor der Anfrage. Ohne Schluessel geht nichts hinaus. Der Scheduler rechnet den Termin als Fensterbeginn plus 5 bis 10 Minuten und merkt sich den Tag.
 
 **T736:** Ein Tor fuer jede HTML-Seite (F-M1162). **4 Pruefungen** in `endpoints`. Das Tor `page:html` hat eine einheitliche Frist von 60 Minuten. Der Schluessel laesst den Versionsstempel weg. Alle fuenf HTML-Quellen rufen `HtmlShelf.GetAsync`. Neben dem Tor steht kein privates Seitenregal mehr.
+
+**T737:** Der Ist-Stand des Regals in jedem Lauf (F-M1163). **3 Pruefungen** in `endpoints`. Die Zeile `held by scope` existiert mit Zeilensumme, Dateigroesse und Deckel. Sie laeuft auf Debug. Sie steht vor der Abbruchpruefung des Zaehlers und erscheint damit auch in einer Stunde ohne Anfragen.

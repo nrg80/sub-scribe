@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.36"
+version: "12.4.3.37"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.37: the run now says what the store holds, per area, on debug — including the page shelf that came with the one gate.
   v12.4.3.36: eleven of eighteen HTML reads still asked the site on every call; one shelf now carries every page under its URL, and the five private page scopes are gone.
   v12.4.3.35: wyzie's day counter rolls over on the next billed request, so its bar kept the old day until a run happened; one probe request now goes out 5 to 20 minutes after the reset, when a key is configured.
   v12.4.3.34: no switch gated a recovery fire; the download and upload tabs now carry one toggle each that takes out both the daily and the hourly fire of that direction, and drops a fire that is already pending.

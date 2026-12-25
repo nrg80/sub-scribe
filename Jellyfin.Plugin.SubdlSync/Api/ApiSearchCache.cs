@@ -514,6 +514,10 @@ public static class ApiSearchCache
             return;
         }
 
+        // F-M1163: the standing of the store, by area — as a Debug line, so the question "how big
+        // is the cache, and what sits in it" is answered by every run without a special run.
+        LogHeldByScope(logger);
+
         string text;
         lock (Gate)
         {
@@ -536,6 +540,53 @@ public static class ApiSearchCache
             text,
             stand.FactRows + stand.BodyRows,
             stand.FileBytes / (1024L * 1024L));
+    }
+
+    /// <summary>
+    /// F-M1163: rows and bytes per area, largest first, at Debug. Answers "how big is the cache and
+    /// what does it hold" at every run — the page shelf (F-M1162) is the newest occupant, so its
+    /// share has to be visible without a hand-built query.
+    /// </summary>
+    /// <param name="logger">Target logger.</param>
+    private static void LogHeldByScope(ILogger? logger)
+    {
+        if (logger is null)
+        {
+            return;
+        }
+
+        var stand = Stats();
+        if (stand.ByScope.Count == 0)
+        {
+            logger.LogDebug(LogPrefix + "held by scope: nothing stored (F-M1163)");
+            return;
+        }
+
+        var geordnet = stand.ByScope
+            .OrderByDescending(e => e.Value.Bytes)
+            .ToList();
+
+        const int Zeigen = 12;
+        var teile = geordnet.Take(Zeigen)
+            .Select(e => e.Key + " " + e.Value.Rows.ToString(CultureInfo.InvariantCulture) + " row(s) "
+                         + (e.Value.Bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB");
+        string text = string.Join(" | ", teile);
+        if (geordnet.Count > Zeigen)
+        {
+            long rest = geordnet.Skip(Zeigen).Sum(e => e.Value.Bytes);
+            int restZeilen = geordnet.Skip(Zeigen).Sum(e => (int)e.Value.Rows);
+            text += " | +" + (geordnet.Count - Zeigen).ToString(CultureInfo.InvariantCulture) + " more scope(s) "
+                    + restZeilen.ToString(CultureInfo.InvariantCulture) + " row(s) "
+                    + (rest / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
+        }
+
+        logger.LogDebug(
+            LogPrefix + "held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)",
+            text,
+            stand.FactRows + stand.BodyRows,
+            (stand.FactBytes + stand.BodyBytes) / 1024,
+            stand.FileBytes / (1024L * 1024L),
+            stand.CeilingBytes / (1024L * 1024L));
     }
 
     /// <summary>Counts one lookup outcome; <paramref name="hit"/> null means a write.</summary>

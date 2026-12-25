@@ -7438,6 +7438,21 @@ internal static class Program
         var tvstQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         // F-M1162 (Betreiber 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
         // EIN Tor fuer jede HTML-Seite; kein Abrufweg darf daran vorbei.
+        // F-M1163 (Betreiber 25.12.2026: "Ok. Aber als debug. Und die api caches auch einbeziehen"):
+        // der Ist-Stand je Bereich steht ab jetzt in jeder Debug-Zeile eines Laufs.
+        var cacheQuelle1163 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ApiSearchCache.cs"));
+        Check("F-M1163: jeder Lauf nennt den Ist-Stand je Bereich",
+            cacheQuelle1163.Contains("private static void LogHeldByScope(", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)", StringComparison.Ordinal),
+            "der Ist-Stand je Bereich fehlt");
+        Check("F-M1163: die Zeile ist Debug, nicht Information",
+            cacheQuelle1163.Contains("logger.LogDebug(\n            LogPrefix + \"held by scope:", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("LogHeldByScope(logger);", StringComparison.Ordinal),
+            "der Ist-Stand laeuft auf Informationsebene");
+        Check("F-M1163: sie steht auch ohne gezaehlte Anfragen",
+            cacheQuelle1163.IndexOf("LogHeldByScope(logger);", StringComparison.Ordinal)
+            < cacheQuelle1163.IndexOf("if (RunCounts.Count == 0)", StringComparison.Ordinal),
+            "eine Stunde ohne Anfragen haette keine Zeile");
         Check("F-M1162: ein Tor, eine Frist",
             HtmlShelfQuelle.Contains("public const string Scope = \"page:html\";", StringComparison.Ordinal)
             && HtmlShelfQuelle.Contains("Lifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),

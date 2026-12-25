@@ -2985,6 +2985,12 @@
       "checks": 4,
       "requirement": "F-M1162",
       "title": "Ein Tor fuer jede HTML-Seite"
+    },
+    "T737": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1163",
+      "title": "Ist-Stand je Bereich in jedem Lauf"
     }
   }
 }
