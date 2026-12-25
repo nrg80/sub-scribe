@@ -2976,6 +2976,28 @@ public sealed class ContentHashRegistry : IDisposable
         return gepackt;
     }
 
+    /// <summary>
+    /// F-M1168 (operator 25.12.2026: "Hochgeladen ja eigentlich pro source"): kennt der Bestand diesen Text
+    /// als FUND — also heruntergeladen oder beim Abholen abgelehnt? Das ist die Frage, die eine lose Datei
+    /// sperrt. Ein Upload-Quittung zaehlt hier NICHT: sie gilt je Quelle und wird je Quelle gefragt
+    /// (<see cref="IsSidecarUploadedTo"/>) — was bei SubDL liegt, liegt nicht bei tvsubtitles. Eine
+    /// Beobachtung zaehlt ebenfalls nicht: der Seeder sieht JEDE lose Datei einmal, auch die eigenen.
+    /// </summary>
+    /// <param name="contentHash">The content sum of the subtitle.</param>
+    /// <returns>True when a fetched or fetch-refused row carries this text.</returns>
+    public bool HasFetchTrace(string? contentHash)
+    {
+        if (string.IsNullOrEmpty(contentHash))
+        {
+            return false;
+        }
+
+        return _db.Tracks.Exists(x => x.ContentHash == contentHash
+                && (x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected))
+            || _db.Sidecars.Exists(x => x.ContentHash == contentHash
+                && (x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected));
+    }
+
     public bool IsContentKnown(string? contentHash)
     {
         if (string.IsNullOrEmpty(contentHash))

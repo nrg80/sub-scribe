@@ -3596,14 +3596,13 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
-            // F-M1167 (operator 25.12.2026: "Irgendeine Herkunft reicht ja", nach "Es könnten ja
-            // Handkopien sein"): JEDE Spur genuegt. Eine lose Datei, die der Bestand in irgendeiner
-            // Form kennt — heruntergeladen, abgelehnt, hochgeladen, beobachtet —, stammt nicht von
-            // seinem Schreibtisch. Hoch gehen darf nur, was gar keine Zeile hat; genau das ist die
-            // Handkopie. Vorher fragte diese Stelle (a) nach der Herkunft und (b) nach "Inhalt bekannt,
-            // aber anderswo noch nicht hochgeladen" — und liess damit genau die alten Seitenwagen
-            // durch, um die es am 25.12. ging (zwei deutsche Dateien ohne jede Zeile).
-            if (registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash))
+            // F-M1167/F-M1168 (operator 25.12.2026: "Irgendeine Herkunft reicht ja" — und, zur
+            // Quittung: "Hochgeladen ja eigentlich pro source"): eine lose Datei ist kein eigener
+            // Kandidat, sobald der Bestand sie als FUND kennt (heruntergeladen oder beim Abholen
+            // abgelehnt), oder sobald eine Herkunft an ihr steht. Die Upload-Quittung zaehlt hier
+            // bewusst NICHT: sie gilt je Quelle und wird oben je Quelle gefragt — was bei SubDL liegt,
+            // liegt nicht bei tvsubtitles. Ohne jede Spur ist die Datei die Handkopie des Betreibers.
+            if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFetchTrace(looseHash))
             {
                 continue;
             }

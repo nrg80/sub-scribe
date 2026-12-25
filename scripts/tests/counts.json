@@ -3000,9 +3000,9 @@
     },
     "T739": {
       "suite": "endpoints",
-      "checks": 2,
+      "checks": 3,
       "requirement": "F-M1167",
-      "title": "Fuer eine lose Datei genuegt jede Spur im Bestand"
+      "title": "Eine lose Datei ist kein eigener Kandidat, sobald der Bestand sie als Fund kennt"
     }
   }
 }

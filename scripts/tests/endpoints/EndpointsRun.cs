@@ -3305,13 +3305,13 @@ internal static class Program
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.Subdl)
                     && !settleReg.IsEmbedTerminalFor(fileA, 10, SubtitleProvider.TvSubtitles)
                     // F-M1167: die lose Datei fragt jetzt nach JEDER Spur, nicht mehr nach der Herkunft allein.
-                    && uploadSource.Contains("registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash)", StringComparison.Ordinal));
+                    && uploadSource.Contains("registry.HasFetchTrace(looseHash)", StringComparison.Ordinal));
 
                 // Die Queue fragt dieselbe Sache je Quelle (F-M500 im Seeder): ein Upload bei der anderen
                 // Quelle haelt die zweite nicht mehr aus der Queue.
                 Check("die Queue liest \"bekannt\" nicht mehr quellenblind (F-M500)",
                     // F-M1167: die lose Datei fragt nach jeder Spur — die quellenblinde Frage steht dort nicht mehr.
-                    uploadSource.Contains("registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash)", StringComparison.Ordinal)
+                    uploadSource.Contains("registry.HasFetchTrace(looseHash)", StringComparison.Ordinal)
                     && !seederSource.Contains("if (registry.IsContentKnown(Registry.ContentHashRegistry.ComputeHash(content)))", StringComparison.Ordinal));
             }
         }
@@ -7644,11 +7644,21 @@ internal static class Program
         // F-M1167 (Betreiber 25.12.2026: "Irgendeine Herkunft reicht ja" — nach "Es koennten ja
         // Handkopien sein"): fuer eine LOSE Datei genuegt JEDE Spur; nur ohne jede Zeile geht sie hoch.
         Check("F-M1167: die lose Datei fragt nach jeder Spur, nicht nur nach der Herkunft",
-            uploadTorQuelle.Contains("if (registry.GetSidecar(looseHash) is not null || registry.IsContentKnown(looseHash))", StringComparison.Ordinal),
+            uploadTorQuelle.Contains("if (registry.GetOrigin(looseHash).Origin is not null || registry.HasFetchTrace(looseHash))", StringComparison.Ordinal),
             "das Tor prueft weiter nur die Herkunft");
         Check("F-M1167: die alte Herkunft-only-Abfrage ist weg",
             !uploadTorQuelle.Contains("if (registry.GetOrigin(looseHash).Origin is not null)", StringComparison.Ordinal),
             "die alte Abfrage steht noch im Code");
+        // F-M1168 (Betreiber 25.12.2026: "Hochgeladen ja eigentlich pro source"): die Fund-Spur sperrt
+        // ueberall, die Upload-Quittung nur bei ihrer Quelle.
+        var fundSpurQuelle=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+        Check("F-M1168: die Fund-Spur kennt nur Fund und Ablehnung, keine Quittung",
+            fundSpurQuelle.Contains("public bool HasFetchTrace(string? contentHash)", StringComparison.Ordinal)
+            && fundSpurQuelle.Contains("(x.Status == SubtitleStatus.Downloaded || x.Status == SubtitleStatus.Rejected)", StringComparison.Ordinal),
+            "die Fund-Spur zaehlt die falschen Zeilen");
+        Check("F-M1168: die Quittung bleibt eine Frage je Quelle",
+            uploadTorQuelle.Contains("registry.IsSidecarUploadedTo(looseHash, quelle)", StringComparison.Ordinal),
+            "die Quittung wird nicht mehr je Quelle gefragt");
         // F-M1164 (Betreiber 25.12.2026: "Nur fuer subsource ist das so", nachdem die Tageszeile
         // "state Spent, 5186/7200 left, next 2026-12-25 06:00" meldete): der Balken zeigt die Wahrheit
         // SEINES Topfes, auch wenn das Urteil am anderen Topf haengt.
