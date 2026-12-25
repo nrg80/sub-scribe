@@ -7249,12 +7249,14 @@ internal static class Program
 
         // F-M1148 (Betreiber 23.12.2026: "Serienliste 1 h ins regal"): die 210 KB / 11,3 s teure
         // Serienliste liegt eine Stunde im Regal und wird von beiden Richtungen gelesen.
+        var HtmlShelfQuelle = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/HtmlShelf.cs"));
         var tvstClient1148 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
         Check("F-M1148: die Serienliste liegt eine Stunde im Regal",
-            tvstClient1148.Contains("public const string ShowsPageScope = \"page:tvst:shows\"", StringComparison.Ordinal)
-            && tvstClient1148.Contains("public static readonly TimeSpan ShowsPageLifetime = TimeSpan.FromHours(1)", StringComparison.Ordinal)
-            && tvstClient1148.Contains("ApiSearchCache.TryGet(ShowsPageScope, \"shows\", out string? gemerkt)", StringComparison.Ordinal)
-            && tvstClient1148.Contains("ApiSearchCache.Put(ShowsPageScope, \"shows\", html, ShowsPageLifetime)", StringComparison.Ordinal),
+            // F-M1162: das private Regal ist abgeloest — die Liste liegt jetzt im gemeinsamen Seitenregal,
+            // weil GetStringAsync jedes HTML durch HtmlShelf schickt.
+            tvstClient1148.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && tvstClient1148.Contains("\"tvsubtitles\"", StringComparison.Ordinal)
+            && tvstClient1148.Contains("GetStringAsync(BaseUrl + \"/add.html\"", StringComparison.Ordinal),
             "die Serienliste wird bei jedem Abruf neu geholt");
 
         // F-M1146 (Betreiber 23.12.2026: "Ja"): ein frisches "gefragt und nichts gefunden" wird von
@@ -7273,17 +7275,22 @@ internal static class Program
         // wird je Serie, Staffel und Sprache EINMAL geholt und ins Regal gelegt.
         var addic7ed1145 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Addic7ed/Addic7edClient.cs"));
         Check("F-M1145: die Staffelseite liegt im Regal statt je Folge neu",
-            addic7ed1145.Contains("SeasonPageScope = \"page:addic7ed:season\"", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ApiSearchCache.TryGet(SeasonPageScope", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ApiSearchCache.Put(SeasonPageScope", StringComparison.Ordinal),
+            // F-M1162: die Staffelseite geht durch dasselbe Tor wie jede andere Seite.
+            addic7ed1145.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && addic7ed1145.Contains("SeiteMitRegalAsync(adresse, referer, ct)", StringComparison.Ordinal),
             "die Staffelseite wird nicht gehalten");
         Check("F-M1145: der Schluessel nennt Serie, Staffel und Sprache",
-            addic7ed1145.Contains("string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + \"|\"", StringComparison.Ordinal)
-            && addic7ed1145.Contains("SeasonPageLifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            // F-M1162: der Schluessel ist die URL der Seite — sie traegt Serie und Staffel, und die
+            // Sprache steht gar nicht auf der Seite (eine Staffelseite fuehrt alle Sprachen).
+            addic7ed1145.Contains("string adresse = BaseUrl + \"/ajax_loadShow.php?show=\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("public static string KeyOf(string url)", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("Lifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
             "der Schluessel oder die Lebensdauer fehlt");
         Check("F-M1145: ein Treffer sagt es im Trace, und keine Anfrage geht hinaus",
-            addic7ed1145.Contains("aus dem Regal (F-M1145)", StringComparison.Ordinal)
-            && addic7ed1145.Contains("ServedFromCache = true", StringComparison.Ordinal),
+            // F-M1162: den Treffer meldet jetzt das Tor selbst (read hit/miss/write im Seitenlog).
+            HtmlShelfQuelle.Contains("\"read hit\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("\"read miss\"", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("\"write\"", StringComparison.Ordinal),
             "der Treffer ist weder sichtbar noch als Treffer gekennzeichnet");
 
         // F-M1143 (Betreiber 23.12.2026: "Bau ein bitte" / "Auch mit pack Schalter fuer whyzie"):
@@ -7429,21 +7436,37 @@ internal static class Program
         // greift nur, wenn JEDER Leser denselben Weg nimmt; gemessen am 24.12.2026: 87 tvst-Staffelabrufe
         // bei 52 Seiten und keine einzige Zeile von page:tvst:season:1.
         var tvstQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/TvSubtitlesClient.cs"));
+        // F-M1162 (Betreiber 25.12.2026: "Vorteil wäre dass alles erstmal den cache anfragen müsste"):
+        // EIN Tor fuer jede HTML-Seite; kein Abrufweg darf daran vorbei.
+        Check("F-M1162: ein Tor, eine Frist",
+            HtmlShelfQuelle.Contains("public const string Scope = \"page:html\";", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("Lifetime = TimeSpan.FromMinutes(60)", StringComparison.Ordinal),
+            "das gemeinsame Seitenregal fehlt oder hat keine einheitliche Frist");
+        Check("F-M1162: der Schluessel ist die Adresse ohne Versionsstempel",
+            HtmlShelfQuelle.Contains("teil.StartsWith(\"client=\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && HtmlShelfQuelle.Contains("return rest.Count == 0 ? pfad : pfad + \"?\" + string.Join(\"&\", rest);", StringComparison.Ordinal),
+            "der Schluessel traegt den Versionsstempel und wirft bei jedem Release alles weg");
+        Check("F-M1162: alle fuenf HTML-Quellen fragen zuerst das Regal",
+            new[] { "Api/TvSubtitlesClient.cs", "Api/MovieSubtitlesClient.cs", "Sources/Addic7ed/Addic7edClient.cs", "Sources/Subf2m/Subf2mClient.cs", "Sources/Yts/YtsClient.cs" }
+                .All(f => ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", f)).Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)),
+            "mindestens eine HTML-Quelle geht weiter direkt ans Netz");
+        Check("F-M1162: keine Seite wird zweimal gehalten",
+            HtmlShelfQuelle.Contains("public static void Put(string url, string? body, TimeSpan? lifetime = null)", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs")).Contains("MoviePageScope, schluessel", StringComparison.Ordinal),
+            "neben dem Tor steht noch ein privates Seitenregal");
         Check("F-M1157: der Sprachbericht liest die Staffelseite aus dem Regal",
             tvstQuelle1157.Contains("await SeasonHtmlAsync(showId, season, cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
             && tvstQuelle1157.Split("/tvshow-{1}-{2}.html").Length == 2,
             "der Sprachbericht holt die Staffelseite weiter selbst — das Regal bleibt leer");
         var msubQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
         Check("F-M1157: mst legt die Filmseite ins Regal",
-            msubQuelle1157.Contains("public const string MoviePageScope = \"page:msub:movie\";", StringComparison.Ordinal)
-            && msubQuelle1157.Contains("ApiSearchCache.TryGet(MoviePageScope, schluessel, out string? gemerkt)", StringComparison.Ordinal)
-            && msubQuelle1157.Contains("ApiSearchCache.Put(MoviePageScope, schluessel, html, MoviePageLifetime);", StringComparison.Ordinal),
+            msubQuelle1157.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && msubQuelle1157.Contains("\"mst\"", StringComparison.Ordinal),
             "die Filmseite von mst liegt weiter ohne Regal");
         var f2mQuelle1157=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Subf2m/Subf2mClient.cs"));
         Check("F-M1157: f2m legt die Sprachseite ins Regal",
-            f2mQuelle1157.Contains("public const string EntriesPageScope = \"page:subf2m:entries\";", StringComparison.Ordinal)
-            && f2mQuelle1157.Contains("ApiSearchCache.TryGet(EntriesPageScope, schluessel, out string? gemerkt)", StringComparison.Ordinal)
-            && f2mQuelle1157.Contains("ApiSearchCache.Put(EntriesPageScope, schluessel, html, EntriesPageLifetime);", StringComparison.Ordinal),
+            f2mQuelle1157.Contains("HtmlShelf.GetAsync(", StringComparison.Ordinal)
+            && f2mQuelle1157.Contains("\"subf2m\"", StringComparison.Ordinal),
             "die Sprachseite von f2m liegt weiter ohne Regal");
         // F-M1158 (Betreiber 25.12.2026: "Die hi non hi Diskussion bei subdl hatten wir schon fuer
         // serien. Bitte fuer movies genauso handeln"): eine Quelle, die NIE ueber einen Namen sucht,

@@ -136,7 +136,7 @@ public sealed class Subf2mEngine : ISourceEngine
         Subf2mClient? client, SourceEngineContext context, bool seasonPacks, SourceSettings? settings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
-        _client = client ?? new Subf2mClient(context.Http, context.Trace);
+        _client = client ?? new Subf2mClient(context.Http, context.Trace, context.Logger);
         _settings = settings ?? SourceSettings.Empty(SourceKey, Declared);
 
         // F-M719: the "Packs" switch applies to both directions — if it is off, no season archive

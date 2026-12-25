@@ -113,3 +113,5 @@
 **T734:** Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus (F-M1160). **5 Pruefungen** in `endpoints`. Beide Konfigurationsfelder gibt es mit Vorgabe an. Tag- und Stundenzweig pruefen den Schalter vor dem Stellen. Ein gestelltes Feuer wird bei aus verworfen statt bedient. Die Worker-Zeile meldet dann keinen Termin mehr. Die Seite traegt je ein Kaestchen in beiden Abschnitten.
 
 **T735:** wyzie-Reset-Ping (F-M1161). **4 Pruefungen** in `endpoints`. Die Engine hat `ResetPingAsync` und schreibt den Vermerk vor der Anfrage. Ohne Schluessel geht nichts hinaus. Der Scheduler rechnet den Termin als Fensterbeginn plus 5 bis 10 Minuten und merkt sich den Tag.
+
+**T736:** Ein Tor fuer jede HTML-Seite (F-M1162). **4 Pruefungen** in `endpoints`. Das Tor `page:html` hat eine einheitliche Frist von 60 Minuten. Der Schluessel laesst den Versionsstempel weg. Alle fuenf HTML-Quellen rufen `HtmlShelf.GetAsync`. Neben dem Tor steht kein privates Seitenregal mehr.

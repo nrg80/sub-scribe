@@ -2979,6 +2979,12 @@
       "checks": 4,
       "requirement": "F-M1161",
       "title": "wyzie-Reset-Ping zum Fensterbeginn plus 5 bis 20 Minuten"
+    },
+    "T736": {
+      "suite": "endpoints",
+      "checks": 4,
+      "requirement": "F-M1162",
+      "title": "Ein Tor fuer jede HTML-Seite"
     }
   }
 }

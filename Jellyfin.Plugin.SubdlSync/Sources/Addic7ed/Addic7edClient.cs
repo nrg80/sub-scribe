@@ -120,11 +120,6 @@ public sealed class Addic7edClient
     /// <summary>The film page a redirect leads to.</summary>
     public const string MoviePfad = "/movie/";
 
-    /// <summary>
-    /// F-M1145: the shelf the season tables live in — the scope name shows up in the diagnostics beside
-    /// the answer scopes, so a look at the counters tells whether the table is being reused.
-    /// </summary>
-    public const string SeasonPageScope = "page:addic7ed:season";
 
     /// <summary>
     /// F-M1145: how long a season table may serve. One hour, the same as every other page answer —
@@ -344,29 +339,20 @@ public sealed class Addic7edClient
         string seitenSchluessel = showId.ToString(CultureInfo.InvariantCulture) + "|"
             + season.ToString(CultureInfo.InvariantCulture) + "|" + languageId;
 
-        if (ApiSearchCache.TryGet(SeasonPageScope, seitenSchluessel, out string? gemerkt)
-            && !string.IsNullOrWhiteSpace(gemerkt))
-        {
-            LastStatus = 200;
-            _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} aus dem Regal (F-M1145)");
-            return new Addic7edAnswer(ParseStaffel(gemerkt), 200, null) { ServedFromCache = true };
-        }
-
+        // F-M1162: the season page is a page like any other — it goes through the one shelf, so the
+        // private season scope of F-M1145 is gone. The key is the URL, not a composed triple.
         string referer = BaseUrl + ShowPfad + showId.ToString(CultureInfo.InvariantCulture);
-        using HttpResponseMessage antwort = await SendeAsync(
-            adresse, referer, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
+        HtmlShelf.Fetch geholt = await SeiteMitRegalAsync(adresse, referer, ct).ConfigureAwait(false);
+        LastStatus = geholt.Status;
 
-        if (!antwort.IsSuccessStatusCode)
+        if (geholt.Status < 200 || geholt.Status > 299 || geholt.Body is null)
         {
             return new Addic7edAnswer(
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        ApiSearchCache.Put(SeasonPageScope, seitenSchluessel, html, SeasonPageLifetime);
-        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} geholt und ins Regal gelegt (F-M1145)");
-        return new Addic7edAnswer(ParseStaffel(html), LastStatus, null);
+        _trace?.Invoke($"addic7ed Staffelseite {seitenSchluessel} gelesen (F-M1162)");
+        return new Addic7edAnswer(ParseStaffel(geholt.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -385,24 +371,22 @@ public sealed class Addic7edClient
         }
 
         string adresse = BaseUrl + pagePath;
-        using HttpResponseMessage antwort = await SendeAsync(
-            adresse, BaseUrl + "/", HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-        LastStatus = (int)antwort.StatusCode;
+        HtmlShelf.Fetch geholt = await SeiteMitRegalAsync(adresse, BaseUrl + "/", ct).ConfigureAwait(false);
+        LastStatus = geholt.Status;
 
-        if (antwort.StatusCode == HttpStatusCode.NotFound)
+        if (geholt.Status == (int)HttpStatusCode.NotFound)
         {
             // "Addic7ed - You shouldn't be here" — a page the site does not know, no network fault.
             return new Addic7edAnswer(Array.Empty<Addic7edRow>(), LastStatus, null);
         }
 
-        if (!antwort.IsSuccessStatusCode)
+        if (geholt.Status < 200 || geholt.Status > 299 || geholt.Body is null)
         {
             return new Addic7edAnswer(
                 Array.Empty<Addic7edRow>(), LastStatus, "addic7ed.com answered HTTP " + LastStatus.ToString(CultureInfo.InvariantCulture));
         }
 
-        string html = await antwort.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        return new Addic7edAnswer(ParseSeite(html), LastStatus, null);
+        return new Addic7edAnswer(ParseSeite(geholt.Body), LastStatus, null);
     }
 
     /// <summary>
@@ -636,6 +620,32 @@ public sealed class Addic7edClient
             out long n)
             ? n
             : 0;
+
+    /// <summary>
+    /// F-M1162: every page of this client goes through the one shelf. The season page and the episode
+    /// page are the same kind of read — same URL, same lifetime, one row.
+    /// </summary>
+    /// <param name="adresse">The full address.</param>
+    /// <param name="referer">The referer the site expects.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The status and the page text.</returns>
+    private async Task<HtmlShelf.Fetch> SeiteMitRegalAsync(string adresse, string referer, CancellationToken ct)
+        => await HtmlShelf.GetAsync(
+            "addic7ed",
+            adresse,
+            async token =>
+            {
+                using HttpResponseMessage antwort = await SendeAsync(
+                    adresse, referer, HttpCompletionOption.ResponseContentRead, token).ConfigureAwait(false);
+                int stand = (int)antwort.StatusCode;
+                if (!antwort.IsSuccessStatusCode)
+                {
+                    return new HtmlShelf.Fetch(stand, null);
+                }
+
+                return new HtmlShelf.Fetch(stand, await antwort.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            },
+            ct).ConfigureAwait(false);
 
     private async Task<HttpResponseMessage> SendeAsync(
         string adresse, string referer, HttpCompletionOption modus, CancellationToken ct)
