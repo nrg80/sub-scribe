@@ -16,6 +16,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Pipeline;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -558,7 +559,7 @@ public static class ApiSearchCache
         var stand = Stats();
         if (stand.ByScope.Count == 0)
         {
-            logger.LogDebug(LogPrefix + "held by scope: nothing stored (F-M1163)");
+            LogUtil.Detail(logger, LogPrefix + "held by scope: nothing stored (F-M1163)");
             return;
         }
 
@@ -580,7 +581,8 @@ public static class ApiSearchCache
                     + (rest / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
         }
 
-        logger.LogDebug(
+        LogUtil.Detail(
+            logger,
             LogPrefix + "held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)",
             text,
             stand.FactRows + stand.BodyRows,

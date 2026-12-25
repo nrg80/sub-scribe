@@ -7445,10 +7445,15 @@ internal static class Program
             cacheQuelle1163.Contains("private static void LogHeldByScope(", StringComparison.Ordinal)
             && cacheQuelle1163.Contains("held by scope: {Scopes}; sum {Rows} row(s) {Kb} KB, file {FileMb} MB, ceiling {CeilingMb} MB (F-M1163)", StringComparison.Ordinal),
             "der Ist-Stand je Bereich fehlt");
-        Check("F-M1163: die Zeile ist Debug, nicht Information",
-            cacheQuelle1163.Contains("logger.LogDebug(\n            LogPrefix + \"held by scope:", StringComparison.Ordinal)
+        // F-M1163: a real LogDebug never reaches a Jellyfin log at its default level (measured 25.12.:
+        // 0 [DBG] lines in 109.640). The plugin therefore writes every line at Information and carries
+        // the level as a text marker — the standing line has to ride that same path to be readable.
+        Check("F-M1163: die Zeile faehrt den Debug-Weg des Plugins",
+            cacheQuelle1163.Contains("LogUtil.Detail(", StringComparison.Ordinal)
+            && cacheQuelle1163.Contains("\"held by scope: {Scopes}; sum {Rows} row(s)", StringComparison.Ordinal)
+            && !cacheQuelle1163.Contains("logger.LogDebug(\n            LogPrefix + \"held by scope:", StringComparison.Ordinal)
             && cacheQuelle1163.Contains("LogHeldByScope(logger);", StringComparison.Ordinal),
-            "der Ist-Stand laeuft auf Informationsebene");
+            "der Ist-Stand geht an Jellyfins Debug-Filter vorbei und erscheint nie");
         Check("F-M1163: sie steht auch ohne gezaehlte Anfragen",
             cacheQuelle1163.IndexOf("LogHeldByScope(logger);", StringComparison.Ordinal)
             < cacheQuelle1163.IndexOf("if (RunCounts.Count == 0)", StringComparison.Ordinal),
