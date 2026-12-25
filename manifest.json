@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.47",
-        "changelog": "v12.4.3.47: a source that runs into its client timeout drops out for the rest of the run; the other sources carry it to the end, and the run only stops when every active source is out (F-M1170).",
+        "version": "12.4.3.48",
+        "changelog": "v12.4.3.48: the upload scan reads its marks through the primary-key index instead of scanning the whole table for every mark (F-M1171).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.47-dev/Jellyfin.Plugin.SubdlSync_12.4.3.47.zip",
-        "checksum": "702283f5fb8b1d22f9786aa39d9b157e",
-        "timestamp": "2026-12-25T12:24:09Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.48-dev/Jellyfin.Plugin.SubdlSync_12.4.3.48.zip",
+        "checksum": "10baa91e66368ad6c69d573798118165",
+        "timestamp": "2026-12-25T13:08:56Z"
       }
     ]
   }
