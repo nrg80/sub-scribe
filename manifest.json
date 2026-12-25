@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.32",
-        "changelog": "v12.4.3.32: a film's cache key carried its file name even though an id-only source never sends that name; the name now falls out of the key whenever an id is there and the source does not search by name.",
+        "version": "12.4.3.33",
+        "changelog": "v12.4.3.33: opensubtitles.com was still usable without an account and advertised five free downloads a day; the source now requires an API key and a login, and the login line warns what is missing.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.32-dev/Jellyfin.Plugin.SubdlSync_12.4.3.32.zip",
-        "checksum": "357bcf65a85ffcb973a55371b73481ef",
-        "timestamp": "2026-12-25T01:38:55Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.33-dev/Jellyfin.Plugin.SubdlSync_12.4.3.33.zip",
+        "checksum": "cf854427d3047d2e1539db86c2a6221f",
+        "timestamp": "2026-12-25T02:02:25Z"
       }
     ]
   }
