@@ -466,13 +466,6 @@
                         </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
-                                <input id="DownloadRecoveryFireEnabled" name="DownloadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
-                                <span>Recovery fire — download</span>
-                            </label>
-                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
-                        </div>
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
                                 <input id="DownloadDryRun" name="DownloadDryRun" type="checkbox" is="emby-checkbox" />
                                 <span>Dry run — download (debug)</span>
                             </label>
@@ -510,13 +503,6 @@
                         </div>
 
                                                 <h3>Upload</h3>
-                        <div class="checkboxContainer checkboxContainer-withDescription">
-                            <label class="emby-checkbox-label">
-                                <input id="UploadRecoveryFireEnabled" name="UploadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
-                                <span>Recovery fire — upload</span>
-                            </label>
-                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
-                        </div>
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="DryRun" name="DryRun" type="checkbox" is="emby-checkbox" />
@@ -612,6 +598,14 @@
                         </label>
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
                         </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="UploadRecoveryFireEnabled" name="UploadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — upload</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
+                        </div>
                     <h3>Quality gates (before upload)</h3>
                         <div class="fieldDescription">Quality gates for uploads. All on by default.</div>
 
@@ -671,6 +665,14 @@
                         <span>Follow-up rounds for downloads (2..n)</span>
                         </label>
                         <div class="fieldDescription">Further runs while new files keep arriving. Default: on.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="DownloadRecoveryFireEnabled" name="DownloadRecoveryFireEnabled" type="checkbox" is="emby-checkbox" />
+                                <span>Recovery fire — download</span>
+                            </label>
+                            <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
                         </div>
 
                         <div class="checkboxContainer checkboxContainer-withDescription">

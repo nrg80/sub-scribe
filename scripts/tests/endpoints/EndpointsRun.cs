@@ -7547,6 +7547,30 @@ internal static class Program
             && seite1160.Contains("config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;", StringComparison.Ordinal)
             && seite1160.Contains("config.UploadRecoveryFireEnabled !== false", StringComparison.Ordinal),
             "die Seite zeigt oder speichert einen der Schalter nicht");
+        // F-M1160 (Betreiber 25.12.2026: "Die Recovery fire toogles wollte ich nicht in expert gui
+        // sondern in upload and download gui unter 2...n follow up run haben"): der Schalter steht im
+        // Richtungs-Reiter, direkt hinter dem Folgelauf-Kaestchen — nicht im Expert-Reiter.
+        static int Abstand(string ganz, string von, string bis, string fehlt)
+        {
+            int a = ganz.IndexOf(von, StringComparison.Ordinal);
+            int b = ganz.IndexOf(bis, StringComparison.Ordinal);
+            if (a < 0 || b < 0 || b < a)
+            {
+                return -1;
+            }
+
+            string dazwischen = ganz[a..b];
+            return dazwischen.Contains("data-tab-content", StringComparison.Ordinal) ? -1 : b - a;
+        }
+
+        int abstandDownload = Abstand(seite1160, "id=\"FollowUpRoundsDownload\"", "id=\"DownloadRecoveryFireEnabled\"", string.Empty);
+        int abstandUpload = Abstand(seite1160, "id=\"FollowUpRoundsUpload\"", "id=\"UploadRecoveryFireEnabled\"", string.Empty);
+        Check("F-M1160: download-Schalter sitzt hinter dem Folgelauf-Kaestchen",
+            abstandDownload > 0 && abstandDownload < 1200,
+            "der download-Schalter steht nicht im Download-Reiter hinter dem Folgelauf-Kaestchen");
+        Check("F-M1160: upload-Schalter sitzt hinter dem Folgelauf-Kaestchen",
+            abstandUpload > 0 && abstandUpload < 1200,
+            "der upload-Schalter steht nicht im Upload-Reiter hinter dem Folgelauf-Kaestchen");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),
