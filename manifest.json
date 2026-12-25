@@ -12,9 +12,9 @@
         "version": "12.4.3.53",
         "changelog": "v12.4.3.53: a reference without an upload row no longer aborts the scan (F-M1173).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.47/Jellyfin.Plugin.SubdlSync_12.4.3.47.zip",
-        "checksum": "124953725c594fef4d1367e745875ddc",
-        "timestamp": "2026-12-25T12:40:33Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.53/Jellyfin.Plugin.SubdlSync_12.4.3.53.zip",
+        "checksum": "7f24a73a190bc312ad6ce649aeb58f8b",
+        "timestamp": "2026-12-25T16:42:55Z"
       }
     ]
   }
