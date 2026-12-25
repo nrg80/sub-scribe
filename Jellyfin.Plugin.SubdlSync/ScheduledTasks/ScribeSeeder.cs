@@ -1476,13 +1476,15 @@ public sealed class ScribeSeeder
                 return 0;
             }
 
-            // F-M1015: only DETECT, write NOTHING into the file. The instruction of 13.12.2026 is
-            // unambiguous ("Leave the file untouched"): a marker in the container turns a
-            // 55,652-byte file into a different one, changes its hash and afterwards forces every store move.
-            // The language is just as well kept in the store — and the hash stays stable.
+            // F-M1169 (operator order 25.12.2026): the switch does what its name says — with
+            // "language codes added" on, the scan WRITES the detected codes into the container.
+            // F-M1015 had switched that write off on 13.12. and kept the detected language in the
+            // store only; the switch then no longer added anything, while the statistics still
+            // counted the file. The known cost is back: a tag write rewrites the file, changes its
+            // hash and forces the registry rows to move with it (F-M261) — which is exactly what the
+            // identity pair below handles.
             var resolved = gate.RunAsync(
-                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None,
-                    writeToContainer: false)
+                    mediaPath, streams, Pipeline.FfmpegTools.ResolvePath(config, _logger), System.Threading.CancellationToken.None)
                 .GetAwaiter().GetResult();
 
             if (resolved.Tracks.Count == 0)
@@ -1531,9 +1533,9 @@ public sealed class ScribeSeeder
             // answers: "how many files did the run edit", not "how many tags exist now". The GATE
             // keeps reporting the per-track number (its own Normal line names the count and the
             // languages); only what reaches the statistics row is collapsed to one per file.
-            // Deliberately `1`, not `resolved.Written`: the file was written, and how OFTEN is a
-            // detail the per-file line carries.
-            return 1;
+            // F-M1169: "edit" now means the write really happened — a refused or impossible write
+            // (ffmpeg missing, read-only file) leaves the file untouched and must not be counted.
+            return resolved.Written > 0 ? 1 : 0;
         }
         catch (Exception ex)
         {
