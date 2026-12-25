@@ -143,6 +143,12 @@ row is now updated with `UPDATE status_stats SET <column> = <column> + n … WHE
 `INSERT OR IGNORE` when absent, and read back afterwards. The delta is the statement that ran; a lost write can no
 longer hide behind a successful save.
 
+**F-M1169 [G]:** **The language-code switch writes again.** Operator order 25.12.2026: with "language codes added" on, the seeding
+pass must again write the language it detected into the media file's subtitle tracks — the behaviour F-M1015 had switched off.
+The toggle then means what its name says, and the statistics line counts only files whose write really happened (a missing
+ffmpeg or a refused write no longer counts as an edit). The cost that F-M1015 avoided is accepted: a tag write rewrites the
+file, changes its hash and moves its registry rows with it (F-M261).
+
 **F-M1028 [G]:** **Five run notes move to debug.** Audit of all 927 log calls (14.12.2026): nearly every line was already split
 correctly between per-item (`Detail`/`PerItem`) and run level (`Normal`). Five rare notes that still spoke at info were moved to
 debug: the empty-path notes of the database refresh, the compaction line, the pack-phase profile line (F-M1022) and the leftover
@@ -161,7 +167,8 @@ tracks) is named instead of guessed.
 
 **F-M1024 [G]:** **The seeder no longer writes in any file of the library.** Operator decision 13.12.2026 ("leave the
 renaming altogether"): a loose `<Film>.srt` used to be renamed to `<Film>.<lang>.srt` after the text language was
-detected — the same grip on a foreign file that F-M1015 ended for the container. The detected language is recorded in the
+detected. F-M1015 ended that same grip on the container; F-M1169 brought the container half back by operator order of
+25.12.2026, the rename stays off. The detected language is recorded in the
 store and the name stays exactly as the operator wrote it; the log says `detected <lang>; the name is left as it is`. With
 that, the seeding pass reads files and writes rows, nothing else.
 
@@ -208,7 +215,7 @@ the upload gate for 2,696 items, while the same gate cost under a second that mo
 the folder look and the source question, each with a millisecond count, so the next measurement names the slow half
 instead of the whole block. No behaviour changes.
 
-**F-M1015 [G]:** **A detected language goes into the store, never into the media file.** Operator order 13.12.2026
+**F-M1015 [G] (superseded by F-M1169):** **A detected language goes into the store, never into the media file.** Operator order 13.12.2026
 ("Lass das file unangetastet"). Until now the seeder wrote the detected language into the container, which rewrote the
 file, changed its hash and forced every registry row to move with it — measured on 16 episodes, each about four seconds
 of ffmpeg. Detection still runs, but the write is switched off and nothing touches the file: no rewrite, no new identity,

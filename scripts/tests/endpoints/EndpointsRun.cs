@@ -1780,9 +1780,11 @@ internal static class Program
 
         var gate1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/LanguageTagGate.cs"));
         var seed1015 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
-        Check("F-M1015: der Seeder laesst die Datei unangetastet",
-            seed1015.Contains("writeToContainer: false", StringComparison.Ordinal)
-            && gate1015.Contains("!writeToContainer || !WriteEnabled", StringComparison.Ordinal), "");
+        Check("F-M1169: der Schalter laesst den Seeder die Codes wieder ins File schreiben",
+            !seed1015.Contains("writeToContainer: false", StringComparison.Ordinal)
+            && seed1015.Contains("var resolved = gate.RunAsync(", StringComparison.Ordinal), "");
+        Check("F-M1169: die Statistik zaehlt nur wirklich geschriebene Dateien",
+            seed1015.Contains("return resolved.Written > 0 ? 1 : 0;", StringComparison.Ordinal), "");
         Check("F-M1015: die Schreibroutine steht hinter der Ausstiegsstelle",
             gate1015.IndexOf("!writeToContainer", StringComparison.Ordinal)
             < gate1015.IndexOf("FfmpegTools.WriteLanguageTagsAsync", StringComparison.Ordinal), "");
