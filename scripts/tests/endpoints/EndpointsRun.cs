@@ -1478,7 +1478,9 @@ internal static class Program
             && uploadSource.Contains("var spurenDesItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
         Check("F-M658: die Fassung des Fuell-Urteils steht im Schluessel — alte Fehlurteile werden neu geprueft",
-            store657.Contains("public const string FillSignatureVersion = \"|fill=2\";", StringComparison.Ordinal)
+            // F-M1179: die Fassung steht jetzt auf 3 — die Pack-Regeln haben sich geaendert (F-M442, F-M600),
+            // deshalb wird jedes aeltere Urteil einmal neu gefaellt.
+            store657.Contains("public const string FillSignatureVersion = \"|fill=3\";", StringComparison.Ordinal)
             && store657.Contains("seasonSignature + FillSignatureVersion", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
                 .Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal));
