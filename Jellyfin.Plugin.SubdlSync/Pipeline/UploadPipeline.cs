@@ -6574,9 +6574,25 @@ public sealed class UploadPipeline : IPackFiller
         // never joins a pack — it would be pushed onto SubDL under our name as a new container.
         if (uploadedRow == null)
         {
-            if (Registry.IsContentKnown(contentHash))
+            // F-M1181 (Betreiber 26.12.2026, woertlich: "Kein embedded subtitle kommt aus einem
+            // download"): gefragt wird ab jetzt nach DIESER SPUR, nicht nach dem Text ueberhaupt.
+            //
+            // Bis 12.4.3.69 stand hier Registry.IsContentKnown(contentHash) — eine Absage, sobald
+            // IRGENDWO im Store ein Text mit demselben Inhalt lag, gleich unter welchem Medien-Hash und
+            // aus welcher Quelle. Damit galt eine im Film eingebettete Spur als "aus einem Download",
+            // sobald dieselbe Zeichenfolge irgendwann einmal heruntergeladen oder abgelehnt worden war.
+            // Gemessen am 26.12.2026: 34 Staffeln (542 Sprachpaare) wurden so geschlossen, darunter
+            // tt26598805 S1, tt13210838 S1/S2 und tt2531336 S4 — alle an Folge 1.
+            //
+            // Was bleibt, ist der Fall, den die Regel meint: DIESE Spur (Medien-Hash und Position) ist
+            // als heruntergeladen oder abgelehnt vermerkt — dann wird sie nicht erneut hochgeladen.
+            var spurZeile = string.IsNullOrWhiteSpace(proofMediaHash)
+                ? null
+                : Registry.GetEmbeds(proofMediaHash)?.FirstOrDefault(r => r.SubPos == subPos);
+            if (spurZeile is { Status: Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Downloaded }
+                or { Status: Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Rejected })
             {
-                reason = "the text is only known from a download or a rejection";
+                reason = "this track is on record as downloaded or rejected (F-M1181)";
                 return null;
             }
 

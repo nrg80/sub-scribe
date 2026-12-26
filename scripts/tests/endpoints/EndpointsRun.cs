@@ -1480,7 +1480,7 @@ internal static class Program
         Check("F-M658: die Fassung des Fuell-Urteils steht im Schluessel — alte Fehlurteile werden neu geprueft",
             // F-M1179: die Fassung steht jetzt auf 3 — die Pack-Regeln haben sich geaendert (F-M442, F-M600),
             // deshalb wird jedes aeltere Urteil einmal neu gefaellt.
-            store657.Contains("public const string FillSignatureVersion = \"|fill=3\";", StringComparison.Ordinal)
+            store657.Contains("public const string FillSignatureVersion = \"|fill=4\";", StringComparison.Ordinal)
             && store657.Contains("seasonSignature + FillSignatureVersion", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
                 .Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal));
@@ -2067,12 +2067,21 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T749 (F-M1181): eine eingebettete Spur ist kein Download -------------------------------
+        var fuell1181 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1181: die Absage fragt nach DIESER Spur, nicht nach dem Text ueberhaupt",
+            fuell1181.Contains("F-M1181", StringComparison.Ordinal)
+            && fuell1181.Contains("SubtitleStatus.Downloaded }", StringComparison.Ordinal)
+            && fuell1181.Contains("r.SubPos == subPos", StringComparison.Ordinal)
+            && !fuell1181.Contains("reason = \"the text is only known from a download or a rejection\"", StringComparison.Ordinal),
+            "die inhaltliche Absage steht noch im Füller");
+
         // --- T748 (F-M1180): auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprueft -
         var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("F-M1180: die Staffel-Urteile tragen eine eigene Fassung, alt und neu",
-            speicher1180.Contains("SeasonSignatureVersion = \"|plan=2\"", StringComparison.Ordinal)
+            speicher1180.Contains("SeasonSignatureVersion = \"|plan=3\"", StringComparison.Ordinal)
             && speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
             && System.Text.RegularExpressions.Regex.Matches(
                    plan1180 + koord1180, @"PackSeasonStore\.SeasonVerdictSignature\(").Count == 4,
@@ -2081,7 +2090,7 @@ internal static class Program
         // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
         var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
-            speicher1179.Contains("FillSignatureVersion = \"|fill=3\"", StringComparison.Ordinal)
+            speicher1179.Contains("FillSignatureVersion = \"|fill=4\"", StringComparison.Ordinal)
             && speicher1179.Contains("F-M1179", StringComparison.Ordinal),
             "die Urteils-Version steht nicht auf 3");
 

@@ -127,3 +127,5 @@
 **T747:** Alte Pack-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1179). **1 Prüfung** in `endpoints`: die Urteils-Version steht auf 3.
 
 **T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
+
+**T749:** Eine eingebettete Spur gilt nicht als Download (F-M1181). **1 Prüfung** in `endpoints`: die Absage fragt Medien-Hash und Position dieser Spur, und der inhaltliche Satz steht nicht mehr im Füller.
