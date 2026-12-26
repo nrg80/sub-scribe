@@ -3041,6 +3041,12 @@
       "checks": 3,
       "requirement": "F-M1177",
       "title": "Drei Aussetzer in 60 s legen eine Quelle still"
+    },
+    "T746": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1178",
+      "title": "Jede Folge eines Paares misst ihren eigenen Verbrauch"
     }
   }
 }

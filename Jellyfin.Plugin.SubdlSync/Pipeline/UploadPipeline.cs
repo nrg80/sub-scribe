@@ -6184,8 +6184,19 @@ public sealed class UploadPipeline : IPackFiller
         for (int index = 0; index < files.Count; index++)
         {
             ct.ThrowIfCancellationRequested();
+            // F-M1178: die Vorbereitung eines PAARES meldet ihren Verbrauch; welcher Teil ihn macht,
+            // sagt sie nicht. Gemessen am 26.12.2026: ein Paar mit 5 Mitgliedern erzeugte 113 MB,
+            // waehrend dieselbe Staffel in anderen Sprachen mit 0,2 MB auskam. Deshalb misst ab jetzt
+            // JEDE FOLGE ihren eigenen Verbrauch (Detail-Ebene), damit die naechste Messung die Stelle nennt.
+            long allocVorFolge = GC.GetTotalAllocatedBytes(false);
             var (member, why) = await FillFromFileAsync(
                 files[index], imdbId, season, episode, lang, hearingImpaired, ct).ConfigureAwait(false);
+            LogUtil.Detail(
+                _logger,
+                "[Sub Scribe-Probe] folge {Imdb} S{Season}E{Episode} [{Lang}] — {Mb:0.0} MB allocated, {Ergebnis} (F-M1178)",
+                imdbId, season, episode, SeasonPack.LangTag(lang, hearingImpaired),
+                (GC.GetTotalAllocatedBytes(false) - allocVorFolge) / 1048576.0,
+                member == null ? "kein Mitglied: " + (why ?? "-") : "Mitglied");
             if (member != null)
             {
                 if (index > 0)

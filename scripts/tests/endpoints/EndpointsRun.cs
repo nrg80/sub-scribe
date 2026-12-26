@@ -2065,6 +2065,14 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
+        var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1178: die Vorbereitung misst je Folge, nicht nur je Paar",
+            fuell1178.Contains("F-M1178", StringComparison.Ordinal)
+            && fuell1178.Contains("[Sub Scribe-Probe] folge ", StringComparison.Ordinal)
+            && fuell1178.Contains("GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "die Folgen-Probe fehlt");
+
         // --- T745 (F-M1177): drei Aussetzer in 60 s legen eine Quelle fuer den Rest des Laufs still ---
         var wacheSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/StrikeGuardEngine.cs"));
         var regSrc1177 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));

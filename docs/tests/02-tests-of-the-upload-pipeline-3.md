@@ -121,3 +121,5 @@
 **T744:** Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin (F-M1175). **6 Pruefungen** in `endpoints`. Geprueft wird: die Tabelle steht als eigene Ablage im Kontext, gelesen wird mit Kopfzeilen statt mit Extraktion. Die Liste traegt Sprache und HI-Merkmal, die Pack-Entscheidung fragt nur Store und Steckbrief. Es faellt kein „kein Pack"-Urteil mehr, und der Steckbrief verfaellt mit der Datei und beim Reset der Staffel.
 
 **T745:** Drei Aussetzer in sechzig Sekunden legen eine Quelle fuer den Rest des Laufs still (F-M1177). **3 Pruefungen** in `endpoints`: die Regel nennt drei und sechzig, nur ein ausbleibender Abruf zaehlt, und jede der neun Quellen steht unter dem Waechter.
+
+**T746:** Jede Folge eines Paares meldet ihren eigenen Verbrauch (F-M1178). **1 Pruefung** in `endpoints`: die Probe nennt Folge, Sprache, MB und das Ergebnis der Folge.
