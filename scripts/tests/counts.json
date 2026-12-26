@@ -3047,6 +3047,36 @@
       "checks": 1,
       "requirement": "F-M1178",
       "title": "Jede Folge eines Paares misst ihren eigenen Verbrauch"
+    },
+    "T747": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1179",
+      "title": "Alte Pack-Urteile werden einmal neu geprueft"
+    },
+    "T748": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1180",
+      "title": "Staffel-Urteile tragen eine eigene Fassung"
+    },
+    "T749": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1182",
+      "title": "Pack und Sprache entscheiden, nicht eine Spur"
+    },
+    "T750": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1183",
+      "title": "Ein Marken-Index je Scan statt je Datei"
+    },
+    "T751": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1184",
+      "title": "Absagen einmal je Scan statt Praefix-Suche je Spur"
     }
   }
 }

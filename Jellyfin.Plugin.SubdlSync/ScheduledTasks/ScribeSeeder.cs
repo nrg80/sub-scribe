@@ -305,6 +305,25 @@ public sealed class ScribeSeeder
             var itemListe = _libraryManager.GetItemList(query);
             profil.EnumerateMs += listeTakt.ElapsedMilliseconds;
 
+            // F-M1183: die Marken EINMAL für den ganzen Lauf laden. Das Fenster je Datei (F-M1173) war
+            // richtig gedacht, aber nur eine Datei breit; im Lauf sind das ~11.000 Abfragen für nichts.
+            long vorIndex = listeTakt.ElapsedMilliseconds;
+            var markIndex = System.Diagnostics.Stopwatch.StartNew();
+            int markZeilen = Data.SourceStore.BeginScanMarks(Plugin.Instance?.SharedDbContext);
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-Seed] mark index: {Rows} mark(s) loaded once for the whole scan in {Ms} ms (F-M1183).",
+                markZeilen, markIndex.ElapsedMilliseconds);
+
+            // F-M1184: dasselbe für die Absagen — die Quellenprüfung fragte sie je Spur und Quelle
+            // mit Sticht-prefix/endet-auf in die Tabelle (110 s je Lauf).
+            var refusalIndex = System.Diagnostics.Stopwatch.StartNew();
+            int absageZeilen = Registry.SourceRefusalStore.BeginScanRefusals(Plugin.Instance?.SharedDbContext?.Context);
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe-Seed] refusal index: {Rows} refusal(s) loaded once for the whole scan in {Ms} ms (F-M1184).",
+                absageZeilen, refusalIndex.ElapsedMilliseconds);
+
             int gesamt = itemListe.Count;
             foreach (var item in itemListe)
             {
@@ -554,6 +573,9 @@ public sealed class ScribeSeeder
 
                 profil.LoopMs += itemTakt.ElapsedMilliseconds;
             }
+
+            Data.SourceStore.EndScanMarks(); // F-M1183
+            Registry.SourceRefusalStore.EndScanRefusals(); // F-M1184
 
             // F-M111: LIFO + id-less partition (user decision 12.09.2026).
             foreach (var list in new[] { snapshot.Download, snapshot.Upload })

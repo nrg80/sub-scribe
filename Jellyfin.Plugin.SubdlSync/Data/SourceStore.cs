@@ -565,6 +565,15 @@ public static class SourceStore
         // Measured 25.12.2026 (F-M1172): 26,028 single lookups per scan, 12.3 ms each — 320 of the
         // 464 seconds of the source check. The index was right, the CALL COUNT was not.
         string schluessel = subjectId + "|" + source;
+
+        // F-M1183: steht der scan-weite Index, antwortet er — ohne Abfrage, ohne Item-Fenster.
+        var weit = _scanMarks;
+        if (weit != null)
+        {
+            StoreProbe.MarkHit();
+            return weit.TryGetValue(schluessel, out var ausScan) ? ausScan : Mark.Empty(source, MarkKind.Track);
+        }
+
         var lager = _itemMarks;
         if (lager != null && GehoertZumFenster(subjectId))
         {
@@ -603,6 +612,12 @@ public static class SourceStore
     public static int BeginItemMarks(ScribeDbContext db, string? mediaHash)
     {
         EndItemMarks();
+        if (_scanMarks != null)
+        {
+            // F-M1183: der scan-weite Index steht schon — das Fenster je Datei wäre Doppelarbeit.
+            return 0;
+        }
+
         if (db == null || string.IsNullOrEmpty(mediaHash))
         {
             return 0;
@@ -701,9 +716,76 @@ public static class SourceStore
         _itemMarks = null;
     }
 
+    /// <summary>
+    /// F-M1183 (Betreiber 26.12.2026: "You build an index to speed things up"): lädt die Marken
+    /// EINMAL für den ganzen Scan statt je Datei.
+    /// <para>
+    /// Gemessen am 26.12.2026 dauerte eine Upload-Seeding-Runde 236–272 s bei 2.947 Dateien — unabhängig
+    /// davon, ob 8 oder 211 Einträge warteten: 1,4 s Aufzählen, 83–91 s Beobachten, 129–134 s
+    /// Quellenprüfung, 33 s Ordner. Die Quellenprüfung las die Marken je Datei (drei Präfix-Bereiche
+    /// aus zwei Tabellen), also rund 11.000 Abfragen für einen Lauf.
+    /// </para>
+    /// <para>
+    /// Das Fenster aus F-M1173 war der richtige Gedanke, aber nur EINE Datei breit. Hier wird es der
+    /// ganze Lauf: beide Tabellen werden in je einer Bereichsabfrage gelesen und im Speicher
+    /// beantwortet. Die Antworten sind dieselben — Marken werden im Seeding nicht geschrieben.
+    /// </para>
+    /// </summary>
+    /// <param name="db">The plugin's data context.</param>
+    /// <returns>How many marks were loaded.</returns>
+    public static int BeginScanMarks(ScribeDbContext db)
+    {
+        EndScanMarks();
+        if (db == null)
+        {
+            return 0;
+        }
+
+        // Obergrenze U+FFFF: alle Schlüssel sind ASCII, damit deckt die Range die ganze Tabelle ab
+        // und bleibt ein Index-Scan.
+        var uploads = db.Uploads.LoadRange(string.Empty, "\uffff");
+        var referenzen = db.References.LoadRange(string.Empty, "\uffff");
+
+        var lager = new Dictionary<string, Mark>(StringComparer.Ordinal);
+        foreach (var u in uploads)
+        {
+            lager[u.SubjectId + "|" + u.Source] = Merge(u, null, u.Source);
+        }
+
+        foreach (var r in referenzen)
+        {
+            string k = r.SubjectId + "|" + r.Source;
+            lager.TryGetValue(k, out var bestehend);
+            var nurReferenz = Merge(null, r, r.Source);
+            lager[k] = bestehend == null
+                ? nurReferenz
+                : nurReferenz with
+                {
+                    ClosedAt = bestehend.ClosedAt,
+                    Fingerprint = bestehend.Fingerprint,
+                    MtimeUnix = bestehend.MtimeUnix,
+                    RefusalReason = bestehend.RefusalReason,
+                    RefusedAt = bestehend.RefusedAt,
+                    RefusalSignature = bestehend.RefusalSignature,
+                };
+        }
+
+        _scanMarks = lager;
+        return lager.Count;
+    }
+
+    /// <summary>F-M1183: closes the scan-wide index.</summary>
+    public static void EndScanMarks()
+    {
+        _scanMarks = null;
+    }
+
     /// <summary>F-M1173: the marks of one item, as loaded by <see cref="BeginItemMarks"/>.</summary>
     private static List<string>? _itemPrefixes;
     private static Dictionary<string, Mark>? _itemMarks;
+
+    /// <summary>F-M1183: the marks of the WHOLE scan, loaded once.</summary>
+    private static Dictionary<string, Mark>? _scanMarks;
 
     /// <summary>
     /// The mark of a TRACK at ONE POSITION: closed means "uploaded for this source",

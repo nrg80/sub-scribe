@@ -621,10 +621,14 @@ internal static class Program
             "the candidate is canonicalised before it is gated and hashed");
         Check(fill.Contains("GateReject(srt, lang, runtimeMs", StringComparison.Ordinal),
             "the same gates as the single path run on the filler");
-        Check(fill.Contains("Registry.IsContentKnown(contentHash)", StringComparison.Ordinal),
-            "… and only content the registry knows is accepted — that is the 'already uploaded' proof");
-        Check(fill.IndexOf("GateReject(srt", StringComparison.Ordinal) < fill.IndexOf("Registry.IsContentKnown(contentHash)", StringComparison.Ordinal),
-            "the gates run BEFORE the content is trusted");
+        // F-M1182 (Betreiber 26.12.2026): "Nicht die Spur muss refused sein sondern das Pack mit der
+        // Sprache." Der Füller fragt den Speicher nicht mehr nach dem Text; die Ablehnung fällt eine
+        // Ebene höher, über Pack und Sprache.
+        Check(!fill.Contains("Registry.IsContentKnown(contentHash)", StringComparison.Ordinal)
+              && fill.Contains("F-M1182", StringComparison.Ordinal),
+            "the filler no longer refuses a single track by content — the language verdict decides (F-M1182)");
+        Check(fill.IndexOf("GateReject(srt", StringComparison.Ordinal) < fill.IndexOf("return PackCandidate(", StringComparison.Ordinal),
+            "the gates run BEFORE the member is built");
         Check(fill.Split("return null;").Length - 1 >= 5, "every refusal leaves the pack without that member");
         Check(fill.Contains("the text speaks ", StringComparison.Ordinal),
             "a lying language tag cannot drag a second language into the container");

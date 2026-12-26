@@ -37,6 +37,58 @@ public static class SourceRefusalStore
 
     private static ScribeSqliteContext? _db;
 
+    /// <summary>F-M1184: alle Absagen eines Scans, einmal gelesen — nach <c>hash|pos|</c> gruppiert.</summary>
+    private static Dictionary<string, List<SourceRefusalEntity>>? _scanRows;
+
+    /// <summary>
+    /// F-M1184 (27.12.2026): liest die Absage-Tabelle EINMAL je Scan.
+    /// <para>
+    /// Grund: <see cref="RefusedAtPosition"/> fragte je Spur und Quelle mit
+    /// <c>StartsWith</c> UND <c>EndsWith</c> in die Tabelle — gemessen am 26.12.2026 kostete die
+    /// Quellenprüfung im Upload-Scan 110 s bei 1.881 Dateien, der Marken-Index allein (F-M1183)
+    /// brachte davon nichts. Ein Präfix-Scan je Frage ist der teuerste Weg, eine Zeile zu finden.
+    /// </para>
+    /// </summary>
+    /// <param name="db">The plugin's database context.</param>
+    /// <returns>How many refusals were loaded.</returns>
+    public static int BeginScanRefusals(ScribeSqliteContext? db)
+    {
+        EndScanRefusals();
+        if (db == null)
+        {
+            return 0;
+        }
+
+        var zeilen = db.SourceRefusalRows.AsNoTracking().ToList();
+        var lager = new Dictionary<string, List<SourceRefusalEntity>>(StringComparer.Ordinal);
+        foreach (var r in zeilen)
+        {
+            var teile = r.Id.Split('|');
+            if (teile.Length < 2)
+            {
+                continue;
+            }
+
+            string schluessel = teile[0] + "|" + teile[1] + "|";
+            if (!lager.TryGetValue(schluessel, out var liste))
+            {
+                liste = new List<SourceRefusalEntity>();
+                lager[schluessel] = liste;
+            }
+
+            liste.Add(r);
+        }
+
+        _scanRows = lager;
+        return zeilen.Count;
+    }
+
+    /// <summary>F-M1184: schließt den scan-weiten Absage-Index.</summary>
+    public static void EndScanRefusals()
+    {
+        _scanRows = null;
+    }
+
     /// <summary>
     /// F-M609 (operator instruction 18.11.2026): the whitelist is GONE. Everything is remembered
     /// <see cref="UploadVerdict.Refused"/> — that is, every decision, no matter whether the site made it
@@ -255,6 +307,27 @@ public static class SourceRefusalStore
         string prefix = (mediaHash ?? string.Empty).Trim().ToLowerInvariant()
                         + "|" + subPos.ToString(CultureInfo.InvariantCulture) + "|";
         string suffix = "|" + provider.ToString().Trim().ToLowerInvariant();
+
+        // F-M1184: steht der scan-weite Index, wird im Speicher entschieden — gleiche Bedingung
+        // (Präfix, Suffix, Signatur), nur ohne Tabellensuche.
+        var weit = _scanRows;
+        if (weit != null)
+        {
+            if (weit.TryGetValue(prefix, out var kandidaten))
+            {
+                foreach (var k in kandidaten)
+                {
+                    if (k.Id.EndsWith(suffix, StringComparison.Ordinal)
+                        && string.Equals(k.Signature, signature, StringComparison.Ordinal))
+                    {
+                        reason = k.Reason ?? string.Empty;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
         try
         {
             lock (Gate)

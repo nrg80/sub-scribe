@@ -1478,7 +1478,9 @@ internal static class Program
             && uploadSource.Contains("var spurenDesItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
         Check("F-M658: die Fassung des Fuell-Urteils steht im Schluessel — alte Fehlurteile werden neu geprueft",
-            store657.Contains("public const string FillSignatureVersion = \"|fill=2\";", StringComparison.Ordinal)
+            // F-M1179: die Fassung steht jetzt auf 3 — die Pack-Regeln haben sich geaendert (F-M442, F-M600),
+            // deshalb wird jedes aeltere Urteil einmal neu gefaellt.
+            store657.Contains("public const string FillSignatureVersion = \"|fill=5\";", StringComparison.Ordinal)
             && store657.Contains("seasonSignature + FillSignatureVersion", StringComparison.Ordinal)
             && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
                 .Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal));
@@ -2065,6 +2067,57 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T751 (F-M1184): auch die Absagen werden einmal je Scan geladen ---------------------------------
+        var absage1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SourceRefusalStore.cs"));
+        var seeder1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1184: die Absagen kommen aus dem Scan-Index statt aus einer Praefix-Suche",
+            absage1184.Contains("public static int BeginScanRefusals(", StringComparison.Ordinal)
+            && absage1184.Contains("public static void EndScanRefusals(", StringComparison.Ordinal)
+            && absage1184.Contains("var weit = _scanRows;", StringComparison.Ordinal)
+            && seeder1184.Contains("SourceRefusalStore.BeginScanRefusals(", StringComparison.Ordinal)
+            && seeder1184.Contains("SourceRefusalStore.EndScanRefusals();", StringComparison.Ordinal),
+            "die Absage-Tabelle wird weiter je Spur und Quelle durchsucht");
+
+        // --- T750 (F-M1183): die Marken werden EINMAL je Scan geladen ---------------------------------
+        var speicher1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        var seeder1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1183: ein Index je Scan statt einer Abfrage je Datei",
+            speicher1183.Contains("public static int BeginScanMarks(", StringComparison.Ordinal)
+            && speicher1183.Contains("public static void EndScanMarks(", StringComparison.Ordinal)
+            && speicher1183.Contains("var weit = _scanMarks;", StringComparison.Ordinal)
+            && seeder1183.Contains("Data.SourceStore.BeginScanMarks(", StringComparison.Ordinal)
+            && seeder1183.Contains("Data.SourceStore.EndScanMarks();", StringComparison.Ordinal)
+            && seeder1183.IndexOf("BeginScanMarks(", StringComparison.Ordinal)
+               < seeder1183.IndexOf("foreach (var item in itemListe)", StringComparison.Ordinal),
+            "der Index steht nicht um die Datei-Schleife");
+
+        // --- T749 (F-M1182): entschieden wird ueber Pack und Sprache, nicht ueber eine Spur ---------
+        var fuell1182 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1182: das Pack und die Sprache entscheiden, nicht eine einzelne Spur",
+            fuell1182.Contains("F-M1182", StringComparison.Ordinal)
+            && !fuell1182.Contains("reason = \"the text is only known from a download or a rejection\"", StringComparison.Ordinal)
+            && !fuell1182.Contains("SubtitleStatus.Downloaded }", StringComparison.Ordinal)
+            && fuell1182.Contains("none of the {Count} track(s) of this language qualifies", StringComparison.Ordinal),
+            "eine Spur-Absage steht noch im Fueller");
+
+        // --- T748 (F-M1180): auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprueft -
+        var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1180: die Staffel-Urteile tragen eine eigene Fassung, alt und neu",
+            speicher1180.Contains("SeasonSignatureVersion = \"|plan=4\"", StringComparison.Ordinal)
+            && speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
+            && System.Text.RegularExpressions.Regex.Matches(
+                   plan1180 + koord1180, @"PackSeasonStore\.SeasonVerdictSignature\(").Count == 4,
+            "nicht alle Stellen fragen die Fassung");
+
+        // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
+        var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
+            speicher1179.Contains("FillSignatureVersion = \"|fill=5\"", StringComparison.Ordinal)
+            && speicher1179.Contains("F-M1179", StringComparison.Ordinal),
+            "die Urteils-Version steht nicht auf 3");
+
         // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
         var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M1178: die Vorbereitung misst je Folge, nicht nur je Paar",
@@ -2257,7 +2310,10 @@ internal static class Program
             && up604.Contains("var datei = new System.IO.FileInfo(item.Path);", StringComparison.Ordinal)
             && up604.Contains("dateien.Add((folge, datei.Length, datei.LastWriteTimeUtc));", StringComparison.Ordinal));
         Check("F-M604: Staffel- und Paar-Ebene fragen das gespeicherte Urteil, die Spur-Liste des Stores steckt in der Paar-Signatur",
-            up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur", StringComparison.Ordinal)
+            // F-M1180: die Staffel-Signatur traegt seit 26.12.2026 die Fassung der Regel — der Aufruf
+            // reicht sie ueber SeasonVerdictSignature hinein, die Frage bleibt dieselbe.
+            up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,", StringComparison.Ordinal)
+            && up604.Contains("PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))", StringComparison.Ordinal)
             && up604.Contains("string paarSignatur = saisonSignatur + \"|store=\" + mitSprache.Count.ToString", StringComparison.Ordinal));
 
         // --- F-M602: die Schreibvorgaenge eines Laufs werden gebuendelt ------------------------------

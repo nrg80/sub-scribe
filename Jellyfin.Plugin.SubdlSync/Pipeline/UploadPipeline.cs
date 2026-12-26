@@ -5361,7 +5361,8 @@ public sealed class UploadPipeline : IPackFiller
             // F-M604: if the stored verdict „no pack" still applies to exactly these members, the
             // season is settled in one step — no language scan, no group migration.
             if (Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.StillImpossible(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur, out string altGrund))
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))
             {
                 LogUtil.Detail(
                     _logger,
@@ -5531,7 +5532,8 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M469: complete on disk, but not one release — no pack. The single uploads of the run
                 // are unaffected; this is the pack's own refusal.
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur,
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack,
                     "all aired episodes are on disk but split over " + groupOf.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " release(s)");
                 LogUtil.PerItem(_config.LogMode,
@@ -5558,7 +5560,8 @@ public sealed class UploadPipeline : IPackFiller
             else
             {
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur,
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack, "no release group covers the season");
                 LogUtil.PerItem(_config.LogMode,
                     _logger,
@@ -6567,16 +6570,25 @@ public sealed class UploadPipeline : IPackFiller
         // F-M429 (operator order 03.11.2026): "Pack building first, then single uploads"): the pack runs BEFORE
         // the single uploads, so for a new episode it is the FIRST publication of this text. The old proof
         // ("the row must say uploaded") would forbid exactly that and no arrival could ever pack.
-        // The protection F-M395 exists for stays: text that is only known from a DOWNLOAD or a rejection
-        // never joins a pack — it would be pushed onto SubDL under our name as a new container.
+        // F-M1182: the protection F-M395 no longer decides here. Whether a pack can go up is judged at
+        // the level of PACK and LANGUAGE: the filler hands back a member per track, and only when no
+        // track of that language yields a usable text does the language verdict fall.
         if (uploadedRow == null)
         {
-            if (Registry.IsContentKnown(contentHash))
-            {
-                reason = "the text is only known from a download or a rejection";
-                return null;
-            }
-
+            // F-M1182 (Betreiber 26.12.2026: "Nicht die Spur muss refused sein sondern das Pack mit
+            // der Sprache"): ein Urteil ueber EINE Spur ist kein Urteil ueber das Pack.
+            //
+            // Der Füller fragte bis 12.4.3.70, ob diese Spur (Medien-Hash und Position) als
+            // heruntergeladen oder abgelehnt vermerkt ist, und liess sie dann draussen. Gemessen am
+            // 26.12.2026: 514 von 539 Sprachversuchen endeten so — an einer Ablehnung, die eine
+            // EINZELNE hochgeladene Datei betraf. Ein Pack ist aber ein eigener Container mit der
+            // ganzen Staffel; ob ihn SubDL annimmt, sagt die Ablehnung eines Singles nicht.
+            //
+            // Entschieden wird deshalb nur noch auf der Ebene Pack und Sprache: trägt keine Spur
+            // dieser Sprache einen brauchbaren Text, faellt das Sprach-Urteil (Aufrufer), und nur das
+            // wird gespeichert. Eine eingebettete Spur ist ohnehin nie ein Download — sie liegt im
+            // Film, sie wurde nicht geholt (Betreiber, wörtlich: "Kein embedded subtitle kommt aus
+            // einem download").
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} [{Lang}] — first publication: the pack carries this text up, no single went up before it (F-M429).",

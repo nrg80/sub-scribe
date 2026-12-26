@@ -123,3 +123,13 @@
 **T745:** Drei Aussetzer in sechzig Sekunden legen eine Quelle fuer den Rest des Laufs still (F-M1177). **3 Pruefungen** in `endpoints`: die Regel nennt drei und sechzig, nur ein ausbleibender Abruf zaehlt, und jede der neun Quellen steht unter dem Waechter.
 
 **T746:** Jede Folge eines Paares meldet ihren eigenen Verbrauch (F-M1178). **1 Pruefung** in `endpoints`: die Probe nennt Folge, Sprache, MB und das Ergebnis der Folge.
+
+**T747:** Alte Pack-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1179). **1 Prüfung** in `endpoints`: die Urteils-Version steht auf 3.
+
+**T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
+
+**T749:** Entscheidend sind Pack und Sprache, nicht eine einzelne Spur (F-M1182). **1 Prüfung** in `endpoints`: keine Spur-Absage und keine Positionsprüfung mehr im Füller, die Sprach-Absage steht.
+
+**T750:** Die Marken werden einmal je Scan geladen (F-M1183). **1 Prüfung** in `endpoints`: Index öffnen und schließen sind vorhanden, der Lesezugriff fragt ihn zuerst, und der Index steht vor der Datei-Schleife.
+
+**T751:** Auch die Absagen werden einmal je Scan geladen (F-M1184). **1 Prüfung** in `endpoints`: Index öffnen und schließen vorhanden, `RefusedAtPosition` fragt ihn zuerst, und der Seeder öffnet ihn.
