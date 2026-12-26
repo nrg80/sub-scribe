@@ -1247,9 +1247,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                     DataFolder: plugin.DataFolderPath),
                 plugin.Configuration ?? new Configuration.PluginConfiguration());
 
-            var wyzie = registry.Engines
-                .OfType<Sources.Wyzie.WyzieEngine>()
-                .FirstOrDefault();
+            var wyzie = registry.WyzieEngineInstance;
 
             if (wyzie is null || !wyzie.HasKey)
             {

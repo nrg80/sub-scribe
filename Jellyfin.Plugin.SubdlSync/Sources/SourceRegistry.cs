@@ -129,15 +129,26 @@ public sealed class SourceRegistry
     private SourceRegistry(
         IReadOnlyList<ISourceEngine> engines,
         IReadOnlyList<ISourceMaintenance> maintenance,
-        IReadOnlyList<ISourceStatus> status)
+        IReadOnlyList<ISourceStatus> status,
+        Wyzie.WyzieEngine? wyzie = null)
     {
         _engines = engines;
         _maintenance = maintenance;
         _status = status;
+        WyzieEngineInstance = wyzie;
     }
 
     /// <summary>Gets the engines in the order in which they are asked.</summary>
     public IReadOnlyList<ISourceEngine> Engines => _engines;
+
+    /// <summary>
+    /// F-M1162: the wyzie engine BEFORE its wrappers. Its reset ping needs the engine itself — the
+    /// list above carries <c>Seal(CachedSearchEngine(AuditedSourceEngine(…)))</c>, so a lookup by type
+    /// there never finds it (measured 26.12.2026: "<c>wyzie reset ping skipped: no key configured</c>"
+    /// on two instances whose key was demonstrably set, once proven by the API revealing it and once by
+    /// the source answering with HTTP 200 while an unkeyed call answers 401).
+    /// </summary>
+    public Wyzie.WyzieEngine? WyzieEngineInstance { get; }
 
     /// <summary>
     /// F-M729: the sources that offer their account upkeep (list submissions, withdraw) — a
@@ -317,7 +328,7 @@ public sealed class SourceRegistry
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
-        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings));
+        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings), wyzie);
     }
 
     /// <summary>
