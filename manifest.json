@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.68",
-        "changelog": "v12.4.3.68: old pack verdicts are re-judged once after the rule change (F-M1179).",
+        "version": "12.4.3.69",
+        "changelog": "v12.4.3.69: the season verdicts carry a rule version too (F-M1180).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.68-dev/Jellyfin.Plugin.SubdlSync_12.4.3.68.zip",
-        "checksum": "bba1cc2a78babef36390ad3e003f07a3",
-        "timestamp": "2026-12-26T08:59:19Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.69-dev/Jellyfin.Plugin.SubdlSync_12.4.3.69.zip",
+        "checksum": "e68d5114b85dc4d7e47b23524b22b460",
+        "timestamp": "2026-12-26T10:05:55Z"
       }
     ]
   }
