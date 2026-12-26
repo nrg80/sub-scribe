@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.70",
-        "changelog": "v12.4.3.70: an embedded track is not a download; verdict versions raised (F-M1181).",
+        "version": "12.4.3.71",
+        "changelog": "v12.4.3.71: the pack and its language are judged, not a single track (F-M1182).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.70-dev/Jellyfin.Plugin.SubdlSync_12.4.3.70.zip",
-        "checksum": "eda6dbcf6c5ef44e5964bb23e9e12e6c",
-        "timestamp": "2026-12-26T10:31:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.71-dev/Jellyfin.Plugin.SubdlSync_12.4.3.71.zip",
+        "checksum": "9d8b051aba09dfe93537d5cd64babdb5",
+        "timestamp": "2026-12-26T11:02:49Z"
       }
     ]
   }
