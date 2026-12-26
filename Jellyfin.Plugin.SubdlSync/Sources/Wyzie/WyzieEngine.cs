@@ -353,11 +353,13 @@ public sealed class WyzieEngine : ISourceEngine
         }
 
         // F-M1139 (Betreiber 23.12.2026: "Season plus Sprachen alle Hits und die Kandidatenliste in den
-        // api cache"): ONE question, no language in it. Measured on the live API the same day:
-        // `language=en,de` costs one request; without the parameter the answer carries every language
-        // (330 rows, dozens of languages) and is still ONE request. The request is therefore asked
-        // once and the requested languages are narrowed out of that one answer — instead of one
-        // request per language, which cost four requests per language and library.
+        // api cache"): ONE question for every language. The service's own document says `language` is
+        // "comma separated: ISO 639-1 codes (en) or BCP 47 tags (pt-BR, zh-TW, es-419)" and that a
+        // search costs "1 request per source" — the language list is free. The first build of this
+        // requirement dropped the parameter and narrowed locally; the service then answered rows in
+        // every language and the local table dropped all of them (measured 24.–26.12.2026: 706
+        // answers, 0 candidates). The languages therefore travel WITH the query, and the local check
+        // below runs as a second look only.
         var gewuenscht = new HashSet<string>(StringComparer.Ordinal);
         foreach (string sprache in request.Languages)
         {
@@ -370,6 +372,16 @@ public sealed class WyzieEngine : ISourceEngine
 
             gewuenscht.Add(kanonisch);
         }
+
+        // F-M1139: the asked languages go into the query, comma separated. One request keeps its
+        // price (1 per source); the service does the filtering, which is the step that was missing.
+        string sprachListe = string.Join(
+            ",",
+            gewuenscht
+                .Select(WyzieLanguages.ToSite)
+                .Where(seite => !string.IsNullOrWhiteSpace(seite))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(seite => seite, StringComparer.Ordinal));
 
         if (gewuenscht.Count == 0)
         {
@@ -387,14 +399,14 @@ public sealed class WyzieEngine : ISourceEngine
             && request.Season is > 0
             && request.Episode is null)
         {
-            return await StaffelAsync(kennung, request, gewuenscht, bibliotheken, probe, ordner, ct)
+            return await StaffelAsync(kennung, request, gewuenscht, sprachListe, bibliotheken, probe, ordner, ct)
                 .ConfigureAwait(false);
         }
 
         WyzieAnswer antwort = await _client
             .SearchAsync(
                 kennung,
-                null,
+                sprachListe,
                 bibliotheken,
                 ExcludeMachine,
                 request.Season,
@@ -579,6 +591,7 @@ public sealed class WyzieEngine : ISourceEngine
         string kennung,
         SourceSearchRequest request,
         IReadOnlySet<string> gewuenscht,
+        string sprachListe,
         IReadOnlyList<string> bibliotheken,
         bool probe,
         string ordner,
@@ -598,7 +611,7 @@ public sealed class WyzieEngine : ISourceEngine
             }
 
             WyzieSeasonAnswer antwort = await _client
-                .SearchSeasonAsync(kennung, request.Season ?? 0, seite, bibliotheken, ExcludeMachine, null, ct)
+                .SearchSeasonAsync(kennung, request.Season ?? 0, sprachListe, bibliotheken, ExcludeMachine, null, ct)
                 .ConfigureAwait(false);
 
             if (probe && status == 0 && antwort.Status > 0)

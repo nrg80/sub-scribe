@@ -76,7 +76,7 @@
 
 **T716:** Der Bibliotheksname steht in beiden Schreibweisen (F-M1138). **2 Pruefungen** in `endpoints`: die Seite liest `LibraryName`/`libraryName`/`Path`/`path`, und der Strom schreibt nachweislich camelCase (`JsonSerializerDefaults.Web`).
 
-**T717:** wyzie wird einmal je Titel ohne Sprachfilter gefragt (F-M1139). **3 Pruefungen** in `endpoints`: der Motor uebergibt `null` statt einer Sprache, der Client laesst `&language=` bei fehlender Angabe weg, und die Treffer werden lokal ueber `WyzieLanguages.FromSite` nach Haussprache gesiebt.
+**T717:** wyzie wird einmal je Titel gefragt, die Sprachen reisen mit (F-M1139). **4 Pruefungen** in `endpoints`: der Motor baut eine komma-getrennte Liste statt einer Sprache je Aufruf, die Staffelfrage traegt dieselbe Liste, der Client haengt `&language=` an, wenn eine Liste vorliegt, und die Treffer werden zusaetzlich lokal ueber `WyzieLanguages.FromSite` nach Haussprache gesiebt.
 
 **T718:** Das Reset-Datum am Kontinentbalken traegt das Seitenformat (F-M1140). **2 Pruefungen** in `endpoints`: die Zeile baut ihr Datum mit `toLocaleDateString('en-US', …)`, und die alte Punktform kommt im Code nicht mehr vor.
 

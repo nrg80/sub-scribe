@@ -2868,9 +2868,9 @@
     },
     "T717": {
       "suite": "endpoints",
-      "checks": 3,
+      "checks": 4,
       "requirement": "F-M1139",
-      "title": "wyzie fragt einmal ohne Sprachfilter"
+      "title": "wyzie fragt eine Sprachliste je Aufruf"
     },
     "T718": {
       "suite": "endpoints",

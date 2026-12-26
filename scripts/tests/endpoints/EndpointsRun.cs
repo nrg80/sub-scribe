@@ -7529,13 +7529,17 @@ internal static class Program
         // einem Aufruf je Sprache.
         var wyzieEngine1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
         var wyzieClient1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
-        Check("F-M1139: der Motor fragt ohne Sprachfilter an",
-            wyzieEngine1139.Contains("kennung,\n                null,", StringComparison.Ordinal)
-            || wyzieEngine1139.Contains("kennung,\r\n                null,", StringComparison.Ordinal),
-            "der Motor uebergibt weiter eine Sprache — dann kostet jede Sprache eigene Aufrufe");
-        Check("F-M1139: der Client laesst den Sprachparameter weg, wenn keiner gefragt ist",
-            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal),
-            "der Client haengt &language= unbedingt an");
+        Check("F-M1139: der Motor fragt EINE Liste statt einer Sprache je Aufruf",
+            wyzieEngine1139.Contains("string sprachListe = string.Join(", StringComparison.Ordinal)
+            && wyzieEngine1139.Contains("kennung,\n                sprachListe,", StringComparison.Ordinal),
+            "der Motor uebergibt keine Sprachliste — dann siebt der Dienst nicht vor");
+        Check("F-M1139: die Staffelfrage traegt dieselbe Liste",
+            wyzieEngine1139.Contains("SearchSeasonAsync(kennung, request.Season ?? 0, sprachListe,", StringComparison.Ordinal),
+            "die Staffelfrage geht ohne Sprache raus");
+        Check("F-M1139: der Client haengt die Liste an, wenn eine gefragt ist",
+            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal)
+            && wyzieClient1139.Contains("adresse += \"&language=\" + Uri.EscapeDataString(language);", StringComparison.Ordinal),
+            "der Client reicht die Sprachliste nicht an den Dienst");
         Check("F-M1139: die Treffer werden lokal nach Haussprache gesiebt",
             wyzieEngine1139.Contains("WyzieLanguages.FromSite(treffer.Language)", StringComparison.Ordinal),
             "ohne lokale Sprachpruefung kaemen fremde Sprachen als Kandidaten");
