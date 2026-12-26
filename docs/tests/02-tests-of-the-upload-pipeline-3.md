@@ -131,3 +131,5 @@
 **T749:** Entscheidend sind Pack und Sprache, nicht eine einzelne Spur (F-M1182). **1 Prüfung** in `endpoints`: keine Spur-Absage und keine Positionsprüfung mehr im Füller, die Sprach-Absage steht.
 
 **T750:** Die Marken werden einmal je Scan geladen (F-M1183). **1 Prüfung** in `endpoints`: Index öffnen und schließen sind vorhanden, der Lesezugriff fragt ihn zuerst, und der Index steht vor der Datei-Schleife.
+
+**T751:** Auch die Absagen werden einmal je Scan geladen (F-M1184). **1 Prüfung** in `endpoints`: Index öffnen und schließen vorhanden, `RefusedAtPosition` fragt ihn zuerst, und der Seeder öffnet ihn.

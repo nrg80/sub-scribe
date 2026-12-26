@@ -2067,6 +2067,17 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T751 (F-M1184): auch die Absagen werden einmal je Scan geladen ---------------------------------
+        var absage1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SourceRefusalStore.cs"));
+        var seeder1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1184: die Absagen kommen aus dem Scan-Index statt aus einer Praefix-Suche",
+            absage1184.Contains("public static int BeginScanRefusals(", StringComparison.Ordinal)
+            && absage1184.Contains("public static void EndScanRefusals(", StringComparison.Ordinal)
+            && absage1184.Contains("var weit = _scanRows;", StringComparison.Ordinal)
+            && seeder1184.Contains("SourceRefusalStore.BeginScanRefusals(", StringComparison.Ordinal)
+            && seeder1184.Contains("SourceRefusalStore.EndScanRefusals();", StringComparison.Ordinal),
+            "die Absage-Tabelle wird weiter je Spur und Quelle durchsucht");
+
         // --- T750 (F-M1183): die Marken werden EINMAL je Scan geladen ---------------------------------
         var speicher1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         var seeder1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
