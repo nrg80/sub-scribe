@@ -445,8 +445,9 @@ internal static class Program
         var groupAt = upload.IndexOf("SeasonPack.ReleaseGroup(item.Path)", StringComparison.Ordinal);
         Check(langAt >= 0 && groupAt > langAt,
             "F-M417: languages and packs are looked up before the release group is read");
-        Check(upload.Contains("neither the store nor the files of every aired episode carry this language", StringComparison.Ordinal),
-            "F-M417: an incomplete language ends before any extraction");
+        // F-M1175: der Steckbrief (season census) tritt an die Stelle der Live-Frage an die Dateien.
+        Check(upload.Contains("steckbriefDerStaffel.TryGetValue(folgenNummer, out var ausSteckbrief)", StringComparison.Ordinal),
+            "F-M1175: an incomplete language ends before any extraction");
 
         // ── 24. F-M421: die Upload-Id steht immer im Log ────────────────────────
         Console.WriteLine("24. Every upload names its SubDL id");
@@ -545,13 +546,13 @@ internal static class Program
         // ── 31. F-M433: der Store entscheidet nicht allein — die Dateien sind der zweite Zeuge ─
         Console.WriteLine("31. The files are asked before a pack is dropped");
         var coordinator = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "SeasonPackCoordinator.cs"));
-        Check(coordinator.Contains("_filler.FileCarriesLanguage(imdbId, season, episode, lang, hi)", StringComparison.Ordinal),
-            "F-M433: a season the store does not know is checked against its files before the pack is dropped");
-        Check(coordinator.Contains("the store knows {Have} of {Aired}, but all {Carried} file(s) carry the language themselves", StringComparison.Ordinal),
-            "and the run log says the plan came from the files");
-        Check(upload.Contains("FileLanguages(entry.Key.Item1, entry.Key.Item2)", StringComparison.Ordinal)
-              && upload.Contains("SeasonCarriesInFiles(entry.Key.Item1, entry.Key.Item2, aired, language, hi)", StringComparison.Ordinal),
-            "F-M433: the plan takes its languages from store AND files, and accepts the files as proof of a whole season");
+        Check(coordinator.Contains("_filler.SeasonCensusCarries(", StringComparison.Ordinal),
+            "F-M1175: a season the store does not know is checked against its census before the pack is dropped");
+        Check(coordinator.Contains("the store knows {Have} of {Aired}, the census finds it in all {Aired} file(s) (F-M1175)", StringComparison.Ordinal),
+            "and the run log says the plan came from the census");
+        Check(upload.Contains("var steckbriefDerStaffel = SeasonCensus(", StringComparison.Ordinal)
+              && upload.Contains("? ausSteckbrief", StringComparison.Ordinal),
+            "F-M1175: the plan takes its languages from store AND the census, and accepts the census as proof of a whole season");
         Check(upload.Contains("public IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages", StringComparison.Ordinal),
             "the filler can name the languages a season's files carry without extracting anything");
 
