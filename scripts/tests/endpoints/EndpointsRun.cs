@@ -2065,6 +2065,22 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T745 (F-M1177): drei Aussetzer in 60 s legen eine Quelle fuer den Rest des Laufs still ---
+        var wacheSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/StrikeGuardEngine.cs"));
+        var regSrc1177 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
+        Check("F-M1177: drei Aussetzer in sechzig Sekunden sind die Regel",
+            wacheSrc.Contains("public const int Strikes = 3;", StringComparison.Ordinal)
+            && wacheSrc.Contains("TimeSpan.FromSeconds(60)", StringComparison.Ordinal)
+            && wacheSrc.Contains("_faults.Count >= Strikes", StringComparison.Ordinal),
+            "die Regel steht nicht im Waechter");
+        Check("F-M1177: nur ein ausbleibender Abruf zaehlt als Aussetzer",
+            wacheSrc.Contains("antwort.Fault is { Kind: SourceFault.Transient }", StringComparison.Ordinal)
+            && wacheSrc.Contains("SourceFaultInfo.Transient(", StringComparison.Ordinal),
+            "der Waechter zaehlt auch Absagen mit Grund");
+        Check("F-M1177: jede Quelle des Laufs steht unter dem Waechter",
+            System.Text.RegularExpressions.Regex.Matches(regSrc1177, @"new StrikeGuardEngine\(new AuditedSourceEngine\(").Count == 9,
+            "nicht alle Quellen sind umschlossen");
+
         // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
         // Sprache in welcher Datei steckt, und die Fuellschleife meldet eine Folge, die nicht
@@ -5160,7 +5176,7 @@ internal static class Program
         Check(
             "F-M993: die Huelle sitzt um die Engine, nicht um den Download-Endpunkt",
             cached993.Contains("public sealed class CachedSearchEngine : ISourceEngine", StringComparison.Ordinal)
-            && registry993.Contains("Seal(new CachedSearchEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
+            && registry993.Contains("Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",

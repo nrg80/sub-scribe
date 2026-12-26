@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.65"
+version: "12.4.3.66"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.3.66: three faults within sixty seconds put a source aside for the rest of the run (F-M1177).
   v12.4.3.65: a season pack asks for one release group, not for one quality and one frame rate, and the pack phase drops its pre-inquiry (F-M442, F-M600 withdrawn).
   v12.4.3.64: the wyzie query names the languages it wants, comma separated in one request — the service filters, and the local sieve is only a second look (F-M1139).
   v12.4.3.63: the wyzie reset ping asks the engine itself instead of the wrapped list, where a lookup by type never found it (F-M1162).

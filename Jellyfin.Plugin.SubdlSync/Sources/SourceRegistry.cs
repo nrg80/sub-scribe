@@ -310,15 +310,15 @@ public sealed class SourceRegistry
             // second bearer of the same statement (the check run compares both lists, T476).
             // F-M1127: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
             // msub, subdl, os, wyzie.
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode)), context.Logger, ziele), config),
         };
 
         // F-M729: the account upkeep stands next to the four jobs. Today only SubDL can do it —

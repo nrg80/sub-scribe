@@ -3035,6 +3035,12 @@
       "checks": 6,
       "requirement": "F-M1175",
       "title": "Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin"
+    },
+    "T745": {
+      "suite": "endpoints",
+      "checks": 3,
+      "requirement": "F-M1177",
+      "title": "Drei Aussetzer in 60 s legen eine Quelle still"
     }
   }
 }
