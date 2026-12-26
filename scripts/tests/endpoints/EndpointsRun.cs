@@ -2067,6 +2067,19 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T750 (F-M1183): die Marken werden EINMAL je Scan geladen ---------------------------------
+        var speicher1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
+        var seeder1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1183: ein Index je Scan statt einer Abfrage je Datei",
+            speicher1183.Contains("public static int BeginScanMarks(", StringComparison.Ordinal)
+            && speicher1183.Contains("public static void EndScanMarks(", StringComparison.Ordinal)
+            && speicher1183.Contains("var weit = _scanMarks;", StringComparison.Ordinal)
+            && seeder1183.Contains("Data.SourceStore.BeginScanMarks(", StringComparison.Ordinal)
+            && seeder1183.Contains("Data.SourceStore.EndScanMarks();", StringComparison.Ordinal)
+            && seeder1183.IndexOf("BeginScanMarks(", StringComparison.Ordinal)
+               < seeder1183.IndexOf("foreach (var item in itemListe)", StringComparison.Ordinal),
+            "der Index steht nicht um die Datei-Schleife");
+
         // --- T749 (F-M1182): entschieden wird ueber Pack und Sprache, nicht ueber eine Spur ---------
         var fuell1182 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M1182: das Pack und die Sprache entscheiden, nicht eine einzelne Spur",

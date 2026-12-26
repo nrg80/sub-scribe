@@ -3065,6 +3065,12 @@
       "checks": 1,
       "requirement": "F-M1182",
       "title": "Pack und Sprache entscheiden, nicht eine Spur"
+    },
+    "T750": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1183",
+      "title": "Ein Marken-Index je Scan statt je Datei"
     }
   }
 }

@@ -129,3 +129,5 @@
 **T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
 
 **T749:** Entscheidend sind Pack und Sprache, nicht eine einzelne Spur (F-M1182). **1 Prüfung** in `endpoints`: keine Spur-Absage und keine Positionsprüfung mehr im Füller, die Sprach-Absage steht.
+
+**T750:** Die Marken werden einmal je Scan geladen (F-M1183). **1 Prüfung** in `endpoints`: Index öffnen und schließen sind vorhanden, der Lesezugriff fragt ihn zuerst, und der Index steht vor der Datei-Schleife.
