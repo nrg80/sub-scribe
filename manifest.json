@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.66",
-        "changelog": "v12.4.3.66: three faults within sixty seconds put a source aside for the rest of the run (F-M1177).",
+        "version": "12.4.3.67",
+        "changelog": "v12.4.3.67: every episode of a pair reports its own allocation (F-M1178).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.66-dev/Jellyfin.Plugin.SubdlSync_12.4.3.66.zip",
-        "checksum": "bee576039cc60f419c9581f4ea74f07f",
-        "timestamp": "2026-12-26T07:46:28Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.67-dev/Jellyfin.Plugin.SubdlSync_12.4.3.67.zip",
+        "checksum": "c4f52a4c9082f498bfb0b2a9a75c0d01",
+        "timestamp": "2026-12-26T08:02:11Z"
       }
     ]
   }
