@@ -51,6 +51,9 @@ public sealed class StrikeGuardEngine : ISourceEngine
     /// <inheritdoc />
     public IReadOnlyList<SourceField> Fields => _inner.Fields;
 
+    /// <summary>Gets the engine this guard holds — the step <c>Engine&lt;T&gt;()</c> looks through.</summary>
+    public ISourceEngine Inner => _inner;
+
     /// <summary>Gets a value indicating whether the source stands aside for the rest of the run.</summary>
     public bool SetAside { get; private set; }
 

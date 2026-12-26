@@ -618,6 +618,10 @@ public sealed class SourceRegistry
             // Engine<T>() would look straight through it into nothing (measured on 12.12.2026: NullReferenceException
             // in the sources run at the first line that expects a concrete engine).
             .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
+            // F-M1177: der Waechter der Aussetzer sitzt zwischen Antwort-Speicher und Protokoll.
+            // Ohne diesen Schritt faende Engine<T>() die konkrete Quelle nicht mehr (gemessen
+            // 26.12.2026: NullReferenceException im sources-Lauf, 33 statt 616 Pruefungen).
+            .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
             .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
             .OfType<T>()
             .FirstOrDefault();
