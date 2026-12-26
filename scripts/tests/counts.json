@@ -3063,8 +3063,8 @@
     "T749": {
       "suite": "endpoints",
       "checks": 1,
-      "requirement": "F-M1181",
-      "title": "Eine eingebettete Spur ist kein Download"
+      "requirement": "F-M1182",
+      "title": "Pack und Sprache entscheiden, nicht eine Spur"
     }
   }
 }

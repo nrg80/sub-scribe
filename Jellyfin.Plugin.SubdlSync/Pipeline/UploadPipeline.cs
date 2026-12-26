@@ -6570,32 +6570,25 @@ public sealed class UploadPipeline : IPackFiller
         // F-M429 (operator order 03.11.2026): "Pack building first, then single uploads"): the pack runs BEFORE
         // the single uploads, so for a new episode it is the FIRST publication of this text. The old proof
         // ("the row must say uploaded") would forbid exactly that and no arrival could ever pack.
-        // The protection F-M395 exists for stays: text that is only known from a DOWNLOAD or a rejection
-        // never joins a pack — it would be pushed onto SubDL under our name as a new container.
+        // F-M1182: the protection F-M395 no longer decides here. Whether a pack can go up is judged at
+        // the level of PACK and LANGUAGE: the filler hands back a member per track, and only when no
+        // track of that language yields a usable text does the language verdict fall.
         if (uploadedRow == null)
         {
-            // F-M1181 (Betreiber 26.12.2026, woertlich: "Kein embedded subtitle kommt aus einem
-            // download"): gefragt wird ab jetzt nach DIESER SPUR, nicht nach dem Text ueberhaupt.
+            // F-M1182 (Betreiber 26.12.2026: "Nicht die Spur muss refused sein sondern das Pack mit
+            // der Sprache"): ein Urteil ueber EINE Spur ist kein Urteil ueber das Pack.
             //
-            // Bis 12.4.3.69 stand hier Registry.IsContentKnown(contentHash) — eine Absage, sobald
-            // IRGENDWO im Store ein Text mit demselben Inhalt lag, gleich unter welchem Medien-Hash und
-            // aus welcher Quelle. Damit galt eine im Film eingebettete Spur als "aus einem Download",
-            // sobald dieselbe Zeichenfolge irgendwann einmal heruntergeladen oder abgelehnt worden war.
-            // Gemessen am 26.12.2026: 34 Staffeln (542 Sprachpaare) wurden so geschlossen, darunter
-            // tt26598805 S1, tt13210838 S1/S2 und tt2531336 S4 — alle an Folge 1.
+            // Der Füller fragte bis 12.4.3.70, ob diese Spur (Medien-Hash und Position) als
+            // heruntergeladen oder abgelehnt vermerkt ist, und liess sie dann draussen. Gemessen am
+            // 26.12.2026: 514 von 539 Sprachversuchen endeten so — an einer Ablehnung, die eine
+            // EINZELNE hochgeladene Datei betraf. Ein Pack ist aber ein eigener Container mit der
+            // ganzen Staffel; ob ihn SubDL annimmt, sagt die Ablehnung eines Singles nicht.
             //
-            // Was bleibt, ist der Fall, den die Regel meint: DIESE Spur (Medien-Hash und Position) ist
-            // als heruntergeladen oder abgelehnt vermerkt — dann wird sie nicht erneut hochgeladen.
-            var spurZeile = string.IsNullOrWhiteSpace(proofMediaHash)
-                ? null
-                : Registry.GetEmbeds(proofMediaHash)?.FirstOrDefault(r => r.SubPos == subPos);
-            if (spurZeile is { Status: Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Downloaded }
-                or { Status: Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Rejected })
-            {
-                reason = "this track is on record as downloaded or rejected (F-M1181)";
-                return null;
-            }
-
+            // Entschieden wird deshalb nur noch auf der Ebene Pack und Sprache: trägt keine Spur
+            // dieser Sprache einen brauchbaren Text, faellt das Sprach-Urteil (Aufrufer), und nur das
+            // wird gespeichert. Eine eingebettete Spur ist ohnehin nie ein Download — sie liegt im
+            // Film, sie wurde nicht geholt (Betreiber, wörtlich: "Kein embedded subtitle kommt aus
+            // einem download").
             LogUtil.Normal(
                 _logger,
                 "[Sub Scribe] season pack filler: {Imdb} S{Season}E{Episode} [{Lang}] — first publication: the pack carries this text up, no single went up before it (F-M429).",

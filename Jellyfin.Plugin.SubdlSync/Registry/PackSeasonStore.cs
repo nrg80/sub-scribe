@@ -45,7 +45,7 @@ public static class PackSeasonStore
     /// rule (one quality and one frame rate across the season, F-M442 old), and no container was built.
     /// With this version in the key every old season verdict is re-judged ONCE. Nothing is deleted.
     /// </summary>
-    public const string SeasonSignatureVersion = "|plan=3";
+    public const string SeasonSignatureVersion = "|plan=4";
 
     /// <summary>
     /// F-M1180: the signature a season verdict is written and read with — the season's file signature
@@ -86,7 +86,7 @@ public static class PackSeasonStore
     /// stay, nothing is deleted.
     /// </para>
     /// </summary>
-    public const string FillSignatureVersion = "|fill=4";
+    public const string FillSignatureVersion = "|fill=5";
 
     private static readonly object Gate = new();
 
