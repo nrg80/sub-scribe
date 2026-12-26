@@ -744,17 +744,17 @@ public sealed class SeasonPackCoordinator
         // extraction instead of after all of them. Measured 04.11.2026: a season with 7x 23,976 and
         // 3x 23,809 fps had every one of its ten files extracted and was refused afterwards.
         long taktGleich = System.Diagnostics.Stopwatch.GetTimestamp();
-        var spread = new List<(int Episode, string? Quality, string? Framerate)>(aired.Count);
+        var spread = new List<(int Episode, string? Quality, string? Framerate, string? Group)>(aired.Count);
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
-            var (quality, framerate) = _filler.SourceFacts(imdbId, season, episode);
+            var (quality, framerate, gruppe) = _filler.SourceFacts(imdbId, season, episode);
             if (string.IsNullOrWhiteSpace(quality) || string.IsNullOrWhiteSpace(framerate))
             {
                 spread.Clear();
                 break;
             }
 
-            spread.Add((episode, quality, framerate));
+            spread.Add((episode, quality, framerate, gruppe));
         }
 
         _gleichTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktGleich;
@@ -762,40 +762,25 @@ public sealed class SeasonPackCoordinator
 
         if (spread.Count == aired.Count)
         {
-            var qualities = spread.Select(x => x.Quality!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var framerates = spread.Select(x => x.Framerate!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (qualities.Count > 1 || framerates.Count > 1)
+            // F-M442 (Betreiber 26.12.2026: "Gleiche releasegroup reicht"): eine Staffel darf aus
+            // Folgen mit verschiedener Qualitaet und verschiedener Bildrate bestehen, solange EINE
+            // Release-Gruppe sie traegt. Die Gruppe steht im Dateinamen und ist die Aussage, die fuer
+            // den Untertitel zaehlt; Qualitaet und Bildrate sagen ueber den Schnitt nichts.
+            var gruppen = spread
+                .Select(x => x.Group ?? string.Empty)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (gruppen.Count > 1)
             {
                 var deviating = spread
-                    .Where(x => !string.Equals(x.Quality, qualities[0], StringComparison.OrdinalIgnoreCase)
-                             || !string.Equals(x.Framerate, framerates[0], StringComparison.OrdinalIgnoreCase))
-                    .Select(x => $"S{key.season:00}E{x.Episode:00} ({x.Quality}/{x.Framerate})")
+                    .Where(x => !string.Equals(x.Group ?? string.Empty, gruppen[0], StringComparison.OrdinalIgnoreCase))
+                    .Select(x => $"S{key.season:00}E{x.Episode:00} ({(string.IsNullOrWhiteSpace(x.Group) ? "no group" : x.Group)})")
                     .ToList();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: {QualityCount} quality level(s) and {FramerateCount} frame rate(s) across {Aired} episode(s); {Deviating} carries another source, and {State} (F-M442).",
-                    key.imdbId, key.season, key.lang, qualities.Count, framerates.Count, aired.Count,
+                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: {GroupCount} release group(s) across {Aired} episode(s); {Deviating} carries another group (the quality and the frame rate do not matter), and {State} (F-M442).",
+                    key.imdbId, key.season, key.lang, gruppen.Count, aired.Count,
                     string.Join(", ", deviating.Take(6)), stateSentence);
-                return null;
-            }
-        }
-
-        // F-M600 (operator approval 18.11.2026: "Yes", after the measurement "8 attempts, 45.7 s, 0 packs"):
-        // before the first episode is unpacked, the pack asks the store whether an episode cannot
-        // join anyway — no track of this language, or all tracks already locked. A pack that fails at
-        // episode 3 has unpacked episodes 1 and 2 for nothing before (tt9737326: 20 s). The reason
-        // is named so that the row does not look like a silent outage.
-        foreach (int episode in SeasonPack.AiredNumbers(aired))
-        {
-            ct.ThrowIfCancellationRequested();
-            if (_filler.EpisodeCannotJoin(imdbId, season, episode, lang, hi, out string vorabGrund))
-            {
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: episode {Episode} cannot join ({Reason}), and {State} (F-M600).",
-                    imdbId, season, SeasonPack.LangTag(lang, hi), episode, vorabGrund, stateSentence);
-                Refuse(imdbId, season, lang, hi, $"episode {episode} cannot join ({vorabGrund})",
-                    independentOfLanguage: _filler.LastCannotJoinIndependentOfLanguage);
                 return null;
             }
         }

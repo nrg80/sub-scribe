@@ -5818,13 +5818,6 @@ public sealed class UploadPipeline : IPackFiller
             videoCodec);
 
     /// <summary>
-    /// F-M1010: true when the last <see cref="EpisodeCannotJoin"/> refused for a reason that
-    /// applies equally to every language of the season (the episode is not in the library). A verdict
-    /// on the TEXT or on missing tracks does NOT set the flag.
-    /// </summary>
-    public bool LastCannotJoinIndependentOfLanguage { get; private set; }
-
-    /// <summary>
     /// F-M389 (operator order 02.11.2026): one missing episode of a pack, taken from the subtitle
     /// that is already uploaded for it.
     /// <para>
@@ -6146,86 +6139,6 @@ public sealed class UploadPipeline : IPackFiller
         return item?.Path != null && FindFillStreams(item, lang, hearingImpaired).Count > 0;
     }
 
-    /// <summary>
-    /// F-M600: the cheap pre-query for the pack phase. Two reasons the store already knows:
-    /// the file has no text track of this language (then the episode can never join), or every
-    /// track of this language is already blocked in the store (then it is not unpacked again, F-M443).
-    /// Both cost a track list and a few store looks — no extraction.
-    /// </summary>
-    /// <param name="imdbId">Series IMDb id.</param>
-    /// <param name="season">Season number.</param>
-    /// <param name="episode">Episode number.</param>
-    /// <param name="lang">SubDL language code.</param>
-    /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <param name="reason">Why the episode cannot join.</param>
-    /// <returns>True when the episode is provably unable to join.</returns>
-    public bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason)
-    {
-        reason = string.Empty;
-        LastCannotJoinIndependentOfLanguage = false;
-
-        BaseItem? item = SeasonItems(imdbId, season).FirstOrDefault(candidate =>
-        {
-            var (candidateImdb, _, candidateSeason, candidateNumber, isSeries) = ResolveIdsRaw(candidate);
-            return isSeries
-                   && candidateNumber == episode
-                   && candidateSeason == season
-                   && string.Equals(candidateImdb, imdbId, StringComparison.OrdinalIgnoreCase);
-        });
-
-        if (item?.Path == null)
-        {
-            // F-M1010: a missing episode is missing for EVERY language — that is the only place that can
-            // establish this here in a typed way. The other two reasons below hang on the language
-            // and remain pair verdicts.
-            reason = "the episode is not in the library";
-            LastCannotJoinIndependentOfLanguage = true;
-            return true;
-        }
-
-        var positions = FindFillStreams(item, lang, hearingImpaired);
-        if (positions.Count == 0)
-        {
-            // F-M1175: an empty stream list is no statement. Right after arrival Jellyfin has not looked
-            // into the file yet, and this branch wrote "no embedded text track" down as a verdict that
-            // then kept the pair out of every later run (measured 25.12.2026: 36 pairs of tt32375763
-            // refused with "episode 8 cannot join" while all eight files carry the language).
-            // The census answers instead — and when it has no row either, nothing is provable.
-            var steckbrief = SeasonCensus(imdbId, season, new[] { episode });
-            if (!steckbrief.TryGetValue(episode, out var sprachen))
-            {
-                return false;
-            }
-
-            string kanon = Jellyfin.Plugin.SubScribe.Language.LanguageMapper.Canonical(lang)
-                           ?? (lang ?? string.Empty).ToUpperInvariant();
-            if (sprachen.Contains((kanon, hearingImpaired)))
-            {
-                return false;
-            }
-
-            reason = "the census finds no text track for this language and variant in the file";
-            return true;
-        }
-
-        string? mediaHash = MediaHashFor(item.Path);
-        if (string.IsNullOrWhiteSpace(mediaHash))
-        {
-            // Without a hash no verdict from the store — then the extraction decides as before.
-            return false;
-        }
-
-        var gesperrt = positions
-            .Where(position => SpurIstGesperrt(mediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true))
-            .ToList();
-        if (gesperrt.Count == positions.Count)
-        {
-            reason = $"every track of this language is already refused in the store ({gesperrt.Count})";
-            return true;
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// F-M389 (operator order 02.11.2026): one missing episode of a pack, taken from the subtitle
@@ -6717,7 +6630,7 @@ public sealed class UploadPipeline : IPackFiller
     /// <param name="season">Season number.</param>
     /// <param name="episode">Episode number.</param>
     /// <returns>Quality and frame rate, null where the library cannot answer.</returns>
-    public (string? Quality, string? Framerate) SourceFacts(string imdbId, int season, int episode)
+    public (string? Quality, string? Framerate, string? ReleaseGroup) SourceFacts(string imdbId, int season, int episode)
     {
         foreach (var item in FindSeasonEpisodeItems(imdbId, season, episode))
         {
@@ -6728,10 +6641,10 @@ public sealed class UploadPipeline : IPackFiller
             }
 
             string loosePath = Path.GetFileNameWithoutExtension(path);
-            return (SourceQuality.Detect(loosePath, path), GetFramerateCode(item));
+            return (SourceQuality.Detect(loosePath, path), GetFramerateCode(item), SeasonPack.ReleaseGroup(loosePath));
         }
 
-        return (null, null);
+        return (null, null, null);
     }
 
     /// <summary>

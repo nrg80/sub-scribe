@@ -152,6 +152,11 @@
       "suite": "coverage",
       "checks": 12
     },
+    "T178": {
+      "suite": "retired",
+      "checks": 3,
+      "title": "stillgelegt mit der Suite storex"
+    },
     "T179": {
       "suite": "packretry",
       "checks": 6
@@ -476,6 +481,11 @@
       "suite": "endpoints",
       "checks": 2
     },
+    "T263": {
+      "suite": "retired",
+      "checks": 8,
+      "title": "stillgelegt mit der Suite storex"
+    },
     "T264": {
       "suite": "tvsubtitles",
       "checks": 4
@@ -658,7 +668,9 @@
     },
     "T310": {
       "suite": "endpoints",
-      "checks": 4
+      "checks": 1,
+      "requirement": "F-M600",
+      "title": "Die Vorpruefung der Pack-Phase ist entfallen"
     },
     "T311": {
       "suite": "endpoints",
@@ -732,9 +744,19 @@
       "suite": "tvsubtitles",
       "checks": 8
     },
+    "T329": {
+      "suite": "retired",
+      "checks": 6,
+      "title": "stillgelegt mit der Suite storex"
+    },
     "T330": {
       "suite": "seasonpack",
       "checks": 12
+    },
+    "T331": {
+      "suite": "retired",
+      "checks": 13,
+      "title": "stillgelegt mit der Suite storex"
     },
     "T332": {
       "suite": "seasonpack",
@@ -743,6 +765,26 @@
     "T333": {
       "suite": "seasonpack",
       "checks": 9
+    },
+    "T334": {
+      "suite": "retired",
+      "checks": 39,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T335": {
+      "suite": "retired",
+      "checks": 20,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T336": {
+      "suite": "retired",
+      "checks": 15,
+      "title": "stillgelegt mit der Suite storex"
+    },
+    "T337": {
+      "suite": "retired",
+      "checks": 15,
+      "title": "stillgelegt mit der Suite storex"
     },
     "T338": {
       "suite": "matrix",
@@ -2006,17 +2048,17 @@
       "requirement": "F-M951",
       "title": "Der Sammelzettel ist weg — Faelligkeit und Skip kommen aus den Quellen-Zetteln"
     },
-    "T576": {
-      "suite": "endpoints",
-      "checks": 2,
-      "requirement": "F-M952",
-      "title": "Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss"
-    },
     "T575": {
       "suite": "endpoints",
       "checks": 3,
       "requirement": "F-M949",
       "title": "Toleranz und Quellen-Merker: die Frist gilt drei Stunden frueher, jede Quelle fuehrt ihren eigenen Zeitpunkt"
+    },
+    "T576": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M952",
+      "title": "Das Sammelschreiben und die Diagnose nehmen dasselbe Schloss"
     },
     "T577": {
       "suite": "endpoints",
@@ -2795,46 +2837,6 @@
       "checks": 12,
       "requirement": "F-M1131",
       "title": "Cache-Index zurueckgenommen: Bestand kommt aus dem Verzeichnis"
-    },
-    "T178": {
-      "suite": "retired",
-      "checks": 3,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T263": {
-      "suite": "retired",
-      "checks": 8,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T329": {
-      "suite": "retired",
-      "checks": 6,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T331": {
-      "suite": "retired",
-      "checks": 13,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T334": {
-      "suite": "retired",
-      "checks": 39,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T335": {
-      "suite": "retired",
-      "checks": 20,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T336": {
-      "suite": "retired",
-      "checks": 15,
-      "title": "stillgelegt mit der Suite storex"
-    },
-    "T337": {
-      "suite": "retired",
-      "checks": 15,
-      "title": "stillgelegt mit der Suite storex"
     },
     "T712": {
       "suite": "endpoints",

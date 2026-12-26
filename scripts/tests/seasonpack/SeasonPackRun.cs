@@ -99,9 +99,6 @@ internal static class Program
         /// <summary>F-M659: der Doppelgaenger extrahiert nichts, also ist sein Ausgang nie unklar.</summary>
         public bool LastFillInconclusive => false;
 
-        /// <summary>F-M1010: der Doppelgaenger kennt keine Bibliothek — sein Urteil gilt nur fuer das Paar.</summary>
-        public bool LastCannotJoinIndependentOfLanguage => false;
-
         /// <summary>F-M433: what the files of a season say they carry.</summary>
         public HashSet<(string Language, bool HearingImpaired)> InFiles { get; } = new()
         {
@@ -111,11 +108,11 @@ internal static class Program
         public bool FileCarriesLanguage(string imdbId, int season, int episode, string lang, bool hearingImpaired)
             => InFiles.Contains((lang, hearingImpaired));
 
-        /// <summary>F-M442: what the library says about quality and frame rate, per episode.</summary>
-        public Func<int, (string? Quality, string? Framerate)> Source { get; set; }
-            = _ => ("1080p.WEB-DL", "23,976");
+        /// <summary>F-M442: quality, frame rate and release group the library shows per episode.</summary>
+        public Func<int, (string? Quality, string? Framerate, string? Group)> Source { get; set; }
+            = _ => ("1080p.WEB-DL", "23,976", "NTb");
 
-        public (string? Quality, string? Framerate) SourceFacts(string imdbId, int season, int episode)
+        public (string? Quality, string? Framerate, string? ReleaseGroup) SourceFacts(string imdbId, int season, int episode)
             => Source(episode);
 
         public IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages(string imdbId, int season)
@@ -132,15 +129,6 @@ internal static class Program
             carried = traegt ? aired.Count : 0;
             missing = traegt ? "-" : string.Join(",", aired);
             return traegt;
-        }
-
-        /// <summary>F-M600: Folgen, von denen der Store schon weiss, dass sie nicht beitreten koennen.</summary>
-        public HashSet<int> CannotJoin { get; } = new();
-
-        public bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason)
-        {
-            reason = CannotJoin.Contains(episode) ? "every track of this language is already refused in the store (1)" : string.Empty;
-            return CannotJoin.Contains(episode);
         }
 
         public Task<SeasonPackCoordinator.Candidate?> FillAsync(
@@ -322,7 +310,7 @@ internal static class Program
         Check(!coordinator.Contains("subdlId: packId", StringComparison.Ordinal),
             "F-M585: a pack no longer writes its id onto the episode rows — the pack row is the pack's only home");
         Check(!coordinator.Contains("c.ReleaseName).Distinct().Count() == 1", StringComparison.Ordinal),
-            "differing release names do not block a pack — only quality and frame rate do");
+            "differing release names do not block a pack — only the release group does");
         Check(coordinator.Contains("PackReleases(ordered, key)", StringComparison.Ordinal),
             "a pack builds its release list through the season label");
         Check(coordinator.Contains("SeasonPack.PackRelease(", StringComparison.Ordinal),
@@ -717,7 +705,9 @@ internal static class Program
         // ── F-M442: gemischte Quellen fallen VOR der ersten Extraktion auf ──────
         var fillerMixed = new FakeFiller(refuse: Array.Empty<int>(), answer: -1)
         {
-            Source = episode => episode == 4 ? ("ATVP.WEB-DL", "23,809") : ("1080p.WEB-DL", "23,976"),
+            Source = episode => episode == 4
+                ? ("1080p.WEB-DL", "23,976", "ATVP")
+                : ("1080p.WEB-DL", "23,976", "NTb"),
         };
         var logMixed = new List<string>();
         var coordinatorMixed = NewCoordinator(logMixed, complete, packable, fillerMixed, dryConfig);
@@ -736,7 +726,7 @@ internal static class Program
         var logEven = new List<string>();
         var coordinatorEven = NewCoordinator(logEven, complete, packable, fillerEven, dryConfig);
         FillAndSend(coordinatorEven);
-        Check(fillerEven.Calls.Count == 8, "F-M442: one quality and one frame rate across the season still packs");
+        Check(fillerEven.Calls.Count == 8, "F-M442: one release group across the season still packs, whatever the quality and the frame rate say");
 
         // ── F-M407: TMDb zuerst ─────────────────────────────────────────────────
         var seasonIndexSrc = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/SeasonEpisodeIndex.cs"));
@@ -830,8 +820,9 @@ internal static class Program
             "F-M435: a single and a movie store the entry id the same way");
 
         // ── F-M442/F-M443/F-M444: die drei Vorabprüfungen und die zweite Fassung ──
-        Check(uploadSrc.Contains("public (string? Quality, string? Framerate) SourceFacts("),
-            "F-M442: quality and frame rate are readable without extracting anything");
+        Check(uploadSrc.Contains("public (string? Quality, string? Framerate, string? ReleaseGroup) SourceFacts(")
+              && uploadSrc.Contains("SeasonPack.ReleaseGroup(loosePath)"),
+            "F-M442: quality, frame rate and release group are readable without extracting anything");
         // F-M585: der Fueller fragt dieselbe Sperre, aber fuer den PACK — ein schon hochgeladener
         // Einzel sperrt die Spur dort nicht mehr.
         Check(uploadSrc.Contains("SpurIstGesperrt(fillMediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true)"),
@@ -1306,7 +1297,9 @@ internal static class Program
             // Zeile — nicht zwei.
             var gemischtFiller = new FakeFiller(refuse: Array.Empty<int>(), answer: -1)
             {
-                Source = episode => episode == 4 ? ("ATVP.WEB-DL", "23,809") : ("1080p.WEB-DL", "23,976"),
+                Source = episode => episode == 4
+                    ? ("1080p.WEB-DL", "23,976", "ATVP")
+                    : ("1080p.WEB-DL", "23,976", "NTb"),
             };
             var gemischtLog = new List<string>();
             var gemischt = NewCoordinator(gemischtLog, complete, packable, gemischtFiller, dryConfig);
