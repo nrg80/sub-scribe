@@ -304,8 +304,12 @@ internal static class Program
         Console.WriteLine("11. Filler must be uploaded, not downloaded");
         Check(upload.Contains("r.Status == SubtitleStatus.Uploaded", StringComparison.Ordinal),
             "the filler asks for an UPLOADED row of this very track");
-        Check(upload.Contains("only known from a download or a rejection", StringComparison.Ordinal),
-            "and says so when the only proof is a download");
+        // F-M1182 (Betreiber 26.12.2026): der Füller lehnt keine einzelne Spur mehr ab — über den
+        // Pack entscheidet die Sprache. Ein Download kann damit nicht mehr "nur als Beweis" gelten,
+        // weil gar kein Beweis über den Text mehr verlangt wird.
+        Check(upload.Contains("F-M1182", StringComparison.Ordinal)
+              && !upload.Contains("only known from a download or a rejection", StringComparison.Ordinal),
+            "the filler no longer refuses a track by content — the language decides (F-M1182)");
         // Innerhalb von FillAsync vergleichen: "PackCandidate(" steht auch an anderen Aufrufstellen
         // weiter oben in der Datei, ein globaler IndexOf verglich also Äpfel mit Birnen.
         int fillStart = upload.IndexOf("public async Task<SeasonPackCoordinator.Candidate?> FillAsync(", StringComparison.Ordinal);
@@ -529,8 +533,8 @@ internal static class Program
         Check(upload.Contains("the singles it was meant to carry go up in the single phase", StringComparison.Ordinal),
             "a pack that did not go up leaves its singles to the single phase");
         Check(upload.Contains("first publication: the pack carries this text up", StringComparison.Ordinal)
-              && upload.Contains("the text is only known from a download or a rejection", StringComparison.Ordinal),
-            "F-M395 stays intact where it matters: a download never joins a pack, a first publication does");
+              && !upload.Contains("the text is only known from a download or a rejection", StringComparison.Ordinal),
+            "F-M1182: a first publication still joins the pack — no track is refused by its content");
 
         // ── 30. F-M431: fällt eine Spur durch, wird die nächste derselben Sprache versucht ─
         Console.WriteLine("30. The next track of the same language is tried");
