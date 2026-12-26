@@ -57,7 +57,17 @@ public static class PackSeasonStore
     /// error is fixed — the files have not changed, so the signature would be the same.
     /// With this version in the key, old verdicts are re-checked once.
     /// </summary>
-    public const string FillSignatureVersion = "|fill=2";
+    /// <para>
+    /// F-M1179 (26.12.2026): the pack rules themselves changed — one release group decides the season
+    /// (F-M442, variant A) and the pre-inquiry before the extraction is withdrawn (F-M600). A verdict
+    /// written under the old rules ("episode N cannot join") says nothing about the new ones, yet it
+    /// closed the pair for ever: measured in the production run of 26.12.2026, 1,020 of the planned
+    /// pairs stood closed by such a stored verdict and no container was built at all.
+    /// With the version in the key, every old verdict is re-judged ONCE; the members and the markers
+    /// stay, nothing is deleted.
+    /// </para>
+    /// </summary>
+    public const string FillSignatureVersion = "|fill=3";
 
     private static readonly object Gate = new();
 

@@ -2065,6 +2065,13 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
+        var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
+            speicher1179.Contains("FillSignatureVersion = \"|fill=3\"", StringComparison.Ordinal)
+            && speicher1179.Contains("F-M1179", StringComparison.Ordinal),
+            "die Urteils-Version steht nicht auf 3");
+
         // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
         var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("F-M1178: die Vorbereitung misst je Folge, nicht nur je Paar",

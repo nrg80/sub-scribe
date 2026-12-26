@@ -3047,6 +3047,12 @@
       "checks": 1,
       "requirement": "F-M1178",
       "title": "Jede Folge eines Paares misst ihren eigenen Verbrauch"
+    },
+    "T747": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1179",
+      "title": "Alte Pack-Urteile werden einmal neu geprueft"
     }
   }
 }
