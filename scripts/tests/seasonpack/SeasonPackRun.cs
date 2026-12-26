@@ -121,6 +121,19 @@ internal static class Program
         public IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages(string imdbId, int season)
             => InFiles;
 
+        /// <summary>
+        /// F-M1175: der Steckbrief der Staffel. Der Doppelgaenger kennt nur die Folgen, die er schon
+        /// aufgelistet bekommt — er meldet jede angefragte Folge als tragend, damit der Koordinator
+        /// dort landet, wo die alten Pruefungen ihn erwarten.
+        /// </summary>
+        public bool SeasonCensusCarries(string imdbId, int season, IReadOnlyList<int> aired, string lang, bool hearingImpaired, out int carried, out string missing)
+        {
+            bool traegt = InFiles.Contains((lang, hearingImpaired));
+            carried = traegt ? aired.Count : 0;
+            missing = traegt ? "-" : string.Join(",", aired);
+            return traegt;
+        }
+
         /// <summary>F-M600: Folgen, von denen der Store schon weiss, dass sie nicht beitreten koennen.</summary>
         public HashSet<int> CannotJoin { get; } = new();
 

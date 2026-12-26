@@ -718,7 +718,7 @@ public sealed class SeasonPackCoordinator
                     LogUtil.Normal(
                         _logger,
                         "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: {Have} of {Aired} episode(s) carry this language in the store, the census finds {Carried} of {Aired} and misses {Missing} — no pack for it, this pass sends nothing.",
-                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried, missingEpisodes);
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried, aired.Count, missingEpisodes);
 
                     // F-M1175: NO verdict is written here. The old one ("the files do not carry this
                     // language") was written from a live stream question that answers "nothing" right
@@ -734,7 +734,7 @@ public sealed class SeasonPackCoordinator
                     LogUtil.Normal(
                         _logger,
                         "[Sub Scribe] season pack planned from the files — {Imdb} S{Season} [{Lang}]: the store knows {Have} of {Aired}, the census finds it in all {Aired} file(s) (F-M1175).",
-                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count);
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, aired.Count);
                 }
             }
         }
