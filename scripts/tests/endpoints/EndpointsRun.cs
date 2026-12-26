@@ -2067,6 +2067,17 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T748 (F-M1180): auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprueft -
+        var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
+        var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1180: die Staffel-Urteile tragen eine eigene Fassung, alt und neu",
+            speicher1180.Contains("SeasonSignatureVersion = \"|plan=2\"", StringComparison.Ordinal)
+            && speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
+            && System.Text.RegularExpressions.Regex.Matches(
+                   plan1180 + koord1180, @"PackSeasonStore\.SeasonVerdictSignature\(").Count == 4,
+            "nicht alle Stellen fragen die Fassung");
+
         // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
         var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
@@ -2266,7 +2277,10 @@ internal static class Program
             && up604.Contains("var datei = new System.IO.FileInfo(item.Path);", StringComparison.Ordinal)
             && up604.Contains("dateien.Add((folge, datei.Length, datei.LastWriteTimeUtc));", StringComparison.Ordinal));
         Check("F-M604: Staffel- und Paar-Ebene fragen das gespeicherte Urteil, die Spur-Liste des Stores steckt in der Paar-Signatur",
-            up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur", StringComparison.Ordinal)
+            // F-M1180: die Staffel-Signatur traegt seit 26.12.2026 die Fassung der Regel — der Aufruf
+            // reicht sie ueber SeasonVerdictSignature hinein, die Frage bleibt dieselbe.
+            up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,", StringComparison.Ordinal)
+            && up604.Contains("PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))", StringComparison.Ordinal)
             && up604.Contains("string paarSignatur = saisonSignatur + \"|store=\" + mitSprache.Count.ToString", StringComparison.Ordinal));
 
         // --- F-M602: die Schreibvorgaenge eines Laufs werden gebuendelt ------------------------------

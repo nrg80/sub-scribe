@@ -37,6 +37,25 @@ public static class PackSeasonStore
     /// <summary>Season-level verdict (no language): the release groups do not cover the season.</summary>
     public const string SeasonTag = "";
 
+    /// <summary>
+    /// F-M1180 (26.12.2026): version of the SEASON verdicts. A season verdict ("this season is no pack
+    /// at all") rests on the season's file signature alone and closed the whole season before any
+    /// language was looked at. When the RULES change it says nothing about the new rules: measured in
+    /// the production run of 26.12.2026, 530 pairs stood closed by such a verdict written under the old
+    /// rule (one quality and one frame rate across the season, F-M442 old), and no container was built.
+    /// With this version in the key every old season verdict is re-judged ONCE. Nothing is deleted.
+    /// </summary>
+    public const string SeasonSignatureVersion = "|plan=2";
+
+    /// <summary>
+    /// F-M1180: the signature a season verdict is written and read with — the season's file signature
+    /// plus the version of the rule that judged it.
+    /// </summary>
+    /// <param name="seasonSignature">The signature of the season (air count, size and date per file).</param>
+    /// <returns>The signature including the rule version.</returns>
+    public static string SeasonVerdictSignature(string seasonSignature)
+        => (seasonSignature ?? string.Empty) + SeasonSignatureVersion;
+
     /// <summary>No pack can be formed for this season and signature.</summary>
     public const string NoPack = "no-pack";
 

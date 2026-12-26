@@ -947,7 +947,8 @@ public sealed class SeasonPackCoordinator
             if (LastRefusalIndependentOfLanguage)
             {
                 Registry.PackSeasonStore.Put(
-                    imdbId, season, Registry.PackSeasonStore.SeasonTag, signatur!,
+                    imdbId, season, Registry.PackSeasonStore.SeasonTag,
+                    Registry.PackSeasonStore.SeasonVerdictSignature(signatur!),
                     Registry.PackSeasonStore.NoPack, reason);
                 LogUtil.Normal(
                     _logger,

@@ -3053,6 +3053,12 @@
       "checks": 1,
       "requirement": "F-M1179",
       "title": "Alte Pack-Urteile werden einmal neu geprueft"
+    },
+    "T748": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1180",
+      "title": "Staffel-Urteile tragen eine eigene Fassung"
     }
   }
 }

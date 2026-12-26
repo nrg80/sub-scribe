@@ -5361,7 +5361,8 @@ public sealed class UploadPipeline : IPackFiller
             // F-M604: if the stored verdict „no pack" still applies to exactly these members, the
             // season is settled in one step — no language scan, no group migration.
             if (Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.StillImpossible(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur, out string altGrund))
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))
             {
                 LogUtil.Detail(
                     _logger,
@@ -5531,7 +5532,8 @@ public sealed class UploadPipeline : IPackFiller
                 // F-M469: complete on disk, but not one release — no pack. The single uploads of the run
                 // are unaffected; this is the pack's own refusal.
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur,
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack,
                     "all aired episodes are on disk but split over " + groupOf.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " release(s)");
                 LogUtil.PerItem(_config.LogMode,
@@ -5558,7 +5560,8 @@ public sealed class UploadPipeline : IPackFiller
             else
             {
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
-                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag, saisonSignatur,
+                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
+                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack, "no release group covers the season");
                 LogUtil.PerItem(_config.LogMode,
                     _logger,

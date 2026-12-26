@@ -125,3 +125,5 @@
 **T746:** Jede Folge eines Paares meldet ihren eigenen Verbrauch (F-M1178). **1 Pruefung** in `endpoints`: die Probe nennt Folge, Sprache, MB und das Ergebnis der Folge.
 
 **T747:** Alte Pack-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1179). **1 Prüfung** in `endpoints`: die Urteils-Version steht auf 3.
+
+**T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
