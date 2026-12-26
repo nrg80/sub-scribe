@@ -516,6 +516,7 @@ public sealed class ScribeDbContext : IDisposable
         IdModel.EnsureTables(_db, logger);
         EnsureAiredSeasonsTable();
         EnsurePackSeasonsTable();
+        EnsureSeasonCensusTable();
         EnsureSourceRefusalsTable();
         EnsureTitleFailuresTable();
         EnsureCountEventTable();
@@ -990,6 +991,31 @@ public sealed class ScribeDbContext : IDisposable
         catch (Exception ex)
         {
             _logger?.LogWarning("[Sub Scribe] could not create the pack_seasons table (continuing): {Msg}", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// F-M1175: the season census — which subtitle languages one FILE carries, read once and kept
+    /// until the file changes. Same reasoning as <see cref="EnsurePackSeasonsTable"/>.
+    /// </summary>
+    private void EnsureSeasonCensusTable()
+    {
+        try
+        {
+            _db.Database.ExecuteSqlRaw(
+                "CREATE TABLE IF NOT EXISTS season_census ("
+                + "Id TEXT NOT NULL PRIMARY KEY, "
+                + "ImdbId TEXT NOT NULL DEFAULT '', "
+                + "Season INTEGER NOT NULL DEFAULT 0, "
+                + "Episode INTEGER NOT NULL DEFAULT 0, "
+                + "Languages TEXT NOT NULL DEFAULT '', "
+                + "FileLength INTEGER NOT NULL DEFAULT 0, "
+                + "FileWrittenTicks INTEGER NOT NULL DEFAULT 0, "
+                + "Written TEXT NOT NULL DEFAULT '');");
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning("[Sub Scribe] could not create the season_census table (continuing): {Msg}", ex.Message);
         }
     }
 
@@ -2691,6 +2717,9 @@ public sealed class ScribeSqliteContext : DbContext
     /// <summary>F-M604: the stored pack verdicts with the signature of the members they were made for.</summary>
     public DbSet<PackSeasonEntity> PackSeasonRows => Set<PackSeasonEntity>();
 
+    /// <summary>F-M1175: the season census — one row per episode and its file languages.</summary>
+    public DbSet<SeasonCensusEntity> SeasonCensusRows => Set<SeasonCensusEntity>();
+
     /// <summary>F-M605: the remembered refusals of the sources, per track and content hash.</summary>
     public DbSet<SourceRefusalEntity> SourceRefusalRows => Set<SourceRefusalEntity>();
 
@@ -2966,6 +2995,14 @@ public sealed class ScribeSqliteContext : DbContext
         modelBuilder.Entity<PackSeasonEntity>(e =>
         {
             e.ToTable("pack_seasons");
+            e.HasKey(x => x.Id);
+        });
+
+        // F-M1175: the season census of the files. The table name is spelled out for the same
+        // reason as the neighbours: the raw CREATE above and the model must agree.
+        modelBuilder.Entity<SeasonCensusEntity>(e =>
+        {
+            e.ToTable("season_census");
             e.HasKey(x => x.Id);
         });
     }

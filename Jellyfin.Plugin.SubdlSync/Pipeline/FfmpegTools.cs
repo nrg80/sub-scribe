@@ -698,6 +698,133 @@ public static class FfmpegTools
     }
 
     /// <summary>
+    /// F-M1175: the container's subtitle inventory for the season census — position, language,
+    /// title, forced flag and codec, read in ONE ffprobe call and never decoding any text.
+    /// </summary>
+    /// <remarks>
+    /// A separate reader next to <see cref="ReadSubtitleStreamsAsync"/> on purpose: that one
+    /// answers the tag gate and carries exactly the two fields the gate verifies. The census needs
+    /// the title as well (the SDH marker lives there) and the codec (a bitmap track is no subtitle
+    /// text), so it gets its own call instead of a widened shared return value.
+    /// </remarks>
+    /// <param name="ffmpegPath">Resolved ffmpeg binary; ffprobe is looked up next to it.</param>
+    /// <param name="mediaPath">Container to read.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Subtitle streams at subtitle-relative positions, or null when the file could not be read.</returns>
+    public static async Task<List<(int Position, string? Language, string? Title, bool Forced, string Codec)>?> ReadSubtitleInventoryAsync(
+        string ffmpegPath,
+        string mediaPath,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var probe = ffmpegPath;
+        int cut = ffmpegPath.LastIndexOf("ffmpeg", StringComparison.OrdinalIgnoreCase);
+        if (cut >= 0)
+        {
+            probe = ffmpegPath[..cut] + "ffprobe" + ffmpegPath[(cut + "ffmpeg".Length)..];
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = probe,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            psi.ArgumentList.Add("-v");
+            psi.ArgumentList.Add("error");
+            psi.ArgumentList.Add("-select_streams");
+            psi.ArgumentList.Add("s");
+            psi.ArgumentList.Add("-show_entries");
+            psi.ArgumentList.Add("stream=index,codec_name:stream_tags=language,title:stream_disposition=forced");
+            psi.ArgumentList.Add("-of");
+            psi.ArgumentList.Add("default=noprint_wrappers=1");
+            psi.ArgumentList.Add(mediaPath);
+
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                return null;
+            }
+
+            string stdout = await proc.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            if (proc.ExitCode != 0)
+            {
+                return null;
+            }
+
+            var raw = new List<(int ContainerIndex, string? Language, string? Title, bool Forced, string Codec)>();
+            int current = -1;
+            string? currentLanguage = null;
+            string? currentTitle = null;
+            bool currentForced = false;
+            string currentCodec = string.Empty;
+
+            void Schliesse()
+            {
+                if (current >= 0)
+                {
+                    raw.Add((current, currentLanguage, currentTitle, currentForced, currentCodec));
+                }
+            }
+
+            foreach (var lineRaw in stdout.Split('\n'))
+            {
+                var line = lineRaw.Trim();
+                if (line.StartsWith("index=", StringComparison.Ordinal))
+                {
+                    Schliesse();
+                    current = int.TryParse(line[6..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : -1;
+                    currentLanguage = null;
+                    currentTitle = null;
+                    currentForced = false;
+                    currentCodec = string.Empty;
+                }
+                else if (line.StartsWith("codec_name=", StringComparison.Ordinal) && current >= 0)
+                {
+                    currentCodec = line[11..].Trim();
+                }
+                else if (line.StartsWith("TAG:language=", StringComparison.Ordinal) && current >= 0)
+                {
+                    currentLanguage = line[13..].Trim();
+                }
+                else if (line.StartsWith("TAG:title=", StringComparison.Ordinal) && current >= 0)
+                {
+                    currentTitle = line[10..].Trim();
+                }
+                else if (line.Equals("DISPOSITION:forced=1", StringComparison.OrdinalIgnoreCase))
+                {
+                    currentForced = true;
+                }
+            }
+
+            Schliesse();
+            raw.Sort((a, b) => a.ContainerIndex.CompareTo(b.ContainerIndex));
+
+            var liste = new List<(int Position, string? Language, string? Title, bool Forced, string Codec)>(raw.Count);
+            for (int pos = 0; pos < raw.Count; pos++)
+            {
+                liste.Add((pos, raw[pos].Language, raw[pos].Title, raw[pos].Forced, raw[pos].Codec));
+            }
+
+            return liste;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug("[Sub Scribe] reading the subtitle inventory of {File} failed: {Msg}", Path.GetFileName(mediaPath), ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// True when a container tag matches the wanted ISO 639-2 code.
     /// </summary>
     /// <remarks>

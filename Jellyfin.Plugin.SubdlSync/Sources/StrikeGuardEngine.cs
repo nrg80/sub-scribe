@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.SubScribe.Sources;
+
+/// <summary>
+/// F-M1177 (Betreiber 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
+/// answer three times within one minute is put aside for the rest of the run.
+/// <para>
+/// Measured on production 26.12.2026: one tvsubtitles lookup for a single title hung for 90 s and was
+/// asked again twice (~30 s more) — 2 of the run's 17 minutes went to one source that was not going
+/// to answer. The rule counts only a fault of the kind <see cref="SourceFault.Transient"/>, i.e. "no
+/// answer" — a refusal with a reason (auth, rate limit) has its own handling and is not a strike.
+/// </para>
+/// <para>
+/// The window is a fixed sixty seconds and the counter lives as long as the run: the registry is
+/// built per run, so a new run starts with a clean slate. Nothing is stored — the next run asks again.
+/// </para>
+/// </summary>
+public sealed class StrikeGuardEngine : ISourceEngine
+{
+    /// <summary>How many faults within the window put the source aside.</summary>
+    public const int Strikes = 3;
+
+    /// <summary>The length of the window.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
+
+    private readonly ISourceEngine _inner;
+    private readonly ILogger? _logger;
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly Queue<DateTimeOffset> _faults = new();
+    private readonly object _gate = new();
+
+    /// <summary>Initializes a new instance of the <see cref="StrikeGuardEngine"/> class.</summary>
+    /// <param name="inner">The engine that does the work.</param>
+    /// <param name="logger">For the line that says the source is put aside.</param>
+    /// <param name="clock">The clock, replaceable for the checks.</param>
+    public StrikeGuardEngine(ISourceEngine inner, ILogger? logger = null, Func<DateTimeOffset>? clock = null)
+    {
+        _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        _logger = logger;
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+    }
+
+    /// <inheritdoc />
+    public SourceCapabilities Capabilities => _inner.Capabilities;
+
+    /// <inheritdoc />
+    public IReadOnlyList<SourceField> Fields => _inner.Fields;
+
+    /// <summary>Gets the engine this guard holds — the step <c>Engine&lt;T&gt;()</c> looks through.</summary>
+    public ISourceEngine Inner => _inner;
+
+    /// <summary>Gets a value indicating whether the source stands aside for the rest of the run.</summary>
+    public bool SetAside { get; private set; }
+
+    /// <inheritdoc />
+    public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+        => _inner.FetchAsync(request, ct);
+
+    /// <inheritdoc />
+    public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+        => _inner.SendAsync(request, ct);
+
+    /// <inheritdoc />
+    public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+        => _inner.ReportAsync(request, ct);
+
+    /// <inheritdoc />
+    public async Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+    {
+        if (SetAside)
+        {
+            return SourceSearchAnswer.Because(SourceFaultInfo.Transient(
+                "the source stands aside for the rest of this run (three faults within one minute, F-M1177)"));
+        }
+
+        SourceSearchAnswer antwort = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
+
+        if (antwort.Fault is { Kind: SourceFault.Transient })
+        {
+            Note();
+        }
+
+        return antwort;
+    }
+
+    private void Note()
+    {
+        bool abgelegt;
+        lock (_gate)
+        {
+            if (SetAside)
+            {
+                return;
+            }
+
+            DateTimeOffset jetzt = _clock();
+            _faults.Enqueue(jetzt);
+            while (_faults.Count > 0 && jetzt - _faults.Peek() > Window)
+            {
+                _faults.Dequeue();
+            }
+
+            abgelegt = _faults.Count >= Strikes;
+            if (abgelegt)
+            {
+                SetAside = true;
+            }
+        }
+
+        if (abgelegt)
+        {
+            _logger?.LogWarning(
+                "[Sub Scribe] source \"{Key}\" stands aside for the rest of this run — {Strikes} faults within {Seconds} s (F-M1177).",
+                _inner.Capabilities.Key, Strikes, (int)Window.TotalSeconds);
+        }
+    }
+}

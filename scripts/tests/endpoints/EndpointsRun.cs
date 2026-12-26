@@ -1722,8 +1722,10 @@ internal static class Program
         var koord1010 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("F-M1010: nur sprachunabhaengige Gruende gelten fuer die ganze Staffel",
             koord1010.Contains("bool independentOfLanguage = false", StringComparison.Ordinal)
-            && koord1010.Contains("_filler.LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal)
-            && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal), "");
+            && koord1010.Contains("LastRefusalIndependentOfLanguage = independentOfLanguage", StringComparison.Ordinal)
+            // F-M600 ist zurueckgezogen: die Vorpruefung, die als einzige sprachunabhaengig urteilte,
+            // ist entfallen. Die Eigenschaft, die ihren Grund trug, ebenfalls.
+            && !koord1010.Contains("LastCannotJoinIndependentOfLanguage", StringComparison.Ordinal), "");
         var seed1024 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("F-M1024: der Seeder benennt keine Beidatei mehr um",
             seed1024.Contains("the name is left as it is (F-M1024)", StringComparison.Ordinal)
@@ -2063,6 +2065,44 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
+        var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1178: die Vorbereitung misst je Folge, nicht nur je Paar",
+            fuell1178.Contains("F-M1178", StringComparison.Ordinal)
+            && fuell1178.Contains("[Sub Scribe-Probe] folge ", StringComparison.Ordinal)
+            && fuell1178.Contains("GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
+            "die Folgen-Probe fehlt");
+
+        // --- T745 (F-M1177): drei Aussetzer in 60 s legen eine Quelle fuer den Rest des Laufs still ---
+        var wacheSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/StrikeGuardEngine.cs"));
+        var regSrc1177 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
+        Check("F-M1177: drei Aussetzer in sechzig Sekunden sind die Regel",
+            wacheSrc.Contains("public const int Strikes = 3;", StringComparison.Ordinal)
+            && wacheSrc.Contains("TimeSpan.FromSeconds(60)", StringComparison.Ordinal)
+            && wacheSrc.Contains("_faults.Count >= Strikes", StringComparison.Ordinal),
+            "die Regel steht nicht im Waechter");
+        Check("F-M1177: nur ein ausbleibender Abruf zaehlt als Aussetzer",
+            wacheSrc.Contains("antwort.Fault is { Kind: SourceFault.Transient }", StringComparison.Ordinal)
+            && wacheSrc.Contains("SourceFaultInfo.Transient(", StringComparison.Ordinal),
+            "der Waechter zaehlt auch Absagen mit Grund");
+        Check("F-M1177: jede Quelle des Laufs steht unter dem Waechter",
+            System.Text.RegularExpressions.Regex.Matches(regSrc1177, @"new StrikeGuardEngine\(new AuditedSourceEngine\(").Count == 9,
+            "nicht alle Quellen sind umschlossen");
+
+        // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
+        // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
+        // Sprache in welcher Datei steckt, und die Fuellschleife meldet eine Folge, die nicht
+        // beitreten kann, mit ihrem Grund. Geprueft wird, dass die zweite Lesestelle nicht
+        // zurueckkommt.
+        var koord310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        var vertrag310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
+        var fuell310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("T310/F-M600: die Vorpruefung der Pack-Phase ist entfallen",
+            !koord310.Contains("_filler.EpisodeCannotJoin(", StringComparison.Ordinal)
+            && !vertrag310.Contains("EpisodeCannotJoin", StringComparison.Ordinal)
+            && !fuell310.Contains("public bool EpisodeCannotJoin(", StringComparison.Ordinal),
+            "die zweite Lesestelle steht noch im Code");
+
         // --- F-M611: das Pack-Urteil zum Fuellversuch speichern -------------------------------------
         var coord611 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("F-M611: der Fuellversuch schreibt sein Urteil mit der Signatur der Staffel",
@@ -2074,10 +2114,12 @@ internal static class Program
             coord611.Contains("Registry.PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && coord611.Contains("LastSkipReason = $\"no pack ({altGrund}), the verdict is stored with the files' signature (F-M611)\"", StringComparison.Ordinal)
             && coord611.Contains("LastRefusal = null;", StringComparison.Ordinal));
-        Check("F-M611: beide Abbruchwege (vor und nach der Extraktion) hinterlassen ein Urteil",
-            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join ({vorabGrund})\",", StringComparison.Ordinal)
-            && coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join\");", StringComparison.Ordinal)
-            && coord611.Contains("Refuse(imdbId, season, lang, hi, \"the files do not carry this language in every aired episode\");", StringComparison.Ordinal));
+        Check("F-M611: der Abbruch hinter der Extraktion hinterlaesst ein Urteil",
+            coord611.Contains("Refuse(imdbId, season, lang, hi, $\"episode {episode} cannot join\");", StringComparison.Ordinal)
+            // F-M1175: der dritte Weg — die Sprachfrage der Dateien — schreibt bewusst KEIN Urteil
+            // mehr; der Steckbrief verfaellt von selbst, wenn sich eine Datei aendert.
+            && coord611.Contains("NO verdict is written here", StringComparison.Ordinal)
+            && coord611.Contains("LastRefusal = \"the census does not find this language in every aired episode\";", StringComparison.Ordinal));
         Check("F-M611: die Pipeline reicht die Signatur aus der Planung an den Koordinator",
             up605.Contains("_saisonSignatur[(entry.Key.Item1, entry.Key.Item2)] = saisonSignatur;", StringComparison.Ordinal)
             && up605.Contains("packCoordinator.SeasonSignature =", StringComparison.Ordinal)
@@ -2278,26 +2320,6 @@ internal static class Program
         Check("F-M601: die Planungszeile nennt, wie viele Antworten aus dem Store kamen",
             upload601.Contains("({FromStore} from the store)", StringComparison.Ordinal)
             && upload601.Contains("airedAusStore++", StringComparison.Ordinal));
-
-        // --- F-M600: die Pack-Phase fragt vorher, ob eine Folge ohnehin nicht beitreten kann ---------
-        var ipack600 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
-        var coord600 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
-        var upload600 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-        Check("F-M600: der Pack-Filler kann vorab sagen, ob eine Folge nicht beitreten kann",
-            ipack600.Contains("bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason);", StringComparison.Ordinal)
-            && upload600.Contains("public bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason)", StringComparison.Ordinal));
-        Check("F-M600: die Vorabfrage kostet keine Extraktion — Spurenliste und Store-Urteile",
-            upload600.Contains("var positions = FindFillStreams(item, lang, hearingImpaired);", StringComparison.Ordinal)
-            && upload600.Contains("SpurIstGesperrt(mediaHash, position, lang, hearingImpaired, isSeries: true, fuerPack: true)", StringComparison.Ordinal)
-            && !upload600.Substring(upload600.IndexOf("public bool EpisodeCannotJoin(", StringComparison.Ordinal), 2600).Contains("ExtractAllAsync", StringComparison.Ordinal));
-        Check("F-M600: die Staffel wird VOR der ersten Extraktion geprueft und der Grund genannt",
-            coord600.Contains("season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: episode {Episode} cannot join ({Reason}), and {State} (F-M600).", StringComparison.Ordinal)
-            && coord600.IndexOf("_filler.EpisodeCannotJoin(", StringComparison.Ordinal)
-               < coord600.IndexOf("var group = new List<Candidate>(aired.Count);", StringComparison.Ordinal));
-        Check("F-M600: das Urteil ist dasselbe wie vorher — es kommt nur frueher",
-            upload600.Contains("reason = $\"every track of this language is already refused in the store ({gesperrt.Count})\"", StringComparison.Ordinal)
-            && upload600.Contains("reason = \"no embedded text track for this language and variant\";", StringComparison.Ordinal)
-            && upload600.Contains("return (null, \"every track of this language is already refused in the store\");", StringComparison.Ordinal));
 
         // --- F-M599: die Pack-Phase wird von innen vermessen ----------------------------------------
         var uploadSource599 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -2573,6 +2595,44 @@ internal static class Program
             seeder1173.Contains("Data.SourceStore.BeginItemMarks(Plugin.Instance!.SharedDbContext, hashDerFolge);", StringComparison.Ordinal)
             && seeder1173.Contains("Data.SourceStore.EndItemMarks();", StringComparison.Ordinal)
             && seeder1173.Contains("finally", StringComparison.Ordinal));
+
+        // --- F-M1175: der Steckbrief einer Staffel ersetzt die Frage an Jellyfin -----------------
+        var census1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SeasonCensusStore.cs"));
+        var db1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
+        var ff1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/FfmpegTools.cs"));
+        var upload1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var purge1175 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SeasonPurge.cs"));
+        Check("F-M1175: der Steckbrief steht als eigene Ablage im Kontext",
+            census1175.Contains("public const string KeyPrefix = \"census|\";", StringComparison.Ordinal)
+            && db1175.Contains("EnsureSeasonCensusTable();", StringComparison.Ordinal)
+            && db1175.Contains("CREATE TABLE IF NOT EXISTS season_census (", StringComparison.Ordinal)
+            && db1175.Contains("public DbSet<SeasonCensusEntity> SeasonCensusRows", StringComparison.Ordinal));
+        Check("F-M1175: gelesen wird mit Kopfzeilen, nicht mit Extraktion",
+            ff1175.Contains("public static async Task<List<(int Position, string? Language, string? Title, bool Forced, string Codec)>?> ReadSubtitleInventoryAsync(", StringComparison.Ordinal)
+            && ff1175.Contains("stream=index,codec_name:stream_tags=language,title:stream_disposition=forced", StringComparison.Ordinal)
+            && !census1175.Contains("ExtractAllAsync", StringComparison.Ordinal));
+        Check("F-M1175: die Liste traegt Sprache und HI-Merkmal",
+            census1175.Contains("public const string HiMark = \"|1\";", StringComparison.Ordinal)
+            && census1175.Contains("public static string Encode(IEnumerable<(string Language, bool Hi)> tracks)", StringComparison.Ordinal)
+            && census1175.Contains("public static HashSet<(string Language, bool Hi)> Decode(string? stored)", StringComparison.Ordinal));
+        Check("F-M1175: die Pack-Entscheidung fragt nur Store und Steckbrief",
+            upload1175.Contains("|| CensusCarries(entry.Key.Item1, entry.Key.Item2, aired, language, hi);", StringComparison.Ordinal)
+            && upload1175.Contains("private Dictionary<int, HashSet<(string Language, bool Hi)>> SeasonCensus(", StringComparison.Ordinal)
+            && upload1175.Contains("season census — {Imdb} S{Season}", StringComparison.Ordinal)
+            && !upload1175.Contains("SeasonFileWitness", StringComparison.Ordinal)
+            && !upload1175.Contains("FileWitness(", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("_filler.SeasonCensusCarries(", StringComparison.Ordinal)
+            && !ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
+                .Contains("_filler.FileCarriesLanguage(", StringComparison.Ordinal));
+        Check("F-M1175: die Paar-Ebene schreibt kein \"kein Pack\"-Urteil mehr",
+            !upload1175.Contains("neither the store nor the files", StringComparison.Ordinal)
+            && upload1175.Contains("the store knows {Known} of {Aired} episode(s), the census misses {Missing}", StringComparison.Ordinal));
+        Check("F-M1175: der Steckbrief verfaellt mit der Datei und beim Reset",
+            upload1175.Contains("zeile.FileLength == laenge", StringComparison.Ordinal)
+            && upload1175.Contains("zeile.FileWrittenTicks == ticks", StringComparison.Ordinal)
+            && purge1175.Contains("db.SeasonCensusRows.RemoveRange(steckbrief);", StringComparison.Ordinal)
+            && purge1175.Contains("zahlen[\"census\"] = steckbrief.Count;", StringComparison.Ordinal));
 
         // --- F-M1172: der Scan zaehlt nach, was der Speicher getan hat ----------------------------
         var probe1172 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/StoreProbe.cs"));
@@ -5124,7 +5184,7 @@ internal static class Program
         Check(
             "F-M993: die Huelle sitzt um die Engine, nicht um den Download-Endpunkt",
             cached993.Contains("public sealed class CachedSearchEngine : ISourceEngine", StringComparison.Ordinal)
-            && registry993.Contains("Seal(new CachedSearchEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
+            && registry993.Contains("Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(", StringComparison.Ordinal)
             && registry993.Contains("=> new SwitchedEngine(inner, config);", StringComparison.Ordinal));
         Check(
             "F-M993: der Schluessel traegt die Frage und die Parser-Fassung",
@@ -6219,9 +6279,11 @@ internal static class Program
         string uploadQuelle585 = await File.ReadAllTextAsync(
             Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "UploadPipeline.cs"));
         Check(
-            "F-M585: both pack call sites ask the lock with the pack in mind",
-            System.Text.RegularExpressions.Regex.Matches(uploadQuelle585, @"SpurIstGesperrt\([^)]*fuerPack: true\)").Count == 2
-            && System.Text.RegularExpressions.Regex.Matches(uploadQuelle585, @"SpurIstGesperrt\(mediaHash|SpurIstGesperrt\(fillMediaHash").Count == 2,
+            // F-M600 ist zurueckgezogen: die Vorpruefung war die zweite Aufrufstelle und ist entfallen.
+            // Es bleibt die Fuellstelle, und sie fragt weiter fuer den PACK.
+            "F-M585: the pack call site asks the lock with the pack in mind",
+            System.Text.RegularExpressions.Regex.Matches(uploadQuelle585, @"SpurIstGesperrt\([^)]*fuerPack: true\)").Count == 1
+            && System.Text.RegularExpressions.Regex.Matches(uploadQuelle585, @"SpurIstGesperrt\(fillMediaHash").Count == 1,
             "Treffer: " + System.Text.RegularExpressions.Regex.Matches(uploadQuelle585, @"fuerPack: true").Count);
         Check(
             "F-M585: the pack exemption covers the two \"already there\" verdicts and nothing else",
@@ -7486,13 +7548,17 @@ internal static class Program
         // einem Aufruf je Sprache.
         var wyzieEngine1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
         var wyzieClient1139 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
-        Check("F-M1139: der Motor fragt ohne Sprachfilter an",
-            wyzieEngine1139.Contains("kennung,\n                null,", StringComparison.Ordinal)
-            || wyzieEngine1139.Contains("kennung,\r\n                null,", StringComparison.Ordinal),
-            "der Motor uebergibt weiter eine Sprache — dann kostet jede Sprache eigene Aufrufe");
-        Check("F-M1139: der Client laesst den Sprachparameter weg, wenn keiner gefragt ist",
-            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal),
-            "der Client haengt &language= unbedingt an");
+        Check("F-M1139: der Motor fragt EINE Liste statt einer Sprache je Aufruf",
+            wyzieEngine1139.Contains("string sprachListe = string.Join(", StringComparison.Ordinal)
+            && wyzieEngine1139.Contains("kennung,\n                sprachListe,", StringComparison.Ordinal),
+            "der Motor uebergibt keine Sprachliste — dann siebt der Dienst nicht vor");
+        Check("F-M1139: die Staffelfrage traegt dieselbe Liste",
+            wyzieEngine1139.Contains("SearchSeasonAsync(kennung, request.Season ?? 0, sprachListe,", StringComparison.Ordinal),
+            "die Staffelfrage geht ohne Sprache raus");
+        Check("F-M1139: der Client haengt die Liste an, wenn eine gefragt ist",
+            wyzieClient1139.Contains("if (!string.IsNullOrWhiteSpace(language))", StringComparison.Ordinal)
+            && wyzieClient1139.Contains("adresse += \"&language=\" + Uri.EscapeDataString(language);", StringComparison.Ordinal),
+            "der Client reicht die Sprachliste nicht an den Dienst");
         Check("F-M1139: die Treffer werden lokal nach Haussprache gesiebt",
             wyzieEngine1139.Contains("WyzieLanguages.FromSite(treffer.Language)", StringComparison.Ordinal),
             "ohne lokale Sprachpruefung kaemen fremde Sprachen als Kandidaten");

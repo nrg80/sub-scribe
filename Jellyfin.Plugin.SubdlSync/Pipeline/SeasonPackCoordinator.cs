@@ -706,33 +706,36 @@ public sealed class SeasonPackCoordinator
                 // F-M433 (operator order 03.11.2026, "wieso geht Tracker einzeln hoch?"): the store only
                 // knows what was already uploaded or observed. A season whose texts are going up for the
                 // FIRST time looked like a season without that language — the pack was refused and every
-                // episode went up as a single, straight from its file. So the files are asked before the
-                // pack is dropped; looking at a stream list costs no extraction, which is why F-M416's
-                // saving still holds for the case it was meant for (no track at all).
-                var carried = new HashSet<int>();
-                foreach (int episode in SeasonPack.AiredNumbers(aired))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (_filler.FileCarriesLanguage(imdbId, season, episode, lang, hi))
-                    {
-                        carried.Add(episode);
-                    }
-                }
+                // episode went up as a single, straight from its file.
+                // F-M1175: the files are no longer asked one by one. The census says once which languages
+                // each episode carries; it costs a header read, not an extraction, and it cannot answer
+                // "nothing" just because Jellyfin has not looked into a fresh file yet.
+                bool wholeSeason = _filler.SeasonCensusCarries(
+                    imdbId, season, aired, lang, hi, out int carried, out string missingEpisodes);
 
-                if (!SeasonPack.IsComplete(aired, carried))
+                if (!wholeSeason)
                 {
                     LogUtil.Normal(
                         _logger,
-                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: {Have} of {Aired} episode(s) carry this language in the store and {Carried} of {Aired} in their own file — no pack for it, this pass sends nothing.",
-                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried.Count);
-                    Refuse(imdbId, season, lang, hi, "the files do not carry this language in every aired episode");
+                        "[Sub Scribe] season pack skipped — {Imdb} S{Season} [{Lang}]: {Have} of {Aired} episode(s) carry this language in the store, the census finds {Carried} of {Aired} and misses {Missing} — no pack for it, this pass sends nothing.",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried, aired.Count, missingEpisodes);
+
+                    // F-M1175: NO verdict is written here. The old one ("the files do not carry this
+                    // language") was written from a live stream question that answers "nothing" right
+                    // after arrival — and it then refused the season for good. The census goes stale by
+                    // itself when a file changes, so the next run asks again.
+                    LastRefusal = "the census does not find this language in every aired episode";
+                    LastRefusalIndependentOfLanguage = false;
                     return null;
                 }
 
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] season pack planned from the files — {Imdb} S{Season} [{Lang}]: the store knows {Have} of {Aired}, but all {Carried} file(s) carry the language themselves (F-M433).",
-                    imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, carried.Count);
+                if (!SeasonPack.IsComplete(aired, withLanguage))
+                {
+                    LogUtil.Normal(
+                        _logger,
+                        "[Sub Scribe] season pack planned from the files — {Imdb} S{Season} [{Lang}]: the store knows {Have} of {Aired}, the census finds it in all {Aired} file(s) (F-M1175).",
+                        imdbId, season, SeasonPack.LangTag(lang, hi), withLanguage.Count, aired.Count, aired.Count);
+                }
             }
         }
 
@@ -741,17 +744,17 @@ public sealed class SeasonPackCoordinator
         // extraction instead of after all of them. Measured 04.11.2026: a season with 7x 23,976 and
         // 3x 23,809 fps had every one of its ten files extracted and was refused afterwards.
         long taktGleich = System.Diagnostics.Stopwatch.GetTimestamp();
-        var spread = new List<(int Episode, string? Quality, string? Framerate)>(aired.Count);
+        var spread = new List<(int Episode, string? Quality, string? Framerate, string? Group)>(aired.Count);
         foreach (int episode in SeasonPack.AiredNumbers(aired))
         {
-            var (quality, framerate) = _filler.SourceFacts(imdbId, season, episode);
+            var (quality, framerate, gruppe) = _filler.SourceFacts(imdbId, season, episode);
             if (string.IsNullOrWhiteSpace(quality) || string.IsNullOrWhiteSpace(framerate))
             {
                 spread.Clear();
                 break;
             }
 
-            spread.Add((episode, quality, framerate));
+            spread.Add((episode, quality, framerate, gruppe));
         }
 
         _gleichTicks += System.Diagnostics.Stopwatch.GetTimestamp() - taktGleich;
@@ -759,40 +762,25 @@ public sealed class SeasonPackCoordinator
 
         if (spread.Count == aired.Count)
         {
-            var qualities = spread.Select(x => x.Quality!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var framerates = spread.Select(x => x.Framerate!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (qualities.Count > 1 || framerates.Count > 1)
+            // F-M442 (Betreiber 26.12.2026: "Gleiche releasegroup reicht"): eine Staffel darf aus
+            // Folgen mit verschiedener Qualitaet und verschiedener Bildrate bestehen, solange EINE
+            // Release-Gruppe sie traegt. Die Gruppe steht im Dateinamen und ist die Aussage, die fuer
+            // den Untertitel zaehlt; Qualitaet und Bildrate sagen ueber den Schnitt nichts.
+            var gruppen = spread
+                .Select(x => x.Group ?? string.Empty)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (gruppen.Count > 1)
             {
                 var deviating = spread
-                    .Where(x => !string.Equals(x.Quality, qualities[0], StringComparison.OrdinalIgnoreCase)
-                             || !string.Equals(x.Framerate, framerates[0], StringComparison.OrdinalIgnoreCase))
-                    .Select(x => $"S{key.season:00}E{x.Episode:00} ({x.Quality}/{x.Framerate})")
+                    .Where(x => !string.Equals(x.Group ?? string.Empty, gruppen[0], StringComparison.OrdinalIgnoreCase))
+                    .Select(x => $"S{key.season:00}E{x.Episode:00} ({(string.IsNullOrWhiteSpace(x.Group) ? "no group" : x.Group)})")
                     .ToList();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: {QualityCount} quality level(s) and {FramerateCount} frame rate(s) across {Aired} episode(s); {Deviating} carries another source, and {State} (F-M442).",
-                    key.imdbId, key.season, key.lang, qualities.Count, framerates.Count, aired.Count,
+                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: {GroupCount} release group(s) across {Aired} episode(s); {Deviating} carries another group (the quality and the frame rate do not matter), and {State} (F-M442).",
+                    key.imdbId, key.season, key.lang, gruppen.Count, aired.Count,
                     string.Join(", ", deviating.Take(6)), stateSentence);
-                return null;
-            }
-        }
-
-        // F-M600 (operator approval 18.11.2026: "Yes", after the measurement "8 attempts, 45.7 s, 0 packs"):
-        // before the first episode is unpacked, the pack asks the store whether an episode cannot
-        // join anyway — no track of this language, or all tracks already locked. A pack that fails at
-        // episode 3 has unpacked episodes 1 and 2 for nothing before (tt9737326: 20 s). The reason
-        // is named so that the row does not look like a silent outage.
-        foreach (int episode in SeasonPack.AiredNumbers(aired))
-        {
-            ct.ThrowIfCancellationRequested();
-            if (_filler.EpisodeCannotJoin(imdbId, season, episode, lang, hi, out string vorabGrund))
-            {
-                LogUtil.Normal(
-                    _logger,
-                    "[Sub Scribe] season pack skipped before any extraction — {Imdb} S{Season} [{Lang}]: episode {Episode} cannot join ({Reason}), and {State} (F-M600).",
-                    imdbId, season, SeasonPack.LangTag(lang, hi), episode, vorabGrund, stateSentence);
-                Refuse(imdbId, season, lang, hi, $"episode {episode} cannot join ({vorabGrund})",
-                    independentOfLanguage: _filler.LastCannotJoinIndependentOfLanguage);
                 return null;
             }
         }

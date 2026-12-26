@@ -207,6 +207,16 @@ public static class PackSeasonStore
             return false;
         }
 
+        // F-M1175: verdicts of the OLD file question are not binding any more. They were written from a
+        // live stream list that answers "nothing" right after a file arrives, and they refused whole
+        // seasons for good (measured 25.12.2026: 70 of 71 variants for tt32375763 while the files carry
+        // 36 languages). The census replaces that question, so these rows count as not present — even
+        // before the janitor has removed them.
+        if (IstDateifrageUrteil(gespeichert))
+        {
+            return false;
+        }
+
         if (!string.Equals(verdict, NoPack, StringComparison.Ordinal))
         {
             return false;
@@ -433,6 +443,72 @@ public static class PackSeasonStore
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
     /// <returns>Number of verdicts removed.</returns>
+    /// <summary>
+    /// F-M1175: takes back the verdicts of the OLD file question — the rows that say „neither the
+    /// store nor the files carry this language". They were written when the pack phase asked Jellyfin
+    /// for a stream list that was still empty, and they refused whole seasons for good (measured
+    /// 25.12.2026: 70 of 71 variants for tt32375763). The census replaces that question with a written
+    /// finding, so the old rows are cleared the first time the census is built for a season.
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <returns>Number of verdicts removed.</returns>
+    public static int ForgetFileLanguageVerdicts(string imdbId, int season)
+    {
+        ScribeSqliteContext? db = Store();
+        if (db == null || string.IsNullOrWhiteSpace(imdbId))
+        {
+            return 0;
+        }
+
+        string anfang = (imdbId ?? string.Empty).Trim().ToLowerInvariant() + "|" + season.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|";
+        try
+        {
+            lock (Gate)
+            {
+                var rows = db.PackSeasonRows
+                    .Where(r => r.Id.StartsWith(anfang)
+                                && (r.Reason.Contains("neither the store nor the files")
+                                    || r.Reason.Contains("the files do not carry this language")
+                                    || r.Reason.Contains("no embedded text track")
+                                    || r.Reason.Contains("cannot join (no embedded text track")))
+                    .ToList();
+                if (rows.Count == 0)
+                {
+                    return 0;
+                }
+
+                db.PackSeasonRows.RemoveRange(rows);
+                db.SaveChanges();
+                return rows.Count;
+            }
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// F-M1175: is this stored reason one of the old file question? Two wordings exist — the plan's and
+    /// the collector's — and both were written from a live stream list that answers "nothing" right
+    /// after a file arrives.
+    /// </summary>
+    /// <param name="reason">The stored reason.</param>
+    /// <returns>True for a verdict of the file question.</returns>
+    private static bool IstDateifrageUrteil(string? reason)
+    {
+        if (string.IsNullOrEmpty(reason))
+        {
+            return false;
+        }
+
+        return reason.Contains("neither the store nor the files", StringComparison.OrdinalIgnoreCase)
+               || reason.Contains("the files do not carry this language", StringComparison.OrdinalIgnoreCase)
+               || reason.Contains("no embedded text track", StringComparison.OrdinalIgnoreCase)
+               || reason.Contains("cannot join (no embedded text track", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// F-M739: forgets ALL stored season verdicts. Needed when a series was judged under a wrong
     /// id and the operator wants it judged again — the old rows are no longer reachable via

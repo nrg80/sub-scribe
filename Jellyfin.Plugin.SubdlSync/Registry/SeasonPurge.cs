@@ -102,6 +102,13 @@ public static class SeasonPurge
             string urteilPraeferenz = id + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
             var urteile = db.PackSeasonRows.Where(r => r.Id.StartsWith(urteilPraeferenz)).ToList();
 
+            // F-M1175: the season census of the files goes with the season — it speaks about the
+            // files of exactly this season and nothing else.
+            string steckbriefPraeferenz = Registry.SeasonCensusStore.KeyPrefix
+                + id.Trim().ToLowerInvariant()
+                + "|" + season.ToString(CultureInfo.InvariantCulture) + "|";
+            var steckbrief = db.SeasonCensusRows.Where(r => r.Id.StartsWith(steckbriefPraeferenz)).ToList();
+
             // ---- the aired episode count -------------------------------------------------
             string ausgestrahltId = AiredSeasonStore.KeyOf(id, season);
             var ausgestrahlt = db.AiredSeasonRows.Where(r => r.Id == ausgestrahltId).ToList();
@@ -138,6 +145,7 @@ public static class SeasonPurge
             zahlen["aired counts"] = ausgestrahlt.Count;
             zahlen["source refusals"] = absagen.Count;
             zahlen["title failures"] = titelFehler.Count;
+            zahlen["census"] = steckbrief.Count;
 
             if (dryRun)
             {
@@ -156,6 +164,7 @@ public static class SeasonPurge
                 db.AiredSeasonRows.RemoveRange(ausgestrahlt);
                 db.SourceRefusalRows.RemoveRange(absagen);
                 db.TitleFailureRows.RemoveRange(titelFehler);
+                db.SeasonCensusRows.RemoveRange(steckbrief);
                 db.FileRows.RemoveRange(dateien);
                 db.SaveChanges();
                 return (zahlen, true);

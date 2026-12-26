@@ -89,7 +89,7 @@ public sealed class WyzieClient
     /// interface asks them and bills one request per source.
     /// </summary>
     /// <param name="imdbId">The IMDb id (<c>tt…</c>).</param>
-    /// <param name="language">The two-letter language code.</param>
+    /// <param name="language">One language code or a comma-separated list of them (F-M1139).</param>
     /// <param name="sources">The enabled codenames.</param>
     /// <param name="excludeMachine">Drops machine-translated and AI rows (<c>machine=exclude</c>).</param>
     /// <param name="season">The season, when it is a series.</param>
@@ -111,9 +111,11 @@ public sealed class WyzieClient
 
         string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
 
-        // F-M1139: no language in the query = every language in one answer. The API answers rows in
-        // all languages when the parameter is absent (measured 23.12.2026: 330 rows, dozens of
-        // languages, still ONE request). The caller narrows afterwards from the same answer.
+        // F-M1139: the query names the languages it wants, comma separated — the service document
+        // reads "Language filter, comma separated: ISO 639-1 codes (en) or BCP 47 tags", and a search
+        // costs one request per source whatever the list holds. A query without the parameter answers
+        // every language at the same price, which is what the first build of this requirement used;
+        // the local narrowing then dropped everything (706 answers, 0 candidates, 24.–26.12.2026).
         if (!string.IsNullOrWhiteSpace(language))
         {
             adresse += "&language=" + Uri.EscapeDataString(language);

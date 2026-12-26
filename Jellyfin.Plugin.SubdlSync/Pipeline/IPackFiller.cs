@@ -44,12 +44,6 @@ public interface IPackFiller
     bool LastFillInconclusive { get; }
 
     /// <summary>
-    /// F-M1010: true when the last <see cref="EpisodeCannotJoin"/> was rejected for a reason that
-    /// holds equally for every language of the season (the episode is not in the library).
-    /// </summary>
-    bool LastCannotJoinIndependentOfLanguage { get; }
-
-    /// <summary>
     /// F-M442 (operator 04.11.2026): the source facts of an aired episode — quality and frame rate,
     /// read WITHOUT extracting anything. The coordinator asks them before the first fill, so a season
     /// of mixed sources is refused without pulling a single text out of a container.
@@ -58,7 +52,7 @@ public interface IPackFiller
     /// <param name="season">Season number.</param>
     /// <param name="episode">Episode number.</param>
     /// <returns>Quality and frame rate, null where the library cannot answer.</returns>
-    (string? Quality, string? Framerate) SourceFacts(string imdbId, int season, int episode);
+    (string? Quality, string? Framerate, string? ReleaseGroup) SourceFacts(string imdbId, int season, int episode);
 
     /// <summary>
     /// F-M433 (operator order 03.11.2026, "wieso geht Tracker einzeln hoch?"): says whether the episode's
@@ -79,6 +73,21 @@ public interface IPackFiller
     bool FileCarriesLanguage(string imdbId, int season, int episode, string lang, bool hearingImpaired);
 
     /// <summary>
+    /// F-M1175: the same question for a WHOLE season, answered from the written census instead of from
+    /// a live look at every file. The census is read once (ffprobe on the container's header, no text
+    /// decoded), stays valid until a file changes and is the only file witness the pack decision uses.
+    /// </summary>
+    /// <param name="imdbId">Series IMDb id.</param>
+    /// <param name="season">Season number.</param>
+    /// <param name="aired">Aired episode numbers.</param>
+    /// <param name="lang">SubDL language code.</param>
+    /// <param name="hearingImpaired">HI/SDH variant.</param>
+    /// <param name="carried">How many aired episodes the census finds with that language.</param>
+    /// <param name="missing">The episodes the census misses, comma separated, "-" when none.</param>
+    /// <returns>True when every aired episode carries it.</returns>
+    bool SeasonCensusCarries(string imdbId, int season, IReadOnlyList<int> aired, string lang, bool hearingImpaired, out int carried, out string missing);
+
+    /// <summary>
     /// F-M433: the language pairs the files of a season carry. The pack plan starts from the store's
     /// languages; this adds the ones only the files know, so a first-time season can still be a pack.
     /// </summary>
@@ -87,19 +96,4 @@ public interface IPackFiller
     /// <returns>The pairs found in the files of that season.</returns>
     IReadOnlyCollection<(string Language, bool HearingImpaired)> FileLanguages(string imdbId, int season);
 
-    /// <summary>
-    /// F-M600 (operator approval 18.11.2026: "yes"): can this episode not join the pack at all, and
-    /// for a reason the store already knows? The question is asked without any extraction — only the
-    /// file's track list and the verdicts in the store. Purpose: a pack that fails on a single episode
-    /// should not extract the episodes before it first. Measured 18.11.2026: 8 attempts,
-    /// 45.7 s, **0 packs** — the most expensive (tt9737326) needed 20 s, because only episode 3 tripped the gate.
-    /// </summary>
-    /// <param name="imdbId">Series IMDb id.</param>
-    /// <param name="season">Season number.</param>
-    /// <param name="episode">Episode number.</param>
-    /// <param name="lang">SubDL language code.</param>
-    /// <param name="hearingImpaired">HI/SDH variant.</param>
-    /// <param name="reason">Why the episode cannot join, when it cannot.</param>
-    /// <returns>True when the store and the stream list already prove the episode cannot join.</returns>
-    bool EpisodeCannotJoin(string imdbId, int season, int episode, string lang, bool hearingImpaired, out string reason);
 }

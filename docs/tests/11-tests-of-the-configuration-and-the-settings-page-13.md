@@ -22,8 +22,8 @@
 
 **T309:** The pack phase from the inside (F-M599): walk, episode count inquiries, file language scan, summary line and the separate fill phase, all at `Detail`. **4 checks** in `endpoints` (310 → 314).
 
-**T310:** The pre-inquiry in the pack (F-M600): interface and implementation, no extraction in the inquiry, check before the first extraction with named reason, and the verdict stays the same. **4 checks** in `endpoints` (314 → 318).
 
+**T310:** Die Vorpruefung der Pack-Phase ist entfallen (F-M600, zurueckgezogen). **1 Pruefung** in `endpoints`: der Koordinator fragt den Filler nicht mehr nach einer Folge, der Vertrag kennt `EpisodeCannotJoin` nicht mehr, und die Implementierung ist mit ihr gegangen.
 **T311:** The episode count in the plugin database (F-M601): reading/writing/appending/covering, same table name in schema and creation, plugin database before network with feeding in, appending at both context places and the number in the planning row. **5 checks** in `endpoints` (318 → 323).
 
 **T312:** The accepted attempt (F-M603): result shape, both addresses (movie and series), mark before the verdict and `MarkOf` lets them through, statistics without upload claim. **5 checks** in `endpoints` (323 → 328).

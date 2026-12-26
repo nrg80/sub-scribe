@@ -129,15 +129,26 @@ public sealed class SourceRegistry
     private SourceRegistry(
         IReadOnlyList<ISourceEngine> engines,
         IReadOnlyList<ISourceMaintenance> maintenance,
-        IReadOnlyList<ISourceStatus> status)
+        IReadOnlyList<ISourceStatus> status,
+        Wyzie.WyzieEngine? wyzie = null)
     {
         _engines = engines;
         _maintenance = maintenance;
         _status = status;
+        WyzieEngineInstance = wyzie;
     }
 
     /// <summary>Gets the engines in the order in which they are asked.</summary>
     public IReadOnlyList<ISourceEngine> Engines => _engines;
+
+    /// <summary>
+    /// F-M1162: the wyzie engine BEFORE its wrappers. Its reset ping needs the engine itself — the
+    /// list above carries <c>Seal(CachedSearchEngine(AuditedSourceEngine(…)))</c>, so a lookup by type
+    /// there never finds it (measured 26.12.2026: "<c>wyzie reset ping skipped: no key configured</c>"
+    /// on two instances whose key was demonstrably set, once proven by the API revealing it and once by
+    /// the source answering with HTTP 200 while an unkeyed call answers 401).
+    /// </summary>
+    public Wyzie.WyzieEngine? WyzieEngineInstance { get; }
 
     /// <summary>
     /// F-M729: the sources that offer their account upkeep (list submissions, withdraw) — a
@@ -299,15 +310,15 @@ public sealed class SourceRegistry
             // second bearer of the same statement (the check run compares both lists, T476).
             // F-M1127: the default order of 20.12.2026 — subsource, subf2m, addic7ed, tvst, yts,
             // msub, subdl, os, wyzie.
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode), context.Logger, ziele), config),
-            Seal(new CachedSearchEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subsource, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subf2m, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(addic7ed, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(tvst, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(yts, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(msub, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(subdl, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(os, context.Logger, config.LogMode)), context.Logger, ziele), config),
+            Seal(new CachedSearchEngine(new StrikeGuardEngine(new AuditedSourceEngine(wyzie, context.Logger, config.LogMode)), context.Logger, ziele), config),
         };
 
         // F-M729: the account upkeep stands next to the four jobs. Today only SubDL can do it —
@@ -317,7 +328,7 @@ public sealed class SourceRegistry
             new Subdl.SubdlMaintenance(context, subdlSettings),
         };
 
-        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings));
+        return new SourceRegistry(gehoert, pflege, StatusEngines(context, subdlSettings), wyzie);
     }
 
     /// <summary>
@@ -607,6 +618,10 @@ public sealed class SourceRegistry
             // Engine<T>() would look straight through it into nothing (measured on 12.12.2026: NullReferenceException
             // in the sources run at the first line that expects a concrete engine).
             .Select(e => e is CachedSearchEngine cache ? cache.Inner : e)
+            // F-M1177: der Waechter der Aussetzer sitzt zwischen Antwort-Speicher und Protokoll.
+            // Ohne diesen Schritt faende Engine<T>() die konkrete Quelle nicht mehr (gemessen
+            // 26.12.2026: NullReferenceException im sources-Lauf, 33 statt 616 Pruefungen).
+            .Select(e => e is StrikeGuardEngine wache ? wache.Inner : e)
             .Select(e => e is AuditedSourceEngine huelle ? huelle.Inner : e)
             .OfType<T>()
             .FirstOrDefault();
