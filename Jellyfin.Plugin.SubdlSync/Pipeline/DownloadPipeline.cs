@@ -2686,6 +2686,12 @@ public sealed class DownloadPipeline : IDisposable
         int thresholdPassCount = 0;
         var fremdProSprache = new Dictionary<string, List<SubtitleCandidate>>(StringComparer.OrdinalIgnoreCase);
 
+        // F-M1185: was der Lauf TATSAECHLICH gefragt hat. Die Zeile "no candidates for [...]" nannte
+        // bisher `missing`, also nur die regulaere Liste — bei einem Titel, dem nur die HI-Fassung fehlt,
+        // stand dort "[]", obwohl sehr wohl nach DEU (HI) gefragt wurde. Das Log behauptete damit einen
+        // Aufruf ohne Zielsprache, den es nicht gab (26.12.2026 als Defekt gelesen).
+        var gefragtSprachen = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+
         // F-M664 (operator order 21.11.2026: "Every engine works for itself"): the HI hits
         // are kept PER ENGINE, not in a shared pot. The key is the source;
         // the collection is read in the order in which the engines were asked
@@ -3149,6 +3155,7 @@ public sealed class DownloadPipeline : IDisposable
             foreach ((string lang, bool variante) in frageListe)
             {
                 ct.ThrowIfCancellationRequested();
+                gefragtSprachen.Add(lang + (variante ? " (HI)" : string.Empty)); // F-M1185
                 var treffer = fremdProSprache.TryGetValue(lang, out var bisher)
                     ? bisher
                     : new List<SubtitleCandidate>();
@@ -3369,7 +3376,7 @@ public sealed class DownloadPipeline : IDisposable
             // was asked, "only SubDL was empty" is the wrong statement.
             LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe-D] {File} — no candidates for [{Langs}] — asked: {Sources}",
                 Path.GetFileName(mediaPath),
-                string.Join(",", missing),
+                gefragtSprachen.Count == 0 ? "none" : string.Join(", ", gefragtSprachen), // F-M1185
                 gefragteQuellen.Count == 0
                     ? "none"
                     : string.Join(", ", gefragteQuellen.Select(q =>

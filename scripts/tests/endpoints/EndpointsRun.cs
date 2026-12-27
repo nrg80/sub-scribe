@@ -2067,6 +2067,27 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
+        // --- T754 (F-M1187): die Adresse entsteht in einer reinen Funktion ---------------------------------
+        var wz1187 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1187: die wyzie-Adresse ist ohne Netz pruefbar und traegt die Sprache an EINER Stelle",
+            wz1187.Contains("public static string SearchUrl(", StringComparison.Ordinal)
+            && wz1187.Contains("string adresse = SearchUrl(BaseUrl, imdbId, language, sources, excludeMachine, season, episode, hearingImpaired, _key);", StringComparison.Ordinal)
+            && wz1187.Split("public static string SearchUrl(").Length == 2,
+            "der Aufbau der Adresse steht doppelt oder gar nicht als reine Funktion");
+
+        // --- T752 (F-M1185) + T753 (F-M1186): die Zeile nennt, was gefragt wurde -----------------------
+        var dl1185 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var wz1186 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
+        Check("F-M1185: \"no candidates for [...]\" nennt die gefragten Sprachen, nicht die regulaere Liste",
+            dl1185.Contains("var gefragtSprachen = new System.Collections.Generic.SortedSet<string>", StringComparison.Ordinal)
+            && dl1185.Contains("gefragtSprachen.Add(lang + (variante ? \" (HI)\" : string.Empty));", StringComparison.Ordinal)
+            && dl1185.Contains("gefragtSprachen.Count == 0 ? \"none\" : string.Join(\", \", gefragtSprachen)", StringComparison.Ordinal),
+            "die Zeile zeigt weiter die regulaere Liste und behauptet damit einen Aufruf ohne Zielsprache");
+
+        Check("F-M1186: der wyzie-Aufruf steht mit maskiertem Schluessel im Log",
+            wz1186.Contains("wyzie search: \" + adresse.Replace(_key, \"***\", StringComparison.Ordinal)", StringComparison.Ordinal),
+            "der Aufruf ist im Log nicht nachlesbar");
+
         // --- T751 (F-M1184): auch die Absagen werden einmal je Scan geladen ---------------------------------
         var absage1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SourceRefusalStore.cs"));
         var seeder1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));

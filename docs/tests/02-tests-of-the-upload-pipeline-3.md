@@ -133,3 +133,9 @@
 **T750:** Die Marken werden einmal je Scan geladen (F-M1183). **1 Prüfung** in `endpoints`: Index öffnen und schließen sind vorhanden, der Lesezugriff fragt ihn zuerst, und der Index steht vor der Datei-Schleife.
 
 **T751:** Auch die Absagen werden einmal je Scan geladen (F-M1184). **1 Prüfung** in `endpoints`: Index öffnen und schließen vorhanden, `RefusedAtPosition` fragt ihn zuerst, und der Seeder öffnet ihn.
+
+**T752:** Die Zeile „no candidates for […]" nennt die tatsächlich gefragten Sprachen (F-M1185). **1 Prüfung** in `endpoints`.
+
+**T753:** Der wyzie-Aufruf steht mit maskiertem Schlüssel im Log (F-M1186). **1 Prüfung** in `endpoints`.
+
+**T754:** Die wyzie-Adresse entsteht in einer reinen Funktion und ist damit ohne Netz prüfbar (F-M1187). **1 Prüfung** in `endpoints`.

@@ -97,7 +97,23 @@ public sealed class WyzieClient
     /// <param name="hearingImpaired">True for the hearing-impaired variant, null for any.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The hits and the status; an empty list with status 0 when no request went out.</returns>
-    public async Task<WyzieAnswer> SearchAsync(
+    /// <summary>
+    /// F-M1187: builds the address of one search. Pure — no HTTP, no state, no key in the result
+    /// beyond the one handed in; that makes a dry run possible (T758) and keeps the language
+    /// parameter in ONE place.
+    /// </summary>
+    /// <param name="baseUrl">Service base.</param>
+    /// <param name="imdbId">The title id.</param>
+    /// <param name="language">Comma separated list of languages, or null.</param>
+    /// <param name="sources">The sub-sources.</param>
+    /// <param name="excludeMachine">Exclude machine translations.</param>
+    /// <param name="season">Season, when a series.</param>
+    /// <param name="episode">Episode, when one is meant.</param>
+    /// <param name="hearingImpaired">True for the HI variant.</param>
+    /// <param name="key">API key.</param>
+    /// <returns>The full address.</returns>
+    public static string SearchUrl(
+        string baseUrl,
         string imdbId,
         string? language,
         IReadOnlyList<string> sources,
@@ -105,17 +121,14 @@ public sealed class WyzieClient
         int? season,
         int? episode,
         bool? hearingImpaired,
-        CancellationToken ct)
+        string key)
     {
-        ResetStatus();
+        string adresse = baseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
 
-        string adresse = BaseUrl + "/search?id=" + Uri.EscapeDataString(imdbId.Trim());
-
-        // F-M1139: the query names the languages it wants, comma separated — the service document
-        // reads "Language filter, comma separated: ISO 639-1 codes (en) or BCP 47 tags", and a search
-        // costs one request per source whatever the list holds. A query without the parameter answers
-        // every language at the same price, which is what the first build of this requirement used;
-        // the local narrowing then dropped everything (706 answers, 0 candidates, 24.–26.12.2026).
+        // F-M1139: the query names the languages it wants, comma separated — a search costs one
+        // request per source whatever the list holds, and a query without the parameter answers every
+        // language at the same price, which is what the first build used; the local narrowing then
+        // dropped everything (706 answers, 0 candidates, 24.–26.12.2026).
         if (!string.IsNullOrWhiteSpace(language))
         {
             adresse += "&language=" + Uri.EscapeDataString(language);
@@ -146,7 +159,29 @@ public sealed class WyzieClient
             adresse += "&machine=exclude";
         }
 
-        adresse += "&key=" + Uri.EscapeDataString(_key);
+        return adresse + "&key=" + Uri.EscapeDataString(key);
+    }
+
+    public async Task<WyzieAnswer> SearchAsync(
+        string imdbId,
+        string? language,
+        IReadOnlyList<string> sources,
+        bool excludeMachine,
+        int? season,
+        int? episode,
+        bool? hearingImpaired,
+        CancellationToken ct)
+    {
+        ResetStatus();
+
+        // F-M1187: die Adresse entsteht in EINER reinen Funktion — damit ist sie ohne Netz pruefbar
+        // (Trockenlauf) und es gibt keine zweite Stelle, die eine Sprache vergessen kann.
+        string adresse = SearchUrl(BaseUrl, imdbId, language, sources, excludeMachine, season, episode, hearingImpaired, _key);
+
+        // F-M1186: der Aufruf wird mitgeschrieben, der Schluessel maskiert. Ohne diese Zeile ist im
+        // Log nirgends zu sehen, WELCHE Sprache und welche Seite wirklich gefragt wurde — genau daran
+        // hing am 26./27.12.2026 die Frage "klappt wyzie noch?".
+        _trace?.Invoke("wyzie search: " + adresse.Replace(_key, "***", StringComparison.Ordinal));
 
         try
         {

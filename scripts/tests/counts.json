@@ -3077,6 +3077,24 @@
       "checks": 1,
       "requirement": "F-M1184",
       "title": "Absagen einmal je Scan statt Praefix-Suche je Spur"
+    },
+    "T752": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1185",
+      "title": "Die Zeile nennt die gefragten Sprachen"
+    },
+    "T753": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1186",
+      "title": "wyzie-Aufruf mit maskiertem Schluessel im Log"
+    },
+    "T754": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1187",
+      "title": "wyzie-Adresse als reine Funktion (Trockenlauf)"
     }
   }
 }
