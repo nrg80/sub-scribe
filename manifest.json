@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.78",
-        "changelog": "v12.4.3.78: an item with nothing to do leaves no line in the seeder (F-M1191).",
+        "version": "12.4.3.79",
+        "changelog": "v12.4.3.79: a title the site accepted without an id waits 1, 7 and 30 days before it counts as never uploaded (F-M1192).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.78-dev/Jellyfin.Plugin.SubdlSync_12.4.3.78.zip",
-        "checksum": "0dfa5e293b7ca6edcf40da603def4664",
-        "timestamp": "2026-12-27T09:23:17Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.79-dev/Jellyfin.Plugin.SubdlSync_12.4.3.79.zip",
+        "checksum": "f1d44af3acd65f93b67cfa969f06e4fc",
+        "timestamp": "2026-12-27T18:13:51Z"
       }
     ]
   }
