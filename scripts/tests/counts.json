@@ -3113,6 +3113,12 @@
       "checks": 1,
       "requirement": "F-M1191",
       "title": "Kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit"
+    },
+    "T758": {
+      "suite": "endpoints",
+      "checks": 2,
+      "requirement": "F-M1192",
+      "title": "Ohne Kennung 1, 7, 30 Tage warten, dann nie hochgeladen"
     }
   }
 }

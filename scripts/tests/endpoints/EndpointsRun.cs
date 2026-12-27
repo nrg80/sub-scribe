@@ -2092,6 +2092,27 @@ internal static class Program
             && !dl1185.Contains("foreach ((string lang, bool variante) in frageListe)", StringComparison.Ordinal),
             "die Pipeline fragt weiter je Sprache und Quelle einzeln");
 
+        // --- T758 (F-M1192): ohne Kennung 1 / 7 / 30 Tage warten, dann erst "nie hochgeladen" ------------
+        var titelstore = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
+        Check("F-M1192: der Titel ohne Kennung wartet 1, 7 und 30 Tage statt sofort zu schliessen",
+            titelstore.Contains("public static readonly TimeSpan[] NoIdLadder", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdReasonPrefix = \"no id: \"", StringComparison.Ordinal)
+            && titelstore.Contains("public static void CloseWithoutId(string source, string titleId, string state)", StringComparison.Ordinal)
+            && titelstore.Contains("public static bool GivenUpWithoutId(string source, string titleId)", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromDays(1),\n        TimeSpan.FromDays(7),\n        TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && titelstore.Contains("ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason))", StringComparison.Ordinal),
+            "die Leiter 1/7/30 fehlt oder wird nicht gelesen");
+
+        var pipe1192 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1192: beide Adressen pausieren statt zu schliessen und markieren erst nach der Leiter",
+            pipe1192.Contains("TitleFailureStore.GivenUpWithoutId(\"moviesubtitles\", msubTitelId)", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.GivenUpWithoutId(\"tvsubtitles\", tvstTitelId)", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && !pipe1192.Contains("AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State", StringComparison.Ordinal)
+            && !pipe1192.Contains("AcceptedWithoutId(\"second-source-show-created-id-unknown\"", StringComparison.Ordinal),
+            "die alte Sofort-Schliessung steht noch im Code");
+
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
         Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",
@@ -2243,7 +2264,8 @@ internal static class Program
             // "Titel belegt, Kennung fehlt".
             && up605.Contains("a => a.Title.Settled", StringComparison.Ordinal)
             && up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && up605.Contains("return UploadResult.AcceptedWithoutId(\"second-source-show-created-id-unknown\");", StringComparison.Ordinal));
+            // F-M1192: der Beleg schliesst nicht mehr, er pausiert den Titel (1, 7, 30 Tage).
+            && up605.Contains("TitleFailureStore.CloseWithoutId(", StringComparison.Ordinal));
         Check("F-M610: ohne Urteil gibt es NoVerdict statt eines geschlossenen Titels",
             up605.Contains("return UploadResult.NoVerdict(\"film-source-title-no-verdict\");", StringComparison.Ordinal)
             && up605.Contains("return UploadResult.NoVerdict(\"second-source-title-no-verdict\");", StringComparison.Ordinal)
@@ -2318,9 +2340,11 @@ internal static class Program
             && up605.Contains("return UploadResult.Skipped(\"second-source-title-closed\");", StringComparison.Ordinal));
 
         // --- F-M607: anlegen, nachsuchen, bei Nichtfund das Paar schliessen --------------------------
-        Check("F-M607: beide Belege der Seite (angelegt / fuehrt den Titel) schliessen das Paar, andere Neins nicht",
+        Check("F-M607: beide Belege der Seite pausieren das Paar auf der 1/7/30-Leiter, andere Neins nicht (F-M1192)",
             up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && up605.Contains("return UploadResult.AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State);", StringComparison.Ordinal));
+            && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && !up605.Contains("AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State)", StringComparison.Ordinal));
 
         // --- F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden --------------------------
         var msub606 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
@@ -2381,13 +2405,14 @@ internal static class Program
             result603.Contains("public bool SourceAccepted { get; private init; }", StringComparison.Ordinal)
             && result603.Contains("public static UploadResult AcceptedWithoutId(string reason)", StringComparison.Ordinal)
             && result603.Contains("SourceAccepted = true, Reason = reason, Verdict = UploadVerdict.AcceptedWithoutId", StringComparison.Ordinal));
-        Check("F-M603: die Film-Adresse meldet 'angelegt, Id nicht lesbar' als angenommen",
+        Check("F-M603: die Film-Adresse wartet ohne Kennung 1, 7, 30 Tage statt sofort anzunehmen (F-M1192)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && upload603.Contains("return UploadResult.AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State);", StringComparison.Ordinal));
-        Check("F-M603: die Serien-Adresse (tvst) genauso — derselbe Uploader, dieselbe Luecke",
-            // F-M734: die Serie meldet ihren Beleg jetzt neutral aus dem Auftrag; die Marke heisst weiter so.
+            && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && upload603.Contains("return UploadResult.NoVerdict(\"film-source-movie-id-not-readable\");", StringComparison.Ordinal));
+        Check("F-M603: die Serien-Adresse (tvst) wartet genauso 1, 7, 30 Tage (F-M1192)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && upload603.Contains("return UploadResult.AcceptedWithoutId(\"second-source-show-created-id-unknown\");", StringComparison.Ordinal));
+            && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && upload603.Contains("return UploadResult.NoVerdict(\"second-source-show-id-not-readable\");", StringComparison.Ordinal));
         Check("F-M603: die Marke wird geschrieben, BEVOR das Urteil faellt, und MarkOf laesst sie durch",
             upload603.Contains("if (result.SourceAccepted && result.Source is { } angenommeneQuelle)", StringComparison.Ordinal)
             && upload603.Contains("MarkAcceptedSource(", StringComparison.Ordinal)

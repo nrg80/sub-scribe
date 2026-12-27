@@ -145,3 +145,5 @@
 **T756:** subsource.net fragt die Sprachliste in einer Anfrage, nicht je Sprache (F-M1189). **1 Prüfung** in `endpoints`.
 
 **T757:** Ein Titel ohne Arbeit hinterlässt im Seeder keine Zeile (F-M1191). **1 Prüfung** in `endpoints`.
+
+**T758:** Ohne Kennung 1, 7 und 30 Tage warten, dann erst "nie hochgeladen" (F-M1192). **2 Prüfungen** in `endpoints`.

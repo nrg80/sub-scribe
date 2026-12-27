@@ -8149,6 +8149,16 @@ public sealed class UploadPipeline : IPackFiller
             msubTitelId, msubAusStore, msubGesperrt, _titelGeschlossen.Contains("moviesubtitles|" + msubTitelId));
         if (msubTitelZu)
         {
+            // F-M1192: the no-id ladder has run out (1 + 7 + 30 days) — only NOW does the pair count as
+            // never uploaded and get its mark. Before this branch the title was settled at first sight.
+            if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("moviesubtitles", msubTitelId))
+            {
+                LogUtil.PerItem(_config.LogMode, _logger,
+                    "[moviesubtitles] {Name} [{Lang}] — after 1, 7 and 30 days the site still names no film id — the pair counts as never uploaded (F-M1192)",
+                    neutralName, lang);
+                return UploadResult.AcceptedWithoutId("film-source-movie-never-uploaded");
+            }
+
             if (string.IsNullOrEmpty(msubGesperrt))
             {
                 msubGesperrt = "closed in this run";
@@ -8232,12 +8242,17 @@ public sealed class UploadPipeline : IPackFiller
 
         if (answer.Title.Settled)
         {
-            // F-M603 (operator decision 18.11.2026, route „A"): „created, but the id is not readable"
-            // is an ACCEPTED attempt — the pair is closed without claiming an upload.
+            // F-M1192 (operator 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie hochgeladen
+            // markiert wird"): the site accepted the title and named no id. The film usually IS there and
+            // only the site's search index lags behind — measured 27.12.2026: created at 17:10, findable as
+            // 26318 the same evening, while the old rule had closed the pair for good. So: pause 1, 7, 30
+            // days, mark nothing here, and let the next attempt read the number.
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
+                "moviesubtitles", msubTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the pair is settled (F-M603/F-M607)",
+                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the next attempt waits 1, 7 and 30 days (F-M1192)",
                 neutralName, lang, answer.Title.State);
-            return UploadResult.AcceptedWithoutId("film-source-movie-" + answer.Title.State);
+            return UploadResult.NoVerdict("film-source-movie-id-not-readable");
         }
 
         // The title stands and the identifier is there: it belongs in the stock (the same column as before).
@@ -8622,6 +8637,16 @@ public sealed class UploadPipeline : IPackFiller
             tvstTitelId, tvstAusStore, tvstGesperrt, _titelGeschlossen.Contains("tvsubtitles|" + tvstTitelId));
         if (tvstTitelZu)
         {
+            // F-M1192: the no-id ladder has run out (1 + 7 + 30 days) — only NOW does the pair count as
+            // never uploaded and get its mark.
+            if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("tvsubtitles", tvstTitelId))
+            {
+                LogUtil.PerItem(_config.LogMode, _logger,
+                    "[tvsubtitles] {Name} [{Lang}] — after 1, 7 and 30 days the site still names no show id — the pair counts as never uploaded (F-M1192)",
+                    neutralName, lang);
+                return UploadResult.AcceptedWithoutId("second-source-show-never-uploaded");
+            }
+
             if (string.IsNullOrEmpty(tvstGesperrt))
             {
                 tvstGesperrt = "closed in this run";
@@ -8705,13 +8730,15 @@ public sealed class UploadPipeline : IPackFiller
 
         if (answer.Title.Settled)
         {
-            // F-M603 (operator question 18.11.2026: „It should be the same uploader?"): YES — the same gap
-            // as with the film address. „Created, identifier not readable" is an ACCEPTED attempt: the
-            // pair gets its mark (route „A"), the statistics still count it as SKIP.
+            // F-M1192: same rule as at the film address — a show the site accepted without naming an id is
+            // paused 1, 7, 30 days instead of being closed, and only after the ladder is spent does the pair
+            // count as never uploaded (see the gate above).
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
+                "tvsubtitles", tvstTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the pair is settled (F-M603)",
+                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the next attempt waits 1, 7 and 30 days (F-M1192)",
                 neutralName, lang, answer.Title.State);
-            return UploadResult.AcceptedWithoutId("second-source-show-created-id-unknown");
+            return UploadResult.NoVerdict("second-source-show-id-not-readable");
         }
 
         // The title stands and the identifier is there: it belongs in the stock.

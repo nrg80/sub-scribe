@@ -68,6 +68,37 @@ public static class TitleFailureStore
     public const int NeverRung = 4;
 
     /// <summary>
+    /// F-M1192 (operator instruction 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie
+    /// hochgeladen markiert wird"): a title the site ACCEPTED but named no id for is NOT closed for
+    /// good at first sight. Its pause grows 1 → 7 → 30 days; after the third pause the title counts
+    /// as never uploaded and the pairs get their mark then.
+    /// <para>
+    /// Why its own ladder: F-M974's 5/30/90 answers "the site does not know the title". Here the site
+    /// knows it and needs time to put it into its search index — measured 27.12.2026: the film was
+    /// created at 17:10 and was findable as 26318 later the same evening. Same table, told apart by
+    /// <see cref="NoIdReasonPrefix"/>.
+    /// </para>
+    /// </summary>
+    public static readonly TimeSpan[] NoIdLadder =
+    {
+        TimeSpan.FromDays(1),
+        TimeSpan.FromDays(7),
+        TimeSpan.FromDays(30),
+    };
+
+    /// <summary>F-M1192: the marker that tells the two ladders apart inside one row.</summary>
+    public const string NoIdReasonPrefix = "no id: ";
+
+    /// <summary>F-M1192: the stage at which a title without an identifier counts as never uploaded.</summary>
+    public const int NoIdNeverRung = 4;
+
+    /// <summary>F-M1192: was this row written by the no-id ladder?</summary>
+    /// <param name="reason">The stored reason.</param>
+    /// <returns>True for a row of the no-id ladder.</returns>
+    public static bool IsNoIdReason(string? reason)
+        => reason != null && reason.StartsWith(NoIdReasonPrefix, StringComparison.Ordinal);
+
+    /// <summary>
     /// F-M771: the window the probe is spread over, so that closed titles do not all ask in the same
     /// minute. The offset is derived from the lock key, so it stays the same for a title instead of
     /// wandering on every read.
@@ -188,7 +219,7 @@ public static class TitleFailureStore
 
                 // F-M771: the lock is a pause. Once it has expired, the title counts as open and
                 // gets exactly one attempt — the ladder asks IsProbe for that.
-                if (DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings))
+                if (DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason)))
                 {
                     _log?.LogInformation(
                         "[Sub Scribe] title store: {Key} reopened for a probe after {Days:0} day(s) — one attempt, not four (F-M771)",
@@ -197,7 +228,7 @@ public static class TitleFailureStore
                     return false;
                 }
 
-                DateTime faellig = ReopenAt(row.Written, id, row.Closings);
+                DateTime faellig = ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason));
                 _log?.LogInformation(
                     "[Sub Scribe] title store: {Key} is closed ({Reason}, attempts {Attempts}, closing {Closings}) {Until} — the ladder is skipped (F-M615, F-M771, F-M974)",
                     id, row.Reason, row.Attempts, row.Closings,
@@ -308,6 +339,86 @@ public static class TitleFailureStore
     }
 
     /// <summary>
+    /// F-M1192: the site accepted the title and named no id — pause it on the no-id ladder
+    /// (1, 7, 30 days) instead of closing it for good. No pair is marked here; the mark waits
+    /// until the ladder has run out.
+    /// </summary>
+    /// <param name="source">The address.</param>
+    /// <param name="titleId">The title's id.</param>
+    /// <param name="state">The state the source reported.</param>
+    public static void CloseWithoutId(string source, string titleId, string state)
+    {
+        ScribeSqliteContext? db = Store();
+        if (db == null || string.IsNullOrWhiteSpace(titleId))
+        {
+            return;
+        }
+
+        string id = KeyOf(source, titleId);
+        try
+        {
+            lock (Gate)
+            {
+                var row = db.TitleFailureRows.FirstOrDefault(r => r.Id == id);
+                if (row == null)
+                {
+                    row = new TitleFailureEntity { Id = id };
+                    db.TitleFailureRows.Add(row);
+                }
+
+                // Its own stage: a title that failed to be CREATED keeps the 5/30/90 cascade, a title
+                // accepted without id keeps this one — the two ladders never mix inside one row.
+                row.Closings = IsNoIdReason(row.Reason) ? row.Closings + 1 : 1;
+                row.Closed = true;
+                row.Attempts = ClosingAttempt;
+                row.Reason = Trunc(NoIdReasonPrefix + state, 200);
+                row.Written = DateTime.UtcNow;
+                db.SaveChanges();
+                DateTime faellig = ReopenAt(row.Written, id, row.Closings, noId: true);
+                _log?.LogInformation(
+                    "[Sub Scribe] title store: {Key} accepted without id ({Closings}) {Until} — the no-id ladder 1, 7, 30 days (F-M1192)",
+                    id, row.Closings,
+                    faellig == DateTime.MaxValue
+                        ? "for good — never uploaded"
+                        : "until " + faellig.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+        catch (Exception ex)
+        {
+            _log?.LogWarning("[Sub Scribe] title store: closing {Key} without id failed: {Type}: {Msg} (F-M1192)", id, ex.GetType().Name, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// F-M1192: has the no-id ladder run out (1 + 7 + 30 days)? Then the pairs count as never uploaded.
+    /// </summary>
+    /// <param name="source">The address.</param>
+    /// <param name="titleId">The title's id.</param>
+    /// <returns>True when the ladder is spent.</returns>
+    public static bool GivenUpWithoutId(string source, string titleId)
+    {
+        ScribeSqliteContext? db = Store();
+        if (db == null || string.IsNullOrWhiteSpace(titleId))
+        {
+            return false;
+        }
+
+        string id = KeyOf(source, titleId);
+        try
+        {
+            lock (Gate)
+            {
+                var row = db.TitleFailureRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
+                return row is { Closed: true } && IsNoIdReason(row.Reason) && row.Closings >= NoIdNeverRung;
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Forgets the failures of a title — called when an attempt finally succeeded.
     /// </summary>
     /// <param name="source">The address.</param>
@@ -366,15 +477,29 @@ public static class TitleFailureStore
     /// <param name="closings">How often this title has been closed, one-based.</param>
     /// <returns>The moment the probe is due, or <see cref="DateTime.MaxValue"/>.</returns>
     public static DateTime ReopenAt(DateTime closedAt, string lockKey, int closings)
+        => ReopenAt(closedAt, lockKey, closings, noId: false);
+
+    /// <summary>
+    /// F-M1192: the same calculation on the no-id ladder (1, 7, 30 days). After the third pause the
+    /// title is never asked again, and that is the moment the pairs count as never uploaded.
+    /// </summary>
+    /// <param name="closedAt">When the title was closed (UTC).</param>
+    /// <param name="lockKey">The lock key (the spread offset derives from it).</param>
+    /// <param name="closings">How often this title has been closed, one-based.</param>
+    /// <param name="noId">Take the no-id ladder instead of the 5/30/90 cascade.</param>
+    /// <returns>The moment the probe is due, or <see cref="DateTime.MaxValue"/>.</returns>
+    public static DateTime ReopenAt(DateTime closedAt, string lockKey, int closings, bool noId)
     {
-        int stufe = Math.Clamp(closings, 1, NeverRung);
-        if (stufe >= NeverRung)
+        int never = noId ? NoIdNeverRung : NeverRung;
+        TimeSpan[] ladder = noId ? NoIdLadder : CloseLadder;
+        int stufe = Math.Clamp(closings, 1, never);
+        if (stufe >= never)
         {
             return DateTime.MaxValue;
         }
 
         int minuten = ProbeSpreadHours <= 0 ? 0 : (int)(StableHash(lockKey ?? string.Empty) % (uint)(ProbeSpreadHours * 60));
-        return closedAt.Add(CloseLadder[stufe - 1]).AddMinutes(minuten);
+        return closedAt.Add(ladder[stufe - 1]).AddMinutes(minuten);
     }
 
     /// <summary>
