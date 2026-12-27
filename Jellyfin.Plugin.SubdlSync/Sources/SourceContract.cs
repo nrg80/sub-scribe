@@ -1180,7 +1180,7 @@ public static class SourceNeutral
     /// <returns>The file name, e.g. <c>tt1.S01E02.abc.CZ.srt</c>.</returns>
     public static string SendFileName(
         bool isSeries, string imdbId, int season, int episode, string code, string contentHash,
-        bool hearingImpaired = false, string? releaseName = null)
+        bool hearingImpaired = false, string? releaseName = null, string? baseName = null)
     {
         // The same mark as Pipeline.SeasonPack.HiMarker — the name is the only place at which a
         // reader sees the hearing-impaired version, and it stands here as a string because the
@@ -1190,7 +1190,10 @@ public static class SourceNeutral
         // F-M1193 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
         // run knows a release name, the name goes out in the shape the other uploads of these sites
         // carry — release, then the identifier, then the language. Dots instead of spaces.
-        if (ReleaseBase(releaseName) is { Length: > 0 } rumpf)
+        string rumpf = ReleaseBase(baseName) is { Length: > 0 } ausTitel
+            ? ausTitel
+            : ReleaseBase(releaseName);
+        if (rumpf is { Length: > 0 })
         {
             return string.IsNullOrWhiteSpace(imdbId)
                 ? $"{rumpf}.{code}{marker}.srt"
@@ -1200,6 +1203,78 @@ public static class SourceNeutral
         return isSeries
             ? $"{imdbId}.S{season.ToString("00", CultureInfo.InvariantCulture)}E{episode.ToString("00", CultureInfo.InvariantCulture)}.{contentHash}.{code}{marker}.srt"
             : $"{imdbId}.{contentHash}.{code}{marker}.srt";
+    }
+
+    /// <summary>
+    /// F-M1194: the base of a SERIES name — the show title, the episode token and the quality marks the
+    /// release carries, in dots. The show title comes from the library (the folder of the series) because
+    /// a file name like <c>S01E01 - The Emperor's Peace.mkv</c> does not carry it.
+    /// </summary>
+    /// <param name="seriesTitle">The name of the series, when known.</param>
+    /// <param name="season">The season.</param>
+    /// <param name="episode">The episode.</param>
+    /// <param name="releaseName">The release name of the run (source of the quality marks).</param>
+    /// <returns>The base, or the empty string when the title is unknown.</returns>
+    public static string SeriesBase(string? seriesTitle, int season, int episode, string? releaseName)
+    {
+        if (ReleaseBase(seriesTitle) is not { Length: > 0 } titel)
+        {
+            return string.Empty;
+        }
+
+        var teile = new System.Collections.Generic.List<string>
+        {
+            titel,
+            "S" + season.ToString("00", CultureInfo.InvariantCulture) + "E" + episode.ToString("00", CultureInfo.InvariantCulture),
+        };
+
+        foreach (string marke in QualityMarks(releaseName))
+        {
+            teile.Add(marke);
+        }
+
+        return string.Join(".", teile);
+    }
+
+    /// <summary>
+    /// F-M1194: the quality marks a release name carries — resolution first, then the codec. Only what
+    /// really stands there is taken; nothing is guessed.
+    /// </summary>
+    /// <param name="releaseName">The release name.</param>
+    /// <returns>The marks in the order resolution, codec.</returns>
+    public static System.Collections.Generic.IReadOnlyList<string> QualityMarks(string? releaseName)
+    {
+        var marks = new System.Collections.Generic.List<string>(2);
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return marks;
+        }
+
+        string? aufloesung = null;
+        foreach (string kandidat in new[] { "2160p", "1080p", "720p", "480p" })
+        {
+            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            {
+                aufloesung = kandidat;
+                break;
+            }
+        }
+
+        if (aufloesung != null)
+        {
+            marks.Add(aufloesung);
+        }
+
+        foreach (string kandidat in new[] { "AV1", "x265", "x264", "HEVC", "H264" })
+        {
+            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            {
+                marks.Add(kandidat);
+                break;
+            }
+        }
+
+        return marks;
     }
 
     /// <summary>

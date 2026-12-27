@@ -2144,6 +2144,18 @@ internal static class Program
                 == "tt9." + hashT759 + ".GR.srt",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3"));
 
+        // --- T760 (F-M1194): Serienname traegt den Serientitel vorn -----------------------------------
+        Check("F-M1194: der Serienname beginnt mit dem Serientitel, nicht mit dem Dateinamen",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace")
+                == "Foundation.S01E01"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
+                "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
+                == "Gilmore.Girls.S01E02.1080p.x265"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                true, "tt8887436", 1, 1, "eng", hashT759, false, "S01E01 - The Emperor's Peace", "Foundation.S01E01")
+                == "Foundation.S01E01.tt8887436.eng.srt",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace"));
+
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
         Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",

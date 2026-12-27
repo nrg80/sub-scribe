@@ -784,9 +784,9 @@ public static partial class SeasonPack
     /// <returns>File name.</returns>
     public static string NeutralFileName(
         bool isSeries, string imdbId, int season, int episode, string language, string contentHash,
-        bool hi = false, string? releaseName = null)
+        bool hi = false, string? releaseName = null, string? baseName = null)
         // F-M1193: ONE name rule for every upload — the pack path asks the same builder as the single.
-        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, language, contentHash, hi, releaseName);
+        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, language, contentHash, hi, releaseName, baseName);
 
     /// <summary>
     /// The pack's identity: MD5 over the episodes' content hashes in episode order.

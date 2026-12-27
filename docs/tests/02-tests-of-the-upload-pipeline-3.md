@@ -149,3 +149,5 @@
 **T758:** Ohne Kennung 1, 7 und 30 Tage warten, dann erst "nie hochgeladen" (F-M1192). **3 Prüfungen** in `endpoints`.
 
 **T759:** Upload-Name im Release-Stil mit Kennung und Sprache, ohne Leerzeichen (F-M1193). **2 Prüfungen** in `endpoints`.
+
+**T760:** Serienname beginnt mit dem Serientitel, Sprache klein (F-M1194). **1 Prüfung** in `endpoints`.

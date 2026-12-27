@@ -2750,7 +2750,11 @@ public sealed class UploadPipeline : IPackFiller
 
                 string neutralName = BuildNeutralName(
                     isSeries, imdbId!, season, episode, cand.Lang, ContentHashRegistry.ComputeHash(cand.Srt),
-                    cand.HearingImpaired, Path.GetFileNameWithoutExtension(mediaPath));
+                    cand.HearingImpaired, Path.GetFileNameWithoutExtension(mediaPath),
+                    isSeries
+                        ? Sources.SourceNeutral.SeriesBase(
+                            SeriesTitleFromPath(mediaPath), season, episode, Path.GetFileNameWithoutExtension(mediaPath))
+                        : string.Empty);
 
                 // F-M496 (operator order 15.11.2026): the dry run plays through the CHAIN, no
                 // longer a single target. Until now ONE line stood here "[Sub Scribe] DRY-RUN would
@@ -3875,25 +3879,66 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>The file name with this source's language code.</returns>
     private static string SourceFileName(
         Configuration.SubtitleProvider quelle, bool isSeries, string imdbId, int season, int episode,
-        string language, string contentHash, bool hearingImpaired, string? releaseName = null)
+        string language, string contentHash, bool hearingImpaired, string? releaseName = null,
+        string? baseName = null)
     {
         // F-M735: what is asked is the LANGUAGE INFORMATION OF THE SOURCE, not the table of an HTTP client. Every
         // source says itself how an ISO code is spelled on its site.
-        string schluessel = Api.Endpoints.SourceOrder.KeyOf(quelle);
-        string? kennung = Sources.SourceLanguages.Voice(schluessel)?.ToSite(language);
+        // F-M1194 (operator 27.12.2026: "Ok für die Empfehlung"): the name carries the LANGUAGE in the
+        // house spelling — three letters, lower case (eng, deu). The source keeps hearing its own code in
+        // the language FIELD of the request, so nothing is lost where the site actually reads it.
+        string kennung = (LanguageMapper.Canonical(language) ?? language ?? string.Empty).Trim().ToLowerInvariant();
+        if (kennung.Length == 0)
+        {
+            kennung = Api.Endpoints.SourceOrder.KeyOf(quelle);
+        }
 
         return BuildNeutralName(
             isSeries, imdbId, season, episode,
-            kennung ?? LanguageMapper.MapToSubdl(language) ?? (language ?? string.Empty).Trim().ToUpperInvariant(),
+            kennung,
             contentHash,
             hearingImpaired,
-            releaseName);
+            releaseName,
+            baseName);
     }
 
     private static string BuildNeutralName(
         bool isSeries, string imdbId, int season, int episode, string lang, string contentHash,
-        bool hi = false, string? releaseName = null)
-        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, lang, contentHash, hi, releaseName);
+        bool hi = false, string? releaseName = null, string? baseName = null)
+        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, lang, contentHash, hi, releaseName, baseName);
+
+    /// <summary>
+    /// F-M1194: the title of the series a media file belongs to, read from its path — the folder of the
+    /// series, and when the file sits in a season folder, the folder above it. Nothing is invented: a path
+    /// without a usable folder gives the empty string, and the name then falls back to the release name.
+    /// </summary>
+    /// <param name="mediaPath">The path of the media file.</param>
+    /// <returns>The series title, or the empty string.</returns>
+    private static string SeriesTitleFromPath(string? mediaPath)
+    {
+        if (string.IsNullOrWhiteSpace(mediaPath))
+        {
+            return string.Empty;
+        }
+
+        string? ordner = Path.GetDirectoryName(mediaPath);
+        if (string.IsNullOrEmpty(ordner))
+        {
+            return string.Empty;
+        }
+
+        string name = Path.GetFileName(ordner);
+        if (System.Text.RegularExpressions.Regex.IsMatch(
+                name,
+                @"^(S\d{1,2}|Season[ ._-]?\d{1,2}|Specials|Staffel[ ._-]?\d{1,2})$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            ordner = Path.GetDirectoryName(ordner) ?? ordner;
+            name = Path.GetFileName(ordner);
+        }
+
+        return name.TrimStart('.');
+    }
 
     /// <summary>
     /// F-M71:
@@ -4110,9 +4155,13 @@ public sealed class UploadPipeline : IPackFiller
 
         // F-M29/F-M30: neutral filename, no user-identifying data; the content hash keeps two uploads
         // of the same item and language apart without identifying anybody (full MD5, order 17.10.2026)
+        string serienBasis = isSeries
+            ? Sources.SourceNeutral.SeriesBase(SeriesTitleFromPath(mediaPath), season, episode,
+                Path.GetFileNameWithoutExtension(mediaPath))
+            : string.Empty;
         string neutralName = BuildNeutralName(
             isSeries, imdbId, season, episode, lang, contentHashEarly, hearingImpaired,
-            Path.GetFileNameWithoutExtension(mediaPath));
+            Path.GetFileNameWithoutExtension(mediaPath), serienBasis);
 
         string releaseName = Path.GetFileNameWithoutExtension(mediaPath);
 
@@ -4217,7 +4266,7 @@ public sealed class UploadPipeline : IPackFiller
             // language code that THIS source uses (tvst: cz/gr/cn/jp, mst: br/ua, SubDL: CS/EL/ZH/JA).
             string quellName = SourceFileName(
                 quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired,
-                releaseName);
+                releaseName, serienBasis);
 
             // The toggle of the source, via the same checkpoint as gate and collection stage. Off means
             // SKIP, not abort: the other source can still take the subtitle.
@@ -4291,7 +4340,7 @@ public sealed class UploadPipeline : IPackFiller
             // loop and therefore has to build the code itself.
             string quellName = SourceFileName(
                 quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired,
-                releaseName);
+                releaseName, serienBasis);
 
             // F-M587: a small offset instead of a simultaneous start — the first source goes out immediately, every
             // further one after 0-5 % of the cadence. With a single source nothing happens here.
@@ -4462,13 +4511,13 @@ public sealed class UploadPipeline : IPackFiller
                     gemerkt.Verdict);
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} said no ({Reason}), remembered for this content (F-M605/F-M609)",
-                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
+                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
             }
             else if (gemerkt.Verdict == Api.UploadVerdict.NoVerdict)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} gave no verdict ({Reason}); the pair stays open, the next run asks again (F-M609)",
-                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
+                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
             }
         }
 
@@ -4494,7 +4543,7 @@ public sealed class UploadPipeline : IPackFiller
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[{Source}] {Name} [{Lang}] — accepted, id unknown: the site names none (own mark minted)",
                 filmEngine.Capabilities.Short,
-                SourceFileName(filmQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName), lang);
+                SourceFileName(filmQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang);
         }
 
         // What the rest of the method reads: the version that took it — in chain order, because there
@@ -7951,8 +8000,12 @@ public sealed class UploadPipeline : IPackFiller
         // The request itself is the same for every source — it already went to the engine before.
         Sources.SourceCapabilities caps = CapsOf(quelle);
         bool familienAdresse = caps.Family.Length > 0;
+        string serienBasis = isSeries
+            ? Sources.SourceNeutral.SeriesBase(SeriesTitleFromPath(mediaPath), season, episode, releaseName)
+            : string.Empty;
         string fileName = familienAdresse
-            ? SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash, hearingImpaired, releaseName)
+            ? SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash,
+                hearingImpaired, releaseName, serienBasis)
             : neutralName;
 
         // The two OLD addresses of the tvst family each run their own pre-check in their path
