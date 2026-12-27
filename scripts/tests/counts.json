@@ -3095,6 +3095,18 @@
       "checks": 1,
       "requirement": "F-M1187",
       "title": "wyzie-Adresse als reine Funktion (Trockenlauf)"
+    },
+    "T755": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1188",
+      "title": "Eine Anfrage je Seite und Quelle"
+    },
+    "T756": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1189",
+      "title": "subsource fragt die Sprachliste in einer Anfrage"
     }
   }
 }

@@ -139,3 +139,7 @@
 **T753:** Der wyzie-Aufruf steht mit maskiertem Schlüssel im Log (F-M1186). **1 Prüfung** in `endpoints`.
 
 **T754:** Die wyzie-Adresse entsteht in einer reinen Funktion und ist damit ohne Netz prüfbar (F-M1187). **1 Prüfung** in `endpoints`.
+
+**T755:** Die Sprachen einer Seite gehen in einer Anfrage je Quelle hinaus, die Zuordnung passiert beim Einsortieren (F-M1188). **1 Prüfung** in `endpoints`.
+
+**T756:** subsource.net fragt die Sprachliste in einer Anfrage, nicht je Sprache (F-M1189). **1 Prüfung** in `endpoints`.

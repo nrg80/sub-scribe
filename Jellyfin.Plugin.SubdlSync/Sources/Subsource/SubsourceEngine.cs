@@ -347,7 +347,14 @@ public sealed class SubsourceEngine : ISourceEngine
         var kandidaten = new List<SourceCandidate>();
         var gesehen = new HashSet<int>();
 
-        var fragen = sprachen.Count > 0 ? sprachen.Select(s => (string?)s).ToList() : new List<string?> { null };
+        // F-M1189 (Betreiber 27.12.2026: "Und subsource unterstuetzt keine liste?"): die Quelle nimmt
+        // eine kommagetrennte Sprachliste. Gemessen an der echten API (/subtitles?movieId=26604):
+        // language=german -> 7 Zeilen, english -> 50, german,english -> 50 Zeilen mit BEIDEN Sprachen in
+        // der Antwort. Vorher fragte der Motor je Sprache einmal, obwohl eine Anfrage beides liefert.
+        // Jede Zeile traegt ihre Sprache selbst, die Pruefung unten siebt sie weiter je Zielsprache.
+        var fragen = sprachen.Count > 0
+            ? new List<string?> { string.Join(",", sprachen) }
+            : new List<string?> { null };
 
         foreach (int movieId in titel)
         {

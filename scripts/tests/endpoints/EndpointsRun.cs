@@ -240,7 +240,7 @@ internal static class Program
             new SubtitleHit(SubtitleProvider.TvSubtitles, "seasonpack:3234:2:en:2", "en", string.Empty, "Sampleland - 2x06 - Titel.WEB.GRP.HI", false, true),
         };
         var getrennt = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            gemischt, SubtitleProvider.TvSubtitles, "en", 2, 5);
+            gemischt, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 5);
         Check("F-M663: ein regulaerer Treffer geht auf die regulaere Seite, ein HI-Treffer auf die HI-Seite — nie beide",
             getrennt.Regular.Count == 1 && getrennt.HearingImpaired.Count == 2
             && !getrennt.Regular[0].HearingImpaired
@@ -448,7 +448,7 @@ internal static class Program
             // F-M873: die Signatur traegt zusaetzlich die Varianten-Kennzeichnung — im HI-Durchgang
             // fragt dieselbe Zeile den Varianten-Pool der Quelle.
             && downloadSource.Contains(
-                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
+                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, sprachen, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
                 StringComparison.Ordinal)
             && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal)
             && downloadSource.IndexOf("ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
@@ -2075,12 +2075,27 @@ internal static class Program
             && wz1187.Split("public static string SearchUrl(").Length == 2,
             "der Aufbau der Adresse steht doppelt oder gar nicht als reine Funktion");
 
-        // --- T752 (F-M1185) + T753 (F-M1186): die Zeile nennt, was gefragt wurde -----------------------
+        // --- T755 (F-M1188): eine Anfrage je Seite und Quelle, nicht je Sprache -----------------------
         var dl1185 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1188: die Sprachen einer Seite gehen in EINER Anfrage je Quelle hinaus",
+            dl1185.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
+            && dl1185.Contains("languages: sprachen,", StringComparison.Ordinal)
+            && dl1185.Contains("private static string SpracheVon(string? quelle, IReadOnlyList<string> sprachen)", StringComparison.Ordinal)
+            && !dl1185.Contains("foreach ((string lang, bool variante) in frageListe)", StringComparison.Ordinal),
+            "die Pipeline fragt weiter je Sprache und Quelle einzeln");
+
+        // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
+        var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
+        Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",
+            sub1189.Contains("new List<string?> { string.Join(\",\", sprachen) }", StringComparison.Ordinal)
+            && !sub1189.Contains("sprachen.Select(s => (string?)s).ToList()", StringComparison.Ordinal),
+            "der Motor legt weiter eine Anfrage je Sprache an");
+
+        // --- T752 (F-M1185) + T753 (F-M1186): die Zeile nennt, was gefragt wurde -----------------------
         var wz1186 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
         Check("F-M1185: \"no candidates for [...]\" nennt die gefragten Sprachen, nicht die regulaere Liste",
             dl1185.Contains("var gefragtSprachen = new System.Collections.Generic.SortedSet<string>", StringComparison.Ordinal)
-            && dl1185.Contains("gefragtSprachen.Add(lang + (variante ? \" (HI)\" : string.Empty));", StringComparison.Ordinal)
+            && dl1185.Contains("gefragtSprachen.Add(s + (variante ? \" (HI)\" : string.Empty));", StringComparison.Ordinal)
             && dl1185.Contains("gefragtSprachen.Count == 0 ? \"none\" : string.Join(\", \", gefragtSprachen)", StringComparison.Ordinal),
             "die Zeile zeigt weiter die regulaere Liste und behauptet damit einen Aufruf ohne Zielsprache");
 
@@ -4195,7 +4210,8 @@ internal static class Program
         var abrufe = System.Text.RegularExpressions.Regex.Matches(downloadSource, @"await ForeignCandidatesAsync\(").Count;
         Check("every source is asked ONCE per language — the language loop only reads the answer (F-M504)",
             abrufe == 1
-            && downloadSource.Contains("fremdProSprache[lang] = treffer;", StringComparison.Ordinal)
+            && downloadSource.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
+            && downloadSource.Contains("bisher.Add(cand);", StringComparison.Ordinal)
             && downloadSource.Contains("if (fremdProSprache.TryGetValue(lang, out var fremd) && fremd.Count > 0)", StringComparison.Ordinal),
             abrufe + " call site(s)");
 
