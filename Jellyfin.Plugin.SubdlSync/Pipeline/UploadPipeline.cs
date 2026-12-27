@@ -8139,6 +8139,16 @@ public sealed class UploadPipeline : IPackFiller
         // title is permanently closed — with that all pairs of this film are decided).
         string msubTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string msubGesperrt = string.Empty;
+        // F-M1192: once 1 + 7 + 30 days are waited, the pair counts as never uploaded and gets its mark.
+        // This stands BEFORE the lock question: the end of the last pause is the mark, not a fourth attempt.
+        if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("moviesubtitles", msubTitelId))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[moviesubtitles] {Name} [{Lang}] — 1, 7 and 30 days waited and the site still names no film id — the pair counts as never uploaded (F-M1192)",
+                neutralName, lang);
+            return UploadResult.AcceptedWithoutId("film-source-movie-never-uploaded");
+        }
+
         bool msubAusStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed("moviesubtitles", msubTitelId, out msubGesperrt);
         bool msubTitelZu = _titelGeschlossen.Contains("moviesubtitles|" + msubTitelId) || msubAusStore;
 
@@ -8149,16 +8159,6 @@ public sealed class UploadPipeline : IPackFiller
             msubTitelId, msubAusStore, msubGesperrt, _titelGeschlossen.Contains("moviesubtitles|" + msubTitelId));
         if (msubTitelZu)
         {
-            // F-M1192: the no-id ladder has run out (1 + 7 + 30 days) — only NOW does the pair count as
-            // never uploaded and get its mark. Before this branch the title was settled at first sight.
-            if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("moviesubtitles", msubTitelId))
-            {
-                LogUtil.PerItem(_config.LogMode, _logger,
-                    "[moviesubtitles] {Name} [{Lang}] — after 1, 7 and 30 days the site still names no film id — the pair counts as never uploaded (F-M1192)",
-                    neutralName, lang);
-                return UploadResult.AcceptedWithoutId("film-source-movie-never-uploaded");
-            }
-
             if (string.IsNullOrEmpty(msubGesperrt))
             {
                 msubGesperrt = "closed in this run";
@@ -8630,6 +8630,15 @@ public sealed class UploadPipeline : IPackFiller
         // failure all pairs of this series are closed.
         string tvstTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string tvstGesperrt = string.Empty;
+        // F-M1192: same rule as at the film address — the end of the third pause is the mark.
+        if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("tvsubtitles", tvstTitelId))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[tvsubtitles] {Name} [{Lang}] — 1, 7 and 30 days waited and the site still names no show id — the pair counts as never uploaded (F-M1192)",
+                neutralName, lang);
+            return UploadResult.AcceptedWithoutId("second-source-show-never-uploaded");
+        }
+
         bool tvstAusStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed("tvsubtitles", tvstTitelId, out tvstGesperrt);
         bool tvstTitelZu = _titelGeschlossen.Contains("tvsubtitles|" + tvstTitelId) || tvstAusStore;
         LogUtil.PerItem(_config.LogMode, _logger,
@@ -8637,16 +8646,6 @@ public sealed class UploadPipeline : IPackFiller
             tvstTitelId, tvstAusStore, tvstGesperrt, _titelGeschlossen.Contains("tvsubtitles|" + tvstTitelId));
         if (tvstTitelZu)
         {
-            // F-M1192: the no-id ladder has run out (1 + 7 + 30 days) — only NOW does the pair count as
-            // never uploaded and get its mark.
-            if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("tvsubtitles", tvstTitelId))
-            {
-                LogUtil.PerItem(_config.LogMode, _logger,
-                    "[tvsubtitles] {Name} [{Lang}] — after 1, 7 and 30 days the site still names no show id — the pair counts as never uploaded (F-M1192)",
-                    neutralName, lang);
-                return UploadResult.AcceptedWithoutId("second-source-show-never-uploaded");
-            }
-
             if (string.IsNullOrEmpty(tvstGesperrt))
             {
                 tvstGesperrt = "closed in this run";

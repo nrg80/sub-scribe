@@ -409,7 +409,20 @@ public static class TitleFailureStore
             lock (Gate)
             {
                 var row = db.TitleFailureRows.AsNoTracking().FirstOrDefault(r => r.Id == id);
-                return row is { Closed: true } && IsNoIdReason(row.Reason) && row.Closings >= NoIdNeverRung;
+                if (row is not { Closed: true } || !IsNoIdReason(row.Reason))
+                {
+                    return false;
+                }
+
+                if (row.Closings >= NoIdNeverRung)
+                {
+                    return true;
+                }
+
+                // 1 + 7 + 30 days WAITED — then the pair counts as never uploaded. There is no fourth
+                // attempt: the last pause is the last chance the title gets (F-M1192).
+                return row.Closings >= NoIdLadder.Length
+                    && DateTime.UtcNow >= ReopenAt(row.Written, id, row.Closings, noId: true);
             }
         }
         catch (Exception)

@@ -2113,6 +2113,19 @@ internal static class Program
             && !pipe1192.Contains("AcceptedWithoutId(\"second-source-show-created-id-unknown\"", StringComparison.Ordinal),
             "die alte Sofort-Schliessung steht noch im Code");
 
+        // F-M1192: die Marke faellt am Ende der 30-Tage-Pause, nicht nach einem vierten Versuch — die
+        // Pruefung steht deshalb VOR der Sperrfrage, sonst bekaeme der Titel noch einen Sendeversuch.
+        int mstMark = pipe1192.IndexOf("GivenUpWithoutId(\"moviesubtitles\"", StringComparison.Ordinal);
+        int mstSperre = pipe1192.IndexOf("bool msubAusStore", StringComparison.Ordinal);
+        int tvMark = pipe1192.IndexOf("GivenUpWithoutId(\"tvsubtitles\"", StringComparison.Ordinal);
+        // Die erste IsClosed-Frage bei tvst steht im Staffelpfad (F-M643); hier zaehlt die Sperrfrage des
+        // Sendezweigs, und die setzt das Kennzeichen tvstAusStore.
+        int tvSperre = pipe1192.IndexOf("bool tvstAusStore", StringComparison.Ordinal);
+        Check("F-M1192: die Marke steht vor der Sperrfrage — kein vierter Sendemarathon",
+            mstMark > 0 && mstSperre > 0 && tvMark > 0 && tvSperre > 0 && mstMark < mstSperre && tvMark < tvSperre
+            && titelstore.Contains("row.Closings >= NoIdLadder.Length", StringComparison.Ordinal),
+            "die Marke kommt erst nach der Sperrfrage oder gar nicht");
+
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
         Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",
