@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.75",
-        "changelog": "v12.4.3.75: the wyzie address is a pure function, so a dry run can print it (F-M1187).",
+        "version": "12.4.3.77",
+        "changelog": "v12.4.3.77: subsource.net takes the comma separated language list in one request (F-M1189).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.75-dev/Jellyfin.Plugin.SubdlSync_12.4.3.75.zip",
-        "checksum": "a5cdc2bd100fe9e54556936f7663b586",
-        "timestamp": "2026-12-27T07:38:05Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.77-dev/Jellyfin.Plugin.SubdlSync_12.4.3.77.zip",
+        "checksum": "9083652aad681171954c7d5878b89f4e",
+        "timestamp": "2026-12-27T09:07:34Z"
       }
     ]
   }
