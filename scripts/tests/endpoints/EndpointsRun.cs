@@ -2150,11 +2150,23 @@ internal static class Program
                 == "Foundation.S01E01"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
                 "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
-                == "Gilmore.Girls.S01E02.1080p.x265"
+                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
                 true, "tt8887436", 1, 1, "eng", hashT759, false, "S01E01 - The Emperor's Peace", "Foundation.S01E01")
                 == "Foundation.S01E01.tt8887436.eng.srt",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace"));
+
+        // --- T761 (F-M1195): Release-Gruppe schliesst den Namen ab ------------------------------------
+        Check("F-M1195: die Release-Gruppe haengt am letzten Glied, ein Bindestrich im Titel zaehlt nicht",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta") == "Rapta"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
+                "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
+                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("Spider-Man.S01E01") == ""
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("S01E01 - The Emperor's Peace") == "",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta"));
 
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));

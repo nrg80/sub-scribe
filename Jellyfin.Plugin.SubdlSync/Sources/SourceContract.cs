@@ -1233,7 +1233,48 @@ public static class SourceNeutral
             teile.Add(marke);
         }
 
+        // F-M1195: the release group closes the base, the way a release carries it — attached to the last
+        // mark, so it reads `…x265-GRP` and never `…x265.-GRP`.
+        if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe)
+        {
+            teile[^1] = teile[^1] + "-" + gruppe;
+        }
+
         return string.Join(".", teile);
+    }
+
+    /// <summary>
+    /// F-M1195: the release group a release name carries — the part behind the last hyphen of its last
+    /// dotted segment. A hyphen inside a title (<c>Spider-Man</c>) never counts, because that segment has
+    /// no hyphen in front of a group; nor does a segment with spaces, which is prose and not a release.
+    /// </summary>
+    /// <param name="releaseName">The release name.</param>
+    /// <returns>The group, or the empty string.</returns>
+    public static string ReleaseGroup(string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return string.Empty;
+        }
+
+        string letztes = releaseName.Trim();
+        int punkt = letztes.LastIndexOf('.');
+        if (punkt >= 0 && punkt + 1 < letztes.Length)
+        {
+            letztes = letztes[(punkt + 1)..];
+        }
+
+        int strich = letztes.LastIndexOf('-');
+        if (strich < 0 || strich + 1 >= letztes.Length)
+        {
+            return string.Empty;
+        }
+
+        string gruppe = letztes[(strich + 1)..].Trim();
+        bool brauchbar = gruppe.Length is > 0 and <= 20
+            && gruppe.All(c => char.IsLetterOrDigit(c))
+            && gruppe.Any(char.IsLetter);
+        return brauchbar ? gruppe : string.Empty;
     }
 
     /// <summary>

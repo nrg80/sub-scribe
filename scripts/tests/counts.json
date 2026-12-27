@@ -3131,6 +3131,12 @@
       "checks": 1,
       "requirement": "F-M1194",
       "title": "Serienname beginnt mit dem Serientitel"
+    },
+    "T761": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1195",
+      "title": "Release-Gruppe schliesst den Seriennamen ab"
     }
   }
 }

@@ -151,3 +151,5 @@
 **T759:** Upload-Name im Release-Stil mit Kennung und Sprache, ohne Leerzeichen (F-M1193). **2 Prüfungen** in `endpoints`.
 
 **T760:** Serienname beginnt mit dem Serientitel, Sprache klein (F-M1194). **1 Prüfung** in `endpoints`.
+
+**T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
