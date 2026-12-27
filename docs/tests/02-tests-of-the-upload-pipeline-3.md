@@ -143,3 +143,5 @@
 **T755:** Die Sprachen einer Seite gehen in einer Anfrage je Quelle hinaus, die Zuordnung passiert beim Einsortieren (F-M1188). **1 Prüfung** in `endpoints`.
 
 **T756:** subsource.net fragt die Sprachliste in einer Anfrage, nicht je Sprache (F-M1189). **1 Prüfung** in `endpoints`.
+
+**T757:** Ein Titel ohne Arbeit hinterlässt im Seeder keine Zeile (F-M1191). **1 Prüfung** in `endpoints`.

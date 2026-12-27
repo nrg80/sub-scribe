@@ -2075,6 +2075,14 @@ internal static class Program
             && wz1187.Split("public static string SearchUrl(").Length == 2,
             "der Aufbau der Adresse steht doppelt oder gar nicht als reine Funktion");
 
+        // --- T757 (F-M1191): kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit ----------------------
+        var seed1191 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1191: ein Titel ohne Arbeit hinterlaesst im Seeder keine Zeile",
+            seed1191.Contains("ausstiege.Add(zeile);", StringComparison.Ordinal)
+            && seed1191.Contains("if (offen.Count > 0)", StringComparison.Ordinal)
+            && seed1191.Contains("List<string>? ausstiege = null)", StringComparison.Ordinal),
+            "die Ausstiegsgruende werden weiter sofort geschrieben, auch fuer Titel ohne Arbeit");
+
         // --- T755 (F-M1188): eine Anfrage je Seite und Quelle, nicht je Sprache -----------------------
         var dl1185 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M1188: die Sprachen einer Seite gehen in EINER Anfrage je Quelle hinaus",

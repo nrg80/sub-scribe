@@ -3107,6 +3107,12 @@
       "checks": 1,
       "requirement": "F-M1189",
       "title": "subsource fragt die Sprachliste in einer Anfrage"
+    },
+    "T757": {
+      "suite": "endpoints",
+      "checks": 1,
+      "requirement": "F-M1191",
+      "title": "Kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit"
     }
   }
 }
