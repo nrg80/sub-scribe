@@ -53,6 +53,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subsource;
 /// episode (the flow only fills season and language). That is why the wanted episode sits in the handle
 /// and not in the request; if it is missing in both, NOTHING is chosen from a container instead of
 /// taking the first file (F-M215).
+/// <para>
+/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (F-M1188/F-M1189). The site takes a comma list:
+/// <c>language=german</c> answered 7 rows, <c>english</c> 20, <c>german,english</c> 20 with both
+/// languages inside (measured 27.12.2026). Each row names its own language and the engine sorts the
+/// answer by that; the per-language check of the candidates stays unchanged (F-M908).
 /// </para>
 /// </summary>
 public sealed class SubsourceEngine : ISourceEngine

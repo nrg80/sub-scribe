@@ -37,6 +37,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 /// site is only a hint (measured: <c>S01.COMPLETE</c> names ONE name and contains TEN
 /// files, <c>s01e06</c> names two names for THE SAME file). The hint therefore decides
 /// nothing, it only speeds up the preselection.
+/// <para>
+/// ONE PAGE PER LANGUAGE, because the language is a PATH segment
+/// (<c>/subtitles/&lt;slug&gt;/english</c>). A list has no place in that address, so a search with two
+/// languages fetches two pages — measured 27.12.2026 (F-M1188).
 /// </para>
 /// </summary>
 public sealed class Subf2mEngine : ISourceEngine

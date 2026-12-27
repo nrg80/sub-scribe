@@ -40,6 +40,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Addic7ed;
 /// the file path is taken over unchanged from the row, because the site's addressing mixes a language
 /// segment (<c>/updated/11/…</c>) and a bare file index (<c>/original/…/3</c>) that no caller may
 /// reconstruct.
+/// <para>
+/// ONE REQUEST PER LANGUAGE, because the site takes ONLY THE FIRST language of a list
+/// (F-M1188, measured 27.12.2026): <c>langs=|1|</c> answered 78 rows, <c>langs=|11|</c> 183, and
+/// <c>langs=|1|11|</c> fell back to 78 — a list would silently drop the second language. The engine
+/// therefore loops over the requested languages and asks each one on its own.
 /// </para>
 /// </summary>
 public sealed class Addic7edEngine : ISourceEngine

@@ -38,6 +38,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Os;
 /// (<c>data[].attributes.files[0].file_id</c>, the only one that <c>POST /download</c> redeems). The
 /// handle carries both — <c>f:&lt;file_id&gt;:&lt;set_id&gt;</c> —, so that the fetch does not have to guess and
 /// the answer still reports the set identifier as <c>reference</c>.
+/// <para>
+/// ONE REQUEST PER QUERY FORM, WITH THE WHOLE LIST (F-M1188). Every query carries the languages as
+/// one comma list: <c>languages=en,de</c> answered 8 rows (7 English, 1 German) where
+/// <c>languages=en</c> alone answered 7 (measured 27.12.2026). A second target language therefore
+/// costs no second request.
 /// </para>
 /// </summary>
 public sealed class OsEngine : ISourceEngine

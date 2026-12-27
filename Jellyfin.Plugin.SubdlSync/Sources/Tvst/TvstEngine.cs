@@ -33,6 +33,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Tvst;
 /// one already built for the run, otherwise one via the passed HttpClient and the same
 /// archive cache). An own client with its own cookie container was exactly the fault at which the
 /// season fetch failed.
+/// <para>
+/// ONE PAGE PER LANGUAGE, because the language sits in the page address
+/// (<c>subtitle-28-1-en.html</c>). A search with two languages reads two episode pages on top of the
+/// series and season page — measured 27.12.2026 (F-M1188).
 /// </para>
 /// </summary>
 public sealed class TvstEngine : ISourceEngine
