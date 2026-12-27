@@ -147,3 +147,5 @@
 **T757:** Ein Titel ohne Arbeit hinterlässt im Seeder keine Zeile (F-M1191). **1 Prüfung** in `endpoints`.
 
 **T758:** Ohne Kennung 1, 7 und 30 Tage warten, dann erst "nie hochgeladen" (F-M1192). **3 Prüfungen** in `endpoints`.
+
+**T759:** Upload-Name im Release-Stil mit Kennung und Sprache, ohne Leerzeichen (F-M1193). **2 Prüfungen** in `endpoints`.

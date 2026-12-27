@@ -1899,7 +1899,7 @@ public sealed class SeasonPackCoordinator
         foreach (var c in group.OrderBy(x => x.Episode))
         {
             ct.ThrowIfCancellationRequested();
-            var neutral = SeasonPack.NeutralFileName(true, c.ImdbId, c.Season, c.Episode, c.Lang, ContentHashRegistry.ComputeHash(c.Srt), c.HearingImpaired);
+            var neutral = SeasonPack.NeutralFileName(true, c.ImdbId, c.Season, c.Episode, c.Lang, ContentHashRegistry.ComputeHash(c.Srt), c.HearingImpaired, c.ReleaseName);
             // F-M1030: the body that goes out is the source of the number — not the assumption "one
             // subtitle per episode". An SRT is one; if a container with two versions came, it counts
             // two. The same count as with the container and with the download.

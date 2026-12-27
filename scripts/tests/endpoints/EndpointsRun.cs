@@ -2126,6 +2126,24 @@ internal static class Program
             && titelstore.Contains("row.Closings >= NoIdLadder.Length", StringComparison.Ordinal),
             "die Marke kommt erst nach der Sperrfrage oder gar nicht");
 
+        // --- T759 (F-M1193): der Upload-Name geht im Release-Stil raus --------------------------------
+        string hashT759 = "0123456789abcdef0123456789abcdef";
+        Check("F-M1193: der Upload-Name traegt Release, Kennung und Sprache im Release-Stil",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                true, "tt8887436", 1, 1, "EN", hashT759, false, "Foundation.S01E01.1080p.WEB-DL.AV1")
+                == "Foundation.S01E01.1080p.WEB-DL.AV1.tt8887436.EN.srt"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                false, "tt34477910", 0, 0, "ENG", hashT759, true,
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta")
+                == "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta.tt34477910.ENG.SDH.srt",
+            "der Name traegt nicht Release + Kennung + Sprache");
+        Check("F-M1193: Leerzeichen und Klammern werden zu Punkten, ohne Release bleibt der alte Name",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3")
+                == "Protector.2026.1080p.AV1.EAC3"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(false, "tt9", 0, 0, "GR", hashT759, false, "")
+                == "tt9." + hashT759 + ".GR.srt",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3"));
+
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
         Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",

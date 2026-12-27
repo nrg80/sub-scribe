@@ -782,10 +782,11 @@ public static partial class SeasonPack
     /// <param name="contentHash">MD5 of the subtitle content.</param>
     /// <param name="hi">True for the hearing-impaired (SDH) variant; appended to the name.</param>
     /// <returns>File name.</returns>
-    public static string NeutralFileName(bool isSeries, string imdbId, int season, int episode, string language, string contentHash, bool hi = false)
-        => isSeries
-            ? $"{imdbId}.S{season.ToString("00", CultureInfo.InvariantCulture)}E{episode.ToString("00", CultureInfo.InvariantCulture)}.{contentHash}.{language}{HiMarker(hi)}.srt"
-            : $"{imdbId}.{contentHash}.{language}{HiMarker(hi)}.srt";
+    public static string NeutralFileName(
+        bool isSeries, string imdbId, int season, int episode, string language, string contentHash,
+        bool hi = false, string? releaseName = null)
+        // F-M1193: ONE name rule for every upload — the pack path asks the same builder as the single.
+        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, language, contentHash, hi, releaseName);
 
     /// <summary>
     /// The pack's identity: MD5 over the episodes' content hashes in episode order.

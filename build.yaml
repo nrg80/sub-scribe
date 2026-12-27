@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.3.80"
+version: "12.4.3.81"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -33,6 +33,7 @@ changelog: >
   v12.4.3.73: refusals come from one index per scan instead of a prefix search per track (F-M1184).
   v12.4.3.72: one mark index per scan instead of one query per file (F-M1183).
   v12.4.3.71: the pack and its language are judged, not a single track (F-M1182).
+  v12.4.3.81: the upload name carries the release name, the identifier and the language, dots only (F-M1193).
   v12.4.3.80: the mark for a title without an id falls at the end of the 30-day pause, with no fourth attempt (F-M1192).
   v12.4.3.79: a title the site accepted without an id waits 1, 7 and 30 days before it counts as never uploaded (F-M1192).
   v12.4.3.70: an embedded track is not a download; verdict versions raised (F-M1181).

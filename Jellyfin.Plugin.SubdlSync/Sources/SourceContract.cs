@@ -1179,15 +1179,59 @@ public static class SourceNeutral
     /// <param name="hearingImpaired">True for the hearing-impaired version.</param>
     /// <returns>The file name, e.g. <c>tt1.S01E02.abc.CZ.srt</c>.</returns>
     public static string SendFileName(
-        bool isSeries, string imdbId, int season, int episode, string code, string contentHash, bool hearingImpaired = false)
+        bool isSeries, string imdbId, int season, int episode, string code, string contentHash,
+        bool hearingImpaired = false, string? releaseName = null)
     {
         // The same mark as Pipeline.SeasonPack.HiMarker — the name is the only place at which a
         // reader sees the hearing-impaired version, and it stands here as a string because the
         // boundary does not reach into the pipeline.
         string marker = hearingImpaired ? ".SDH" : string.Empty;
+
+        // F-M1193 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
+        // run knows a release name, the name goes out in the shape the other uploads of these sites
+        // carry — release, then the identifier, then the language. Dots instead of spaces.
+        if (ReleaseBase(releaseName) is { Length: > 0 } rumpf)
+        {
+            return string.IsNullOrWhiteSpace(imdbId)
+                ? $"{rumpf}.{code}{marker}.srt"
+                : $"{rumpf}.{imdbId}.{code}{marker}.srt";
+        }
+
         return isSeries
             ? $"{imdbId}.S{season.ToString("00", CultureInfo.InvariantCulture)}E{episode.ToString("00", CultureInfo.InvariantCulture)}.{contentHash}.{code}{marker}.srt"
             : $"{imdbId}.{contentHash}.{code}{marker}.srt";
+    }
+
+    /// <summary>
+    /// F-M1193: the release name in the shape a file name may carry — dots between the parts, nothing
+    /// but letters, digits, dots and hyphens. Returns the empty string when nothing is left.
+    /// </summary>
+    /// <param name="releaseName">The release name of the run, as it read it.</param>
+    /// <returns>The usable base, or the empty string.</returns>
+    public static string ReleaseBase(string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName))
+        {
+            return string.Empty;
+        }
+
+        var bau = new System.Text.StringBuilder(releaseName.Length);
+        foreach (char c in releaseName.Trim())
+        {
+            bool behalten = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-';
+            if (behalten)
+            {
+                bau.Append(c);
+            }
+            else if (bau.Length > 0 && bau[^1] != '.')
+            {
+                // A space, a bracket, an underscore — every separator becomes ONE dot.
+                bau.Append('.');
+            }
+        }
+
+        string roh = bau.ToString().Trim('.', '-');
+        return roh.Length == 0 ? string.Empty : roh;
     }
 
     /// <summary>
