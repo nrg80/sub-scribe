@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.77",
-        "changelog": "v12.4.3.77: subsource.net takes the comma separated language list in one request (F-M1189).",
+        "version": "12.4.3.78",
+        "changelog": "v12.4.3.78: an item with nothing to do leaves no line in the seeder (F-M1191).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.77-dev/Jellyfin.Plugin.SubdlSync_12.4.3.77.zip",
-        "checksum": "9083652aad681171954c7d5878b89f4e",
-        "timestamp": "2026-12-27T09:07:34Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.78-dev/Jellyfin.Plugin.SubdlSync_12.4.3.78.zip",
+        "checksum": "0dfa5e293b7ca6edcf40da603def4664",
+        "timestamp": "2026-12-27T09:23:17Z"
       }
     ]
   }
