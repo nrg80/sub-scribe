@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.73",
-        "changelog": "v12.4.3.73: refusals come from one index per scan instead of a prefix search per track (F-M1184).",
+        "version": "12.4.3.75",
+        "changelog": "v12.4.3.75: the wyzie address is a pure function, so a dry run can print it (F-M1187).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.73/Jellyfin.Plugin.SubdlSync_12.4.3.73.zip",
-        "checksum": "20dd4d7b0b55f08fdb91970d3e99ab41",
-        "timestamp": "2026-12-26T16:29:39Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.75-dev/Jellyfin.Plugin.SubdlSync_12.4.3.75.zip",
+        "checksum": "a5cdc2bd100fe9e54556936f7663b586",
+        "timestamp": "2026-12-27T07:38:05Z"
       }
     ]
   }
