@@ -12,9 +12,9 @@
         "version": "12.4.4.12",
         "changelog": "v12.4.4.12: the strike window is 1200x the API pace (F-M1208).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.12-dev/Jellyfin.Plugin.SubdlSync_12.4.4.12.zip",
-        "checksum": "00042ef0bc0436e05775fe8eb970f209",
-        "timestamp": "2026-12-28T18:40:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.12/Jellyfin.Plugin.SubdlSync_12.4.4.12.zip",
+        "checksum": "3ac38046dd9ee435ca7f4db6fad6bb34",
+        "timestamp": "2026-12-28T18:42:10Z"
       }
     ]
   }
