@@ -178,6 +178,10 @@ failure (F-M1201). Or the body names the spent allowance, and the numbers have t
 reads the allowance and hands the direction to the daily recovery (F-M1210). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
 as its anchor when the answer or that read carries one.
 
+A transport timeout is a fourth shape, treated differently from a 429. Since F-M1211 a request that gets no answer within
+the answer timeout (125× the API pace, 62.5 s at the default 0.5 s tick) costs one strike at once and is not retried. Only a
+429 walks the 5/25/125 ladder first; a silent server is a fault immediately.
+
 ## The hourly ceiling
 
 The upload carries a ceiling of its own, five hundred subtitles in an hour, and that ceiling is not the daily

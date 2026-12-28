@@ -19,6 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// F-M1208 (operator order 28.12.2026, verbatim: "Ok. 1000xtakt"): the strike window is 1000× the
 /// API pace. With the default 0.5 s pace the window is 500 s; three strikes span about 405 s because
 /// each fault is spread by two attempts plus the retry ladder.
+/// F-M1211: a timeout is one fault immediately; a 429 still walks the 5/25/125 ladder first.
 /// <para>
 /// Measured on production 26.12.2026: one tvsubtitles lookup for a single title hung for 90 s and was
 /// asked again twice (~30 s more) — 2 of the run's 17 minutes went to one source that was not going

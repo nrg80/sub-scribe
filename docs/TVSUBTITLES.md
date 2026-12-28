@@ -287,7 +287,12 @@ Three failures inside the strike window (F-M966/F-M1207) take this source out of
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
 hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+
 Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
 source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
 the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
 tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+
+F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
+as a fault immediately.

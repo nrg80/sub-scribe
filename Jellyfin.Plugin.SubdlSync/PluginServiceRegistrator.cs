@@ -47,10 +47,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     /// <returns>The client and the HttpClient it owns; the caller disposes the client.</returns>
     public static (ScribeApiClient Api, HttpClient Http) BuildApiClient(PluginConfiguration config)
     {
-        // F-M235: the timeout lives in the handler now, per attempt, so a slow server is retried
-        // (3 attempts) instead of surfacing as a cancellation. HttpClient.Timeout is disabled
-        // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
-        // and cancel them mid-sequence.
+        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
+        // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
         // F-M547/F-M1198: the API pause sits INSIDE (every attempt counts), the retry outside.
         // F-M1199: the pacing handler logs its own 429 retries, so keep the instance reachable.
         var pacing = new Api.PacingHandler(new SocketsHttpHandler());
@@ -92,10 +91,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         string dataDir = Plugin.Instance!.DataFolderPath;
         var db = Plugin.Instance.SharedDbContext;
         var registry = new ContentHashRegistry(db, null, loggerFactory.CreateLogger<ContentHashRegistry>());
-        // F-M235: the timeout lives in the handler now, per attempt, so a slow server is retried
-        // (3 attempts) instead of surfacing as a cancellation. HttpClient.Timeout is disabled
-        // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
-        // and cancel them mid-sequence.
+        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
+        // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
         var (api, http) = BuildApiClient(config);
         var tmdb = new TmdbImdbResolver(http, config.TmdbApiKey);
         // F-M20/F-M26: ONE pacing rhythm shared by upload + download (same SubDL account).
@@ -129,10 +127,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         string dataDir = Plugin.Instance!.DataFolderPath;
         var db = Plugin.Instance.SharedDbContext;
         var registry = new ContentHashRegistry(db, null, loggerFactory.CreateLogger<ContentHashRegistry>());
-        // F-M235: the timeout lives in the handler now, per attempt, so a slow server is retried
-        // (3 attempts) instead of surfacing as a cancellation. HttpClient.Timeout is disabled
-        // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
-        // and cancel them mid-sequence.
+        // F-M1211: the timeout lives in the handler now, per attempt, and a slow server costs one
+        // strike at once instead of being retried. HttpClient.Timeout is disabled (InfiniteTimeSpan)
+        // because it would otherwise cap the WHOLE request including retries and cancel them mid-sequence.
         var (api, http) = BuildApiClient(config);
         var tmdb = new TmdbImdbResolver(http, config.TmdbApiKey);
         // F-M20/F-M26: same pacing semantics as the upload bundle — no shared budget, because

@@ -52,13 +52,13 @@ A JSON body behind a 5xx is still transient, never a credentials verdict: the st
 
 The client's log channel (login retries, raw 429 bodies, rate headers) is subscribed per run by both pipelines, so the retry line is reachable.
 
-**F-M235:** **A transport timeout is retried three times; a user stop never is.**
+**F-M235 [ÜBERHOLT durch F-M1211]:** **Seit F-M1211 ist ein Transport-Timeout kein Retry mehr: ein Timeout ist ein Strich.** Ein Benutzer-Stopp wird weiterhin nie wiederholt.
 
 A timeout is transient, like the 5xx login answer of F-M232. An expired request threw a timeout, which the API clients do not catch. It therefore reached the run loop's `catch (OperationCanceledException)` and was reported as "cancelled — keeping the partial result": a slow server looked like the stop button.
 
-The two cancellations are told apart by the caller's token. Already cancelled → the request is not repeated. Otherwise the cancel came from the handler's own per-attempt timeout and the request is repeated.
+The two cancellations are told apart by the caller's token. Already cancelled → the request is not repeated. Otherwise the cancel came from the handler's own per-attempt timeout and the request is a fault — one strike, no repeat (F-M1211).
 
-Budget: 3 attempts per request (as in F-M232), 1 s base backoff, doubling. Transient means a timeout, a cancellation or a transport error; a malformed answer is an answer and is never retried.
+Budget: 3 attempts per request (as in F-M232) for transport errors that are **not** timeouts, 1 s base backoff, doubling. Transient means a timeout, a cancellation or a transport error; a malformed answer is an answer and is never retried. **A timeout itself is not retried any more; it counts as one strike at once.**
 
 Per-request timeout, not one global value. 125 × API-Takt per attempt for API calls (F-M1207), overridable via the per-request timeout; a subtitle FILE download asks 5 minutes. The client-wide timeout is disabled.
 

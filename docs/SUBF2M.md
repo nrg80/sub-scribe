@@ -131,7 +131,9 @@ limit would be a claim about the source that nobody measured.
   holds N file(s) and none matches episode E".
 - **An unknown language key** is answered as a no-search-base with the language named — the same shape
   tvsubtitles.net uses.
-- **A transport failure** is `Transient`, so the other sources carry on (F-M629).
+- **A transport failure** is `Transient`, so the other sources carry on (F-M629). Since F-M1211 a request that gets
+  no answer within the answer timeout (125× the API pace) is one strike at once and is not retried; other transport
+  errors keep the retry path. A 429 still walks the 5/25/125 ladder first.
 
 ## The checks
 
