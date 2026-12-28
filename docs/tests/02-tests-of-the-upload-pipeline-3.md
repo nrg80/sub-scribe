@@ -50,9 +50,9 @@
 
 **T299:** The pause hangs on the track (F-M589): the flag is set per candidate, the file flag no longer carries a pause, and it stays at exactly one transfer pause in the path. **3 checks** in `endpoints` (272 → 275). The F-M547 check now asks the track flag.
 
-**T300:** Note immediately and timeout per source (F-M590): the mark is written immediately after the source's answer. A timeout without a set `ct` becomes a failure of that source instead of a run abort, and only three tracks without an answer from any source end the run. **3 checks** in `endpoints` (275 → 278).
+**T300:** Note immediately and timeout per source (F-M590/F-M1200): the mark is written immediately after the source's answer. A timeout without a set `ct` becomes a failure of that source instead of a run abort; the run no longer ends after three tracks without an answer. **3 checks** in `endpoints` (275 → 278).
 
-**T301:** Timeout per source also in the download (F-M591): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on, and only three items without an answer from any source end the run. **3 checks** in `endpoints` (278 → 281).
+**T301:** Timeout per source also in the download (F-M591/F-M1200): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on; the run no longer ends after three items without an answer. **3 checks** in `endpoints` (278 → 281).
 
 **T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
 

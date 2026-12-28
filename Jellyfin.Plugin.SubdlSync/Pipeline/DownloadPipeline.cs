@@ -852,9 +852,6 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>F-M592: sources that failed in this run.</summary>
 
-    /// <summary>F-M591: how many sources of this item stayed without an answer.</summary>
-    private int _quellenOhneAntwortInDiesemItem;
-
     /// <summary>
     /// F-M847: the sources whose fetch allowance was already read once in THIS run. The question
     /// costs a call at some sources (opensubtitles.com asks its account), and asking it per item
@@ -870,13 +867,7 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly HashSet<string> _suchKontingentGelesen = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// F-M591: items in a row in which NO source answered. Only then does the run end —
-    /// a single dead site is a failure of that source, not an abort.
-    /// </summary>
-    private int _quellenAusfaelleInFolge;
-
-    /// <summary>F-M591: the run ends because no source answers any more (not: allowance).</summary>
+    /// <summary>F-M1200/F-M592: the run ends because no source is left, not because a few items stayed silent.</summary>
     private bool _stopRunNoSources;
 
     /// <summary>
@@ -2796,9 +2787,9 @@ public sealed class DownloadPipeline : IDisposable
         // the status of the site and the number of hits.
         var antworten = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        // F-M591: which sources did not answer at all in THIS item.
+        // F-M1200: which sources did not answer at all in THIS item. A silent item is no
+        // verdict; the per-source strike ladder handles a dead site.
         var ohneAntwort = new List<string>();
-        _quellenOhneAntwortInDiesemItem = 0;
 
         // F-M829: which scheduled source was not even asked in this item because it had already
         // failed in the run. That too is no answer — and thus no verdict that may be
@@ -2870,7 +2861,6 @@ public sealed class DownloadPipeline : IDisposable
                         "[{Source}-D] {File} — no answer from the main search (client timeout) — asking the other sources (F-M591).",
                         Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath));
                     _letzteFrageOhneAntwort = true;
-                    _quellenOhneAntwortInDiesemItem++;
                     await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false); // F-M941
                     continue;
                 }
@@ -3085,25 +3075,9 @@ public sealed class DownloadPipeline : IDisposable
             hiProQuelle.Clear();
         }
 
-        // F-M591: if NONE of the sources asked answered, that is an outage of the sites and no
-        // verdict about the movie. Only three items in a row end the run — otherwise it would
-        // run for hours against dead sites.
-        if (gefragteQuellen.Count > 0 && ohneAntwort.Count >= gefragteQuellen.Count)
-        {
-            _quellenAusfaelleInFolge++;
-            if (_quellenAusfaelleInFolge >= 3)
-            {
-                _stopRunNoSources = true;
-                _logger.LogWarning(
-                    "[Sub Scribe-D] no source answered for {N} item(s) in a row — stopping the run early; nothing was searched, the items stay due for the next run (F-M591).",
-                    _quellenAusfaelleInFolge);
-            }
-        }
-        else if (gefragteQuellen.Count > 0)
-        {
-            _quellenAusfaelleInFolge = 0;
-        }
-
+        // F-M591/F-M1200: a silent item is no verdict about the movie. The run ends only when no
+        // source is left (F-M592/F-M946); the per-source strike ladder handles a dead site.
+        //
         // F-M47: search performed (success OR no-candidates) — start the per-item
         // refetch clock. Items with missing languages get re-searched after the
         // configured interval; new arrivals pass immediately. 5xx errors don't count

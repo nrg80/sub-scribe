@@ -627,12 +627,16 @@
    "checks": 3
   },
   "T300": {
-   "suite": "endpoints",
-   "checks": 3
+  "suite": "endpoints",
+  "checks": 3,
+  "requirement": "F-M1200",
+  "title": "Notierung und Timeout je Quelle; kein frueher Abbruch nach drei stillen Tracks"
   },
   "T301": {
-   "suite": "endpoints",
-   "checks": 3
+  "suite": "endpoints",
+  "checks": 3,
+  "requirement": "F-M1200",
+  "title": "Timeout je Quelle auch im Download; kein frueher Abbruch nach drei stillen Items"
   },
   "T302": {
    "suite": "endpoints",

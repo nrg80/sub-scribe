@@ -449,7 +449,7 @@ New:
 
 - (1) `MarkSourceUploadNow` writes the mark of **this** source immediately after its answer (under a lock, because the sources run simultaneously since F-M587); the marks of the other source stay untouched, because `MarkEmbed`/`MarkSidecar` set known flags individually (F-M488).
 - (2) An `OperationCanceledException` **without** a set `ct` is a timeout and becomes the failure of this one source (`UploadResult.Failed("timeout")`) — the other source carries on; only a real abort (user stop, watchdog, restart) flies on.
-- (3) `_quellenAusfaelleInFolge` counts tracks in which **all** responsible sources landed in the timeout; at three in a row the run ends with its own line, because then the sites are gone and not the subtitle bad.
+- (3) `_quellenAusfaelleInFolge` counts tracks in which **all** responsible sources landed in the timeout; at three in a row the run ends with its own line, because then the sites are gone and not the subtitle bad. **(3) Aufgehoben durch F-M1200.**
 
 Verified by T300.
 
@@ -460,9 +460,17 @@ New:
 - (1) The movie path (TMDb inquiry + movie number of the site) lies in a safeguard of its own — `OperationCanceledException` **without** a set `ct` becomes a warning line and an empty answer;
 - (2) the same applies to the search attempt of the additional source and to the main search — if SubDL fails, the next source is asked instead of ending the run;
 - (3) `OperationCanceledException` **with** a set `ct` flies on, a real abort (user stop, watchdog, restart) remains an abort;
-- (4) `_quellenAusfaelleInFolge` counts items in which **no** asked source answered — after three in a row the run ends with its own line (`_stopRunNoSources`, separate from the quota exit).
+- (4) `_quellenAusfaelleInFolge` counts items in which **no** asked source answered — after three in a row the run ends with its own line (`_stopRunNoSources`, separate from the quota exit). **(4) Aufgehoben durch F-M1200.**
 
 Verified by T301.
+
+**F-M1200 [U]:** **Die Striche reichen; ein Lauf endet nicht nach drei stillen Items.** Betreiber-Anweisung 28.12.2026, wörtlich: „Die strikes reichen als mechanismus".
+
+- **(a)** Der Zähler `_quellenAusfaelleInFolge` und der Abbruch nach drei Items (Download) bzw. drei Tracks (Upload) ohne Antwort entfallen.
+- **(b)** Ein Lauf endet nur, wenn keine Quelle mehr da ist (F-M592, F-M946), oder durch einen echten Abbruch.
+- **(c)** F-M591 (4) und F-M590 (3) sind aufgehoben.
+
+Verified by T300, T301.
 
 **F-M592 [U]:** **The fetch of the file and the reporting are safeguarded against a source timeout too — and a dead source is no longer asked for the rest of the run.** Concept decision: the safeguard covers the file fetch and the reporting as well. F-M591 had safeguarded only the **search**; the actual file fetch still stood bare: `DownloadCandidateAsync(...)` (tvst/mst via `endpoint.FetchAsync`, SubDL via `DownloadV2FileAsync`) lies in no safeguard, a timeout there tore the run along.
 

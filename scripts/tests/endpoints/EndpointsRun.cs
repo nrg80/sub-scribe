@@ -2731,18 +2731,19 @@ internal static class Program
 
         // --- F-M591: derselbe Griff im Download --------------------------------------------------
         var downloadSource591 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        Check("F-M591: der Filmweg des Downloads ist gegen einen Timeout abgesichert",
+        Check("F-M591/F-M1200: der Filmweg des Downloads ist gegen einen Timeout abgesichert",
             downloadSource591.Contains("the film record did not answer (client timeout)", StringComparison.Ordinal)
             && downloadSource591.Contains("_letzteFrageOhneAntwort = true;", StringComparison.Ordinal));
-        Check("F-M591: Suchversuch und Hauptsuche fallen bei Timeout auf die naechste Quelle zurueck",
+        Check("F-M591/F-M1200: Suchversuch und Hauptsuche fallen bei Timeout auf die naechste Quelle zurueck",
             downloadSource591.Contains("no answer (client timeout) — the run keeps going with the other sources (F-M591)", StringComparison.Ordinal)
             && downloadSource591.Contains("no answer from the main search (client timeout) — asking the other sources (F-M591)", StringComparison.Ordinal)
             && downloadSource591.Split("catch (OperationCanceledException) when (!ct.IsCancellationRequested)").Length - 1 >= 3);
-        Check("F-M591: erst drei Artikel ohne Antwort irgendeiner Quelle beenden den Lauf",
-            downloadSource591.Contains("private bool _stopRunNoSources;", StringComparison.Ordinal)
-            && downloadSource591.Contains("if (_quellenAusfaelleInFolge >= 3)", StringComparison.Ordinal)
+        Check("F-M1200: es gibt keinen fruehen Lauf-Abbruch nach drei stillen Items; der Ausstieg bei keiner Quelle bleibt",
+            !downloadSource591.Contains("_quellenAusfaelleInFolge", StringComparison.Ordinal)
+            && !downloadSource591.Contains("nothing was searched, the items stay due for the next run (F-M591)", StringComparison.Ordinal)
+            && downloadSource591.Contains("private bool _stopRunNoSources;", StringComparison.Ordinal)
             && downloadSource591.Contains("if (_stopRunNoSources)", StringComparison.Ordinal)
-            && downloadSource591.Contains("nothing was searched, the items stay due for the next run (F-M591)", StringComparison.Ordinal));
+            && downloadSource591.Contains("no download source is left; stopping the run early (F-M592/F-M946)", StringComparison.Ordinal));
 
         // --- F-M590: sofort notieren, Timeout je Quelle ------------------------------------------
         var uploadSource590 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -2757,11 +2758,11 @@ internal static class Program
             && uploadSource590.Contains("return UploadResult.NoVerdict(\"timeout\");", StringComparison.Ordinal)
             && uploadSource590.Contains("the other source keeps going.", StringComparison.Ordinal)
             && uploadSource590.Contains("// A real abort (user stop, watchdog, restart) — that applies to the whole run.", StringComparison.Ordinal));
-        Check("F-M590: erst drei Spuren ohne Antwort irgendeiner Quelle beenden den Lauf",
-            uploadSource590.Contains("int _quellenAusfaelleInFolge;", StringComparison.Ordinal)
-            && uploadSource590.Contains("bool alleImTimeout = jeQuelle.All(r => !r.Ok && r.Reason == \"timeout\");", StringComparison.Ordinal)
-            && uploadSource590.Contains("if (_quellenAusfaelleInFolge >= 3)", StringComparison.Ordinal)
-            && uploadSource590.Contains("bool alleQuellenWeg = false;", StringComparison.Ordinal));
+        Check("F-M1200: es gibt keinen fruehen Lauf-Abbruch nach drei stillen Tracks; der Ausstieg bei keiner Quelle bleibt",
+            !uploadSource590.Contains("_quellenAusfaelleInFolge", StringComparison.Ordinal)
+            && !uploadSource590.Contains("no upload source answered for", StringComparison.Ordinal)
+            && uploadSource590.Contains("bool alleQuellenWeg = false;", StringComparison.Ordinal)
+            && uploadSource590.Contains("every active source is out of this run", StringComparison.Ordinal));
 
         // --- F-M1170: ein Timeout nimmt EINE Quelle raus, nicht den Lauf --------------------------
         var audited1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/AuditedSourceEngine.cs"));
