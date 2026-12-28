@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.12",
-        "changelog": "v12.4.4.12: the strike window is 1200x the API pace (F-M1208).",
+        "version": "12.4.4.13",
+        "changelog": "v12.4.4.13: a SubDL daily_limit skips the 429 ladder and goes straight to the daily recovery (F-M1210).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.12-dev/Jellyfin.Plugin.SubdlSync_12.4.4.12.zip",
-        "checksum": "00042ef0bc0436e05775fe8eb970f209",
-        "timestamp": "2026-12-28T18:40:26Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.13-dev/Jellyfin.Plugin.SubdlSync_12.4.4.13.zip",
+        "checksum": "d05bb8871827c718e0acecddce125876",
+        "timestamp": "2026-12-28T18:52:49Z"
       }
     ]
   }
