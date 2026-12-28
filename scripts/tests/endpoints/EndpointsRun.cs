@@ -1466,13 +1466,15 @@ internal static class Program
             && uploadSource.Contains("allSubs = ContainerSubtitleStreams(item);", StringComparison.Ordinal)
             && uploadSource.Contains("var spurenDesItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
-        Check("F-M658: die Fassung des Fuell-Urteils steht im Schluessel — alte Fehlurteile werden neu geprueft",
-            // F-M1179: die Fassung steht jetzt auf 3 — die Pack-Regeln haben sich geaendert (F-M442, F-M600),
-            // deshalb wird jedes aeltere Urteil einmal neu gefaellt.
-            store657.Contains("public const string FillSignatureVersion = \"|fill=5\";", StringComparison.Ordinal)
-            && store657.Contains("seasonSignature + FillSignatureVersion", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
-                .Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal));
+        Check("F-M1202: Regel-Zuschlaege werden beim Signatur-Vergleich beidseitig ignoriert, alte Zeilen bleiben",
+            // F-M658/F-M1180/F-M1182: die Zuschlagskonstanten |fill=N und |plan=N sind wieder weg.
+            // Der Vergleich klappt auch fuer alte Zeilen, weil PlainSignature den Suffix abschneidet.
+            !store657.Contains("public const string FillSignatureVersion", StringComparison.Ordinal)
+            && !store657.Contains("public const string SeasonSignatureVersion", StringComparison.Ordinal)
+            && store657.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && store657.Contains("PlainSignature(signature), PlainSignature(currentSignature)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"))
+                .Contains("PackSeasonStore.PlainSignature(", StringComparison.Ordinal));
 
         // --- F-M659: ein gescheiterter ffmpeg-Durchlauf ist kein Urteil ---------------------------------
         var iface659 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
@@ -2249,23 +2251,29 @@ internal static class Program
             && fuell1182.Contains("none of the {Count} track(s) of this language qualifies", StringComparison.Ordinal),
             "eine Spur-Absage steht noch im Fueller");
 
-        // --- T748 (F-M1180): auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprueft -
+        // --- T748 (F-M1180/F-M1202): Staffel-Urteile tragen keine Regel-Fassung mehr, aber alte Zeilen passen weiter
         var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
-        Check("F-M1180: die Staffel-Urteile tragen eine eigene Fassung, alt und neu",
-            speicher1180.Contains("SeasonSignatureVersion = \"|plan=4\"", StringComparison.Ordinal)
-            && speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
-            && System.Text.RegularExpressions.Regex.Matches(
-                   plan1180 + koord1180, @"PackSeasonStore\.SeasonVerdictSignature\(").Count == 4,
-            "nicht alle Stellen fragen die Fassung");
+        Check("F-M1180/F-M1202: die Staffel-Urteile tragen keine Regel-Fassung mehr",
+            !speicher1180.Contains("SeasonSignatureVersion = \"|plan=4\"", StringComparison.Ordinal)
+            && !speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
+            && speicher1180.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && !koord1180.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal)
+            && !plan1180.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal),
+            "die Fassung haengt noch an den Staffel-Urteilen");
 
-        // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
+        // --- T747 (F-M1179/F-M1202): alte Fuell-Urteile passen weiter, obwohl der Zuschlag wieder weg ist
         var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
-        Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
-            speicher1179.Contains("FillSignatureVersion = \"|fill=5\"", StringComparison.Ordinal)
-            && speicher1179.Contains("F-M1179", StringComparison.Ordinal),
-            "die Urteils-Version steht nicht auf 3");
+        var koord1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1179/F-M1202: Fuell-Urteile tragen keine Regel-Fassung mehr, alte Zeilen passen trotzdem",
+            !speicher1179.Contains("FillSignatureVersion = \"|fill=5\"", StringComparison.Ordinal)
+            && speicher1179.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && speicher1179.Contains("StillImpossible(imdbId, season, langTag + FillTagSuffix, seasonSignature", StringComparison.Ordinal)
+            && !koord1179.Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal)
+            && koord1179.Contains("SeasonPack.LangTag(lang, hi) + FillTagSuffix,", StringComparison.Ordinal)
+            && koord1179.Contains("signatur!,", StringComparison.Ordinal),
+            "der Zuschlag haengt noch an den Fuell-Urteilen");
 
         // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
         var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -2462,7 +2470,7 @@ internal static class Program
             && store604.Contains("f.Written.ToUniversalTime().Ticks", StringComparison.Ordinal));
         Check("F-M604: ein Urteil gilt nur fuer genau dieselbe Signatur — sonst neuer Versuch",
             store604.Contains("public static bool StillImpossible(string imdbId, int season, string langTag, string currentSignature, out string reason)", StringComparison.Ordinal)
-            && store604.Contains("if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))", StringComparison.Ordinal));
+            && store604.Contains("PlainSignature(signature), PlainSignature(currentSignature)", StringComparison.Ordinal));
         Check("F-M604: die Tabelle pack_seasons entsteht beim Start und wird unter demselben Namen gelesen",
             db604.Contains("CREATE TABLE IF NOT EXISTS pack_seasons (", StringComparison.Ordinal)
             && db604.Contains("e.ToTable(\"pack_seasons\");", StringComparison.Ordinal)
@@ -2472,10 +2480,10 @@ internal static class Program
             && up604.Contains("var datei = new System.IO.FileInfo(item.Path);", StringComparison.Ordinal)
             && up604.Contains("dateien.Add((folge, datei.Length, datei.LastWriteTimeUtc));", StringComparison.Ordinal));
         Check("F-M604: Staffel- und Paar-Ebene fragen das gespeicherte Urteil, die Spur-Liste des Stores steckt in der Paar-Signatur",
-            // F-M1180: die Staffel-Signatur traegt seit 26.12.2026 die Fassung der Regel — der Aufruf
-            // reicht sie ueber SeasonVerdictSignature hinein, die Frage bleibt dieselbe.
+            // F-M1202: die Staffel-Signatur wird wieder nackt verglichen; alte Zeilen mit |plan=N passen trotzdem.
             up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,", StringComparison.Ordinal)
-            && up604.Contains("PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))", StringComparison.Ordinal)
+            && up604.Contains("saisonSignatur, out string altGrund))", StringComparison.Ordinal)
+            && !up604.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal)
             && up604.Contains("string paarSignatur = saisonSignatur + \"|store=\" + mitSprache.Count.ToString", StringComparison.Ordinal));
 
         // --- F-M602: die Schreibvorgaenge eines Laufs werden gebuendelt ------------------------------
@@ -6919,9 +6927,9 @@ internal static class Program
             store972.Contains("ToHexString(hash)[..8]", StringComparison.Ordinal),
             "Fingerprint fehlt");
         Check(
-            "F-M972: die Diagnose prueft Plan- und Fuellschluessel",
+            "F-M972/F-M1202: die Diagnose prueft Plan- und Fuellschluessel, der Fuell-Schluessel ist wieder nackt",
             store972.Contains("public static string? DiagnoseAny(", StringComparison.Ordinal)
-            && store972.Contains("FillSignatureVersion", StringComparison.Ordinal)
+            && store972.Contains("Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature)", StringComparison.Ordinal)
             && store972.Contains("langTag + FillTagSuffix", StringComparison.Ordinal),
             "DiagnoseAny deckt beide Schluessel nicht ab");
         Check(

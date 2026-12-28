@@ -126,7 +126,7 @@
 
 **T747:** Alte Pack-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1179). **1 Prüfung** in `endpoints`: die Urteils-Version steht auf 3.
 
-**T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
+**T748:** Die Staffel-Urteile tragen keine Regel-Fassung mehr, alte Zeilen mit `|plan=N` passen weiter (F-M1180/F-M1202). **1 Prüfung** in `endpoints`: die Konstante `|plan=4` ist weg, `SeasonVerdictSignature` ist weg, und UploadPipeline/SeasonPackCoordinator uebergeben die nackte Signatur; `PlainSignature` vergleicht beidseitig ohne Zuschlag.
 
 **T749:** Entscheidend sind Pack und Sprache, nicht eine einzelne Spur (F-M1182). **1 Prüfung** in `endpoints`: keine Spur-Absage und keine Positionsprüfung mehr im Füller, die Sprach-Absage steht.
 
@@ -155,3 +155,5 @@
 **T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
 
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
+
+**T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.

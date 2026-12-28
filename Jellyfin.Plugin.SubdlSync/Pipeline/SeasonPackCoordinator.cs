@@ -934,7 +934,7 @@ public sealed class SeasonPackCoordinator
         {
             Registry.PackSeasonStore.Put(
                 imdbId, season, SeasonPack.LangTag(lang, hi) + FillTagSuffix,
-                signatur! + Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.FillSignatureVersion,
+                signatur!,
                 Registry.PackSeasonStore.NoPack, reason);
             LogUtil.Normal(
                 _logger,
@@ -948,7 +948,7 @@ public sealed class SeasonPackCoordinator
             {
                 Registry.PackSeasonStore.Put(
                     imdbId, season, Registry.PackSeasonStore.SeasonTag,
-                    Registry.PackSeasonStore.SeasonVerdictSignature(signatur!),
+                    signatur!,
                     Registry.PackSeasonStore.NoPack, reason);
                 LogUtil.Normal(
                     _logger,

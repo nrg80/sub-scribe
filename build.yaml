@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.5"
+version: "12.4.4.6"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides (F-M1202).
   v12.4.4.5: 429 escalation 3x/9x/27x of the API pace, then the first strike (F-M1201).
   v12.4.4.4: no early stop after three silent items or tracks — the strikes per source are the mechanism (F-M1200).
   v12.4.4.3: a 429 is retried twice inside the API pacing before it counts as a strike (F-M1199).

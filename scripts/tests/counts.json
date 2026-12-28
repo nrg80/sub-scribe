@@ -3153,6 +3153,12 @@
    "checks": 11,
    "requirement": "F-M1201",
    "title": "429 wird dreimal im API-Takt wiederholt (3x/9x/27x), erst dann ein Strich"
+  },
+  "T764": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1202",
+   "title": "Regel-Zuschlag am Pack-Urteil ist wieder weg"
   }
  }
 }
