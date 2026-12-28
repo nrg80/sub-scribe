@@ -8612,6 +8612,15 @@ internal static class Program
             "F-M1111: die Skip-Frage liest die Folge zuerst",
             storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
             "die Skip-Frage kennt die Folge nicht");
+        Check(
+            "F-M1213: a recovery fire does not reset its own fire counter — guard names the fire flag and both reset sites are covered",
+            dispatcherSource.Contains("private volatile bool _runIsFire", StringComparison.Ordinal)
+            && dispatcherSource.Contains("_runIsFire = onlySources is { Count: > 0 }", StringComparison.Ordinal)
+            && dispatcherSource.Contains("if (_runIsFire)", StringComparison.Ordinal)
+            && dispatcherSource.Contains("recovery-fire run leaves", StringComparison.Ordinal)
+            && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
+            "F-M1213 fire guard and reset sites");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

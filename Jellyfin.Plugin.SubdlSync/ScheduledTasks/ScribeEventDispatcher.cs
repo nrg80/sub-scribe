@@ -135,6 +135,11 @@ public sealed class ScribeEventDispatcher : IDisposable
     // F-M897: the scope of the next fetch — set only by the recovery fire and consumed after the run.
     // Empty/null means "all engines" and is the normal case.
     private System.Collections.Generic.IReadOnlyCollection<string>? _sourceScope;
+
+    // F-M1213: true while the current cycle was seeded by a recovery fire. A recovery fire must not
+    // reset its own fire counters; the flag is consumed by ResetFireCountsForDirection.
+    private volatile bool _runIsFire;
+
     /// <summary>
     /// F-M889: true while an arrival cycle is running. The coordinator then leaves an already
     /// placed recovery fire unchanged (a pending recovery stays untouched by the
@@ -660,6 +665,9 @@ public sealed class ScribeEventDispatcher : IDisposable
             _pendingDirection = dir; // fresh cycle: latch starts at the trigger's direction
         }
 
+        // F-M1213: a recovery fire carries a source scope and must not reset its own fire counters.
+        _runIsFire = onlySources is { Count: > 0 };
+
         _ = Task.Run(async () =>
         {
             try
@@ -757,6 +765,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         finally
         {
             ArrivalCycleActive = false; // F-M889
+            _runIsFire = false; // F-M1213: the fire flag lives only for this cycle
             if (IsArrivalTrigger(trigger))
             {
                 RecordArrivalDirectionFinish(dir);
@@ -1402,6 +1411,12 @@ public sealed class ScribeEventDispatcher : IDisposable
     // cycle) resets its recovery-fire counters. A recovery fire's own run leaves the counters alone.
     private void ResetFireCountsForDirection(bool upload)
     {
+        if (_runIsFire)
+        {
+            LogUtil.Normal(_logger, "[Sub Scribe-Dispatch] recovery-fire run leaves {Dir} fire counters untouched (F-M1213).", upload ? "upload" : "download");
+            return;
+        }
+
         var coord = ScribeSchedulerCoordinator.Instance;
         if (coord != null)
         {

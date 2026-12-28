@@ -3186,7 +3186,7 @@
   },
   "T769": {
    "suite": "endpoints",
-   "checks": 9,
+   "checks": 10,
    "requirement": "F-M1213",
    "title": "Deckel je Richtung und Topf fuer Wiederanlauf-Feuer, Zaehler in der Worker-Zeile"
   }
