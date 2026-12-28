@@ -375,9 +375,11 @@ internal static class Program
             BuildOk(data, releaseName: "Samplemovie (2023)")!.ReleaseGroup == string.Empty
             && BuildOk(data, releaseName: null)!.ReleaseGroup == string.Empty,
             "found: '" + BuildOk(data, releaseName: "Samplemovie (2023)")!.ReleaseGroup + "'");
-        Check("comments carries ids, film title and year (F-M574)",
+        Check("comments carries ids, film title, year and release (F-M574, F-M1205)",
             upload.Fields.Single(f => f.Key == "comments").Value
-                == Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie("tt15398776", "872585", "Samplemovie", 2023)
+                == Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie(
+                    "tt15398776", "872585", "Samplemovie", 2023,
+                    "Samplemovie.2023.1080p.WEB-DL.DDP5.1.Atmos.H.264-GRP")
             && MovieSubtitlesClient.Comment(872585, "tt15398776")
                 == TvSubtitlesClient.Comment(872585, "tt15398776")
             && MovieSubtitlesClient.Comment(872585, null) == "TMDb: 872585"
@@ -524,13 +526,13 @@ internal static class Program
         var scharf = new MovieSubtitlesUploadEndpoint(new MovieSubtitlesClient(new HttpClient(endpointHandler)), dryRun: false);
         var angenommen = await scharf.SendAsync(FilmTicket()).ConfigureAwait(false);
         var gesendeterRumpf = endpointHandler.LastBody == null ? string.Empty : Encoding.UTF8.GetString(endpointHandler.LastBody);
-        Check("a real send posts the form's fields in the form's order, release carrying the group only (F-M508)",
+        Check("a real send posts the form's fields in the form's order, release field carries the group only and the full release moves to the comment (F-M508, F-M1205)",
             endpointHandler.Requests == 1
             && gesendeterRumpf.Contains("name=\"tvid\"\r\n\r\n24811", StringComparison.Ordinal)
             && gesendeterRumpf.Contains("name=\"lang\"\r\n\r\ngr", StringComparison.Ordinal)
             && gesendeterRumpf.Contains("name=\"rip\"\r\n\r\nWEB-DL", StringComparison.Ordinal)
             && gesendeterRumpf.Contains("name=\"release\"\r\n\r\nGRP", StringComparison.Ordinal)
-            && !gesendeterRumpf.Contains("Samplemovie.2023.1080p", StringComparison.Ordinal)
+            && gesendeterRumpf.Contains("name=\"comments\"\r\n\r\nIMDb: tt15398776 / TMDb: 872585 — Samplemovie — 2023 — Release: Samplemovie.2023.1080p.WEB-DL.DDP5.1.Atmos.H.264-GRP", StringComparison.Ordinal)
             // author bleibt weg, solange das Plugin keinen nennt — ein fehlender Teil ueberschreibt nichts
             && !gesendeterRumpf.Contains("name=\"author\"", StringComparison.Ordinal)
             && gesendeterRumpf.Contains("name=\"UFile\"; filename=\"Samplemovie.WEB-DL.GRP.gr.srt\"", StringComparison.Ordinal)

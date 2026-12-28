@@ -2204,13 +2204,14 @@ public sealed class TvSubtitlesClient
     /// <param name="tmdbId">The TMDb id, when known.</param>
     /// <param name="imdbId">The IMDb id, when known.</param>
     /// <param name="extra">Optional text, placed after the ids.</param>
+    /// <param name="release">Optional full release name, appended as "Release: …".</param>
     /// <returns>The comment line, e.g. <c>TMDb: 1422 / IMDb: tt1442464</c>.</returns>
-    public static string Comment(long? tmdbId, string? imdbId, string? extra = null)
+    public static string Comment(long? tmdbId, string? imdbId, string? extra = null, string? release = null)
     {
         // F-M574: there is ONE comment builder (Api.Endpoints.UploadComment). This version stays for
         // callers without a title and delivers the same spelling: ids, then the extra, no client tag.
         return Api.Endpoints.UploadComment.Movie(
-            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0);
+            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0, release);
     }
 
     /// <summary>
@@ -2266,7 +2267,7 @@ public sealed class TvSubtitlesClient
         // F-M574: three lines — ids, episode with series and episode title, year.
         var comment = Api.Endpoints.UploadComment.Series(
             imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), season, episode,
-            showTitle, episodeTitle, year);
+            showTitle, episodeTitle, year, release);
         return Payload(
             showId, season, episode, SiteLanguage(language)!, rip, release, comment,
             doubleEpisode, hearingImpaired, fileName, data);
@@ -2335,7 +2336,7 @@ public sealed class TvSubtitlesClient
 
         // F-M641: the season line instead of the episode — "IMDb: … / TMDb: … — S02: series — 2025".
         var comment = Api.Endpoints.UploadComment.Season(
-            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), season, showTitle, year);
+            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), season, showTitle, year, release);
         return Payload(
             showId, season, 0, SiteLanguage(language)!, rip, release, comment,
             doubleEpisode: false, hearingImpaired, fileName, data);

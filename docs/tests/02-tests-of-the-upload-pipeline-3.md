@@ -158,6 +158,8 @@
 
 **T766:** Pack-ZIP kurz, Pack-Mitglied trägt Release-Form, IMDb-ID, Haus-Sprache, SDH und Längenschutz (F-M1204/F-M1203). **11 Prüfungen** in `seasonpack`.
 
+**T767:** Der Upload-Kommentar nennt den vollen Release als letztes Stück, ohne Release bleibt der Text wie bisher (F-M1205). **3 Prüfungen** in `tvsubtitles`: Filmkommentar und Folgenkommentar tragen `Release: <releaseName>`, ein angehängtes `.srt` fällt weg, und der Release steht auch im Kommentar, wenn die Builder ihn mitgeben.
+
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
 
 **T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.

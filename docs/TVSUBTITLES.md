@@ -63,7 +63,7 @@ verbatim, exactly those of the form on `/add.html`:
 | `release` | free text (release group, e.g. `GRP`) |
 | `hi` | `1` for a hearing-impaired version (only set when applicable) |
 | `upfile` | file, `.srt` or `.zip` |
-| `comment` | **carries the identifiers and the client here**: `TMDB 1422 / IMDb tt1442464 / Sub Scribe 12.1.12.380` |
+| `comment` | **carries the identifiers, title/episode line and year** (F-M574). Since 12.4.4.9 it also names the full release as the last segment when the `release` field is set (F-M1205), e.g. `IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP`. No client tag or author is sent. |
 | `go` | hidden, `1` |
 | `author` | **is not sent along** — a missing part is the only way not to overwrite a prefill of the site |
 

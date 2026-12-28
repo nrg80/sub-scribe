@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.8",
-        "changelog": "v12.4.4.8: the pack zip keeps the short name (imdb, season, language, SDH); its members keep the release form (F-M1204).",
+        "version": "12.4.4.9",
+        "changelog": "v12.4.4.9: the upload comment appends the full release name as the last segment when it is present, stripping a trailing .srt; without a release the text stays unchanged (F-M1205).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.8-dev/Jellyfin.Plugin.SubdlSync_12.4.4.8.zip",
-        "checksum": "9e3cffaababf17523586feb6d9c84f10",
-        "timestamp": "2026-12-28T14:35:21Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.9-dev/Jellyfin.Plugin.SubdlSync_12.4.4.9.zip",
+        "checksum": "ff9dc7d182c0aea535be504295639cbc",
+        "timestamp": "2026-12-28T16:30:48Z"
       }
     ]
   }
