@@ -3143,6 +3143,12 @@
    "checks": 1,
    "requirement": "F-M1196",
    "title": "addic7ed und wyzie im Einzelabruf der Statusseite"
+  },
+  "T763": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M1199",
+   "title": "429 wird zweimal im API-Takt wiederholt, erst dann ein Strich"
   }
  }
 }

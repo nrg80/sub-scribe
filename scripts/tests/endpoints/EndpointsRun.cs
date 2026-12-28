@@ -1981,6 +1981,32 @@ internal static class Program
             f1198Reg.Contains("new Api.ApiSearchCacheHandler(retry)", StringComparison.Ordinal)
             && f1198Reg.Contains("new Api.PacingHandler(", StringComparison.Ordinal));
 
+        // --- F-M1199: 429 wird zweimal im API-Takt wiederholt, erst dann ein Strich ---------------
+        var f1199Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        var f1199Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
+        Check("F-M1199: RateLimitRetries ist 2 und im PacingHandler benutzt",
+            f1199Handler.Contains("public const int RateLimitRetries = 2;", StringComparison.Ordinal)
+            && f1199Handler.Contains("RateLimitRetries + 1", StringComparison.Ordinal));
+        Check("F-M1199: die Schleife sendet hoechstens 3-mal und wartet je Versuch erneut",
+            f1199Handler.Contains("for (int attempt = 1; attempt <= maxAttempts; attempt++)", StringComparison.Ordinal)
+            && f1199Handler.IndexOf("for (int attempt = 1; attempt <= maxAttempts; attempt++)", StringComparison.Ordinal)
+               < f1199Handler.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+            && f1199Handler.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+               < f1199Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal));
+        Check("F-M1199: eine 429 ohne Inhalt wird verworfen (Dispose) und wiederholt",
+            f1199Handler.Contains("response.StatusCode == HttpStatusCode.TooManyRequests", StringComparison.Ordinal)
+            && f1199Handler.Contains("response.Dispose()", StringComparison.Ordinal)
+            && f1199Handler.Contains("continue;", StringComparison.Ordinal));
+        Check("F-M1199: Anfragen MIT Inhalt werden nicht wiederholt",
+            f1199Handler.Contains("request.Content == null", StringComparison.Ordinal));
+        Check("F-M1199: jeder Wiederholversuch meldet sich ueber Log",
+            f1199Handler.Contains("public Action<string>? Log { get; set; }", StringComparison.Ordinal)
+            && f1199Handler.Contains("Log?.Invoke(", StringComparison.Ordinal)
+            && f1199Handler.Contains("429 von {host} — Versuch", StringComparison.Ordinal));
+        Check("F-M1199: Log wird in PluginServiceRegistrator an beiden PacingHandler-Instanzen gesetzt",
+            f1199Reg.Split(new[] { "pacing.Log =" }, StringSplitOptions.None).Length - 1 == 2
+            && f1199Reg.Contains("var pacing = new Api.PacingHandler", StringComparison.Ordinal));
+
         var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M954: der Transferslot rechnet mit der eingestellten Rate ohne Jitter",

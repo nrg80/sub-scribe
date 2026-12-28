@@ -10,6 +10,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
 /// F-M1198: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
+/// F-M1199: a 429 is retried up to twice inside the same API pacing before it counts as a strike.
 /// <para>
 /// The handler sits inside the chain, directly above the transport handler. The pause is waited
 /// BEFORE the request goes out and the anchor is set AFTER the response (or exception) returns.
@@ -26,6 +28,16 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// </summary>
 public sealed class PacingHandler : DelegatingHandler
 {
+    /// <summary>
+    /// Number of retries for HTTP 429 responses before the status is handed back to the caller.
+    /// </summary>
+    public const int RateLimitRetries = 2;
+
+    /// <summary>
+    /// Optional log channel for retry lines, wired by the registrator like <see cref="TransientRetryHandler.Log"/>.
+    /// </summary>
+    public Action<string>? Log { get; set; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PacingHandler"/> class.
     /// </summary>
@@ -43,18 +55,36 @@ public sealed class PacingHandler : DelegatingHandler
             ? "default"
             : request.RequestUri.Host.ToLowerInvariant();
 
-        await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken).ConfigureAwait(false);
-
-        try
+        int maxAttempts = RateLimitRetries + 1;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            ExternalApiPacer.MarkCallEnd(host);
+            await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken).ConfigureAwait(false);
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                ExternalApiPacer.MarkCallEnd(host);
+            }
+            catch
+            {
+                ExternalApiPacer.MarkCallEnd(host);
+                throw;
+            }
+
+            bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
+            bool canRetry = attempt < maxAttempts && request.Content == null;
+            if (isRateLimited && canRetry)
+            {
+                response.Dispose();
+                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, neuer Versuch im API-Takt (F-M1199)");
+                continue;
+            }
+
             return response;
         }
-        catch
-        {
-            ExternalApiPacer.MarkCallEnd(host);
-            throw;
-        }
+
+        // The loop always returns or continues; this path is unreachable.
+        throw new InvalidOperationException("PacingHandler retry loop exited without a response.");
     }
 }

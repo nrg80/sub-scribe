@@ -52,7 +52,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
         // and cancel them mid-sequence.
         // F-M547/F-M1198: the API pause sits INSIDE (every attempt counts), the retry outside.
-        var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler()));
+        // F-M1199: the pacing handler logs its own 429 retries, so keep the instance reachable.
+        var pacing = new Api.PacingHandler(new SocketsHttpHandler());
+        var retry = new TransientRetryHandler(pacing);
         var chain = new Api.ApiSearchCacheHandler(retry);
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         Api.ExternalApiPacer.Configure(config.MinCallPauseSec);
@@ -73,6 +75,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // The handler is built before the client, but the client owns the log channel: route the
         // retry lines back into it so a hidden retry still shows up.
         retry.Log = msg => api.RaiseLog(msg);
+        pacing.Log = msg => api.RaiseLog(msg);
         return (api, http);
     }
 
@@ -178,13 +181,16 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         {
             // F-M235: same retry discipline for the DI-resolved resolver.
             // F-M547/F-M1198: the same chain as in BuildApiClient — one rule, two sites.
-            var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler()));
+            // F-M1199: keep the pacing instance reachable so its retry lines can be logged.
+            var pacing = new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler());
+            var retry = new TransientRetryHandler(pacing);
             var chain = new Api.ApiSearchCacheHandler(retry);
             Api.ExternalApiPacer.Configure(Plugin.Instance!.Configuration.MinCallPauseSec);
             var http = new System.Net.Http.HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
             var log = sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()
                       .CreateLogger<TmdbImdbResolver>();
             retry.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Retry] {Msg}", msg);
+            pacing.Log = msg => Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "[Sub Scribe-Pacing] {Msg}", msg);
             return new TmdbImdbResolver(http, Plugin.Instance!.Configuration.TmdbApiKey);
         });
         // F-M1073: on shutdown the registries detach their context.
