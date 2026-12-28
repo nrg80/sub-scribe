@@ -1196,7 +1196,7 @@ internal static class Program
 
         // Naht im Quelltext: der Lauf gibt dem Client DENSELBEN Cache, und gelesen wird VOR dem Abruf.
         Check("F-M665: der Lauf gibt jedem Client denselben Archiv-Cache — eine Ablage, kein Topf je Quelle",
-            dlQuelle.Contains("ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)), _api.ArchiveDiskCache", StringComparison.Ordinal),
+            dlQuelle.Contains("ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout), _api.ArchiveDiskCache", StringComparison.Ordinal),
             "DownloadPipeline baut den Client mit _api.ArchiveDiskCache");
         Check("F-M665: die Platte wird VOR dem Abruf gefragt, geschrieben wird nur ein Treffer",
             tvstClient.IndexOf("_archives.TryGet(schluessel", StringComparison.Ordinal)

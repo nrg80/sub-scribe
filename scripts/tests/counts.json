@@ -3042,9 +3042,9 @@
   },
   "T745": {
    "suite": "endpoints",
-   "checks": 4,
+   "checks": 7,
    "requirement": "F-M1177",
-   "title": "Drei Aussetzer in 120 s legen eine Quelle still; Client-Timeout 30 s"
+   "title": "Drei Aussetzer im API-Takt-Fenster legen eine Quelle still; AnswerTimeout 125x API-Takt"
   },
   "T746": {
    "suite": "endpoints",

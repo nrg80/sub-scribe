@@ -28,8 +28,15 @@ A next-day fire anchors on the server's own `reset_at`, never a local midnight g
 
 Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Strich eins und zwei: die Quelle behält ihren Platz. Strich drei: die Quelle verlässt den Lauf und bekommt ein Stundenfeuer nach der Regel aus F-M898 — übernächste volle Stunde plus 5–35 Minuten. Das gilt seit F-M1197 für jede Quelle, auch SubDL; die Zwangspause aus F-M890 ist gefallen. Sofort aus dem Lauf nimmt nur eine Quelle, die ihr Kontingent bestätigt aufgebraucht hat, sich selbst pausiert meldet oder deren Schlüssel abgelehnt wird (F-M829, F-M835). Ein 429, dessen Kontingent-Auskunft noch freie Zeit nennt, ist ein Fehlversuch wie jeder andere. Gemessen in T558.
 
-**(x)** Ein 429 wird vorher dreimal im API-Takt wiederholt — erst mit dem Dreifachen, dann mit dem Neunfachen,
-dann mit dem 27-Fachen des Takts —, bevor er als Fehlschlag zählt (F-M1201).
+**F-M1207 [U]:** **Antwort-Timeout und Strike-Fenster leiten sich vom API-Takt ab.** Betreiber-Anweisung 28.12.2026, wörtlich: „Set answer timeout to 125 x rate limit and 3 strikes in 500 x rate limit".
+
+**(a)** Der Antwort-Timeout je Versuch beträgt **125 × API-Takt**; bei der Vorgabe von 0,5 s sind das **62,5 s** (vorher fest 30 s).
+
+**(b)** Das Strike-Fenster beträgt **500 × API-Takt**; bei der Vorgabe von 0,5 s sind das **250 s** (vorher fest 120 s). Anzahl der Striche bleibt 3.
+
+**(c)** Ist der Takt auf 0 konfiguriert (`MinCallPauseSec = 0`), wird für die Rechnung der dokumentierte Standardtakt von 500 ms verwendet, damit Timeout und Fenster nicht auf 0 fallen.
+
+**(d)** Der Grund: mit der 5/25/125-Leiter aus F-M1201 wartet der dritte Retry 62,5 s; drei solche Versuche passen nicht in ein festes 120-s-Fenster, und ein toter Server konnte innerhalb von 120 s gar nicht dreimal zuschlagen.
 
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.
 

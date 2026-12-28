@@ -576,7 +576,13 @@ public sealed class ScribeApiClient
         var client = new HttpClient(new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler())));
         if (timeout.HasValue)
         {
-            client.Timeout = timeout.Value;
+            // F-M1207: the per-attempt timeout is now 125× the API pace (62.5 s by default).
+            // A single HttpClient timeout would cap every attempt, including the built-in retries
+            // of the TransientRetryHandler. The attempt timeout lives in the handler instead, so
+            // the client-level ceiling is removed when the caller passes the answer timeout.
+            client.Timeout = timeout.Value == ExternalApiPacer.AnswerTimeout
+                ? System.Threading.Timeout.InfiniteTimeSpan
+                : timeout.Value;
         }
 
         client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", DefaultUserAgent);

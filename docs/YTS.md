@@ -80,13 +80,13 @@ carry two languages at once (`english-german`, `bulgarian-english`, `dutch-engli
 and two name no language (`big-5-code`, `none`). A row with such a spelling produces no candidate — it
 must never land in a foreign bin.
 
-## The third strike carries a fire (F-M1130, F-M1197)
+## The third strike carries a fire (F-M1130, F-M1207)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
 Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
-Three failures inside 120 seconds (F-M966/F-M1197) take this source out of the REST of the run, the
+Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
 hour (F-M898/F-M902). The source comes back on its own, once, without a user.
 Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
-source. The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+source; F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from the API pace. The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
