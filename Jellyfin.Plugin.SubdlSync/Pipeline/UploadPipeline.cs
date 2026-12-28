@@ -388,12 +388,9 @@ public sealed class UploadPipeline : IPackFiller
     private readonly object _sofortMarkeLock = new();
 
     /// <summary>
-    /// F-M590: how many tracks in a row stayed WITHOUT an answer from any source. Only when
-    /// all sources are gone does the run abort — a single dead site is a failure of that
-    /// source, not an abort of the run.
+    /// F-M590/F-M1200: every source notes its acceptance at once; a timeout of one source is a failure
+    /// of that source. The run ends only when no source is left.
     /// </summary>
-    private int _quellenAusfaelleInFolge;
-
     /// <summary>
     /// F-M571: the pack pairs per season once per run. The planner asks the same season several times
     /// (collector, arrival branch, plan) — the answer does not change within a run.
@@ -2984,19 +2981,7 @@ public sealed class UploadPipeline : IPackFiller
                 allocLetzteSpur = GC.GetTotalAllocatedBytes(false);
                 abstand.Restart();
 
-                    // F-M590: three tracks in a row without an answer from any source — then the
-                    // sites are gone and the run makes no sense any more. A single dead site is NO
-                    // abort: it stands in the log as a failure of this source, the other one delivered.
-                    if (_quellenAusfaelleInFolge >= 3)
-                    {
-                    alleQuellenWeg = true;
-                    _logger.LogWarning(
-                        "[Sub Scribe] no upload source answered for {N} track(s) in a row — stopping the run early. Nothing was uploaded to any source; next attempt at the next fire.",
-                        _quellenAusfaelleInFolge);
-                    break;
-                    }
-
-                    switch (result)
+                switch (result)
                 {
                     case { Ok: true }:
                         // F-M763: one delivery per accepting source — not one per subtitle.
@@ -4469,11 +4454,8 @@ public sealed class UploadPipeline : IPackFiller
                 _limiter.MarkTransferDone();
             }
 
-            // F-M590: if ALL responsible sources ran into the timeout, that is an outage, not a
-            // verdict on the text. Only when that happens several times in a row is the run
-            // to be aborted (the sites are gone then, not the subtitle bad).
-            bool alleImTimeout = jeQuelle.All(r => !r.Ok && r.Reason == "timeout");
-            _quellenAusfaelleInFolge = alleImTimeout ? _quellenAusfaelleInFolge + 1 : 0;
+            // F-M1200: an all-timeout track is no verdict, but it is also no reason to stop
+            // early any more. The run ends only when every active source is out.
 
             for (int i = 0; i < zustaendig.Count; i++)
             {
@@ -5418,7 +5400,7 @@ public sealed class UploadPipeline : IPackFiller
             // season is settled in one step — no language scan, no group migration.
             if (Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.StillImpossible(
                     entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
-                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))
+                    saisonSignatur, out string altGrund))
             {
                 LogUtil.Detail(
                     _logger,
@@ -5589,7 +5571,7 @@ public sealed class UploadPipeline : IPackFiller
                 // are unaffected; this is the pack's own refusal.
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
                     entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
-                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
+                    saisonSignatur,
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack,
                     "all aired episodes are on disk but split over " + groupOf.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " release(s)");
                 LogUtil.PerItem(_config.LogMode,
@@ -5617,7 +5599,7 @@ public sealed class UploadPipeline : IPackFiller
             {
                 Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.Put(
                     entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,
-                    Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonVerdictSignature(saisonSignatur),
+                    saisonSignatur,
                     Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.NoPack, "no release group covers the season");
                 LogUtil.PerItem(_config.LogMode,
                     _logger,

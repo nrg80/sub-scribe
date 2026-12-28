@@ -1466,13 +1466,15 @@ internal static class Program
             && uploadSource.Contains("allSubs = ContainerSubtitleStreams(item);", StringComparison.Ordinal)
             && uploadSource.Contains("var spurenDesItems = ContainerSubtitleStreams(item);", StringComparison.Ordinal));
 
-        Check("F-M658: die Fassung des Fuell-Urteils steht im Schluessel — alte Fehlurteile werden neu geprueft",
-            // F-M1179: die Fassung steht jetzt auf 3 — die Pack-Regeln haben sich geaendert (F-M442, F-M600),
-            // deshalb wird jedes aeltere Urteil einmal neu gefaellt.
-            store657.Contains("public const string FillSignatureVersion = \"|fill=5\";", StringComparison.Ordinal)
-            && store657.Contains("seasonSignature + FillSignatureVersion", StringComparison.Ordinal)
-            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
-                .Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal));
+        Check("F-M1202: Regel-Zuschlaege werden beim Signatur-Vergleich beidseitig ignoriert, alte Zeilen bleiben",
+            // F-M658/F-M1180/F-M1182: die Zuschlagskonstanten |fill=N und |plan=N sind wieder weg.
+            // Der Vergleich klappt auch fuer alte Zeilen, weil PlainSignature den Suffix abschneidet.
+            !store657.Contains("public const string FillSignatureVersion", StringComparison.Ordinal)
+            && !store657.Contains("public const string SeasonSignatureVersion", StringComparison.Ordinal)
+            && store657.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && store657.Contains("PlainSignature(signature), PlainSignature(currentSignature)", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"))
+                .Contains("PackSeasonStore.PlainSignature(", StringComparison.Ordinal));
 
         // --- F-M659: ein gescheiterter ffmpeg-Durchlauf ist kein Urteil ---------------------------------
         var iface659 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
@@ -1936,52 +1938,94 @@ internal static class Program
             && terms988.Contains("- **upload** — a subtitle or a pack that goes from us to a source", StringComparison.Ordinal)
             && terms988.Contains("**files/subs**", StringComparison.Ordinal));
 
-        var f956Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        var f956Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
-        var f956Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
-        Check("F-M956: ohne echten Aufruf wird nichts bezahlt",
-            // Anweisung 10.12.2026: ein Eintrag, den keine Quelle gefragt hat, kostet keine Pause.
-            f956Pacer.Contains("public static int SweepCalls => Volatile.Read(ref _sweepCalls);", StringComparison.Ordinal)
-            && f956Pipe.Contains("if (Api.ExternalApiPacer.SweepCalls == 0)", StringComparison.Ordinal)
-            && f956Pipe.Contains("no engine was asked, nothing is paid (F-M956)", StringComparison.Ordinal));
-        Check("F-M956: gezaehlt wird der Aufruf, der wirklich rausgeht",
-            f956Handler.Contains("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
-            && f956Handler.IndexOf("ExternalApiPacer.NoteCallStarted();", StringComparison.Ordinal)
-               < f956Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal)
-            && f956Pacer.Contains("public static void NoteCallStarted()", StringComparison.Ordinal));
-        Check("F-M956: jede Engine-Schleife beginnt bei null",
-            f956Pacer.Contains("Interlocked.Exchange(ref _sweepCalls, 0);", StringComparison.Ordinal)
-            && f956Pacer.Contains("Interlocked.Increment(ref _sweepCalls);", StringComparison.Ordinal));
+        var f1198Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f1198Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        Check("F-M1198: der Anker liegt je Host in einem ConcurrentDictionary",
+            f1198Pacer.Contains("ConcurrentDictionary\u003cstring, DateTime\u003e _lastCallEndUtc", StringComparison.Ordinal));
+        Check("F-M1198: WaitForApiSlotAsync nimmt den Host-Schluessel entgegen",
+            f1198Pacer.Contains("public static async Task WaitForApiSlotAsync(string key, CancellationToken ct)", StringComparison.Ordinal));
+        Check("F-M1198: MarkCallEnd nimmt den Host-Schluessel entgegen",
+            f1198Pacer.Contains("public static void MarkCallEnd(string key)", StringComparison.Ordinal));
+        Check("F-M1198: PacingHandler wartet VOR dem Aufruf",
+            f1198Handler.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+               < f1198Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal));
+        Check("F-M1198: PacingHandler setzt die Marke NACH der Antwort, auch bei einer Absage",
+            f1198Handler.IndexOf("ExternalApiPacer.MarkCallEnd", StringComparison.Ordinal)
+               > f1198Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal)
+            && f1198Handler.Contains("catch", StringComparison.Ordinal));
+        Check("F-M1198: PacingHandler kennt kein tmdbSlot-Flag mehr",
+            !f1198Handler.Contains("tmdbSlot", StringComparison.Ordinal));
+        Check("F-M1198: SuspendForSweep, SweepCalls und AfterCallAsync sind entfernt",
+            !f1198Pacer.Contains("SuspendForSweep", StringComparison.Ordinal)
+            && !f1198Pacer.Contains("SweepCalls", StringComparison.Ordinal)
+            && !f1198Pacer.Contains("AfterCallAsync", StringComparison.Ordinal));
 
-        var f955Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        var f955Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
-        var f955Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
-        var f955Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
-        var f955Scribe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
-        Check("F-M955: der Abstand wird VOR dem Aufruf gehalten, gemessen ab dem Ende des letzten",
-            // Anweisung 10.12.2026: "letzter api call beendet und jetztiger api call start".
-            f955Pacer.Contains("public static async Task WaitForApiSlotAsync(CancellationToken ct)", StringComparison.Ordinal)
-            && f955Pacer.Contains("TimeSpan warten = anker.AddMilliseconds(ms) - DateTime.UtcNow;", StringComparison.Ordinal)
-            && f955Handler.Contains("await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken)", StringComparison.Ordinal));
-        Check("F-M955: die Marke faellt am ENDE der Anfrage, auch bei einer Absage",
-            f955Handler.IndexOf("ExternalApiPacer.MarkCallEnd();", StringComparison.Ordinal)
-                > f955Handler.IndexOf("await base.SendAsync(request, cancellationToken)", StringComparison.Ordinal)
-            && f955Pacer.Contains("private static DateTime _lastCallEndUtc = DateTime.MinValue;", StringComparison.Ordinal));
-        Check("F-M955: der Slot gehoert der TMDb-Kette — die Quellen zahlen weiter nach der Antwort",
-            // Betreiber-Korrektur 10.12.2026: "api call difference dedicated to tmdb calls war gemeint".
-            f955Handler.Contains("bool tmdbSlot = false", StringComparison.Ordinal)
-            && f955Reg.Split("tmdbSlot: true").Length - 1 == 2
-            && !f955Scribe.Contains("tmdbSlot: true", StringComparison.Ordinal)
-            && f955Handler.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal));
-        // Betreiber-Frage 10.12.2026: "Wie der Anker gilt trotzdem als bezahlt?" — er gilt nicht.
-        // Der Anker rueckt NUR durch echte Aufrufe (MarkCallEnd), nie durch eine bezahlte Pause und nie
-        // durch einen Eintrag, der nichts gefragt hat. Auch in der Schleife zaehlt ein echter Aufruf.
-        Check("F-M955: der Anker rueckt nur durch echte Aufrufe, nicht durch eine bezahlte Pause",
-            f955Pacer.Contains("public static void MarkCallEnd()", StringComparison.Ordinal)
-            && !f955Pacer.Contains("MarkPausePaid", StringComparison.Ordinal)
-            && !f955Pipe.Contains("MarkPausePaid", StringComparison.Ordinal)
-            && f955Pacer.IndexOf("public static void MarkCallEnd()", StringComparison.Ordinal)
-               < f955Pacer.IndexOf("_lastCallEndUtc = DateTime.UtcNow;", StringComparison.Ordinal));
+        var f1198Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1198: RateLimitFuerEintragAsync ist aus DownloadPipeline entfernt",
+            !f1198Pipe.Contains("RateLimitFuerEintragAsync", StringComparison.Ordinal)
+            && !f1198Pipe.Contains("SuspendForSweep", StringComparison.Ordinal));
+        Check("F-M1198: der Lauf oeffnet keine Aussetzung fuer die Engine-Schleife",
+            !f1198Pipe.Contains("taktStartTicks", StringComparison.Ordinal)
+            && !f1198Pipe.Contains("taktAussetzung", StringComparison.Ordinal));
+
+        var f1198Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
+        var f1198Scribe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeApiClient.cs"));
+        var f1198Status = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
+        var f1198Index = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/SeasonEpisodeIndex.cs"));
+        Check("F-M1198: jede PacingHandler-Instanz traegt kein tmdbSlot-Argument",
+            f1198Reg.Split("new Api.PacingHandler(").Length - 1 == 2
+            && !f1198Reg.Contains("tmdbSlot", StringComparison.Ordinal)
+            && !f1198Status.Contains("tmdbSlot", StringComparison.Ordinal)
+            && !f1198Index.Contains("tmdbSlot", StringComparison.Ordinal));
+        Check("F-M1198: Cache sitzt ausserhalb der Takt-Kette in ScribeApiClient.NewHttpClient",
+            f1198Scribe.Contains("new ApiSearchCacheHandler(new PacingHandler(new System.Net.Http.HttpClientHandler()))", StringComparison.Ordinal));
+        Check("F-M1198: Cache sitzt ausserhalb der Takt-Kette in PluginServiceRegistrator",
+            f1198Reg.Contains("new Api.ApiSearchCacheHandler(retry)", StringComparison.Ordinal)
+            && f1198Reg.Contains("new Api.PacingHandler(", StringComparison.Ordinal));
+
+        // --- F-M1201: 429 wird dreimal im API-Takt wiederholt (3x/9x/27x), erst dann ein Strich -------
+        var f1201Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        var f1201Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f1201Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
+        Check("F-M1201: RateLimitRetries ist 3 und im PacingHandler benutzt",
+            f1201Handler.Contains("public const int RateLimitRetries = 3;", StringComparison.Ordinal)
+            && f1201Handler.Contains("RateLimitRetries + 1", StringComparison.Ordinal));
+        Check("F-M1201: die Schleife sendet hoechstens 4-mal und wartet je Versuch erneut",
+            f1201Handler.Contains("for (int attempt = 1; attempt <= maxAttempts; attempt++)", StringComparison.Ordinal)
+            && f1201Handler.IndexOf("for (int attempt = 1; attempt <= maxAttempts; attempt++)", StringComparison.Ordinal)
+               < f1201Handler.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+            && f1201Handler.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+               < f1201Handler.IndexOf("await base.SendAsync", StringComparison.Ordinal));
+        Check("F-M1201: eine 429 ohne Inhalt wird verworfen (Dispose) und wiederholt",
+            f1201Handler.Contains("response.StatusCode == HttpStatusCode.TooManyRequests", StringComparison.Ordinal)
+            && f1201Handler.Contains("response.Dispose()", StringComparison.Ordinal)
+            && f1201Handler.Contains("continue;", StringComparison.Ordinal));
+        Check("F-M1201: Anfragen MIT Inhalt werden nicht wiederholt",
+            f1201Handler.Contains("request.Content == null", StringComparison.Ordinal));
+        Check("F-M1201: die letzte 429 geht an den Aufrufer, verworfen wird nur die wiederholte",
+            f1201Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal) > 0
+            && f1201Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal)
+               < f1201Handler.IndexOf("response.Dispose()", StringComparison.Ordinal));
+        Check("F-M1201: RetryWaitMs in ExternalApiPacer liefert 3x bzw. 9x bzw. 27x PauseMs",
+            f1201Pacer.Contains("public static int RetryWaitMs(int attempt)", StringComparison.Ordinal)
+            && f1201Pacer.Contains("FirstRetryPauseFactor * PauseMs", StringComparison.Ordinal)
+            && f1201Pacer.Contains("SecondRetryPauseFactor * PauseMs", StringComparison.Ordinal)
+            && f1201Pacer.Contains("ThirdRetryPauseFactor * PauseMs", StringComparison.Ordinal));
+        Check("F-M1201: PacingHandler wartet RetryWaitMs mit Task.Delay ab",
+            f1201Handler.Contains("ExternalApiPacer.RetryWaitMs(attempt)", StringComparison.Ordinal)
+            && f1201Handler.Contains("await Task.Delay(waitMs, cancellationToken)", StringComparison.Ordinal));
+        Check("F-M1201: RetryWaitMs ist bei PauseMs 0 ebenfalls 0",
+            f1201Pacer.Contains("_ => 0", StringComparison.Ordinal));
+        Check("F-M1201: jeder Wiederholversuch meldet sich ueber Log",
+            f1201Handler.Contains("public Action<string>? Log { get; set; }", StringComparison.Ordinal)
+            && f1201Handler.Contains("Log?.Invoke(", StringComparison.Ordinal)
+            && f1201Handler.Contains("429 von {host} — Versuch", StringComparison.Ordinal)
+            && f1201Handler.Contains("Warte-Staffel", StringComparison.Ordinal));
+        Check("F-M1201: Log wird in PluginServiceRegistrator an beiden PacingHandler-Instanzen gesetzt",
+            f1201Reg.Split(new[] { "pacing.Log =" }, StringSplitOptions.None).Length - 1 == 2
+            && f1201Reg.Contains("var pacing = new Api.PacingHandler", StringComparison.Ordinal));
+        Check("F-M1201: ExternalApiPacer traegt den dritten Faktor 27x PauseMs",
+            f1201Pacer.Contains("public const int ThirdRetryPauseFactor = 27", StringComparison.Ordinal));
 
         var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
@@ -1995,21 +2039,19 @@ internal static class Program
             && f954Limiter.Contains("TimeSpan warten = anchor.AddMilliseconds(interval) - DateTime.UtcNow;", StringComparison.Ordinal)
             && f954Pipe.Contains("the {Waited} ms left were waited (F-M954)", StringComparison.Ordinal));
 
-        var f953Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
-        var f953Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        Check("F-M953: die Pause nach dem Aufruf ist waehrend der Engine-Schleife ausgesetzt",
-            // Anweisung 10.12.2026: das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf.
-            f953Pacer.Contains("public static IDisposable SuspendForSweep()", StringComparison.Ordinal)
-            && f953Pacer.Contains("if (_suspended.Value)", StringComparison.Ordinal)
-            && f953Pacer.Contains("AsyncLocal<bool> _suspended", StringComparison.Ordinal));
-        Check("F-M953: die Schleife oeffnet die Aussetzung und bezahlt danach einmal",
-            f953Pipe.Contains("Api.ExternalApiPacer.SuspendForSweep()", StringComparison.Ordinal)
-            && f953Pipe.Contains("await RateLimitFuerEintragAsync(item, taktStartTicks, ct)", StringComparison.Ordinal));
-        Check("F-M953: gewartet wird nur die fehlende Differenz zur eingestellten Pause",
-            f953Pipe.Contains("int sollMs = Api.ExternalApiPacer.PauseMs;", StringComparison.Ordinal)
-            && f953Pipe.Contains("int restMs = sollMs - istMs;", StringComparison.Ordinal)
-            && f953Pipe.Contains("await Task.Delay(restMs, ct).ConfigureAwait(false);", StringComparison.Ordinal)
-            && f953Pipe.Contains("the {Soll} ms rate limit is already covered (F-M953)", StringComparison.Ordinal));
+        var f1198Pacer2 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
+        var f1198Pipe2 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1198: der Pacer kennt keinen globalen Anker und keine Schleifen-Aussetzung mehr",
+            f1198Pacer2.Contains("ConcurrentDictionary\u003cstring, DateTime\u003e _lastCallEndUtc", StringComparison.Ordinal)
+            && !f1198Pacer2.Contains("SuspendForSweep", StringComparison.Ordinal)
+            && !f1198Pacer2.Contains("AsyncLocal\u003cbool\u003e _suspended", StringComparison.Ordinal));
+        Check("F-M1198: der Download-Lauf bezahlt keine Pause pro Eintrag",
+            !f1198Pipe2.Contains("RateLimitFuerEintragAsync", StringComparison.Ordinal)
+            && !f1198Pipe2.Contains("Api.ExternalApiPacer.SuspendForSweep", StringComparison.Ordinal)
+            && !f1198Pipe2.Contains("taktStartTicks", StringComparison.Ordinal));
+        Check("F-M1198: der Pacer merkt das Ende jedes Aufrufs je Host",
+            f1198Pacer2.Contains("public static void MarkCallEnd(string key)", StringComparison.Ordinal)
+            && f1198Pacer2.Contains("_lastCallEndUtc[key] = DateTime.UtcNow;", StringComparison.Ordinal));
 
         var f952Daten = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/ScribeDbContext.cs"));
         var f952Diag = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ScribeDiagnosticsController.cs"));
@@ -2209,23 +2251,29 @@ internal static class Program
             && fuell1182.Contains("none of the {Count} track(s) of this language qualifies", StringComparison.Ordinal),
             "eine Spur-Absage steht noch im Fueller");
 
-        // --- T748 (F-M1180): auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprueft -
+        // --- T748 (F-M1180/F-M1202): Staffel-Urteile tragen keine Regel-Fassung mehr, aber alte Zeilen passen weiter
         var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
-        Check("F-M1180: die Staffel-Urteile tragen eine eigene Fassung, alt und neu",
-            speicher1180.Contains("SeasonSignatureVersion = \"|plan=4\"", StringComparison.Ordinal)
-            && speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
-            && System.Text.RegularExpressions.Regex.Matches(
-                   plan1180 + koord1180, @"PackSeasonStore\.SeasonVerdictSignature\(").Count == 4,
-            "nicht alle Stellen fragen die Fassung");
+        Check("F-M1180/F-M1202: die Staffel-Urteile tragen keine Regel-Fassung mehr",
+            !speicher1180.Contains("SeasonSignatureVersion = \"|plan=4\"", StringComparison.Ordinal)
+            && !speicher1180.Contains("public static string SeasonVerdictSignature(", StringComparison.Ordinal)
+            && speicher1180.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && !koord1180.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal)
+            && !plan1180.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal),
+            "die Fassung haengt noch an den Staffel-Urteilen");
 
-        // --- T747 (F-M1179): alte Pack-Urteile werden nach der Regeländerung einmal neu geprueft -------
+        // --- T747 (F-M1179/F-M1202): alte Fuell-Urteile passen weiter, obwohl der Zuschlag wieder weg ist
         var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
-        Check("F-M1179: die Urteils-Version steht auf 3, alte Urteile werden einmal neu geprueft",
-            speicher1179.Contains("FillSignatureVersion = \"|fill=5\"", StringComparison.Ordinal)
-            && speicher1179.Contains("F-M1179", StringComparison.Ordinal),
-            "die Urteils-Version steht nicht auf 3");
+        var koord1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
+        Check("F-M1179/F-M1202: Fuell-Urteile tragen keine Regel-Fassung mehr, alte Zeilen passen trotzdem",
+            !speicher1179.Contains("FillSignatureVersion = \"|fill=5\"", StringComparison.Ordinal)
+            && speicher1179.Contains("public static string PlainSignature(string? signature)", StringComparison.Ordinal)
+            && speicher1179.Contains("StillImpossible(imdbId, season, langTag + FillTagSuffix, seasonSignature", StringComparison.Ordinal)
+            && !koord1179.Contains("PackSeasonStore.FillSignatureVersion", StringComparison.Ordinal)
+            && koord1179.Contains("SeasonPack.LangTag(lang, hi) + FillTagSuffix,", StringComparison.Ordinal)
+            && koord1179.Contains("signatur!,", StringComparison.Ordinal),
+            "der Zuschlag haengt noch an den Fuell-Urteilen");
 
         // --- T746 (F-M1178): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
         var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -2422,7 +2470,7 @@ internal static class Program
             && store604.Contains("f.Written.ToUniversalTime().Ticks", StringComparison.Ordinal));
         Check("F-M604: ein Urteil gilt nur fuer genau dieselbe Signatur — sonst neuer Versuch",
             store604.Contains("public static bool StillImpossible(string imdbId, int season, string langTag, string currentSignature, out string reason)", StringComparison.Ordinal)
-            && store604.Contains("if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))", StringComparison.Ordinal));
+            && store604.Contains("PlainSignature(signature), PlainSignature(currentSignature)", StringComparison.Ordinal));
         Check("F-M604: die Tabelle pack_seasons entsteht beim Start und wird unter demselben Namen gelesen",
             db604.Contains("CREATE TABLE IF NOT EXISTS pack_seasons (", StringComparison.Ordinal)
             && db604.Contains("e.ToTable(\"pack_seasons\");", StringComparison.Ordinal)
@@ -2432,10 +2480,10 @@ internal static class Program
             && up604.Contains("var datei = new System.IO.FileInfo(item.Path);", StringComparison.Ordinal)
             && up604.Contains("dateien.Add((folge, datei.Length, datei.LastWriteTimeUtc));", StringComparison.Ordinal));
         Check("F-M604: Staffel- und Paar-Ebene fragen das gespeicherte Urteil, die Spur-Liste des Stores steckt in der Paar-Signatur",
-            // F-M1180: die Staffel-Signatur traegt seit 26.12.2026 die Fassung der Regel — der Aufruf
-            // reicht sie ueber SeasonVerdictSignature hinein, die Frage bleibt dieselbe.
+            // F-M1202: die Staffel-Signatur wird wieder nackt verglichen; alte Zeilen mit |plan=N passen trotzdem.
             up604.Contains("PackSeasonStore.StillImpossible(\n                    entry.Key.Item1, entry.Key.Item2, Jellyfin.Plugin.SubScribe.Registry.PackSeasonStore.SeasonTag,", StringComparison.Ordinal)
-            && up604.Contains("PackSeasonStore.SeasonVerdictSignature(saisonSignatur), out string altGrund))", StringComparison.Ordinal)
+            && up604.Contains("saisonSignatur, out string altGrund))", StringComparison.Ordinal)
+            && !up604.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal)
             && up604.Contains("string paarSignatur = saisonSignatur + \"|store=\" + mitSprache.Count.ToString", StringComparison.Ordinal));
 
         // --- F-M602: die Schreibvorgaenge eines Laufs werden gebuendelt ------------------------------
@@ -2694,18 +2742,19 @@ internal static class Program
 
         // --- F-M591: derselbe Griff im Download --------------------------------------------------
         var downloadSource591 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
-        Check("F-M591: der Filmweg des Downloads ist gegen einen Timeout abgesichert",
+        Check("F-M591/F-M1200: der Filmweg des Downloads ist gegen einen Timeout abgesichert",
             downloadSource591.Contains("the film record did not answer (client timeout)", StringComparison.Ordinal)
             && downloadSource591.Contains("_letzteFrageOhneAntwort = true;", StringComparison.Ordinal));
-        Check("F-M591: Suchversuch und Hauptsuche fallen bei Timeout auf die naechste Quelle zurueck",
+        Check("F-M591/F-M1200: Suchversuch und Hauptsuche fallen bei Timeout auf die naechste Quelle zurueck",
             downloadSource591.Contains("no answer (client timeout) — the run keeps going with the other sources (F-M591)", StringComparison.Ordinal)
             && downloadSource591.Contains("no answer from the main search (client timeout) — asking the other sources (F-M591)", StringComparison.Ordinal)
             && downloadSource591.Split("catch (OperationCanceledException) when (!ct.IsCancellationRequested)").Length - 1 >= 3);
-        Check("F-M591: erst drei Artikel ohne Antwort irgendeiner Quelle beenden den Lauf",
-            downloadSource591.Contains("private bool _stopRunNoSources;", StringComparison.Ordinal)
-            && downloadSource591.Contains("if (_quellenAusfaelleInFolge >= 3)", StringComparison.Ordinal)
+        Check("F-M1200: es gibt keinen fruehen Lauf-Abbruch nach drei stillen Items; der Ausstieg bei keiner Quelle bleibt",
+            !downloadSource591.Contains("_quellenAusfaelleInFolge", StringComparison.Ordinal)
+            && !downloadSource591.Contains("nothing was searched, the items stay due for the next run (F-M591)", StringComparison.Ordinal)
+            && downloadSource591.Contains("private bool _stopRunNoSources;", StringComparison.Ordinal)
             && downloadSource591.Contains("if (_stopRunNoSources)", StringComparison.Ordinal)
-            && downloadSource591.Contains("nothing was searched, the items stay due for the next run (F-M591)", StringComparison.Ordinal));
+            && downloadSource591.Contains("no download source is left; stopping the run early (F-M592/F-M946)", StringComparison.Ordinal));
 
         // --- F-M590: sofort notieren, Timeout je Quelle ------------------------------------------
         var uploadSource590 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
@@ -2720,11 +2769,11 @@ internal static class Program
             && uploadSource590.Contains("return UploadResult.NoVerdict(\"timeout\");", StringComparison.Ordinal)
             && uploadSource590.Contains("the other source keeps going.", StringComparison.Ordinal)
             && uploadSource590.Contains("// A real abort (user stop, watchdog, restart) — that applies to the whole run.", StringComparison.Ordinal));
-        Check("F-M590: erst drei Spuren ohne Antwort irgendeiner Quelle beenden den Lauf",
-            uploadSource590.Contains("int _quellenAusfaelleInFolge;", StringComparison.Ordinal)
-            && uploadSource590.Contains("bool alleImTimeout = jeQuelle.All(r => !r.Ok && r.Reason == \"timeout\");", StringComparison.Ordinal)
-            && uploadSource590.Contains("if (_quellenAusfaelleInFolge >= 3)", StringComparison.Ordinal)
-            && uploadSource590.Contains("bool alleQuellenWeg = false;", StringComparison.Ordinal));
+        Check("F-M1200: es gibt keinen fruehen Lauf-Abbruch nach drei stillen Tracks; der Ausstieg bei keiner Quelle bleibt",
+            !uploadSource590.Contains("_quellenAusfaelleInFolge", StringComparison.Ordinal)
+            && !uploadSource590.Contains("no upload source answered for", StringComparison.Ordinal)
+            && uploadSource590.Contains("bool alleQuellenWeg = false;", StringComparison.Ordinal)
+            && uploadSource590.Contains("every active source is out of this run", StringComparison.Ordinal));
 
         // --- F-M1170: ein Timeout nimmt EINE Quelle raus, nicht den Lauf --------------------------
         var audited1170 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/AuditedSourceEngine.cs"));
@@ -3918,28 +3967,24 @@ internal static class Program
                     && !downloadSource.Substring(dryStelle - 800, 800).Contains("TransferPauseMsLessFit", StringComparison.Ordinal)
                     && !downloadSource.Substring(dryStelle, 800).Contains("TransferPauseMsLessFit", StringComparison.Ordinal));
 
-                // ---- F-M547: Limits haengen an der externen Anfrage und an der echten Uebertragung ----
+                // ---- F-M1198: der API-Takt gilt je echtem Aufruf je Host --------------------------------
                 string registratorQuelle547 = await File.ReadAllTextAsync(Path.Combine(
                     root, "Jellyfin.Plugin.SubdlSync", "PluginServiceRegistrator.cs")).ConfigureAwait(false);
                 string pacerQuelle = await File.ReadAllTextAsync(Path.Combine(
                     root, "Jellyfin.Plugin.SubdlSync", "Api", "ExternalApiPacer.cs")).ConfigureAwait(false);
                 string handlerQuelle = await File.ReadAllTextAsync(Path.Combine(
                     root, "Jellyfin.Plugin.SubdlSync", "Api", "PacingHandler.cs")).ConfigureAwait(false);
-                Check("F-M547: the API pause sits in every HTTP chain, inside the retry handler",
+                Check("F-M1198: the API pause sits in every HTTP chain, inside the retry handler",
                     registratorQuelle547.Split("new Api.PacingHandler(").Length - 1 == 2,
                     (registratorQuelle547.Split("new Api.PacingHandler(").Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " Kette(n)");
-                // F-M955 (Anweisung 10.12.2026) hat die Richtung gedreht: der Abstand wird VOR dem
-                // Aufruf gehalten, gemessen ab dem Ende des letzten. Die halbe Sekunde ist geblieben.
-                // F-M955 (Korrektur 10.12.2026): die halbe Sekunde ist geblieben. Die Quellen-Ketten
-                // zahlen sie wie bisher NACH der Antwort, nur die TMDb-Kette haelt sie VOR dem Aufruf.
-                Check("F-M547/F-M955: the pause defaults to half a second; sources after the call, TMDb before",
+                Check("F-M1198: the pause defaults to half a second and is waited BEFORE every real call per host",
                     pacerQuelle.Contains("public const int DefaultPauseMs = 500;", StringComparison.Ordinal)
                     && pacerQuelle.Contains("await Task.Delay(warten, ct).ConfigureAwait(false);", StringComparison.Ordinal)
-                    && handlerQuelle.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);", StringComparison.Ordinal)
+                    && handlerQuelle.Contains("await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken)", StringComparison.Ordinal)
                     && handlerQuelle.IndexOf("await ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
                        < handlerQuelle.IndexOf("await base.SendAsync", StringComparison.Ordinal));
-                Check("F-M547: a pause of zero is honoured — the pause can be switched off",
-                    pacerQuelle.Contains("if (ms > 0 && !ct.IsCancellationRequested)", StringComparison.Ordinal)
+                Check("F-M1198: a pause of zero is honoured — the pause can be switched off",
+                    pacerQuelle.Contains("if (ms <= 0)", StringComparison.Ordinal)
                     && pacerQuelle.Contains("Volatile.Write(ref _pauseMs, ms < 0 ? 0 : ms);", StringComparison.Ordinal));
                 Check("F-M547/F-M589/F-M594: the rhythm follows a REAL transfer of THIS track, not a processed file",
                     uploadSource.Contains("bool dieseSpurHochgeladen = false;", StringComparison.Ordinal)
@@ -5961,12 +6006,12 @@ internal static class Program
         var zaehler = new CountingInnerHandler();
         using var taktClient = new HttpClient(
             new Jellyfin.Plugin.SubScribe.Api.ApiSearchCacheHandler(
-                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler, tmdbSlot: true)));
+                new Jellyfin.Plugin.SubScribe.Api.PacingHandler(zaehler)));
         const string TaktUrl = "https://api.themoviedb.org/3/tv/1416?api_key=egal&language=de-DE";
 
-        // F-M955 (Anweisung 10.12.2026: „letzter api call beendet und jetztiger api call start …
-        // vor dem start tun"): der Takt liegt jetzt VOR der Anfrage. Der erste Abruf hat noch keinen
-        // Anker und geht sofort raus; der zweite zahlt den Abstand zum Ende des ersten.
+        // F-M1198 (Anweisung 28.12.2026: „je echtem Aufruf je Host, vor dem Start"): der Takt liegt
+        // VOR der Anfrage. Der erste Abruf hat noch keinen Anker und geht sofort raus; der zweite
+        // zahlt den Abstand zum Ende des ersten.
         var uhr = System.Diagnostics.Stopwatch.StartNew();
         using (var erste = await taktClient.GetAsync(TaktUrl))
         {
@@ -5997,7 +6042,7 @@ internal static class Program
         Jellyfin.Plugin.SubScribe.Api.ApiSearchCache.Clear();
 
         Check(
-            "F-M783/F-M955: a miss pays the API pause — before the call, measured from the last one",
+            "F-M783/F-M1198: a miss pays the API pause — before the call, measured from the last one",
             aufrufeNachFehltreffer == 2 && msErsterAbruf < 300 && msFehltreffer >= 450,
             $"erster Abruf {msErsterAbruf} ms (ohne Anker), zweiter {msFehltreffer} ms (Takt 500 ms)");
         Check(
@@ -6007,9 +6052,9 @@ internal static class Program
         Check(
             "F-M783: the season index and the status probe hang in the same order — shelf outside, pause inside",
             ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "SeasonEpisodeIndex.cs"))
-                .Contains("new ApiSearchCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))", StringComparison.Ordinal)
+                .Contains("                new ApiSearchCacheHandler(\n                    new TransientRetryHandler(\n                        new PacingHandler(new SocketsHttpHandler())))", StringComparison.Ordinal)
             && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ScribeStatusController.cs"))
-                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))", StringComparison.Ordinal),
+                .Contains("new HttpClient(new PacingHandler(new SocketsHttpHandler()))", StringComparison.Ordinal),
             "Ablage aussen, Takt innen — auch dort");
 
 
@@ -6882,9 +6927,9 @@ internal static class Program
             store972.Contains("ToHexString(hash)[..8]", StringComparison.Ordinal),
             "Fingerprint fehlt");
         Check(
-            "F-M972: die Diagnose prueft Plan- und Fuellschluessel",
+            "F-M972/F-M1202: die Diagnose prueft Plan- und Fuellschluessel, der Fuell-Schluessel ist wieder nackt",
             store972.Contains("public static string? DiagnoseAny(", StringComparison.Ordinal)
-            && store972.Contains("FillSignatureVersion", StringComparison.Ordinal)
+            && store972.Contains("Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature)", StringComparison.Ordinal)
             && store972.Contains("langTag + FillTagSuffix", StringComparison.Ordinal),
             "DiagnoseAny deckt beide Schluessel nicht ab");
         Check(

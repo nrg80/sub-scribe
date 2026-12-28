@@ -49,7 +49,7 @@ confirmed `Spent` takes it out for the day; the upload keeps the day-long road b
 
 ## The shapes of a refusal
 
-A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A named overload or a named short trip is a rate limit, retried in place or respaced by the job spacing. A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
+A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A named overload or a named short trip is a transient rate limit: the `PacingHandler` retries a bodyless 429 three times in place, first at 3×, then at 9×, then at 27× the API pause, before it returns the failure (F-M1201). A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
 
 ## The download side
 

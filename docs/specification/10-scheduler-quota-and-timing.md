@@ -28,6 +28,9 @@ A next-day fire anchors on the server's own `reset_at`, never a local midnight g
 
 Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Strich eins und zwei: die Quelle behält ihren Platz. Strich drei: die Quelle verlässt den Lauf und bekommt ein Stundenfeuer nach der Regel aus F-M898 — übernächste volle Stunde plus 5–35 Minuten. Das gilt seit F-M1197 für jede Quelle, auch SubDL; die Zwangspause aus F-M890 ist gefallen. Sofort aus dem Lauf nimmt nur eine Quelle, die ihr Kontingent bestätigt aufgebraucht hat, sich selbst pausiert meldet oder deren Schlüssel abgelehnt wird (F-M829, F-M835). Ein 429, dessen Kontingent-Auskunft noch freie Zeit nennt, ist ein Fehlversuch wie jeder andere. Gemessen in T558.
 
+**(x)** Ein 429 wird vorher dreimal im API-Takt wiederholt — erst mit dem Dreifachen, dann mit dem Neunfachen,
+dann mit dem 27-Fachen des Takts —, bevor er als Fehlschlag zählt (F-M1201).
+
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.
 
 Seit F-M926 liest die Such-Wache das **Tagesfenster derselben Quelle** nach, wenn die gefragte Richtung nicht erschöpft ist. Die Frist geht mit ihrem Fenster in denselben Tages-Topf. Es gibt keinen zweiten Topf und keine zweite Regel. Das Maximum gewinnt wie in F-M902, der Gewinner bekommt danach EINEN Wurf von 30..240 Minuten, und die andere Quelle wartet mit (F-M822). Gemessen in T557.
@@ -199,6 +202,8 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(d)** Beides steht im Protokoll: `engine sweep {Ist} ms, the {Soll} ms rate limit is already covered` oder `engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item`.
 
+**(e)** Aufgehoben durch F-M1198.
+
 **F-M954 [U]:** **Auch der Transferslot wartet nur den Rest — und rechnet mit der eingestellten Rate, nicht mit einem gestreuten Wert.** Betreiber-Anweisung 10.12.2026, wörtlich: „Und das download rate limit ähnlich. Jetziger download gestartet minus Letzter download beendet, wenn dann noch zeit übrig bleibt soll der rest der Transfer aktuell 500/h gewartet werden."
 
 **(a)** Gemessen wird ab dem Ende des letzten echten Transfers bis zum Start des nächsten. Was die Spur dazwischen gearbeitet hat — Auspacken, Tore, Tonabgleich —, zählt als Wartezeit mit.
@@ -215,9 +220,9 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(b)** Die Marke fällt nach der Antwort, auch nach einer Absage: die Anfrage hat stattgefunden und zählt.
 
-**(c)** Die Quellen-Ketten (tvsubtitles, moviesubtitles, SubDL, subsource, os) behalten die Pause NACH der Antwort; für ihre Suchen gilt die Pause je Eintrag (F-M953).
+**(c)** Die Quellen-Ketten (tvsubtitles, moviesubtitles, SubDL, subsource, os) warten seit F-M1198 ebenso VOR dem Aufruf; der Anker liegt je Host.
 
-**(d)** Während einer Engine-Schleife wartet auch die TMDb-Kette nicht (F-M953) — der Eintrag bezahlt am Ende einmal. Die Marke fällt aber auch dort: ein echter TMDb-Aufruf ist ein echter Aufruf.
+**(d)** Die Marke fällt nach jedem echten Aufruf, auch nach einer Absage. Eine Ausnahme für die Engine-Schleife gibt es seit F-M1198 nicht mehr.
 
 **(e)** Der Anker rückt **nur** durch echte Aufrufe. Eine bezahlte Pause rückt ihn nicht, und ein Eintrag, der nichts gefragt hat, rückt ihn auch nicht — sonst würde der nächste Aufruf grundlos warten.
 
@@ -232,6 +237,46 @@ The anchor is static because upload and download share **one** field — otherwi
 **(c)** Der Zähler gilt je Engine-Schleife und beginnt bei jeder bei null. Gemessen vor der Änderung: 246 von 249 Einträgen ohne einen einzigen Aufruf, zusammen 123 s Wartezeit.
 
 **(d)** Die Zeile im Protokoll: `engine sweep {Ist} ms, no engine was asked, nothing is paid`.
+
+**(e)** Aufgehoben durch F-M1198.
+
+**(f)** Der Zähler der Aufrufe je Schleife ist ebenfalls weg (F-M1198): es gibt keine Eintrags-Pauschale mehr, jeder echte Aufruf zahlt seinen eigenen Abstand.
+
+**F-M1198 [U]:** **Das Rate-Limit gilt dem einzelnen Aufruf je Quelle.** Betreiber-Anweisung 28.12.2026, wörtlich: „Api rate limit pro engine (tatsächlicher aufruf) statt pro item".
+
+**(a)** Vor jedem echten Aufruf wird die fehlende Differenz bis `MinCallPauseSec` seit dem Ende des letzten Aufrufs an denselben Host gewartet. Der Anker liegt je Host.
+
+**(b)** Die Pause nach der Antwort (F-M547) und die Pause je Eintrag (F-M953, F-M956) entfallen.
+
+**(c)** Cache-Treffer zahlen nichts: `ApiSearchCacheHandler` sitzt außerhalb der Takt-Kette.
+
+**(d)** Die Regel gilt für Download und Upload; beide nutzen dieselbe Kette.
+
+
+**F-M1199 [U]:** **Ein 429 ist erst ein Strich, wenn zwei Wiederholungen im API-Takt nichts gebracht haben.** Betreiber-Anweisung 28.12.2026, wörtlich: „429 bis zu 2 mal mit api rate limit timen, dann erster strike" und „Für alle engines". Aufgehoben durch F-M1201.
+
+**(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der Takt-Handler die Anfrage bis zu zweimal. Die erste Wiederholung wartet das Doppelte des API-Takts (2 × `MinCallPauseSec`, bei 0,5 s also 1,0 s), die zweite das Vierfache (4 × = 2,0 s).
+
+**(b)** Erst wenn auch der dritte Versuch mit 429 endet, geht die 429 an den Aufrufer zurück und zählt als Fehlschlag (F-M927).
+
+**(c)** Die Regel sitzt im `PacingHandler` und gilt damit für jede Kette und jede Quelle.
+
+**(d)** Anfragen mit Inhalt (POST/PUT) werden nicht wiederholt.
+
+**(e)** Ist `MinCallPauseSec` auf 0 gesetzt, entfällt die zusätzliche Wartezeit; die Schleife läuft dann sofort weiter.
+
+
+**F-M1201 [U]:** **Ein 429 wird dreimal im API-Takt wiederholt — 3×, 9×, 27× des Takts —, dann zählt er als erster Strich.** Betreiber-Anweisung 28.12.2026, wörtlich: „Die 429er response anders staffeln. Im vielfachen von api rate limit: 3 x, 9x, 27x, erster strike". Verweis auf T763, T745 und T589.
+
+**(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der `PacingHandler` die Anfrage bis zu dreimal. Die erste Wiederholung wartet das Dreifache des API-Takts (3 × `MinCallPauseSec`, bei 0,5 s also 1,5 s), die zweite das Neunfache (9 × = 4,5 s) und die dritte das 27-Fache (27 × = 13,5 s).
+
+**(b)** Erst wenn auch der vierte Versuch mit 429 endet, geht die 429 unverworfen an den Aufrufer zurück und zählt als Fehlschlag (F-M927).
+
+**(c)** Die Regel sitzt im `PacingHandler` und gilt damit für jede Kette und jede Quelle.
+
+**(d)** Anfragen mit Inhalt (POST/PUT) werden nicht wiederholt.
+
+**(e)** Ist `MinCallPauseSec` auf 0 gesetzt, entfällt die zusätzliche Wartezeit; die Schleife läuft dann sofort weiter.
 
 
 **F-M959 [U]:** **Es gibt keinen Lang-Stempel.** Betreiber-Klarstellung 10.12.2026, wörtlich: „Wir haben gar keinen lang stempel mehr".

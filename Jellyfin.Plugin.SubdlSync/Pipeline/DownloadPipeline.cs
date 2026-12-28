@@ -852,9 +852,6 @@ public sealed class DownloadPipeline : IDisposable
 
     /// <summary>F-M592: sources that failed in this run.</summary>
 
-    /// <summary>F-M591: how many sources of this item stayed without an answer.</summary>
-    private int _quellenOhneAntwortInDiesemItem;
-
     /// <summary>
     /// F-M847: the sources whose fetch allowance was already read once in THIS run. The question
     /// costs a call at some sources (opensubtitles.com asks its account), and asking it per item
@@ -870,13 +867,7 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private readonly HashSet<string> _suchKontingentGelesen = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// F-M591: items in a row in which NO source answered. Only then does the run end —
-    /// a single dead site is a failure of that source, not an abort.
-    /// </summary>
-    private int _quellenAusfaelleInFolge;
-
-    /// <summary>F-M591: the run ends because no source answers any more (not: allowance).</summary>
+    /// <summary>F-M1200/F-M592: the run ends because no source is left, not because a few items stayed silent.</summary>
     private bool _stopRunNoSources;
 
     /// <summary>
@@ -1995,72 +1986,6 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private TimeSpan _seasonMissTtl;
 
-    /// <summary>
-    /// F-M953: the entry's rate limit — paid ONCE, measured across the whole engine loop.
-    /// <para>
-    /// Operator order 10.12.2026, verbatim: "the api rate limit applies globally across all searches of the
-    /// engines for the respective item. I.e.: engine 6 ended minus engine 1 started. If then the rate limit is
-    /// not yet used up, wait the difference." The pause after the individual call
-    /// is suspended for the duration of the loop (<see cref="Api.ExternalApiPacer.SuspendForSweep"/>);
-    /// here only what is still missing up to the configured pause is waited. An entry whose search
-    /// took longer anyway does not wait at all.
-    /// </para>
-    /// </summary>
-    /// <param name="item">The entry — only for the log.</param>
-    /// <param name="startTicks">The start mark of the engine loop.</param>
-    /// <param name="ct">Cancellation token of the run.</param>
-    /// <returns>A task that completes after the rest of the pause.</returns>
-    private async Task RateLimitFuerEintragAsync(BaseItem item, long startTicks, CancellationToken ct)
-    {
-        int sollMs = Api.ExternalApiPacer.PauseMs;
-        if (sollMs <= 0)
-        {
-            return;
-        }
-
-        int istMs = (int)System.Diagnostics.Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
-        int restMs = sollMs - istMs;
-        string datei = Path.GetFileName(item.Path ?? item.Name);
-
-        // F-M956 (operator order 10.12.2026, on the question about the idle time: "Yes"): if no
-        // source was really asked — everything skipped inside the refetch window, all sources switched off —,
-        // then there is nothing to pay either. Measured 10.12.2026: 246 of 249 entries had not a
-        // single call and together burned 123 s.
-        if (Api.ExternalApiPacer.SweepCalls == 0)
-        {
-            LogUtil.PerItem(
-                _config.LogMode,
-                _logger,
-                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, no engine was asked, nothing is paid (F-M956)",
-                datei,
-                istMs);
-            return;
-        }
-
-        if (restMs <= 0)
-        {
-            LogUtil.PerItem(
-                _config.LogMode,
-                _logger,
-                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, the {Soll} ms rate limit is already covered (F-M953)",
-                datei,
-                istMs,
-                sollMs);
-            return;
-        }
-
-        LogUtil.PerItem(
-            _config.LogMode,
-            _logger,
-            "[Sub Scribe-D] {File} — engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item (F-M953)",
-            datei,
-            istMs,
-            restMs,
-            sollMs);
-
-        await Task.Delay(restMs, ct).ConfigureAwait(false);
-    }
-
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)
     {
         string? mediaPath = item.Path;
@@ -2862,21 +2787,15 @@ public sealed class DownloadPipeline : IDisposable
         // the status of the site and the number of hits.
         var antworten = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        // F-M591: which sources did not answer at all in THIS item.
+        // F-M1200: which sources did not answer at all in THIS item. A silent item is no
+        // verdict; the per-source strike ladder handles a dead site.
         var ohneAntwort = new List<string>();
-        _quellenOhneAntwortInDiesemItem = 0;
 
         // F-M829: which scheduled source was not even asked in this item because it had already
         // failed in the run. That too is no answer — and thus no verdict that may be
         // stamped.
         int uebersprungeneQuellen = 0;
         var kuerzlichGefragt = new List<string>();   // F-M949: this source has already seen the entry
-
-        // F-M953 (operator order 10.12.2026): the rate limit applies to the ENTRY, not to
-        // each call. The clock runs from the first engine, the pause after the individual call is
-        // suspended for the duration of the loop — the payment happens once below, and only the difference.
-        long taktStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-        using IDisposable taktAussetzung = Api.ExternalApiPacer.SuspendForSweep();
 
         foreach (var engine in quellenReihenfolge)
         {
@@ -2942,7 +2861,6 @@ public sealed class DownloadPipeline : IDisposable
                         "[{Source}-D] {File} — no answer from the main search (client timeout) — asking the other sources (F-M591).",
                         Api.Endpoints.Provenance.Name(quelle), Path.GetFileName(mediaPath));
                     _letzteFrageOhneAntwort = true;
-                    _quellenOhneAntwortInDiesemItem++;
                     await MerkeNichtantwortAsync(key, ct, summary).ConfigureAwait(false); // F-M941
                     continue;
                 }
@@ -3146,12 +3064,6 @@ public sealed class DownloadPipeline : IDisposable
             _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949
         }
 
-        // F-M953: the loop is over — whatever rate limit is still open is waited for ONCE
-        // here. If the entry was slower than the pause anyway (page fetch, network), there is nothing
-        // to do: "engine 6 ends minus engine 1 starts" already covers the limit.
-        await RateLimitFuerEintragAsync(item, taktStartTicks, ct).ConfigureAwait(false);
-        taktAussetzung.Dispose();
-
         // F-M663/F-M664: the HI hits stay in their baskets. They depend on the same condition as
         // the SubDL HI pool: without `DownloadHearingImpaired` there is no HI side to fill, so
         // nothing is read either (and the case "HI version as main track" does not arise, as with SubDL).
@@ -3163,25 +3075,9 @@ public sealed class DownloadPipeline : IDisposable
             hiProQuelle.Clear();
         }
 
-        // F-M591: if NONE of the sources asked answered, that is an outage of the sites and no
-        // verdict about the movie. Only three items in a row end the run — otherwise it would
-        // run for hours against dead sites.
-        if (gefragteQuellen.Count > 0 && ohneAntwort.Count >= gefragteQuellen.Count)
-        {
-            _quellenAusfaelleInFolge++;
-            if (_quellenAusfaelleInFolge >= 3)
-            {
-                _stopRunNoSources = true;
-                _logger.LogWarning(
-                    "[Sub Scribe-D] no source answered for {N} item(s) in a row — stopping the run early; nothing was searched, the items stay due for the next run (F-M591).",
-                    _quellenAusfaelleInFolge);
-            }
-        }
-        else if (gefragteQuellen.Count > 0)
-        {
-            _quellenAusfaelleInFolge = 0;
-        }
-
+        // F-M591/F-M1200: a silent item is no verdict about the movie. The run ends only when no
+        // source is left (F-M592/F-M946); the per-source strike ladder handles a dead site.
+        //
         // F-M47: search performed (success OR no-candidates) — start the per-item
         // refetch clock. Items with missing languages get re-searched after the
         // configured interval; new arrivals pass immediately. 5xx errors don't count

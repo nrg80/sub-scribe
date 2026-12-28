@@ -166,7 +166,8 @@ paid per archive and not per subtitle, so an archive already on disk pays nothin
 At the limit the site answers `daily_limit` or `api_download_limit` in plain words, and that answer carries no
 rate header and no retry window. Three shapes are told apart because they need three different reactions. A
 rate header can arrive and name the exact reset. The site can be briefly overloaded or rate-limited for
-seconds. Or the body names the spent allowance, and the numbers have to be read from `/api/v2/me` afterwards
+seconds; the `PacingHandler` retries that case three times at 3×, then 9×, then 27× the API pause before it counts as a
+failure (F-M1201). Or the body names the spent allowance, and the numbers have to be read from `/api/v2/me` afterwards
 (F-M238). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
 as its anchor when the answer or that read carries one.
 

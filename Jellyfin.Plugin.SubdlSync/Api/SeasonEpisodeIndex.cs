@@ -103,7 +103,7 @@ public static class SeasonEpisodeIndex
             var client = new HttpClient(
                 new ApiSearchCacheHandler(
                     new TransientRetryHandler(
-                        new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))))
+                        new PacingHandler(new SocketsHttpHandler()))))
             {
                 Timeout = TimeSpan.FromSeconds(30),
             };

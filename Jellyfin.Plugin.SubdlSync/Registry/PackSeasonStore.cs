@@ -37,25 +37,6 @@ public static class PackSeasonStore
     /// <summary>Season-level verdict (no language): the release groups do not cover the season.</summary>
     public const string SeasonTag = "";
 
-    /// <summary>
-    /// F-M1180 (26.12.2026): version of the SEASON verdicts. A season verdict ("this season is no pack
-    /// at all") rests on the season's file signature alone and closed the whole season before any
-    /// language was looked at. When the RULES change it says nothing about the new rules: measured in
-    /// the production run of 26.12.2026, 530 pairs stood closed by such a verdict written under the old
-    /// rule (one quality and one frame rate across the season, F-M442 old), and no container was built.
-    /// With this version in the key every old season verdict is re-judged ONCE. Nothing is deleted.
-    /// </summary>
-    public const string SeasonSignatureVersion = "|plan=4";
-
-    /// <summary>
-    /// F-M1180: the signature a season verdict is written and read with — the season's file signature
-    /// plus the version of the rule that judged it.
-    /// </summary>
-    /// <param name="seasonSignature">The signature of the season (air count, size and date per file).</param>
-    /// <returns>The signature including the rule version.</returns>
-    public static string SeasonVerdictSignature(string seasonSignature)
-        => (seasonSignature ?? string.Empty) + SeasonSignatureVersion;
-
     /// <summary>No pack can be formed for this season and signature.</summary>
     public const string NoPack = "no-pack";
 
@@ -63,7 +44,7 @@ public static class PackSeasonStore
     public const string PackPossible = "pack";
 
     /// <summary>
-    /// F-M657: namespace of the FILLING. The collector writes its verdict ("no pack, because episode N cannot
+    /// F-M657/F-M658: namespace of the FILLING. The collector writes its verdict ("no pack, because episode N cannot
     /// join") under this suffix, because it only knows the season signature; the plan previously
     /// asked exclusively its own namespace and never saw the verdict. Both sides now
     /// ask via <see cref="StillImpossibleAny"/>.
@@ -71,22 +52,42 @@ public static class PackSeasonStore
     public const string FillTagSuffix = "|fill";
 
     /// <summary>
-    /// F-M658: version of the fill verdicts. A verdict that rests on a wrongly formed track position
-    /// ("extraction failed" because ffmpeg delivered 234) must not persist once the
-    /// error is fixed — the files have not changed, so the signature would be the same.
-    /// With this version in the key, old verdicts are re-checked once.
+    /// F-M1202: removes an appended rule version suffix from a stored signature. Between 26.12.2026
+    /// and 28.12.2026 the season verdicts carried <c>|plan=N</c> and the fill verdicts <c>|fill=N</c>;
+    /// those rows stay in the store and are not migrated. The comparison ignores the suffix on both
+    /// sides, so that an old row with a suffix still matches a new plain signature. Nothing is deleted.
     /// </summary>
-    /// <para>
-    /// F-M1179 (26.12.2026): the pack rules themselves changed — one release group decides the season
-    /// (F-M442, variant A) and the pre-inquiry before the extraction is withdrawn (F-M600). A verdict
-    /// written under the old rules ("episode N cannot join") says nothing about the new ones, yet it
-    /// closed the pair for ever: measured in the production run of 26.12.2026, 1,020 of the planned
-    /// pairs stood closed by such a stored verdict and no container was built at all.
-    /// With the version in the key, every old verdict is re-judged ONCE; the members and the markers
-    /// stay, nothing is deleted.
-    /// </para>
-    /// </summary>
-    public const string FillSignatureVersion = "|fill=5";
+    /// <param name="signature">The signature, possibly with a trailing rule version suffix.</param>
+    /// <returns>The signature without any trailing rule version suffix.</returns>
+    public static string PlainSignature(string? signature)
+    {
+        if (string.IsNullOrEmpty(signature))
+        {
+            return string.Empty;
+        }
+
+        string s = signature;
+        while (true)
+        {
+            int pipe = s.LastIndexOf('|');
+            if (pipe < 0)
+            {
+                break;
+            }
+
+            string rest = s[(pipe + 1)..];
+            if ((rest.StartsWith("plan=", StringComparison.Ordinal) || rest.StartsWith("fill=", StringComparison.Ordinal))
+                && int.TryParse(rest.AsSpan(5), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            {
+                s = s[..pipe];
+                continue;
+            }
+
+            break;
+        }
+
+        return s;
+    }
 
     private static readonly object Gate = new();
 
@@ -251,11 +252,12 @@ public static class PackSeasonStore
             return false;
         }
 
-        if (!string.Equals(signature, currentSignature, StringComparison.Ordinal))
+        if (!string.Equals(PlainSignature(signature), PlainSignature(currentSignature), StringComparison.Ordinal))
         {
-            // F-M1026: THE line that has been missing for weeks. The verdict is there, but its signature no
+            // F-M1026/F-M1202: THE line that has been missing for weeks. The verdict is there, but its signature no
             // longer matches — here both versions stand side by side so that the difference can be
-            // named instead of guessed.
+            // named instead of guessed. Old rows with a rule suffix (|plan=N or |fill=N) are compared
+            // without that suffix; nothing is deleted.
             Pipeline.LogUtil.Detail(
                 Logger,
                 "[Sub Scribe] verdict lookup \"{Key}\": row found, signature differs — stored \"{Stored}\" / now \"{Now}\" (F-M1026)",
@@ -268,10 +270,11 @@ public static class PackSeasonStore
     }
 
     /// <summary>
-    /// F-M657: asks BOTH namespaces — the plan's (language tag, signature with store count) and
+    /// F-M657/F-M1202: asks BOTH namespaces — the plan's (language tag, signature with store count) and
     /// the filling's (language tag + <see cref="FillTagSuffix"/>, pure season signature). A verdict that
     /// arose during collection previously applied only to the collector; the plan checked the same pair
-    /// against the files again in the next run.
+    /// against the files again in the next run. Old fill rows with a <c>|fill=N</c> suffix still match
+    /// because the comparison ignores the suffix; nothing is deleted.
     /// </summary>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
@@ -293,7 +296,7 @@ public static class PackSeasonStore
             return true;
         }
 
-        if (StillImpossible(imdbId, season, langTag + FillTagSuffix, seasonSignature + FillSignatureVersion, out reason))
+        if (StillImpossible(imdbId, season, langTag + FillTagSuffix, seasonSignature, out reason))
         {
             fromFill = true;
             return true;
@@ -324,7 +327,7 @@ public static class PackSeasonStore
         string planSignatur = seasonSignature + "|store="
             + storedTracks.ToString(CultureInfo.InvariantCulture);
         string? plan = Diagnose(imdbId, season, langTag, planSignatur);
-        string? fill = Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature + FillSignatureVersion);
+        string? fill = Diagnose(imdbId, season, langTag + FillTagSuffix, seasonSignature);
         if (plan == null && fill == null)
         {
             return null;

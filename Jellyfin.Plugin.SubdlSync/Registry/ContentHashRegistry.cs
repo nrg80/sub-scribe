@@ -2868,7 +2868,7 @@ public sealed class ContentHashRegistry : IDisposable
             ?.Signature;
 
         return string.IsNullOrWhiteSpace(gespeichert)
-               || string.Equals(gespeichert, signature, StringComparison.Ordinal);
+               || string.Equals(PackSeasonStore.PlainSignature(gespeichert), PackSeasonStore.PlainSignature(signature), StringComparison.Ordinal);
     }
 
     /// <summary>

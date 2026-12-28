@@ -50,9 +50,9 @@
 
 **T299:** The pause hangs on the track (F-M589): the flag is set per candidate, the file flag no longer carries a pause, and it stays at exactly one transfer pause in the path. **3 checks** in `endpoints` (272 → 275). The F-M547 check now asks the track flag.
 
-**T300:** Note immediately and timeout per source (F-M590): the mark is written immediately after the source's answer. A timeout without a set `ct` becomes a failure of that source instead of a run abort, and only three tracks without an answer from any source end the run. **3 checks** in `endpoints` (275 → 278).
+**T300:** Note immediately and timeout per source (F-M590/F-M1200): the mark is written immediately after the source's answer. A timeout without a set `ct` becomes a failure of that source instead of a run abort; the run no longer ends after three tracks without an answer. **3 checks** in `endpoints` (275 → 278).
 
-**T301:** Timeout per source also in the download (F-M591): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on, and only three items without an answer from any source end the run. **3 checks** in `endpoints` (278 → 281).
+**T301:** Timeout per source also in the download (F-M591/F-M1200): the movie path is guarded, and search attempt and main search as well. A real cancellation flies on; the run no longer ends after three items without an answer. **3 checks** in `endpoints` (278 → 281).
 
 **T302:** File fetch and reports guarded against timeout, dead sources stay out (F-M592): the fetch falls back to the next candidate. `MerkeQuelleTot` carries the failed sources for the rest of the run; without a remaining source the run ends, and open reports are deferred. **3 checks** in `endpoints` (281 → 284). Seit **F-M927** trägt die Prüfung die neue Signatur mit (`sofort`), und die Leiter steht in T558.
 
@@ -126,7 +126,7 @@
 
 **T747:** Alte Pack-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1179). **1 Prüfung** in `endpoints`: die Urteils-Version steht auf 3.
 
-**T748:** Auch die Staffel-Urteile werden nach der Regeländerung einmal neu geprüft (F-M1180). **1 Prüfung** in `endpoints`: die Fassung steht auf `|plan=2`, und alle vier Stellen — eine Lesestelle und drei Schreibstellen — fragen sie.
+**T748:** Die Staffel-Urteile tragen keine Regel-Fassung mehr, alte Zeilen mit `|plan=N` passen weiter (F-M1180/F-M1202). **1 Prüfung** in `endpoints`: die Konstante `|plan=4` ist weg, `SeasonVerdictSignature` ist weg, und UploadPipeline/SeasonPackCoordinator uebergeben die nackte Signatur; `PlainSignature` vergleicht beidseitig ohne Zuschlag.
 
 **T749:** Entscheidend sind Pack und Sprache, nicht eine einzelne Spur (F-M1182). **1 Prüfung** in `endpoints`: keine Spur-Absage und keine Positionsprüfung mehr im Füller, die Sprach-Absage steht.
 
@@ -155,3 +155,5 @@
 **T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
 
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
+
+**T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.

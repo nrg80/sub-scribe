@@ -2451,14 +2451,19 @@ internal static class Program
             "F-M812: der Takt kommt aus MinCallPauseSec, 0 schaltet ihn ab");
 
         string pacing = File.ReadAllText(Path.Combine(plugin, "Api", "PacingHandler.cs"));
-        // F-M955 (Anweisung 10.12.2026): der Abstand wird VOR der Anfrage gewartet, gemessen ab dem
-        // Ende des letzten Aufrufs — die Marke faellt nach der Antwort, auch nach einer Absage.
-        Check(pacing.Contains("await ExternalApiPacer.AfterCallAsync(cancellationToken)", StringComparison.Ordinal),
-            "F-M812: die Pause wird nach JEDER Antwort gezogen, auch nach einer Absage");
-        // F-M955 (Korrektur 10.12.2026: "api call difference dedicated to tmdb calls") — der Slot vor
-        // dem Aufruf gehoert der TMDb-Kette; eine Quellen-Kette fordert ihn nicht an.
-        Check(!pacing.Contains("tmdbSlot: true", StringComparison.Ordinal),
-            "F-M955: der Slot vor dem Aufruf ist der TMDb-Kette vorbehalten");
+        // F-M1198 (Anweisung 28.12.2026): der Takt gilt je echtem Aufruf je Host. Der Abstand wird
+        // VOR der Anfrage gewartet, gemessen ab dem Ende des letzten Aufrufs — die Marke faellt
+        // nach der Antwort, auch nach einer Absage.
+        Check(pacing.Contains("await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken)", StringComparison.Ordinal),
+            "F-M812/F-M1198: die Pause wird VOR jedem echten Aufruf je Host gewartet");
+        Check(pacing.IndexOf("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal)
+               < pacing.IndexOf("await base.SendAsync", StringComparison.Ordinal),
+            "F-M812/F-M1198: der Takt sitzt VOR dem eigentlichen Request");
+        Check(pacing.Contains("ExternalApiPacer.MarkCallEnd(host)", StringComparison.Ordinal)
+              && pacing.Contains("catch", StringComparison.Ordinal),
+            "F-M812/F-M1198: die Marke faellt nach der Antwort, auch bei einer Absage");
+        Check(!pacing.Contains("tmdbSlot", StringComparison.Ordinal),
+            "F-M812/F-M1198: der PacingHandler unterscheidet nicht mehr zwischen TMDb und Quellen");
 
         // Die Trennung selbst: der Takt kennt weder Abruf noch Kontingent noch Abgabe.
         foreach (var verboten in new[] { "Quota", "Download", "Upload", "SourceQuotaState" })
@@ -2470,15 +2475,11 @@ internal static class Program
         // Das Kontingent haengt an Abruf und Abgabe, nicht am Takt.
         Check(laufDatei.Contains("WaitOutDailyLimitAsync", StringComparison.Ordinal),
             "F-M812: das Tageskontingent bremst den Abruf (WaitOutDailyLimitAsync), nicht die Anfrage");
-        // F-M953 (Anweisung 10.12.2026) hat die eine Ausnahme geschaffen: der Lauf setzt die Pause
-        // fuer die Dauer der Engine-Schleife aus und bezahlt sie danach EINMAL fuer den Eintrag.
-        // Der Takt sitzt weiter in der Kette — der Lauf beruehrt ihn nur noch an dieser einen Stelle,
-        // und dort nur, um die Differenz zu warten. Jede andere Beruehrung bleibt verboten.
-        Check(laufDatei.Contains("ExternalApiPacer.", StringComparison.Ordinal)
-            && laufDatei.Contains("Api.ExternalApiPacer.SuspendForSweep()", StringComparison.Ordinal),
-            "F-M812: der Takt sitzt in der Kette — der Lauf setzt ihn nur fuer die Engine-Schleife aus (F-M953)");
-        Check(!laufDatei.Contains("ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal),
-            "F-M812: der Lauf zieht die Pause nicht selbst nach Aufrufen — das tut die Kette");
+        Check(!laufDatei.Contains("ExternalApiPacer.SuspendForSweep", StringComparison.Ordinal),
+            "F-M812/F-M1198: der Lauf setzt den Takt nicht mehr fuer die Engine-Schleife aus");
+        Check(!laufDatei.Contains("ExternalApiPacer.AfterCallAsync", StringComparison.Ordinal)
+              && !laufDatei.Contains("ExternalApiPacer.WaitForApiSlotAsync", StringComparison.Ordinal),
+            "F-M812/F-M1198: der Lauf zieht die Pause nicht selbst — das tut die Kette je Aufruf");
 
         // Die Quellen bekommen ihre Kette aus derselben Stelle, also mit Takt.
         string ablauf = File.ReadAllText(Path.Combine(plugin, "Pipeline", "DownloadPipeline.cs"));

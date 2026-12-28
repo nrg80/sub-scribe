@@ -9,6 +9,8 @@
 // Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
+using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,62 +18,89 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M547: advances <see cref="ExternalApiPacer"/> after EVERY external request — one place for all
-/// sources.
+/// F-M1198: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
+/// F-M1199/F-M1201: a 429 is retried up to three times inside the same API pacing before it counts as a strike.
 /// <para>
-/// The handler sits INSIDE, directly above the <c>SocketsHttpHandler</c> and below
-/// <c>TransientRetryHandler</c>. That way every single attempt is paid for: a retry
-/// is one more real request and must not come free. A DelegatingHandler was chosen deliberately
-/// instead of pauses at the call sites — the callers are SubDL (15 places), TMDb (13),
-/// tvsubtitles and moviesubtitles; a forgotten place would be a silent exception, and new sources
-/// inherit the rule here without any action of their own.
+/// The handler sits inside the chain, directly above the transport handler. The pause is waited
+/// BEFORE the request goes out and the anchor is set AFTER the response (or exception) returns.
+/// A cache handler that wraps this handler therefore never pays for a cache hit.
 /// </para>
 /// </summary>
 public sealed class PacingHandler : DelegatingHandler
 {
     /// <summary>
+    /// Number of retries for HTTP 429 responses before the status is handed back to the caller.
+    /// F-M1201: three retries, i.e. four attempts total.
+    /// </summary>
+    public const int RateLimitRetries = 3;
+
+    /// <summary>
+    /// Optional log channel for retry lines, wired by the registrator like <see cref="TransientRetryHandler.Log"/>.
+    /// </summary>
+    public Action<string>? Log { get; set; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PacingHandler"/> class.
     /// </summary>
     /// <param name="inner">The handler that performs the actual request.</param>
-    /// <param name="tmdbSlot">F-M955: only the TMDb chain keeps the gap BEFORE the call
-    /// (<c>true</c>). The source chains pay after the response as before; for them the pause
-    /// per entry applies (F-M953).</param>
-    public PacingHandler(HttpMessageHandler inner, bool tmdbSlot = false)
+    public PacingHandler(HttpMessageHandler inner)
         : base(inner)
     {
-        _tmdbSlot = tmdbSlot;
     }
-
-    /// <summary>F-M955: whether this chain keeps the gap before the call.</summary>
-    private readonly bool _tmdbSlot;
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        // F-M955 (operator correction 10.12.2026: "api call difference dedicated to tmdb calls was
-        // meant"): ONLY the TMDb chain keeps the gap BEFORE the call — "last api call finished
-        // and current api call starts", only the missing difference. During an engine loop
-        // (F-M953) it does not wait; there the entry pays once at the end.
-        if (_tmdbSlot)
+        string host = string.IsNullOrWhiteSpace(request.RequestUri?.Host)
+            ? "default"
+            : request.RequestUri.Host.ToLowerInvariant();
+
+        int maxAttempts = RateLimitRetries + 1;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken).ConfigureAwait(false);
-        }
+            await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken).ConfigureAwait(false);
 
-        ExternalApiPacer.NoteCallStarted();   // F-M956: a real call is going out now
+            HttpResponseMessage response;
+            try
+            {
+                response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                ExternalApiPacer.MarkCallEnd(host);
+            }
+            catch
+            {
+                ExternalApiPacer.MarkCallEnd(host);
+                throw;
+            }
 
-        var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
+            bool hasNoBody = request.Content == null;
+            if (isRateLimited && hasNoBody)
+            {
+                bool canRetry = attempt < maxAttempts;
+                int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
+                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199/F-M1201)");
 
-        if (_tmdbSlot)
-        {
-            // F-M955: the mark sets the END of the request — also on an error status, because the
-            // request did take place.
-            ExternalApiPacer.MarkCallEnd();
+                if (!canRetry)
+                {
+                    return response;
+                }
+
+                response.Dispose();
+
+                if (waitMs > 0)
+                {
+                    await Task.Delay(waitMs, cancellationToken);
+                }
+
+                continue;
+            }
+
             return response;
         }
 
-        // The source chains: the pause AFTER the response as before, also on an error status.
-        await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);
-        return response;
+        // The loop always returns or continues; this path is unreachable.
+        throw new InvalidOperationException("PacingHandler retry loop exited without a response.");
     }
 }
+
