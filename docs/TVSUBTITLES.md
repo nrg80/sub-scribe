@@ -296,3 +296,7 @@ tick). The split by quota capability (F-M1130) and the forced pause (F-M890) hav
 F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
 strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
 as a fault immediately.
+
+F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
+returned Transient fault; caller cancellation is rethrown and not counted.

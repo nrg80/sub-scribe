@@ -3086,12 +3086,14 @@ internal static class Program
 
         Check(pipeline835.Contains("grund.Kind is Sources.SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal),
             "F-M871: stumm (Bremse, abgelehnter Schluessel) wirft die Quelle weiterhin sofort aus dem Lauf");
-        int fehlerZweig = pipeline835.IndexOf("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal);
-        string fehlerBlock = fehlerZweig >= 0 ? pipeline835.Substring(fehlerZweig, 1400) : string.Empty;
+        int fehlerZweig = pipeline835.IndexOf("int striche = Strich(name);", StringComparison.Ordinal);
+        string fehlerBlock = fehlerZweig >= 0
+            ? pipeline835.Substring(Math.Max(0, fehlerZweig - 400), Math.Min(1000, pipeline835.Length - Math.Max(0, fehlerZweig - 400)))
+            : string.Empty;
         Check(fehlerBlock.Length > 0
-              && fehlerBlock.Contains("int striche = Strich(name);", StringComparison.Ordinal)
+              && fehlerBlock.Contains("if (answer.Fault is { Kind: Sources.SourceFault.Transient }", StringComparison.Ordinal)
               && fehlerBlock.Contains("if (striche >= FehlschlaegeBisAusfall)", StringComparison.Ordinal),
-            "F-M871: erst der dritte Fehlschlag nimmt die Quelle aus dem Lauf");
+            "F-M871: der Streich-Zweig prueft nach drei Fehlschlaegen das Aus fuer die Quelle");
 
         string msub = File.ReadAllText(Path.Combine(plugin, "Sources", "Msub", "MsubEngine.cs"));
         Check(msub.Contains("public static string? LetzteAntwort", StringComparison.Ordinal)
