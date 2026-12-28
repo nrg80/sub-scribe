@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.15",
-        "changelog": "v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).",
+        "version": "12.4.4.16",
+        "changelog": "v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as \"x of y\" under the workers; arrivals and fire runs reset nothing (F-M1213).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.15-dev/Jellyfin.Plugin.SubdlSync_12.4.4.15.zip",
-        "checksum": "ce3e7f3961f4a68ed00b382744017276",
-        "timestamp": "2026-12-28T20:16:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.16-dev/Jellyfin.Plugin.SubdlSync_12.4.4.16.zip",
+        "checksum": "10a69bced72075c1c96e5b5e6b6ba9e2",
+        "timestamp": "2026-12-28T22:54:06Z"
       }
     ]
   }
