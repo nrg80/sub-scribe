@@ -1502,8 +1502,8 @@ public sealed class SeasonPackCoordinator
         // memo. Both containers carry the same content, thus the same fingerprint.
         string fingerprint = SeasonPack.PackHash(subdlFiles.Select(f => ContentHashRegistry.ComputeHash(f.Srt)));
 
-        // F-M1203: the pack name follows the season release form; the release list is computed once
-        // and reused so the zip name and the release entry agree.
+        // F-M1204: the pack name is short (imdb id, season, language, SDH); the release list still
+        // carries the season release form because SubDL titles the pack after releases[0].
         var releases = PackReleases(ordered, key);
 
         return new PackPlan(
@@ -1515,7 +1515,7 @@ public sealed class SeasonPackCoordinator
             subdlFiles,
             tvstFiles,
             releases,
-            SeasonPack.Name(seriesName, key.ImdbId, key.Season, releases[0], fingerprint, key.Lang, key.Hi),
+            SeasonPack.Name(key.ImdbId, key.Season, key.Lang, key.Hi),
             fingerprint,
             // F-M647: the second container stands BEFORE the slot — built from the same members, so that
             // in the tick only the sending remains.

@@ -3145,8 +3145,8 @@
   "T765": {
    "suite": "endpoints",
    "checks": 4,
-   "requirement": "F-M1203",
-   "title": "Pack-ZIP, Pack-Mitglied und Laengenschutz folgen der Release-Form"
+   "requirement": "F-M1204",
+   "title": "Pack-ZIP kurz, Pack-Mitglied und Laengenschutz"
   },
   "T762": {
    "suite": "gui-structure",
@@ -3168,9 +3168,9 @@
   },
   "T766": {
    "suite": "seasonpack",
-   "checks": 13,
-   "requirement": "F-M1203",
-   "title": "Pack-ZIP und Pack-Mitglied tragen Release-Form, IMDb-ID, Haus-Sprache, SDH und Laengenschutz"
+   "checks": 11,
+   "requirement": "F-M1204",
+   "title": "Pack-ZIP kurz, Pack-Mitglied traegt Release-Form, IMDb-ID, Haus-Sprache, SDH und Laengenschutz"
   }
 }
 }

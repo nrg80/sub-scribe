@@ -154,9 +154,9 @@
 
 **T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
 
-**T765:** Pack-ZIP, Pack-Mitglied und Laengenschutz folgen der Release-Form (F-M1203). **4 Prüfungen** in `endpoints`.
+**T765:** Pack-ZIP kurz, Pack-Mitglied und Längenschutz (F-M1204/F-M1203). **4 Prüfungen** in `endpoints`.
 
-**T766:** Pack-ZIP und Pack-Mitglied tragen Release-Form, IMDb-ID, Haus-Sprache, SDH und Laengenschutz (F-M1203). **13 Prüfungen** in `seasonpack`.
+**T766:** Pack-ZIP kurz, Pack-Mitglied trägt Release-Form, IMDb-ID, Haus-Sprache, SDH und Längenschutz (F-M1204/F-M1203). **11 Prüfungen** in `seasonpack`.
 
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
 

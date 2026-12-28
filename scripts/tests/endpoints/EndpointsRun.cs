@@ -2209,18 +2209,12 @@ internal static class Program
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
                 "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta"));
 
-        // --- T765 (F-M1203): Pack-Mitglied, Staffel-ZIP und Einzelfolge tragen Release-Form, IMDb id und Sprache
+        // --- T765 (F-M1204): Pack-ZIP kurz, Pack-Mitglied und Einzelfolge tragen Release-Form, IMDb id und Sprache
         string hashT765 = "0123456789abcdef0123456789abcdef";
-        Check("F-M1203: der Pack-ZIP-Name folgt der Release-Form",
-            SeasonPack.Name(
-                "Dexter: Resurrection", "tt33282920", 1,
-                "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng")
-            == "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng"
-            && SeasonPack.Name(
-                "Dexter: Resurrection", "tt33282920", 1,
-                "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng", true)
-            == "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng.SDH",
-            "Pack-ZIP traegt Serie, Staffel, Marks, Gruppe, IMDb id, Sprache und SDH");
+        Check("F-M1204: der Pack-ZIP-Name ist kurz",
+            SeasonPack.Name("tt33282920", 1, "eng") == "tt33282920.S01.eng"
+            && SeasonPack.Name("tt33282920", 1, "eng", true) == "tt33282920.S01.eng.SDH",
+            "Pack-ZIP traegt IMDb id, Staffel, Sprache und SDH, ohne Release-Form");
         Check("F-M1203: das Pack-Mitglied traegt die gleiche Form wie die Einzelfolge",
             SeasonPack.MemberFileName(
                 "Dexter: Resurrection", "tt33282920", 1, 1, "A Beating Heart",
@@ -2246,11 +2240,8 @@ internal static class Program
                 new string('A', 100), "tt33282920", 1, 1, null,
                 $"{new string('A', 100)}.S01E01.1080p.WEBRip.x265-LongGroup", hashT765, "eng")
                 .Contains("-LongGroup", StringComparison.Ordinal)
-            && SeasonPack.Name(
-                new string('B', 116), "tt33282920", 1,
-                $"{new string('B', 116)}.S01.1080p.WEBRip.x265-GRP", hashT765, "eng")
-            == $"tt33282920.S01.{hashT765}.eng",
-            "zu langer Name verliert die Gruppe oder faellt auf die neutrale Pack-Form zurueck");
+            && SeasonPack.Name("tt33282920", 1, "eng").Length < 50,
+            "zu langer Mitglieds-Name verliert die Gruppe oder faellt auf die neutrale Form zurueck; Pack-ZIP ist immer kurz");
 
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));

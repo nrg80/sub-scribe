@@ -239,12 +239,11 @@ internal static class Program
         corrected[2] = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.ComputeHash(Srt(3) + "\n99\n00:01:00,000 --> 00:01:01,000\nchanged\n");
         Check(SeasonPack.PackHash(corrected) != packHash, "a corrected episode is a different pack");
 
-        string name = SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264-GRP", packHash, "eng");
-        Check(name == "Show.S01.1080p.WEB.x264-GRP.tt0944947.eng",
-            "the pack name follows the release form: series, season, marks, group, imdb id and language");
+        string name = SeasonPack.Name("tt0944947", 1, "eng");
+        Check(name == "tt0944947.S01.eng",
+            "the pack ZIP name is short: imdb id, season and language");
         Check(!name.EndsWith(".zip", StringComparison.Ordinal), "the .zip is SubDL's to append — the name field becomes the zip name");
-        Check(SeasonPack.Name("Show", "tt0944947", 12, "Show.S12.720p.HDTV.x264", "abc", "EN")
-              == "Show.S12.720p.HDTV.x264.tt0944947.eng",
+        Check(SeasonPack.Name("tt0944947", 12, "EN") == "tt0944947.S12.eng",
             "the season is two digits and the language is canonicalised to the house spelling");
 
         // ── 4. What SubDL documents about a packed upload ───────────────────────
@@ -273,8 +272,7 @@ internal static class Program
         // F-M379 (operator decision 01.11.2026): the SDH variant has to be readable in the NAME. The
         // `hi` field SubDL carries ends where the name begins — the zip, the member file and the entry
         // title show nothing but the name, so two English packs were indistinguishable but for the hash.
-        Check(SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264", packHash, "eng", true)
-              == "Show.S01.1080p.WEB.x264.tt0944947.eng.SDH",
+        Check(SeasonPack.Name("tt0944947", 1, "eng", true) == "tt0944947.S01.eng.SDH",
             "an SDH pack states the variant in its name");
         Check(SeasonPack.NeutralFileName(true, "tt0944947", 1, 3, "EN", hash, true)
               == $"tt0944947.S01E03.{hash}.EN.SDH.srt",
@@ -287,8 +285,7 @@ internal static class Program
         Check(SeasonPack.NeutralFileName(false, "tt0944947", 0, 0, "EN", hash, true) == $"tt0944947.{hash}.EN.SDH.srt",
             "the movie form states it as well");
         Check(SeasonPack.HiMarker(false) == string.Empty
-              && SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264", packHash, "eng")
-                 == "Show.S01.1080p.WEB.x264.tt0944947.eng"
+              && SeasonPack.Name("tt0944947", 1, "eng") == "tt0944947.S01.eng"
               && SeasonPack.MemberFileName(
                      "Show", "tt0944947", 1, 1, "The Emperor's Peace",
                      "Show.S01E01.1080p.WEB.x264-GRP", hash, "eng")
@@ -509,15 +506,11 @@ internal static class Program
         Check(tooLongMember == $"tt33043892.S01E01.{hash}.eng.srt",
             "a member still too long without the group falls back to the neutral form");
 
-        string longPack = SeasonPack.Name(longTitle, "tt33043892", 1, $"{longTitle}.S01.1080p.WEBRip.x265-VeryLongGroup", packHash, "eng");
-        Check(!longPack.Contains("-VeryLongGroup", StringComparison.Ordinal),
-            "a pack zip name over 150 characters drops the group");
-        Check(longPack == longTitle + ".S01.1080p.WEBRip.x265.tt33043892.eng",
-            "the group-less pack name is kept when it fits");
-
-        string tooLongPack = SeasonPack.Name(tooLong, "tt33043892", 1, $"{tooLong}.S01.1080p.WEBRip.x265-GRP", packHash, "eng");
-        Check(tooLongPack == $"tt33043892.S01.{packHash}.eng",
-            "a pack zip still too long falls back to the neutral form with the pack hash");
+        // F-M1204: the pack ZIP name is always short — no length guard is needed any more.
+        Check(SeasonPack.Name("tt33043892", 1, "eng").Length < 50,
+            "a pack ZIP name is short regardless of title or release");
+        Check(SeasonPack.Name("tt33043892", 1, "eng", true) == "tt33043892.S01.eng.SDH",
+            "the short form carries the SDH marker when needed");
 
         // F-M1203: the length guard removes the group, never a hyphen that belongs to the title.
         string hyphenTitle = "The.Spider-Man.Chronicles." + new string('A', 80);
