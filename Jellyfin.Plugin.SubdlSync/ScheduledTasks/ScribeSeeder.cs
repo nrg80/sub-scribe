@@ -1005,11 +1005,21 @@ public sealed class ScribeSeeder
             // F-M509/F-M512: and only the address of the family that carries this media type — the type
             // comes from the STORE, no longer from the Jellyfin type alone (see MediaKindFor).
             bool? isSeries = MediaKindFor(item, mediaPath);
+            var ausstiege = new List<string>();
             foreach (var quelle in UploadSources(config, isSeries))
             {
-                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose, knownHash))
+                if (UploadTodoFor(item, mediaPath, config, quelle, probe, loose, knownHash, ausstiege))
                 {
                     offen.Add(quelle);
+                }
+            }
+
+            // F-M1191: reasons only for an item that HAS work — otherwise the scan says nothing about it.
+            if (offen.Count > 0)
+            {
+                foreach (string zeile in ausstiege)
+                {
+                    LogUtil.Detail(_logger, zeile);
                 }
             }
 
@@ -1158,7 +1168,8 @@ public sealed class ScribeSeeder
         Configuration.SubtitleProvider quelle,
         StreamProbe? probe = null,
         List<(string Path, string Lang, bool HearingImpaired, bool Forced)>? loose = null,
-        string? knownHash = null)
+        string? knownHash = null,
+        List<string>? ausstiege = null)
     {
         try
         {
@@ -1166,9 +1177,22 @@ public sealed class ScribeSeeder
 
             // F-M1103: every silent exit names its reason. Without this line, "0 upload
             // queued" cannot be told from "nothing to check".
+            // F-M1191 (Betreiber 27.12.2026: "Ein Titel, bei dem nichts offen ist, soll im Seeder gar nicht
+            // auftauchen — keine Zeile, kein Auftrag"): the reason line is buffered while the sources are
+            // asked. Only when THIS item really has work (at least one source answers yes) the reasons of
+            // the other sources are printed. An item with nothing to do leaves no line at all.
             bool Nein(string grund, string datei)
             {
-                LogUtil.Detail(_logger, "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [F-M1103]");
+                string zeile = "[Sub Scribe-Seed] skip \"" + datei + "\" — " + grund + " [F-M1103]";
+                if (ausstiege is not null)
+                {
+                    ausstiege.Add(zeile);
+                }
+                else
+                {
+                    LogUtil.Detail(_logger, zeile);
+                }
+
                 return false;
             }
 

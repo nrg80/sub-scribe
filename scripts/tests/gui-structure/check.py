@@ -3320,8 +3320,15 @@ def main():
           'zurueckgefallen' not in html,
           'der alte Rueckfall steht noch im Code')
     check('F-M1105: einzeln fragt jede Quelle einzeln ab',
-          "['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os']" in html,
+          "['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie']" in html,
           'die Quellenliste des Einzelabrufs fehlt')
+
+    # F-M1196 (Betreiber 28.12.2026): addic7ed und wyzie fehlten in dieser Liste. Ihre Kacheln hingen
+    # damit allein am Strom und blieben grau, wenn der vor der Antwort abbrach (addic7ed antwortet erst
+    # nach 40 s). Der Abruf jeder Quelle dauert lange — genau dafuer ist der Einzelabruf da.
+    check('F-M1196: addic7ed und wyzie stehen im Einzelabruf',
+          "'addic7ed', 'wyzie']" in html,
+          'eine Quelle haengt weiter allein am Strom')
 
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").

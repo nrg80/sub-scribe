@@ -240,7 +240,7 @@ internal static class Program
             new SubtitleHit(SubtitleProvider.TvSubtitles, "seasonpack:3234:2:en:2", "en", string.Empty, "Sampleland - 2x06 - Titel.WEB.GRP.HI", false, true),
         };
         var getrennt = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            gemischt, SubtitleProvider.TvSubtitles, "en", 2, 5);
+            gemischt, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 5);
         Check("F-M663: ein regulaerer Treffer geht auf die regulaere Seite, ein HI-Treffer auf die HI-Seite — nie beide",
             getrennt.Regular.Count == 1 && getrennt.HearingImpaired.Count == 2
             && !getrennt.Regular[0].HearingImpaired
@@ -448,7 +448,7 @@ internal static class Program
             // F-M873: die Signatur traegt zusaetzlich die Varianten-Kennzeichnung — im HI-Durchgang
             // fragt dieselbe Zeile den Varianten-Pool der Quelle.
             && downloadSource.Contains(
-                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
+                "ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, sprachen, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct)",
                 StringComparison.Ordinal)
             && downloadSource.Contains("if (candidates.Count == 0 && !fremdProSprache.Values.Any(", StringComparison.Ordinal)
             && downloadSource.IndexOf("ForeignCandidatesAsync(engine, title", StringComparison.Ordinal)
@@ -2075,12 +2075,111 @@ internal static class Program
             && wz1187.Split("public static string SearchUrl(").Length == 2,
             "der Aufbau der Adresse steht doppelt oder gar nicht als reine Funktion");
 
-        // --- T752 (F-M1185) + T753 (F-M1186): die Zeile nennt, was gefragt wurde -----------------------
+        // --- T757 (F-M1191): kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit ----------------------
+        var seed1191 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("F-M1191: ein Titel ohne Arbeit hinterlaesst im Seeder keine Zeile",
+            seed1191.Contains("ausstiege.Add(zeile);", StringComparison.Ordinal)
+            && seed1191.Contains("if (offen.Count > 0)", StringComparison.Ordinal)
+            && seed1191.Contains("List<string>? ausstiege = null)", StringComparison.Ordinal),
+            "die Ausstiegsgruende werden weiter sofort geschrieben, auch fuer Titel ohne Arbeit");
+
+        // --- T755 (F-M1188): eine Anfrage je Seite und Quelle, nicht je Sprache -----------------------
         var dl1185 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        Check("F-M1188: die Sprachen einer Seite gehen in EINER Anfrage je Quelle hinaus",
+            dl1185.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
+            && dl1185.Contains("languages: sprachen,", StringComparison.Ordinal)
+            && dl1185.Contains("private static string SpracheVon(string? quelle, IReadOnlyList<string> sprachen)", StringComparison.Ordinal)
+            && !dl1185.Contains("foreach ((string lang, bool variante) in frageListe)", StringComparison.Ordinal),
+            "die Pipeline fragt weiter je Sprache und Quelle einzeln");
+
+        // --- T758 (F-M1192): ohne Kennung 1 / 7 / 30 Tage warten, dann erst "nie hochgeladen" ------------
+        var titelstore = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
+        Check("F-M1192: der Titel ohne Kennung wartet 1, 7 und 30 Tage statt sofort zu schliessen",
+            titelstore.Contains("public static readonly TimeSpan[] NoIdLadder", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdReasonPrefix = \"no id: \"", StringComparison.Ordinal)
+            && titelstore.Contains("public static void CloseWithoutId(string source, string titleId, string state)", StringComparison.Ordinal)
+            && titelstore.Contains("public static bool GivenUpWithoutId(string source, string titleId)", StringComparison.Ordinal)
+            && titelstore.Contains("NoIdLadder =\n    {\n        TimeSpan.FromDays(1),\n        TimeSpan.FromDays(7),\n        TimeSpan.FromDays(30),", StringComparison.Ordinal)
+            && titelstore.Contains("ReopenAt(row.Written, id, row.Closings, IsNoIdReason(row.Reason))", StringComparison.Ordinal),
+            "die Leiter 1/7/30 fehlt oder wird nicht gelesen");
+
+        var pipe1192 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1192: beide Adressen pausieren statt zu schliessen und markieren erst nach der Leiter",
+            pipe1192.Contains("TitleFailureStore.GivenUpWithoutId(\"moviesubtitles\", msubTitelId)", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.GivenUpWithoutId(\"tvsubtitles\", tvstTitelId)", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && pipe1192.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && !pipe1192.Contains("AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State", StringComparison.Ordinal)
+            && !pipe1192.Contains("AcceptedWithoutId(\"second-source-show-created-id-unknown\"", StringComparison.Ordinal),
+            "die alte Sofort-Schliessung steht noch im Code");
+
+        // F-M1192: die Marke faellt am Ende der 30-Tage-Pause, nicht nach einem vierten Versuch — die
+        // Pruefung steht deshalb VOR der Sperrfrage, sonst bekaeme der Titel noch einen Sendeversuch.
+        int mstMark = pipe1192.IndexOf("GivenUpWithoutId(\"moviesubtitles\"", StringComparison.Ordinal);
+        int mstSperre = pipe1192.IndexOf("bool msubAusStore", StringComparison.Ordinal);
+        int tvMark = pipe1192.IndexOf("GivenUpWithoutId(\"tvsubtitles\"", StringComparison.Ordinal);
+        // Die erste IsClosed-Frage bei tvst steht im Staffelpfad (F-M643); hier zaehlt die Sperrfrage des
+        // Sendezweigs, und die setzt das Kennzeichen tvstAusStore.
+        int tvSperre = pipe1192.IndexOf("bool tvstAusStore", StringComparison.Ordinal);
+        Check("F-M1192: die Marke steht vor der Sperrfrage — kein vierter Sendemarathon",
+            mstMark > 0 && mstSperre > 0 && tvMark > 0 && tvSperre > 0 && mstMark < mstSperre && tvMark < tvSperre
+            && titelstore.Contains("row.Closings >= NoIdLadder.Length", StringComparison.Ordinal),
+            "die Marke kommt erst nach der Sperrfrage oder gar nicht");
+
+        // --- T759 (F-M1193): der Upload-Name geht im Release-Stil raus --------------------------------
+        string hashT759 = "0123456789abcdef0123456789abcdef";
+        Check("F-M1193: der Upload-Name traegt Release, Kennung und Sprache im Release-Stil",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                true, "tt8887436", 1, 1, "EN", hashT759, false, "Foundation.S01E01.1080p.WEB-DL.AV1")
+                == "Foundation.S01E01.1080p.WEB-DL.AV1.tt8887436.EN.srt"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                false, "tt34477910", 0, 0, "ENG", hashT759, true,
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta")
+                == "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta.tt34477910.ENG.SDH.srt",
+            "der Name traegt nicht Release + Kennung + Sprache");
+        Check("F-M1193: Leerzeichen und Klammern werden zu Punkten, ohne Release bleibt der alte Name",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3")
+                == "Protector.2026.1080p.AV1.EAC3"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(false, "tt9", 0, 0, "GR", hashT759, false, "")
+                == "tt9." + hashT759 + ".GR.srt",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3"));
+
+        // --- T760 (F-M1194): Serienname traegt den Serientitel vorn -----------------------------------
+        Check("F-M1194: der Serienname beginnt mit dem Serientitel, nicht mit dem Dateinamen",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace")
+                == "Foundation.S01E01"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
+                "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
+                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
+                true, "tt8887436", 1, 1, "eng", hashT759, false, "S01E01 - The Emperor's Peace", "Foundation.S01E01")
+                == "Foundation.S01E01.tt8887436.eng.srt",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace"));
+
+        // --- T761 (F-M1195): Release-Gruppe schliesst den Namen ab ------------------------------------
+        Check("F-M1195: die Release-Gruppe haengt am letzten Glied, ein Bindestrich im Titel zaehlt nicht",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta") == "Rapta"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
+                "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
+                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("Spider-Man.S01E01") == ""
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("S01E01 - The Emperor's Peace") == "",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta"));
+
+        // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
+        var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
+        Check("F-M1189: subsource fragt die Sprachliste in EINER Anfrage",
+            sub1189.Contains("new List<string?> { string.Join(\",\", sprachen) }", StringComparison.Ordinal)
+            && !sub1189.Contains("sprachen.Select(s => (string?)s).ToList()", StringComparison.Ordinal),
+            "der Motor legt weiter eine Anfrage je Sprache an");
+
+        // --- T752 (F-M1185) + T753 (F-M1186): die Zeile nennt, was gefragt wurde -----------------------
         var wz1186 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
         Check("F-M1185: \"no candidates for [...]\" nennt die gefragten Sprachen, nicht die regulaere Liste",
             dl1185.Contains("var gefragtSprachen = new System.Collections.Generic.SortedSet<string>", StringComparison.Ordinal)
-            && dl1185.Contains("gefragtSprachen.Add(lang + (variante ? \" (HI)\" : string.Empty));", StringComparison.Ordinal)
+            && dl1185.Contains("gefragtSprachen.Add(s + (variante ? \" (HI)\" : string.Empty));", StringComparison.Ordinal)
             && dl1185.Contains("gefragtSprachen.Count == 0 ? \"none\" : string.Join(\", \", gefragtSprachen)", StringComparison.Ordinal),
             "die Zeile zeigt weiter die regulaere Liste und behauptet damit einen Aufruf ohne Zielsprache");
 
@@ -2220,7 +2319,8 @@ internal static class Program
             // "Titel belegt, Kennung fehlt".
             && up605.Contains("a => a.Title.Settled", StringComparison.Ordinal)
             && up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && up605.Contains("return UploadResult.AcceptedWithoutId(\"second-source-show-created-id-unknown\");", StringComparison.Ordinal));
+            // F-M1192: der Beleg schliesst nicht mehr, er pausiert den Titel (1, 7, 30 Tage).
+            && up605.Contains("TitleFailureStore.CloseWithoutId(", StringComparison.Ordinal));
         Check("F-M610: ohne Urteil gibt es NoVerdict statt eines geschlossenen Titels",
             up605.Contains("return UploadResult.NoVerdict(\"film-source-title-no-verdict\");", StringComparison.Ordinal)
             && up605.Contains("return UploadResult.NoVerdict(\"second-source-title-no-verdict\");", StringComparison.Ordinal)
@@ -2295,9 +2395,11 @@ internal static class Program
             && up605.Contains("return UploadResult.Skipped(\"second-source-title-closed\");", StringComparison.Ordinal));
 
         // --- F-M607: anlegen, nachsuchen, bei Nichtfund das Paar schliessen --------------------------
-        Check("F-M607: beide Belege der Seite (angelegt / fuehrt den Titel) schliessen das Paar, andere Neins nicht",
+        Check("F-M607: beide Belege der Seite pausieren das Paar auf der 1/7/30-Leiter, andere Neins nicht (F-M1192)",
             up605.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && up605.Contains("return UploadResult.AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State);", StringComparison.Ordinal));
+            && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && up605.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && !up605.Contains("AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State)", StringComparison.Ordinal));
 
         // --- F-M606: erst fragen, ob die Kennung bespielbar ist, dann senden --------------------------
         var msub606 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/MovieSubtitlesClient.cs"));
@@ -2358,13 +2460,14 @@ internal static class Program
             result603.Contains("public bool SourceAccepted { get; private init; }", StringComparison.Ordinal)
             && result603.Contains("public static UploadResult AcceptedWithoutId(string reason)", StringComparison.Ordinal)
             && result603.Contains("SourceAccepted = true, Reason = reason, Verdict = UploadVerdict.AcceptedWithoutId", StringComparison.Ordinal));
-        Check("F-M603: die Film-Adresse meldet 'angelegt, Id nicht lesbar' als angenommen",
+        Check("F-M603: die Film-Adresse wartet ohne Kennung 1, 7, 30 Tage statt sofort anzunehmen (F-M1192)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && upload603.Contains("return UploadResult.AcceptedWithoutId(\"film-source-movie-\" + answer.Title.State);", StringComparison.Ordinal));
-        Check("F-M603: die Serien-Adresse (tvst) genauso — derselbe Uploader, dieselbe Luecke",
-            // F-M734: die Serie meldet ihren Beleg jetzt neutral aus dem Auftrag; die Marke heisst weiter so.
+            && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"moviesubtitles\"", StringComparison.Ordinal)
+            && upload603.Contains("return UploadResult.NoVerdict(\"film-source-movie-id-not-readable\");", StringComparison.Ordinal));
+        Check("F-M603: die Serien-Adresse (tvst) wartet genauso 1, 7, 30 Tage (F-M1192)",
             upload603.Contains("if (answer.Title.Settled)", StringComparison.Ordinal)
-            && upload603.Contains("return UploadResult.AcceptedWithoutId(\"second-source-show-created-id-unknown\");", StringComparison.Ordinal));
+            && upload603.Contains("TitleFailureStore.CloseWithoutId(\n                \"tvsubtitles\"", StringComparison.Ordinal)
+            && upload603.Contains("return UploadResult.NoVerdict(\"second-source-show-id-not-readable\");", StringComparison.Ordinal));
         Check("F-M603: die Marke wird geschrieben, BEVOR das Urteil faellt, und MarkOf laesst sie durch",
             upload603.Contains("if (result.SourceAccepted && result.Source is { } angenommeneQuelle)", StringComparison.Ordinal)
             && upload603.Contains("MarkAcceptedSource(", StringComparison.Ordinal)
@@ -4195,7 +4298,8 @@ internal static class Program
         var abrufe = System.Text.RegularExpressions.Regex.Matches(downloadSource, @"await ForeignCandidatesAsync\(").Count;
         Check("every source is asked ONCE per language — the language loop only reads the answer (F-M504)",
             abrufe == 1
-            && downloadSource.Contains("fremdProSprache[lang] = treffer;", StringComparison.Ordinal)
+            && downloadSource.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
+            && downloadSource.Contains("bisher.Add(cand);", StringComparison.Ordinal)
             && downloadSource.Contains("if (fremdProSprache.TryGetValue(lang, out var fremd) && fremd.Count > 0)", StringComparison.Ordinal),
             abrufe + " call site(s)");
 
@@ -7339,7 +7443,7 @@ internal static class Program
         Check("F-M1098: der Endpunkt kennt `only`", st1098.Contains("[FromQuery] string? only = null", StringComparison.Ordinal), "der Parameter fehlt");
         Check("F-M1098: er fragt genau eine Quelle", st1098.Contains("GetSingleStatusAsync", StringComparison.Ordinal) && st1098.Contains("registry.Status.FirstOrDefault(q => string.Equals(q.Key, quellenSchluessel, StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal) && st1098.Contains("quellenSchluessel = \"tvsubtitles\"", StringComparison.Ordinal), "die Einzelabfrage fehlt");
         var page1098=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
-        Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal");
+        Check("F-M1098: die Seite feuert einen Abruf je Quelle", page1098.Contains("'only=' + encodeURIComponent(key)", StringComparison.Ordinal) && page1098.Contains("['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie'].forEach", StringComparison.Ordinal), "die Seite fragt noch alles auf einmal oder laesst eine Quelle am Strom haengen");
         // F-M1099: die Ampeln kommen als ein Strom, die Einzelabrufe bleiben Rueckfall.
         Check("F-M1099: der Endpunkt schreibt NDJSON", st1098.Contains("Status/Stream", StringComparison.Ordinal) && st1098.Contains("application/x-ndjson", StringComparison.Ordinal), "der Strom fehlt");
         Check("F-M1099: jede Zeile wird sofort geschrieben", st1098.Contains("await Response.Body.FlushAsync(ct)", StringComparison.Ordinal) && st1098.Contains("await Task.WhenAny(laeufe)", StringComparison.Ordinal), "der Flush je Zeile fehlt");

@@ -883,7 +883,7 @@ internal static class Program
         var staffelSeite3 = await staffelEndpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 3, "en")).ConfigureAwait(false);
         var geteilt = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            staffelSeite3, SubtitleProvider.TvSubtitles, "en", 2, 3);
+            staffelSeite3, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 3);
         Check("F-M663: der HI-Eintrag der ZIP landet auf der HI-Seite, der regulaere auf der regulaeren",
             geteilt.Regular.Count == 1 && geteilt.HearingImpaired.Count == 1
             && !geteilt.Regular[0].HearingImpaired && geteilt.HearingImpaired[0].HearingImpaired
@@ -955,7 +955,7 @@ internal static class Program
         var stufe1 = await stufe1Endpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
         var stufe1Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            stufe1, SubtitleProvider.TvSubtitles, "en", 2, 1);
+            stufe1, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 1);
         Check("F-M664: deckt die Staffel-ZIP die regulaere Seite, wird der Einzeleintrag der Folgenseite nicht gefragt",
             stufe1Handler.EpisodeListPages == 1
             && stufe1Handler.EpisodePages == 0
@@ -973,7 +973,7 @@ internal static class Program
         var stufe2 = await stufe2Endpoint
             .SearchAsync(new SubtitleQuery("Sampleland", null, null, 2, 1, "en")).ConfigureAwait(false);
         var stufe2Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            stufe2, SubtitleProvider.TvSubtitles, "en", 2, 1);
+            stufe2, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 1);
         Check("F-M664: ein ZIP ohne HI-Fassung holt die HI-Seite von der Folgenseite — deren regulaerer Eintrag wird nicht uebernommen",
             stufe2Handler.EpisodePages > 0
             && stufe2Seiten.Regular.Count == 1
@@ -1015,7 +1015,7 @@ internal static class Program
         // Die Folge 5 der ZIP gibt es nicht: ihre regulaere Fassung ist der Einzeleintrag, ihre
         // HI-Fassung die zweite Zeile derselben Seite — und beide kommen aus der Folgenseite.
         var stufe3Seiten = Jellyfin.Plugin.SubScribe.Pipeline.DownloadPipeline.SplitByHearingImpaired(
-            stufe3, SubtitleProvider.TvSubtitles, "en", 2, 5);
+            stufe3, SubtitleProvider.TvSubtitles, new[] { "en" }, 2, 5);
 
         // (d) Die Stufen sind auch an den ANFRAGEN ablesbar: Serienliste, Staffelseite, ZIP — und erst
         //     danach die Folgenseite. Vor der ZIP wird keine Folgenseite gefragt.

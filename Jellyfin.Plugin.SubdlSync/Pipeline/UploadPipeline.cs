@@ -2749,7 +2749,12 @@ public sealed class UploadPipeline : IPackFiller
                 }
 
                 string neutralName = BuildNeutralName(
-                    isSeries, imdbId!, season, episode, cand.Lang, ContentHashRegistry.ComputeHash(cand.Srt), cand.HearingImpaired);
+                    isSeries, imdbId!, season, episode, cand.Lang, ContentHashRegistry.ComputeHash(cand.Srt),
+                    cand.HearingImpaired, Path.GetFileNameWithoutExtension(mediaPath),
+                    isSeries
+                        ? Sources.SourceNeutral.SeriesBase(
+                            SeriesTitleFromPath(mediaPath), season, episode, Path.GetFileNameWithoutExtension(mediaPath))
+                        : string.Empty);
 
                 // F-M496 (operator order 15.11.2026): the dry run plays through the CHAIN, no
                 // longer a single target. Until now ONE line stood here "[Sub Scribe] DRY-RUN would
@@ -3874,23 +3879,66 @@ public sealed class UploadPipeline : IPackFiller
     /// <returns>The file name with this source's language code.</returns>
     private static string SourceFileName(
         Configuration.SubtitleProvider quelle, bool isSeries, string imdbId, int season, int episode,
-        string language, string contentHash, bool hearingImpaired)
+        string language, string contentHash, bool hearingImpaired, string? releaseName = null,
+        string? baseName = null)
     {
         // F-M735: what is asked is the LANGUAGE INFORMATION OF THE SOURCE, not the table of an HTTP client. Every
         // source says itself how an ISO code is spelled on its site.
-        string schluessel = Api.Endpoints.SourceOrder.KeyOf(quelle);
-        string? kennung = Sources.SourceLanguages.Voice(schluessel)?.ToSite(language);
+        // F-M1194 (operator 27.12.2026: "Ok für die Empfehlung"): the name carries the LANGUAGE in the
+        // house spelling — three letters, lower case (eng, deu). The source keeps hearing its own code in
+        // the language FIELD of the request, so nothing is lost where the site actually reads it.
+        string kennung = (LanguageMapper.Canonical(language) ?? language ?? string.Empty).Trim().ToLowerInvariant();
+        if (kennung.Length == 0)
+        {
+            kennung = Api.Endpoints.SourceOrder.KeyOf(quelle);
+        }
 
         return BuildNeutralName(
             isSeries, imdbId, season, episode,
-            kennung ?? LanguageMapper.MapToSubdl(language) ?? (language ?? string.Empty).Trim().ToUpperInvariant(),
+            kennung,
             contentHash,
-            hearingImpaired);
+            hearingImpaired,
+            releaseName,
+            baseName);
     }
 
     private static string BuildNeutralName(
-        bool isSeries, string imdbId, int season, int episode, string lang, string contentHash, bool hi = false)
-        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, lang, contentHash, hi);
+        bool isSeries, string imdbId, int season, int episode, string lang, string contentHash,
+        bool hi = false, string? releaseName = null, string? baseName = null)
+        => Sources.SourceNeutral.SendFileName(isSeries, imdbId, season, episode, lang, contentHash, hi, releaseName, baseName);
+
+    /// <summary>
+    /// F-M1194: the title of the series a media file belongs to, read from its path — the folder of the
+    /// series, and when the file sits in a season folder, the folder above it. Nothing is invented: a path
+    /// without a usable folder gives the empty string, and the name then falls back to the release name.
+    /// </summary>
+    /// <param name="mediaPath">The path of the media file.</param>
+    /// <returns>The series title, or the empty string.</returns>
+    private static string SeriesTitleFromPath(string? mediaPath)
+    {
+        if (string.IsNullOrWhiteSpace(mediaPath))
+        {
+            return string.Empty;
+        }
+
+        string? ordner = Path.GetDirectoryName(mediaPath);
+        if (string.IsNullOrEmpty(ordner))
+        {
+            return string.Empty;
+        }
+
+        string name = Path.GetFileName(ordner);
+        if (System.Text.RegularExpressions.Regex.IsMatch(
+                name,
+                @"^(S\d{1,2}|Season[ ._-]?\d{1,2}|Specials|Staffel[ ._-]?\d{1,2})$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            ordner = Path.GetDirectoryName(ordner) ?? ordner;
+            name = Path.GetFileName(ordner);
+        }
+
+        return name.TrimStart('.');
+    }
 
     /// <summary>
     /// F-M71:
@@ -4107,7 +4155,13 @@ public sealed class UploadPipeline : IPackFiller
 
         // F-M29/F-M30: neutral filename, no user-identifying data; the content hash keeps two uploads
         // of the same item and language apart without identifying anybody (full MD5, order 17.10.2026)
-        string neutralName = BuildNeutralName(isSeries, imdbId, season, episode, lang, contentHashEarly, hearingImpaired);
+        string serienBasis = isSeries
+            ? Sources.SourceNeutral.SeriesBase(SeriesTitleFromPath(mediaPath), season, episode,
+                Path.GetFileNameWithoutExtension(mediaPath))
+            : string.Empty;
+        string neutralName = BuildNeutralName(
+            isSeries, imdbId, season, episode, lang, contentHashEarly, hearingImpaired,
+            Path.GetFileNameWithoutExtension(mediaPath), serienBasis);
 
         string releaseName = Path.GetFileNameWithoutExtension(mediaPath);
 
@@ -4211,7 +4265,8 @@ public sealed class UploadPipeline : IPackFiller
             // F-M799: EVERY line of this pass names the name that goes to THIS source — with the
             // language code that THIS source uses (tvst: cz/gr/cn/jp, mst: br/ua, SubDL: CS/EL/ZH/JA).
             string quellName = SourceFileName(
-                quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired);
+                quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired,
+                releaseName, serienBasis);
 
             // The toggle of the source, via the same checkpoint as gate and collection stage. Off means
             // SKIP, not abort: the other source can still take the subtitle.
@@ -4284,7 +4339,8 @@ public sealed class UploadPipeline : IPackFiller
             // F-M799: here too the name of THIS source — the local function stands outside the
             // loop and therefore has to build the code itself.
             string quellName = SourceFileName(
-                quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired);
+                quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired,
+                releaseName, serienBasis);
 
             // F-M587: a small offset instead of a simultaneous start — the first source goes out immediately, every
             // further one after 0-5 % of the cadence. With a single source nothing happens here.
@@ -4455,13 +4511,13 @@ public sealed class UploadPipeline : IPackFiller
                     gemerkt.Verdict);
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} said no ({Reason}), remembered for this content (F-M605/F-M609)",
-                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
+                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
             }
             else if (gemerkt.Verdict == Api.UploadVerdict.NoVerdict)
             {
                 LogUtil.PerItem(_config.LogMode, _logger,
                     "[Sub Scribe] {Name} [{Lang}] — source {Source} gave no verdict ({Reason}); the pair stays open, the next run asks again (F-M609)",
-                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
+                    SourceFileName(gemerkteQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang, Api.Endpoints.Provenance.Name(gemerkteQuelle), gemerkt.Reason);
             }
         }
 
@@ -4487,7 +4543,7 @@ public sealed class UploadPipeline : IPackFiller
             LogUtil.PerItem(_config.LogMode, _logger,
                 "[{Source}] {Name} [{Lang}] — accepted, id unknown: the site names none (own mark minted)",
                 filmEngine.Capabilities.Short,
-                SourceFileName(filmQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired), lang);
+                SourceFileName(filmQuelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHashEarly, hearingImpaired, releaseName, serienBasis), lang);
         }
 
         // What the rest of the method reads: the version that took it — in chain order, because there
@@ -7944,8 +8000,12 @@ public sealed class UploadPipeline : IPackFiller
         // The request itself is the same for every source — it already went to the engine before.
         Sources.SourceCapabilities caps = CapsOf(quelle);
         bool familienAdresse = caps.Family.Length > 0;
+        string serienBasis = isSeries
+            ? Sources.SourceNeutral.SeriesBase(SeriesTitleFromPath(mediaPath), season, episode, releaseName)
+            : string.Empty;
         string fileName = familienAdresse
-            ? SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash, hearingImpaired)
+            ? SourceFileName(quelle, isSeries, imdbId ?? string.Empty, season, episode, lang, contentHash,
+                hearingImpaired, releaseName, serienBasis)
             : neutralName;
 
         // The two OLD addresses of the tvst family each run their own pre-check in their path
@@ -8139,6 +8199,16 @@ public sealed class UploadPipeline : IPackFiller
         // title is permanently closed — with that all pairs of this film are decided).
         string msubTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string msubGesperrt = string.Empty;
+        // F-M1192: once 1 + 7 + 30 days are waited, the pair counts as never uploaded and gets its mark.
+        // This stands BEFORE the lock question: the end of the last pause is the mark, not a fourth attempt.
+        if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("moviesubtitles", msubTitelId))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[moviesubtitles] {Name} [{Lang}] — 1, 7 and 30 days waited and the site still names no film id — the pair counts as never uploaded (F-M1192)",
+                neutralName, lang);
+            return UploadResult.AcceptedWithoutId("film-source-movie-never-uploaded");
+        }
+
         bool msubAusStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed("moviesubtitles", msubTitelId, out msubGesperrt);
         bool msubTitelZu = _titelGeschlossen.Contains("moviesubtitles|" + msubTitelId) || msubAusStore;
 
@@ -8232,12 +8302,17 @@ public sealed class UploadPipeline : IPackFiller
 
         if (answer.Title.Settled)
         {
-            // F-M603 (operator decision 18.11.2026, route „A"): „created, but the id is not readable"
-            // is an ACCEPTED attempt — the pair is closed without claiming an upload.
+            // F-M1192 (operator 27.12.2026: "1 tag, 7 tage, 30 tage warten bevor es als nie hochgeladen
+            // markiert wird"): the site accepted the title and named no id. The film usually IS there and
+            // only the site's search index lags behind — measured 27.12.2026: created at 17:10, findable as
+            // 26318 the same evening, while the old rule had closed the pair for good. So: pause 1, 7, 30
+            // days, mark nothing here, and let the next attempt read the number.
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
+                "moviesubtitles", msubTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the pair is settled (F-M603/F-M607)",
+                "[moviesubtitles] {Name} [{Lang}] — the title is on the page and the answer names no id ({State}); the next attempt waits 1, 7 and 30 days (F-M1192)",
                 neutralName, lang, answer.Title.State);
-            return UploadResult.AcceptedWithoutId("film-source-movie-" + answer.Title.State);
+            return UploadResult.NoVerdict("film-source-movie-id-not-readable");
         }
 
         // The title stands and the identifier is there: it belongs in the stock (the same column as before).
@@ -8615,6 +8690,15 @@ public sealed class UploadPipeline : IPackFiller
         // failure all pairs of this series are closed.
         string tvstTitelId = !string.IsNullOrWhiteSpace(imdbId) ? imdbId! : (tmdbId ?? mediaHash ?? string.Empty);
         string tvstGesperrt = string.Empty;
+        // F-M1192: same rule as at the film address — the end of the third pause is the mark.
+        if (Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.GivenUpWithoutId("tvsubtitles", tvstTitelId))
+        {
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[tvsubtitles] {Name} [{Lang}] — 1, 7 and 30 days waited and the site still names no show id — the pair counts as never uploaded (F-M1192)",
+                neutralName, lang);
+            return UploadResult.AcceptedWithoutId("second-source-show-never-uploaded");
+        }
+
         bool tvstAusStore = Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.IsClosed("tvsubtitles", tvstTitelId, out tvstGesperrt);
         bool tvstTitelZu = _titelGeschlossen.Contains("tvsubtitles|" + tvstTitelId) || tvstAusStore;
         LogUtil.PerItem(_config.LogMode, _logger,
@@ -8705,13 +8789,15 @@ public sealed class UploadPipeline : IPackFiller
 
         if (answer.Title.Settled)
         {
-            // F-M603 (operator question 18.11.2026: „It should be the same uploader?"): YES — the same gap
-            // as with the film address. „Created, identifier not readable" is an ACCEPTED attempt: the
-            // pair gets its mark (route „A"), the statistics still count it as SKIP.
+            // F-M1192: same rule as at the film address — a show the site accepted without naming an id is
+            // paused 1, 7, 30 days instead of being closed, and only after the ladder is spent does the pair
+            // count as never uploaded (see the gate above).
+            Jellyfin.Plugin.SubScribe.Registry.TitleFailureStore.CloseWithoutId(
+                "tvsubtitles", tvstTitelId, answer.Title.State.ToString());
             LogUtil.PerItem(_config.LogMode, _logger,
-                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the pair is settled (F-M603)",
+                "[tvsubtitles] {Name} [{Lang}] — created, the id is not readable ({State}); the next attempt waits 1, 7 and 30 days (F-M1192)",
                 neutralName, lang, answer.Title.State);
-            return UploadResult.AcceptedWithoutId("second-source-show-created-id-unknown");
+            return UploadResult.NoVerdict("second-source-show-id-not-readable");
         }
 
         // The title stands and the identifier is there: it belongs in the stock.

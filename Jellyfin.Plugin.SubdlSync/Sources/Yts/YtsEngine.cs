@@ -35,6 +35,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Yts;
 /// (<c>https://subtitles.yts-subs.com/subtitles/&lt;slug&gt;.zip</c>, measured against the site's own
 /// base64 field), so a fetch needs no page in between. Every row is one file — the ZIP holds exactly
 /// one subtitle — so <c>CanOfferSeasonPacks</c> stays off.
+/// <para>
+/// ONE PAGE, THE LANGUAGES SIEVED FROM ITS ROWS (F-M1188). The film page lists every language it
+/// carries in one answer; the engine asks once and keeps the wanted ones
+/// (<see cref="Zielsprachen"/>), so a second target language costs no second request.
 /// </para>
 /// </summary>
 public sealed class YtsEngine : ISourceEngine

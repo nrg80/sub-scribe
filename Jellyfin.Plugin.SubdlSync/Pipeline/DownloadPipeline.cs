@@ -3152,13 +3152,31 @@ public sealed class DownloadPipeline : IDisposable
                 foreach (string l in variantMissing) { frageListe.Add((l, true)); }
             }
 
-            foreach ((string lang, bool variante) in frageListe)
+            // F-M1188 (operator: "Das sollte längst so sein"): the languages of one side go out in ONE
+            // request per source. The API takes a comma separated list and states the price plainly —
+            // "A search costs 1 request per source", independent of how many languages it names. The
+            // loop before asked once per language, so the second language paid the full price for the
+            // same answer. What still runs per side is only the HI pass, because subdl keeps `hi` in its
+            // key (F-M996) and the other sources answer both sides with `hi` left out (F-M1122).
+            foreach (bool variante in new[] { false, true })
             {
+                var sprachen = frageListe
+                    .Where(f => f.Variante == variante)
+                    .Select(f => f.Lang)
+                    .Where(l => !string.IsNullOrWhiteSpace(l))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (sprachen.Count == 0)
+                {
+                    continue;
+                }
+
                 ct.ThrowIfCancellationRequested();
-                gefragtSprachen.Add(lang + (variante ? " (HI)" : string.Empty)); // F-M1185
-                var treffer = fremdProSprache.TryGetValue(lang, out var bisher)
-                    ? bisher
-                    : new List<SubtitleCandidate>();
+                foreach (string s in sprachen)
+                {
+                    gefragtSprachen.Add(s + (variante ? " (HI)" : string.Empty)); // F-M1185
+                }
+
                 _letzteFrageOhneAntwort = false;
 
                 // F-M664: the HI basket of THIS source. It lives as long as the item, because one
@@ -3173,14 +3191,34 @@ public sealed class DownloadPipeline : IDisposable
                 // lands in `hiKorb` — the HI pool of THIS engine, not in this list and
                 // not in the basket of another source. The step order inside tvst (ZIP →
                 // single entry → HI) is decided by the endpoint; here it arrives finished.
-                treffer.AddRange(await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, lang, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct).ConfigureAwait(false));
+                var antwort = await ForeignCandidatesAsync(engine, title, imdbId, isSeries, season, episode, sprachen, tmdbId, mediaPath, mediaHash, hiKorb, variante, ct).ConfigureAwait(false);
 
-                if (_letzteFrageOhneAntwort)
+                if (_letzteFrageOhneAntwort && !ohneAntwort.Contains(key))
                 {
                     ohneAntwort.Add(key);
                 }
 
-                fremdProSprache[lang] = treffer;
+                // F-M1188: the answer of one request carries several languages — every candidate is
+                // filed under the language it names. A candidate that names none of the requested
+                // languages stays out of the baskets; it would otherwise be weighed for a language
+                // nobody asked for.
+                foreach (SubtitleCandidate cand in antwort)
+                {
+                    string sprache = sprachen.FirstOrDefault(s => string.Equals(s, cand.Language, StringComparison.OrdinalIgnoreCase))
+                        ?? (sprachen.Count == 1 ? sprachen[0] : null);
+                    if (sprache is null)
+                    {
+                        continue;
+                    }
+
+                    if (!fremdProSprache.TryGetValue(sprache, out var bisher))
+                    {
+                        bisher = new List<SubtitleCandidate>();
+                        fremdProSprache[sprache] = bisher;
+                    }
+
+                    bisher.Add(cand);
+                }
             }
 
             // F-M521: the status of the LAST request that source made, plus the hits it produced.
@@ -5983,7 +6021,7 @@ public sealed class DownloadPipeline : IDisposable
         bool isSeries,
         int season,
         int episode,
-        string lang,
+        IReadOnlyList<string> sprachen,
         string? tmdbId,
         string? mediaPath,
         string? mediaHash,
@@ -5992,6 +6030,7 @@ public sealed class DownloadPipeline : IDisposable
         CancellationToken ct)
     {
         var leer = new List<SubtitleCandidate>();
+        string lang = sprachen.Count == 0 ? string.Empty : string.Join(", ", sprachen);
         Sources.SourceCapabilities caps = engine.Capabilities;
         Configuration.SubtitleProvider quelle = Api.Endpoints.Provenance.Provider(caps.Key) ?? default;
         var endpoint = EndpointFor(caps.Key);
@@ -6104,7 +6143,7 @@ public sealed class DownloadPipeline : IDisposable
             isSeries: isSeries,
             season: season,
             episode: episode,
-            languages: new[] { lang },
+            languages: sprachen,
             // F-M873: on the variant pass the run asks the source's HI pool — same language,
             // other side. On the regular pass it stays `null` (the source decides what
             // it recognises as HI and puts into the basket).
@@ -6175,7 +6214,7 @@ public sealed class DownloadPipeline : IDisposable
             // order is only read. The basket belongs to the source of the call, not to another
             // engine and not to the SubDL pool.
             var (regulaer, hi) = SplitByHearingImpaired(
-                hits, quelle, lang, isSeries ? season : 0, isSeries ? episode : 0);
+                hits, quelle, sprachen, isSeries ? season : 0, isSeries ? episode : 0);
             if (variante)
             {
                 // F-M873: on this pass the HI pool was asked — every answer is a
@@ -6214,6 +6253,44 @@ public sealed class DownloadPipeline : IDisposable
     }
 
     /// <summary>
+    /// F-M1188: the language of one hit — the spelling the run asked for, never a guess. A source that
+    /// names its language exactly is taken at its word (case ignored); a name of only two letters is
+    /// mapped onto the requested code; when only one language was asked, an unreadable name still
+    /// belongs to that one. Anything else stays empty and is not filed in any basket.
+    /// </summary>
+    /// <param name="quelle">The spelling of the source, may be null or empty.</param>
+    /// <param name="sprachen">The languages that were asked.</param>
+    /// <returns>The language in the run's spelling, or empty.</returns>
+    private static string SpracheVon(string? quelle, IReadOnlyList<string> sprachen)
+    {
+        string roh = (quelle ?? string.Empty).Trim();
+        if (roh.Length > 0)
+        {
+            foreach (string s in sprachen)
+            {
+                if (string.Equals(s, roh, StringComparison.OrdinalIgnoreCase))
+                {
+                    return s.ToUpperInvariant();
+                }
+            }
+
+            if (roh.Length >= 2)
+            {
+                string zwei = roh[..2];
+                foreach (string s in sprachen)
+                {
+                    if (string.Equals(s, zwei, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return s.ToUpperInvariant();
+                    }
+                }
+            }
+        }
+
+        return sprachen.Count == 1 ? sprachen[0].ToUpperInvariant() : string.Empty;
+    }
+
+    /// <summary>
     /// F-M663: splits the answer of ONE additional source into the two sides that the run keeps separately.
     /// <para>
     /// The rule is one line and still the whole requirement: a hit with an HI mark goes to
@@ -6228,14 +6305,14 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="hits">The hits of a source, in their order.</param>
     /// <param name="provider">The source that delivered them.</param>
-    /// <param name="lang">Target language (is capitalised, like SubDL's spelling).</param>
+    /// <param name="sprachen">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
     /// <param name="season">Season, 0 for a movie.</param>
     /// <param name="episode">Episode, 0 for a movie.</param>
     /// <returns>The regular candidates and the HI candidates — separated, in input order.</returns>
     public static (List<SubtitleCandidate> Regular, List<SubtitleCandidate> HearingImpaired) SplitByHearingImpaired(
         IEnumerable<Api.Endpoints.SubtitleHit> hits,
         Configuration.SubtitleProvider provider,
-        string lang,
+        IReadOnlyList<string> sprachen,
         int season,
         int episode)
     {
@@ -6247,7 +6324,7 @@ public sealed class DownloadPipeline : IDisposable
             {
                 Provider = provider,
                 ReleaseName = h.Release.Length > 0 ? h.Release : Api.Endpoints.Provenance.Name(provider) + " " + h.Rip,
-                Language = (lang ?? string.Empty).ToUpperInvariant(),
+                Language = SpracheVon(h.Language, sprachen),
                 Url = h.Id,
                 Handle = h.Id,
 
@@ -6278,14 +6355,14 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     /// <param name="hits">The candidates of the engine, in their order.</param>
     /// <param name="quelle">The source that delivered them.</param>
-    /// <param name="lang">Target language (is capitalised, like SubDL's spelling).</param>
+    /// <param name="sprachen">The languages that were asked, in the run's spelling (capitalised, like SubDL's).</param>
     /// <param name="season">Season, 0 for a movie.</param>
     /// <param name="episode">Episode, 0 for a movie.</param>
     /// <returns>The regular candidates and the HI candidates — separated, in input order.</returns>
     public static (List<SubtitleCandidate> Regular, List<SubtitleCandidate> HearingImpaired) SplitByHearingImpaired(
         IEnumerable<Sources.SourceCandidate> hits,
         Configuration.SubtitleProvider quelle,
-        string lang,
+        IReadOnlyList<string> sprachen,
         int season,
         int episode)
     {
@@ -6293,7 +6370,7 @@ public sealed class DownloadPipeline : IDisposable
         var hi = new List<SubtitleCandidate>();
         foreach (Sources.SourceCandidate c in hits ?? Array.Empty<Sources.SourceCandidate>())
         {
-            SubtitleCandidate cand = CandidateOf(c, quelle, lang, season, episode);
+            SubtitleCandidate cand = CandidateOf(c, quelle, SpracheVon(c.Language, sprachen), season, episode);
             (cand.HearingImpaired ? hi : regulaer).Add(cand);
         }
 

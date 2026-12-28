@@ -39,6 +39,11 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Wyzie;
 /// it lives in the handle (base64) because the run passes no URL of its own
 /// (<see cref="SourceFetchRequest"/>). There is no container here: every row is ONE file
 /// (measured: 89 KB plain SRT, no ZIP), so <c>CanOfferSeasonPacks</c> stays off.
+/// <para>
+/// ONE REQUEST FOR BOTH HI SIDES (F-M1141). The open answer carries the hearing-impaired side and
+/// the plain side completely; a second search with <c>hi=true</c> only repeated rows it already had
+/// (measured on three titles, 23.12.2026). The engine asks once without the mark and sieves the
+/// wanted side when reading — the same road as os and subf2m (F-M996).
 /// </para>
 /// </summary>
 public sealed class WyzieEngine : ISourceEngine

@@ -139,3 +139,19 @@
 **T753:** Der wyzie-Aufruf steht mit maskiertem Schlüssel im Log (F-M1186). **1 Prüfung** in `endpoints`.
 
 **T754:** Die wyzie-Adresse entsteht in einer reinen Funktion und ist damit ohne Netz prüfbar (F-M1187). **1 Prüfung** in `endpoints`.
+
+**T755:** Die Sprachen einer Seite gehen in einer Anfrage je Quelle hinaus, die Zuordnung passiert beim Einsortieren (F-M1188). **1 Prüfung** in `endpoints`.
+
+**T756:** subsource.net fragt die Sprachliste in einer Anfrage, nicht je Sprache (F-M1189). **1 Prüfung** in `endpoints`.
+
+**T757:** Ein Titel ohne Arbeit hinterlässt im Seeder keine Zeile (F-M1191). **1 Prüfung** in `endpoints`.
+
+**T758:** Ohne Kennung 1, 7 und 30 Tage warten, dann erst "nie hochgeladen" (F-M1192). **3 Prüfungen** in `endpoints`.
+
+**T759:** Upload-Name im Release-Stil mit Kennung und Sprache, ohne Leerzeichen (F-M1193). **2 Prüfungen** in `endpoints`.
+
+**T760:** Serienname beginnt mit dem Serientitel, Sprache klein (F-M1194). **1 Prüfung** in `endpoints`.
+
+**T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
+
+**T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.

@@ -27,6 +27,9 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Msub;
 /// knows no season containers. Since F-M1114 it also reports: the entry page carries a "Report bad"
 /// form at <c>report_bad.php</c>, so <see cref="SourceCapabilities.CanReport"/> is true and
 /// <see cref="ReportAsync"/> sends through it.
+/// <para>
+/// ONE FETCH PER LANGUAGE, because the route of this source carries the language in the address. A
+/// search with two languages therefore makes two fetches — measured 27.12.2026 (F-M1188).
 /// </para>
 /// </summary>
 public sealed class MsubEngine : ISourceEngine

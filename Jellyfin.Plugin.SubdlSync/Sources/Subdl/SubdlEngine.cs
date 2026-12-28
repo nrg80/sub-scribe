@@ -30,6 +30,12 @@ namespace Jellyfin.Plugin.SubScribe.Sources.Subdl;
 /// therefore false, and a request without an id ends as
 /// <see cref="SourceFault.NoSearchBase"/> instead of a guessed search.
 /// </para>
+/// <para>
+/// ONE REQUEST CARRIES THE WHOLE LANGUAGE LIST (F-M1188). A search costs one request per source,
+/// however many languages the list names — measured on 27.12.2026: <c>languages=EN,DE</c> answered
+/// with rows of both languages in a single call. Every row names its own language and is sorted by
+/// that; the HI side stays a second call because this source keys <c>hi</c> (F-M996).
+/// </para>
 /// </summary>
 public sealed class SubdlEngine : ISourceEngine
 {
