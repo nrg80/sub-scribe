@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.146
-**Status:** Implementation — v12.4.4.6. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
+**Status:** Implementation — v12.4.4.7. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -18,8 +18,8 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](specification/01-objective-and-scope.md) — 2 requirements
 - [2. Seeder — what enters the queue](specification/02-seeder-what-enters-the-queue.md) — 16 requirements
-- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 200 requirements
- - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 16 requirements
+- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 201 requirements
+ - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 17 requirements
  - [3.2 Dry Run — Upload](specification/03-upload-pipeline.md) — 3 requirements
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
  - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 28 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905, F-M1200)

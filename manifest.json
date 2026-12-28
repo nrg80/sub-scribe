@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.6",
-        "changelog": "v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides (F-M1202).",
+        "version": "12.4.4.7",
+        "changelog": "v12.4.4.7: pack members, the pack zip, episodes and films carry the release name, the IMDb id and the language (F-M1203).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.6/Jellyfin.Plugin.SubdlSync_12.4.4.6.zip",
-        "checksum": "967acc1c30ed6a0ef540e19f2eedb58f",
-        "timestamp": "2026-12-28T12:44:25Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.7-dev/Jellyfin.Plugin.SubdlSync_12.4.4.7.zip",
+        "checksum": "e27b50cb5642306adc1bf5a08c3e8990",
+        "timestamp": "2026-12-28T13:44:57Z"
       }
     ]
   }

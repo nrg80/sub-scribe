@@ -1190,9 +1190,14 @@ public static class SourceNeutral
         // F-M1193 (operator 27.12.2026: "Wie Empfehlung. … nur Leerzeichen möchte ich keine"): when the
         // run knows a release name, the name goes out in the shape the other uploads of these sites
         // carry — release, then the identifier, then the language. Dots instead of spaces.
-        string rumpf = ReleaseBase(baseName) is { Length: > 0 } ausTitel
-            ? ausTitel
-            : ReleaseBase(releaseName);
+        string rumpf = isSeries
+            ? (ReleaseBase(baseName) is { Length: > 0 } ausTitel ? ausTitel : SeriesBase(null, season, episode, releaseName))
+            : MovieBase(null, null, releaseName ?? baseName);
+        if (string.IsNullOrEmpty(rumpf))
+        {
+            rumpf = ReleaseBase(releaseName ?? baseName);
+        }
+
         if (rumpf is { Length: > 0 })
         {
             return string.IsNullOrWhiteSpace(imdbId)
@@ -1244,6 +1249,38 @@ public static class SourceNeutral
     }
 
     /// <summary>
+    /// F-M1203: the base of a MOVIE name — the title, the year and the quality marks the release
+    /// carries, in dots. When no separate title/year are known, the release name itself is used.
+    /// </summary>
+    /// <param name="movieTitle">The title of the movie, when known.</param>
+    /// <param name="year">The release year, when known.</param>
+    /// <param name="releaseName">The release name of the run (source of the quality marks).</param>
+    /// <returns>The base, or the empty string when nothing is usable.</returns>
+    public static string MovieBase(string? movieTitle, int? year, string? releaseName)
+    {
+        // If a clean title + year are available, build from them and take marks/group from the release.
+        string? titel = ReleaseBase(movieTitle);
+        if (titel is { Length: > 0 } && year is > 0)
+        {
+            var teile = new System.Collections.Generic.List<string> { titel, year.Value.ToString(CultureInfo.InvariantCulture) };
+            foreach (string marke in QualityMarks(releaseName))
+            {
+                teile.Add(marke);
+            }
+
+            if (ReleaseGroup(releaseName) is { Length: > 0 } gruppe && teile.Count > 0)
+            {
+                teile[^1] = teile[^1] + "-" + gruppe;
+            }
+
+            return string.Join(".", teile);
+        }
+
+        // Fallback: the release name itself is the base (e.g. "Fight.Club.1999.1080p.BluRay.x264-GRP").
+        return ReleaseBase(releaseName);
+    }
+
+    /// <summary>
     /// F-M1195: the release group a release name carries — the part behind the last hyphen of its last
     /// dotted segment. A hyphen inside a title (<c>Spider-Man</c>) never counts, because that segment has
     /// no hyphen in front of a group; nor does a segment with spaces, which is prose and not a release.
@@ -1278,14 +1315,14 @@ public static class SourceNeutral
     }
 
     /// <summary>
-    /// F-M1194: the quality marks a release name carries — resolution first, then the codec. Only what
-    /// really stands there is taken; nothing is guessed.
+    /// F-M1194 / F-M1203: the quality marks a release name carries — resolution, then the source,
+    /// then the codec. Only what really stands there is taken; nothing is guessed.
     /// </summary>
     /// <param name="releaseName">The release name.</param>
-    /// <returns>The marks in the order resolution, codec.</returns>
+    /// <returns>The marks in the order resolution, source, codec.</returns>
     public static System.Collections.Generic.IReadOnlyList<string> QualityMarks(string? releaseName)
     {
-        var marks = new System.Collections.Generic.List<string>(2);
+        var marks = new System.Collections.Generic.List<string>(3);
         if (string.IsNullOrWhiteSpace(releaseName))
         {
             return marks;
@@ -1304,6 +1341,23 @@ public static class SourceNeutral
         if (aufloesung != null)
         {
             marks.Add(aufloesung);
+        }
+
+        // F-M1203: the source token sits between resolution and codec, exactly as scene releases carry it.
+        // Longer forms are tested first so "WEB-DL" is not swallowed by "WEB".
+        string? quelle = null;
+        foreach (string kandidat in new[] { "WEBRip", "WEB-DL", "BluRay", "BDRip", "HDTV", "DVDRip", "REMUX", "WEB" })
+        {
+            if (releaseName.Contains(kandidat, StringComparison.OrdinalIgnoreCase))
+            {
+                quelle = kandidat;
+                break;
+            }
+        }
+
+        if (quelle != null)
+        {
+            marks.Add(quelle);
         }
 
         foreach (string kandidat in new[] { "AV1", "x265", "x264", "HEVC", "H264" })

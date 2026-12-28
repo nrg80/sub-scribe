@@ -239,10 +239,13 @@ internal static class Program
         corrected[2] = Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry.ComputeHash(Srt(3) + "\n99\n00:01:00,000 --> 00:01:01,000\nchanged\n");
         Check(SeasonPack.PackHash(corrected) != packHash, "a corrected episode is a different pack");
 
-        string name = SeasonPack.Name("tt0944947", 1, packHash, "DE");
-        Check(name == $"tt0944947.S01.{packHash}.DE", "the name is {imdb}.S{ss}.{pack hash}.{LANG}");
+        string name = SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264-GRP", packHash, "eng");
+        Check(name == "Show.S01.1080p.WEB.x264-GRP.tt0944947.eng",
+            "the pack name follows the release form: series, season, marks, group, imdb id and language");
         Check(!name.EndsWith(".zip", StringComparison.Ordinal), "the .zip is SubDL's to append — the name field becomes the zip name");
-        Check(SeasonPack.Name("tt0944947", 12, "abc", "EN") == "tt0944947.S12.abc.EN", "the season is two digits, the language keeps its case");
+        Check(SeasonPack.Name("Show", "tt0944947", 12, "Show.S12.720p.HDTV.x264", "abc", "EN")
+              == "Show.S12.720p.HDTV.x264.tt0944947.eng",
+            "the season is two digits and the language is canonicalised to the house spelling");
 
         // ── 4. What SubDL documents about a packed upload ───────────────────────
         Console.WriteLine("4. Documented upload shape");
@@ -270,18 +273,27 @@ internal static class Program
         // F-M379 (operator decision 01.11.2026): the SDH variant has to be readable in the NAME. The
         // `hi` field SubDL carries ends where the name begins — the zip, the member file and the entry
         // title show nothing but the name, so two English packs were indistinguishable but for the hash.
-        Check(SeasonPack.Name("tt0944947", 1, packHash, "EN", true) == $"tt0944947.S01.{packHash}.EN.SDH",
+        Check(SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264", packHash, "eng", true)
+              == "Show.S01.1080p.WEB.x264.tt0944947.eng.SDH",
             "an SDH pack states the variant in its name");
-        Check(SeasonPack.NeutralFileName(true, "tt0944947", 1, 3, "EN", hash, true) == $"tt0944947.S01E03.{hash}.EN.SDH.srt",
+        Check(SeasonPack.NeutralFileName(true, "tt0944947", 1, 3, "EN", hash, true)
+              == $"tt0944947.S01E03.{hash}.EN.SDH.srt",
             "an SDH single upload states it as well");
-        Check(SeasonPack.MemberFileName(1, 1, "The Emperor's Peace", "EN", true) == "S01E01 - The Emperor's Peace.en.SDH.srt",
-            "a pack member names the variant too");
+        Check(SeasonPack.MemberFileName(
+                "Show", "tt0944947", 1, 1, "The Emperor's Peace",
+                "Show.S01E01.1080p.WEB.x264-GRP", hash, "eng", true)
+            == "Show.S01E01.1080p.WEB.x264-GRP.tt0944947.eng.SDH.srt",
+            "a pack member carries the release form plus IMDb id and variant");
         Check(SeasonPack.NeutralFileName(false, "tt0944947", 0, 0, "EN", hash, true) == $"tt0944947.{hash}.EN.SDH.srt",
             "the movie form states it as well");
         Check(SeasonPack.HiMarker(false) == string.Empty
-              && SeasonPack.Name("tt0944947", 1, packHash, "EN") == $"tt0944947.S01.{packHash}.EN"
-              && SeasonPack.MemberFileName(1, 1, "The Emperor's Peace", "EN") == "S01E01 - The Emperor's Peace.en.srt",
-            "the regular track keeps its old name unchanged");
+              && SeasonPack.Name("Show", "tt0944947", 1, "Show.S01.1080p.WEB.x264", packHash, "eng")
+                 == "Show.S01.1080p.WEB.x264.tt0944947.eng"
+              && SeasonPack.MemberFileName(
+                     "Show", "tt0944947", 1, 1, "The Emperor's Peace",
+                     "Show.S01E01.1080p.WEB.x264-GRP", hash, "eng")
+                 == "Show.S01E01.1080p.WEB.x264-GRP.tt0944947.eng.srt",
+            "the regular track keeps its shape without the SDH marker");
 
         // ── 6. The rules in the code, not only in the arithmetic ────────────────
         Console.WriteLine("6. Rules wired");
@@ -451,16 +463,68 @@ internal static class Program
         Check(SeasonPack.PackRelease(Array.Empty<string>(), "Lanterns", "tt26545992", 1, "EN", true)
               == "Lanterns S01 - complete season (SDH) [EN]", "an empty list still yields a title");
 
-        // F-M376: when no name carries a release, the file's own facts name the season.
-        // F-M378: SubDL reads s/e from each member's own name — a season in the member name turns the
-        // pack into an episode range.
-        Check(SeasonPack.MemberFileName(1, 1, "The Emperor's Peace", "EN") == "S01E01 - The Emperor's Peace.en.srt",
-            "a member names its season and episode — SubDL reads both from that name");
-        Check(SeasonPack.MemberFileName(2, 7, "Mysteries and Martyrs", "DE") == "S02E07 - Mysteries and Martyrs.de.srt",
-            "season and episode follow the pack's own season");
-        Check(SeasonPack.MemberFileName(3, 7, null, "FR") == "S03E07.fr.srt", "a missing title leaves number and episode");
-        Check(SeasonPack.MemberFileName(1, 2, "Bad/Name: Here?", "ES") == "S01E02 - Bad Name Here.es.srt",
-            "file-name characters are stripped, the language is lower case");
+        // F-M1203: the pack member follows the release form with IMDb id and house-spelled language.
+        Check(SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33043892", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hash, "eng")
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS.tt33043892.eng.srt",
+            "a member carries series, episode, release marks, IMDb id and language");
+        Check(SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33043892", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hash, "eng", true)
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS.tt33043892.eng.SDH.srt",
+            "SDH is appended as .SDH");
+        Check(SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33043892", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265", hash, "eng")
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265.tt33043892.eng.srt",
+            "a missing group ends at the last mark");
+        Check(SeasonPack.MemberFileName(
+                null, "tt33043892", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hash, "eng")
+            == $"tt33043892.S01E01.{hash}.eng.srt",
+            "a missing series title falls back to the neutral form with the content hash");
+        Check(SeasonPack.MemberFileName(
+                "Show", "tt33043892", 1, 2, "Bad/Name: Here?",
+                "Show.S01E02.1080p.WEBRip.x265-GRP", hash, "ES")
+            == "Show.S01E02.1080p.WEBRip.x265-GRP.tt33043892.spa.srt",
+            "file-name characters are stripped from the title, the language is canonicalised");
+        Check(SeasonPack.MemberFileName(
+                "Show", "tt33043892", 1, 2, "Bad/Name: Here?",
+                "", hash, "ES")
+            == "Show.S01E02.tt33043892.spa.srt",
+            "no release marks leave title and episode token, nothing else is invented");
+
+        // F-M1203: length protection — drop the group first, then fall back to neutral.
+        string longTitle = new string('A', 100);
+        string longRelease = $"{longTitle}.S01E01.1080p.WEBRip.x265-VeryLongGroupName";
+        string longMember = SeasonPack.MemberFileName(longTitle, "tt33043892", 1, 1, null, longRelease, hash, "eng");
+        Check(!longMember.Contains("-VeryLongGroupName", StringComparison.Ordinal),
+            "a member name over 150 characters drops the group");
+        Check(longMember == longTitle + ".S01E01.1080p.WEBRip.x265.tt33043892.eng.srt",
+            "the group-less form is kept when it fits");
+
+        string tooLong = new string('B', 110) + ".S01E01.1080p.WEBRip.x265-GRP";
+        string tooLongMember = SeasonPack.MemberFileName(tooLong, "tt33043892", 1, 1, null, tooLong, hash, "eng");
+        Check(tooLongMember == $"tt33043892.S01E01.{hash}.eng.srt",
+            "a member still too long without the group falls back to the neutral form");
+
+        string longPack = SeasonPack.Name(longTitle, "tt33043892", 1, $"{longTitle}.S01.1080p.WEBRip.x265-VeryLongGroup", packHash, "eng");
+        Check(!longPack.Contains("-VeryLongGroup", StringComparison.Ordinal),
+            "a pack zip name over 150 characters drops the group");
+        Check(longPack == longTitle + ".S01.1080p.WEBRip.x265.tt33043892.eng",
+            "the group-less pack name is kept when it fits");
+
+        string tooLongPack = SeasonPack.Name(tooLong, "tt33043892", 1, $"{tooLong}.S01.1080p.WEBRip.x265-GRP", packHash, "eng");
+        Check(tooLongPack == $"tt33043892.S01.{packHash}.eng",
+            "a pack zip still too long falls back to the neutral form with the pack hash");
+
+        // F-M1203: the length guard removes the group, never a hyphen that belongs to the title.
+        string hyphenTitle = "The.Spider-Man.Chronicles." + new string('A', 80);
+        string hyphenMember = SeasonPack.MemberFileName(hyphenTitle, "tt33043892", 1, 1, null,
+            hyphenTitle + ".S01E01.1080p.WEBRip.x265-GRP", hash, "eng");
+        Check(hyphenMember == hyphenTitle + ".S01E01.1080p.WEBRip.x265.tt33043892.eng.srt",
+            "the length guard cuts the group, not a hyphen inside the series title");
 
         Check(SeasonPack.MediaRelease("Foundation", "tt0804484", 1, "web", 1920, 1080, "h264")
               == "Foundation.S01.1080p.WEB.x264", "resolution, source and codec from the file name the season");

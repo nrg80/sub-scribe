@@ -41,6 +41,15 @@ A pack is one season, one language and one variant, and the site builds the arch
 request per episode plus one closing request, and the container never exists on our side. A pack that is
 refused comes back with a reason, and the single file of the same language may still be sent afterwards.
 
+The `name` for the ZIP and the file name for every member follow the release form introduced with F-M1203:
+`<Series>.S<ss>[.<resolution>.<source>.<codec>[-<group>]].<imdb>.<lang>[.SDH]` for the ZIP and
+`<Series>.S<ss>E<ee>[.<resolution>.<source>.<codec>[-<group>]].<imdb>.<lang>[.SDH].srt` for each member.
+This keeps the IMDb identifier and the house-spelled language (`eng`, `deu`) in every name, not only in the
+container, and lets SubDL parse season and episode from each member's own name (F-M378). A mark that the
+release does not carry drops out, so a name never claims a resolution or group it lacks. A name over 150
+characters loses its group first, and only then falls back to the neutral form with the content hash for a
+member or the pack hash for the ZIP.
+
 ## The report job
 
 A broken entry is reported back to the site behind the `Report` switch, and the answer is one of the same four

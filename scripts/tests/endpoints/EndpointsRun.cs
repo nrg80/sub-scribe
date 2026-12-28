@@ -42,6 +42,7 @@ using System.Threading.Tasks;
 using Jellyfin.Plugin.SubScribe.Api;
 using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Configuration;
+using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
 
 internal static class Program
@@ -2175,13 +2176,22 @@ internal static class Program
                 == "tt9." + hashT759 + ".GR.srt",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseBase("Protector (2026) 1080p AV1 EAC3"));
 
+        Check("F-M1203: die Filmbasis kann aus Titel, Jahr und Release-Marks gebaut werden",
+            Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.MovieBase(
+                "Fight Club", 1999, "Fight.Club.1999.1080p.BluRay.x264-GRP")
+            == "Fight.Club.1999.1080p.BluRay.x264-GRP"
+            && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.MovieBase(null, 0,
+                "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta")
+            == "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta",
+            "MovieBase baut aus Titel/Jahr/Marks oder faellt auf den Release-Namen zurueck");
+
         // --- T760 (F-M1194): Serienname traegt den Serientitel vorn -----------------------------------
         Check("F-M1194: der Serienname beginnt mit dem Serientitel, nicht mit dem Dateinamen",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace")
                 == "Foundation.S01E01"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
                 "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
-                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
+                == "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
                 true, "tt8887436", 1, 1, "eng", hashT759, false, "S01E01 - The Emperor's Peace", "Foundation.S01E01")
                 == "Foundation.S01E01.tt8887436.eng.srt",
@@ -2193,11 +2203,54 @@ internal static class Program
                 "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta") == "Rapta"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase(
                 "Gilmore Girls", 1, 2, "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP")
-                == "Gilmore.Girls.S01E02.1080p.x265-GRP"
+                == "Gilmore.Girls.S01E02.1080p.WEB-DL.x265-GRP"
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("Spider-Man.S01E01") == ""
             && Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup("S01E01 - The Emperor's Peace") == "",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
                 "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta"));
+
+        // --- T765 (F-M1203): Pack-Mitglied, Staffel-ZIP und Einzelfolge tragen Release-Form, IMDb id und Sprache
+        string hashT765 = "0123456789abcdef0123456789abcdef";
+        Check("F-M1203: der Pack-ZIP-Name folgt der Release-Form",
+            SeasonPack.Name(
+                "Dexter: Resurrection", "tt33282920", 1,
+                "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng")
+            == "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng"
+            && SeasonPack.Name(
+                "Dexter: Resurrection", "tt33282920", 1,
+                "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng", true)
+            == "Dexter.Resurrection.S01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng.SDH",
+            "Pack-ZIP traegt Serie, Staffel, Marks, Gruppe, IMDb id, Sprache und SDH");
+        Check("F-M1203: das Pack-Mitglied traegt die gleiche Form wie die Einzelfolge",
+            SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33282920", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng")
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng.srt"
+            && SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33282920", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng", true)
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng.SDH.srt",
+            "Pack-Mitglied traegt Episode, Marks, Gruppe, IMDb id, Sprache und SDH");
+        Check("F-M1203: fehlende Gruppe oder Titel fallen auf die naechste belegte Form zurueck",
+            SeasonPack.MemberFileName(
+                "Dexter: Resurrection", "tt33282920", 1, 1, null,
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265", hashT765, "eng")
+            == "Dexter.Resurrection.S01E01.1080p.WEBRip.x265.tt33282920.eng.srt"
+            && SeasonPack.MemberFileName(
+                null, "tt33282920", 1, 1, "A Beating Heart",
+                "Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS", hashT765, "eng")
+            == $"tt33282920.S01E01.{hashT765}.eng.srt",
+            "fehlende Gruppe endet am letzten Mark, fehlender Titel neutralisiert");
+        Check("F-M1203: Laengenschutz entfernt zuerst die Gruppe, dann faellt auf neutral zurueck",
+            !SeasonPack.MemberFileName(
+                new string('A', 100), "tt33282920", 1, 1, null,
+                $"{new string('A', 100)}.S01E01.1080p.WEBRip.x265-LongGroup", hashT765, "eng")
+                .Contains("-LongGroup", StringComparison.Ordinal)
+            && SeasonPack.Name(
+                new string('B', 116), "tt33282920", 1,
+                $"{new string('B', 116)}.S01.1080p.WEBRip.x265-GRP", hashT765, "eng")
+            == $"tt33282920.S01.{hashT765}.eng",
+            "zu langer Name verliert die Gruppe oder faellt auf die neutrale Pack-Form zurueck");
 
         // --- T756 (F-M1189): subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));

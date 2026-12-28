@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Jellyfin.Plugin.SubScribe.Language;
 
 namespace Jellyfin.Plugin.SubScribe.Pipeline;
 
@@ -143,18 +144,51 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// The pack name <c>{imdb}.S{ss}.{pack hash}.{LANG}</c> — the <c>name</c> field SubDL uses as
-    /// the zip name on download, so the downloaded file reads <c>{imdb}.S{ss}.{hash}.{LANG}.zip</c>.
-    /// Same shape as a single upload, except that the hash describes the pack and not one subtitle.
+    /// F-M1203: the pack name in release form — series, season, resolution, source, codec, group,
+    /// IMDb id, language and the SDH marker — with the same fallbacks as a single upload.
+    /// <c>name</c> field SubDL uses as the zip name on download.
     /// </summary>
+    /// <param name="seriesName">Series name when known.</param>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
+    /// <param name="releaseName">Season release name (episode releases reduced to season form, or built from file facts).</param>
     /// <param name="packHash">Lowercase MD5 over the episode content hashes.</param>
-    /// <param name="language">SubDL language code.</param>
-    /// <param name="hi">True for the hearing-impaired (SDH) variant; appended to the name.</param>
-    /// <returns>File name.</returns>
-    public static string Name(string imdbId, int season, string packHash, string language, bool hi = false)
-        => $"{imdbId}.S{season.ToString("00", CultureInfo.InvariantCulture)}.{packHash}.{language}{HiMarker(hi)}";
+    /// <param name="language">Language code; canonicalised to the house spelling.</param>
+    /// <param name="hi">True for the hearing-impaired (SDH) variant.</param>
+    /// <returns>File name without extension.</returns>
+    public static string Name(
+        string? seriesName, string imdbId, int season, string? releaseName, string packHash, string language, bool hi = false)
+    {
+        string lang = CanonicalLanguage(language);
+        string marker = HiMarker(hi);
+        string seasonTag = "S" + season.ToString("00", CultureInfo.InvariantCulture);
+
+        string? releaseBase = SeriesReleaseBase(seriesName, seasonTag, releaseName);
+        if (releaseBase != null)
+        {
+            string full = $"{releaseBase}.{imdbId}.{lang}{marker}";
+            if (full.Length <= 150)
+            {
+                return full;
+            }
+
+            // F-M1203: too long — drop the group and try again. The group is the last hyphenated
+            // segment only when the release really names one, so a hyphen inside the title survives.
+            string group = Sources.SourceNeutral.ReleaseGroup(releaseName);
+            if (group.Length > 0 && releaseBase.EndsWith("-" + group, StringComparison.Ordinal))
+            {
+                string withoutGroup = releaseBase[..^(group.Length + 1)];
+                string shorter = $"{withoutGroup}.{imdbId}.{lang}{marker}";
+                if (shorter.Length <= 150)
+                {
+                    return shorter;
+                }
+            }
+        }
+
+        // F-M1203: no usable release base, or still too long — the neutral fallback keeps the pack hash.
+        return $"{imdbId}.{seasonTag}.{packHash}.{lang}{marker}";
+    }
 
     /// <summary>
     /// The suffix that states the hearing-impaired (SDH) variant in a NAME. SubDL carries the
@@ -228,32 +262,122 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M378: the name one episode carries INSIDE a pack. It MUST state the season and the episode:
-    /// SubDL reads both from the member's own file name, and a member without them is listed as
-    /// <c>S00E05</c> — the pack then hangs under season zero.
+    /// F-M1203: the name one episode carries INSIDE a pack — series title, episode token, release
+    /// marks, IMDb id, language and SDH marker. It MUST state the season and the episode: SubDL reads
+    /// both from the member's own file name.
     /// </summary>
+    /// <param name="seriesTitle">Series title as Jellyfin knows it.</param>
+    /// <param name="imdbId">IMDb id of the title.</param>
     /// <param name="season">Season number.</param>
     /// <param name="episode">Episode number.</param>
     /// <param name="episodeTitle">Episode title as Jellyfin knows it, when it does.</param>
-    /// <param name="language">SubDL language code.</param>
-    /// <param name="hi">True for the hearing-impaired (SDH) variant; appended to the name.</param>
-    /// <returns>Name such as <c>01 The Emperor's Peace.en.srt</c>.</returns>
-    public static string MemberFileName(int season, int episode, string? episodeTitle, string language, bool hi = false)
+    /// <param name="releaseName">Release name the episode carries.</param>
+    /// <param name="contentHash">MD5 of the subtitle content — for the neutral fallback.</param>
+    /// <param name="language">Language code; canonicalised to the house spelling.</param>
+    /// <param name="hi">True for the hearing-impaired (SDH) variant.</param>
+    /// <returns>Name such as <c>Dexter.Resurrection.S01E01.1080p.WEBRip.x265-KONTRAS.tt33282920.eng.SDH.srt</c>.</returns>
+    public static string MemberFileName(
+        string? seriesTitle, string imdbId, int season, int episode, string? episodeTitle,
+        string? releaseName, string contentHash, string language, bool hi = false)
     {
-        string number = "S" + season.ToString("00", CultureInfo.InvariantCulture)
+        string lang = CanonicalLanguage(language);
+        string marker = HiMarker(hi);
+        string episodeTag = "S" + season.ToString("00", CultureInfo.InvariantCulture)
             + "E" + episode.ToString("00", CultureInfo.InvariantCulture);
-        string title = (episodeTitle ?? string.Empty).Trim();
 
-        // The set is fixed, not the platform's: the pack lands on SubDL's disk, where a name has to
-        // survive every filesystem, and Linux' own list would let `:` and `?` through.
-        foreach (char bad in "\\/:*?\"<>|")
+        string? releaseBase = SeriesReleaseBase(seriesTitle, episodeTag, releaseName);
+        if (releaseBase != null)
+        {
+            string full = $"{releaseBase}.{imdbId}.{lang}{marker}.srt";
+            if (full.Length <= 150)
+            {
+                return full;
+            }
+
+            // F-M1203: too long — drop the group and try again. The group is the last hyphenated
+            // segment only when the release really names one, so a hyphen inside the title survives.
+            string group = Sources.SourceNeutral.ReleaseGroup(releaseName);
+            if (group.Length > 0 && releaseBase.EndsWith("-" + group, StringComparison.Ordinal))
+            {
+                string withoutGroup = releaseBase[..^(group.Length + 1)];
+                string shorter = $"{withoutGroup}.{imdbId}.{lang}{marker}.srt";
+                if (shorter.Length <= 150)
+                {
+                    return shorter;
+                }
+            }
+        }
+
+        // F-M1203: no usable release base, or still too long — the neutral fallback.
+        string fallback = $"{imdbId}.{episodeTag}.{contentHash}.{lang}{marker}.srt";
+        if (fallback.Length <= 150)
+        {
+            return fallback;
+        }
+
+        // F-M1203 / F-M378: last resort — the SxxExx token is always present.
+        string title = SanitizeEpisodeTitle(episodeTitle);
+        string stem = title.Length == 0 ? episodeTag : episodeTag + " - " + title;
+        return stem + "." + lang + marker + ".srt";
+    }
+
+    /// <summary>
+    /// F-M1203: the release base of a series form — title, episode/season token, quality marks and
+    /// group. A mark that the release does not carry drops out, and the group only follows marks.
+    /// Nothing is invented.
+    /// </summary>
+    /// <param name="seriesTitle">Series title.</param>
+    /// <param name="episodeTag">Either an episode tag (<c>S01E05</c>) or a season tag (<c>S01</c>).</param>
+    /// <param name="releaseName">Release name to read marks and group from.</param>
+    /// <returns>The base, or null when no usable title or release facts exist.</returns>
+    private static string? SeriesReleaseBase(string? seriesTitle, string episodeTag, string? releaseName)
+    {
+        string title = Sources.SourceNeutral.ReleaseBase(seriesTitle);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> marks = Sources.SourceNeutral.QualityMarks(releaseName);
+        string baseName = title + "." + episodeTag;
+        if (marks.Count == 0)
+        {
+            // F-M1203: a missing mark drops out; the title and the episode token stay.
+            return baseName;
+        }
+
+        baseName += "." + string.Join(".", marks);
+        string group = Sources.SourceNeutral.ReleaseGroup(releaseName);
+        if (!string.IsNullOrWhiteSpace(group))
+        {
+            baseName += "-" + group;
+        }
+
+        return baseName;
+    }
+
+    /// <summary>
+    /// F-M1203: language token in the house spelling — three letters, lower case.
+    /// </summary>
+    /// <param name="language">Language code.</param>
+    /// <returns>Canonical lower-case code.</returns>
+    private static string CanonicalLanguage(string language)
+        => (LanguageMapper.Canonical(language) ?? language ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// F-M1203: an episode title stripped of characters a filesystem rejects, with spaces collapsed.
+    /// </summary>
+    /// <param name="episodeTitle">Raw episode title.</param>
+    /// <returns>Sanitised title.</returns>
+    private static string SanitizeEpisodeTitle(string? episodeTitle)
+    {
+        string title = (episodeTitle ?? string.Empty).Trim();
+        foreach (char bad in "\\/:*?\"\u003c\u003e|")
         {
             title = title.Replace(bad.ToString(), " ", StringComparison.Ordinal);
         }
 
-        title = string.Join(' ', title.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        string stem = title.Length == 0 ? number : number + " - " + title;
-        return stem + "." + language.ToLowerInvariant() + HiMarker(hi) + ".srt";
+        return string.Join(' ', title.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>
