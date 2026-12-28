@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.11",
-        "changelog": "v12.4.4.11: the answer timeout is 125x and the strike window 500x the API pace (F-M1207).",
+        "version": "12.4.4.12",
+        "changelog": "v12.4.4.12: the strike window is 1200x the API pace (F-M1208).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.11-dev/Jellyfin.Plugin.SubdlSync_12.4.4.11.zip",
-        "checksum": "36ddf70e477eeabcb51c6682cf7c3ee7",
-        "timestamp": "2026-12-28T17:44:20Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.12-dev/Jellyfin.Plugin.SubdlSync_12.4.4.12.zip",
+        "checksum": "00042ef0bc0436e05775fe8eb970f209",
+        "timestamp": "2026-12-28T18:40:26Z"
       }
     ]
   }
