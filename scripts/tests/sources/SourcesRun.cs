@@ -3359,10 +3359,9 @@ internal static class Program
               && pipeline835.Contains("strike {Strike} of {Limit}, the source keeps its place (F-M927)", StringComparison.Ordinal),
             "F-M927: die Nicht-Antwort kostet einen von drei Streichen, die Quelle behaelt ihren Platz");
         int ladder927 = pipeline835.IndexOf("if (striche < FehlschlaegeBisAusfall)", StringComparison.Ordinal);
-        int pause927 = pipeline835.IndexOf("MerkeZwangspause(key);", StringComparison.Ordinal);
         int tot927 = pipeline835.IndexOf("_quellenTot.Add(key)", StringComparison.Ordinal);
-        Check(ladder927 > 0 && pause927 > ladder927 && tot927 > pause927,
-            "F-M927: erst die Leiter (Strich 1, 2), dann die Zwangspause am dritten Strich — und erst danach das Aus fuer den Lauf");
+        Check(ladder927 > 0 && tot927 > ladder927,
+            "F-M927/F-M1197: erst die Leiter (Strich 1, 2), dann am dritten Strich das Aus fuer den Lauf — ohne Zwangspause");
         Check(pipeline835.Contains("MerkeQuelleTot(quelle, sofort: true);", StringComparison.Ordinal),
             "F-M927: ein aufgebrauchtes Kontingent und eine selbst gemeldete Pause bleiben beim sofortigen Aus (F-M829/F-M835)");
         Check(pipeline835.Contains("sofort: grund.Kind is Sources.SourceFault.AuthFailed || kontingentBestaetigt", StringComparison.Ordinal),

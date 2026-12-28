@@ -734,23 +734,17 @@ public sealed class DownloadPipeline : IDisposable
                 return;
             }
 
-            // F-M1130 (operator order 20.12.2026): for the four sources without a quota endpoint the
-            // third strike ends their part in THIS run and arms a dedicated fire by the hour rule —
-            // the same shape as an exhausted subsource hour budget (F-M898/F-M902): anchor is the hour
-            // after next, plus 5 to 35 minutes of jitter. All other sources keep F-M890 (aside for
-            // JobSpacingMinutes, then asked again).
-            if (Stundenfeuer(key))
-            {
-                MerkeQuelleTot(key, sofort: true);
-                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
-                    upload: false,
-                    DateTime.UtcNow,
-                    "hour",
-                    key);
-                return;
-            }
-
-            MerkeZwangspause(key);
+            // F-M1197 (operator order 28.12.2026: "Keine Sonderrolle fuer subdl"): ONE rule for every
+            // source. The third strike ends its part in THIS run and arms a dedicated fire by the hour
+            // rule — the same shape as an exhausted subsource hour budget (F-M898/F-M902): anchor is the
+            // hour after next, plus 5 to 35 minutes of jitter. The split by quota capability (F-M1130)
+            // and the forced pause (F-M890) have fallen.
+            MerkeQuelleTot(key, sofort: true);
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                upload: false,
+                DateTime.UtcNow,
+                "hour",
+                key);
             return;
         }
 
@@ -802,7 +796,7 @@ public sealed class DownloadPipeline : IDisposable
     {
         string anzeige = _sources.Capabilities(key)?.DisplayName ?? key;
 
-        if (_quellenTot.Contains(key) || _pauseBis.ContainsKey(key))
+        if (_quellenTot.Contains(key))
         {
             return; // already out — no second read, no second line
         }
@@ -895,31 +889,6 @@ public sealed class DownloadPipeline : IDisposable
     private readonly HashSet<string> _quellenTot = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// F-M1130 (operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly
-    /// wie gehabt"): a source WITHOUT a quota endpoint leaves the run on its third strike and gets a
-    /// dedicated fire by the hour rule. That is addic7ed, moviesubtitles, tvsubtitles, subf2m and
-    /// yts-subs — for them a 429 or a 503 is the site throttling us, and the answer heals by itself.
-    /// Sources that DO answer a quota (subdl, opensubtitles, subsource, wyzie) keep the old ladder
-    /// (F-M890: aside for JobSpacingMinutes, then asked again); subsource's empty HOUR keeps its own
-    /// rule (F-M898) untouched.
-    /// </summary>
-    /// <param name="key">The source key.</param>
-    /// <returns>True when this source runs on the hour-fire ladder.</returns>
-    private bool Stundenfeuer(string key)
-        => _sources.Capabilities(key) is { CanQuota: false };
-
-    /// <summary>
-    /// F-M890 (operator order 03.12.2026: "Maybe instead of 3 strikes introduce a forced pause of jobspacing
-    /// minutes then the respective engine may start again?"): the forced pause PER SOURCE.
-    /// The third temporary failure no longer takes a source out of circulation for the rest of the
-    /// run, but pauses it for <c>JobSpacingMinutes</c>. Afterwards it is asked again:
-    /// if it works, it keeps running; if it does not, it again counts strike 1, 2, 3 and pauses again.
-    /// A rejected key (AuthFailed) and the exhausted daily allowance remain
-    /// untouched by this — waiting heals nothing there.
-    /// </summary>
-    private readonly Dictionary<string, DateTime> _pauseBis = new(StringComparer.Ordinal);
-
-    /// <summary>
     /// F-M966: counts a strike — but only inside the window. If the first strike is more
     /// than <see cref="StrichFensterSekunden"/> in the past, the ladder starts at one.
     /// </summary>
@@ -942,56 +911,6 @@ public sealed class DownloadPipeline : IDisposable
         return striche;
     }
 
-    /// <summary>F-M890: the duration of a forced pause in minutes — JobSpacing, as in the rest of the plugin.</summary>
-    private int ZwangspauseMinuten => Math.Clamp(_config.JobSpacingMinutes, 5, 120);
-
-    /// <summary>
-    /// F-M890: sets a source aside for its forced pause and resets its strikes to zero.
-    /// It stays in the run — after the pause it is asked again.
-    /// </summary>
-    /// <param name="key">The source key that failed three times.</param>
-    private void MerkeZwangspause(string key)
-    {
-        if (string.IsNullOrEmpty(key))
-        {
-            return;
-        }
-
-        int minuten = ZwangspauseMinuten;
-        _pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);
-        _fehlschlaege[key] = 0;
-        _strichFenster.Remove(key);
-        _logger.LogWarning(
-            "[Sub Scribe-D] {Source} paused for {Minutes} min after {Strikes} failures (F-M890) — it is asked again once the pause is over.",
-            _sources.Capabilities(key)?.DisplayName ?? key,
-            minuten,
-            FehlschlaegeBisAusfall);
-    }
-
-    /// <summary>
-    /// F-M890: asks whether a source is currently in its forced pause. If the pause is over, it is
-    /// cleared and that is reported once — the source thus re-enters the running run.
-    /// </summary>
-    /// <param name="key">The source key.</param>
-    /// <returns>True while the pause is still running.</returns>
-    private bool IstInZwangspause(string key)
-    {
-        if (!_pauseBis.TryGetValue(key, out DateTime bis))
-        {
-            return false;
-        }
-
-        if (DateTime.UtcNow < bis)
-        {
-            return true;
-        }
-
-        _pauseBis.Remove(key);
-        _logger.LogInformation(
-            "[Sub Scribe-D] {Source} pause is over (F-M890) — asked again from here.",
-            _sources.Capabilities(key)?.DisplayName ?? key);
-        return false;
-    }
 
     // Per-item filename-title fallback (soft mode last rung)
 
@@ -2974,16 +2893,6 @@ public sealed class DownloadPipeline : IDisposable
             if (_quellenTot.Contains(key))
             {
                 uebersprungeneQuellen++;   // F-M829: not asked is not "nothing found"
-                continue;
-            }
-
-            // F-M890: a source in its forced pause is not asked. Unlike F-M592
-            // it does not drop out of the run — as soon as the pause is over it is
-            // available for the question again. What was processed without it in the meantime stays open and
-            // comes up again in the next run.
-            if (IstInZwangspause(key))
-            {
-                uebersprungeneQuellen++;   // F-M890: not asked is not "nothing found"
                 continue;
             }
 
@@ -6828,21 +6737,13 @@ public sealed class DownloadPipeline : IDisposable
 
             if (striche >= FehlschlaegeBisAusfall)
             {
-                // F-M1130 (operator order 20.12.2026: "Nur addicted, mst, tvst, f2m"): these four leave
-                // this run on the third strike and get a dedicated hour fire; the rest keep F-M890.
-                if (Stundenfeuer(name))
-                {
-                    MerkeQuelleTot(name, sofort: true);
-                    ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
-                        upload: false,
-                        DateTime.UtcNow,
-                        "hour",
-                        name);
-                }
-                else
-                {
-                    MerkeZwangspause(name);
-                }
+                // F-M1197: every source takes the same way out — rest of the run plus the hour fire.
+                MerkeQuelleTot(name, sofort: true);
+                ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                    upload: false,
+                    DateTime.UtcNow,
+                    "hour",
+                    name);
             }
 
             return null;

@@ -947,41 +947,30 @@ internal static class Program
         var strikeBlock = strikePos >= 0 && strikeEnd > strikePos
             ? pauseSource.Substring(strikePos, strikeEnd - strikePos)
             : string.Empty;
-        // F-M1130 (Betreiberanweisung 20.12.2026: „Also überall wo kein api mitlauft plus subsource
-        // hourly wie gehabt"): der dritte Strich trennt seither die beiden Sorten Quelle. Ohne
-        // Kontingent (kein CanQuota) nimmt er sie aus dem Lauf und setzt ein eigenes Feuer nach der
-        // Stundenregel; mit Kontingent bleibt es bei F-M890 (Zwangspause, danach von vorn).
-        Check("F-M890/F-M1130: the third strike splits sources without a quota from those with one",
+        // F-M1197 (Betreiberanweisung 28.12.2026: „Keine Sonderrolle für subdl"): die Trennung nach
+        // Kontingent (F-M1130) und die Zwangspause (F-M890) sind gefallen. Der dritte Strich nimmt
+        // JEDE Quelle fuer den Rest des Laufs heraus und setzt ein Feuer nach der Stundenregel.
+        Check("F-M1197: the third strike takes every source out for the rest of the run",
             strikeBlock.Length > 0
-            && strikeBlock.Contains("if (Stundenfeuer(name))", StringComparison.Ordinal)
             && strikeBlock.Contains("MerkeQuelleTot(name, sofort: true);", StringComparison.Ordinal)
-            && strikeBlock.Contains("MerkeZwangspause(name);", StringComparison.Ordinal),
+            && !strikeBlock.Contains("MerkeZwangspause", StringComparison.Ordinal)
+            && !strikeBlock.Contains("Stundenfeuer", StringComparison.Ordinal),
             $"{strikeBlock.Length} Zeichen im Strike-Block");
-        Check("F-M1130: the split follows the capability — no quota means hour fire",
-            pauseSource.Contains("private bool Stundenfeuer(string key)", StringComparison.Ordinal)
-            && pauseSource.Contains("_sources.Capabilities(key) is { CanQuota: false }", StringComparison.Ordinal),
-            "Stundenfeuer liest CanQuota");
-        Check("F-M1130: the dedicated fire uses the hour rule (anchor hour after next, 5..35 min)",
+        Check("F-M1197: no source has a special role — the split and the forced pause are gone",
+            !pauseSource.Contains("Stundenfeuer(", StringComparison.Ordinal)
+            && !pauseSource.Contains("MerkeZwangspause", StringComparison.Ordinal)
+            && !pauseSource.Contains("IstInZwangspause", StringComparison.Ordinal)
+            && !pauseSource.Contains("_pauseBis", StringComparison.Ordinal),
+            "Sonderrolle steht noch im Code");
+        Check("F-M1197: the dedicated fire uses the hour rule (anchor hour after next, 5..35 min)",
             pauseSource.Contains("ScheduleQuotaRecoveryFire(", StringComparison.Ordinal)
-            && pauseSource.Contains("upload: false,\n                    DateTime.UtcNow,\n                    \"hour\",", StringComparison.Ordinal)
+            && pauseSource.Contains("upload: false,\n                DateTime.UtcNow,\n                \"hour\",", StringComparison.Ordinal)
             && coordinatorSrc.Contains("ScheduleHourRecoveryFire(upload, Sources.Subsource.SubsourceBackoff.HourRecoveryAnchor", StringComparison.Ordinal),
             "Feuer mit Fenster hour");
-        Check("F-M1130: the non-answer path takes the same split",
-            CountOccurrences(pauseSource, "if (Stundenfeuer(") >= 2,
-            $"{CountOccurrences(pauseSource, "if (Stundenfeuer(")} Aufrufe");
-        Check("F-M890: the pause is JobSpacingMinutes, clamped like the rest of the plugin",
-            pauseSource.Contains("Math.Clamp(_config.JobSpacingMinutes, 5, 120)", StringComparison.Ordinal)
-            && pauseSource.Contains("_pauseBis[key] = DateTime.UtcNow.AddMinutes(minuten);", StringComparison.Ordinal),
-            "JobSpacing 5..120");
-        Check("F-M890: a paused source is not asked — and that counts as not asked, not as nothing found",
-            pauseSource.Contains("if (IstInZwangspause(key))", StringComparison.Ordinal)
-            && pauseSource.Contains("uebersprungeneQuellen++;   // F-M890: not asked is not \"nothing found\"", StringComparison.Ordinal),
-            "Skip im Quellen-Umlauf");
-        Check("F-M890: the pause ends by itself and the strikes start at zero again",
-            pauseSource.Contains("_pauseBis.Remove(key);", StringComparison.Ordinal)
-            && pauseSource.Contains("_fehlschlaege[key] = 0;", StringComparison.Ordinal)
-            && pauseSource.Contains("pause is over (F-M890)", StringComparison.Ordinal),
-            "Wiedereinstieg + Zaehler zurueck");
+        Check("F-M1197: the search path takes the same way out",
+            CountOccurrences(pauseSource, "MerkeQuelleTot(name, sofort: true);") >= 1
+            && CountOccurrences(pauseSource, "MerkeQuelleTot(key, sofort: true);") >= 1,
+            "ein Aus-Weg je Pfad");
         int totAufrufe = CountOccurrences(pauseSource, "MerkeQuelleTot(");
         int rateLimitedPos = pauseSource.IndexOf("SourceFault.RateLimited or Sources.SourceFault.AuthFailed", StringComparison.Ordinal);
         int rateLimitedEnd = rateLimitedPos < 0 ? -1 : pauseSource.IndexOf("return null;", rateLimitedPos, StringComparison.Ordinal);
@@ -5836,12 +5825,12 @@ internal static class Program
             "F-M966/F-M1197: drei Striche zaehlen nur innerhalb von 120 Sekunden zusammen",
             strich966.Contains("private const int StrichFensterSekunden = 120;", StringComparison.Ordinal)
             && strich966.Contains("_strichFenster.TryGetValue(key", StringComparison.Ordinal)
-            && strich966.Contains("_strichFenster.Remove(key);", StringComparison.Ordinal)
+            && strich966.Contains("_strichFenster[key] = jetzt;", StringComparison.Ordinal)
             && strich966.Contains("private int Strich(string key)", StringComparison.Ordinal)
             && strich966.Contains("int striche = Strich(name);", StringComparison.Ordinal)
             && strich966.Contains("int striche = Strich(key);", StringComparison.Ordinal)
             && !strich966.Contains("_fehlschlaege[name] = striche;", StringComparison.Ordinal),
-            "Fenster 60 s, beide Stellen zaehlen ueber Strich()");
+            "Fenster 120 s, beide Stellen zaehlen ueber Strich()");
 
         string beob965 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Api", "ApiSearchCache.cs"));
         Check(

@@ -407,7 +407,7 @@ bound to a suite in `scripts/tests/counts.json`, the rest are proven where they 
 
 **T524:** Der dritte Strich pausiert eine Quelle MIT Kontingent, statt sie aus dem Lauf zu nehmen (F-M890), in `endpoints`. **5 Prüfungen**: der Strike-Block trennt `Stundenfeuer(name)` von `MerkeZwangspause(name)`, die Pause ist JobSpacing in den Grenzen 5–120 Minuten. Eine pausierte Quelle wird nicht gefragt und zählt als „nicht gefragt" (nicht als „nichts gefunden"), die Pause endet von selbst und setzt die Striche auf null. Ein abgelehnter Schlüssel samt erschöpftem Tageskontingent nimmt die Quelle weiterhin aus dem Lauf.
 
-**T710:** Der dritte Strich ohne Kontingent setzt ein Stundenfeuer (F-M1130), in `endpoints`. **3 Prüfungen**: `Stundenfeuer(key)` entscheidet an `CanQuota = false` statt an einer Namensliste; das Feuer geht über `ScheduleQuotaRecoveryFire` mit Fenster `hour`, dessen Anker `HourRecoveryAnchor` und Jitter 5–35 Minuten sind; und der Weg der Nicht-Antwort nimmt dieselbe Trennung.
+**T710:** Der dritte Strich setzt ein Stundenfeuer, für jede Quelle gleich (F-M1130, aufgehoben durch F-M1197), in `endpoints`. **4 Prüfungen**: der dritte Strich nimmt die Quelle aus dem Lauf, ohne Sonderrolle und ohne Zwangspause; das Feuer geht über `ScheduleQuotaRecoveryFire` mit Fenster `hour`, dessen Anker `HourRecoveryAnchor` und Jitter 5–35 Minuten sind; und der Weg der Nicht-Antwort nimmt denselben Weg.
 
 **T712:** Eine Quelle ohne Schluessel sagt ab, bevor sie anklopft (F-M1133). **3 Pruefungen** in `endpoints`. Geprueft wird: wyzie haelt den Schluessel im eigenen Feld, beide Wege pruefen ihn, und die Pruefung steht vor dem Netzzugriff.
 
