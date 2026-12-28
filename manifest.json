@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.2",
-        "changelog": "v12.4.4.2: API rate limit applies per real call per host, not per item — PacingHandler waits before the call and marks the end per host; the cache sits outside the pacing chain (F-M1198).",
+        "version": "12.4.4.3",
+        "changelog": "v12.4.4.3: a 429 is retried twice inside the API pacing before it counts as a strike (F-M1199).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.2-dev/Jellyfin.Plugin.SubdlSync_12.4.4.2.zip",
-        "checksum": "84e0da15640e41a83f12ec37b921459e",
-        "timestamp": "2026-12-28T10:13:13Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.3-dev/Jellyfin.Plugin.SubdlSync_12.4.4.3.zip",
+        "checksum": "52f8319e670f516821c21b0d2e62b629",
+        "timestamp": "2026-12-28T10:53:12Z"
       }
     ]
   }
