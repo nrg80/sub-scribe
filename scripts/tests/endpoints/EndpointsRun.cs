@@ -2000,6 +2000,10 @@ internal static class Program
             && f1199Handler.Contains("continue;", StringComparison.Ordinal));
         Check("F-M1199: Anfragen MIT Inhalt werden nicht wiederholt",
             f1199Handler.Contains("request.Content == null", StringComparison.Ordinal));
+        Check("F-M1199: die letzte 429 geht an den Aufrufer, verworfen wird nur die wiederholte",
+            f1199Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal) > 0
+            && f1199Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal)
+               < f1199Handler.IndexOf("response.Dispose()", StringComparison.Ordinal));
         Check("F-M1199: RetryWaitMs in ExternalApiPacer liefert 2x bzw. 4x PauseMs",
             f1199Pacer.Contains("public static int RetryWaitMs(int attempt)", StringComparison.Ordinal)
             && f1199Pacer.Contains("FirstRetryPauseFactor * PauseMs", StringComparison.Ordinal)
