@@ -2267,8 +2267,10 @@ internal static class Program
         Check("F-M1197: der Client-Timeout der Quellen ist 30 s, nicht 90",
             System.Text.RegularExpressions.Regex.Matches(dlSrc1197, @"NewHttpClient\(TimeSpan\.FromSeconds\(30\)\)").Count >= 3
             && System.Text.RegularExpressions.Regex.Matches(upSrc1197, @"NewHttpClient\(TimeSpan\.FromSeconds\(30\)\)").Count >= 2
-            && !dlSrc1197.Contains("NewHttpClient(TimeSpan.FromSeconds(90))", StringComparison.Ordinal),
-            "Timeout steht noch auf 90 s");
+            && !dlSrc1197.Contains("NewHttpClient(TimeSpan.FromSeconds(90))", StringComparison.Ordinal)
+            && ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/TransientRetryHandler.cs"))
+                .Contains("DefaultAttemptTimeout = TimeSpan.FromSeconds(30);", StringComparison.Ordinal),
+            "Timeout steht noch auf 90 s (oder SubDL auf 60 s je Versuch)");
 
         // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche

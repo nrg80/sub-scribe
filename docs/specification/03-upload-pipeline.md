@@ -469,7 +469,7 @@ Verified by T301.
 New:
 
 - (1) The fetch is converted — `OperationCanceledException` **without** a set `ct` means "this source did not deliver the file", the next candidate is up; with a set `ct` it flies on (real abort).
-- (2) `MerkeQuelleTot` keeps the failed sources of this run: a source that has failed is no longer asked for the **rest of the run** (neither search nor fetch) — otherwise every further item would again cost 90 s without prospect of an answer. The next run asks all again. **Seit F-M927** gilt das nur noch für eine Quelle, die selbst sagt, dass sie nicht mehr kann; jede andere Nicht-Antwort kostet erst drei Streichen ihre Plätze im Lauf.
+- (2) `MerkeQuelleTot` keeps the failed sources of this run: a source that has failed is no longer asked for the **rest of the run** (neither search nor fetch) — otherwise every further item would cost the timeout again. The next run asks all again. **Seit F-M927** gilt das nur noch für eine Quelle, die selbst sagt, dass sie nicht mehr kann; jede andere Nicht-Antwort kostet erst drei Streichen ihre Plätze im Lauf.
 - (3) If **no** source remains, the run ends with its own line — exactly the case "only when all are gone is the run an abort".
 - (4) The reports to SubDL (`FlushReportsAsync`) defer on timeout instead of ending the run (F-M450: open, not lost).
 
