@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.16",
-        "changelog": "v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as \"x of y\" under the workers; arrivals and fire runs reset nothing (F-M1213).",
+        "version": "12.4.4.17",
+        "changelog": "v12.4.4.17: the recovery-fire checkbox retires — a cap of 0 means no fires of that pot, and a stored-off switch becomes 0 caps once; arrivals, fires and the catch-up are covered by the new reset rule (F-M1213).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.16-dev/Jellyfin.Plugin.SubdlSync_12.4.4.16.zip",
-        "checksum": "10a69bced72075c1c96e5b5e6b6ba9e2",
-        "timestamp": "2026-12-28T22:54:06Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.17-dev/Jellyfin.Plugin.SubdlSync_12.4.4.17.zip",
+        "checksum": "b452ffe7de7a01a3c44f733d97bd237e",
+        "timestamp": "2026-12-28T23:36:26Z"
       }
     ]
   }
