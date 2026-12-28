@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.3",
-        "changelog": "v12.4.4.3: a 429 is retried twice inside the API pacing before it counts as a strike (F-M1199).",
+        "version": "12.4.4.4",
+        "changelog": "v12.4.4.4: no early stop after three silent items or tracks — the strikes per source are the mechanism (F-M1200).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.3-dev/Jellyfin.Plugin.SubdlSync_12.4.4.3.zip",
-        "checksum": "52f8319e670f516821c21b0d2e62b629",
-        "timestamp": "2026-12-28T10:53:12Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.4-dev/Jellyfin.Plugin.SubdlSync_12.4.4.4.zip",
+        "checksum": "2716a5918e0c2e1e72ff34f454e77c69",
+        "timestamp": "2026-12-28T11:21:39Z"
       }
     ]
   }
