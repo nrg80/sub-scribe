@@ -554,19 +554,41 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool DownloadHearingImpaired { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the download side may arm recovery fires at all
-    /// (F-M1160, operator order 25.12.2026: "einen toggle um beides das daily und hourly recovery
-    /// fire abzuschalten … in download gui und upload gui"). ONE switch covers BOTH fires of this
-    /// direction — the day window (quota reset) and the hour window (empty hour, third strike).
-    /// Default on: an installation that never touched the switch keeps the behaviour it knows.
+    /// Legacy field (F-M1160). The recovery-fire toggle has been retired (F-M1213 Nachtrag 5);
+    /// a cap of 0 now means "no fires of this pot". The property stays in the class so old
+    /// configuration files deserialize without error. Use <see cref="MigrateRecoveryFireSwitches"/>
+    /// to translate a stored-off switch into zero caps once.
     /// </summary>
+    [Obsolete("Replaced by DownloadMaxDailyFires/DownloadMaxHourlyFires == 0 (F-M1213).")]
     public bool DownloadRecoveryFireEnabled { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the upload side may arm recovery fires at all
-    /// (F-M1160) — the same one switch for the day and the hour window.
+    /// Legacy field (F-M1160). Kept for deserialization only; the meaning now lives in the caps.
     /// </summary>
+    [Obsolete("Replaced by UploadMaxDailyFires/UploadMaxHourlyFires == 0 (F-M1213).")]
     public bool UploadRecoveryFireEnabled { get; set; } = true;
+
+    /// <summary>
+    /// F-M1213: one-time migration from the retired F-M1160 toggle to the cap model. If the old
+    /// switch was turned off, both caps for that direction are set to 0 and the legacy flag is set
+    /// to true so the migration does not run again.
+    /// </summary>
+    public void MigrateRecoveryFireSwitches()
+    {
+        if (!DownloadRecoveryFireEnabled)
+        {
+            DownloadMaxDailyFires = 0;
+            DownloadMaxHourlyFires = 0;
+            DownloadRecoveryFireEnabled = true;
+        }
+
+        if (!UploadRecoveryFireEnabled)
+        {
+            UploadMaxDailyFires = 0;
+            UploadMaxHourlyFires = 0;
+            UploadRecoveryFireEnabled = true;
+        }
+    }
 
     /// <summary>
     /// F-M1213: maximum number of daily recovery fires a direction may run before the next

@@ -492,11 +492,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">The requesting source, or empty.</param>
     public void ScheduleHourRecoveryFire(bool upload, DateTime anchorUtc, string? source = null)
     {
-        if (!RecoveryFiresEnabled(upload))
+        if (HourFireCap(upload) <= 0)
         {
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).",
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not armed: the cap is 0 (F-M1213).",
                 upload ? "upload" : "download");
             return;
         }
@@ -566,11 +566,11 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     public void ScheduleRecoveryFire(bool upload, DateTime resetUtc, int lowMinutes, int highMinutes, string? source = null)
     {
-        if (!RecoveryFiresEnabled(upload))
+        if (DayFireCap(upload) <= 0)
         {
             LogUtil.Normal(
                 _logger,
-                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).",
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).",
                 upload ? "upload" : "download");
             return;
         }
@@ -733,6 +733,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <param name="source">F-M897/F-M898: the source whose quota requests the fire.</param>
     public bool ScheduleRecoveryFireAt(bool upload, DateTime fireAtUtc, string? source = null)
     {
+        // F-M1213: a cap of 0 means no fires of this direction; do not arm a respaced fire when
+        // every pot is turned off.
+        if (!RecoveryFiresEnabled(upload))
+        {
+            return true;
+        }
+
         // The respacing path (lock-busy / rate limit): every REQUEST is
         // counted, before the duplicate check, so repeated triggers for the same slot
         // cannot push the work forward forever (user decision 25.09.2026:
@@ -975,7 +982,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// triggered it. The five keys below are exactly the workers that can hold one.
     /// </para>
     /// <para>
-    /// F-M1160: a direction whose recovery switch is OFF reports no fire at all — the same answer the
+    /// F-M1213: a direction whose recovery caps are both 0 reports no fire at all — the same answer the
     /// tick gives when it drops a pending one. Otherwise the Workers line would keep naming a due
     /// time for a fire that will never be served.
     /// </para>
@@ -1085,7 +1092,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <summary>F-M1213: the configured cap of the day pot — 0..30, default 6.</summary>
     /// <param name="upload">The direction.</param>
     /// <returns>The cap.</returns>
-    public int DayFireCap(bool upload)
+    public static int DayFireCap(bool upload)
     {
         var c = Plugin.Instance?.Configuration;
         return c == null
@@ -1096,7 +1103,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <summary>F-M1213: the configured cap of the hour pot — 0..30, default 6.</summary>
     /// <param name="upload">The direction.</param>
     /// <returns>The cap.</returns>
-    public int HourFireCap(bool upload)
+    public static int HourFireCap(bool upload)
     {
         var c = Plugin.Instance?.Configuration;
         return c == null
@@ -1253,6 +1260,15 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
 
     private void ScheduleRecoveryFire(bool upload, DateTime fireAtUtc, bool overload)
     {
+        if (DayFireCap(upload) <= 0)
+        {
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).",
+                upload ? "upload" : "download");
+            return;
+        }
+
         ScheduleRecoveryFireInternal(upload, fireAtUtc, overload, alreadyJittered: false, why: "overload");
     }
 
@@ -1289,13 +1305,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
-    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
-    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
-    /// </summary>
-    /// <param name="upload">The direction.</param>
-    /// <returns>True when fires may be armed and served.</returns>
     /// <summary>
     /// F-M1161: the one request that rolls wyzie.io's day counter over. It runs beside the tick, never
     /// inside it — the tick may not wait on the network. Without a key nothing goes out, so an
@@ -1339,9 +1348,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
-    /// F-M1160: may this direction arm recovery fires? ONE switch per direction covers both windows
-    /// (day and hour) — the operator wanted "beides" off with one toggle, in the download tab and in
-    /// the upload tab. Missing configuration counts as ON, so a fresh install keeps its behaviour.
+    /// F-M1213: may this direction arm recovery fires? A cap of 0 means "no fires of this pot";
+    /// the old F-M1160 toggle has retired. The answer is true while at least one pot still has room.
     /// </summary>
     /// <param name="upload">The direction.</param>
     /// <returns>True when fires may be armed and served.</returns>
@@ -1353,7 +1361,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return true;
         }
 
-        return upload ? config.UploadRecoveryFireEnabled : config.DownloadRecoveryFireEnabled;
+        return DayFireCap(upload) > 0 || HourFireCap(upload) > 0;
     }
 
     private void ScheduleRecoveryFireInternal(
@@ -1660,10 +1668,10 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     /// <returns>True when this tick handled the direction (fired or deferred).</returns>
     private bool TryFireDueDirection(bool upload, DateTime nowUtc)
     {
-        // F-M1160: the operator switch takes BOTH fires of a direction out — the day window and the
-        // hour window. A fire that is still pending (armed before the switch was turned off, or
-        // restored from recovery-fires.json after a restart) is dropped here: a switch that only
-        // stopped NEW fires would leave the old one standing and fire it anyway.
+        // F-M1213: a direction whose recovery caps are both 0 takes both fires out. A fire that is still
+        // pending (armed before the cap was set to 0, or restored from recovery-fires.json after a
+        // restart) is dropped here: a cap that only stopped NEW fires would leave the old one standing
+        // and fire it anyway.
         if (!RecoveryFiresEnabled(upload))
         {
             bool tagOffen = (upload ? _recoveryFireUploadUtc : _recoveryFireDownloadUtc).HasValue;
@@ -1692,7 +1700,7 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 PersistRecoveryFires();
                 LogUtil.Normal(
                     _logger,
-                    "[Sub Scribe] Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).",
+                    "[Sub Scribe] Recovery fire ({Direction}) dropped: both caps are 0, the pending fire ({Scope}) is not served (F-M1213).",
                     upload ? "upload" : "download",
                     tagOffen && stundeOffen ? "day and hour" : tagOffen ? "day" : "hour");
             }

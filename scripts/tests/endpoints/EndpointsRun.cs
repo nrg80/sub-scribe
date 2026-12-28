@@ -8110,79 +8110,45 @@ internal static class Program
         Check("F-M1158: subdl sucht nach Kennung, nicht nach Namen",
             subdlQuelle1158.Contains("SearchesByName = false,", StringComparison.Ordinal),
             "subdl nimmt den Namen fuer die Suche — dann muss er im Schluessel bleiben");
-        // F-M1160 (Betreiber 25.12.2026: "einen toogle um beides das daily und hourly recovery fire
-        // abzuschalten. In download gui und upload gui"): ein Schalter je Richtung, beide Fenster.
-        var konfig1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
-        Check("F-M1160: beide Schalter gibt es und stehen auf an",
-            konfig1160.Contains("public bool DownloadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal)
-            && konfig1160.Contains("public bool UploadRecoveryFireEnabled { get; set; } = true;", StringComparison.Ordinal),
-            "die Schalter fehlen oder stehen auf aus");
-        var koord1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
-        Check("F-M1160: Tag- und Stundenzweig fragen den Schalter vor dem Stellen",
-            koord1160.Contains("private static bool RecoveryFiresEnabled(bool upload)", StringComparison.Ordinal)
-            && koord1160.Contains("Recovery fire ({Direction}, hour) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal)
-            && koord1160.Contains("Recovery fire ({Direction}, day) not armed: switched off in the GUI (F-M1160).", StringComparison.Ordinal),
-            "einer der beiden Zweige stellt weiter ohne Schalter");
-        Check("F-M1160: ein schon gestelltes Feuer wird bei aus verworfen",
-            koord1160.Contains("Recovery fire ({Direction}) dropped: switched off in the GUI, the pending fire ({Scope}) is not served (F-M1160).", StringComparison.Ordinal)
-            && koord1160.Contains("_hourFireDownloadSources.Clear();", StringComparison.Ordinal),
-            "ein gestelltes Feuer ueberlebt das Ausschalten");
-        // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
-        // 20 Minuten, falls wyzie konfiguriert ist").
-        var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
-        Check("F-M1161: die Engine kann den Ping selbst",
-            wyzie1161.Contains("public async Task<string> ResetPingAsync(CancellationToken ct)", StringComparison.Ordinal)
-            && wyzie1161.Contains("public bool HasKey => _key.Length > 0;", StringComparison.Ordinal),
-            "ResetPingAsync oder HasKey fehlt");
-        Check("F-M1161: der Vermerk steht VOR der Anfrage",
-            wyzie1161.IndexOf("Pending = true,", StringComparison.Ordinal) < wyzie1161.IndexOf("SearchAsync(\n                ResetPingTitle", StringComparison.Ordinal) + 1
-            || wyzie1161.IndexOf("Pending = true", StringComparison.Ordinal) < wyzie1161.IndexOf("ResetPingTitle,", StringComparison.Ordinal),
-            "der Vermerk wird nach der Anfrage geschrieben");
-        Check("F-M1161: ohne Schluessel geht nichts hinaus",
-            wyzie1161.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
-            && wyzie1161.Contains("no key — nothing to ping", StringComparison.Ordinal),
-            "der Ping prueft den Schluessel nicht");
-        Check("F-M1161: der Termin ist Fensterbeginn plus 5 bis 10 Minuten, einmal je Tag",
-            koord1160.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
-            && koord1160.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
-            && koord1160.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
-            && koord1160.Contains("_wyziePingMarker", StringComparison.Ordinal),
-            "der Zeitgeber fehlt oder ist nicht auf einen Lauf je Tag begrenzt");
-        Check("F-M1160: die Worker-Zeile meldet bei aus kein Feuer",
-            koord1160.Contains("if (RecoveryFiresEnabled(upload: false) && down.HasValue && nowUtc < down.Value)", StringComparison.Ordinal)
-            && koord1160.Contains("if (RecoveryFiresEnabled(upload: true) && up.HasValue && nowUtc < up.Value)", StringComparison.Ordinal),
-            "GetPendingFires nennt weiter einen Termin, den es nicht bedienen wird");
-        var seite1160=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
-        Check("F-M1160: je ein Kaestchen im Download- und im Upload-Abschnitt",
-            seite1160.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
-            && seite1160.Contains("config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;", StringComparison.Ordinal)
-            && seite1160.Contains("config.UploadRecoveryFireEnabled !== false", StringComparison.Ordinal),
-            "die Seite zeigt oder speichert einen der Schalter nicht");
-        // F-M1160 (Betreiber 25.12.2026: "Die Recovery fire toogles wollte ich nicht in expert gui
-        // sondern in upload and download gui unter 2...n follow up run haben"): der Schalter steht im
-        // Richtungs-Reiter, direkt hinter dem Folgelauf-Kaestchen — nicht im Expert-Reiter.
-        static int Abstand(string ganz, string von, string bis, string fehlt)
-        {
-            int a = ganz.IndexOf(von, StringComparison.Ordinal);
-            int b = ganz.IndexOf(bis, StringComparison.Ordinal);
-            if (a < 0 || b < 0 || b < a)
-            {
-                return -1;
-            }
-
-            string dazwischen = ganz[a..b];
-            return dazwischen.Contains("data-tab-content", StringComparison.Ordinal) ? -1 : b - a;
-        }
-
-        int abstandDownload = Abstand(seite1160, "id=\"FollowUpRoundsDownload\"", "id=\"DownloadRecoveryFireEnabled\"", string.Empty);
-        int abstandUpload = Abstand(seite1160, "id=\"FollowUpRoundsUpload\"", "id=\"UploadRecoveryFireEnabled\"", string.Empty);
-        Check("F-M1160: download-Schalter sitzt hinter dem Folgelauf-Kaestchen",
-            abstandDownload > 0 && abstandDownload < 1200,
-            "der download-Schalter steht nicht im Download-Reiter hinter dem Folgelauf-Kaestchen");
-        Check("F-M1160: upload-Schalter sitzt hinter dem Folgelauf-Kaestchen",
-            abstandUpload > 0 && abstandUpload < 1200,
-            "der upload-Schalter steht nicht im Upload-Reiter hinter dem Folgelauf-Kaestchen");
+        // F-M1213 Nachtrag 5 (Betreiber am 28.12.2026): die Recovery-Fire-Schalter (F-M1160) entfallen;
+        // ein Deckel von 0 bedeutet "kein Feuer dieses Topfes".
+        var konfig1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
+        Check("F-M1213-N5: die alten Schalter sind als Obsolete-Altfelder erhalten",
+            konfig1213n5.Contains("[Obsolete(\"Replaced by DownloadMaxDailyFires/DownloadMaxHourlyFires == 0 (F-M1213).\")]", StringComparison.Ordinal)
+            && konfig1213n5.Contains("[Obsolete(\"Replaced by UploadMaxDailyFires/UploadMaxHourlyFires == 0 (F-M1213).\")]", StringComparison.Ordinal),
+            "die Obsolete-Markierungen fehlen");
+        Check("F-M1213-N5: es gibt eine einmalige Migration vom alten Schalter zu 0-Deckeln",
+            konfig1213n5.Contains("public void MigrateRecoveryFireSwitches()", StringComparison.Ordinal)
+            && konfig1213n5.Contains("DownloadMaxDailyFires = 0;", StringComparison.Ordinal)
+            && konfig1213n5.Contains("UploadMaxDailyFires = 0;", StringComparison.Ordinal)
+            && konfig1213n5.Contains("Plugin.cs").Equals(false),
+            "die Migration fehlt oder setzt nicht beide Richtungen auf 0");
+        var plugin1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Plugin.cs"));
+        Check("F-M1213-N5: die Migration wird beim Start aufgerufen",
+            plugin1213n5.Contains("Configuration.MigrateRecoveryFireSwitches()", StringComparison.Ordinal),
+            "der Start ruft die Migration nicht");
+        var koord1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1213-N5: RecoveryFiresEnabled beantwortet sich aus den Deckeln",
+            koord1213n5.Contains("return DayFireCap(upload) > 0 || HourFireCap(upload) > 0;", StringComparison.Ordinal),
+            "RecoveryFiresEnabled liest nicht die Deckel");
+        Check("F-M1213-N5: der Tageszweig stellt bei DayFireCap 0 kein Feuer",
+            koord1213n5.Contains("if (DayFireCap(upload) <= 0)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, day) not armed: the cap is 0 (F-M1213).", StringComparison.Ordinal),
+            "der Tageszweig prueft den Deckel nicht");
+        Check("F-M1213-N5: der Stundenzweig stellt bei HourFireCap 0 kein Feuer",
+            koord1213n5.Contains("if (HourFireCap(upload) <= 0)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, hour) not armed: the cap is 0 (F-M1213).", StringComparison.Ordinal),
+            "der Stundenzweig prueft den Deckel nicht");
+        Check("F-M1213-N5: ein noch gestelltes Feuer wird verworfen, wenn beide Deckel 0 sind",
+            koord1213n5.Contains("Recovery fire ({Direction}) dropped: both caps are 0, the pending fire ({Scope}) is not served (F-M1213).", StringComparison.Ordinal),
+            "ein altes Feuer ueberlebt die Deckel-0-Einstellung");
+        var seite1213n5 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Configuration/configPage.html"));
+        Check("F-M1213-N5: die Oberflaeche traegt die Recovery-Fire-Schalter nicht mehr",
+            !seite1213n5.Contains("id=\"DownloadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && !seite1213n5.Contains("id=\"UploadRecoveryFireEnabled\"", StringComparison.Ordinal)
+            && !seite1213n5.Contains("config.DownloadRecoveryFireEnabled", StringComparison.Ordinal)
+            && !seite1213n5.Contains("config.UploadRecoveryFireEnabled", StringComparison.Ordinal),
+            "die Seite zeigt oder speichert noch einen der alten Schalter");
 
         // F-M1213 (Betreiber 28.12.2026: "Pls build a maximum number of hourly and daily recovery
         // fires ... Default for each is 6", nachgeschoben: "Counter shall reset on each on arrival,
@@ -8196,22 +8162,22 @@ internal static class Program
             && konfig1213.Contains("public int UploadMaxHourlyFires { get; set; } = 6;", StringComparison.Ordinal),
             "einer der vier Deckel fehlt oder steht nicht auf 6");
         Check("F-M1213: der Deckel begrenzt auf 0..30",
-            koord1160.Contains("Math.Clamp(upload ? c.UploadMaxDailyFires : c.DownloadMaxDailyFires, 0, MaxFireCap)", StringComparison.Ordinal)
-            && koord1160.Contains("Math.Clamp(upload ? c.UploadMaxHourlyFires : c.DownloadMaxHourlyFires, 0, MaxFireCap)", StringComparison.Ordinal),
+            koord1213n5.Contains("Math.Clamp(upload ? c.UploadMaxDailyFires : c.DownloadMaxDailyFires, 0, MaxFireCap)", StringComparison.Ordinal)
+            && koord1213n5.Contains("Math.Clamp(upload ? c.UploadMaxHourlyFires : c.DownloadMaxHourlyFires, 0, MaxFireCap)", StringComparison.Ordinal),
             "die Grenzen 0..30 fehlen");
         Check("F-M1213: ein faelliges Feuer am Deckel wird verworfen und benannt",
-            koord1160.Contains("Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
-            && koord1160.Contains("Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
-            && koord1160.Contains("!FireWithinCap(tagGefeuert, DayFireCap(upload))", StringComparison.Ordinal)
-            && koord1160.Contains("!FireWithinCap(stundeGefeuert, HourFireCap(upload))", StringComparison.Ordinal),
+            koord1213n5.Contains("Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
+            && koord1213n5.Contains("Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap})", StringComparison.Ordinal)
+            && koord1213n5.Contains("!FireWithinCap(tagGefeuert, DayFireCap(upload))", StringComparison.Ordinal)
+            && koord1213n5.Contains("!FireWithinCap(stundeGefeuert, HourFireCap(upload))", StringComparison.Ordinal),
             "der Deckel-Zweig oder seine Zeile fehlt");
         Check("F-M1213: gezaehlt wird beim Feuern, nicht beim Stellen",
-            koord1160.Contains("_dayFiresDownload++", StringComparison.Ordinal) && koord1160.Contains("_dayFiresUpload++", StringComparison.Ordinal)
-            && koord1160.Contains("_hourFiresDownload++", StringComparison.Ordinal) && koord1160.Contains("_hourFiresUpload++", StringComparison.Ordinal)
-            && koord1160.Contains("public (int Day, int Hour) FireCounts(bool upload)", StringComparison.Ordinal),
+            koord1213n5.Contains("_dayFiresDownload++", StringComparison.Ordinal) && koord1213n5.Contains("_dayFiresUpload++", StringComparison.Ordinal)
+            && koord1213n5.Contains("_hourFiresDownload++", StringComparison.Ordinal) && koord1213n5.Contains("_hourFiresUpload++", StringComparison.Ordinal)
+            && koord1213n5.Contains("public (int Day, int Hour) FireCounts(bool upload)", StringComparison.Ordinal),
             "die Zaehler stehen nicht an der Fehlerstelle");
         Check("F-M1213: der Refetch-Anker im Koordinator setzt die Zaehler nicht mehr zurueck",
-            !koord1160.Contains("ResetFireCounts(upload:", StringComparison.Ordinal),
+            !koord1213n5.Contains("ResetFireCounts(upload:", StringComparison.Ordinal),
             "der Refetch-Anker setzt noch zurueck");
         var disp1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
         var triggerCycleStart = disp1213.IndexOf("public bool TriggerCycle", StringComparison.Ordinal);
@@ -8235,8 +8201,8 @@ internal static class Program
             triggerCycleBody.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal),
             "TriggerCycle setzt auch bei nicht-leerem F-M897-Scope zurueck");
         Check("F-M1213: die Zaehler reisen in recovery-fires.json",
-            koord1160.Contains("downloadDayCount", StringComparison.Ordinal)
-            && koord1160.Contains("schluessel.Contains(\"Count\"", StringComparison.Ordinal),
+            koord1213n5.Contains("downloadDayCount", StringComparison.Ordinal)
+            && koord1213n5.Contains("schluessel.Contains(\"Count\"", StringComparison.Ordinal),
             "die Zaehler werden nicht gespeichert oder nicht gelesen");
         var status1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/ScribeStatusController.cs"));
         Check("F-M1213: die Worker-Antwort traegt die Zaehler",
@@ -8244,13 +8210,35 @@ internal static class Program
             && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
             "die Worker-Antwort nennt die Zaehler nicht");
         Check("F-M1213: die Seite zeigt vier Felder 0..30 und speichert sie",
-            seite1160.Contains("id=\"DownloadMaxDailyFires\"", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"DownloadMaxHourlyFires\"", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"UploadMaxDailyFires\"", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"UploadMaxHourlyFires\"", StringComparison.Ordinal)
-            && seite1160.Contains("config.DownloadMaxDailyFires = (function ()", StringComparison.Ordinal)
-            && seite1160.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal),
+            seite1213n5.Contains("id=\"DownloadMaxDailyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"DownloadMaxHourlyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"UploadMaxDailyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"UploadMaxHourlyFires\"", StringComparison.Ordinal)
+            && seite1213n5.Contains("config.DownloadMaxDailyFires = (function ()", StringComparison.Ordinal)
+            && seite1213n5.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal),
             "ein Feld, das Speichern oder die Worker-Zeile fehlt");
+
+        // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
+        // 20 Minuten, falls wyzie konfiguriert ist").
+        var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));
+        Check("F-M1161: die Engine kann den Ping selbst",
+            wyzie1161.Contains("public async Task<string> ResetPingAsync(CancellationToken ct)", StringComparison.Ordinal)
+            && wyzie1161.Contains("public bool HasKey => _key.Length > 0;", StringComparison.Ordinal),
+            "ResetPingAsync oder HasKey fehlt");
+        Check("F-M1161: der Vermerk steht VOR der Anfrage",
+            wyzie1161.IndexOf("Pending = true,", StringComparison.Ordinal) < wyzie1161.IndexOf("SearchAsync(\n                ResetPingTitle", StringComparison.Ordinal) + 1
+            || wyzie1161.IndexOf("Pending = true", StringComparison.Ordinal) < wyzie1161.IndexOf("ResetPingTitle,", StringComparison.Ordinal),
+            "der Vermerk wird nach der Anfrage geschrieben");
+        Check("F-M1161: ohne Schluessel geht nichts hinaus",
+            wyzie1161.Contains("if (_key.Length == 0)", StringComparison.Ordinal)
+            && wyzie1161.Contains("no key — nothing to ping", StringComparison.Ordinal),
+            "der Ping prueft den Schluessel nicht");
+        Check("F-M1161: der Termin ist Fensterbeginn plus 5 bis 10 Minuten, einmal je Tag",
+            koord1213n5.Contains("WyziePingLowMinutes = 5", StringComparison.Ordinal)
+            && koord1213n5.Contains("WyziePingHighMinutes = 10", StringComparison.Ordinal)
+            && koord1213n5.Contains("StableOffset(upload: false, \"wyzie\", tagBeginn, WyziePingLowMinutes, WyziePingHighMinutes)", StringComparison.Ordinal)
+            && koord1213n5.Contains("_wyziePingMarker", StringComparison.Ordinal),
+            "der Zeitgeber fehlt oder ist nicht auf einen Lauf je Tag begrenzt");
         Check("F-M1137: die Probe wird VOR der Anfrage vermerkt",
             wyzieStatusQuelle.Contains("Pending = true,", StringComparison.Ordinal)
             && wyzieStatusQuelle.Contains("reset passed — one probe request", StringComparison.Ordinal),

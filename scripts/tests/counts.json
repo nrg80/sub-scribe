@@ -2974,12 +2974,6 @@
    "requirement": "F-M1159",
    "title": "Kein anonymer Zugriff auf opensubtitles.com"
   },
-  "T734": {
-   "suite": "endpoints",
-   "checks": 7,
-   "requirement": "F-M1160",
-   "title": "Ein Schalter je Richtung nimmt beide Wiederanlauf-Feuer heraus"
-  },
   "T735": {
    "suite": "endpoints",
    "checks": 4,
@@ -3201,6 +3195,12 @@
    "checks": 1,
    "requirement": "F-M1213",
    "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
+  },
+  "T772": {
+   "suite": "endpoints",
+   "checks": 8,
+   "requirement": "F-M1213",
+   "title": "Recovery-Fire-Schalter entfallen; Deckel 0 bedeutet kein Feuer des Topfes"
   }
-}
+ }
 }

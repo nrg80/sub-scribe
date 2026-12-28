@@ -786,10 +786,10 @@ public class ScribeStatusController : ControllerBase
             {
                 (fireDayDownload, fireHourDownload) = coordFires.FireCounts(upload: false);
                 (fireDayUpload, fireHourUpload) = coordFires.FireCounts(upload: true);
-                fireDayDownloadMax = coordFires.DayFireCap(upload: false);
-                fireHourDownloadMax = coordFires.HourFireCap(upload: false);
-                fireDayUploadMax = coordFires.DayFireCap(upload: true);
-                fireHourUploadMax = coordFires.HourFireCap(upload: true);
+                fireDayDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DayFireCap(upload: false);
+                fireHourDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourFireCap(upload: false);
+                fireDayUploadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DayFireCap(upload: true);
+                fireHourUploadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.HourFireCap(upload: true);
             }
         }
         catch
