@@ -12,9 +12,9 @@
         "version": "12.4.4.7",
         "changelog": "v12.4.4.7: pack members, the pack zip, episodes and films carry the release name, the IMDb id and the language (F-M1203).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.7-dev/Jellyfin.Plugin.SubdlSync_12.4.4.7.zip",
-        "checksum": "e27b50cb5642306adc1bf5a08c3e8990",
-        "timestamp": "2026-12-28T13:44:57Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.7/Jellyfin.Plugin.SubdlSync_12.4.4.7.zip",
+        "checksum": "d40b90097be847bd1ae1eb45e452e06d",
+        "timestamp": "2026-12-28T13:46:01Z"
       }
     ]
   }
