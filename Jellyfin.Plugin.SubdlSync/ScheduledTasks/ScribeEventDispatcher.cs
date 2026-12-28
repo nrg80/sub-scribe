@@ -658,27 +658,6 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             _cycleActive = true;
             _pendingDirection = dir; // fresh cycle: latch starts at the trigger's direction
-
-            // F-M1213: an arrival or manual run resets the recovery-fire counters of the direction
-            // it starts; a refetch run does so in the coordinator. A recovery fire's own run comes
-            // with the reason "scheduled-…" and leaves the counters alone.
-            if (reason is "event" or "arrival-followup" or "arrival-download" or "arrival-upload"
-                or "manual-download" or "manual-upload")
-            {
-                var coord = ScribeSchedulerCoordinator.Instance;
-                if (coord != null)
-                {
-                    if (dir != CycleDirection.UploadOnly)
-                    {
-                        coord.ResetFireCounts(upload: false);
-                    }
-
-                    if (dir != CycleDirection.DownloadOnly)
-                    {
-                        coord.ResetFireCounts(upload: true);
-                    }
-                }
-            }
         }
 
         _ = Task.Run(async () =>
@@ -1200,6 +1179,8 @@ public sealed class ScribeEventDispatcher : IDisposable
             return;
         }
 
+        ResetFireCountsForDirection(upload);
+
         var key = upload ? Registry.WorkerRunRegistry.UploadWorkerKey : Registry.WorkerRunRegistry.DownloadWorkerKey;
         var name = upload ? "Upload" : "Download";
         var gespeichert = plugin.WorkerRuns.Get(key);
@@ -1417,6 +1398,17 @@ public sealed class ScribeEventDispatcher : IDisposable
         return parts.Count == 0 ? "nothing to do" : string.Join(", ", parts);
     }
 
+    // F-M1213: a direction that really runs (arrival, manual, or the direction leg of a refetch
+    // cycle) resets its recovery-fire counters. A recovery fire's own run leaves the counters alone.
+    private void ResetFireCountsForDirection(bool upload)
+    {
+        var coord = ScribeSchedulerCoordinator.Instance;
+        if (coord != null)
+        {
+            coord.ResetFireCounts(upload);
+        }
+    }
+
     /// <summary>
     /// Runs one direction against its queue. Orchestrates setup, execution,
     /// result bookkeeping and cleanup.
@@ -1447,6 +1439,7 @@ public sealed class ScribeEventDispatcher : IDisposable
 
         try
         {
+            ResetFireCountsForDirection(upload);
             var (queue, filter, retriesAtStart) = PrepareDirectionRun(upload, scopeIds);
             if (filter.Count == 0)
             {

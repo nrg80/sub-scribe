@@ -8215,11 +8215,20 @@ internal static class Program
             && koord1160.Contains("ResetFireCounts(upload: true);", StringComparison.Ordinal),
             "der Refetch-Anker setzt nicht zurueck");
         var disp1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
-        Check("F-M1213: Ankunft und Handstart setzen zurueck, ein Feuerlauf nicht",
-            disp1213.Contains("reason is \"event\" or \"arrival-followup\" or \"arrival-download\" or \"arrival-upload\"", StringComparison.Ordinal)
-            && disp1213.Contains("or \"manual-download\" or \"manual-upload\"", StringComparison.Ordinal)
-            && disp1213.Contains("coord.ResetFireCounts(upload: false);", StringComparison.Ordinal),
-            "der Dispatcher setzt nicht fuer Ankunft und Handstart zurueck");
+        var triggerCycleStart = disp1213.IndexOf("public bool TriggerCycle", StringComparison.Ordinal);
+        var triggerCycleEnd = disp1213.IndexOf("private async Task RunCycleAsync", StringComparison.Ordinal);
+        var triggerCycleBody = disp1213.Substring(triggerCycleStart, triggerCycleEnd - triggerCycleStart);
+        var runDirStart = disp1213.IndexOf("private async Task RunDirectionAsync", StringComparison.Ordinal);
+        var runDirEnd = disp1213.IndexOf("private bool TryAcquireRunLock", StringComparison.Ordinal);
+        var runDirBody = disp1213.Substring(runDirStart, runDirEnd - runDirStart);
+        var silentStart = disp1213.IndexOf("private void NoteSilentDirectionRun", StringComparison.Ordinal);
+        var silentEnd = disp1213.IndexOf("private async Task RunFollowUpRoundsAsync", StringComparison.Ordinal);
+        var silentBody = disp1213.Substring(silentStart, silentEnd - silentStart);
+        Check("F-M1213: der Reset sitzt in RunDirectionAsync und NoteSilentDirectionRun, nicht in TriggerCycle",
+            runDirBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
+            && silentBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
+            && !triggerCycleBody.Contains("ResetFireCounts", StringComparison.Ordinal),
+            "der Reset sitzt nicht am richtigen Ort");
         Check("F-M1213: die Zaehler reisen in recovery-fires.json",
             koord1160.Contains("downloadDayCount", StringComparison.Ordinal)
             && koord1160.Contains("schluessel.Contains(\"Count\"", StringComparison.Ordinal),
