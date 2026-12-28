@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.10",
-        "changelog": "v12.4.4.10: the 429 ladder waits 5x, 25x and 125x the API pace before the first strike (F-M1206).",
+        "version": "12.4.4.11",
+        "changelog": "v12.4.4.11: the answer timeout is 125x and the strike window 500x the API pace (F-M1207).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.10-dev/Jellyfin.Plugin.SubdlSync_12.4.4.10.zip",
-        "checksum": "41dede27b8e0e4233b39e57cd6f1d62b",
-        "timestamp": "2026-12-28T16:53:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.11-dev/Jellyfin.Plugin.SubdlSync_12.4.4.11.zip",
+        "checksum": "36ddf70e477eeabcb51c6682cf7c3ee7",
+        "timestamp": "2026-12-28T17:44:20Z"
       }
     ]
   }
