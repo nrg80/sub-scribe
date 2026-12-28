@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.3.83",
-        "changelog": "v12.4.3.83: the release group closes the name (F-M1195).",
+        "version": "12.4.3.84",
+        "changelog": "v12.4.3.84: addic7ed and wyzie paint their own status row (F-M1196).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.83-dev/Jellyfin.Plugin.SubdlSync_12.4.3.83.zip",
-        "checksum": "d05d6bf0335802b503fedd8b23b036ce",
-        "timestamp": "2026-12-27T20:30:40Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.3.84-dev/Jellyfin.Plugin.SubdlSync_12.4.3.84.zip",
+        "checksum": "b701bb466931102c4254e15b5eed6898",
+        "timestamp": "2026-12-28T03:31:08Z"
       }
     ]
   }
