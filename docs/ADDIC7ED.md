@@ -133,5 +133,5 @@ is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule afte
 hour (F-M898/F-M902). The source comes back on its own, once, without a user.
 Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
 source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
-the API pace. F-M1208 widened the strike window to 1000× the API pace (500 s with the default 0.5 s
+the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
 tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.

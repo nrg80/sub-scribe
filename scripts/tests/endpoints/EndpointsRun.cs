@@ -2352,7 +2352,7 @@ internal static class Program
             && pacerSrc1207.Contains("public static TimeSpan StrikeWindow", StringComparison.Ordinal)
             && pacerSrc1207.Contains("private static int LadderPaceMs", StringComparison.Ordinal)
             && pacerSrc1207.Contains("TimeSpan.FromMilliseconds(125L * LadderPaceMs)", StringComparison.Ordinal)
-            && pacerSrc1207.Contains("TimeSpan.FromMilliseconds(1000L * LadderPaceMs)", StringComparison.Ordinal),
+            && pacerSrc1207.Contains("TimeSpan.FromMilliseconds(1200L * LadderPaceMs)", StringComparison.Ordinal),
             "Timeout/Fenster nicht aus dem API-Takt abgeleitet");
         Check("F-M1207: der Default-Attempt-Timeout ist 125× API-Takt",
             retrySrc1207.Contains("DefaultAttemptTimeout => ExternalApiPacer.AnswerTimeout", StringComparison.Ordinal),
@@ -2367,14 +2367,14 @@ internal static class Program
         {
             ExternalApiPacer.Configure(0.5);
             bool a = Math.Abs(ExternalApiPacer.AnswerTimeout.TotalSeconds - 62.5) < 0.01;
-            bool b = Math.Abs(ExternalApiPacer.StrikeWindow.TotalSeconds - 500.0) < 0.01;
+            bool b = Math.Abs(ExternalApiPacer.StrikeWindow.TotalSeconds - 600.0) < 0.01;
             ExternalApiPacer.Configure(0.0);
             bool c = Math.Abs(ExternalApiPacer.AnswerTimeout.TotalSeconds - 62.5) < 0.01;
-            bool d = Math.Abs(ExternalApiPacer.StrikeWindow.TotalSeconds - 500.0) < 0.01;
+            bool d = Math.Abs(ExternalApiPacer.StrikeWindow.TotalSeconds - 600.0) < 0.01;
             ExternalApiPacer.Configure(-1.0); // default wiederherstellen
             runtimeTimeoutOk = a && b && c && d;
         }
-        Check("F-M1208: bei 0.5 s Takt sind AnswerTimeout 62.5 s und StrikeWindow 500 s; bei 0 s Takt gilt der Standardtakt",
+        Check("F-M1208: bei 0.5 s Takt sind AnswerTimeout 62.5 s und StrikeWindow 600 s; bei 0 s Takt gilt der Standardtakt",
             runtimeTimeoutOk,
             "Laufzeitwerte des API-Takt-Timeouts passen nicht");
 

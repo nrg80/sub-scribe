@@ -134,7 +134,7 @@ Without a hash **and** without a path row it stays with the honest result: the n
 
 **T588:** Die Beobachtung des Speichers (F-M965), in `endpoints`. **1 Prüfung**. Treffer, Niete und Schreibvorgang schreiben je eine Debug-Zeile, und beide Läufe melden am Ende Treffer, Nieten und Schreibvorgänge je Bereich.
 
-**T589:** Das Strich-Fenster (F-M966/F-M1208), in `endpoints`. **1 Prüfung**. Drei Fehlschläge zählen nur innerhalb des Strike-Fensters zusammen (1000 × API-Takt, bei 0,5 s 500 s), und der dritte Strich nimmt die Quelle aus dem Lauf.
+**T589:** Das Strich-Fenster (F-M966/F-M1208), in `endpoints`. **1 Prüfung**. Drei Fehlschläge zählen nur innerhalb des Strike-Fensters zusammen (1200 × API-Takt, bei 0,5 s 600 s), und der dritte Strich nimmt die Quelle aus dem Lauf.
 
 **T590:** Der Speicher bleibt nicht im Prozess hängen (F-M967), in `endpoints`. **1 Prüfung**. Der Debounce sammelt Kennungen statt `BaseItem`, beide Läufe geben den ChangeTracker frei, die vier Sammlungen haben einen Deckel, und die subf2m-Anfrage wird freigegeben.
 

@@ -34,18 +34,18 @@ public sealed class GlobalRateLimiter
     /// <param name="transfersPerHour">Configured transfer rate (F-M20). It is the base for the
     /// interval between two real transfers (3600/rate); it is NOT a ceiling — nothing here
     /// counts calls or refuses one.</param>
-    /// <param name="minCallPauseSec"> (user decision 15.09.2026): pause between two API calls
-    /// in seconds (0.1–10, default 0.5). Overrides the derived 3600/rate interval when set;
+    /// <param name="minCallPauseSec"> (user decision 15.09.2026, F-M1209): pause between two API calls
+    /// in seconds (0.1–2, default 0.5). Overrides the derived 3600/rate interval when set;
     /// SubDL allows 600 req/min (0.1 s spacing).</param>
     public GlobalRateLimiter(int transfersPerHour, double minCallPauseSec = -1)
     {
         TransfersPerHour = Math.Clamp(transfersPerHour, 1, 2000);
 
         // (25.09.2026): the "derive from the transfer rate" sentinel is -1 and must survive.
-        // The old expression clamped the sentinel too — Math.Clamp(-1, 0.1, 10) was 0.1, never
+        // The old expression clamped the sentinel too — Math.Clamp(-1, 0.1, 2) was 0.1, never
         // -1 — so the derived branch in InterCallPauseMs could not be reached and the
         // documented behaviour was unreachable code. Clamp only a real value.
-        MinCallPauseSec = minCallPauseSec < 0 ? -1 : Math.Clamp(minCallPauseSec, 0.1, 10);
+        MinCallPauseSec = minCallPauseSec < 0 ? -1 : Math.Clamp(minCallPauseSec, 0.1, 2);
     }
 
     /// <summary>Gets the configured transfer rate (transfers per hour, F-M20).</summary>

@@ -328,8 +328,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public int UploadsPerHour { get; set; }
 
     /// <summary>
-    /// (user decision 15.09.2026; range/default confirmed 03.10.2026): explicit pause
-    /// between two API calls in seconds (0.1–10, default 0.5). Overrides the derived
+    /// (user decision 15.09.2026; range/default confirmed 03.10.2026, cap 2 s by F-M1209): explicit pause
+    /// between two API calls in seconds (0.1–2, default 0.5). Overrides the derived
     /// 3600/cap spacing when smaller. SubDL allows 600 req/min = 0.1 s spacing, so the
     /// floor is the server's own fastest allowed rate and the range never permits an
     /// unpaused burst.

@@ -395,8 +395,8 @@
                             <div class="fieldDescription">Paces the gap between two real transfers (uploads or downloads). Default: 450.</div>
                         </div>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="MinCallPauseSec">Min. pause between API calls, seconds (0.1&#8211;10)</label>
-                            <input id="MinCallPauseSec" name="MinCallPauseSec" type="number" inputmode="decimal" is="emby-input" min="0.1" max="10" step="0.1" />
+                            <label class="inputLabel inputLabelUnfocused" for="MinCallPauseSec">Min. pause between API calls, seconds (0.1&#8211;2)</label>
+                            <input id="MinCallPauseSec" name="MinCallPauseSec" type="number" inputmode="decimal" is="emby-input" min="0.1" max="2" step="0.1" />
                             <div class="fieldDescription">Delay between requests in seconds. Default: 0.5.</div>
                         </div>
 
@@ -2299,7 +2299,7 @@ workers.forEach(function (w) {
                         config.UploadsPerHour = Math.min(500, Math.max(50, uph)); // Rate 50..500 (F-M20/F-M593)
                         var mcp = parseFloat(String(document.querySelector('#MinCallPauseSec').value).replace(',', '.'));
                         if (isNaN(mcp)) { mcp = 0.5; }
-                        config.MinCallPauseSec = Math.min(10, Math.max(0.1, mcp)); // 0.1..10
+                        config.MinCallPauseSec = Math.min(2, Math.max(0.1, mcp)); // 0.1..2
                         config.FollowUpRoundsDownload = document.querySelector('#FollowUpRoundsDownload').checked;
                         config.FollowUpRoundsUpload = document.querySelector('#FollowUpRoundsUpload').checked;
                         config.UploadOnArrival = document.querySelector('#UploadOnArrival').checked;

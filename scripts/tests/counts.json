@@ -2140,7 +2140,7 @@
    "suite": "endpoints",
    "checks": 1,
    "requirement": "F-M966",
-   "title": "Strich-Fenster 1000 x API-Takt (500 s)"
+   "title": "Strich-Fenster 1200 x API-Takt (600 s)"
   },
   "T590": {
    "suite": "endpoints",
