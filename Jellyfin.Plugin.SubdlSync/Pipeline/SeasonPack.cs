@@ -144,50 +144,24 @@ public static partial class SeasonPack
     }
 
     /// <summary>
-    /// F-M1203: the pack name in release form — series, season, resolution, source, codec, group,
-    /// IMDb id, language and the SDH marker — with the same fallbacks as a single upload.
+    /// F-M1204: the pack ZIP name is short — IMDb id, season, house-spelled language and the SDH marker.
+    /// Operator 28.12.2026: "Dann C" — the pack members keep the release form from F-M1203, but the
+    /// container name stays short because SubDL titles the pack after <c>releases[0]</c>, not the
+    /// <c>name</c> field, and a long zip name hits Windows path limits when users unpack it.
     /// <c>name</c> field SubDL uses as the zip name on download.
     /// </summary>
-    /// <param name="seriesName">Series name when known.</param>
     /// <param name="imdbId">Series IMDb id.</param>
     /// <param name="season">Season number.</param>
-    /// <param name="releaseName">Season release name (episode releases reduced to season form, or built from file facts).</param>
-    /// <param name="packHash">Lowercase MD5 over the episode content hashes.</param>
     /// <param name="language">Language code; canonicalised to the house spelling.</param>
     /// <param name="hi">True for the hearing-impaired (SDH) variant.</param>
     /// <returns>File name without extension.</returns>
-    public static string Name(
-        string? seriesName, string imdbId, int season, string? releaseName, string packHash, string language, bool hi = false)
+    public static string Name(string imdbId, int season, string language, bool hi = false)
     {
         string lang = CanonicalLanguage(language);
         string marker = HiMarker(hi);
         string seasonTag = "S" + season.ToString("00", CultureInfo.InvariantCulture);
 
-        string? releaseBase = SeriesReleaseBase(seriesName, seasonTag, releaseName);
-        if (releaseBase != null)
-        {
-            string full = $"{releaseBase}.{imdbId}.{lang}{marker}";
-            if (full.Length <= 150)
-            {
-                return full;
-            }
-
-            // F-M1203: too long — drop the group and try again. The group is the last hyphenated
-            // segment only when the release really names one, so a hyphen inside the title survives.
-            string group = Sources.SourceNeutral.ReleaseGroup(releaseName);
-            if (group.Length > 0 && releaseBase.EndsWith("-" + group, StringComparison.Ordinal))
-            {
-                string withoutGroup = releaseBase[..^(group.Length + 1)];
-                string shorter = $"{withoutGroup}.{imdbId}.{lang}{marker}";
-                if (shorter.Length <= 150)
-                {
-                    return shorter;
-                }
-            }
-        }
-
-        // F-M1203: no usable release base, or still too long — the neutral fallback keeps the pack hash.
-        return $"{imdbId}.{seasonTag}.{packHash}.{lang}{marker}";
+        return $"{imdbId}.{seasonTag}.{lang}{marker}";
     }
 
     /// <summary>
