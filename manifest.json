@@ -12,9 +12,9 @@
         "version": "12.4.4.14",
         "changelog": "v12.4.4.14: a request without an answer within the answer timeout costs one strike at once; a 429 still walks its ladder first (F-M1211).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.14-dev/Jellyfin.Plugin.SubdlSync_12.4.4.14.zip",
-        "checksum": "499372b8397e47db75837a6c38af73f0",
-        "timestamp": "2026-12-28T19:14:36Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.14/Jellyfin.Plugin.SubdlSync_12.4.4.14.zip",
+        "checksum": "5632f9a7b62e2430f66864fead862aa7",
+        "timestamp": "2026-12-28T19:15:02Z"
       }
     ]
   }
