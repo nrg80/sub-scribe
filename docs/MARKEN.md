@@ -40,8 +40,8 @@ Verbrannt heißt **nicht**: die Folge ist erledigt. Das Paar bleibt fällig, der
 - **Je Kandidat:** höchstens drei Fit-Versuche, dann verbrannt (siehe 3).
 - **Je Quelle und Lauf:** drei **Striche**, wenn sie nicht antwortet (F-M927). Strich 1 und 2: sie behält
   ihren Platz. Strich 3: sie verlässt den Lauf und setzt ein Stundenfeuer (F-M898). Die drei Striche
-  müssen innerhalb des Strike-Fensters liegen — das Fenster ist **500 × API-Takt**, bei der Vorgabe
-  von 0,5 s also **250 s** (F-M1207). Liegt der Fensterbeginn länger zurück, beginnt die Leiter von vorn.
+  müssen innerhalb des Strike-Fensters liegen — das Fenster ist **1200 × API-Takt**, bei der Vorgabe
+  von 0,5 s also **600 s** (F-M1208). Liegt der Fensterbeginn länger zurück, beginnt die Leiter von vorn.
 - **Sofort aus dem Lauf** nimmt nur eine Quelle, die ihr Kontingent bestätigt aufgebraucht hat, sich
   selbst pausiert meldet oder deren Schlüssel abgelehnt wird — ohne Strich (F-M592, F-M829, F-M835).
 - **Kein Kontingent, aber Stille:** Vor dem Stricheverteilen wird das Abruf-Kontingent gelesen. Steht dort

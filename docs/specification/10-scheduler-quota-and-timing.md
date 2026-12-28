@@ -1,6 +1,6 @@
 ## 10. Scheduler, Quota and Timing
 
-**F-M20 [B1]:** Configurable pacing — a transfer rate (**default 400/h**) and a pause between API calls (**0.1–10 s, default 0.5 s**) — **and no local call limit of any kind**. A configured pause replaces the rate-derived one; the two are not compared. The range is the server's own fastest allowed rate at the floor (SubDL allows 600 req/min = 0.1 s) and a slow, polite pace at the top. It never permits an unpaused burst. The GUI range and the limiter clamp are identical (0.1–10), so a value entered in the page is the value the limiter uses. The rate is clamped to **1–2000**. **The plugin enforces no quota of its own.** No code path counts API calls and no run is stopped for making "too many" calls. **Only SubDL stops a run**: on a real HTTP 429 the server's own counters are read and the quota decision decides between a short respacing and a day-long stop (F-M238). The limiter now only spaces calls; it cannot refuse one.
+**F-M20 [B1]:** Configurable pacing — a transfer rate (**default 400/h**) and a pause between API calls (**0.1–2 s, default 0.5 s**) — **and no local call limit of any kind**. A configured pause replaces the rate-derived one; the two are not compared. The range is the server's own fastest allowed rate at the floor (SubDL allows 600 req/min = 0.1 s) and a moderate upper bound at the top. It never permits an unpaused burst. The GUI range and the limiter clamp are identical (0.1–2), so a value entered in the page is the value the limiter uses. The rate is clamped to **1–2000**. **The plugin enforces no quota of its own.** No code path counts API calls and no run is stopped for making "too many" calls. **Only SubDL stops a run**: on a real HTTP 429 the server's own counters are read and the quota decision decides between a short respacing and a day-long stop (F-M238). The limiter now only spaces calls; it cannot refuse one.
 
 **F-M288:** **A LOCAL deferral is reported under the Workers list, in plain text — the quota bars stay a pure server reading.**
 
@@ -32,11 +32,15 @@ Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Stric
 
 **(a)** Der Antwort-Timeout je Versuch beträgt **125 × API-Takt**; bei der Vorgabe von 0,5 s sind das **62,5 s** (vorher fest 30 s).
 
-**(b)** Das Strike-Fenster beträgt **500 × API-Takt**; bei der Vorgabe von 0,5 s sind das **250 s** (vorher fest 120 s). Anzahl der Striche bleibt 3.
+**(b)** Das Strike-Fenster betrug **500 × API-Takt**; bei der Vorgabe von 0,5 s waren das **250 s** (vorher fest 120 s). Anzahl der Striche bleibt 3.
 
 **(c)** Ist der Takt auf 0 konfiguriert (`MinCallPauseSec = 0`), wird für die Rechnung der dokumentierte Standardtakt von 500 ms verwendet, damit Timeout und Fenster nicht auf 0 fallen.
 
 **(d)** Der Grund: mit der 5/25/125-Leiter aus F-M1201 wartet der dritte Retry 62,5 s; drei solche Versuche passen nicht in ein festes 120-s-Fenster, und ein toter Server konnte innerhalb von 120 s gar nicht dreimal zuschlagen.
+
+**F-M1208 [U]:** **Strike-Fenster 1200 × API-Takt.** Betreiber-Anweisung 28.12.2026, wörtlich: „Mach 1200x takt für 3 strikes". Grund: die drei Fehler liegen durch zwei Versuche plus der 5/25/125-Leiter etwa 135 s auseinander, drei Striche spannen damit 405 s. Das Strike-Fenster aus F-M1207 (250 s) und die erste Korrektur auf 1000 × API-Takt (500 s) reichten dem Betreiber nicht; die Quelle soll breiter liegen. Das Strike-Fenster beträgt **1200 × API-Takt**; bei der Vorgabe von 0,5 s sind das **600 s**. Antwort-Timeout und Strichzahl bleiben unverändert (125 × bzw. 3).
+
+**F-M1209 [U]:** **Takt-Deckel 2 s.** Betreiber-Anweisung 28.12.2026, wörtlich: „Und max api rate limit bitte auf 2 Sekunden reduzieren. Gui zext nicht vergessen". Der obere Wert des API-Takts (`MinCallPauseSec`) ist **2 s** statt 10 s; Untergrenze 0,1 s und Vorgabe 0,5 s bleiben. GUI-Label, `max`-Attribut und JavaScript-Clamp ziehen mit.
 
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.
 
