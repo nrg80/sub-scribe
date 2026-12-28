@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.1"
+version: "12.4.4.2"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.2: API rate limit applies per real call per host, not per item — PacingHandler waits before the call and marks the end per host; the cache sits outside the pacing chain (F-M1198).
   v12.4.4.1: sources time out after 30 s and count three faults in two minutes; with 90 s inside a 60 s window a dead source was never set aside (F-M1197).
   v12.4.4.0: version step — the upload name follows the release, series names carry the title and the release group, addic7ed and wyzie paint their own status row (F-M1193 to F-M1196).
   v12.4.3.78: an item with nothing to do leaves no line in the seeder (F-M1191).

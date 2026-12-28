@@ -51,9 +51,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // (3 attempts) instead of surfacing as a cancellation. HttpClient.Timeout is disabled
         // (InfiniteTimeSpan) because it would otherwise cap the WHOLE request including retries
         // and cancel them mid-sequence.
-        // F-M547: the API pause sits INSIDE (every attempt counts), the retry outside.
-        // F-M955: this chain queries TMDb — it keeps the spacing BEFORE the call.
-        var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler(), tmdbSlot: true));
+        // F-M547/F-M1198: the API pause sits INSIDE (every attempt counts), the retry outside.
+        var retry = new TransientRetryHandler(new Api.PacingHandler(new SocketsHttpHandler()));
         var chain = new Api.ApiSearchCacheHandler(retry);
         var http = new HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         Api.ExternalApiPacer.Configure(config.MinCallPauseSec);
@@ -178,9 +177,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<TmdbImdbResolver>(sp =>
         {
             // F-M235: same retry discipline for the DI-resolved resolver.
-            // F-M547: the same chain as in BuildApiClient — one rule, two sites.
-            // F-M955: TMDb chain — spacing before the call.
-            var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler(), tmdbSlot: true));
+            // F-M547/F-M1198: the same chain as in BuildApiClient — one rule, two sites.
+            var retry = new TransientRetryHandler(new Api.PacingHandler(new System.Net.Http.SocketsHttpHandler()));
             var chain = new Api.ApiSearchCacheHandler(retry);
             Api.ExternalApiPacer.Configure(Plugin.Instance!.Configuration.MinCallPauseSec);
             var http = new System.Net.Http.HttpClient(chain) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };

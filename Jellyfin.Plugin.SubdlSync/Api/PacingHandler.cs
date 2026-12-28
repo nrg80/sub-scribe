@@ -9,6 +9,7 @@
 // Sub Scribe is distributed WITHOUT ANY WARRANTY; without even the implied
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
+using System;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,15 +17,11 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M547: advances <see cref="ExternalApiPacer"/> after EVERY external request — one place for all
-/// sources.
+/// F-M1198: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
 /// <para>
-/// The handler sits INSIDE, directly above the <c>SocketsHttpHandler</c> and below
-/// <c>TransientRetryHandler</c>. That way every single attempt is paid for: a retry
-/// is one more real request and must not come free. A DelegatingHandler was chosen deliberately
-/// instead of pauses at the call sites — the callers are SubDL (15 places), TMDb (13),
-/// tvsubtitles and moviesubtitles; a forgotten place would be a silent exception, and new sources
-/// inherit the rule here without any action of their own.
+/// The handler sits inside the chain, directly above the transport handler. The pause is waited
+/// BEFORE the request goes out and the anchor is set AFTER the response (or exception) returns.
+/// A cache handler that wraps this handler therefore never pays for a cache hit.
 /// </para>
 /// </summary>
 public sealed class PacingHandler : DelegatingHandler
@@ -33,45 +30,31 @@ public sealed class PacingHandler : DelegatingHandler
     /// Initializes a new instance of the <see cref="PacingHandler"/> class.
     /// </summary>
     /// <param name="inner">The handler that performs the actual request.</param>
-    /// <param name="tmdbSlot">F-M955: only the TMDb chain keeps the gap BEFORE the call
-    /// (<c>true</c>). The source chains pay after the response as before; for them the pause
-    /// per entry applies (F-M953).</param>
-    public PacingHandler(HttpMessageHandler inner, bool tmdbSlot = false)
+    public PacingHandler(HttpMessageHandler inner)
         : base(inner)
     {
-        _tmdbSlot = tmdbSlot;
     }
-
-    /// <summary>F-M955: whether this chain keeps the gap before the call.</summary>
-    private readonly bool _tmdbSlot;
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        // F-M955 (operator correction 10.12.2026: "api call difference dedicated to tmdb calls was
-        // meant"): ONLY the TMDb chain keeps the gap BEFORE the call — "last api call finished
-        // and current api call starts", only the missing difference. During an engine loop
-        // (F-M953) it does not wait; there the entry pays once at the end.
-        if (_tmdbSlot)
+        string host = string.IsNullOrWhiteSpace(request.RequestUri?.Host)
+            ? "default"
+            : request.RequestUri.Host.ToLowerInvariant();
+
+        await ExternalApiPacer.WaitForApiSlotAsync(host, cancellationToken).ConfigureAwait(false);
+
+        try
         {
-            await ExternalApiPacer.WaitForApiSlotAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        ExternalApiPacer.NoteCallStarted();   // F-M956: a real call is going out now
-
-        var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-
-        if (_tmdbSlot)
-        {
-            // F-M955: the mark sets the END of the request — also on an error status, because the
-            // request did take place.
-            ExternalApiPacer.MarkCallEnd();
+            var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            ExternalApiPacer.MarkCallEnd(host);
             return response;
         }
-
-        // The source chains: the pause AFTER the response as before, also on an error status.
-        await ExternalApiPacer.AfterCallAsync(cancellationToken).ConfigureAwait(false);
-        return response;
+        catch
+        {
+            ExternalApiPacer.MarkCallEnd(host);
+            throw;
+        }
     }
 }

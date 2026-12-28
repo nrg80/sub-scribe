@@ -44,13 +44,13 @@ public class ScribeStatusController : ControllerBase
     private static readonly HttpClient _httpClient = BuildProbeClient();
 
     /// <summary>
-    /// F-M783: the status probe's client — its own pacing, its own handler, no shelf. The probe asks
+    /// F-M547/F-M1198: the status probe's client — its own pacing, its own handler, no shelf. The probe asks
     /// "is TMDb reachable", so it must really ask (F-M779) and pay the pacing for it (F-M547).
     /// </summary>
     /// <returns>The one client the status probes use.</returns>
     private static HttpClient BuildProbeClient()
     {
-        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler(), tmdbSlot: true))
+        var client = new HttpClient(new PacingHandler(new SocketsHttpHandler()))
         {
             Timeout = TimeSpan.FromSeconds(100)
         };

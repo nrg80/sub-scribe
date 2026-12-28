@@ -1995,72 +1995,6 @@ public sealed class DownloadPipeline : IDisposable
     /// </summary>
     private TimeSpan _seasonMissTtl;
 
-    /// <summary>
-    /// F-M953: the entry's rate limit — paid ONCE, measured across the whole engine loop.
-    /// <para>
-    /// Operator order 10.12.2026, verbatim: "the api rate limit applies globally across all searches of the
-    /// engines for the respective item. I.e.: engine 6 ended minus engine 1 started. If then the rate limit is
-    /// not yet used up, wait the difference." The pause after the individual call
-    /// is suspended for the duration of the loop (<see cref="Api.ExternalApiPacer.SuspendForSweep"/>);
-    /// here only what is still missing up to the configured pause is waited. An entry whose search
-    /// took longer anyway does not wait at all.
-    /// </para>
-    /// </summary>
-    /// <param name="item">The entry — only for the log.</param>
-    /// <param name="startTicks">The start mark of the engine loop.</param>
-    /// <param name="ct">Cancellation token of the run.</param>
-    /// <returns>A task that completes after the rest of the pause.</returns>
-    private async Task RateLimitFuerEintragAsync(BaseItem item, long startTicks, CancellationToken ct)
-    {
-        int sollMs = Api.ExternalApiPacer.PauseMs;
-        if (sollMs <= 0)
-        {
-            return;
-        }
-
-        int istMs = (int)System.Diagnostics.Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
-        int restMs = sollMs - istMs;
-        string datei = Path.GetFileName(item.Path ?? item.Name);
-
-        // F-M956 (operator order 10.12.2026, on the question about the idle time: "Yes"): if no
-        // source was really asked — everything skipped inside the refetch window, all sources switched off —,
-        // then there is nothing to pay either. Measured 10.12.2026: 246 of 249 entries had not a
-        // single call and together burned 123 s.
-        if (Api.ExternalApiPacer.SweepCalls == 0)
-        {
-            LogUtil.PerItem(
-                _config.LogMode,
-                _logger,
-                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, no engine was asked, nothing is paid (F-M956)",
-                datei,
-                istMs);
-            return;
-        }
-
-        if (restMs <= 0)
-        {
-            LogUtil.PerItem(
-                _config.LogMode,
-                _logger,
-                "[Sub Scribe-D] {File} — engine sweep {Ist} ms, the {Soll} ms rate limit is already covered (F-M953)",
-                datei,
-                istMs,
-                sollMs);
-            return;
-        }
-
-        LogUtil.PerItem(
-            _config.LogMode,
-            _logger,
-            "[Sub Scribe-D] {File} — engine sweep {Ist} ms, waits {Rest} ms to pay the {Soll} ms rate limit once for the item (F-M953)",
-            datei,
-            istMs,
-            restMs,
-            sollMs);
-
-        await Task.Delay(restMs, ct).ConfigureAwait(false);
-    }
-
     private async Task ProcessItemAsync(BaseItem item, List<string> targets, DownloadRunSummary summary, SkipFilter skipFilter, TimeSpan refetchGap, CancellationToken ct)
     {
         string? mediaPath = item.Path;
@@ -2872,12 +2806,6 @@ public sealed class DownloadPipeline : IDisposable
         int uebersprungeneQuellen = 0;
         var kuerzlichGefragt = new List<string>();   // F-M949: this source has already seen the entry
 
-        // F-M953 (operator order 10.12.2026): the rate limit applies to the ENTRY, not to
-        // each call. The clock runs from the first engine, the pause after the individual call is
-        // suspended for the duration of the loop — the payment happens once below, and only the difference.
-        long taktStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-        using IDisposable taktAussetzung = Api.ExternalApiPacer.SuspendForSweep();
-
         foreach (var engine in quellenReihenfolge)
         {
             ct.ThrowIfCancellationRequested();
@@ -3145,12 +3073,6 @@ public sealed class DownloadPipeline : IDisposable
             gefragteQuellen.Add(key);
             _searchTracker.MarkSourceAsked(item.Id.ToString(), key, targets);   // F-M949
         }
-
-        // F-M953: the loop is over — whatever rate limit is still open is waited for ONCE
-        // here. If the entry was slower than the pause anyway (page fetch, network), there is nothing
-        // to do: "engine 6 ends minus engine 1 starts" already covers the limit.
-        await RateLimitFuerEintragAsync(item, taktStartTicks, ct).ConfigureAwait(false);
-        taktAussetzung.Dispose();
 
         // F-M663/F-M664: the HI hits stay in their baskets. They depend on the same condition as
         // the SubDL HI pool: without `DownloadHearingImpaired` there is no HI side to fill, so

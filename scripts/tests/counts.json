@@ -1326,9 +1326,9 @@
   },
   "T455": {
    "suite": "sources",
-   "checks": 12,
-   "requirement": "F-M812",
-   "title": "Zwei Grenzen, zwei Stellen: die Drosselung haengt an der HTTP-Kette (PacingHandler in NewHttpClient, halbe Sekunde aus MinCallPauseSec, nach jeder Antwort), das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, und der Lauf drosselt nicht an den Aufrufstellen. Der innere Handler bleibt der alte (HttpClientHandler) — nur die Pause ist neu."
+   "checks": 16,
+   "requirement": "F-M812, F-M1198",
+   "title": "Zwei Grenzen, zwei Stellen: der API-Takt gilt je echtem Aufruf je Host (PacingHandler in NewHttpClient mit Cache aussen, halbe Sekunde aus MinCallPauseSec); das Kontingent an Abruf und Abgabe (WaitOutDailyLimitAsync); der Takt kennt kein Kontingent, der Lauf drosselt nicht selbst und setzt den Takt nicht fuer die Engine-Schleife aus."
   },
   "T456": {
    "suite": "sources",
@@ -2062,9 +2062,9 @@
   },
   "T577": {
    "suite": "endpoints",
-   "checks": 3,
-   "requirement": "F-M953",
-   "title": "Das Rate-Limit gilt fuer den Eintrag, nicht fuer jeden Aufruf"
+   "checks": 5,
+   "requirement": "F-M1198",
+   "title": "Der Download-Lauf bezahlt keine Pause pro Eintrag"
   },
   "T578": {
    "suite": "endpoints",
@@ -2074,15 +2074,15 @@
   },
   "T579": {
    "suite": "endpoints",
-   "checks": 4,
-   "requirement": "F-M955",
-   "title": "Der API-Abstand wird vor dem Aufruf gehalten"
+   "checks": 5,
+   "requirement": "F-M1198",
+   "title": "Der API-Abstand wird vor jedem echten Aufruf je Host gehalten"
   },
   "T580": {
    "suite": "endpoints",
-   "checks": 3,
-   "requirement": "F-M956",
-   "title": "Ohne echten Aufruf keine Pause"
+   "checks": 5,
+   "requirement": "F-M1198",
+   "title": "Der API-Takt gilt je echtem Aufruf je Host, nicht pro Eintrag"
   },
   "T581": {
    "suite": "endpoints",
