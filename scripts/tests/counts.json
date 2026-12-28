@@ -3146,7 +3146,7 @@
   },
   "T763": {
    "suite": "endpoints",
-   "checks": 6,
+   "checks": 9,
    "requirement": "F-M1199",
    "title": "429 wird zweimal im API-Takt wiederholt, erst dann ein Strich"
   }

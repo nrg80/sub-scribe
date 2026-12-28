@@ -1983,6 +1983,7 @@ internal static class Program
 
         // --- F-M1199: 429 wird zweimal im API-Takt wiederholt, erst dann ein Strich ---------------
         var f1199Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        var f1199Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
         var f1199Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
         Check("F-M1199: RateLimitRetries ist 2 und im PacingHandler benutzt",
             f1199Handler.Contains("public const int RateLimitRetries = 2;", StringComparison.Ordinal)
@@ -1999,10 +2000,20 @@ internal static class Program
             && f1199Handler.Contains("continue;", StringComparison.Ordinal));
         Check("F-M1199: Anfragen MIT Inhalt werden nicht wiederholt",
             f1199Handler.Contains("request.Content == null", StringComparison.Ordinal));
+        Check("F-M1199: RetryWaitMs in ExternalApiPacer liefert 2x bzw. 4x PauseMs",
+            f1199Pacer.Contains("public static int RetryWaitMs(int attempt)", StringComparison.Ordinal)
+            && f1199Pacer.Contains("FirstRetryPauseFactor * PauseMs", StringComparison.Ordinal)
+            && f1199Pacer.Contains("SecondRetryPauseFactor * PauseMs", StringComparison.Ordinal));
+        Check("F-M1199: PacingHandler wartet RetryWaitMs mit Task.Delay ab",
+            f1199Handler.Contains("ExternalApiPacer.RetryWaitMs(attempt)", StringComparison.Ordinal)
+            && f1199Handler.Contains("await Task.Delay(waitMs, cancellationToken)", StringComparison.Ordinal));
+        Check("F-M1199: RetryWaitMs ist bei PauseMs 0 ebenfalls 0",
+            f1199Pacer.Contains("_ => 0", StringComparison.Ordinal));
         Check("F-M1199: jeder Wiederholversuch meldet sich ueber Log",
             f1199Handler.Contains("public Action<string>? Log { get; set; }", StringComparison.Ordinal)
             && f1199Handler.Contains("Log?.Invoke(", StringComparison.Ordinal)
-            && f1199Handler.Contains("429 von {host} — Versuch", StringComparison.Ordinal));
+            && f1199Handler.Contains("429 von {host} — Versuch", StringComparison.Ordinal)
+            && f1199Handler.Contains("Warte-Staffel", StringComparison.Ordinal));
         Check("F-M1199: Log wird in PluginServiceRegistrator an beiden PacingHandler-Instanzen gesetzt",
             f1199Reg.Split(new[] { "pacing.Log =" }, StringSplitOptions.None).Length - 1 == 2
             && f1199Reg.Contains("var pacing = new Api.PacingHandler", StringComparison.Ordinal));

@@ -278,6 +278,7 @@ does not appear in the source's light either — those count what went out.
 ## The third strike carries a fire (F-M1130, F-M1197)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
+Before the first strike, a 429 is retried twice inside the API pace — first at 2×, then at 4× the pause (F-M1199).
 Three failures inside 120 seconds (F-M966/F-M1197) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource

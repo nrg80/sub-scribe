@@ -73,11 +73,24 @@ public sealed class PacingHandler : DelegatingHandler
             }
 
             bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
-            bool canRetry = attempt < maxAttempts && request.Content == null;
-            if (isRateLimited && canRetry)
+            bool hasNoBody = request.Content == null;
+            if (isRateLimited && hasNoBody)
             {
+                bool canRetry = attempt < maxAttempts;
+                int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
+                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199)");
                 response.Dispose();
-                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, neuer Versuch im API-Takt (F-M1199)");
+
+                if (!canRetry)
+                {
+                    return response;
+                }
+
+                if (waitMs > 0)
+                {
+                    await Task.Delay(waitMs, cancellationToken);
+                }
+
                 continue;
             }
 
@@ -88,3 +101,4 @@ public sealed class PacingHandler : DelegatingHandler
         throw new InvalidOperationException("PacingHandler retry loop exited without a response.");
     }
 }
+

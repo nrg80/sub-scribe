@@ -41,6 +41,30 @@ public static class ExternalApiPacer
     public static int PauseMs => Volatile.Read(ref _pauseMs);
 
     /// <summary>
+    /// Factor for the first 429 retry wait, measured in API ticks.
+    /// </summary>
+    public const int FirstRetryPauseFactor = 2;
+
+    /// <summary>
+    /// Factor for the second 429 retry wait, measured in API ticks.
+    /// </summary>
+    public const int SecondRetryPauseFactor = 4;
+
+    /// <summary>
+    /// Returns the additional wait time (in milliseconds) before a 429 retry.
+    /// Attempt 1 waits 2× the API pause, attempt 2 waits 4×; all other attempts wait 0.
+    /// If the API pause is 0 ms, the wait is 0 ms.
+    /// </summary>
+    /// <param name="attempt">The current attempt number (1-based).</param>
+    /// <returns>The wait time in milliseconds.</returns>
+    public static int RetryWaitMs(int attempt) => attempt switch
+    {
+        1 => FirstRetryPauseFactor * PauseMs,
+        2 => SecondRetryPauseFactor * PauseMs,
+        _ => 0,
+    };
+
+    /// <summary>
     /// Sets the pause from the configuration value. A negative value means the documented default.
     /// </summary>
     /// <param name="minCallPauseSec">Configured pause in seconds (-1 = default).</param>
