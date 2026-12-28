@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 91 requirements
-- [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 45 requirements
+- [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 46 requirements
 - [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 30 requirements
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
 - [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 77
