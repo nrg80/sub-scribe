@@ -3972,7 +3972,7 @@ internal static class Program
                 tvstReg.EnsureFile("aaaa000000000001", patch: m => m.TvstShowId = "512");
                 Check("eine gespeicherte TvstShowId verhindert Suche UND Anlage (F-M501)",
                     uploadSource.Contains("Registry.GetMedia(mediaHash!)?.TvstShowId", StringComparison.Ordinal)
-                    && uploadSource.Contains("Registry.TvstShowIdAtPath(first.Item?.Path)", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
                     && uploadSource.Contains("MediaId = bekannteSerienId,", StringComparison.Ordinal)
                     && ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"))
                         .Contains("SourceTitleState.Ready, showId.Value.ToString(CultureInfo.InvariantCulture)", StringComparison.Ordinal),
@@ -4324,11 +4324,26 @@ internal static class Program
                     // F-M734: auch der Behaelter-Weg fragt den Nachschlageweg nicht mehr — die Nummer
                     // steht im Auftrag, die Titel-Frage faehrt im Versand (SeasonPackCoordinator).
                     && !uploadSource.Contains("ResolveForMediaAsync(", StringComparison.Ordinal)
-                    && uploadSource.Contains("Registry.TvstShowIdAtPath(first.Item?.Path)", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.TvstShowIdAtPath(mediaPath)", StringComparison.Ordinal)
                     // der alte Weg (Serienname aus dem Dateinamen) steht im tvst-Zweig nicht mehr
                     && !uploadSource.Contains(
                         "var parsed = Pipeline.MediaNameParser.Parse(Path.GetFileNameWithoutExtension(releaseName))",
                         StringComparison.Ordinal));
+
+                // F-M1214: Serien tragen ihr Jahr in den SubDL-Suchweg.
+                Check("Serien tragen ihr Jahr in den SubDL-Suchweg (F-M1214/T772)",
+                    downloadSource.Contains("int? suchJahr = MediaNameParser.Parse(mediaPath).Year", StringComparison.Ordinal)
+                    && downloadSource.Contains("(item as Episode)?.Series?.ProductionYear", StringComparison.Ordinal)
+                    && downloadSource.Contains("SearchRequestFor(", StringComparison.Ordinal));
+
+                // F-M1214: eine falsch gemerkte tvst-Seriennummer wird geloescht, bevor sie fuehrt.
+                Check("gespeicherte tvst-Seriennummer wird gegen die Jahresliste geprueft und bei Nicht-Passung geloescht (F-M1214/T773)",
+                    uploadSource.Contains("VerifiedTvstShowIdAsync(", StringComparison.Ordinal)
+                    && uploadSource.Contains("Registry.ClearTvstShowId(mediaHash, mediaPath)", StringComparison.Ordinal)
+                    && uploadSource.Contains("_tvstClient.ShowYearsAsync(ct)", StringComparison.Ordinal),
+                    "verified=" + uploadSource.Contains("VerifiedTvstShowIdAsync(", StringComparison.Ordinal)
+                    + " clear=" + uploadSource.Contains("Registry.ClearTvstShowId(mediaHash, mediaPath)", StringComparison.Ordinal)
+                    + " years=" + uploadSource.Contains("_tvstClient.ShowYearsAsync(ct)", StringComparison.Ordinal));
 
             // (h) Die Migration selbst: eine Datei aus Schema 12 (media ohne TvstShowId) wird beim
             // Oeffnen um die Spalte erweitert, der Bestand bleibt lesbar.

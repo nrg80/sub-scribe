@@ -3196,6 +3196,18 @@
    "requirement": "F-M1213",
    "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
   },
+  "T772": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1214",
+   "title": "Serien tragen ihr Jahr in den SubDL-Suchweg"
+  },
+  "T773": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "F-M1214",
+   "title": "Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht"
+  },
   "T734": {
    "suite": "endpoints",
    "checks": 8,

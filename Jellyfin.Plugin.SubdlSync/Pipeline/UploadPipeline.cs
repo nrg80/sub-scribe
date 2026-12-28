@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8589,8 +8590,9 @@ public sealed class UploadPipeline : IPackFiller
         // if it is missing, the request carries the title question (EnsureTitle) and the ladder runs in the send
         // (SeasonPackCoordinator, F-M608). Building for the bin thus happens ONCE: if the title is closed afterwards,
         // the lock check above stops the next run BEFORE the build.
-        string? bekannteSerienId = Registry.GetMedia(first.MediaHash)?.TvstShowId
-            ?? Registry.TvstShowIdAtPath(first.Item?.Path);
+        // F-M892: the stored number is checked against the year list before it leads; a wrong number is deleted.
+        string? bekannteSerienId = await VerifiedTvstShowIdAsync(
+            first.MediaHash, first.Item?.Path, series.Name, series.FirstAirYear, ct).ConfigureAwait(false);
 
         // F-M641: the season slot is episode=0 — that is not an episode without a number, but the season.
         // The container is ONE zip; the pack name stands in the release field (it is the only name the
@@ -8625,6 +8627,66 @@ public sealed class UploadPipeline : IPackFiller
             EnsureTitle = true,
             DryRun = _config.DryRun,
         });
+    }
+
+    /// <summary>
+    /// F-M892: a stored tvst show number is checked against the site's year list before it is used.
+    /// If the stored number does not carry our year, it is deleted from the store and the caller
+    /// must resolve the show as if no number were stored.
+    /// </summary>
+    private async Task<string?> VerifiedTvstShowIdAsync(
+        string? mediaHash, string? mediaPath, string? title, int? year, CancellationToken ct)
+    {
+        string? stored = !string.IsNullOrEmpty(mediaHash)
+            ? Registry.GetMedia(mediaHash!)?.TvstShowId
+            : Registry.TvstShowIdAtPath(mediaPath);
+        if (string.IsNullOrWhiteSpace(stored)
+            || !int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)
+            || id <= 0)
+        {
+            return null;
+        }
+
+        if (year is not int unser || string.IsNullOrWhiteSpace(title))
+        {
+            // Without a year we cannot verify — keep the stored value (old behaviour).
+            return stored;
+        }
+
+        try
+        {
+            var jahre = await _tvstClient.ShowYearsAsync(ct).ConfigureAwait(false);
+            if (jahre.TryGetValue(id, out ShowYears? eintrag))
+            {
+                if (unser >= eintrag.First && unser <= eintrag.Last)
+                {
+                    return stored;
+                }
+
+                _logger.LogWarning(
+                    "[tvsubtitles] stored show {Id} for \"{Name}\" runs {First}-{Last}, not {Year} — deleting from store (F-M892)",
+                    id, title, eintrag.First, eintrag.Last, unser);
+                if (!_config.DryRun)
+                {
+                    Registry.MarkAndFlush(() => Registry.ClearTvstShowId(mediaHash, mediaPath));
+                }
+
+                return null;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(
+                "[tvsubtitles] could not verify stored show {Id} against year list: {Msg} (F-M892)", id, ex.Message);
+        }
+
+        // Verification impossible or id not in the year list: keep the stored value so the engine
+        // can still use it and apply its own refusal rule if necessary.
+        return stored;
     }
 
     private async Task<UploadResult> SendToTvSubtitlesAsync(
@@ -8703,9 +8765,9 @@ public sealed class UploadPipeline : IPackFiller
         // engine creates it on the site (EnsureTitle) and reports what happened; the identifier is written by the
         // PIPELINE into the stock. The ladder (F-M608) repeats only as long as nothing was sent: the
         // engine aborts before the send if the title does not stand.
-        string? bekannteSerienId = !string.IsNullOrEmpty(mediaHash)
-            ? Registry.GetMedia(mediaHash!)?.TvstShowId
-            : Registry.TvstShowIdAtPath(mediaPath);
+        // F-M892: the stored number is checked against the year list before it leads; a wrong number is deleted.
+        string? bekannteSerienId = await VerifiedTvstShowIdAsync(
+            mediaHash, mediaPath, series.Name, series.FirstAirYear, ct).ConfigureAwait(false);
 
         var (answer, tvstGelungen, tvstGeschlossen) = await MitTitelLeiterAsync(
                 "tvsubtitles",

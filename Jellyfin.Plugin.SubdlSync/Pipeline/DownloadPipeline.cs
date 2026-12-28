@@ -5402,11 +5402,15 @@ public sealed class DownloadPipeline : IDisposable
         string langs = string.Join(",", missing);
         var noHi = new List<SubtitleCandidate>();
 
-        // F-M937: the year belongs in the search term. Without it the run asks only the name, and a
+        // F-M937/F-M892: the year belongs in the search term. Without it the run asks only the name, and a
         // name like "Matrix" gets the site ten foreign titles (measured 09.12.2026: the search
         // answered with "matrix-runs-on-windows-xp", "matrix-dezionized", "the-matrix-1999" — the
         // right page was missing in the first three). With the year it names "the-matrix" in second place.
-        int? suchJahr = (item as Movie)?.ProductionYear;
+        // F-M231: the file name's year wins over Jellyfin's year; otherwise the series uses its first-air year.
+        int? suchJahr = MediaNameParser.Parse(mediaPath).Year
+            ?? ((item as Movie)?.ProductionYear is int py ? py
+                : (item as Episode)?.Series?.ProductionYear is int sy ? sy
+                : null);
 
         // F-M497 (operator order 15.11.2026: "If subdl is not configured -> skip subdl
         // download"): without an API key there is no search of the main search. It drops out of the chain

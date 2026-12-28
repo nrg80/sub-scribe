@@ -85,3 +85,7 @@ Plus **six** checks of the one input normalization (F-M736): it folds, trims and
 **T709:** Die Ampel der neunten Quelle (F-M1128), in `sources`. **1 Pruefung**. Die Status-Registry meldet neun Anbieter mit eigenem Licht in Sitzreihenfolge; addic7ed.com ist dabei und traegt den Schluessel `addic7ed`.
 
 **T708:** Die Vorgabe der Frage-Reihenfolge (F-M1127), in `sources`. **1 Pruefung**. Sitzliste und gebaute Registry tragen die Reihe subsource, subf2m, addic7ed, tvst, yts, mst, subdl, os, wyzie; die Felder der Karten folgen derselben Folge.
+
+**T772:** Serien tragen ihr Jahr in den SubDL-Suchweg (F-M1214), in `endpoints`. **1 Pruefung**. `RunV2SearchAsync` verwendet fuer Serien das Dateiname-Jahr, sonst das Produktionsjahr der Serie; der Wert fliesst in `SearchRequestFor`.
+
+**T773:** Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht (F-M1214), in `endpoints`. **2 Pruefungen**. `VerifiedTvstShowIdAsync` fragt die Jahresliste; bei Nicht-Passung wird `ClearTvstShowId` aufgerufen und die Nummer nicht mehr im Auftrag uebergeben; bei Passung bleibt sie erhalten.
