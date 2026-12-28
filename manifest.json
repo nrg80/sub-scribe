@@ -12,9 +12,9 @@
         "version": "12.4.4.15",
         "changelog": "v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.15-dev/Jellyfin.Plugin.SubdlSync_12.4.4.15.zip",
-        "checksum": "ce3e7f3961f4a68ed00b382744017276",
-        "timestamp": "2026-12-28T20:16:51Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.15/Jellyfin.Plugin.SubdlSync_12.4.4.15.zip",
+        "checksum": "d41407861d42e512bfcd9509dc983773",
+        "timestamp": "2026-12-28T20:17:18Z"
       }
     ]
   }
