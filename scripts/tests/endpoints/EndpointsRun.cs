@@ -8613,13 +8613,12 @@ internal static class Program
             storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
             "die Skip-Frage kennt die Folge nicht");
         Check(
-            "F-M1213: a recovery fire does not reset its own fire counter — guard names the fire flag and both reset sites are covered",
-            dispatcherSource.Contains("private volatile bool _runIsFire", StringComparison.Ordinal)
-            && dispatcherSource.Contains("_runIsFire = onlySources is { Count: > 0 }", StringComparison.Ordinal)
-            && dispatcherSource.Contains("if (_runIsFire)", StringComparison.Ordinal)
-            && dispatcherSource.Contains("recovery-fire run leaves", StringComparison.Ordinal)
+            "F-M1213: only a manual start resets the fire counters — guard uses the manual-start flag and both reset sites are covered",
+            dispatcherSource.Contains("private volatile bool _runIsManual", StringComparison.Ordinal)
+            && dispatcherSource.Contains("_runIsManual = reason is \"manual-download\" or \"manual-upload\"", StringComparison.Ordinal)
+            && dispatcherSource.Contains("if (!_runIsManual)", StringComparison.Ordinal)
             && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
-            "F-M1213 fire guard and reset sites");
+            "F-M1213 manual-start guard and reset sites");
 
         if (_failures > 0)
         {
