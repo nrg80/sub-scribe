@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.12"
+version: "12.4.4.13"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -26,6 +26,7 @@ artifacts:
 - "LanguageDetection.dll"
 changelog: >
   v12.4.4.12: the strike window is 1200x the API pace (F-M1208).
+  v12.4.4.13: a SubDL daily_limit skips the 429 ladder and goes straight to the daily recovery (F-M1210).
   v12.4.4.11: the answer timeout is 125x and the strike window 500x the API pace (F-M1207).
   v12.4.4.10: the 429 ladder waits 5x, 25x and 125x the API pace before the first strike (F-M1206).
   v12.4.4.9: the upload comment appends the full release name as the last segment when it is present, stripping a trailing .srt; without a release the text stays unchanged (F-M1205).

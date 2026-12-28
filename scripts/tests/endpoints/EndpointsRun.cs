@@ -2028,6 +2028,23 @@ internal static class Program
         Check("F-M1201: ExternalApiPacer traegt den dritten Faktor 125x PauseMs",
             f1201Pacer.Contains("public const int ThirdRetryPauseFactor = 125", StringComparison.Ordinal));
 
+        // --- F-M1210: SubDL daily_limit im 429-Body überspringt die Leiter -----------------------
+        var f1210Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
+        Check("F-M1210: PacingHandler liest 429-Body mit ReadAsByteArrayAsync",
+            f1210Handler.Contains("ReadAsByteArrayAsync", StringComparison.Ordinal));
+        Check("F-M1210: der Body wird als ByteArrayContent mit kopiertem ContentType wiederhergestellt",
+            f1210Handler.Contains("new ByteArrayContent(bodyBytes)", StringComparison.Ordinal)
+            && f1210Handler.Contains("ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType)", StringComparison.Ordinal));
+        Check("F-M1210: daily_limit im 429-Body wird sofort an den Aufrufer zurueckgegeben",
+            f1210Handler.Contains("Contains(\"daily_limit\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal)
+            && f1210Handler.Contains("isDailyLimit", StringComparison.Ordinal)
+            && f1210Handler.Contains("return response;", StringComparison.Ordinal));
+        Check("F-M1210: die Ausnahme loggt 'daily_limit, keine Wiederholung (F-M1210)'",
+            f1210Handler.Contains("429 von {host} — daily_limit, keine Wiederholung (F-M1210)", StringComparison.Ordinal));
+        Check("F-M1210: POST/PUT-Anfragen mit daily_limit werden trotzdem sofort zurueckgegeben",
+            f1210Handler.IndexOf("isDailyLimit", StringComparison.Ordinal)
+            < f1210Handler.IndexOf("bool hasNoBody = request.Content == null", StringComparison.Ordinal));
+
         var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("F-M954: der Transferslot rechnet mit der eingestellten Rate ohne Jitter",

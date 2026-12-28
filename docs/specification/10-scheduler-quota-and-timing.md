@@ -161,7 +161,7 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(c)** Der Termin für den Wiederanlauf bleibt die Abstimmung der gemeldeten Fristen; die späteste gewinnt (Betreiber-Anweisung: „Voting spateste reset beibehalten").
 
-**F-M947 [U]:** **Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus.** Betreiber-Anweisung 09.12.2026, wörtlich: „Es sind aber 3 Quellen draußen" und „Sehr gut. Wir suchen bei subdl was, was wir dann nicht runterladen können".
+**F-M947 [U]:** **Ein leerer Abruf-Topf nimmt auch die Hauptsuche raus.** Betreiber-Anweisung 09.12.2026, wörtlich: „Es sind aber 3 Quellen draußen" und „Wir suchen bei subdl was, was wir dann nicht runterladen können".
 
 **(a)** Die Hauptsuche wird einmal je Lauf auf ihren **Abruf**-Topf geprüft, bevor sie sucht. Bis dahin fragte nur der 429-Zweig, und der liest den **Such**-Topf.
 
@@ -185,7 +185,7 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **(a)** Je Eintrag und Quelle steht ein Zettel: wann diese Quelle den Eintrag gefragt hat **und für welche Sprachliste**. Er entsteht beim Fragen, unabhängig davon, was andere Quellen getan haben.
 
-**(b)** Fällig ist der Eintrag, sobald eine eingeschaltete Quelle fällig ist: kein Zettel, eine **andere Sprachliste** oder älter als das Fenster (Takt minus Toleranz aus F-M949).
+**(b)** Fällig ist der Eintrag, sobald **eine** eingeschaltete Quelle fällig ist: kein Zettel, eine **andere Sprachliste** oder älter als das Fenster (Takt minus Toleranz aus F-M949).
 
 **(c)** Ein Sprachwechsel macht den Eintrag damit von selbst wieder fällig — niemand muss etwas löschen. Eine neu eingeschaltete Quelle hat keinen Zettel und ist sofort dran; eine abgeschaltete fragt niemand mehr.
 
@@ -290,6 +290,15 @@ The anchor is static because upload and download share **one** field — otherwi
 **(e)** Ist `MinCallPauseSec` auf 0 gesetzt, entfällt die zusätzliche Wartezeit; die Schleife läuft dann sofort weiter.
 
 
+**F-M1210 [U]:** **Ein SubDL-`daily_limit` im 429-Body überspringt die Leiter und geht direkt in die Tages-Recovery.** Betreiber-Anweisung 28.12.2026, wörtlich: „der api limit reached bei subdl ist anders, der geht direkt ins daily recovery" und auf die Rückfrage, ob `daily_limit` die Leiter überspringen soll: „Ok".
+
+**(a)** Nennt der Body einer HTTP-429-Antwort die Tagesgrenze (SubDL: `{"error":"daily_limit"}`), liest der `PacingHandler` den Body, baut ihn mit `ByteArrayContent` und kopiertem `Content-Type` neu auf und gibt die Antwort sofort an den Aufrufer zurück — ohne Wartezeit, ohne Retry, ohne Streich.
+
+**(b)** Der Aufrufer klassifiziert die Antwort wie bisher (`BodyDailyLimit`); der SubDL-Adapter liest `/api/v2/me` und macht daraus den `RateLimited`-Fault mit Tages-Recovery (F-M906/F-M817).
+
+**(c)** Alle anderen 429 (ohne Body, `service_busy`, Rate-Header, fremde Hosts) behalten die Leiter 5×/25×/125× (F-M1201/F-M1206) unverändert.
+
+
 **F-M959 [U]:** **Es gibt keinen Lang-Stempel.** Betreiber-Klarstellung 10.12.2026, wörtlich: „Wir haben gar keinen lang stempel mehr".
 
 **(a)** Der Takt eines Eintrags ist der eingestellte Takt. Eine leere Antwort — keine Quelle hatte einen Kandidaten — verlängert ihn **nicht**; es gibt weder einen Faktor noch einen Deckel.
@@ -316,7 +325,7 @@ The anchor is static because upload and download share **one** field — otherwi
 
 **F-M950 [U]:** **Fällig ist, was eine Quelle noch nicht gesehen hat.** Betreiber-Anweisung 09.12.2026, wörtlich: „Den gesamtstempel brauchen wir dann eigentlich nicht mehr. Es reicht ein Stempel pro source und ein skip pro source wenn item noch nicht due".
 
-**(a)** Der Eintrag ist fällig, sobald **eine** eingeschaltete Quelle fällig ist: kein eigener Zeitpunkt, oder ihr Zeitpunkt älter als das Fenster (Takt minus Toleranz). Hat jede eingeschaltete Quelle einen frischen Zeitpunkt, ist der Eintrag nicht fällig.
+**(a)** Der Eintrag ist fällig, sobald **eine** eingeschaltete Quelle fällig ist: kein Zettel, eine **andere Sprachliste** oder ihr Zeitpunkt älter als das Fenster (Takt minus Toleranz). Hat jede eingeschaltete Quelle einen frischen Zeitpunkt, ist der Eintrag nicht fällig.
 
 **(b)** Der Lauf fragt je Quelle nur, was für sie selbst fällig ist; eine Quelle im Fenster wird übersprungen und gilt als erledigt. Dieselbe Regel entscheidet an beiden Stellen, damit Tor und Lauf nicht auseinanderlaufen.
 

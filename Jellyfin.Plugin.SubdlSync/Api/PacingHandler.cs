@@ -15,6 +15,11 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
+// F-M1210: operator order 28.12.2026: "der api limit reached bei subdl ist anders,
+// der geht direkt ins daily recovery". A 429 whose body names the daily allowance
+// skips the retry ladder and is handed to the caller immediately so that the
+// source engine can read /api/v2/me and schedule the daily-recovery fire.
+
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
@@ -74,26 +79,52 @@ public sealed class PacingHandler : DelegatingHandler
             }
 
             bool isRateLimited = response.StatusCode == HttpStatusCode.TooManyRequests;
-            bool hasNoBody = request.Content == null;
-            if (isRateLimited && hasNoBody)
+            if (isRateLimited)
             {
-                bool canRetry = attempt < maxAttempts;
-                int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
-                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199/F-M1201)");
+                // F-M1210: read the body once, then rebuild the content so the caller can still read it.
+                byte[] bodyBytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+                string? contentType = response.Content.Headers.ContentType?.ToString();
 
-                if (!canRetry)
+                response.Content = new ByteArrayContent(bodyBytes);
+                if (!string.IsNullOrEmpty(contentType))
                 {
+                    response.Content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType);
+                }
+
+                // SubDL names the spent daily allowance in the body: {"error":"daily_limit"}.
+                // This variant is a quota, not an overload; it must skip the ladder and go
+                // straight to the daily-recovery classification.
+                string bodyText = System.Text.Encoding.UTF8.GetString(bodyBytes);
+                bool isDailyLimit = bodyText.Contains("daily_limit", StringComparison.OrdinalIgnoreCase);
+                if (isDailyLimit)
+                {
+                    Log?.Invoke($"429 von {host} — daily_limit, keine Wiederholung (F-M1210)");
                     return response;
                 }
 
-                response.Dispose();
-
-                if (waitMs > 0)
+                bool hasNoBody = request.Content == null;
+                if (hasNoBody)
                 {
-                    await Task.Delay(waitMs, cancellationToken);
+                    bool canRetry = attempt < maxAttempts;
+                    int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
+                    Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199/F-M1201)");
+
+                    if (!canRetry)
+                    {
+                        return response;
+                    }
+
+                    response.Dispose();
+
+                    if (waitMs > 0)
+                    {
+                        await Task.Delay(waitMs, cancellationToken);
+                    }
+
+                    continue;
                 }
 
-                continue;
+                return response;
             }
 
             return response;
