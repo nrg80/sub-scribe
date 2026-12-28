@@ -3158,7 +3158,7 @@
    "suite": "endpoints",
    "checks": 11,
    "requirement": "F-M1201",
-   "title": "429 wird dreimal im API-Takt wiederholt (3x/9x/27x), erst dann ein Strich"
+   "title": "429 wird dreimal im API-Takt wiederholt (5x/25x/125x), erst dann ein Strich"
   },
   "T764": {
    "suite": "endpoints",

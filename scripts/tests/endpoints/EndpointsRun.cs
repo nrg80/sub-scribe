@@ -1984,7 +1984,7 @@ internal static class Program
             f1198Reg.Contains("new Api.ApiSearchCacheHandler(retry)", StringComparison.Ordinal)
             && f1198Reg.Contains("new Api.PacingHandler(", StringComparison.Ordinal));
 
-        // --- F-M1201: 429 wird dreimal im API-Takt wiederholt (3x/9x/27x), erst dann ein Strich -------
+        // --- F-M1201: 429 wird dreimal im API-Takt wiederholt (5x/25x/125x), erst dann ein Strich -------
         var f1201Handler = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/PacingHandler.cs"));
         var f1201Pacer = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/ExternalApiPacer.cs"));
         var f1201Reg = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/PluginServiceRegistrator.cs"));
@@ -2007,7 +2007,7 @@ internal static class Program
             f1201Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal) > 0
             && f1201Handler.IndexOf("if (!canRetry)", StringComparison.Ordinal)
                < f1201Handler.IndexOf("response.Dispose()", StringComparison.Ordinal));
-        Check("F-M1201: RetryWaitMs in ExternalApiPacer liefert 3x bzw. 9x bzw. 27x PauseMs",
+        Check("F-M1201: RetryWaitMs in ExternalApiPacer liefert 5x bzw. 25x bzw. 125x PauseMs",
             f1201Pacer.Contains("public static int RetryWaitMs(int attempt)", StringComparison.Ordinal)
             && f1201Pacer.Contains("FirstRetryPauseFactor * PauseMs", StringComparison.Ordinal)
             && f1201Pacer.Contains("SecondRetryPauseFactor * PauseMs", StringComparison.Ordinal)
@@ -2025,8 +2025,8 @@ internal static class Program
         Check("F-M1201: Log wird in PluginServiceRegistrator an beiden PacingHandler-Instanzen gesetzt",
             f1201Reg.Split(new[] { "pacing.Log =" }, StringSplitOptions.None).Length - 1 == 2
             && f1201Reg.Contains("var pacing = new Api.PacingHandler", StringComparison.Ordinal));
-        Check("F-M1201: ExternalApiPacer traegt den dritten Faktor 27x PauseMs",
-            f1201Pacer.Contains("public const int ThirdRetryPauseFactor = 27", StringComparison.Ordinal));
+        Check("F-M1201: ExternalApiPacer traegt den dritten Faktor 125x PauseMs",
+            f1201Pacer.Contains("public const int ThirdRetryPauseFactor = 125", StringComparison.Ordinal));
 
         var f954Limiter = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Api/GlobalRateLimiter.cs"));
         var f954Pipe = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));

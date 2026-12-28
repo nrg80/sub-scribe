@@ -266,9 +266,9 @@ The anchor is static because upload and download share **one** field — otherwi
 **(e)** Ist `MinCallPauseSec` auf 0 gesetzt, entfällt die zusätzliche Wartezeit; die Schleife läuft dann sofort weiter.
 
 
-**F-M1201 [U]:** **Ein 429 wird dreimal im API-Takt wiederholt — 3×, 9×, 27× des Takts —, dann zählt er als erster Strich.** Betreiber-Anweisung 28.12.2026, wörtlich: „Die 429er response anders staffeln. Im vielfachen von api rate limit: 3 x, 9x, 27x, erster strike". Verweis auf T763, T745 und T589.
+**F-M1201 [U]:** **Ein 429 wird dreimal im API-Takt wiederholt — 5×, 25×, 125× des Takts —, dann zählt er als erster Strich.** Betreiber-Anweisung 28.12.2026, wörtlich: „Und die 429 ladder bitte in vielfachen zu api rate limit 5x, 25x, 125x, first strike". Verweis auf T763, T745 und T589.
 
-**(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der `PacingHandler` die Anfrage bis zu dreimal. Die erste Wiederholung wartet das Dreifache des API-Takts (3 × `MinCallPauseSec`, bei 0,5 s also 1,5 s), die zweite das Neunfache (9 × = 4,5 s) und die dritte das 27-Fache (27 × = 13,5 s).
+**(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der `PacingHandler` die Anfrage bis zu dreimal. Die erste Wiederholung wartet das Fünffache des API-Takts (5 × `MinCallPauseSec`, bei 0,5 s also 2,5 s), die zweite das 25-Fache (25 × = 12,5 s) und die dritte das 125-Fache (125 × = 62,5 s).
 
 **(b)** Erst wenn auch der vierte Versuch mit 429 endet, geht die 429 unverworfen an den Aufrufer zurück und zählt als Fehlschlag (F-M927).
 
