@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.4",
-        "changelog": "v12.4.4.4: no early stop after three silent items or tracks — the strikes per source are the mechanism (F-M1200).",
+        "version": "12.4.4.6",
+        "changelog": "v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides (F-M1202).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.4-dev/Jellyfin.Plugin.SubdlSync_12.4.4.4.zip",
-        "checksum": "2716a5918e0c2e1e72ff34f454e77c69",
-        "timestamp": "2026-12-28T11:21:39Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.6-dev/Jellyfin.Plugin.SubdlSync_12.4.4.6.zip",
+        "checksum": "7bc9e699b14d22a683ba4b6ad4cd54bd",
+        "timestamp": "2026-12-28T12:21:37Z"
       }
     ]
   }
