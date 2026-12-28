@@ -12,9 +12,9 @@
         "version": "12.4.4.6",
         "changelog": "v12.4.4.6: the pack verdict signature drops the rule version again; old rows match because the comparison ignores |plan=N / |fill=N on both sides (F-M1202).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.6-dev/Jellyfin.Plugin.SubdlSync_12.4.4.6.zip",
-        "checksum": "7bc9e699b14d22a683ba4b6ad4cd54bd",
-        "timestamp": "2026-12-28T12:21:37Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.6/Jellyfin.Plugin.SubdlSync_12.4.4.6.zip",
+        "checksum": "967acc1c30ed6a0ef540e19f2eedb58f",
+        "timestamp": "2026-12-28T12:44:25Z"
       }
     ]
   }
