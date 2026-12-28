@@ -177,6 +177,14 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     private readonly System.Collections.Generic.HashSet<string> _hourFireDownloadSources = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.HashSet<string> _hourFireUploadSources = new(StringComparer.Ordinal);
 
+    // F-M1213: how many fires of each direction and pot have RUN since the last regular run
+    // (on arrival, manual, refetch). The regular run resets them; the configuration caps them
+    // (0..30, default 6). A fire that is only armed, deferred or dropped does not count.
+    private int _dayFiresDownload;
+    private int _dayFiresUpload;
+    private int _hourFiresDownload;
+    private int _hourFiresUpload;
+
     // F-M897: the scope of the run that JUST fired. The tick deletes the due time BEFORE it queues
     // the task; the scope must therefore travel along with the task. A one-time take-up, so that a second
     // run (manual run, arrival) does not run into the fire's restriction.
@@ -1030,6 +1038,72 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         return result;
     }
 
+    /// <summary>F-M1213: the documented default of the fire cap.</summary>
+    public const int DefaultFireCap = 6;
+
+    /// <summary>F-M1213: may a due fire of this pot still run? False once the counter stands at the cap.</summary>
+    /// <param name="used">Fires of this pot that already ran since the last regular run.</param>
+    /// <param name="cap">The configured cap (0..30).</param>
+    /// <returns>True while the counter is below the cap.</returns>
+    public static bool FireWithinCap(int used, int cap) => used < cap;
+
+    /// <summary>F-M1213: the upper end of the 0..30 range.</summary>
+    public const int MaxFireCap = 30;
+
+    /// <summary>
+    /// F-M1213: how many fires of this direction have RUN since the last regular run of the
+    /// direction (on arrival, manual, refetch) — day pot and hour pot separately. An armed,
+    /// deferred or dropped fire does not count.
+    /// </summary>
+    /// <param name="upload">True for the upload, false for the fetch.</param>
+    /// <returns>The two counters.</returns>
+    public (int Day, int Hour) FireCounts(bool upload)
+        => upload ? (_dayFiresUpload, _hourFiresUpload) : (_dayFiresDownload, _hourFiresDownload);
+
+    /// <summary>
+    /// F-M1213: resets the fire counters — a regular run of the direction starts (on arrival,
+    /// manual, refetch). Null resets both directions.
+    /// </summary>
+    /// <param name="upload">The direction, or null for both.</param>
+    public void ResetFireCounts(bool? upload = null)
+    {
+        if (upload != true)
+        {
+            _dayFiresDownload = 0;
+            _hourFiresDownload = 0;
+        }
+
+        if (upload != false)
+        {
+            _dayFiresUpload = 0;
+            _hourFiresUpload = 0;
+        }
+
+        PersistRecoveryFires();
+    }
+
+    /// <summary>F-M1213: the configured cap of the day pot — 0..30, default 6.</summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The cap.</returns>
+    public int DayFireCap(bool upload)
+    {
+        var c = Plugin.Instance?.Configuration;
+        return c == null
+            ? DefaultFireCap
+            : Math.Clamp(upload ? c.UploadMaxDailyFires : c.DownloadMaxDailyFires, 0, MaxFireCap);
+    }
+
+    /// <summary>F-M1213: the configured cap of the hour pot — 0..30, default 6.</summary>
+    /// <param name="upload">The direction.</param>
+    /// <returns>The cap.</returns>
+    public int HourFireCap(bool upload)
+    {
+        var c = Plugin.Instance?.Configuration;
+        return c == null
+            ? DefaultFireCap
+            : Math.Clamp(upload ? c.UploadMaxHourlyFires : c.DownloadMaxHourlyFires, 0, MaxFireCap);
+    }
+
     /// <summary>
     /// F-M918 (operator finding 06.12.2026, verbatim: "actually hourly and daily recovery
     /// fire should be pending now, but only hourly is reported"): the two pools of a direction separately, so that the
@@ -1635,6 +1709,65 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             return false;
         }
 
+        // F-M1213: the maximum number of fires per pot and direction. A due fire whose counter
+        // already stands at the cap is dropped — the direction waits for its next regular run
+        // (on arrival, manual, refetch), which resets the counters. Both pots are judged
+        // separately, the other one may still fire.
+        var (tagGefeuert, stundeGefeuert) = FireCounts(upload);
+        if (tagFaellig && !FireWithinCap(tagGefeuert, DayFireCap(upload)))
+        {
+            if (upload)
+            {
+                _recoveryFireUploadUtc = null;
+                _recoveryFireUploadWhy = null;
+                _recoveryFireUploadSources.Clear();
+            }
+            else
+            {
+                _recoveryFireDownloadUtc = null;
+                _recoveryFireDownloadWhy = null;
+                _recoveryFireDownloadSources.Clear();
+            }
+
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, day) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (F-M1213).",
+                upload ? "upload" : "download",
+                tagGefeuert,
+                DayFireCap(upload));
+            tagFaellig = false;
+        }
+
+        if (stundeFaellig && !FireWithinCap(stundeGefeuert, HourFireCap(upload)))
+        {
+            if (upload)
+            {
+                _hourFireUploadUtc = null;
+                _hourFireUploadWhy = null;
+                _hourFireUploadSources.Clear();
+            }
+            else
+            {
+                _hourFireDownloadUtc = null;
+                _hourFireDownloadWhy = null;
+                _hourFireDownloadSources.Clear();
+            }
+
+            LogUtil.Normal(
+                _logger,
+                "[Sub Scribe] Recovery fire ({Direction}, hour) not fired: the cap is reached ({Used} of {Cap}) — waiting for the next regular run (F-M1213).",
+                upload ? "upload" : "download",
+                stundeGefeuert,
+                HourFireCap(upload));
+            stundeFaellig = false;
+        }
+
+        if (!tagFaellig && !stundeFaellig)
+        {
+            PersistRecoveryFires();
+            return true; // both due fires were dropped at the cap
+        }
+
         // (14.09.2026): during early startup the TaskManager may not have registered the plugin tasks
         // yet — QueueScheduledTask then just logs 'Unable to find scheduled task' and drops the fire.
         // Guard: only fire when the task is registered; otherwise keep the fire pending.
@@ -1663,11 +1796,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _recoveryFireUploadUtc = null;
                 _recoveryFireUploadWhy = null;
+                _dayFiresUpload++;
             }
             else
             {
                 _recoveryFireDownloadUtc = null;
                 _recoveryFireDownloadWhy = null;
+                _dayFiresDownload++;
             }
         }
 
@@ -1681,11 +1816,13 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             {
                 _hourFireUploadUtc = null;
                 _hourFireUploadWhy = null;
+                _hourFiresUpload++;
             }
             else
             {
                 _hourFireDownloadUtc = null;
                 _hourFireDownloadWhy = null;
+                _hourFiresDownload++;
             }
         }
 
@@ -2048,6 +2185,18 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
             bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
 
+            // F-M1213: a regular run (refetch anchor) resets the fire counters of the directions
+            // it starts — the cap counts fires since that run.
+            if (downloadJoins)
+            {
+                ResetFireCounts(upload: false);
+            }
+
+            if (uploadJoins)
+            {
+                ResetFireCounts(upload: true);
+            }
+
             if (downloadJoins)
             {
                 _taskManager.QueueScheduledTask<ScribeDownloadTask>(new TaskOptions());
@@ -2366,7 +2515,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 "{{\"download\":\"{0}\",\"upload\":\"{1}\",\"downloadHour\":\"{2}\",\"uploadHour\":\"{3}\","
                 + "\"downloadWhy\":\"{4}\",\"uploadWhy\":\"{5}\",\"downloadHourWhy\":\"{6}\",\"uploadHourWhy\":\"{7}\","
                 + "\"downloadBase\":\"{8}\",\"uploadBase\":\"{9}\",\"downloadHourBase\":\"{10}\",\"uploadHourBase\":\"{11}\","
-                + "\"downloadSources\":\"{12}\",\"uploadSources\":\"{13}\",\"downloadHourSources\":\"{14}\",\"uploadHourSources\":\"{15}\"}}",
+                + "\"downloadSources\":\"{12}\",\"uploadSources\":\"{13}\",\"downloadHourSources\":\"{14}\",\"uploadHourSources\":\"{15}\","
+                + "\"downloadDayCount\":\"{16}\",\"downloadHourCount\":\"{17}\",\"uploadDayCount\":\"{18}\",\"uploadHourCount\":\"{19}\"}}",
                 _recoveryFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _recoveryFireUploadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 _hourFireDownloadUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
@@ -2384,7 +2534,12 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 _recoveryFireDownloadUtc.HasValue ? string.Join("+", _recoveryFireDownloadSources) : string.Empty,
                 _recoveryFireUploadUtc.HasValue ? string.Join("+", _recoveryFireUploadSources) : string.Empty,
                 _hourFireDownloadUtc.HasValue ? string.Join("+", _hourFireDownloadSources) : string.Empty,
-                _hourFireUploadUtc.HasValue ? string.Join("+", _hourFireUploadSources) : string.Empty);
+                _hourFireUploadUtc.HasValue ? string.Join("+", _hourFireUploadSources) : string.Empty,
+                // F-M1213: the counters survive a restart too, so a restart loop cannot mint fresh fires.
+                _dayFiresDownload.ToString(CultureInfo.InvariantCulture),
+                _hourFiresDownload.ToString(CultureInfo.InvariantCulture),
+                _dayFiresUpload.ToString(CultureInfo.InvariantCulture),
+                _hourFiresUpload.ToString(CultureInfo.InvariantCulture));
             File.WriteAllText(Path.Combine(_configDirectory, RecoveryFile), payload);
         }
         catch (Exception ex)
@@ -2428,6 +2583,35 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
                 bool stunde = schluessel.Contains("Hour", StringComparison.OrdinalIgnoreCase);
                 bool basis = schluessel.Contains("Base", StringComparison.OrdinalIgnoreCase);
                 bool hoch = schluessel.Contains("upload", StringComparison.OrdinalIgnoreCase);
+
+                // F-M1213: the fire counters travel with the file — digits, not a date.
+                if (schluessel.Contains("Count", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var anzahl))
+                    {
+                        if (hoch)
+                        {
+                            if (stunde)
+                            {
+                                _hourFiresUpload = anzahl;
+                            }
+                            else
+                            {
+                                _dayFiresUpload = anzahl;
+                            }
+                        }
+                        else if (stunde)
+                        {
+                            _hourFiresDownload = anzahl;
+                        }
+                        else
+                        {
+                            _dayFiresDownload = anzahl;
+                        }
+                    }
+
+                    continue;
+                }
 
                 if (schluessel.Contains("Why", StringComparison.OrdinalIgnoreCase))
                 {

@@ -568,6 +568,22 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool UploadRecoveryFireEnabled { get; set; } = true;
 
+    /// <summary>
+    /// F-M1213: maximum number of daily recovery fires a direction may run before the next
+    /// regular run (on arrival, manual, refetch) resets the counter. Range 0..30, 0 = none.
+    /// Default 6.
+    /// </summary>
+    public int DownloadMaxDailyFires { get; set; } = 6;
+
+    /// <summary>F-M1213: maximum number of hourly recovery fires for downloads. Range 0..30. Default 6.</summary>
+    public int DownloadMaxHourlyFires { get; set; } = 6;
+
+    /// <summary>F-M1213: maximum number of daily recovery fires for uploads. Range 0..30. Default 6.</summary>
+    public int UploadMaxDailyFires { get; set; } = 6;
+
+    /// <summary>F-M1213: maximum number of hourly recovery fires for uploads. Range 0..30. Default 6.</summary>
+    public int UploadMaxHourlyFires { get; set; } = 6;
+
     /// <summary>Gets or sets the FPS tolerance in percent for the pre-download FPS check (F-M43 stage 1). 0 = disabled.</summary>
     public int DownloadFpsTolerancePercent { get; set; } = 1;
 

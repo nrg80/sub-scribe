@@ -273,6 +273,8 @@
                         <h3>Workers</h3>
                         <div class="fieldDescription" id="WorkersLine" style="margin-bottom:0.25em;">&mdash;</div>
                         <div id="WorkerRunList"></div>
+                        <!-- F-M1213: "x of y" of the recovery fires since the last regular run. -->
+                        <div class="fieldDescription" id="RecoveryFiresLine" style="margin-top:0.25em; display:none;"></div>
                         <!-- F-M445 (operator order 02.11.2026 "eine logzeile unter die worker schreiben wann ein
                              postprocessing ansteht. Zeile entfällt wenn gestartet"): one line, filled from
                              PostprocessDue; empty and invisible while no order is armed. -->
@@ -606,6 +608,18 @@
                             </label>
                             <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour), and a fire already pending is dropped. Default: on.</div>
                         </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="UploadMaxDailyFires">Maximum daily recovery fires</label>
+                            <input id="UploadMaxDailyFires" name="UploadMaxDailyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many daily fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="UploadMaxHourlyFires">Maximum hourly recovery fires</label>
+                            <input id="UploadMaxHourlyFires" name="UploadMaxHourlyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many hourly fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
+                        </div>
                     <h3>Quality gates (before upload)</h3>
                         <div class="fieldDescription">Quality gates for uploads. All on by default.</div>
 
@@ -673,6 +687,18 @@
                                 <span>Recovery fire — download</span>
                             </label>
                             <div class="fieldDescription">Off: this direction arms neither the daily fire (quota reset) nor the hourly fire (empty hour, third strike), and a fire already pending is dropped. Default: on.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadMaxDailyFires">Maximum daily recovery fires</label>
+                            <input id="DownloadMaxDailyFires" name="DownloadMaxDailyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many daily fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
+                        </div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DownloadMaxHourlyFires">Maximum hourly recovery fires</label>
+                            <input id="DownloadMaxHourlyFires" name="DownloadMaxHourlyFires" type="number" is="emby-input" min="0" max="30" />
+                            <div class="fieldDescription">How many hourly fires this direction may run before the next regular run resets the count. 0–30, 0 = none. Default: 6.</div>
                         </div>
 
                         <div class="checkboxContainer checkboxContainer-withDescription">
@@ -1453,6 +1479,11 @@
                         // F-M1160: default ON — an unset field in an older configuration must not switch fires off.
                         document.querySelector('#DownloadRecoveryFireEnabled').checked = config.DownloadRecoveryFireEnabled !== false;
                         document.querySelector('#UploadRecoveryFireEnabled').checked = config.UploadRecoveryFireEnabled !== false;
+                        // F-M1213: fire cap per direction and pot, 0..30, default 6.
+                        document.querySelector('#DownloadMaxDailyFires').value = (function () { var v = parseInt(config.DownloadMaxDailyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#DownloadMaxHourlyFires').value = (function () { var v = parseInt(config.DownloadMaxHourlyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#UploadMaxDailyFires').value = (function () { var v = parseInt(config.UploadMaxDailyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        document.querySelector('#UploadMaxHourlyFires').value = (function () { var v = parseInt(config.UploadMaxHourlyFires, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
                         document.querySelector('#DownloadRuntimeToleranceSharePercent').value = config.DownloadRuntimeToleranceSharePercent;
                         document.querySelector('#AllocateMissingLanguageCodes').checked = config.AllocateMissingLanguageCodes;
                         document.querySelector('#QaDownloadMinCues').checked = config.QaDownloadMinCues;
@@ -1630,6 +1661,17 @@
                                     cyLine.textContent = '';
                                 }
                                 cyLine.style.display = cyWhen ? '' : 'none';
+                            }
+                            // F-M1213: "x of y" of the recovery fires since the last regular run.
+                            var fireLine = document.querySelector('#RecoveryFiresLine');
+                            if (fireLine) {
+                                var fc = d && d.FireCounts;
+                                if (fc) {
+                                    fireLine.textContent = 'Recovery fires since last run: download ' + fc.DownloadDay + ' of ' + fc.DownloadDayMax + ' daily, ' + fc.DownloadHour + ' of ' + fc.DownloadHourMax + ' hourly · upload ' + fc.UploadDay + ' of ' + fc.UploadDayMax + ' daily, ' + fc.UploadHour + ' of ' + fc.UploadHourMax + ' hourly.';
+                                    fireLine.style.display = '';
+                                } else {
+                                    fireLine.style.display = 'none';
+                                }
                             }
                             var ppLine = document.querySelector('#PostprocessDueLine');
                             if (ppLine) {
@@ -2337,6 +2379,11 @@ workers.forEach(function (w) {
                         // F-M1160: one switch per direction, both recovery windows.
                         config.DownloadRecoveryFireEnabled = document.querySelector('#DownloadRecoveryFireEnabled').checked;
                         config.UploadRecoveryFireEnabled = document.querySelector('#UploadRecoveryFireEnabled').checked;
+                        // F-M1213: fire cap per direction and pot, 0..30, default 6.
+                        config.DownloadMaxDailyFires = (function () { var v = parseInt(document.querySelector('#DownloadMaxDailyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.DownloadMaxHourlyFires = (function () { var v = parseInt(document.querySelector('#DownloadMaxHourlyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.UploadMaxDailyFires = (function () { var v = parseInt(document.querySelector('#UploadMaxDailyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
+                        config.UploadMaxHourlyFires = (function () { var v = parseInt(document.querySelector('#UploadMaxHourlyFires').value, 10); return isNaN(v) ? 6 : Math.min(30, Math.max(0, v)); })();
                         config.DownloadRuntimeToleranceSharePercent = (function () { var v = parseInt(document.querySelector('#DownloadRuntimeToleranceSharePercent').value, 10); return isNaN(v) ? 12 : v; })();
                         config.AllocateMissingLanguageCodes = document.querySelector('#AllocateMissingLanguageCodes').checked;
                         config.QaDownloadMinCues = document.querySelector('#QaDownloadMinCues').checked;

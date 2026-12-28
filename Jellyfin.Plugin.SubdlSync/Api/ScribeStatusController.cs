@@ -772,11 +772,48 @@ public class ScribeStatusController : ControllerBase
             recoveryFire = recoveryDue;
         }
 
+        // F-M1213: the recovery-fire counters of both directions — how many fires ran since the
+        // last regular run (on arrival, manual, refetch) and the configured cap of each pot.
+        int fireDayDownload = 0, fireHourDownload = 0, fireDayUpload = 0, fireHourUpload = 0;
+        int fireDayDownloadMax = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.DefaultFireCap;
+        int fireHourDownloadMax = fireDayDownloadMax;
+        int fireDayUploadMax = fireDayDownloadMax;
+        int fireHourUploadMax = fireDayDownloadMax;
+        try
+        {
+            var coordFires = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordFires != null)
+            {
+                (fireDayDownload, fireHourDownload) = coordFires.FireCounts(upload: false);
+                (fireDayUpload, fireHourUpload) = coordFires.FireCounts(upload: true);
+                fireDayDownloadMax = coordFires.DayFireCap(upload: false);
+                fireHourDownloadMax = coordFires.HourFireCap(upload: false);
+                fireDayUploadMax = coordFires.DayFireCap(upload: true);
+                fireHourUploadMax = coordFires.HourFireCap(upload: true);
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the line then reads 0 of 6.
+        }
+
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             // F-M881: empty as long as nothing is due — the page then writes no row.
             RecoveryFire = recoveryFire?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            // F-M1213: "x of y" of both pots and directions for the workers line.
+            FireCounts = new
+            {
+                DownloadDay = fireDayDownload,
+                DownloadHour = fireHourDownload,
+                DownloadDayMax = fireDayDownloadMax,
+                DownloadHourMax = fireHourDownloadMax,
+                UploadDay = fireDayUpload,
+                UploadHour = fireHourUpload,
+                UploadDayMax = fireDayUploadMax,
+                UploadHourMax = fireHourUploadMax
+            },
             // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,

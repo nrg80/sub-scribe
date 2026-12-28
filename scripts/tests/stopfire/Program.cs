@@ -225,6 +225,21 @@ Check("the maintenance tokens are persisted next to their moments",
     src.Contains("refreshWhy", StringComparison.Ordinal) && src.Contains("oshashWhy", StringComparison.Ordinal)
     && src.Contains("postprocessWhy", StringComparison.Ordinal), "persist keys");
 
+// --- F-M1213: der Deckel je Richtung und Topf ------------------------------------------------
+Check("F-M1213: unter dem Deckel darf ein Feuer, am Deckel nicht",
+    ScribeSchedulerCoordinator.FireWithinCap(5, 6) && ScribeSchedulerCoordinator.FireWithinCap(0, 6)
+    && !ScribeSchedulerCoordinator.FireWithinCap(6, 6) && !ScribeSchedulerCoordinator.FireWithinCap(0, 0),
+    "die Grenze stimmt nicht");
+var (tag0, stunde0) = coord.FireCounts(upload: false);
+var (upTag0, upStunde0) = coord.FireCounts(upload: true);
+Check("F-M1213: ein frischer Koordinator zaehlt null", tag0 == 0 && stunde0 == 0 && upTag0 == 0 && upStunde0 == 0,
+    $"{tag0}/{stunde0} und {upTag0}/{upStunde0}");
+coord.ResetFireCounts(upload: false);
+string zahlDatei = File.ReadAllText(Path.Combine(dir, "recovery-fires.json"));
+Check("F-M1213: die Zaehler reisen in recovery-fires.json",
+    zahlDatei.Contains("downloadDayCount", StringComparison.Ordinal) && zahlDatei.Contains("uploadHourCount", StringComparison.Ordinal),
+    zahlDatei.Length > 200 ? "Schluessel fehlen" : zahlDatei);
+
 Console.WriteLine();
 Console.WriteLine(f == 0 ? ">>> STOPFIRE OK" : $">>> STOPFIRE {f} FAILURE(S)");
 return f == 0 ? 0 : 1;

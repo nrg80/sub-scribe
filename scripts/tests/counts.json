@@ -3183,6 +3183,12 @@
    "checks": 5,
    "requirement": "F-M1212",
    "title": "Geworfener Netzfehler zaehlt wie zurueckgegebener Transient-Fault"
+  },
+  "T769": {
+   "suite": "endpoints",
+   "checks": 9,
+   "requirement": "F-M1213",
+   "title": "Deckel je Richtung und Topf fuer Wiederanlauf-Feuer, Zaehler in der Worker-Zeile"
   }
 }
 }

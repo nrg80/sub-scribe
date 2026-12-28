@@ -658,6 +658,27 @@ public sealed class ScribeEventDispatcher : IDisposable
 
             _cycleActive = true;
             _pendingDirection = dir; // fresh cycle: latch starts at the trigger's direction
+
+            // F-M1213: an arrival or manual run resets the recovery-fire counters of the direction
+            // it starts; a refetch run does so in the coordinator. A recovery fire's own run comes
+            // with the reason "scheduled-…" and leaves the counters alone.
+            if (reason is "event" or "arrival-followup" or "arrival-download" or "arrival-upload"
+                or "manual-download" or "manual-upload")
+            {
+                var coord = ScribeSchedulerCoordinator.Instance;
+                if (coord != null)
+                {
+                    if (dir != CycleDirection.UploadOnly)
+                    {
+                        coord.ResetFireCounts(upload: false);
+                    }
+
+                    if (dir != CycleDirection.DownloadOnly)
+                    {
+                        coord.ResetFireCounts(upload: true);
+                    }
+                }
+            }
         }
 
         _ = Task.Run(async () =>
