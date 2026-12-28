@@ -28,7 +28,8 @@ A next-day fire anchors on the server's own `reset_at`, never a local midnight g
 
 Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Strich eins und zwei: die Quelle behält ihren Platz. Strich drei: die Quelle verlässt den Lauf und bekommt ein Stundenfeuer nach der Regel aus F-M898 — übernächste volle Stunde plus 5–35 Minuten. Das gilt seit F-M1197 für jede Quelle, auch SubDL; die Zwangspause aus F-M890 ist gefallen. Sofort aus dem Lauf nimmt nur eine Quelle, die ihr Kontingent bestätigt aufgebraucht hat, sich selbst pausiert meldet oder deren Schlüssel abgelehnt wird (F-M829, F-M835). Ein 429, dessen Kontingent-Auskunft noch freie Zeit nennt, ist ein Fehlversuch wie jeder andere. Gemessen in T558.
 
-**(x)** Ein 429 wird vorher zweimal im API-Takt wiederholt — erst mit dem Doppelten, dann mit dem Vierfachen des Takts —, bevor er als Fehlschlag zählt (F-M1199).
+**(x)** Ein 429 wird vorher dreimal im API-Takt wiederholt — erst mit dem Dreifachen, dann mit dem Neunfachen,
+dann mit dem 27-Fachen des Takts —, bevor er als Fehlschlag zählt (F-M1201).
 
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.
 
@@ -252,11 +253,24 @@ The anchor is static because upload and download share **one** field — otherwi
 **(d)** Die Regel gilt für Download und Upload; beide nutzen dieselbe Kette.
 
 
-**F-M1199 [U]:** **Ein 429 ist erst ein Strich, wenn zwei Wiederholungen im API-Takt nichts gebracht haben.** Betreiber-Anweisung 28.12.2026, wörtlich: „429 bis zu 2 mal mit api rate limit timen, dann erster strike" und „Für alle engines".
+**F-M1199 [U]:** **Ein 429 ist erst ein Strich, wenn zwei Wiederholungen im API-Takt nichts gebracht haben.** Betreiber-Anweisung 28.12.2026, wörtlich: „429 bis zu 2 mal mit api rate limit timen, dann erster strike" und „Für alle engines". Aufgehoben durch F-M1201.
 
 **(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der Takt-Handler die Anfrage bis zu zweimal. Die erste Wiederholung wartet das Doppelte des API-Takts (2 × `MinCallPauseSec`, bei 0,5 s also 1,0 s), die zweite das Vierfache (4 × = 2,0 s).
 
 **(b)** Erst wenn auch der dritte Versuch mit 429 endet, geht die 429 an den Aufrufer zurück und zählt als Fehlschlag (F-M927).
+
+**(c)** Die Regel sitzt im `PacingHandler` und gilt damit für jede Kette und jede Quelle.
+
+**(d)** Anfragen mit Inhalt (POST/PUT) werden nicht wiederholt.
+
+**(e)** Ist `MinCallPauseSec` auf 0 gesetzt, entfällt die zusätzliche Wartezeit; die Schleife läuft dann sofort weiter.
+
+
+**F-M1201 [U]:** **Ein 429 wird dreimal im API-Takt wiederholt — 3×, 9×, 27× des Takts —, dann zählt er als erster Strich.** Betreiber-Anweisung 28.12.2026, wörtlich: „Die 429er response anders staffeln. Im vielfachen von api rate limit: 3 x, 9x, 27x, erster strike". Verweis auf T763, T745 und T589.
+
+**(a)** Antwortet eine Quelle mit HTTP 429, wiederholt der `PacingHandler` die Anfrage bis zu dreimal. Die erste Wiederholung wartet das Dreifache des API-Takts (3 × `MinCallPauseSec`, bei 0,5 s also 1,5 s), die zweite das Neunfache (9 × = 4,5 s) und die dritte das 27-Fache (27 × = 13,5 s).
+
+**(b)** Erst wenn auch der vierte Versuch mit 429 endet, geht die 429 unverworfen an den Aufrufer zurück und zählt als Fehlschlag (F-M927).
 
 **(c)** Die Regel sitzt im `PacingHandler` und gilt damit für jede Kette und jede Quelle.
 

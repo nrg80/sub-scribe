@@ -18,6 +18,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
 /// F-M1198: the API pause applies to each real call per host — not per item and not to cache hits.
+/// F-M1201: the 429 retry escalation is 3×, 9× and 27× of the API pace before the first strike.
 /// <para>
 /// Operator instruction of 28.12.2026, verbatim: "Api rate limit pro engine (tatsaechlicher aufruf)
 /// statt pro item". The configured pause (<see cref="Configuration.PluginConfiguration.MinCallPauseSec"/>,
@@ -42,17 +43,26 @@ public static class ExternalApiPacer
 
     /// <summary>
     /// Factor for the first 429 retry wait, measured in API ticks.
+    /// F-M1201: 3× the API pause.
     /// </summary>
-    public const int FirstRetryPauseFactor = 2;
+    public const int FirstRetryPauseFactor = 3;
 
     /// <summary>
     /// Factor for the second 429 retry wait, measured in API ticks.
+    /// F-M1201: 9× the API pause.
     /// </summary>
-    public const int SecondRetryPauseFactor = 4;
+    public const int SecondRetryPauseFactor = 9;
+
+    /// <summary>
+    /// Factor for the third 429 retry wait, measured in API ticks.
+    /// F-M1201: 27× the API pause.
+    /// </summary>
+    public const int ThirdRetryPauseFactor = 27;
 
     /// <summary>
     /// Returns the additional wait time (in milliseconds) before a 429 retry.
-    /// Attempt 1 waits 2× the API pause, attempt 2 waits 4×; all other attempts wait 0.
+    /// Attempt 1 waits 3× the API pause, attempt 2 waits 9×, attempt 3 waits 27×;
+    /// all other attempts wait 0.
     /// If the API pause is 0 ms, the wait is 0 ms.
     /// </summary>
     /// <param name="attempt">The current attempt number (1-based).</param>
@@ -61,6 +71,7 @@ public static class ExternalApiPacer
     {
         1 => FirstRetryPauseFactor * PauseMs,
         2 => SecondRetryPauseFactor * PauseMs,
+        3 => ThirdRetryPauseFactor * PauseMs,
         _ => 0,
     };
 

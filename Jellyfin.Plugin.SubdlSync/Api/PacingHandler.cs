@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
 /// F-M1198: advances <see cref="ExternalApiPacer"/> for every real HTTP call, per host.
-/// F-M1199: a 429 is retried up to twice inside the same API pacing before it counts as a strike.
+/// F-M1199/F-M1201: a 429 is retried up to three times inside the same API pacing before it counts as a strike.
 /// <para>
 /// The handler sits inside the chain, directly above the transport handler. The pause is waited
 /// BEFORE the request goes out and the anchor is set AFTER the response (or exception) returns.
@@ -30,8 +30,9 @@ public sealed class PacingHandler : DelegatingHandler
 {
     /// <summary>
     /// Number of retries for HTTP 429 responses before the status is handed back to the caller.
+    /// F-M1201: three retries, i.e. four attempts total.
     /// </summary>
-    public const int RateLimitRetries = 2;
+    public const int RateLimitRetries = 3;
 
     /// <summary>
     /// Optional log channel for retry lines, wired by the registrator like <see cref="TransientRetryHandler.Log"/>.
@@ -78,7 +79,7 @@ public sealed class PacingHandler : DelegatingHandler
             {
                 bool canRetry = attempt < maxAttempts;
                 int waitMs = ExternalApiPacer.RetryWaitMs(attempt);
-                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199)");
+                Log?.Invoke($"429 von {host} — Versuch {attempt} von {maxAttempts}, Warte-Staffel {waitMs} ms{(canRetry ? ", neuer Versuch" : ", wird an Aufrufer zurueckgegeben")} (F-M1199/F-M1201)");
 
                 if (!canRetry)
                 {
