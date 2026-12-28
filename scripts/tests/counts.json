@@ -2140,7 +2140,7 @@
    "suite": "endpoints",
    "checks": 1,
    "requirement": "F-M966",
-   "title": "Strich-Fenster 120 Sekunden"
+   "title": "Strich-Fenster 1000 x API-Takt (500 s)"
   },
   "T590": {
    "suite": "endpoints",
@@ -3043,8 +3043,8 @@
   "T745": {
    "suite": "endpoints",
    "checks": 7,
-   "requirement": "F-M1177",
-   "title": "Drei Aussetzer im API-Takt-Fenster legen eine Quelle still; AnswerTimeout 125x API-Takt"
+   "requirement": "F-M1208",
+   "title": "Drei Aussetzer im API-Takt-Fenster legen eine Quelle still; Strike-Fenster 1000x API-Takt"
   },
   "T746": {
    "suite": "endpoints",

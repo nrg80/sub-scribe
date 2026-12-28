@@ -74,11 +74,13 @@ public static class ExternalApiPacer
     public static TimeSpan AnswerTimeout => TimeSpan.FromMilliseconds(125L * LadderPaceMs);
 
     /// <summary>
-    /// F-M1207 (operator instruction 28.12.2026, verbatim): "3 strikes in 500 x rate limit".
+    /// F-M1208 (operator instruction 28.12.2026, verbatim): "Ok. 1000xtakt".
     /// Window in which three transient faults put a source aside for the rest of the run.
-    /// With the default 0.5 s tick this is 250 s.
+    /// The previous 500 × API tick window (F-M1207) was too short: two attempts plus the
+    /// 5/25/125 retry ladder spread the faults 135 s apart, so three strikes span 405 s.
+    /// With the default 0.5 s tick this is 500 s.
     /// </summary>
-    public static TimeSpan StrikeWindow => TimeSpan.FromMilliseconds(500L * LadderPaceMs);
+    public static TimeSpan StrikeWindow => TimeSpan.FromMilliseconds(1000L * LadderPaceMs);
 
     /// <summary>
     /// Returns the additional wait time (in milliseconds) before a 429 retry.
