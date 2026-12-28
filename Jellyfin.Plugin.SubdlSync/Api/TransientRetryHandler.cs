@@ -39,8 +39,8 @@ public sealed class TransientRetryHandler : DelegatingHandler
     /// <summary>Attempts per request, including the first. The login path has used 3 since F-M232.</summary>
     public const int DefaultMaxAttempts = 3;
 
-    /// <summary>Default per-attempt timeout for API calls (metadata, search, list) — F-M1197: 30 s.</summary>
-    public static readonly TimeSpan DefaultAttemptTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>Default per-attempt timeout for API calls — F-M1207: 125× the API pause (62.5 s at 0.5 s pace).</summary>
+    public static TimeSpan DefaultAttemptTimeout => ExternalApiPacer.AnswerTimeout;
 
     /// <summary>
     /// Per-request override of the attempt timeout. A subtitle archive is orders of magnitude

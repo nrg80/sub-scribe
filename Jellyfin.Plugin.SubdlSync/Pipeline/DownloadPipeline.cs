@@ -1065,9 +1065,9 @@ public sealed class DownloadPipeline : IDisposable
         // per source. It is configured and trimmed further below (RunAsync) before the first request;
         // the instance is the same.
         _tvClient = new Api.TvSubtitlesClient(
-            ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)), _api.ArchiveDiskCache);
+            ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout), _api.ArchiveDiskCache);
         var tvClient = _tvClient;
-        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)));
+        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout));
         _msubMovies = new Api.Endpoints.MsubMovieResolver(_msubClient, _logger);
 
         // F-M686: the boundary to the source engine — built as on the upload side, from the same
@@ -1080,7 +1080,7 @@ public sealed class DownloadPipeline : IDisposable
             new Sources.SourceEngineContext(
                 // The context's HttpClient is the fallback for an engine that was handed none;
                 // here all three are present, so it is not used.
-                ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)),
+                ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout),
                 _logger,
                 TimeProvider.System,
                 ArchiveCache: _api.ArchiveDiskCache,

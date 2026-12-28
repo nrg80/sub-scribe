@@ -60,6 +60,27 @@ public static class ExternalApiPacer
     public const int ThirdRetryPauseFactor = 125;
 
     /// <summary>
+    /// F-M1207: the effective API tick used by the 5/25/125 ladder, the answer timeout and the
+    /// strike window. When the configured pause is 0 ms, the documented default (500 ms) is used
+    /// so that the derived timeouts stay usable.
+    /// </summary>
+    private static int LadderPaceMs => PauseMs > 0 ? PauseMs : DefaultPauseMs;
+
+    /// <summary>
+    /// F-M1207 (operator instruction 28.12.2026, verbatim): "Set answer timeout to 125 x rate limit".
+    /// Per-attempt timeout for API calls: 125 × the effective API tick.
+    /// With the default 0.5 s tick this is 62.5 s.
+    /// </summary>
+    public static TimeSpan AnswerTimeout => TimeSpan.FromMilliseconds(125L * LadderPaceMs);
+
+    /// <summary>
+    /// F-M1207 (operator instruction 28.12.2026, verbatim): "3 strikes in 500 x rate limit".
+    /// Window in which three transient faults put a source aside for the rest of the run.
+    /// With the default 0.5 s tick this is 250 s.
+    /// </summary>
+    public static TimeSpan StrikeWindow => TimeSpan.FromMilliseconds(500L * LadderPaceMs);
+
+    /// <summary>
     /// Returns the additional wait time (in milliseconds) before a 429 retry.
     /// Attempt 1 waits 5× the API pause, attempt 2 waits 25×, attempt 3 waits 125×;
     /// all other attempts wait 0.

@@ -60,7 +60,7 @@ The two cancellations are told apart by the caller's token. Already cancelled â†
 
 Budget: 3 attempts per request (as in F-M232), 1 s base backoff, doubling. Transient means a timeout, a cancellation or a transport error; a malformed answer is an answer and is never retried.
 
-Per-request timeout, not one global value. 30 s per attempt for API calls (F-M1197), overridable via the per-request timeout; a subtitle FILE download asks 5 minutes. The client-wide timeout is disabled.
+Per-request timeout, not one global value. 125 Ã— API-Takt per attempt for API calls (F-M1207), overridable via the per-request timeout; a subtitle FILE download asks 5 minutes. The client-wide timeout is disabled.
 
 The request body is buffered once and the request rebuilt per attempt.
 

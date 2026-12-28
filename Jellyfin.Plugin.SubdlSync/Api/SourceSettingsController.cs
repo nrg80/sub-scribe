@@ -51,9 +51,10 @@ public class SourceSettingsController : ControllerBase
     /// The HttpClient with which the registry is built for this response. The engines need one
     /// to exist at all (boundary rule b: it is passed in, never built itself) — NO
     /// request is made here. One for all responses, so that not every page view creates a new one.
+    /// F-M1207: the timeout follows the API pace (125×, default 62.5 s).
     /// </summary>
     private static readonly System.Net.Http.HttpClient CatalogHttp =
-        ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30));
+        ScribeApiClient.NewHttpClient(ExternalApiPacer.AnswerTimeout);
 
     private readonly ILogger<SourceSettingsController> _logger;
 

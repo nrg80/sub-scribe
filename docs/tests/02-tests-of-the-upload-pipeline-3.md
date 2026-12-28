@@ -120,7 +120,7 @@
 
 **T744:** Der Steckbrief einer Staffel ersetzt die Frage an Jellyfin (F-M1175). **6 Pruefungen** in `endpoints`. Geprueft wird: die Tabelle steht als eigene Ablage im Kontext, gelesen wird mit Kopfzeilen statt mit Extraktion. Die Liste traegt Sprache und HI-Merkmal, die Pack-Entscheidung fragt nur Store und Steckbrief. Es faellt kein „kein Pack"-Urteil mehr, und der Steckbrief verfaellt mit der Datei und beim Reset der Staffel.
 
-**T745:** Drei Aussetzer in zwei Minuten legen eine Quelle fuer den Rest des Laufs still (F-M1177/F-M1197). **4 Pruefungen** in `endpoints`: die Regel nennt drei und 120 Sekunden, nur ein ausbleibender Abruf zaehlt, jede der neun Quellen steht unter dem Waechter, und der Client-Timeout steht auf 30 s.
+**T745:** Drei Aussetzer im API-Takt-Fenster legen eine Quelle still (F-M1177/F-M1207). **7 Pruefungen** in `endpoints`: Striche, Fenster und Clients lesen `ExternalApiPacer`; der Laufzeit-Check bestaetigt 62,5 s / 250 s bei 0,5 s Takt bzw. Standardtakt bei 0 s.
 
 **T746:** Jede Folge eines Paares meldet ihren eigenen Verbrauch (F-M1178). **1 Pruefung** in `endpoints`: die Probe nennt Folge, Sprache, MB und das Ergebnis der Folge.
 
