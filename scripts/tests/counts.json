@@ -3196,7 +3196,7 @@
    "requirement": "F-M1213",
    "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
   },
-  "T772": {
+  "T734": {
    "suite": "endpoints",
    "checks": 8,
    "requirement": "F-M1213",
