@@ -1,7 +1,7 @@
 # opensubtitles.com — the documented-API source
 
-opensubtitles.com carries film and series subtitles in 105 languages and is the only one of the five sources
-whose whole interface is written down: a REST API with an OpenAPI file, a documented parameter list per
+opensubtitles.com carries film and series subtitles in 105 languages and is the one source whose whole
+interface is written down: a REST API with an OpenAPI file, a documented parameter list per
 route and a documented download allowance. It answers on `api.opensubtitles.com` and it is the source that
 brings identifiers we can trust — an IMDb id, a TMDb id or a file hash reaches the entry directly instead of
 guessing at a release name.
@@ -168,16 +168,17 @@ only, so the source never creates one.
 ## What it costs
 
 Twenty downloads per day for a signed-up account, one thousand for a VIP account, resetting at 00:00 UTC
-(`reset_time_utc` in every download answer). Without a login the consumer key alone may download five files
-per IP in 24 hours — that is the number a freshly installed plugin works with before an operator enters an
-account, not an allowance to build a run on (*documented*).
+(`reset_time_utc` in every download answer). **An API key alone is not enough** — since F-M1159 the
+service is used with key **and** login; without either the source answers a search-basis fault and sends
+no request at all, and the lamp reads `not configured — API key and login required`.
 
 Searching is free of charge and unlimited; the throttling above is a rate limit, not an allowance.
 The two must not be confused, and the code keeps them apart in two different places (F-M812). The **rate limit** hangs on the API call itself (`ExternalApiPacer` — a pause after
 every external answer, `MinCallPauseSec`, default 0,5 s, drawn by `PacingHandler` inside every HTTP
 chain). The **allowance** hangs on the fetch and the send (the daily counter,
-`WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A run that is out of downloads stops fetching; it does not stop
-asking. Uploading costs nothing because it achieves nothing.
+`WaitOutDailyLimitAsync`, the source's own `SourceQuotaAnswer`). A spent download allowance takes the
+source out of the run, search included (F-M847); a run with room left fetches and searches. Uploading
+costs nothing because it achieves nothing.
 
 ## What is documented, what is measured, what is not proven
 
@@ -304,19 +305,42 @@ is remembered for an hour and costs one call without a login. Ampel = Zustand, B
 repeats the other.
 
 The daily allowance arms the recovery fire from the reset *this source* names (`reset_time_utc`,
-`23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" the fourth
+`23:59:59Z`), not from SubDL's rate-limit header, and not from the fallback "next UTC midnight" this
 source used to land on.
 
-## Key alone, or key plus account (F-M818)
+## Key alone, or key plus account (F-M818, F-M1159)
 
-The API key is the only mandatory field. Two ways to run this source, both green:
+Since F-M1159 there is no anonymous use: the service is used with **key and login**, and anything less
+is not configured. Both fields are therefore mandatory.
 
 | Configuration | Search / fetch | Numbers at the bar | Light |
 | --- | --- | --- | --- |
-| API key only | yes (anonymous: 5 downloads per 24 h) | none — `/infos/user` needs a token | `reachable · no account` |
+| neither, or key only | no request leaves the house (search-basis fault naming what is missing) | none — `/infos/user` needs a token | yellow: `not configured — API key and login required` |
 | API key + account | yes (20 downloads per day) | `17 / 20 · plan: Sub leecher` | `reachable` |
 
 Measured 29.11.2026: `GET /infos/user` answers `401 {"errors":["No token in request"]}` without a token, while
 `GET /infos/formats` answers `200` to the key alone — so reachability is asked with the small call, and the
 account fields are what turn numbers on. Without an account the bar draws no row at all instead of a zero
 (F-M733).
+
+## The third strike carries a fire (F-M1130, F-M1207)
+
+Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
+Three failures inside the strike window (F-M966/F-M1207) take this source out of the REST of the run, the
+same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
+is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
+hour (F-M898/F-M902). The source comes back on its own, once, without a user.
+
+Since F-M1197 (operator order 28.12.2026: "Keine Sonderrolle für subdl") the rule holds for **every**
+source. F-M1207 replaced the fixed 120-second window and 30-second timeout with values derived from
+the API pace. F-M1208 widened the strike window to 1200× the API pace (600 s with the default 0.5 s
+tick). The split by quota capability (F-M1130) and the forced pause (F-M890) have fallen.
+
+F-M1211 adds: a request that gets no answer within the answer timeout (125× the API pace) is one
+strike at once and is not retried. Only a 429 walks the 5/25/125 ladder first; a silent server counts
+as a fault immediately.
+
+F-M1212 adds: a thrown network failure (timeout, socket error, `HttpRequestException`, `IOException` —
+anything `TransientRetryHandler.IsTransient` classifies as transient) counts as a strike just like a
+returned Transient fault; caller cancellation is rethrown and not counted.
