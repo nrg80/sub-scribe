@@ -8210,10 +8210,9 @@ internal static class Program
             && koord1160.Contains("_hourFiresDownload++", StringComparison.Ordinal) && koord1160.Contains("_hourFiresUpload++", StringComparison.Ordinal)
             && koord1160.Contains("public (int Day, int Hour) FireCounts(bool upload)", StringComparison.Ordinal),
             "die Zaehler stehen nicht an der Fehlerstelle");
-        Check("F-M1213: der Refetch-Anker setzt die Zaehler der gestarteten Richtung zurueck",
-            koord1160.Contains("ResetFireCounts(upload: false);", StringComparison.Ordinal)
-            && koord1160.Contains("ResetFireCounts(upload: true);", StringComparison.Ordinal),
-            "der Refetch-Anker setzt nicht zurueck");
+        Check("F-M1213: der Refetch-Anker im Koordinator setzt die Zaehler nicht mehr zurueck",
+            !koord1160.Contains("ResetFireCounts(upload:", StringComparison.Ordinal),
+            "der Refetch-Anker setzt noch zurueck");
         var disp1213 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
         var triggerCycleStart = disp1213.IndexOf("public bool TriggerCycle", StringComparison.Ordinal);
         var triggerCycleEnd = disp1213.IndexOf("private async Task RunCycleAsync", StringComparison.Ordinal);
@@ -8224,11 +8223,17 @@ internal static class Program
         var silentStart = disp1213.IndexOf("private void NoteSilentDirectionRun", StringComparison.Ordinal);
         var silentEnd = disp1213.IndexOf("private async Task RunFollowUpRoundsAsync", StringComparison.Ordinal);
         var silentBody = disp1213.Substring(silentStart, silentEnd - silentStart);
-        Check("F-M1213: der Reset sitzt in RunDirectionAsync und NoteSilentDirectionRun, nicht in TriggerCycle",
+        Check("F-M1213: der Reset sitzt in RunDirectionAsync und NoteSilentDirectionRun, geschuetzt durch _runResetsCounters, nicht in TriggerCycle",
             runDirBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
             && silentBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
             && !triggerCycleBody.Contains("ResetFireCounts", StringComparison.Ordinal),
             "der Reset sitzt nicht am richtigen Ort");
+        Check("F-M1213/T770: Ankunftslauf setzt die Zaehler nicht zurueck",
+            !triggerCycleBody.Contains("arrival-followup", StringComparison.Ordinal),
+            "TriggerCycle erkennt arrival-followup als regulaeren Lauf");
+        Check("F-M1213/T771: geplanter Feuerlauf setzt die Zaehler nicht zurueck",
+            triggerCycleBody.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal),
+            "TriggerCycle setzt auch bei nicht-leerem F-M897-Scope zurueck");
         Check("F-M1213: die Zaehler reisen in recovery-fires.json",
             koord1160.Contains("downloadDayCount", StringComparison.Ordinal)
             && koord1160.Contains("schluessel.Contains(\"Count\"", StringComparison.Ordinal),
@@ -8613,12 +8618,14 @@ internal static class Program
             storeQuelle1111.Contains("string? folge1109 = EpisodeKey(db, mediaHash, language, hearingImpaired);", StringComparison.Ordinal),
             "die Skip-Frage kennt die Folge nicht");
         Check(
-            "F-M1213: only a manual start resets the fire counters — guard uses the manual-start flag and both reset sites are covered",
-            dispatcherSource.Contains("private volatile bool _runIsManual", StringComparison.Ordinal)
-            && dispatcherSource.Contains("_runIsManual = reason is \"manual-download\" or \"manual-upload\"", StringComparison.Ordinal)
-            && dispatcherSource.Contains("if (!_runIsManual)", StringComparison.Ordinal)
+            "F-M1213: regular runs reset via the dispatcher flag — manual or scheduled without F-M897 scope",
+            dispatcherSource.Contains("private volatile bool _runResetsCounters", StringComparison.Ordinal)
+            && dispatcherSource.Contains("_runResetsCounters = reason is \"manual-download\" or \"manual-upload\"", StringComparison.Ordinal)
+            && dispatcherSource.Contains("reason is \"scheduled-download\" or \"scheduled-upload\"", StringComparison.Ordinal)
+            && dispatcherSource.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal)
+            && dispatcherSource.Contains("if (!_runResetsCounters)", StringComparison.Ordinal)
             && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
-            "F-M1213 manual-start guard and reset sites");
+            "F-M1213 reset flag and guard");
 
         if (_failures > 0)
         {

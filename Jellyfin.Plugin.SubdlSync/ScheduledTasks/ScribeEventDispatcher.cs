@@ -136,9 +136,10 @@ public sealed class ScribeEventDispatcher : IDisposable
     // Empty/null means "all engines" and is the normal case.
     private System.Collections.Generic.IReadOnlyCollection<string>? _sourceScope;
 
-    // F-M1213: true while the current cycle was started by a manual run. Only a manual start
-    // resets the recovery-fire counters; arrivals, scheduled runs and recovery fires do not.
-    private volatile bool _runIsManual;
+    // F-M1213: true while the current cycle is a regular run that must reset the recovery-fire
+    // counters. Decided in TriggerCycle from the reason and the F-M897 source scope; cleared in
+    // RunCycleAsync's finally so the flag lives only for this cycle.
+    private volatile bool _runResetsCounters;
 
     /// <summary>
     /// F-M889: true while an arrival cycle is running. The coordinator then leaves an already
@@ -665,8 +666,11 @@ public sealed class ScribeEventDispatcher : IDisposable
             _pendingDirection = dir; // fresh cycle: latch starts at the trigger's direction
         }
 
-        // F-M1213: only a manual start resets the recovery-fire counters.
-        _runIsManual = reason is "manual-download" or "manual-upload";
+        // F-M1213: a regular run resets the recovery-fire counters. Regular = manual start, or a
+        // scheduled start without an F-M897 source scope (empty/null). A scheduled start that
+        // carries a scope is a recovery fire and must NOT reset; arrivals never reset.
+        _runResetsCounters = reason is "manual-download" or "manual-upload"
+            || (reason is "scheduled-download" or "scheduled-upload" && (onlySources?.Count ?? 0) == 0);
 
         _ = Task.Run(async () =>
         {
@@ -765,7 +769,7 @@ public sealed class ScribeEventDispatcher : IDisposable
         finally
         {
             ArrivalCycleActive = false; // F-M889
-            _runIsManual = false; // F-M1213: the manual-start flag lives only for this cycle
+            _runResetsCounters = false; // F-M1213: the reset flag lives only for this cycle
             if (IsArrivalTrigger(trigger))
             {
                 RecordArrivalDirectionFinish(dir);
@@ -1407,11 +1411,11 @@ public sealed class ScribeEventDispatcher : IDisposable
         return parts.Count == 0 ? "nothing to do" : string.Join(", ", parts);
     }
 
-    // F-M1213: a manual start resets the recovery-fire counters for the direction that runs.
-    // Arrivals, scheduled runs and recovery fires leave them untouched.
+    // F-M1213: a regular run resets the recovery-fire counters for the direction that runs.
+    // Arrivals and recovery-fire runs leave them untouched.
     private void ResetFireCountsForDirection(bool upload)
     {
-        if (!_runIsManual)
+        if (!_runResetsCounters)
         {
             return;
         }

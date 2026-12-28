@@ -1061,8 +1061,8 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
         => upload ? (_dayFiresUpload, _hourFiresUpload) : (_dayFiresDownload, _hourFiresDownload);
 
     /// <summary>
-    /// F-M1213: resets the fire counters — a regular run of the direction starts (on arrival,
-    /// manual, refetch). Null resets both directions.
+    /// F-M1213: resets the fire counters. Called from the dispatcher after a regular run of the
+    /// direction. Null resets both directions.
     /// </summary>
     /// <param name="upload">The direction, or null for both.</param>
     public void ResetFireCounts(bool? upload = null)
@@ -2184,18 +2184,6 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
             // to TriggerCycle, which is idempotent (one cycle at a time).
             bool downloadJoins = Sources.SourceRegistry.MainSearchDownloadOn(config);
             bool uploadJoins = Sources.SourceRegistry.MainSearchUploadOn(config);
-
-            // F-M1213: a regular run (refetch anchor) resets the fire counters of the directions
-            // it starts — the cap counts fires since that run.
-            if (downloadJoins)
-            {
-                ResetFireCounts(upload: false);
-            }
-
-            if (uploadJoins)
-            {
-                ResetFireCounts(upload: true);
-            }
 
             if (downloadJoins)
             {

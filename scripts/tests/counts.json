@@ -3189,6 +3189,18 @@
    "checks": 10,
    "requirement": "F-M1213",
    "title": "Deckel je Richtung und Topf fuer Wiederanlauf-Feuer, Zaehler in der Worker-Zeile"
+  },
+  "T770": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1213",
+   "title": "Ankunftslauf resettet die Recovery-Fire-Zaehler nicht"
+  },
+  "T771": {
+   "suite": "endpoints",
+   "checks": 1,
+   "requirement": "F-M1213",
+   "title": "Geplanter Feuerlauf resettet die Recovery-Fire-Zaehler nicht"
   }
 }
 }
