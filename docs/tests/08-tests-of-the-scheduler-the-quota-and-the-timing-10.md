@@ -34,3 +34,5 @@
 
 **T375:** The last source badges are gone, their settings stand in the source (F-M711), in `gui-structure`. **4 checks**: no `SubDL only` and no badge shape in the page any more, the three boxes including IDs deleted, and the three fields declared in `SubdlEngine.Declared`. Two checks from F-M338 (sentence equality of the daily-limit boxes) and F-M527 (badge in the label) drop out with the boxes; the GUI gate therefore counts 8 checks fewer (383 → 375).
 
+**T768:** A thrown network failure counts as a strike like a returned Transient fault. Caller cancellation and non-transient exceptions are rethrown and not counted (F-M1212). **5 checks** in `endpoints`: three thrown `HttpRequestException` searches set `StrikeGuardEngine.SetAside` on the third and return a Transient fault. A thrown `OperationCanceledException` with a cancelled caller token is rethrown and does not count. `StrikeGuardEngine.FetchAsync` converts a thrown transient exception to a Transient fault. A non-transient exception propagates unchanged.
+

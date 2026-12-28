@@ -44,6 +44,7 @@ using Jellyfin.Plugin.SubScribe.Api.Endpoints;
 using Jellyfin.Plugin.SubScribe.Configuration;
 using Jellyfin.Plugin.SubScribe.Pipeline;
 using Jellyfin.Plugin.SubScribe.Registry;
+using Jellyfin.Plugin.SubScribe.Sources;
 
 internal static class Program
 {
@@ -2448,6 +2449,60 @@ internal static class Program
         Check("F-M1211: Aufrufer-Stopp → kein Aufruf, kein Strich",
             cancelInner.Calls == 0 && cancelHandler.GaveUp == 0 && cancelHandler.RetriedRequests == 0,
             $"calls={cancelInner.Calls}, GaveUp={cancelHandler.GaveUp}, Retried={cancelHandler.RetriedRequests}");
+
+        // --- F-M1212: geworfener Netzfehler zählt wie zurückgegebener Transient-Fault -------------------
+        var jetzt1212 = DateTimeOffset.UtcNow;
+        var werferInner = new ThrowingSourceEngine(new HttpRequestException("Connection timed out"));
+        var werferWache = new StrikeGuardEngine(werferInner, null, () => jetzt1212);
+        var suchBitte1212 = new SourceSearchRequest();
+        SourceSearchAnswer antwort1212a = await werferWache.SearchAsync(suchBitte1212, CancellationToken.None).ConfigureAwait(false);
+        SourceSearchAnswer antwort1212b = await werferWache.SearchAsync(suchBitte1212, CancellationToken.None).ConfigureAwait(false);
+        SourceSearchAnswer antwort1212c = await werferWache.SearchAsync(suchBitte1212, CancellationToken.None).ConfigureAwait(false);
+        Check("F-M1212: erster geworfener transienter Fehler wird als Transient-Antwort zurückgegeben",
+            antwort1212a.Fault is { Kind: SourceFault.Transient },
+            $"fault={antwort1212a.Fault?.Kind}");
+        Check("F-M1212: dritter geworfener transienter Fehler legt die Quelle für den Rest des Laufs still",
+            werferWache.SetAside && antwort1212c.Fault is { Kind: SourceFault.Transient },
+            $"SetAside={werferWache.SetAside}, fault={antwort1212c.Fault?.Kind}");
+
+        using var cts1212 = new CancellationTokenSource();
+        await cts1212.CancelAsync().ConfigureAwait(false);
+        var stoppInner = new ThrowingSourceEngine(new OperationCanceledException(cts1212.Token));
+        var stoppWache = new StrikeGuardEngine(stoppInner, null, () => jetzt1212);
+        bool stoppGeworfen = false;
+        try
+        {
+            await stoppWache.SearchAsync(suchBitte1212, cts1212.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            stoppGeworfen = true;
+        }
+        Check("F-M1212: Aufrufer-Stopp wird weitergeworfen und nicht als Strich gezählt",
+            stoppGeworfen && stoppInner.Calls == 1,
+            $"thrown={stoppGeworfen}, calls={stoppInner.Calls}");
+
+        var fetchWerfer = new ThrowingSourceEngine(new HttpRequestException("Connection timed out"));
+        var fetchWache = new StrikeGuardEngine(fetchWerfer, null, () => jetzt1212);
+        SourceFetchAnswer fetchAntwort = await fetchWache.FetchAsync(new SourceFetchRequest("x"), CancellationToken.None).ConfigureAwait(false);
+        Check("F-M1212: geworfener transienter Fehler im Abruf wird als Transient-Antwort zurückgegeben",
+            fetchAntwort.Fault is { Kind: SourceFault.Transient },
+            $"fault={fetchAntwort.Fault?.Kind}");
+
+        var nTransientInner = new ThrowingSourceEngine(new InvalidOperationException("boom"));
+        var nTransientWache = new StrikeGuardEngine(nTransientInner, null, () => jetzt1212);
+        bool nTransientGeworfen = false;
+        try
+        {
+            await nTransientWache.SearchAsync(suchBitte1212, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            nTransientGeworfen = true;
+        }
+        Check("F-M1212: nicht-transiente Exceptions werden nicht als Strich gezählt und weitergegeben",
+            nTransientGeworfen && !nTransientWache.SetAside,
+            $"thrown={nTransientGeworfen}, SetAside={nTransientWache.SetAside}");
 
         // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
@@ -8998,6 +9053,45 @@ internal sealed class CancellationRespectingHandler : HttpMessageHandler
             RequestMessage = request,
         });
     }
+} // end CancellationRespectingHandler
+
+/// <summary>
+/// F-M1212: a source engine that always throws the same exception, so the StrikeGuardEngine path can be
+/// exercised without a network call.
+/// </summary>
+internal sealed class ThrowingSourceEngine : ISourceEngine
+{
+    private readonly Exception _exception;
+    private int _calls;
+
+    public ThrowingSourceEngine(Exception exception)
+    {
+        _exception = exception;
+    }
+
+    public SourceCapabilities Capabilities => new() { Key = "thrower" };
+
+    public IReadOnlyList<SourceField> Fields => Array.Empty<SourceField>();
+
+    public int Calls => _calls;
+
+    public Task<SourceSearchAnswer> SearchAsync(SourceSearchRequest request, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _calls);
+        return Task.FromException<SourceSearchAnswer>(_exception);
+    }
+
+    public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _calls);
+        return Task.FromException<SourceFetchAnswer>(_exception);
+    }
+
+    public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
+        => throw new NotSupportedException();
+
+    public Task<SourceReportAnswer> ReportAsync(SourceReportRequest request, CancellationToken ct)
+        => throw new NotSupportedException();
 }
 
 /// <summary>

@@ -19,7 +19,10 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// F-M1208 (operator order 28.12.2026, verbatim: "Ok. 1000xtakt"): the strike window is 1000× the
 /// API pace. With the default 0.5 s pace the window is 500 s; three strikes span about 405 s because
 /// each fault is spread by two attempts plus the retry ladder.
-/// F-M1211: a timeout is one fault immediately; a 429 still walks the 5/25/125 ladder first.
+/// F-M1211: a timeout is one fault immediately; a 429 still walks its ladder first.
+/// F-M1212: a thrown network failure (timeout, socket error, HttpRequestException — anything
+/// <see cref="TransientRetryHandler.IsTransient"/> classifies as transient) counts as a strike just
+/// like a returned Transient fault. Caller cancellation is rethrown and is not a strike.
 /// <para>
 /// Measured on production 26.12.2026: one tvsubtitles lookup for a single title hung for 90 s and was
 /// asked again twice (~30 s more) — 2 of the run's 17 minutes went to one source that was not going
@@ -69,8 +72,31 @@ public sealed class StrikeGuardEngine : ISourceEngine
     public bool SetAside { get; private set; }
 
     /// <inheritdoc />
-    public Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
-        => _inner.FetchAsync(request, ct);
+    public async Task<SourceFetchAnswer> FetchAsync(SourceFetchRequest request, CancellationToken ct)
+    {
+        SourceFetchAnswer antwort;
+        try
+        {
+            antwort = await _inner.FetchAsync(request, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // F-M1212: an explicit caller stop is not a verdict about the source and not a strike.
+            throw;
+        }
+        catch (Exception ex) when (TransientRetryHandler.IsTransient(ex, ct.IsCancellationRequested))
+        {
+            // F-M1212: a thrown transient network failure counts exactly like a returned Transient fault.
+            antwort = SourceFetchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+        }
+
+        if (antwort.Fault is { Kind: SourceFault.Transient })
+        {
+            Note();
+        }
+
+        return antwort;
+    }
 
     /// <inheritdoc />
     public Task<SourceSendAnswer> SendAsync(SourceSendRequest request, CancellationToken ct)
@@ -89,7 +115,22 @@ public sealed class StrikeGuardEngine : ISourceEngine
                 "the source stands aside for the rest of this run (three faults within the strike window, F-M1177)"));
         }
 
-        SourceSearchAnswer antwort = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
+        SourceSearchAnswer antwort;
+        try
+        {
+            antwort = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // F-M1212: an explicit caller stop is not a verdict about the source and not a strike.
+            throw;
+        }
+        catch (Exception ex) when (TransientRetryHandler.IsTransient(ex, ct.IsCancellationRequested))
+        {
+            // F-M1212: a thrown transient network failure counts exactly like a returned Transient fault,
+            // so the existing strike path (log line, SetAside, hour-fire in the download path) takes over.
+            antwort = SourceSearchAnswer.Because(SourceFaultInfo.Transient(ex.Message));
+        }
 
         if (antwort.Fault is { Kind: SourceFault.Transient })
         {

@@ -50,6 +50,14 @@ Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Stric
 
 **(d)** Rechnung: ein Timeout-Versuch dauert 62,5 s. Drei Timeouts im gleichen Fenster liegen mindestens 125 s auseinander (zwei Pausen von je 62,5 s), also passen sie problemlos in das Strike-Fenster von 600 s. Vor F-M1211 kostete ein Timeout bis zu drei Versuche und damit über 125 s, bevor er als Strich zählte.
 
+**F-M1212 [U]:** **Ein geworfener Netzfehler zählt wie ein zurückgegebener Transient-Fault.** Betreiber-Befund 28.12.2026, Lauf 20:34:57: `addic7ed` antwortete nicht (TCP-Connect-Timeout, 135 s je Versuch); nach 18,5 min waren 8 Timeouts geloggt, aber **null** Striche, weil die Exception in `AuditedSourceEngine` gefangen und weitergeworfen wurde. Weder die Strike-Wache noch `MerkeQuelleTot` sahen einen Fault.
+
+**(a)** Wirft `_inner.SearchAsync` oder `_inner.FetchAsync` eine Exception, die `TransientRetryHandler.IsTransient` als transient einstuft (Timeout, Socket-Fehler, `HttpRequestException`, `IOException`), wandelt die `StrikeGuardEngine` sie in einen `Transient`-Fault um und gibt ihn wie eine normale Antwort zurück. Dadurch greift der bewährte Weg: Strichzähler, "strike N of 3"-Logzeile und nach dem dritten Strich das Aus für den Rest des Laufs plus Stundenfeuer (F-M1197).
+
+**(b)** Ein Aufrufer-Stopp (`OperationCanceledException` bei `ct.IsCancellationRequested`) wird weitergeworfen und **nicht** als Strich gezählt.
+
+**(c)** Das Item-Ergebnis bleibt „keine Antwort, 0 Treffer“ (F-M686): es entstehen keine neuen Kandidaten, der Lauf bricht aber nicht ab.
+
 **F-M1209 [U]:** **Takt-Deckel 2 s.** Betreiber-Anweisung 28.12.2026, wörtlich: „Und max api rate limit bitte auf 2 Sekunden reduzieren. Gui zext nicht vergessen". Der obere Wert des API-Takts (`MinCallPauseSec`) ist **2 s** statt 10 s; Untergrenze 0,1 s und Vorgabe 0,5 s bleiben. GUI-Label, `max`-Attribut und JavaScript-Clamp ziehen mit.
 
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.

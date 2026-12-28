@@ -3177,6 +3177,12 @@
    "checks": 3,
    "requirement": "F-M1205",
    "title": "Upload-Kommentar nennt den vollen Release als letztes Stueck"
+  },
+  "T768": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "F-M1212",
+   "title": "Geworfener Netzfehler zaehlt wie zurueckgegebener Transient-Fault"
   }
 }
 }

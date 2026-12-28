@@ -5683,6 +5683,11 @@ public sealed class DownloadPipeline : IDisposable
         answer = await DelegateSourceRateLimitAsync(answer, engine, griff, episode, member, season, ct)
             .ConfigureAwait(false);
 
+        if (answer.Fault is { Kind: Sources.SourceFault.Transient } transientFetch)
+        {
+            NoteFetchStrike(Api.Endpoints.Provenance.Name(cand.Provider), transientFetch);
+        }
+
         return OutcomeOf(answer, Api.Endpoints.Provenance.Name(cand.Provider));
     }
 
@@ -5718,6 +5723,11 @@ public sealed class DownloadPipeline : IDisposable
 
         answer = await DelegateSourceRateLimitAsync(answer, engine, griffHit, 0, null, 0, ct, hit.Language)
             .ConfigureAwait(false);
+
+        if (answer.Fault is { Kind: Sources.SourceFault.Transient } transientForeign)
+        {
+            NoteFetchStrike(Api.Endpoints.Provenance.Name(hit.Provider), transientForeign);
+        }
 
         if (!answer.HasBytes)
         {
@@ -6890,6 +6900,42 @@ public sealed class DownloadPipeline : IDisposable
             Route = route,
             Error = answer.Fault?.Reason,
         };
+    }
+
+    /// <summary>
+    /// F-M1212: a fetch that returns a Transient fault (whether the engine caught a thrown exception or
+    /// the source answered with a transient error) costs a strike on the same ladder as a search fault.
+    /// The third strike takes the source out for the rest of the run and arms the hour-recovery fire.
+    /// </summary>
+    /// <param name="key">The source key.</param>
+    /// <param name="fault">The transient fault returned by the fetch.</param>
+    private void NoteFetchStrike(string key, Sources.SourceFaultInfo fault)
+    {
+        if (fault.Kind is not Sources.SourceFault.Transient)
+        {
+            return;
+        }
+
+        int striche = Strich(key);
+        LogUtil.PerItem(
+            _config.LogMode,
+            _logger,
+            "[Sub Scribe-D] {Source} fetch failed ({Reason}) — strike {Strike} of {Limit} (F-M1212).",
+            key,
+            fault.Reason ?? fault.Kind.ToString(),
+            striche,
+            FehlschlaegeBisAusfall);
+
+        if (striche >= FehlschlaegeBisAusfall)
+        {
+            // F-M1197: every source takes the same way out — rest of the run plus the hour fire.
+            MerkeQuelleTot(key, sofort: true);
+            ScheduledTasks.ScribeSchedulerCoordinator.Instance?.ScheduleQuotaRecoveryFire(
+                upload: false,
+                DateTime.UtcNow,
+                "hour",
+                key);
+        }
     }
 
     private async Task<CandidateAttempt> DownloadCandidateRawAsync(
