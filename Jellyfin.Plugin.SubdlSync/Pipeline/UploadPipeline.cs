@@ -569,7 +569,7 @@ public sealed class UploadPipeline : IPackFiller
         _ffmpegPath = FfmpegTools.ResolvePath(config, logger);
 
         // F-M501: ONE client and ONE resolver for the whole run — see the field remarks above.
-        var tvstHttp = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90));
+        var tvstHttp = ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30));
         _tvstClient = new Api.TvSubtitlesClient(tvstHttp);
 
         // F-M521 (operator order 17.11.2026: „And logging for uploads?"): the upload direction of
@@ -578,7 +578,7 @@ public sealed class UploadPipeline : IPackFiller
         _tvstClient.DebugTrace += OnApiTrace;
 
         // F-M508: the same for the film address of the family — one client, one resolver, one run.
-        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90)));
+        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)));
         _msubClient.DebugTrace += OnApiTrace;
 
         // F-M682: the boundary to the source engine. Built ONCE per run, from the configuration and with

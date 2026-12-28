@@ -7,8 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SubScribe.Sources;
 
 /// <summary>
-/// F-M1177 (Betreiber 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
+/// F-M1177 (operator order 26.12.2026: "die 3 strikes in 60 sekunden regelung"): a source that does not
 /// answer three times within one minute is put aside for the rest of the run.
+/// F-M1197 (operator order 28.12.2026): the client timeout is 30 s and the window is two minutes —
+/// with a 90 s timeout the three strikes could never fall inside a one-minute window, so a dead
+/// source was asked again for every item (measured: 91 s per episode).
 /// <para>
 /// Measured on production 26.12.2026: one tvsubtitles lookup for a single title hung for 90 s and was
 /// asked again twice (~30 s more) — 2 of the run's 17 minutes went to one source that was not going
@@ -16,7 +19,7 @@ namespace Jellyfin.Plugin.SubScribe.Sources;
 /// answer" — a refusal with a reason (auth, rate limit) has its own handling and is not a strike.
 /// </para>
 /// <para>
-/// The window is a fixed sixty seconds and the counter lives as long as the run: the registry is
+/// The window is a fixed two minutes and the counter lives as long as the run: the registry is
 /// built per run, so a new run starts with a clean slate. Nothing is stored — the next run asks again.
 /// </para>
 /// </summary>
@@ -26,7 +29,7 @@ public sealed class StrikeGuardEngine : ISourceEngine
     public const int Strikes = 3;
 
     /// <summary>The length of the window.</summary>
-    public static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(120);
 
     private readonly ISourceEngine _inner;
     private readonly ILogger? _logger;
@@ -75,7 +78,7 @@ public sealed class StrikeGuardEngine : ISourceEngine
         if (SetAside)
         {
             return SourceSearchAnswer.Because(SourceFaultInfo.Transient(
-                "the source stands aside for the rest of this run (three faults within one minute, F-M1177)"));
+                "the source stands aside for the rest of this run (three faults within two minutes, F-M1177)"));
         }
 
         SourceSearchAnswer antwort = await _inner.SearchAsync(request, ct).ConfigureAwait(false);
