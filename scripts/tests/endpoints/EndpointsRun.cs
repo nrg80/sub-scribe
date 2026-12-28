@@ -2395,6 +2395,60 @@ internal static class Program
             runtimeTimeoutOk,
             "Laufzeitwerte des API-Takt-Timeouts passen nicht");
 
+        // --- F-M1211: keine Antwort im Timeout ist sofort ein Strich; 429 läuft weiter ihre Leiter -----
+        // Der Timeout-Fall wird vom Retry-Zweig getrennt: ein Stillhalten kostet einen Aufruf und einen
+        // Strich, ein 5xx/Transportfehler wird weiter bis zu 3× wiederholt, ein Aufrufer-Stopp nie.
+        var timeoutInner = new NeverAnswerHandler();
+        var timeoutHandler = new TransientRetryHandler(timeoutInner, attemptTimeout: TimeSpan.FromMilliseconds(50), backoffBase: TimeSpan.FromMilliseconds(1));
+        var timeoutRequest = new HttpRequestMessage(HttpMethod.Get, "http://test/timeout");
+        using var timeoutClient = new HttpClient(timeoutHandler, disposeHandler: false);
+        try
+        {
+            await timeoutClient.SendAsync(timeoutRequest, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Check("F-M1211: Timeout → ein Aufruf und ein Strich",
+            timeoutInner.Calls == 1 && timeoutHandler.GaveUp == 1 && timeoutHandler.RetriedRequests == 0,
+            $"calls={timeoutInner.Calls}, GaveUp={timeoutHandler.GaveUp}, Retried={timeoutHandler.RetriedRequests}");
+
+        var errorInner = new ThrowingSequenceHandler([HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable, HttpStatusCode.ServiceUnavailable]);
+        var errorHandler = new TransientRetryHandler(errorInner, attemptTimeout: TimeSpan.FromSeconds(2), backoffBase: TimeSpan.FromMilliseconds(1));
+        var errorRequest = new HttpRequestMessage(HttpMethod.Get, "http://test/error");
+        using var errorClient = new HttpClient(errorHandler, disposeHandler: false);
+        HttpResponseMessage? errorResponse = null;
+        try
+        {
+            errorResponse = await errorClient.SendAsync(errorRequest, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (HttpRequestException)
+        {
+        }
+        Check("F-M1211: 5xx/Transportfehler → weiter 3 Aufrufe und ein GaveUp",
+            errorInner.Calls == 3 && errorHandler.GaveUp == 1 && errorResponse is null,
+            $"calls={errorInner.Calls}, GaveUp={errorHandler.GaveUp}, response={errorResponse?.StatusCode}");
+
+        var cancelInner = new CancellationRespectingHandler();
+        var cancelHandler = new TransientRetryHandler(cancelInner, attemptTimeout: TimeSpan.FromSeconds(2), backoffBase: TimeSpan.FromMilliseconds(1));
+        var cancelRequest = new HttpRequestMessage(HttpMethod.Get, "http://test/cancel");
+        using var cancelClient = new HttpClient(cancelHandler, disposeHandler: false);
+        using var cancelCts = new CancellationTokenSource();
+        await cancelCts.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await cancelClient.SendAsync(cancelRequest, cancelCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Check("F-M1211: Aufrufer-Stopp → kein Aufruf, kein Strich",
+            cancelInner.Calls == 0 && cancelHandler.GaveUp == 0 && cancelHandler.RetriedRequests == 0,
+            $"calls={cancelInner.Calls}, GaveUp={cancelHandler.GaveUp}, Retried={cancelHandler.RetriedRequests}");
+
         // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
         // Sprache in welcher Datei steckt, und die Fuellschleife meldet eine Folge, die nicht
@@ -8875,6 +8929,74 @@ internal static class Program
         }
 
         return count;
+    }
+}
+
+/// <summary>
+/// F-M1211: ein Handler, der nie antwortet — die per-Versuch-Cts läuft in den Timeout.
+/// </summary>
+internal sealed class NeverAnswerHandler : HttpMessageHandler
+{
+    public int Calls { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls++;
+        await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+        throw new InvalidOperationException("unreachable");
+    }
+}
+
+/// <summary>
+/// F-M1211: wirft für die ersten N Aufrufe HttpRequestException mit dem gegebenen Status, liefert danach OK.
+/// </summary>
+internal sealed class ThrowingSequenceHandler : HttpMessageHandler
+{
+    private readonly HttpStatusCode[] _codes;
+    public int Calls { get; private set; }
+
+    public ThrowingSequenceHandler(HttpStatusCode[] codes)
+    {
+        _codes = codes;
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls++;
+        int i = Calls - 1;
+        if (i < _codes.Length)
+        {
+            return Task.FromException<HttpResponseMessage>(new HttpRequestException($"HTTP {_codes[i]}", null, _codes[i]));
+        }
+
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("ok", Encoding.UTF8, "text/plain"),
+            RequestMessage = request,
+        });
+    }
+}
+
+/// <summary>
+/// F-M1211: wirft bei bereits angefordertem Stopp, ohne den Zähler zu erhöhen.
+/// </summary>
+internal sealed class CancellationRespectingHandler : HttpMessageHandler
+{
+    public int Calls { get; private set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromException<HttpResponseMessage>(new OperationCanceledException(cancellationToken));
+        }
+
+        Calls++;
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("ok", Encoding.UTF8, "text/plain"),
+            RequestMessage = request,
+        });
     }
 }
 

@@ -3,7 +3,7 @@
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
 **Version:** 2.147
-**Status:** Implementation — v12.4.4.13. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
+**Status:** Implementation — v12.4.4.14. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -37,7 +37,7 @@ states the rule, its constants, its ground and its test.**
 - [8. Rules Shared by Both Directions](specification/08-rules-shared-by-both-directions.md) — 10 requirements
 
 - [9. SubDL/TMDb API, IDs and Credentials](specification/09-subdl-tmdb-api-ids-and-credentials.md) — 91 requirements
-- [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 52 requirements
+- [10. Scheduler, Quota and Timing](specification/10-scheduler-quota-and-timing.md) — 53 requirements
 - [11. Content Registry and Identity](specification/11-content-registry-and-identity.md) — 30 requirements
 - [12. Library Scope and Skip Filters](specification/12-library-scope-and-skip-filters.md) — 8 requirements
 - [13. Configuration and Settings Page](specification/13-configuration-and-settings-page.md) — 77

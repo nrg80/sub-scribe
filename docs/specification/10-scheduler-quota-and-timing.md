@@ -40,6 +40,16 @@ Seit F-M927 gilt die Leiter aus F-M871/F-M890 auch für die Nicht-Antwort. Stric
 
 **F-M1208 [U]:** **Strike-Fenster 1200 × API-Takt.** Betreiber-Anweisung 28.12.2026, wörtlich: „Mach 1200x takt für 3 strikes". Grund: die drei Fehler liegen durch zwei Versuche plus der 5/25/125-Leiter etwa 135 s auseinander, drei Striche spannen damit 405 s. Das Strike-Fenster aus F-M1207 (250 s) und die erste Korrektur auf 1000 × API-Takt (500 s) reichten dem Betreiber nicht; die Quelle soll breiter liegen. Das Strike-Fenster beträgt **1200 × API-Takt**; bei der Vorgabe von 0,5 s sind das **600 s**. Antwort-Timeout und Strichzahl bleiben unverändert (125 × bzw. 3).
 
+**F-M1211 [U]:** **Keine Antwort innerhalb des Antwort-Timeouts ist sofort ein Strich; eine 429 läuft weiter ihre Leiter.** Betreiber-Anweisung 28.12.2026, wörtlich: „Bei keiner Antwort innerhalb von 135x takt können wir immer einen strich vergeben. 429 heißt du bist mir zu schnell, da kann man etwas entspannter reagieren und den strich erst nach der ladder vergeben" — und auf die Rückfrage ausdrücklich: „1 nur mit 125x timeout".
+
+**(a)** Läuft eine Anfrage in den Antwort-Timeout (**125 × API-Takt**, 62,5 s bei 0,5 s Takt) und kommt keine Antwort, ist das **sofort ein Strich**. Der Versuch kostet damit 62,5 s, dann wird die Transient-Fault an die Strike-Wache weitergereicht. Drei Striche im Fenster legen die Quelle für den Rest des Laufs still.
+
+**(b)** Eine **429** bleibt entspannt: sie läuft die Leiter 5×/25×/125× des API-Takts (F-M1201/F-M1206) und bekommt erst danach einen Strich. SubDLs `daily_limit` überspringt die Leiter und geht in die Tages-Recovery (F-M1210).
+
+**(c)** Andere Transienten (5xx-Login, Connection refused, Reset, DNS-Fehler) werden weiter bis zu 3× mit 1 s/2 s Backoff wiederholt. Ein Aufrufer-Stopp (`callerCancelled`) wird weiter nie wiederholt.
+
+**(d)** Rechnung: ein Timeout-Versuch dauert 62,5 s. Drei Timeouts im gleichen Fenster liegen mindestens 125 s auseinander (zwei Pausen von je 62,5 s), also passen sie problemlos in das Strike-Fenster von 600 s. Vor F-M1211 kostete ein Timeout bis zu drei Versuche und damit über 125 s, bevor er als Strich zählte.
+
 **F-M1209 [U]:** **Takt-Deckel 2 s.** Betreiber-Anweisung 28.12.2026, wörtlich: „Und max api rate limit bitte auf 2 Sekunden reduzieren. Gui zext nicht vergessen". Der obere Wert des API-Takts (`MinCallPauseSec`) ist **2 s** statt 10 s; Untergrenze 0,1 s und Vorgabe 0,5 s bleiben. GUI-Label, `max`-Attribut und JavaScript-Clamp ziehen mit.
 
 **F-M926 [D]:** **subsource.net zieht mit, auch wenn nur die Suche anschlägt.** Betreiber-Befund 06.12.2026, wörtlich: „Das recovery fire berücksichtigt das aber anscheinend nicht", danach „Lies die Aufgabenstellung". Gemessen auf prod: um 17:27:08 meldete subsource in der Suche „Daily request limit reached". Die Wache der Such-Richtung fragte nur diese Richtung. Sie stand auf `hour, 731/1800, Available` und stieg aus, **bevor** gevotet wurde. Die Tagesfrist (`0/7200`, Reset 07.12. 08:09 UTC) las 30 Sekunden später nur der Anzeige-Baustein, der nicht abstimmt. Im Tages-Topf lag deshalb allein opensubtitles.com (23:59:59 UTC); das Feuer stand auf 01:55 local, rund sieben Stunden vor dem, was subsource braucht.

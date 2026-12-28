@@ -68,6 +68,7 @@ public static class ExternalApiPacer
 
     /// <summary>
     /// F-M1207 (operator instruction 28.12.2026, verbatim): "Set answer timeout to 125 x rate limit".
+    /// F-M1211: the timeout is one strike at once; a 429 still walks its 5/25/125 ladder first.
     /// Per-attempt timeout for API calls: 125 × the effective API tick.
     /// With the default 0.5 s tick this is 62.5 s.
     /// </summary>

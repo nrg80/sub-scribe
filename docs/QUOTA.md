@@ -49,7 +49,9 @@ confirmed `Spent` takes it out for the day; the upload keeps the day-long road b
 
 ## The shapes of a refusal
 
-A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A body that names the daily limit itself — SubDL's `{"error":"daily_limit"}` — is a spent allowance too: it skips the retry ladder and goes straight to the daily-recovery classification (F-M1210). A named overload or a named short trip is a transient rate limit: the `PacingHandler` retries a bodyless 429 three times in place, first at 5×, then at 25×, then at 125× the API pause, before it returns the failure (F-M1201). A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
+A 429 is sorted into three shapes. A rate header is the day's allowance and carries its reset. A body that names the daily limit itself — SubDL's `{"error":"daily_limit"}` — is a spent allowance too: it skips the retry ladder and goes straight to the daily-recovery classification (F-M1210). A named overload or a named short trip is a transient rate limit: the `PacingHandler` retries that case three times in place, first at 5×, then at 25×, then at 125× the API pause before it returns the failure (F-M1201). A refusal naming neither is an edge case, and the plugin then trusts only the numbers.
+
+**A transport timeout is different from a 429.** Since F-M1211 a request that gets no answer within the answer timeout (125 × the API pace) costs one strike at once and is not retried. Only a 429 walks the ladder first; a silent server is a fault immediately.
 
 ## The download side
 

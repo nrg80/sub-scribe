@@ -10,17 +10,25 @@
 // See the GNU General Public License for more details.
 
 using System;
+using System.Diagnostics;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Jellyfin.Plugin.SubScribe.Api;
 
 /// <summary>
-/// F-M235: tolerates a transport timeout three times before giving up, and never
-/// retries a user stop.
+/// F-M1211: a request that gets no answer within the answer timeout (125 × the API pace) costs one
+/// strike immediately and is not retried. A 429 still walks its 5/25/125 ladder first (F-M1201/F-M1206).
 /// <para>
-/// A timeout is a transient condition, exactly like the 5xx login answer handled in F-M232 — the
+/// Before F-M1211 a transport timeout was retried three times (F-M235). That left a slow or dead
+/// source in the run for several minutes: each attempt waited 62.5 s, so three attempts spanned more
+/// than 125 s before the source was finally counted as a fault. The operator confirmed on 28.12.2026
+/// that a silent source should get one strike at once: "1 nur mit 125x timeout".
+/// </para>
+/// <para>
+/// A timeout is still a transient condition, exactly like the 5xx login answer handled in F-M232 — the
 /// server may simply be slow. Before this, an expired request threw <c>TaskCanceledException</c>,
 /// which the API clients do not catch (they catch <c>JsonException</c> only), so it travelled up
 /// into the run loop's <c>catch (OperationCanceledException)</c> and was reported as "cancelled —
@@ -31,12 +39,13 @@ namespace Jellyfin.Plugin.SubScribe.Api;
 /// The two cancellations must be told apart, and only one source of truth can do it: the token the
 /// CALLER passed. If that token is already cancelled the user (or the run) asked us to stop, and
 /// repeating the request would make the stop button ineffective. If it is still alive, the cancel
-/// came from this handler's own per-attempt timeout and the request is worth repeating.
+/// came from this handler's own per-attempt timeout and the request is a fault — one strike, no repeat.
 /// </para>
 /// </summary>
 public sealed class TransientRetryHandler : DelegatingHandler
 {
-    /// <summary>Attempts per request, including the first. The login path has used 3 since F-M232.</summary>
+    /// <summary>Attempts per request, including the first. The login path has used 3 since F-M232; other transport errors keep the retry path.
+    /// Timeouts are not retried since F-M1211.</summary>
     public const int DefaultMaxAttempts = 3;
 
     /// <summary>Default per-attempt timeout for API calls — F-M1207: 125× the API pause (62.5 s at 0.5 s pace).</summary>
@@ -126,6 +135,36 @@ public sealed class TransientRetryHandler : DelegatingHandler
     }
 
     /// <summary>
+    /// True when the exception is a timeout of the per-attempt budget rather than a cancellation the
+    /// caller asked for. A timeout is one strike at once and is never repeated (F-M1211).
+    /// </summary>
+    /// <param name="ex">Exception to classify.</param>
+    /// <param name="callerCancelled">Whether the CALLER's token is cancelled.</param>
+    /// <param name="elapsed">Time already spent on this attempt.</param>
+    /// <param name="budget">Per-attempt timeout budget.</param>
+    /// <returns>True when the failure is a timeout.</returns>
+    public static bool IsTimeout(Exception? ex, bool callerCancelled, TimeSpan elapsed, TimeSpan budget)
+    {
+        if (callerCancelled)
+        {
+            return false; // an explicit stop is never counted as a timeout
+        }
+
+        if (elapsed >= budget)
+        {
+            return true;
+        }
+
+        return ex switch
+        {
+            TaskCanceledException => true,
+            OperationCanceledException => true,
+            HttpRequestException { InnerException: SocketException se }
+                when se.SocketErrorCode == SocketError.TimedOut => true,
+            _ => false
+        };
+    }
+    /// <summary>
     /// Classifies an exhausted request into a message that names what actually happened, so the
     /// log does not report a slow server as a stop.
     /// </summary>
@@ -173,7 +212,7 @@ public sealed class TransientRetryHandler : DelegatingHandler
             attemptCts.CancelAfter(timeout);
 
             HttpRequestMessage outgoing = attempt == 1 && body == null ? request : CloneRequest(request, body);
-
+            var stopwatch = Stopwatch.StartNew();
             try
             {
                 var response = await base.SendAsync(outgoing, attemptCts.Token).ConfigureAwait(false);
@@ -186,11 +225,19 @@ public sealed class TransientRetryHandler : DelegatingHandler
             }
             catch (Exception ex) when (IsTransient(ex, cancellationToken.IsCancellationRequested))
             {
-                bool last = !ShouldRetry(attempt, maxAttempts, cancellationToken.IsCancellationRequested, transient: true);
+                bool callerCancelled = cancellationToken.IsCancellationRequested;
+                if (IsTimeout(ex, callerCancelled, stopwatch.Elapsed, timeout))
+                {
+                    GaveUp++;
+                    _log?.Invoke($"no answer within the answer timeout (125× the API pace) — one strike, no repeat (F-M1211): {request.RequestUri?.AbsolutePath ?? "(unknown)"}");
+                    throw;
+                }
+
+                bool last = !ShouldRetry(attempt, maxAttempts, callerCancelled, transient: true);
                 if (last)
                 {
                     GaveUp++;
-                    _log?.Invoke(DescribeExhausted(request.RequestUri, attempt, cancellationToken.IsCancellationRequested, transient: true));
+                    _log?.Invoke(DescribeExhausted(request.RequestUri, attempt, callerCancelled, transient: true));
                     throw;
                 }
 

@@ -10,7 +10,7 @@
 
 **T47:** A server-error login is classified as transient; wrong credentials fail closed at once (F-M232)
 
-**T50:** Three transport timeouts are retried, a user stop is never (F-M235)
+**T50:** A transport timeout costs one strike at once, a user stop never fires a request (F-M1211)
 
 **T156:** The upload reports the frame rate code of the item's video (F-M350).
 
