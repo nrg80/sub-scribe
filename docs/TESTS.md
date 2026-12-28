@@ -33,6 +33,6 @@ number when it moves to another chapter, and a number is never reused.
 
 ## How this catalogue is organised
 
-The entries stand in `tests/`, one entry per chapter, numbered like the contents above. This file names the
+The entries stand in `tests/`, one file per chapter, numbered like the contents above. This file names the
 chapters and the counting convention; a test entry has exactly one home. A test keeps its number when it
 moves, and a number is never reused.
