@@ -2467,7 +2467,10 @@ workers.forEach(function (w) {
                         url += (url.indexOf('?') === -1 ? '?' : '&') + 'only=' + encodeURIComponent(key) + '&_t=' + Date.now();
                         return fetch(url, { headers: subdlAuthHeaders() }).then(function (r) { return r.json(); });
                     };
-                    ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os'].forEach(function (quelle) {
+                    // F-M1196 (Betreiber 28.12.2026: „warum bleibt addic7ed auf Checking"): JEDE Quelle
+                    // steht hier, auch die beiden, deren Abruf lange dauert. addic7ed und wyzie fehlten —
+                    // ihre Kachel hing damit allein am Strom und blieb grau, wenn der vor der Antwort abbrach.
+                    ['tmdb', 'subsource', 'subdl', 'subf2m', 'tvst', 'mst', 'os', 'addic7ed', 'wyzie'].forEach(function (quelle) {
                         holen(quelle).then(function (data) {
                             Object.keys(data || {}).forEach(function (key) { malen(key, data[key]); });
                             freigeben();

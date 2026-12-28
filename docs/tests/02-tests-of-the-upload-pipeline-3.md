@@ -153,3 +153,5 @@
 **T760:** Serienname beginnt mit dem Serientitel, Sprache klein (F-M1194). **1 Prüfung** in `endpoints`.
 
 **T761:** Release-Gruppe schließt den Seriennamen ab (F-M1195). **1 Prüfung** in `endpoints`.
+
+**T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.

@@ -3137,6 +3137,12 @@
       "checks": 1,
       "requirement": "F-M1195",
       "title": "Release-Gruppe schliesst den Seriennamen ab"
+    },
+    "T762": {
+      "suite": "gui-structure",
+      "checks": 1,
+      "requirement": "F-M1196",
+      "title": "addic7ed und wyzie im Einzelabruf der Statusseite"
     }
   }
 }
