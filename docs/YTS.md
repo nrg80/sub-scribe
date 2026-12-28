@@ -18,7 +18,7 @@ The wiring follows the checklist of the specification, §21.
 
 - The engine reports `UsesEngineEndpoint = true`. Without that line the run keeps the source out of its
   question order **silently** — card on, lamp green, zero requests.
-- The source sits on **seat 5 of 8**, directly in front of moviesubtitles.org (operator instruction
+- The source sits on **seat 5 of 9**, directly in front of moviesubtitles.org (operator instruction
   20.12.2026: „bitte einbauen, vor moviesubtitles"). It answers faster than that site and carries far
   more films — but its strength is English, so it stands behind the sources that carry German.
 - The direction switch lives in its own file (`sources/yts.json`) like every other source's.

@@ -6,7 +6,7 @@ download that refuses to hand out the file without a `Referer`. Everything below
 browser user agent. `robots.txt` blocks three audit bots (`SiteAuditBot`, `SemrushBot`, `Xombot`) and
 nothing else; there is no `User-agent: *` block and no `Crawl-delay`.
 
-It is the **ninth source** and sits on **seat 4 of 9, directly in front of tvsubtitles.net** (operator
+It is the **ninth source** and sits on **seat 3 of 9, directly in front of tvsubtitles.net** (operator
 instruction 20.12.2026: "Sitzplatz DIREKT VOR tvst"). It carries German — 16 German versions for one
 season-1 episode of *Game of Thrones* — and both media types, but the way in is a name only, so it must
 not lead the sources that can be reached by an id.
