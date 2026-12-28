@@ -629,8 +629,11 @@ public sealed class DownloadPipeline : IDisposable
     /// 400 successful searches in between — the ladder still added them up and set the healthiest
     /// source of the run aside for 15 minutes. Now the ladder starts over as soon as the first strike
     /// is more than <see cref="StrichFensterSekunden"/> in the past.
+    /// F-M1197 (operator order 28.12.2026): the window is two minutes and the client timeout 30 s.
+    /// With the old 90 s timeout the second strike always fell outside a one-minute window, so a
+    /// dead source never reached the third strike and cost its timeout on every single item.
     /// </summary>
-    private const int StrichFensterSekunden = 60;
+    private const int StrichFensterSekunden = 120;
 
     /// <summary>
     /// F-M592 (operator order 17.11.2026: "Yep"): records a source as failed in this run
@@ -1152,9 +1155,9 @@ public sealed class DownloadPipeline : IDisposable
         // per source. It is configured and trimmed further below (RunAsync) before the first request;
         // the instance is the same.
         _tvClient = new Api.TvSubtitlesClient(
-            ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90)), _api.ArchiveDiskCache);
+            ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)), _api.ArchiveDiskCache);
         var tvClient = _tvClient;
-        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90)));
+        _msubClient = new Api.MovieSubtitlesClient(ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)));
         _msubMovies = new Api.Endpoints.MsubMovieResolver(_msubClient, _logger);
 
         // F-M686: the boundary to the source engine — built as on the upload side, from the same
@@ -1167,7 +1170,7 @@ public sealed class DownloadPipeline : IDisposable
             new Sources.SourceEngineContext(
                 // The context's HttpClient is the fallback for an engine that was handed none;
                 // here all three are present, so it is not used.
-                ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(90)),
+                ScribeApiClient.NewHttpClient(TimeSpan.FromSeconds(30)),
                 _logger,
                 TimeProvider.System,
                 ArchiveCache: _api.ArchiveDiskCache,

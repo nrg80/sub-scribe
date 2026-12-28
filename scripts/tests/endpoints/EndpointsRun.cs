@@ -2249,9 +2249,9 @@ internal static class Program
         // --- T745 (F-M1177): drei Aussetzer in 60 s legen eine Quelle fuer den Rest des Laufs still ---
         var wacheSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/StrikeGuardEngine.cs"));
         var regSrc1177 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
-        Check("F-M1177: drei Aussetzer in sechzig Sekunden sind die Regel",
+        Check("F-M1177/F-M1197: drei Aussetzer in zwei Minuten sind die Regel (Timeout 30 s)",
             wacheSrc.Contains("public const int Strikes = 3;", StringComparison.Ordinal)
-            && wacheSrc.Contains("TimeSpan.FromSeconds(60)", StringComparison.Ordinal)
+            && wacheSrc.Contains("TimeSpan.FromSeconds(120)", StringComparison.Ordinal)
             && wacheSrc.Contains("_faults.Count >= Strikes", StringComparison.Ordinal),
             "die Regel steht nicht im Waechter");
         Check("F-M1177: nur ein ausbleibender Abruf zaehlt als Aussetzer",
@@ -2261,6 +2261,14 @@ internal static class Program
         Check("F-M1177: jede Quelle des Laufs steht unter dem Waechter",
             System.Text.RegularExpressions.Regex.Matches(regSrc1177, @"new StrikeGuardEngine\(new AuditedSourceEngine\(").Count == 9,
             "nicht alle Quellen sind umschlossen");
+        // --- F-M1197: Client-Timeout 30 s (vorher 90 s), Fenster 120 s ---------------------------
+        var dlSrc1197 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
+        var upSrc1197 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        Check("F-M1197: der Client-Timeout der Quellen ist 30 s, nicht 90",
+            System.Text.RegularExpressions.Regex.Matches(dlSrc1197, @"NewHttpClient\(TimeSpan\.FromSeconds\(30\)\)").Count >= 3
+            && System.Text.RegularExpressions.Regex.Matches(upSrc1197, @"NewHttpClient\(TimeSpan\.FromSeconds\(30\)\)").Count >= 2
+            && !dlSrc1197.Contains("NewHttpClient(TimeSpan.FromSeconds(90))", StringComparison.Ordinal),
+            "Timeout steht noch auf 90 s");
 
         // --- T310 (F-M600, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
@@ -5823,8 +5831,8 @@ internal static class Program
 
         string strich966 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync", "Pipeline", "DownloadPipeline.cs"));
         Check(
-            "F-M966: drei Striche zaehlen nur innerhalb von 60 Sekunden zusammen",
-            strich966.Contains("private const int StrichFensterSekunden = 60;", StringComparison.Ordinal)
+            "F-M966/F-M1197: drei Striche zaehlen nur innerhalb von 120 Sekunden zusammen",
+            strich966.Contains("private const int StrichFensterSekunden = 120;", StringComparison.Ordinal)
             && strich966.Contains("_strichFenster.TryGetValue(key", StringComparison.Ordinal)
             && strich966.Contains("_strichFenster.Remove(key);", StringComparison.Ordinal)
             && strich966.Contains("private int Strich(string key)", StringComparison.Ordinal)
