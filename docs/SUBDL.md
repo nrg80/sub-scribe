@@ -174,7 +174,8 @@ rate header and no retry window. Three shapes are told apart because they need t
 rate header can arrive and name the exact reset. The site can be briefly overloaded or rate-limited for
 seconds; the `PacingHandler` retries that case three times at 5×, then 25×, then 125× the API pause before it counts as a
 failure (F-M1201). Or the body names the spent allowance, and the numbers have to be read from `/api/v2/me` afterwards
-(F-M238). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
+(F-M238). A body that names the spent allowance never walks that ladder: the 429 goes straight back to the client, which
+reads the allowance and hands the direction to the daily recovery (F-M1210). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
 as its anchor when the answer or that read carries one.
 
 ## The hourly ceiling
