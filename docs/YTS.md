@@ -83,7 +83,7 @@ must never land in a foreign bin.
 ## The third strike carries a fire (F-M1130, F-M1197)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 3×, then at 9×, then at 27× the pause (F-M1201).
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
 Three failures inside 120 seconds (F-M966/F-M1197) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource

@@ -1270,13 +1270,14 @@ public sealed class MovieSubtitlesClient
     /// <param name="tmdbId">The TMDb id, when known.</param>
     /// <param name="imdbId">The IMDb id, when known.</param>
     /// <param name="extra">Optional text, placed between the ids and the client tag.</param>
+    /// <param name="release">Optional full release name, appended as "Release: …".</param>
     /// <returns>The comment line, e.g. <c>TMDB 872585 / IMDb tt15398776 / Sub Scribe 12.1.12.394</c>.</returns>
-    public static string Comment(long? tmdbId, string? imdbId, string? extra = null)
+    public static string Comment(long? tmdbId, string? imdbId, string? extra = null, string? release = null)
     {
         // F-M574: there is ONE comment builder (Api.Endpoints.UploadComment). This version remains for
         // callers without a title and delivers the same spelling: identifiers, then the suffix, no client tag.
         return Api.Endpoints.UploadComment.Movie(
-            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0);
+            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), extra, 0, release);
     }
 
     /// <summary>
@@ -1408,7 +1409,7 @@ public sealed class MovieSubtitlesClient
 
         // F-M574: identifiers, film title, year — for a film the episode line drops away.
         parts.Add(MovieSubtitlesUploadPart.Field("comments", Api.Endpoints.UploadComment.Movie(
-            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), movieTitle, year)));
+            imdbId, tmdbId?.ToString(CultureInfo.InvariantCulture), movieTitle, year, releaseName)));
         parts.Add(MovieSubtitlesUploadPart.Field("go", "1"));
 
         return new MovieSubtitlesUpload(parts, Languages[siteLanguage!].Name, siteLanguage!, group);

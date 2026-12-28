@@ -8235,7 +8235,7 @@ public sealed class UploadPipeline : IPackFiller
                         ReleaseName = releaseName,
                         Quality = quality,
                         Comment = Api.Endpoints.UploadComment.Movie(
-                            imdbId, tmdbId, movie.Name, movie.ReleaseYear ?? 0),
+                            imdbId, tmdbId, movie.Name, movie.ReleaseYear ?? 0, releaseName),
                         Target = new Sources.SourceSendTarget(
                             IsSeries: false,
                             Title: movie.Name,
@@ -8606,7 +8606,7 @@ public sealed class UploadPipeline : IPackFiller
             Releases = plan.Releases,
             Quality = Api.TvSubtitlesClient.RipFromQuality(plan.Ordered[0].Quality),
             Comment = Api.Endpoints.UploadComment.Season(
-                plan.ImdbId, first.TmdbId, plan.Season, series.Name, series.FirstAirYear ?? 0),
+                plan.ImdbId, first.TmdbId, plan.Season, series.Name, series.FirstAirYear ?? 0, plan.Releases[0]),
             Target = new Sources.SourceSendTarget(
                 IsSeries: true,
                 Title: series.Name,
@@ -8723,7 +8723,7 @@ public sealed class UploadPipeline : IPackFiller
                         EpisodeTitle = EpisodeTitleOf(mediaPath),
                         Comment = Api.Endpoints.UploadComment.Series(
                             imdbId, tmdbId, season, episode, series.Name, EpisodeTitleOf(mediaPath),
-                            series.FirstAirYear ?? 0),
+                            series.FirstAirYear ?? 0, releaseName),
                         Target = new Sources.SourceSendTarget(
                             IsSeries: true,
                             Title: series.Name,

@@ -154,11 +154,21 @@ internal static class Program
         // ---- 2. the comment: three lines, the author stays out -----------------------------------
         // F-M574 (Operator-Vorgabe 17.11.2026): "Imdb: xxx / tmdb: xxx" / "SxxEyy: Tvshow title/
         // Episode Title" / "Year" — offizielle Schreibweise IMDb/TMDb, kein Client-Tag.
+        // F-M1205 (Operator 28.12.2026): "Ist ok so. Einarbeiten bitte" — the full release name is appended
+        // as the last part when it is present; without it the comment stays as before.
         var kommentar = Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
             "tt1442464", "1422", 2, 24, "The Sample", "The Man Hunt", 2009);
         Check("the comment carries ids, episode line and year in three lines",
             kommentar == "IMDb: tt1442464 / TMDb: 1422 — S02E24: The Sample / The Man Hunt — 2009",
             "found: " + kommentar.Replace("\n", " | ", StringComparison.Ordinal));
+        Check("the release is appended as the last part when given (F-M1205)",
+            Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
+                "tt35466672", "67890", 1, 1, "Malcolm in the Middle: Life's Still Unfair", "Episode One", 2026,
+                "Malcolm.in.the.Middle.Lifes.Still.Unfair.S01E01.1080p.H264-ETHEL")
+                == "IMDb: tt35466672 / TMDb: 67890 — S01E01: Malcolm in the Middle: Life's Still Unfair / Episode One — 2026 — Release: Malcolm.in.the.Middle.Lifes.Still.Unfair.S01E01.1080p.H264-ETHEL",
+            "found: " + Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series(
+                "tt35466672", "67890", 1, 1, "Malcolm in the Middle: Life's Still Unfair", "Episode One", 2026,
+                "Malcolm.in.the.Middle.Lifes.Still.Unfair.S01E01.1080p.H264-ETHEL"));
         Check("one id is enough, an unknown part stays out",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Series("tt1442464", null, 2, 24, "The Sample", "The Man Hunt", 0)
                 == "IMDb: tt1442464 — S02E24: The Sample / The Man Hunt"
@@ -167,6 +177,16 @@ internal static class Program
         Check("a placeholder-free episode line keeps the show title only, a film drops the line",
             Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie("tt15398776", "872585", "Samplemovie", 2023)
                 == "IMDb: tt15398776 / TMDb: 872585 — Samplemovie — 2023");
+        Check("a film comment also carries the release last when given (F-M1205)",
+            Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie(
+                "tt32558705", "12345", "The Hunger Games: Sunrise on the Reaping", 2026,
+                "The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir")
+                == "IMDb: tt32558705 / TMDb: 12345 — The Hunger Games: Sunrise on the Reaping — 2026 — Release: The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir");
+        Check("a trailing .srt is stripped from the release (F-M1205)",
+            Jellyfin.Plugin.SubScribe.Api.Endpoints.UploadComment.Movie(
+                "tt32558705", "12345", "The Hunger Games: Sunrise on the Reaping", 2026,
+                "The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir.srt")
+                == "IMDb: tt32558705 / TMDb: 12345 — The Hunger Games: Sunrise on the Reaping — 2026 — Release: The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.MA.WEBRip.10Bit.DDP5.1.x265-NeoNoir");
 
         // ---- 3. the upload refuses what the form would silently swallow -------------------------
         var data = Encoding.UTF8.GetBytes("1\n00:00:01,000 --> 00:00:02,000\nhello\n");
@@ -195,9 +215,9 @@ internal static class Program
         Check("the author field is NOT sent at all",
             !upload.Fields.Any(f => f.Key == "author"),
             "an absent part is the only way to keep whatever the page pre-fills");
-        Check("the ids land in the comment field, the release stays its own field",
+        Check("the ids land in the comment field, the release stays its own field and is also named in the comment (F-M1205)",
             upload.Fields.Single(f => f.Key == "comment").Value
-                == "IMDb: tt1442464 / TMDb: 1422 — S02E24"
+                == "IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP"
             && upload.Fields.Single(f => f.Key == "release").Value == "GRP");
         var flags = BuildOk(data, doubleEpisode: true, hearingImpaired: true)!;
         Check("double episode and hearing-impaired are appended as \"1\" and only when set",
@@ -254,9 +274,9 @@ internal static class Program
             pack.Fields.Select(f => f.Key)
                 .SequenceEqual(new[] { "tvshow", "season", "episode", "lang", "rip", "release", "comment", "go" }),
             string.Join(",", pack.Fields.Select(f => f.Key)));
-        Check("the pack's comment names the season, not an episode (F-M641)",
+        Check("the pack's comment names the season and the release, not an episode (F-M641, F-M1205)",
             pack.Fields.Single(f => f.Key == "comment").Value
-                == "IMDb: tt1442464 / TMDb: 1422 — S02: The Sample — 2009"
+                == "IMDb: tt1442464 / TMDb: 1422 — S02: The Sample — 2009 — Release: The.Sample.S02.GERMAN.1080p.WEB-GRP"
             && !pack.Fields.Single(f => f.Key == "comment").Value.Contains("S02E", StringComparison.Ordinal),
             pack.Fields.Single(f => f.Key == "comment").Value);
         Check("the comment carries neither version nor client name (F-M641)",

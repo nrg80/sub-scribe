@@ -44,7 +44,8 @@ refused comes back with a reason, and the single file of the same language may s
 The `name` for the ZIP is short as decided with F-M1204: `{imdbId}.S{ss}.{lang}[.SDH]`
 (e.g. `tt33282920.S01.eng`, with SDH: `tt33282920.S01.eng.SDH`). The file name for every member
 follows the release form introduced with F-M1203:
-`<Series>.S<ss>E<ee>[.<resolution>.<source>.<codec>[-<group>]].<imdb>.<lang>[.SDH].srt`. This keeps the IMDb identifier and the house-spelled language (`eng`, `deu`) in every member name, lets SubDL parse season and episode from each member's own name (F-M378), and keeps the container name short because SubDL titles the pack after `releases[0]`, not the `name` field. A mark that the release does not carry drops out, so a name never claims a resolution or group it lacks. A member name over 150 characters loses its group first, and only then falls back to the neutral form with the content hash.
+`<Series>.S<ss>E<ee>[.<resolution>.<source>.<codec>[-<group>]].<imdb>.<lang>[.SDH].srt`. This keeps the IMDb identifier and the house-spelled language (`eng`, `deu`) in every member name, lets SubDL parse season and episode from each member's own name (F-M378), and keeps the container name short because SubDL titles the pack after `releases[0]`, not the `name` field. The tvsubtitles.net and moviesubtitles.net upload comment (F-M574, F-M1205) is not used for SubDL; the `name` field here is the pack title.
+A mark that the release does not carry drops out, so a name never claims a resolution or group it lacks. A member name over 150 characters loses its group first, and only then falls back to the neutral form with the content hash.
 
 ## The report job
 
@@ -171,7 +172,7 @@ paid per archive and not per subtitle, so an archive already on disk pays nothin
 At the limit the site answers `daily_limit` or `api_download_limit` in plain words, and that answer carries no
 rate header and no retry window. Three shapes are told apart because they need three different reactions. A
 rate header can arrive and name the exact reset. The site can be briefly overloaded or rate-limited for
-seconds; the `PacingHandler` retries that case three times at 3×, then 9×, then 27× the API pause before it counts as a
+seconds; the `PacingHandler` retries that case three times at 5×, then 25×, then 125× the API pause before it counts as a
 failure (F-M1201). Or the body names the spent allowance, and the numbers have to be read from `/api/v2/me` afterwards
 (F-M238). A spent allowance earns a stop and one fire per direction, and the fire takes the site's own reset
 as its anchor when the answer or that read carries one.

@@ -736,9 +736,12 @@ internal static class Program
                     release: "Matrix.S03E07." + lang.Iso + "-GRP", tmdbId: tmdbId, imdbId: imdb,
                     showTitle: showTitle, episodeTitle: "Pilot", year: 2021);
             string comment = Field(payload.Fields, "comment");
+            string release = pack
+                ? "Matrix.S03." + lang.Iso + "-GRP"
+                : "Matrix.S03E07." + lang.Iso + "-GRP";
             string expected = pack
-                ? UploadComment.Season(imdb, tmdb, season, showTitle, 2021)
-                : UploadComment.Series(imdb, tmdb, season, episode, showTitle, "Pilot", 2021);
+                ? UploadComment.Season(imdb, tmdb, season, showTitle, 2021, release)
+                : UploadComment.Series(imdb, tmdb, season, episode, showTitle, "Pilot", 2021, release);
             return (comment, expected, pack ? "UploadComment.Season (Staffelzeile)" : "UploadComment.Series (Folgenzeile)");
         }
 
@@ -749,7 +752,7 @@ internal static class Program
                 rip: null, author: null, tmdbId: tmdbId, imdbId: imdb,
                 movieTitle: "Samplemovie", year: 2023);
             string comment = Field(payload.Fields, "comments");
-            string expected = UploadComment.Movie(imdb, tmdb, "Samplemovie", 2023);
+            string expected = UploadComment.Movie(imdb, tmdb, "Samplemovie", 2023, "Samplemovie.2023.1080p.WEB-DL");
             return (comment, expected, "UploadComment.Movie (Filmzeile)");
         }
 

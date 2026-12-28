@@ -2,8 +2,8 @@
 
 This is the master document: every other paper is derived from it and cites its `F-M` tags. The contract boundaries stand in `CONTRACTS.md`, the vocabulary in `TERMS.md`.
 **Project:** Native Jellyfin plugin: automatic upload of embedded subtitles to SubDL.com + download pipeline for missing external subtitles — both in ONE plugin
-**Version:** 2.146
-**Status:** Implementation — v12.4.4.8. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
+**Version:** 2.147
+**Status:** Implementation — v12.4.4.10. Die Suite `storex` ist stillgelegt; ihre 119 Pruefungen bleiben im Katalog, laufen aber nicht mehr.
 
 **A rule stands here with its ground: the decision behind it in one sentence, under `Concept decision`, and the
 check that proves it. The detailed measurement archive — what was measured, which run showed it, what happened —
@@ -18,13 +18,13 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](specification/01-objective-and-scope.md) — 2 requirements
 - [2. Seeder — what enters the queue](specification/02-seeder-what-enters-the-queue.md) — 16 requirements
-- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 202 requirements
- - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 18 requirements
+- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 203 requirements
+ - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 19 requirements
  - [3.2 Dry Run — Upload](specification/03-upload-pipeline.md) — 3 requirements
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
  - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 28 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905, F-M1200)
  - [3.5 The ffmpeg handle — one pass, one count, one exit code](specification/03-upload-pipeline.md) — cross-cutting
-- [4. Download Pipeline](specification/04-download-pipeline.md) — 102 requirements
+- [4. Download Pipeline](specification/04-download-pipeline.md) — 103 requirements
  - [4.1 Quality Gates — Download](specification/04-download-pipeline.md) — 33 requirements
  - [4.2 Dry Run — Download](specification/04-download-pipeline.md) — 1 requirements
  - [4.3 Auto-Sync — Download](specification/04-download-pipeline.md) — 27 requirements

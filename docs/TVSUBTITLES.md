@@ -63,7 +63,7 @@ verbatim, exactly those of the form on `/add.html`:
 | `release` | free text (release group, e.g. `GRP`) |
 | `hi` | `1` for a hearing-impaired version (only set when applicable) |
 | `upfile` | file, `.srt` or `.zip` |
-| `comment` | **carries the identifiers and the client here**: `TMDB 1422 / IMDb tt1442464 / Sub Scribe 12.1.12.380` |
+| `comment` | **carries the identifiers, title/episode line and year** (F-M574). Since 12.4.4.9 it also names the full release as the last segment when the `release` field is set (F-M1205), e.g. `IMDb: tt1442464 / TMDb: 1422 — S02E24 — Release: GRP`. No client tag or author is sent. |
 | `go` | hidden, `1` |
 | `author` | **is not sent along** — a missing part is the only way not to overwrite a prefill of the site |
 
@@ -282,7 +282,7 @@ does not appear in the source's light either — those count what went out.
 ## The third strike carries a fire (F-M1130, F-M1197)
 
 Operator order 20.12.2026: "Also überall wo kein api mitlauft plus subsource hourly wie gehabt."
-Before the first strike, a 429 is retried three times inside the API pace — first at 3×, then at 9×, then at 27× the pause (F-M1201).
+Before the first strike, a 429 is retried three times inside the API pace — first at 5×, then at 25×, then at 125× the pause (F-M1201).
 Three failures inside 120 seconds (F-M966/F-M1197) take this source out of the REST of the run, the
 same shape an exhausted hour budget has. They also arm a dedicated fire by the hour rule: the anchor
 is the hour after next, plus 5 to 35 minutes of jitter — exactly the rule after an empty subsource
