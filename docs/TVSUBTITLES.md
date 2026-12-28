@@ -175,7 +175,11 @@ back to its first entry and would publish the file under the wrong language.
 | report | this entry is broken | accepted, rejected, busy or failed (F-M685) |
 
 It answers all four jobs over the site's own pages (F-M682). A send is a POST of the form above, and a pack is
-offered as one container that the site accepts the same way it accepts a single file.
+offered as one container that the site accepts the same way it accepts a single file. The entries inside the
+container reuse the single-upload name form (`<imdb>.S<xx>E<ee>.<content hash>.<lang>[.SDH].srt`), so that
+tvsubtitles.net can read the episode number from each entry name (F-M643). That name is also built from the
+release data when they are present, but it always keeps the guaranteed season/episode token and the language
+code the site expects in the form field (F-M799).
 
 ## Capabilities
 

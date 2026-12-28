@@ -18,8 +18,8 @@ states the rule, its constants, its ground and its test.**
 
 - [1. Objective and Scope](specification/01-objective-and-scope.md) — 2 requirements
 - [2. Seeder — what enters the queue](specification/02-seeder-what-enters-the-queue.md) — 16 requirements
-- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 200 requirements
- - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 16 requirements
+- [3. Upload Pipeline](specification/03-upload-pipeline.md) — 201 requirements
+ - [3.1 Quality Gates — Upload](specification/03-upload-pipeline.md) — 17 requirements
  - [3.2 Dry Run — Upload](specification/03-upload-pipeline.md) — 3 requirements
  - [3.3 Season Packs — Upload](specification/03-upload-pipeline.md) — cross-cutting, cites F-M379–F-M448 and F-M475, F-M476
  - [3.4 Upload completion criteria](specification/03-upload-pipeline.md) — 28 requirements (F-M557–F-M563, F-M571–F-M577, F-M580–F-M592, F-M905, F-M1200)

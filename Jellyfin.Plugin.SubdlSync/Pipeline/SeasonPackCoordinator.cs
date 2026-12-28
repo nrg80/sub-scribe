@@ -1470,15 +1470,18 @@ public sealed class SeasonPackCoordinator
         (string ImdbId, int Season, string Lang, bool Hi) key, List<Candidate> group, bool withTvstZip)
     {
         var ordered = group.OrderBy(c => c.Episode).ToList();
+        string seriesName = SeriesNameOf(ordered[0].Item);
 
         // F-M378 (measured 01.11.2026): SubDL reads season and episode out of each file's OWN name —
-        // `tt0000002.S01E01.<hash>.EN.srt` comes back as (s=1, e=1), `01 The Emperor's Peace.en.srt`
+        // `tt0000002.S01E01.<hash>.EN.srt` comes back as (s=1, e=1), `S01E01 - The Emperor's Peace.en.srt`
         // as (s=0, e=1). A member that names a season makes the whole submission an episode range
         // (episode_from/episode_end set, full_season=false, i.e. no pack). The members therefore
         // carry the episode NUMBER AND TITLE and no season, which is also how the seasoned
         // uploaders' packs are built inside.
         var subdlFiles = ordered
-            .Select(c => (FileName: SeasonPack.MemberFileName(key.Season, c.Episode, c.Item?.Name, key.Lang, key.Hi), Srt: c.Srt))
+            .Select(c => (FileName: SeasonPack.MemberFileName(
+                seriesName, key.ImdbId, key.Season, c.Episode, c.Item?.Name, c.ReleaseName,
+                ContentHashRegistry.ComputeHash(c.Srt), key.Lang, key.Hi), Srt: c.Srt))
             .ToList();
 
         // F-M643: the entries of the tvst container carry the EPISODE FILE NAMES — the same name that
@@ -1499,6 +1502,10 @@ public sealed class SeasonPackCoordinator
         // memo. Both containers carry the same content, thus the same fingerprint.
         string fingerprint = SeasonPack.PackHash(subdlFiles.Select(f => ContentHashRegistry.ComputeHash(f.Srt)));
 
+        // F-M1203: the pack name follows the season release form; the release list is computed once
+        // and reused so the zip name and the release entry agree.
+        var releases = PackReleases(ordered, key);
+
         return new PackPlan(
             key.ImdbId,
             key.Season,
@@ -1507,8 +1514,8 @@ public sealed class SeasonPackCoordinator
             ordered,
             subdlFiles,
             tvstFiles,
-            PackReleases(ordered, key),
-            SeasonPack.Name(key.ImdbId, key.Season, fingerprint, key.Lang, key.Hi),
+            releases,
+            SeasonPack.Name(seriesName, key.ImdbId, key.Season, releases[0], fingerprint, key.Lang, key.Hi),
             fingerprint,
             // F-M647: the second container stands BEFORE the slot — built from the same members, so that
             // in the tick only the sending remains.
