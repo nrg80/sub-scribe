@@ -12,9 +12,9 @@
         "version": "12.4.4.1",
         "changelog": "v12.4.4.1: sources time out after 30 s and count three faults in two minutes; with 90 s inside a 60 s window a dead source was never set aside (F-M1197).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.1-dev/Jellyfin.Plugin.SubdlSync_12.4.4.1.zip",
-        "checksum": "b69da17330d64ab74494e66c71a3129d",
-        "timestamp": "2026-12-28T09:14:02Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.1/Jellyfin.Plugin.SubdlSync_12.4.4.1.zip",
+        "checksum": "d8d194479f2966741f4bc1188c454496",
+        "timestamp": "2026-12-28T09:14:38Z"
       }
     ]
   }
