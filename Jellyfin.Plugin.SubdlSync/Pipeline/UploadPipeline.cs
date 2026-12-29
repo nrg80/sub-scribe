@@ -1904,9 +1904,10 @@ public sealed class UploadPipeline : IPackFiller
             // NOTE: allSubs stays UNFILTERED for the position lookup below — ffmpeg's 0:s:N
             // counts every subtitle stream including the forced and the bitmap ones, so the
             // index must be computed against the whole list.
-            var allSubs = _mediaSourceManager.GetMediaStreams(item.Id)?
-                .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
-                .ToList() ?? new List<MediaStream>();
+            // F-M1218: the per-stream loop must reuse the same snapshot the head already built.
+            // Recomputing the stream list here can return a different enumeration and silently drop
+            // a stream the head counted as open (no SKIP, no DUE, no verdict — permanent "no stamp").
+            var allSubs = kopfAlleSubs;
             var textStreams = allSubs
                 .Where(Jellyfin.Plugin.SubScribe.Registry.SidecarNaming.IsDialogueStream)
                 .ToList();

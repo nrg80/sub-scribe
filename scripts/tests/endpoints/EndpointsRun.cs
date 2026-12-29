@@ -494,6 +494,14 @@ internal static class Program
             && downloadSource.Contains("SubDL", StringComparison.Ordinal));
         Check("an additional source never breaks the run — its errors are warnings",
             downloadSource.Contains("[{Source}-D] search failed for", StringComparison.Ordinal));
+        // F-M1218: the head and the per-stream loop must walk the same stream snapshot, otherwise a
+        // stream the head counted as open can silently vanish from the loop (permanent "no stamp").
+        Check("the upload pipeline reuses the head's stream snapshot in the per-stream loop (F-M1218)",
+            uploadSource.Contains("var allSubs = kopfAlleSubs;", StringComparison.Ordinal));
+        var uploadSeederSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
+        Check("the upload seeder counts positions against the live source the pipeline head uses (F-M1218)",
+            uploadSeederSource.Contains("var allSubs = _mediaSourceManager.GetMediaStreams(item.Id)?", StringComparison.Ordinal)
+            && !uploadSeederSource.Contains("var allSubs = (probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))?", StringComparison.Ordinal));
 
         // ---- 9. Herkunft und Kreuzkontamination (F-M486/F-M487) -------------------------------
         Check("the store value names the source, and parses back",

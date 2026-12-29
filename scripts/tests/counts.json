@@ -3225,6 +3225,12 @@
    "checks": 8,
    "requirement": "F-M1213",
    "title": "Recovery-Fire-Schalter entfallen; Deckel 0 bedeutet kein Feuer des Topfes"
+  },
+  "T776": {
+   "suite": "endpoints",
+   "checks": 2,
+   "requirement": "F-M1218",
+   "title": "Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; Pipeline-Loop wiederverwendet kopfAlleSubs"
   }
  }
 }

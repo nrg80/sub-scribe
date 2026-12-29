@@ -163,3 +163,5 @@
 **T762:** Jede Statuskachel hat ihren eigenen Abruf, auch addic7ed und wyzie (F-M1196). **1 Prüfung** in `gui-structure`.
 
 **T764:** Der Regel-Zuschlag am Pack-Urteil ist wieder weg, alte Zeilen passen weiter (F-M1202). **1 Prüfung** in `endpoints`: `PlainSignature` entfernt `|plan=N` und `|fill=N` beim Vergleich, `StillImpossible` und `FassungPasst` benutzen es, und die Schreibstellen uebergeben die nackte Signatur.
+
+**T776:** Upload-Seeder und Pipeline-Kopf verwenden denselben Stream-Snapshot; die Pipeline wiederverwendet ihn im Loop (F-M1218). **2 Prüfungen** in `endpoints`: der Upload-Seeder liest `allSubs` aus `_mediaSourceManager.GetMediaStreams`, nicht aus dem scan-weiten `probe`, und `UploadPipeline` setzt im Loop `allSubs = kopfAlleSubs`.

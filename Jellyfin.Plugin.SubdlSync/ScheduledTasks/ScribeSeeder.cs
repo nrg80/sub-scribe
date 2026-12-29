@@ -1202,7 +1202,12 @@ public sealed class ScribeSeeder
             // second. The cache is DB-backed but must be the same instance to have any effect.
             var registry = _scanRegistry ??= new Registry.ContentHashRegistry(db);
 
-            var allSubs = (probe?.Get() ?? _mediaSourceManager.GetMediaStreams(item.Id))?
+            // F-M1218: the upload todo must count against the same stream snapshot the pipeline
+            // head later walks. The probe is a scan-wide cache, but between seed and run the
+            // _mediaSourceManager view can refresh the container, so positions must not be taken
+            // from a potentially stale enumeration. Using the same live source closes the gap that
+            // kept a position "open" in the seeder while the pipeline silently discarded it.
+            var allSubs = _mediaSourceManager.GetMediaStreams(item.Id)?
                 .Where(s => s.Type == MediaStreamType.Subtitle && !s.IsExternal)
                 .ToList() ?? new List<MediaStream>();
             // F-M246/F-M284: a forced track is not upload work — asked through the ONE predicate
