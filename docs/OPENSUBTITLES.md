@@ -60,7 +60,7 @@ source and leaves it alone (F-M824, *measured* 30.11.2026). The record is a row 
 the source, `os` among them. The three older sites had a column of their own; this one had none, and the
 writer was missing, so an upload stayed open for ever. The beta upload route does not return a usable
 identifier in the accepted answer, so the mark is written with an `own:` id and a timestamp, like the other
-sources that name none. See `docs/QUITTUNG.md` (F-M1222) for the rule shared by all four upload sources.
+sources that name none. See `docs/QUITTUNG.md` (F-M1222) for the rule shared by all four upload sources; the receipt is read back relaxed: any non-refusal value counts.
 
 ## The path (download)
 

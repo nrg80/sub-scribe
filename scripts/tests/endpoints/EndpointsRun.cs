@@ -9099,6 +9099,115 @@ internal static class Program
             && abgabeQuelle1007.Contains("return (id, jetzt);", StringComparison.Ordinal),
             "");
 
+        // T780-Ergaenzung: der Lesefall je Quelle. Eine gefuellte Episode-Quittung gilt fuer jede
+        // Spur derselben Sprache in derselben Folge — bei allen vier Upload-Quellen ueber denselben
+        // Pfad (SourceStore.TrackMarkAt -> MarkOf -> Mark.IsClosed).
+        var perSourceDir = new TempDir("receipt-read-per-source");
+        try
+        {
+            using (var psDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(perSourceDir.Path, null))
+            {
+                var psReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(psDb, null, null);
+                var jetztPs = DateTime.UtcNow;
+
+                // SubDL: echte Kennung
+                const string hashSubdl = "ps-subdl-hash-0000";
+                const string imdbSubdl = "tt27165190";
+                psReg.EnsureFile(hashSubdl, null, "/media/ps-subdl.mkv", f =>
+                {
+                    f.ImdbId = imdbSubdl;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 8;
+                });
+                psReg.MarkEmbed(hashSubdl, 0, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-subdl-a",
+                    subdlUploadId: "123456",
+                    subdlUploadedAt: jetztPs);
+                psReg.MarkEmbed(hashSubdl, 1, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-subdl-b");
+                Check("F-M1222: SubDL-Quittung schliesst die zweite Spur derselben Sprache",
+                    Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                        psDb, hashSubdl, Jellyfin.Plugin.SubScribe.Data.SourceStore.Subdl, "IT", false, 1).IsClosed,
+                    "subdl-track-1");
+
+                // tvsubtitles.net: own: + Zeitstempel
+                const string hashTvst = "ps-tvst-hash-0000";
+                const string imdbTvst = "tt27165191";
+                psReg.EnsureFile(hashTvst, null, "/media/ps-tvst.mkv", f =>
+                {
+                    f.ImdbId = imdbTvst;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 8;
+                });
+                psReg.MarkEmbed(hashTvst, 0, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-tvst-a",
+                    tvSubtitlesUploadId: "own:tvst:20261229T120000Z:aaaaaaaa",
+                    tvSubtitlesUploadedAt: jetztPs);
+                psReg.MarkEmbed(hashTvst, 1, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-tvst-b");
+                Check("F-M1222: tvsubtitles-Quittung schliesst die zweite Spur derselben Sprache",
+                    Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                        psDb, hashTvst, Jellyfin.Plugin.SubScribe.Data.SourceStore.TvSubtitles, "IT", false, 1).IsClosed,
+                    "tvst-track-1");
+
+                // moviesubtitles.org: own: + Zeitstempel
+                const string hashMsub = "ps-msub-hash-0000";
+                const string imdbMsub = "tt27165192";
+                psReg.EnsureFile(hashMsub, null, "/media/ps-msub.mkv", f =>
+                {
+                    f.ImdbId = imdbMsub;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 8;
+                });
+                psReg.MarkEmbed(hashMsub, 0, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-msub-a",
+                    moviesubtitlesUploadId: "own:msub:20261229T120000Z:bbbbbbbb",
+                    moviesubtitlesUploadedAt: jetztPs);
+                psReg.MarkEmbed(hashMsub, 1, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-msub-b");
+                Check("F-M1222: moviesubtitles-Quittung schliesst die zweite Spur derselben Sprache",
+                    Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                        psDb, hashMsub, Jellyfin.Plugin.SubScribe.Data.SourceStore.MovieSubtitles, "IT", false, 1).IsClosed,
+                    "msub-track-1");
+
+                // opensubtitles.com: own: + Zeitstempel
+                const string hashOs = "ps-os-hash-0000";
+                const string imdbOs = "tt27165193";
+                psReg.EnsureFile(hashOs, null, "/media/ps-os.mkv", f =>
+                {
+                    f.ImdbId = imdbOs;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 8;
+                });
+                psReg.MarkEmbed(hashOs, 0, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-os-a",
+                    osUploadId: "own:os:20261229T120000Z:cccccccc",
+                    osUploadedAt: jetztPs);
+                psReg.MarkEmbed(hashOs, 1, "IT", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "it-os-b");
+                Check("F-M1222: opensubtitles-Quittung schliesst die zweite Spur derselben Sprache",
+                    Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                        psDb, hashOs, Jellyfin.Plugin.SubScribe.Data.SourceStore.OpenSubtitles, "IT", false, 1).IsClosed,
+                    "os-track-1");
+            }
+        }
+        finally
+        {
+            perSourceDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

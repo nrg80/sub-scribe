@@ -193,7 +193,7 @@ code the site expects in the form field (F-M799).
 | quota | no |
 | title creation | yes — a series the site does not know is looked up and created there (F-M734) |
 
-For the upload receipt of this source see `docs/QUITTUNG.md` (F-M1222); the site answers with HTTP 200 and its own text, but it does not name an upload identifier, so the receipt carries an `own:` mark and a timestamp.
+For the upload receipt of this source see `docs/QUITTUNG.md` (F-M1222); the site answers with HTTP 200 and its own text, but it does not name an upload identifier, so the receipt carries an `own:` mark and a timestamp. The receipt is read back relaxed: any non-refusal value counts.
 
 ## The account ledger
 

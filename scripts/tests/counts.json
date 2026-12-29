@@ -3252,9 +3252,9 @@
   },
   "T780": {
    "suite": "endpoints",
-   "checks": 5,
+   "checks": 9,
    "requirement": "F-M1222",
-   "title": "Quittungsbildung je Upload-Quelle nachweisbar; Quellen ohne Kennung bekommen own: + Zeitstempel"
+   "title": "Quittungsbildung je Upload-Quelle nachweisbar; Quellen ohne Kennung bekommen own: + Zeitstempel; Lesefall relaxed je Quelle"
   }
  }
 }

@@ -38,14 +38,16 @@ Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zwei
 
 ## Je Quelle (F-M1222)
 
-| Quelle | Was die Quelle liefert | Was in der Quittung steht | Ort |
-| --- | --- | --- | --- |
-| SubDL | `subtitle_id` / `sd_id` aus der Upload-Antwort, falls vorhanden; sonst keine Kennung | echte Kennung oder `own:` + Zeitpunkt | `ScribeApiClient.UploadSubtitleAsync`/`PackIdOf` → `SubdlEngine.Translate` → `UploadPipeline.MarkOf` |
-| tvsubtitles.net | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `TvSubtitlesUploadResult` → `TvstEngine.Translate` → `UploadPipeline.MarkOf` |
-| moviesubtitles.org | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `MovieSubtitlesUploadResult` → `MsubEngine.Translate` → `UploadPipeline.MarkOf` |
-| opensubtitles.com | HTTP 200/201/409 + Grundtext, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `OsUploadResult` → `OsEngine.Translate` → `UploadPipeline.MarkSourceUploadNow` |
+| Quelle | Was die Quelle liefert | Was in der Quittung steht | Ort | Gelesen |
+| --- | --- | --- | --- | --- |
+| SubDL | `subtitle_id` / `sd_id` aus der Upload-Antwort, falls vorhanden; sonst keine Kennung | echte Kennung oder `own:` + Zeitpunkt | `ScribeApiClient.UploadSubtitleAsync`/`PackIdOf` → `SubdlEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| tvsubtitles.net | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `TvSubtitlesUploadResult` → `TvstEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| moviesubtitles.org | HTTP 200 + Text, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `MovieSubtitlesUploadResult` → `MsubEngine.Translate` → `UploadPipeline.MarkOf` | relaxed |
+| opensubtitles.com | HTTP 200/201/409 + Grundtext, aber **keine** Upload-Kennung | `own:` + Zeitpunkt | `OsUploadResult` → `OsEngine.Translate` → `UploadPipeline.MarkSourceUploadNow` | relaxed |
 
 Alle vier Quellen schreiben also eine Quittung; bei fehlender Kennung wird die eigene `own:`-Kennung mit demselben Zeitstempel verwendet (F-M488/F-M490). SubDL ist der einzige Fall, der regelmäßig eine echte Kennung zurückliefern kann.
+
+**Gelesen wird für alle vier Quellen auf dieselbe Weise:** `Mark.IsClosed` in `Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs:1837`. Jeder eingetragene Nicht-Ablehnungs-Wert (Zeitstempel, SourceId, UploadId, Fingerprint oder MtimeUnix) qualifiziert; eine leere Zeile oder eine Ablehnung ist keine Quittung. Es gibt keinen Sonderweg je Engine und keine Formatprüfung, die eine Quelle anders lesen würde als die anderen — der Upload-Gate sowie jede Lesestelle gehen über `SourceStore.TrackMarkAt`/`TrackMark` → `MarkOf` → `Mark.IsClosed`.
 
 ## Was NICHT dazugehört
 
