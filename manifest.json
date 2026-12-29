@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.28",
-        "changelog": "v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen (F-M1216).",
+        "version": "12.4.4.29",
+        "changelog": "v12.4.4.29: the upload no longer runs empty: seeder and pipeline ask the same stream snapshot, so a track the seeder counts as open cannot silently fall out of the loop (F-M1218); the restored recovery fires are logged in local time.",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.28-dev/Jellyfin.Plugin.SubdlSync_12.4.4.28.zip",
-        "checksum": "b829098e024a774d6048c6ef67af5f55",
-        "timestamp": "2026-12-29T14:45:04Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.29-dev/Jellyfin.Plugin.SubdlSync_12.4.4.29.zip",
+        "checksum": "8a7e288233656ea078a24104bd1e3695",
+        "timestamp": "2026-12-29T15:51:30Z"
       }
     ]
   }
