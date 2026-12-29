@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T163 / ST-22: a season goes up as ONE pack — but only when the season is complete and
+// ST-22_T / ST-22: a season goes up as ONE pack — but only when the season is complete and
 // every episode passed the gates the single path applies.
 //
 // THE RULES THE OPERATOR SET (01.11.2026):

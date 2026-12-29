@@ -54,15 +54,15 @@ internal static class FitRun
         BracketGroupChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T561: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (UP-51) ===");
+        Console.WriteLine("=== UP-51_T3: ein stehengebliebener Rest ueber drei Minuten wird lokal gefunden (UP-51) ===");
         LocalResidualChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T562: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (DL-09) ===");
+        Console.WriteLine("=== DL-09_T: Altkodierungen werden gelesen, nicht zu Ersatzzeichen (DL-09) ===");
         EncodingFallbackChecks();
 
         Console.WriteLine();
-        Console.WriteLine("=== T563: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (DL-27) ===");
+        Console.WriteLine("=== DL-27_T: die Grossbuchstaben-Regel gilt nur, wenn die Datei Kleinbuchstaben kennt (DL-27) ===");
         CasingRuleChecks();
 
         string goodMkv = "/data/movies/Better.Call.Saul/S01/Better.Call.Saul.S01E04.720p.HDTV.X264-MRSK.mkv";
@@ -507,7 +507,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T561 (UP-51): der Betreiber hoerte bei Minute 53 „about a second or little more out of
+    /// UP-51_T3: der Betreiber hoerte bei Minute 53 „about a second or little more out of
     /// sync". Der Hauptweg kann das nicht finden — sein kleinstes Segment ist ein Zwölftel der
     /// Zeilen, hier also mehrere Minuten — und er verwirft die ganze Datei, wenn der Beweis fehlt.
     /// Der Restabgleich sucht danach in Fenstern von drei Minuten, verlangt aber, dass ZWEI
@@ -630,7 +630,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T562 (DL-09): Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
+    /// DL-09_T: Seitenwagen aus der Bibliothek liegen haeufig in einer Altkodierung. Der
     /// Leser muss sie zurueckgewinnen, sonst verliert die Geraeuschregel die Buchstaben und der
     /// Textweg findet keine Anker — gemessen an einer russischen Datei: 1.547 Zeilen, 31 Anker.
     /// </summary>
@@ -761,7 +761,7 @@ internal static class FitRun
     }
 
     /// <summary>
-    /// T563 (DL-27): Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
+    /// DL-27_T: Arabisch, Hebraeisch, Chinesisch, Japanisch, Koreanisch und Thai kennen keine
     /// Kleinschreibung. Die Regel „kein Kleinbuchstabe = Lautwort" verwirft dort jede Dialogzeile.
     /// Gemessen an einer arabischen Datei: 1.407 Zeilen, 1 Anker — nach der Aenderung 1.407 Anker.
     /// </summary>

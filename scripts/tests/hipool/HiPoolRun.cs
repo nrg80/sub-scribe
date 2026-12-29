@@ -8,7 +8,7 @@
 // without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 // PARTICULAR PURPOSE. See the GNU General Public License for more details.
 //
-// T201 / UP-41: the hearing-impaired pool is walked, and it carries the main
+// UP-41_T4 / UP-41: the hearing-impaired pool is walked, and it carries the main
 // track when the regular pool runs dry.
 //
 // WHY THE WIRING IS ASSERTED. The two defects this repairs were both invisible to

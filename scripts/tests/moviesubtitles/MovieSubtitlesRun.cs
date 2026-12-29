@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 
-// T228 / TM-14 (Etappe 1, 15.11.2026): the moviesubtitles.org client is driven with the pages the
+// TM-14_T7 / TM-14 (Etappe 1, 15.11.2026): the moviesubtitles.org client is driven with the pages the
 // site actually served (fixtures/, captured 15.11.2026), never with the live site — a suite that
 // touches the network cannot tell a broken parser from a broken day on their side.
 //
@@ -1212,7 +1212,7 @@ internal static class Program
             }
         }
 
-        // ---- T693 / TM-17: die Vorpruefung fragt das Formular selbst --------------------------
+        // ---- TM-17_T2 / TM-17: die Vorpruefung fragt das Formular selbst --------------------------
         // Mit Eintrag: die Nummer steht im Auftrag -> gefragt wird add.php?tvid=<Nummer>, und die
         // Antwort ist erst dann ein Ja, wenn der Sprachwaehler darin steht. Ohne Eintrag: keine
         // Nummer -> die Frage lautet weiterhin tvid=, nur mit der Nummer, die die Suche nennt.
@@ -1230,7 +1230,7 @@ internal static class Program
             && letterHandler.LastUrl!.Contains("tvid=24811", StringComparison.Ordinal),
             "url=" + letterHandler.LastUrl);
 
-        // ---- T692 / TM-17 (gemessen 19.12.2026): die Vorpruefung kann nie erfuellt sein ---------
+        // ---- TM-17_T / TM-17 (gemessen 19.12.2026): die Vorpruefung kann nie erfuellt sein ---------
         // Der Code fragt add.php?let=<Nummer> und verlangt name="lang", tvid UND "movie-". Die Seite
         // benutzt "let" als Buchstabenliste und kennt "movie-" auf der Formularseite nicht. Beide
         // Fixtures stammen von der echten Seite; hier wird nur gezaehlt, nichts geaendert.
@@ -1355,7 +1355,7 @@ internal static class Program
         }
     }
 
-    /// <summary>T693: antwortet auf jede Anfrage mit EINER Seite — fuer die Formularfrage.</summary>
+    /// <summary>TM-17_T2: antwortet auf jede Anfrage mit EINER Seite — fuer die Formularfrage.</summary>
     private sealed class FormPageHandler : HttpMessageHandler
     {
         private readonly string _html;

@@ -2137,7 +2137,7 @@ internal static class Program
                 .Contains("PackSeasonStore.StillImpossibleAny(", StringComparison.Ordinal)
             && store657.Contains("public static bool StillImpossibleAny(", StringComparison.Ordinal));
 
-        // --- T754 (UP-50): die Adresse entsteht in einer reinen Funktion ---------------------------------
+        // --- UP-50_T3: die Adresse entsteht in einer reinen Funktion ---------------------------------
         var wz1187 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
         Check("UP-50: die wyzie-Adresse ist ohne Netz pruefbar und traegt die Sprache an EINER Stelle",
             wz1187.Contains("public static string SearchUrl(", StringComparison.Ordinal)
@@ -2145,7 +2145,7 @@ internal static class Program
             && wz1187.Split("public static string SearchUrl(").Length == 2,
             "der Aufbau der Adresse steht doppelt oder gar nicht als reine Funktion");
 
-        // --- T757 (UP-49): kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit ----------------------
+        // --- UP-49_T4: kein Auftrag, keine Zeile fuer einen Titel ohne Arbeit ----------------------
         var seed1191 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("UP-49: ein Titel ohne Arbeit hinterlaesst im Seeder keine Zeile",
             seed1191.Contains("ausstiege.Add(zeile);", StringComparison.Ordinal)
@@ -2153,7 +2153,7 @@ internal static class Program
             && seed1191.Contains("List<string>? ausstiege = null)", StringComparison.Ordinal),
             "die Ausstiegsgruende werden weiter sofort geschrieben, auch fuer Titel ohne Arbeit");
 
-        // --- T755 (UP-50): eine Anfrage je Seite und Quelle, nicht je Sprache -----------------------
+        // --- UP-50_T4: eine Anfrage je Seite und Quelle, nicht je Sprache -----------------------
         var dl1185 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/DownloadPipeline.cs"));
         Check("UP-50: die Sprachen einer Seite gehen in EINER Anfrage je Quelle hinaus",
             dl1185.Contains("foreach (bool variante in new[] { false, true })", StringComparison.Ordinal)
@@ -2162,7 +2162,7 @@ internal static class Program
             && !dl1185.Contains("foreach ((string lang, bool variante) in frageListe)", StringComparison.Ordinal),
             "die Pipeline fragt weiter je Sprache und Quelle einzeln");
 
-        // --- T758 (TM-19): ohne Kennung 1 / 7 / 30 Tage warten, dann erst "nie hochgeladen" ------------
+        // --- TM-19_T: ohne Kennung 1 / 7 / 30 Tage warten, dann erst "nie hochgeladen" ------------
         var titelstore = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
         Check("TM-19: der Titel ohne Kennung wartet 1, 7 und 30 Tage statt sofort zu schliessen",
             titelstore.Contains("public static readonly TimeSpan[] NoIdLadder", StringComparison.Ordinal)
@@ -2196,7 +2196,7 @@ internal static class Program
             && titelstore.Contains("row.Closings >= NoIdLadder.Length", StringComparison.Ordinal),
             "die Marke kommt erst nach der Sperrfrage oder gar nicht");
 
-        // --- T759 (UP-16): der Upload-Name geht im Release-Stil raus --------------------------------
+        // --- UP-16_T: der Upload-Name geht im Release-Stil raus --------------------------------
         string hashT759 = "0123456789abcdef0123456789abcdef";
         Check("UP-16: der Upload-Name traegt Release, Kennung und Sprache im Release-Stil",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SendFileName(
@@ -2223,7 +2223,7 @@ internal static class Program
             == "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bit.x265-Rapta",
             "MovieBase baut aus Titel/Jahr/Marks oder faellt auf den Release-Namen zurueck");
 
-        // --- T760 (UP-16): Serienname traegt den Serientitel vorn -----------------------------------
+        // --- UP-16_T2: Serienname traegt den Serientitel vorn -----------------------------------
         Check("UP-16: der Serienname beginnt mit dem Serientitel, nicht mit dem Dateinamen",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace")
                 == "Foundation.S01E01"
@@ -2235,7 +2235,7 @@ internal static class Program
                 == "Foundation.S01E01.tt8887436.eng.srt",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.SeriesBase("Foundation", 1, 1, "S01E01 - The Emperor's Peace"));
 
-        // --- T761 (UP-16): Release-Gruppe schliesst den Namen ab ------------------------------------
+        // --- UP-16_T3: Release-Gruppe schliesst den Namen ab ------------------------------------
         Check("UP-16: die Release-Gruppe haengt am letzten Glied, ein Bindestrich im Titel zaehlt nicht",
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
                 "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta") == "Rapta"
@@ -2247,7 +2247,7 @@ internal static class Program
             Jellyfin.Plugin.SubScribe.Sources.SourceNeutral.ReleaseGroup(
                 "Descendants.Wicked.Wonderland.2026.1080p.WEBRip.10bits.x265-Rapta"));
 
-        // --- T765 (UP-17): Pack-ZIP kurz, Pack-Mitglied und Einzelfolge tragen Release-Form, IMDb id und Sprache
+        // --- UP-17_T: Pack-ZIP kurz, Pack-Mitglied und Einzelfolge tragen Release-Form, IMDb id und Sprache
         string hashT765 = "0123456789abcdef0123456789abcdef";
         Check("UP-17: der Pack-ZIP-Name ist kurz",
             SeasonPack.Name("tt33282920", 1, "eng") == "tt33282920.S01.eng"
@@ -2281,14 +2281,14 @@ internal static class Program
             && SeasonPack.Name("tt33282920", 1, "eng").Length < 50,
             "zu langer Mitglieds-Name verliert die Gruppe oder faellt auf die neutrale Form zurueck; Pack-ZIP ist immer kurz");
 
-        // --- T756 (UP-50): subsource fragt die Liste, nicht je Sprache --------------------------------
+        // --- UP-50_T5: subsource fragt die Liste, nicht je Sprache --------------------------------
         var sub1189 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subsource/SubsourceEngine.cs"));
         Check("UP-50: subsource fragt die Sprachliste in EINER Anfrage",
             sub1189.Contains("new List<string?> { string.Join(\",\", sprachen) }", StringComparison.Ordinal)
             && !sub1189.Contains("sprachen.Select(s => (string?)s).ToList()", StringComparison.Ordinal),
             "der Motor legt weiter eine Anfrage je Sprache an");
 
-        // --- T752 (UP-50) + T753 (UP-50): die Zeile nennt, was gefragt wurde -----------------------
+        // --- UP-50_T + UP-50_T2: die Zeile nennt, was gefragt wurde -----------------------
         var wz1186 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieClient.cs"));
         Check("UP-50: \"no candidates for [...]\" nennt die gefragten Sprachen, nicht die regulaere Liste",
             dl1185.Contains("var gefragtSprachen = new System.Collections.Generic.SortedSet<string>", StringComparison.Ordinal)
@@ -2300,7 +2300,7 @@ internal static class Program
             wz1186.Contains("wyzie search: \" + adresse.Replace(_key, \"***\", StringComparison.Ordinal)", StringComparison.Ordinal),
             "der Aufruf ist im Log nicht nachlesbar");
 
-        // --- T751 (UP-49): auch die Absagen werden einmal je Scan geladen ---------------------------------
+        // --- UP-49_T3: auch die Absagen werden einmal je Scan geladen ---------------------------------
         var absage1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/SourceRefusalStore.cs"));
         var seeder1184 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("UP-49: die Absagen kommen aus dem Scan-Index statt aus einer Praefix-Suche",
@@ -2311,7 +2311,7 @@ internal static class Program
             && seeder1184.Contains("SourceRefusalStore.EndScanRefusals();", StringComparison.Ordinal),
             "die Absage-Tabelle wird weiter je Spur und Quelle durchsucht");
 
-        // --- T750 (UP-49): die Marken werden EINMAL je Scan geladen ---------------------------------
+        // --- UP-49_T2: die Marken werden EINMAL je Scan geladen ---------------------------------
         var speicher1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         var seeder1183 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
         Check("UP-49: ein Index je Scan statt einer Abfrage je Datei",
@@ -2324,7 +2324,7 @@ internal static class Program
                < seeder1183.IndexOf("foreach (var item in itemListe)", StringComparison.Ordinal),
             "der Index steht nicht um die Datei-Schleife");
 
-        // --- T749 (SR-45): entschieden wird ueber Pack und Sprache, nicht ueber eine Spur ---------
+        // --- SR-45_T4: entschieden wird ueber Pack und Sprache, nicht ueber eine Spur ---------
         var fuell1182 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("SR-45: das Pack und die Sprache entscheiden, nicht eine einzelne Spur",
             fuell1182.Contains("SR-45", StringComparison.Ordinal)
@@ -2333,7 +2333,7 @@ internal static class Program
             && fuell1182.Contains("none of the {Count} track(s) of this language qualifies", StringComparison.Ordinal),
             "eine Spur-Absage steht noch im Fueller");
 
-        // --- T748 (SR-45/SR-45): Staffel-Urteile tragen keine Regel-Fassung mehr, aber alte Zeilen passen weiter
+        // --- SR-45_T3 (SR-45/SR-45): Staffel-Urteile tragen keine Regel-Fassung mehr, aber alte Zeilen passen weiter
         var speicher1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var plan1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var koord1180 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
@@ -2345,7 +2345,7 @@ internal static class Program
             && !plan1180.Contains("PackSeasonStore.SeasonVerdictSignature(", StringComparison.Ordinal),
             "die Fassung haengt noch an den Staffel-Urteilen");
 
-        // --- T747 (SR-45/SR-45): alte Fuell-Urteile passen weiter, obwohl der Zuschlag wieder weg ist
+        // --- SR-45_T2 (SR-45/SR-45): alte Fuell-Urteile passen weiter, obwohl der Zuschlag wieder weg ist
         var speicher1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         var koord1179 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         Check("SR-45/SR-45: Fuell-Urteile tragen keine Regel-Fassung mehr, alte Zeilen passen trotzdem",
@@ -2357,7 +2357,7 @@ internal static class Program
             && koord1179.Contains("signatur!,", StringComparison.Ordinal),
             "der Zuschlag haengt noch an den Fuell-Urteilen");
 
-        // --- T746 (SR-46): jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
+        // --- SR-46_T3: jede Folge eines Paares meldet ihren eigenen Verbrauch ------------------
         var fuell1178 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         Check("SR-46: die Vorbereitung misst je Folge, nicht nur je Paar",
             fuell1178.Contains("SR-46", StringComparison.Ordinal)
@@ -2365,7 +2365,7 @@ internal static class Program
             && fuell1178.Contains("GC.GetTotalAllocatedBytes(false)", StringComparison.Ordinal),
             "die Folgen-Probe fehlt");
 
-        // --- T745 (SR-41/RS-06): drei Aussetzer im Fenster legen eine Quelle fuer den Rest des Laufs still ---
+        // --- RS-06_T2 (SR-41/RS-06): drei Aussetzer im Fenster legen eine Quelle fuer den Rest des Laufs still ---
         var wacheSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/StrikeGuardEngine.cs"));
         var regSrc1177 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/SourceRegistry.cs"));
         Check("SR-41/RS-06: drei Aussetzer im API-Takt-Fenster sind die Regel",
@@ -2524,7 +2524,7 @@ internal static class Program
             nTransientGeworfen && !nTransientWache.SetAside,
             $"thrown={nTransientGeworfen}, SetAside={nTransientWache.SetAside}");
 
-        // --- T310 (SR-05, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
+        // --- SR-05_T (SR-05, zurueckgezogen am 26.12.2026, Betreiber: "Punkt 5 ok") ----------------
         // Die billige Vorpruefung der Pack-Phase ist entfallen: der Steckbrief sagt vorher, welche
         // Sprache in welcher Datei steckt, und die Fuellschleife meldet eine Folge, die nicht
         // beitreten kann, mit ihrem Grund. Geprueft wird, dass die zweite Lesestelle nicht
@@ -2532,7 +2532,7 @@ internal static class Program
         var koord310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"));
         var vertrag310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/IPackFiller.cs"));
         var fuell310 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
-        Check("T310/SR-05: die Vorpruefung der Pack-Phase ist entfallen",
+        Check("SR-05_T/SR-05: die Vorpruefung der Pack-Phase ist entfallen",
             !koord310.Contains("_filler.EpisodeCannotJoin(", StringComparison.Ordinal)
             && !vertrag310.Contains("EpisodeCannotJoin", StringComparison.Ordinal)
             && !fuell310.Contains("public bool EpisodeCannotJoin(", StringComparison.Ordinal),
@@ -4393,13 +4393,13 @@ internal static class Program
                         StringComparison.Ordinal));
 
                 // SR-46: Serien tragen ihr Jahr in den SubDL-Suchweg.
-                Check("Serien tragen ihr Jahr in den SubDL-Suchweg (SR-46/T772)",
+                Check("Serien tragen ihr Jahr in den SubDL-Suchweg (SR-46/SR-46_T4)",
                     downloadSource.Contains("int? suchJahr = MediaNameParser.Parse(mediaPath).Year", StringComparison.Ordinal)
                     && downloadSource.Contains("(item as Episode)?.Series?.ProductionYear", StringComparison.Ordinal)
                     && downloadSource.Contains("SearchRequestFor(", StringComparison.Ordinal));
 
                 // SR-46: eine falsch gemerkte tvst-Seriennummer wird geloescht, bevor sie fuehrt.
-                Check("gespeicherte tvst-Seriennummer wird gegen die Jahresliste geprueft und bei Nicht-Passung geloescht (SR-46/T773)",
+                Check("gespeicherte tvst-Seriennummer wird gegen die Jahresliste geprueft und bei Nicht-Passung geloescht (SR-46/SR-46_T5)",
                     uploadSource.Contains("VerifiedTvstShowIdAsync(", StringComparison.Ordinal)
                     && uploadSource.Contains("Registry.ClearTvstShowId(mediaHash, mediaPath)", StringComparison.Ordinal)
                     && uploadSource.Contains("_tvstClient.ShowYearsAsync(ct)", StringComparison.Ordinal),
@@ -7157,7 +7157,7 @@ internal static class Program
             "Ordnung im Endpunkt geprueft");
 
 
-        // ---- QA-06 (T591): a foreign body is read only up to a limit --------------------------
+        // ---- QA-06 (QA-06_T): a foreign body is read only up to a limit --------------------------
         using (var announced = new HttpResponseMessage(HttpStatusCode.OK)
                {
                    Content = new ByteArrayContent(Array.Empty<byte>()),
@@ -7211,7 +7211,7 @@ internal static class Program
             "eine Stelle liest noch ohne Grenze");
 
 
-        // ---- QA-06 (T592): ein gemeinsames Tor, eine lueckenlose Freigabe ---------------------
+        // ---- QA-06 (QA-06_T2): ein gemeinsames Tor, eine lueckenlose Freigabe ---------------------
         string body970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/BodyLimit.cs"));
         string log970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Api/LogSafe.cs"));
         string lock970 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/PipelineRunLock.cs"));
@@ -7244,7 +7244,7 @@ internal static class Program
             "ein Lauf uebergibt die Freigabe nicht");
 
 
-        // ---- ST-08 (T593): ein Verzeichnis-Blick je Item -------------------------------------
+        // ---- ST-08 (ST-08_T): ein Verzeichnis-Blick je Item -------------------------------------
         string cov971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/SubtitleCoverage.cs"));
         string reg971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         string seed971 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSeeder.cs"));
@@ -7289,7 +7289,7 @@ internal static class Program
             "FindLooseSrts liest weiterhin selbst");
 
 
-        // ---- UP-40 (T594): ein Urteil nennt den Grund seiner Ungueltigkeit --------------------
+        // ---- UP-40 (UP-40_T3): ein Urteil nennt den Grund seiner Ungueltigkeit --------------------
         string store972 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/PackSeasonStore.cs"));
         Check(
             "UP-40: der Fingerabdruck hat acht Stellen",
@@ -7314,7 +7314,7 @@ internal static class Program
             "Log-Zeile fehlt");
 
 
-        // ---- UP-34 (T595): ein Ankunftslauf behaelt seine Kennungen -----------------------------
+        // ---- UP-34 (UP-34_T): ein Ankunftslauf behaelt seine Kennungen -----------------------------
         string disp973 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
         int cut = disp973.IndexOf("_cycleActive = true;", StringComparison.Ordinal);
         int end = cut > 0 ? disp973.IndexOf("var eventDirection", cut, StringComparison.Ordinal) : -1;
@@ -7335,7 +7335,7 @@ internal static class Program
             "Nachlauf-Uebergabe fehlt");
 
 
-        // ---- UP-44 (T596): eine Marke ohne Kennung schliesst keine Staffel -----------------------
+        // ---- UP-44 (UP-44_T): eine Marke ohne Kennung schliesst keine Staffel -----------------------
         string reg975 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check(
             "UP-44: HasPack prueft die Belegbarkeit",
@@ -7353,7 +7353,7 @@ internal static class Program
             "Log-Zeile fehlt");
 
 
-        // ---- ST-24 (T597): die Titelsperre steigt in Stufen -------------------------------------
+        // ---- ST-24 (ST-24_T): die Titelsperre steigt in Stufen -------------------------------------
         string tfs974 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/TitleFailureStore.cs"));
         Check(
             "ST-24: die Kaskade steht bei 5, 30 und 90 Tagen",
@@ -7373,7 +7373,7 @@ internal static class Program
             "Stufe wird nicht gezaehlt");
 
 
-        // ---- UP-44 (T598): die Marke sagt "hochgeladen", die Kennung kommt spaeter ----------------
+        // ---- UP-44 (UP-44_T2): die Marke sagt "hochgeladen", die Kennung kommt spaeter ----------------
         Check(
             "UP-44: der Pack-Name wird nicht mehr als Kennung eingetragen",
             !ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/SeasonPackCoordinator.cs"))
@@ -7391,7 +7391,7 @@ internal static class Program
             "Kennung entscheidet weiterhin ueber den Beleg");
 
 
-        // ---- UP-42 (T599): die Quittung wird je Folge gelesen ------------------------------------
+        // ---- UP-42 (UP-42_T): die Quittung wird je Folge gelesen ------------------------------------
         string pipe977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         string reg977 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check(
@@ -8368,10 +8368,10 @@ internal static class Program
             && silentBody.Contains("ResetFireCountsForDirection(upload)", StringComparison.Ordinal)
             && !triggerCycleBody.Contains("ResetFireCounts", StringComparison.Ordinal),
             "der Reset sitzt nicht am richtigen Ort");
-        Check("RS-11/T770: Ankunftslauf setzt die Zaehler nicht zurueck",
+        Check("RS-11/RS-11_T3: Ankunftslauf setzt die Zaehler nicht zurueck",
             !triggerCycleBody.Contains("arrival-followup", StringComparison.Ordinal),
             "TriggerCycle erkennt arrival-followup als regulaeren Lauf");
-        Check("RS-11/T771: geplanter Feuerlauf setzt die Zaehler nicht zurueck",
+        Check("RS-11/RS-11_T4: geplanter Feuerlauf setzt die Zaehler nicht zurueck",
             triggerCycleBody.Contains("(onlySources?.Count ?? 0) == 0", StringComparison.Ordinal),
             "TriggerCycle setzt auch bei nicht-leerem SR-24-Scope zurueck");
         Check("RS-11: die Zaehler reisen in recovery-fires.json",
@@ -8393,7 +8393,7 @@ internal static class Program
             "ein Feld, das Speichern oder die Worker-Zeile fehlt");
 
         // RS-11 (Betreiber 29.12.2026: "Nur anstehende zaehlen" und "Alles loggen, debug level").
-        Check("RS-11/T774: der Controller meldet je Richtung und Topf, was ansteht",
+        Check("RS-11/RS-11_T5: der Controller meldet je Richtung und Topf, was ansteht",
             status1213.Contains("FirePending = new", StringComparison.Ordinal)
             && status1213.Contains("TryDirectionFires(upload: false,", StringComparison.Ordinal)
             && status1213.Contains("TryDirectionFires(upload: true,", StringComparison.Ordinal)
@@ -8402,61 +8402,61 @@ internal static class Program
             && status1213.Contains("pendingUploadDay = pendingUploadDayUtc != default ? 1 : 0", StringComparison.Ordinal)
             && status1213.Contains("pendingUploadHour = pendingUploadHourUtc != default ? 1 : 0", StringComparison.Ordinal),
             "FirePending oder die vier Topf-Umformungen fehlen");
-        Check("RS-11/T774: die Berechnung landet auf Debug im Log",
+        Check("RS-11/RS-11_T5: die Berechnung landet auf Debug im Log",
             status1213.Contains("_logger.LogDebug(", StringComparison.Ordinal)
             && status1213.Contains("(RS-11).", StringComparison.Ordinal),
             "die Debug-Zeile fehlt");
-        Check("RS-11/T774: die Seite zeigt nur anstehende Feuer",
+        Check("RS-11/RS-11_T5: die Seite zeigt nur anstehende Feuer",
             seite1213n5.Contains("<h3>Next activities</h3>", StringComparison.Ordinal)
             && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
             && !seite1213n5.Contains("Recovery fires pending", StringComparison.Ordinal)
             && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)
             && !seite1213n5.Contains("' of ' + fc.DownloadDayMax", StringComparison.Ordinal),
             "die Seite zeigt nicht die Next-activities-Ueberschrift oder enthaelt noch alte Zaehler-Prosa");
-        Check("RS-11/T774: die Seite baut die Termine als echte Tabelle",
+        Check("RS-11/RS-11_T5: die Seite baut die Termine als echte Tabelle",
             seite1213n5.Contains("<table>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Kind</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
             "die Tabelle mit sichtbarem Kopf fehlt");
-        Check("RS-11/T774: die alten Zaehler und Deckel bleiben im Endpunkt",
+        Check("RS-11/RS-11_T5: die alten Zaehler und Deckel bleiben im Endpunkt",
             status1213.Contains("FireCounts = new", StringComparison.Ordinal)
             && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
             "FireCounts ist aus der Antwort verschwunden");
-        Check("RS-11-Nachtrag/T774 (a): der Dispatcher merkt die Ankunfts-Faelligigkeit und loescht sie wieder",
+        Check("RS-11-Nachtrag/RS-11_T5 (a): der Dispatcher merkt die Ankunfts-Faelligigkeit und loescht sie wieder",
             disp1213.Contains("_arrivalDueUtc = DateTime.UtcNow + DebounceWindow", StringComparison.Ordinal)
             && disp1213.Contains("_arrivalDueUtc = null", StringComparison.Ordinal),
             "die Ankunfts-Faelligigkeit wird nicht gesetzt oder nicht geloescht");
-        Check("RS-11-Nachtrag/T774 (b): GetArrivalFire prueft Armierung und Zukunft",
+        Check("RS-11-Nachtrag/RS-11_T5 (b): GetArrivalFire prueft Armierung und Zukunft",
             disp1213.Contains("public (bool Download, bool Upload, DateTime? Due) GetArrivalFire()", StringComparison.Ordinal)
             && disp1213.Contains("if (!_timerArmed || _arrivalDueUtc == null || _arrivalDueUtc.Value <= DateTime.UtcNow)", StringComparison.Ordinal),
             "GetArrivalFire prueft nicht beide Bedingungen");
-        Check("RS-11-Nachtrag/T774 (c): die Worker-Antwort traegt das Ankunftsfeuer je Richtung",
+        Check("RS-11-Nachtrag/RS-11_T5 (c): die Worker-Antwort traegt das Ankunftsfeuer je Richtung",
             status1213.Contains("FireArrival = new", StringComparison.Ordinal)
             && status1213.Contains("GetArrivalFire()", StringComparison.Ordinal),
             "FireArrival oder sein Auslesen fehlt");
-        Check("RS-11-Nachtrag/T774 (d): die Seite zeigt das Ankunftsfeuer NICHT mehr als Prosa (steht als Tabelle)",
+        Check("RS-11-Nachtrag/RS-11_T5 (d): die Seite zeigt das Ankunftsfeuer NICHT mehr als Prosa (steht als Tabelle)",
             !seite1213n5.Contains("Arrival fire pending: ", StringComparison.Ordinal),
             "die Ankunfts-Prosa ist noch da");
 
         // RS-11-Nachtrag 2 (Betreiber 29.12.2026: "Scheduled/refetch fire ... mit Datum ... Listen").
         var koord1216n2 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
-        Check("RS-11-Nachtrag 2/T774 (a): GetNextRefetchFire existiert und liefert bei OnArrival/Manual null",
+        Check("RS-11-Nachtrag 2/RS-11_T5 (a): GetNextRefetchFire existiert und liefert bei OnArrival/Manual null",
             koord1216n2.Contains("public DateTime? GetNextRefetchFire()", StringComparison.Ordinal)
             && koord1216n2.Contains("effective is UpdateInterval.OnArrival || effective == UpdateInterval.Manual", StringComparison.Ordinal)
             && koord1216n2.Contains("return null;", StringComparison.Ordinal),
             "GetNextRefetchFire ist nicht vorhanden oder prueft OnArrival/Manual nicht");
-        Check("RS-11-Nachtrag 2/T774 (b): der Controller traegt FireNext und nutzt GetNextRefetchFire",
+        Check("RS-11-Nachtrag 2/RS-11_T5 (b): der Controller traegt FireNext und nutzt GetNextRefetchFire",
             status1213.Contains("FireNext = ", StringComparison.Ordinal)
             && status1213.Contains("GetNextRefetchFire()", StringComparison.Ordinal),
             "FireNext oder der Aufruf von GetNextRefetchFire fehlen");
-        Check("RS-11-Nachtrag 2/T774 (c): die Seite liest FireNext und baut daraus eine Tabelle",
+        Check("RS-11-Nachtrag 2/RS-11_T5 (c): die Seite liest FireNext und baut daraus eine Tabelle",
             seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
             && seite1213n5.Contains("<table>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
             "die Seite zeigt FireNext nicht als Tabelle");
-        Check("RS-11-Nachtrag 2/T774 (d): die Tabelle wird nur bei Inhalt aufgebaut und sortiert nach Zeit",
+        Check("RS-11-Nachtrag 2/RS-11_T5 (d): die Tabelle wird nur bei Inhalt aufgebaut und sortiert nach Zeit",
             seite1213n5.Contains("if (hasFireNext)", StringComparison.Ordinal)
             && seite1213n5.Contains("fireNext.slice().sort", StringComparison.Ordinal)
             && seite1213n5.Contains("a.At.localeCompare(b.At)", StringComparison.Ordinal),
@@ -8464,19 +8464,19 @@ internal static class Program
 
         // RS-11-Nachtrag 3 (Betreiber 29.12.2026: "die restlichen Jobs ... in die Tabelle einpflegen").
         var koord1216n3 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
-        Check("RS-11-Nachtrag 3/T774 (a): GetNextDatabaseRefreshFire existiert und prueft PruneMode plus Deferral",
+        Check("RS-11-Nachtrag 3/RS-11_T5 (a): GetNextDatabaseRefreshFire existiert und prueft PruneMode plus Deferral",
             koord1216n3.Contains("public DateTime? GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
             && koord1216n3.Contains("Configuration.PruneMode.Weekly", StringComparison.Ordinal)
             && koord1216n3.Contains("Configuration.PruneMode.Monthly", StringComparison.Ordinal)
             && koord1216n3.Contains("Configuration.PruneMode.Yearly", StringComparison.Ordinal)
             && koord1216n3.Contains("_pruneDeferredUntil", StringComparison.Ordinal),
             "GetNextDatabaseRefreshFire ist nicht vorhanden oder prueft Modus/Deferral nicht");
-        Check("RS-11-Nachtrag 3/T774 (b): GetNextOshashRefreshFire existiert und nutzt RandomOshashTime",
+        Check("RS-11-Nachtrag 3/RS-11_T5 (b): GetNextOshashRefreshFire existiert und nutzt RandomOshashTime",
             koord1216n3.Contains("public DateTime? GetNextOshashRefreshFire()", StringComparison.Ordinal)
             && koord1216n3.Contains("RandomOshashTime", StringComparison.Ordinal)
             && koord1216n3.Contains("_oshashDeferredUntil", StringComparison.Ordinal),
             "GetNextOshashRefreshFire ist nicht vorhanden oder nutzt nicht den OSHash-Anker");
-        Check("RS-11-Nachtrag 3/T774 (c): der Controller traegt database/oshash/postprocess und ruft beide Methoden",
+        Check("RS-11-Nachtrag 3/RS-11_T5 (c): der Controller traegt database/oshash/postprocess und ruft beide Methoden",
             status1213.Contains("GetNextDatabaseRefreshFire()", StringComparison.Ordinal)
             && status1213.Contains("GetNextOshashRefreshFire()", StringComparison.Ordinal)
             && status1213.Contains("\"database\"", StringComparison.Ordinal)
@@ -8484,7 +8484,7 @@ internal static class Program
             && status1213.Contains("\"postprocess\"", StringComparison.Ordinal)
             && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
             "die drei neuen Eintraege oder ihre Bedingungen fehlen");
-        Check("RS-11-Nachtrag 3/T774 (d): die Seite führt je Kind Lang- und Kurzform",
+        Check("RS-11-Nachtrag 3/RS-11_T5 (d): die Seite führt je Kind Lang- und Kurzform",
             seite1213n5.Contains("var subdlKindPair = function", StringComparison.Ordinal)
             && seite1213n5.Contains("'day'", StringComparison.Ordinal)
             && seite1213n5.Contains("'1d-rec'", StringComparison.Ordinal)
@@ -8819,7 +8819,7 @@ internal static class Program
             && !upload1101[kopf1101..ende1101].Contains("UploadedPairsOfEpisode(", StringComparison.Ordinal),
             "ein zweiter Beleg wurde eingebaut");
 
-        // T684 / UP-44: eine neu angelegte Spurzeile traegt ihre Kennung, sonst findet die Marke
+        // UP-44_T4 / UP-44: eine neu angelegte Spurzeile traegt ihre Kennung, sonst findet die Marke
         // ihr Subjekt nie (gemessen 19.12.2026 auf jf-test: subjects=0 → NOTHING, waehrend das Log
         // "recorded right away" meldete).
         string registryQuelle1104 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
@@ -8835,7 +8835,7 @@ internal static class Program
             "UP-44: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-44", StringComparison.Ordinal),
             "UP-44 fehlt in Kapitel 03");
-        // T686 / UP-52: der Nachlauf haelt abgelehnte Zeilen nicht mehr gegen alle eigenen
+        // UP-52_T2 / UP-52: der Nachlauf haelt abgelehnte Zeilen nicht mehr gegen alle eigenen
         // Uploads (18,4 s je Zeile, null Treffer in 1.244 gemessenen Zeilen).
         var ppFenster = upload1101;
         int ppStart = ppFenster.IndexOf("Upload postprocessing: fetched", StringComparison.Ordinal);
@@ -8853,7 +8853,7 @@ internal static class Program
             "UP-52: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-52", StringComparison.Ordinal),
             "UP-52 fehlt in Kapitel 03");
-        // T687 / UP-44: ein Primaerschluessel wird nie geaendert (EF Core verweigert es, und der
+        // UP-44_T5 / UP-44: ein Primaerschluessel wird nie geaendert (EF Core verweigert es, und der
         // Upload-Lauf ist am 19.12.2026 auf prod genau daran gestorben).
         int f1107 = registryQuelle1104.IndexOf("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal);
         string f1107Block = f1107 >= 0
@@ -8874,7 +8874,7 @@ internal static class Program
             "UP-44: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-44", StringComparison.Ordinal),
             "UP-44 fehlt in Kapitel 03");
-        // T688 / UP-42: die Quittung wird als PAAR geschrieben und gelesen (Regel von vor Schema 20).
+        // UP-42_T3 / UP-42: die Quittung wird als PAAR geschrieben und gelesen (Regel von vor Schema 20).
         var storeQuelle1108 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(
             "UP-42: der Schreibpfad faellt auf das Paar zurueck",
@@ -8888,7 +8888,7 @@ internal static class Program
             "UP-42: die Spezifikation nennt die Regel",
             ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-42", StringComparison.Ordinal),
             "UP-42 fehlt in Kapitel 03");
-        // T689 / UP-44: die Marke lebt notfalls am reinen Schluessel (ohne Spur- oder Dateizeile).
+        // UP-44_T6 / UP-44: die Marke lebt notfalls am reinen Schluessel (ohne Spur- oder Dateizeile).
         var storeQuelle1109 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(
             "UP-44: der reine Schluessel wird gebildet",
@@ -8898,13 +8898,13 @@ internal static class Program
             "UP-44: ohne Zeile wird am Schluessel geschrieben",
             storeQuelle1109.Contains("subjects = new List<string> { AnchorKey(mediaHash, language, hearingImpaired) };", StringComparison.Ordinal),
             "der Schreibpfad kennt den Schluessel nicht");
-        // T690 / UP-44: eine ersetzte Spurzeile wird nicht als zweite Instanz verfolgt.
+        // UP-44_T7 / UP-44: eine ersetzte Spurzeile wird nicht als zweite Instanz verfolgt.
         var registryQuelle1110 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
         Check(
             "UP-44: der Ersatzpfad schlaegt die Kennung nach",
             registryQuelle1110.Contains("existing = _db.Tracks.FindById(neueId) ?? new TrackEntity", StringComparison.Ordinal),
             "der Ersatzpfad legt eine zweite Instanz derselben Kennung an");
-        // T691 / UP-42: die Quittung haengt an der FOLGE, nicht an der Datei.
+        // UP-42_T4 / UP-42: die Quittung haengt an der FOLGE, nicht an der Datei.
         var storeQuelle1111 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(
             "UP-42: der Folgenschluessel wird gebildet",
@@ -8924,7 +8924,7 @@ internal static class Program
             && System.Text.RegularExpressions.Regex.Matches(dispatcherSource, @"ResetFireCountsForDirection\(upload\);").Count >= 2,
             "RS-11 reset flag and guard");
 
-        // T777 / UP-40: eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle,
+        // UP-40_T4 / UP-40: eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle,
         // aber sie laesst andere Quellen offen. Der Check nutzt dabei den Titel-Lock (TM-18/ST-46)
         // und fasst den Absage-Key (subPos=-1) nicht an.
         var titleLockDir = new TempDir("title-lock");
@@ -8959,7 +8959,7 @@ internal static class Program
             titleLockDir.Dispose();
         }
 
-        // T778 / UP-42: eine Quittung gilt als gefuellt, sobald irgendein Nicht-Ablehnungs-Wert
+        // UP-42_T5 / UP-42: eine Quittung gilt als gefuellt, sobald irgendein Nicht-Ablehnungs-Wert
         // eingetragen ist; eine leere Zeile oder eine Ablehnung ist keine Quittung.
         var subdlEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
         var tvstEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
@@ -9040,7 +9040,7 @@ internal static class Program
             epDir.Dispose();
         }
 
-        // T779 / UP-42: Die Quittung wird geschrieben wie bei den anderen Quellen —
+        // UP-42_T6 / UP-42: Die Quittung wird geschrieben wie bei den anderen Quellen —
         // Zeitpunkt und/oder Kennung, auch wenn die Quelle selbst keine Kennung nennt.
         Check(
             "UP-42: der Sofort-Markierer praegt bei fehlender Quellen-Kennung eine eigene mit Zeitpunkt",
@@ -9062,7 +9062,7 @@ internal static class Program
             sourceStoreQuelle.Contains("|| (closedAt == null && string.IsNullOrEmpty(downloadId) && string.IsNullOrEmpty(uploadId))", StringComparison.Ordinal),
             "");
 
-        // T780 / UP-42: die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar.
+        // UP-42_T7 / UP-42: die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar.
         Check(
             "UP-42: SubDL liest subtitle_id/sd_id aus der Antwort und traegt eine echte Kennung",
             abgabeQuelle1007.Contains("subdlMarke = MarkOf(ergebnisse, Configuration.SubtitleProvider.Subdl,", StringComparison.Ordinal)
@@ -9099,7 +9099,7 @@ internal static class Program
             && abgabeQuelle1007.Contains("return (id, jetzt);", StringComparison.Ordinal),
             "");
 
-        // T780-Ergaenzung: der Lesefall je Quelle. Eine gefuellte Episode-Quittung gilt fuer jede
+        // UP-42_T7-Ergaenzung: der Lesefall je Quelle. Eine gefuellte Episode-Quittung gilt fuer jede
         // Spur derselben Sprache in derselben Folge — bei allen vier Upload-Quellen ueber denselben
         // Pfad (SourceStore.TrackMarkAt -> MarkOf -> Mark.IsClosed).
         var perSourceDir = new TempDir("receipt-read-per-source");
@@ -9208,7 +9208,7 @@ internal static class Program
             perSourceDir.Dispose();
         }
 
-        // T781 / UP-42: die Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar.
+        // UP-42_T8 / UP-42: die Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar.
         var uploadSource1223 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var okBlock1223 = Substring(uploadSource1223, "case { Ok: true }:", "case { SkippedItem: true }:");
         Check(
@@ -9217,7 +9217,7 @@ internal static class Program
             && okBlock1223.Contains("UP-42", StringComparison.Ordinal),
             "der Flush steht nicht im Erfolgszweig");
 
-        // --- T782 (UP-41): Lauf-Gedaechtnis je Item — gleicher Text innerhalb eines Items wird nur einmal hochgeladen
+        // --- UP-41_T3: Lauf-Gedaechtnis je Item — gleicher Text innerhalb eines Items wird nur einmal hochgeladen
         var uploadSource1224 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var itemLoopStart1224 = uploadSource1224.IndexOf("for (int itemIndex = 0; itemIndex < items.Count; itemIndex++)", StringComparison.Ordinal);
         var itemClear1224 = itemLoopStart1224 >= 0
@@ -9252,7 +9252,7 @@ internal static class Program
             && !uploadSource1224.Contains("_itemGedaechtnis[contentHash + (cand.HearingImpaired", StringComparison.Ordinal),
             "der Hash-Schluessel mischt Sprache oder HI ein");
 
-        // --- T783 (UP-43): SelfEcho wird zur geschlossenen Spur — Quittung der haltenden Quelle kopieren
+        // --- UP-43_T2: SelfEcho wird zur geschlossenen Spur — Quittung der haltenden Quelle kopieren
         var uploadSource1225 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
         var registrySource1225 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
 

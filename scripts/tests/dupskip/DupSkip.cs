@@ -110,7 +110,7 @@ internal static class DupSkip
         bool caseB = !otherSettled && otherStatus == SubtitleStatus.Rejected
             && otherReason == RejectReason.DuplicateContent;
 
-        // ---- ST-40 / T391: das gemerkte NEIN einer Quelle schliesst die SPUR dieser Quelle.
+        // ---- ST-40 / ST-40_T: das gemerkte NEIN einer Quelle schliesst die SPUR dieser Quelle.
         // Gemessen am 24.11.2026 an "Resident.Evil.2026": mst lehnt mit "film-source-id-not-usa" ab,
         // die Spur blieb offen, und die Datei wurde um 06:30, 08:12, 09:04 und 09:52 je erneut
         // entpackt und in einem ffmpeg-Pass ausgelesen — 37 Spuren, 112 DUE-Zeilen, 0 Uploads.
@@ -160,7 +160,7 @@ internal static class DupSkip
         bool looseOpenForSubdl = Jellyfin.Plugin.SubScribe.Pipeline.UploadPipeline.SidecarsNeedWorkFor(
             loose, looseMedia, SubtitleProvider.Subdl, reg);
 
-        // ---- UP-19 / T391: der Reup-Riegel. Ein Seitenwagen, dessen INHALT dieses Plugin geholt hat,
+        // ---- UP-19 / ST-40_T: der Reup-Riegel. Ein Seitenwagen, dessen INHALT dieses Plugin geholt hat,
         // ist an KEINE Quelle zurueckzugeben. Das behaltene Original (Slot 51–99) faellt schon beim
         // Einreihen durch seinen Namen heraus (DL-20); sein korrigierter Zwilling traegt andere Bytes
         // und braucht darum die Frage auf dem Inhalt. Geprueft wird der Inhalt, nicht die Quelle —
@@ -198,11 +198,11 @@ internal static class DupSkip
         }
 
         Console.WriteLine();
-        Case(closedForMst, "T391: mst-Nein schliesst die Spur fuer mst");
-        Case(stillOpenForSubdl, "T391: dieselbe Spur bleibt fuer SubDL offen");
-        Case(asksAgainOnNewText, "T391: neuer Text auf derselben Spur wird wieder gefragt");
-        Case(looseClosedForMst, "T391: Seitenwagen (Position -1) schliesst fuer mst");
-        Case(looseOpenForSubdl, "T391: Seitenwagen bleibt fuer SubDL offen");
+        Case(closedForMst, "ST-40_T: mst-Nein schliesst die Spur fuer mst");
+        Case(stillOpenForSubdl, "ST-40_T: dieselbe Spur bleibt fuer SubDL offen");
+        Case(asksAgainOnNewText, "ST-40_T: neuer Text auf derselben Spur wird wieder gefragt");
+        Case(looseClosedForMst, "ST-40_T: Seitenwagen (Position -1) schliesst fuer mst");
+        Case(looseOpenForSubdl, "ST-40_T: Seitenwagen bleibt fuer SubDL offen");
         Case(dlLockedAnySource, "UP-19: ein Fund ist an jede Quelle gesperrt (Inhalt, nicht Quelle)");
         Case(correctedLockedToo, "UP-19: der korrigierte 0x aus dem 5x ist ebenso gesperrt");
         Case(uploadedNotLocked, "UP-19: Gegenprobe — selbst Hochgeladenes bleibt frei");

@@ -8,7 +8,7 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 // PURPOSE. See the GNU General Public License for more details.
 //
-// T339 / ST-26: die Grenze zwischen Plugin und Quellen-Engine.
+// ST-26_T / ST-26: die Grenze zwischen Plugin und Quellen-Engine.
 //
 // WARUM DIESE SUITE SO MISST UND NICHT ANDERS
 //
@@ -3283,7 +3283,7 @@ internal static class Program
         Check(memoryUmfeld.Contains("LogUtil.Debug(", StringComparison.Ordinal),
             "SR-26: die Zeile steht auf Debug und erscheint damit nur im Debug-Modus");
 
-        // ---- T520 / SR-28 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank.
+        // ---- RS-22_T / SR-28 (Betreiberanweisung 03.12.2026: „Ja aber in eine eigene datenbank.
         // Vorhaltezeit 65 tage egal ob erledigt oder nicht. Was gemeldet wurde wird als erledigt
         // markiert." + „Nach 65 tagen raus. Database in den database reset und refresh mit
         // aufnehmen"): Meldeaufträge liegen in einer eigenen Datei, überleben den Lauf und werden
@@ -3901,7 +3901,7 @@ internal static class Program
             "SR-28: auch die Quota-Frist der Quelle wird ueber den Waechter gelesen");
 
         Console.WriteLine();
-        Console.WriteLine("sources: " + _checks + " Prüfungen (T339-T348, T392-T396, T452-T474, ST-26-SR-28)");
+        Console.WriteLine("sources: " + _checks + " Prüfungen (ST-26_T-ST-28_T, SR-12_T-SR-15_T4, SR-18_T-SR-32_T, ST-26-SR-28)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> SOURCES OK: " + _checks + " Prüfungen bestanden");
@@ -4584,7 +4584,7 @@ internal static class Program
             AufzeichnenderHandler.Anfragen + " Anfrage(n), davon " + AufzeichnenderHandler.UnbekanntePfade + " ohne Antwort");
 
         int t344Pruefungen = _checks - t344Start;
-        Console.WriteLine("    T344: " + t344Pruefungen + " Prüfungen in dieser Abteilung");
+        Console.WriteLine("    ST-26_T5: " + t344Pruefungen + " Prüfungen in dieser Abteilung");
     }
 
     /// <summary>
@@ -5312,7 +5312,7 @@ internal static class Program
         }
     }
     /// <summary>
-    /// SR-12 / T392: die Konto-Pflege hinter dem zweiten Vertrag — Form, Anbieter, Zugang und der Weg
+    /// SR-12 / SR-12_T: die Konto-Pflege hinter dem zweiten Vertrag — Form, Anbieter, Zugang und der Weg
     /// des Nachlaufs. Sechs Pruefungen, kein Netz: der Login geht gegen einen eigenen Handler, der die
     /// Anfrage festhaelt und eine Antwort gibt, die niemandem etwas verspricht.
     /// </summary>
@@ -5428,7 +5428,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// SR-13 / T393: die Selbstauskunft der Quellen — Form, Anbieter, Inhalt und der Weg der
+    /// SR-13 / SR-13_T: die Selbstauskunft der Quellen — Form, Anbieter, Inhalt und der Weg der
     /// Statusseite. Sieben Pruefungen, kein Netz: der Handler haelt die Anfragen fest und antwortet mit
     /// 200 und einem Rumpf, der niemandem etwas verspricht.
     /// </summary>
@@ -5565,7 +5565,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// SR-01/SR-12/SR-13 / T394: der Koordinator arbeitet ohne Quellenwissen — Kurzname aus den
+    /// SR-01/SR-12/SR-13 / SR-01_T: der Koordinator arbeitet ohne Quellenwissen — Kurzname aus den
     /// Faehigkeiten, Kontobuchhaltung und Kontingent ueber die schmalen Vertraege. Sechs Pruefungen.
     /// </summary>
     /// <param name="root">Repo-Wurzel.</param>
@@ -5654,7 +5654,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// SR-14 / T395: die Titel-Anlage als Teil des Sende-Auftrags — Vertragsform, die beiden
+    /// SR-14 / SR-14_T: die Titel-Anlage als Teil des Sende-Auftrags — Vertragsform, die beiden
     /// store-freien Nachschlagewege, und die Quelle, die das gar nicht kann. Fuenf Pruefungen.
     /// </summary>
     /// <param name="root">Repo-Wurzel.</param>

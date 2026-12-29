@@ -8,7 +8,7 @@
 // the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T176 / DL-16: reporting a broken subtitle to SubDL.
+// DL-16_T / DL-16: reporting a broken subtitle to SubDL.
 //
 // WHY THE WIRING IS READ AND NOT ONLY THE TEXT. A correct report text that is never built protects
 // nothing, and a report filed on a single observation is a complaint, not a diagnosis. The checks
@@ -554,7 +554,7 @@ internal static class ReportingRun
             "SR-33: die zweite Quelle meldet ihre Gruende genauso");
 
         // ---------------------------------------------------------------------------------------
-        // UP-41 / T554: die Sperre „Inhalt schon bekannt" lebt 65 Tage in der Meldedatenbank.
+        // UP-41 / UP-41_T: die Sperre „Inhalt schon bekannt" lebt 65 Tage in der Meldedatenbank.
         //
         // WARUM IN DIESER SUITE: die Zeile wohnt in derselben Datei wie die Meldungen, also wird sie
         // mit einem ECHTEN Store im Temp-Verzeichnis gemessen — nicht am Quelltext geraten.

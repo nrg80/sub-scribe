@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T385 / ST-41 (24.11.2026): ONE fold for every name comparison.
+// ST-43_T / ST-41 (24.11.2026): ONE fold for every name comparison.
 //
 // THE CASE: a release can dress its episode marker — "Ｓ０２Ｅ０７" (fullwidth), "ꜱ01ᴇ05" (small
 // capitals), "𝐒𝟎𝐄𝟏𝟎" (mathematical bold). Two readers answered differently: the archive path had

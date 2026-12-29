@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 //
-// T565 / SR-26: a foreign container is brought into SRT before any gate sees it.
+// SR-26_T2 / SR-26: a foreign container is brought into SRT before any gate sees it.
 //
 // WHAT IS ASSERTED, AND WHY EACH ONE IS A DEFECT THAT WAS MEASURED:
 //

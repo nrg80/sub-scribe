@@ -7,7 +7,7 @@
 // the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
 // Public License for more details.
 //
-// T338 / ST-36 — DIE MATRIX "QUELLE x FORM x SPRACHE x RICHTUNG".
+// ST-36_T2 / ST-36 — DIE MATRIX "QUELLE x FORM x SPRACHE x RICHTUNG".
 //
 // Betreiber-Auftrag 22.11.2026, wortwoertlich: "Für alle Quellen bitte ein Prüfprogramm aufstellen:
 // sub einzeln (non hi), sub einzeln (hi), pack non-hi, pack hi, in verschiedenen Sprachen jeweils,
@@ -263,7 +263,7 @@ internal static class Program
         }
 
         Console.WriteLine();
-        Console.WriteLine("matrix: " + _checks + " Prüfungen (T338, ST-36)");
+        Console.WriteLine("matrix: " + _checks + " Prüfungen (ST-36_T2, ST-36)");
         if (Failures.Count == 0)
         {
             Console.WriteLine(">>> MATRIX OK: " + _checks + " Pruefungen bestanden");

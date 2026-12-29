@@ -335,20 +335,20 @@ Check("off outranks manual per direction (else-if, not two words)",
 Check("the off notes are appended AFTER the deferral notes", page.IndexOf("localLines.push(t)") > page.IndexOf("var localLines = deferred.map"));
 Check("no off-case was added to the outcome words", !page.Contains("case 'off': return"));
 
-// --- RS-08 / T775: defer only with a pending recovery fire ----------------
+// --- RS-08 / RS-08_T: defer only with a pending recovery fire ----------------
 string dispatcher = File.ReadAllText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));
 var quotaBranchStart = dispatcher.IndexOf("if (quotaStopped \u0026\u0026 !stopByMarker)");
 var deferredPos = dispatcher.IndexOf("Outcome.Deferred", quotaBranchStart);
 var firePos = dispatcher.IndexOf("GetPendingFireUtc", quotaBranchStart);
 var hourPos = dispatcher.IndexOf("GetPendingHourFireUtc", quotaBranchStart);
-Check("T775: quota branch reads both pending fires before deciding Deferred",
+Check("RS-08_T: quota branch reads both pending fires before deciding Deferred",
     quotaBranchStart >= 0 && deferredPos >= 0 && firePos >= 0 && hourPos >= 0
     && firePos < deferredPos && hourPos < deferredPos,
     $"start={quotaBranchStart}, deferred={deferredPos}, fire={firePos}, hour={hourPos}");
-Check("T775: ok branch with 'no recovery fire pending, not rescheduled' exists for both directions",
+Check("RS-08_T: ok branch with 'no recovery fire pending, not rescheduled' exists for both directions",
     dispatcher.Contains("upload quota/rate limit — no recovery fire pending, not rescheduled")
     && dispatcher.Contains("download quota/rate limit — no recovery fire pending, not rescheduled"));
-Check("T775: user-stop branch keeps Outcome.Cancelled with the original detail",
+Check("RS-08_T: user-stop branch keeps Outcome.Cancelled with the original detail",
     dispatcher.Contains("Outcome.Cancelled")
     && dispatcher.Contains("user stop — quota/rate limit had stopped the run before"));
 

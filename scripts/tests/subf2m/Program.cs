@@ -7,7 +7,7 @@ using Jellyfin.Plugin.SubScribe.Sources;
 using Jellyfin.Plugin.SubScribe.Sources.Subf2m;
 using Microsoft.Extensions.Logging.Abstractions;
 
-// T564 / SR-29: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
+// SR-29_T4 / SR-29: subf2m.co hat keine Schnittstelle — der ganze Weg ist HTML. Geprueft wird der LESER
 // an abgelegten Seiten und an HTML, das die Form der Seite nachbildet. Kein Netz, keine Zugangsdaten.
 string ordner = AppContext.BaseDirectory;
 int fehler = 0;

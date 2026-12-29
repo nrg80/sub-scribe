@@ -9,7 +9,7 @@
 // warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 // See the GNU General Public License for more details.
 
-// T203 / TM-10-TM-10 (operator order 15.11.2026): the tvsubtitles.net client is driven with the
+// TM-10_T / TM-10-TM-10 (operator order 15.11.2026): the tvsubtitles.net client is driven with the
 // pages the site actually served (fixtures/, captured 15.11.2026), never with the live site — a suite
 // that touches the network cannot tell a broken parser from a broken day on their side.
 //
@@ -1236,7 +1236,7 @@ internal static class Program
             && tvstClient.Contains("_archives?.Put(schluessel, zip)", StringComparison.Ordinal),
             "TryGet steht vor DownloadSeasonArchiveAsync, Put hinter dem Abruf");
 
-        // T568 / RS-18 (Bediener-Anweisung 09.12.2026: „Merkdauer scheint mir etwas lang gewaehlt.
+        // RS-18_T / RS-18 (Bediener-Anweisung 09.12.2026: „Merkdauer scheint mir etwas lang gewaehlt.
         // Refetch interval minus 3 h wuerde ich dynamisch sagen"): ein Fehlschlag, der die AUSKUNFT der
         // Seite ist — „fuer diese Sprache traegt die Staffel keine ZIP" —, wird gemerkt. Im Lauf immer,
         // ueber den Lauf hinaus nur mit Takt (und dann Takt minus drei Stunden).
@@ -1312,7 +1312,7 @@ internal static class Program
             && dlQuelle.Split("seasonMissTtl: _seasonMissTtl").Length - 1 == 3,
             "drei Uebergabestellen (Hauptsuche, HI-Suche, Zusatzquelle)");
 
-        // T569 / RS-17 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst gefuehrt wird
+        // RS-17_T / RS-17 (Betreiber-Anweisung 09.12.2026: „Wenn de doch gar nicht bei tvst gefuehrt wird
         // in der Uebersicht"): die Staffelseite nennt je Folge die Sprachen, die es gibt. Fehlt die
         // gewuenschte, ist der Einzelweg genauso aussichtslos wie das Paket — und wird nicht gefragt.
         string fm943Basis = Path.Combine(Path.GetTempPath(), "tvst-943-" + Guid.NewGuid().ToString("N")[..8]);
