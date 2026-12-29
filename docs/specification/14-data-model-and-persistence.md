@@ -75,7 +75,7 @@ Fields: the reason field, its stamp. Capped at the newest 50 per file and langua
 
 A subtitle in area 2 or 3 is in exactly one of four states:
 - **uploaded** — sent to SubDL and accepted.
-- **rejected** — not accepted. The **reason** lives in its own field (the reason field), never in the state name: `duplicate-remote`, `duplicate-content`, `too-small`, `too-few-cues`, `lang-mismatch`, `bad-structure`, `runtime-mismatch`, `und-off`, `und-too-small`, `und-detection-failed`, `unmapped-language`, `duplicate-self-echo`, `candidate-rejected`.
+- **rejected** — not accepted. The **reason** lives in its own field (the reason field), never in the state name: `duplicate-remote`, `duplicate-content`, `too-small`, `too-few-cues`, `lang-mismatch`, `bad-structure`, `runtime-mismatch`, `und-off`, `und-too-small`, `und-detection-failed`, `unmapped-language`, `duplicate-self-echo` (kept only for pre-F-M1225 rows), `candidate-rejected`. Since F-M1225, such positions are closed as `uploaded` with the holding source's receipt.
 - **downloaded** — fetched from SubDL.
 - **pending** — nothing recorded yet. This is **never stored**: it is the absence of a row.
 
@@ -86,7 +86,7 @@ There is **no "settled"/"done" state.** "Is this position finished?" is answered
 #### 14.7 Consequences for readers and writers
 - `IsUploaded(mediaHash, language, hearingImpaired)` answers "do I still need to upload this language for this file".
 - Per-position questions use the embedded lookup / the rejection reason / the terminal-position test — never a pair-level query.
-- A stream skipped **because its language is already uploaded** is recorded as **rejected with `duplicate-self-echo`**, not as "uploaded".
+- A stream skipped **because its language is already uploaded** is recorded as **uploaded with the holding source's receipt copied to this position** (F-M1225), not as `rejected` with `duplicate-self-echo`. The copied mark makes the position terminal and leaves a clear evidence trail for clean-up.
 - The derived file aggregate (the language aggregate) is recomputed whenever a track is written, in one place. There is no hearing-impaired aggregate (F-M282/F-M283).
 #### 14.8 Migration policy
 **F-M195b:** structural changes are **not migrated**. The schema marker in area 0 makes the change visible and the database reset (F-M90) is the intended path; records from an unrecognised schema version are ignored rather than rewritten.

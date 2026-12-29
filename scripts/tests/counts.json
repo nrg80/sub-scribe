@@ -3267,6 +3267,12 @@
    "checks": 4,
    "requirement": "F-M1224",
    "title": "Lauf-Gedaechtnis je Item: gleicher Text innerhalb eines Mediums wird nur einmal hochgeladen"
+  },
+  "T783": {
+   "suite": "endpoints",
+   "checks": 6,
+   "requirement": "F-M1225",
+   "title": "SelfEcho wird zur geschlossenen Spur: Quittung der haltenden Quelle kopieren; ClearVerdictsWithoutEvidence laesst sie stehen, DuplicateContent ohne Herkunft faellt"
   }
  }
 }

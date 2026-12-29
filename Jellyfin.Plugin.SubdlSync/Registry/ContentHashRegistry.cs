@@ -1670,6 +1670,66 @@ public sealed class ContentHashRegistry : IDisposable
         return false;
     }
 
+    /// <summary>
+    /// F-M1225: for a language/variant pair, return the first source that demonstrably holds it
+    /// and its mark. The caller uses this to copy the receipt to another position (self-echo closure).
+    /// </summary>
+    /// <param name="mediaHash">Parent media hash.</param>
+    /// <param name="language">Language code.</param>
+    /// <param name="hearingImpaired">HI flag of the track.</param>
+    /// <param name="isSeries">Film or series — used to skip sources that do not serve this kind.</param>
+    /// <param name="subPos">Optional position; when present the position marker is checked first,
+    /// then the pair marker as a fallback.</param>
+    /// <returns>The source and mark, or (null, empty mark) when no source holds the pair.</returns>
+    public (SubtitleProvider? Provider, Mark Mark) HoldingSourceAndMark(
+        string? mediaHash, string language, bool hearingImpaired, bool isSeries, int? subPos = null)
+    {
+        language = Language.LanguageMapper.Canonical(language) ?? language;
+        if (string.IsNullOrEmpty(mediaHash))
+        {
+            return (null, Mark.Empty(SourceStore.Subdl, MarkKind.Track));
+        }
+
+        foreach (var seat in Sources.SourceRegistry.Seats)
+        {
+            if (!seat.CanUpload || !seat.Serves(isSeries))
+            {
+                continue;
+            }
+
+            if (Api.Endpoints.Provenance.Provider(seat.Key) is not { } provider)
+            {
+                continue;
+            }
+
+            if (!Api.Endpoints.SubtitleEndpointCatalog.HasUploadPath(provider))
+            {
+                continue;
+            }
+
+            string sourceName = SourceOrder.KeyOf(provider);
+            Mark candidate = SourceStore.TrackMarkAt(
+                _db, mediaHash, sourceName, language, hearingImpaired, subPos ?? SourceStore.SidecarPosition);
+            if (candidate.IsClosed)
+            {
+                return (provider, candidate);
+            }
+
+            // F-M1108: a loose sidecar has no position; the pair mark is the evidence.
+            // Also, a pack-level mark may already exist even though the position-level mark does not.
+            if (subPos is not null)
+            {
+                candidate = SourceStore.TrackMark(_db, mediaHash, sourceName, language, hearingImpaired);
+                if (candidate.IsClosed)
+                {
+                    return (provider, candidate);
+                }
+            }
+        }
+
+        return (null, Mark.Empty(SourceStore.Subdl, MarkKind.Track));
+    }
+
     /// <summary>F-M668: the source name of a marker — the same values that the matrix keeps in the field <c>Source</c>.</summary>
     /// <param name="provider">The source.</param>
     /// <returns>The source's mark name.</returns>
@@ -4395,7 +4455,10 @@ public sealed class ContentHashRegistry : IDisposable
             if (OhneBeleg(zeile.MediaHash, zeile.Language, zeile.HearingImpaired, zeile.Status, zeile.Reason,
                     GetOrigin(zeile.ContentHash)))
             {
-                var spur = _db.Tracks.FindById(zeile.TrackId);
+                // F-M1225: TrackIds enthalten '#' als Segment-Trenner; FindById wertet diesen
+                // aus und findet die Zeile nicht. Die eindeutige Suche ueber den Geschaeftsschluessel
+                // ist hier der korrekte Weg.
+                var spur = _db.Tracks.FindOneWhere(x => x.TrackId == zeile.TrackId);
                 if (spur != null)
                 {
                     _db.Tracks.Remove(spur);

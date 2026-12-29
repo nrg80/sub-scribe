@@ -98,6 +98,11 @@ Five rules govern how the receipt is written and read today (F-M1220–F-M1224):
 5. **The receipt path now works end to end.** Bench 12.4.4.32 on `Buddy.2026` produced 6 uploads and 1 `SKIP`
    (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); on the site side the open submissions were
    1× French and 2× English — each text exactly once.
+6. **SelfEcho is closed with the holding source's receipt (F-M1225).** When the same (language, variant) pair is
+   already uploaded by another position, the run does not write a rejection. It reads the source that holds the
+   pair, copies its timestamp and id to the current position, and records the position as `uploaded`. The
+   position is therefore terminal by evidence, and old `duplicate-self-echo` rows are kept only while a
+   source still holds the pair.
 
 
 ## What the log says

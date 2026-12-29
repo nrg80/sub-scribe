@@ -2146,18 +2146,13 @@ public sealed class UploadPipeline : IPackFiller
                 {
                     if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
                     {
-                        // Pair already up. This position is NOT uploaded by itself, so it does not get
-                        // an uploaded verdict of its own; it is recorded as rejected-by-self-echo, which
-                        // is what it factually is: we did not send this stream because we already had
-                        // this language. Marking it "uploaded" would claim an upload that never happened.
-                        // F-M286: a Rejected verdict and no counter was a silent discard — the row said
-                        // "rejected" while the GUI column never learned about it.
-                        summary.RejectedCandidates++; // F-M286
-                        Registry.MarkAndFlush(() => Registry.MarkEmbed(
-                            mediaHash, subPos, lang, streamHi,
-                            SubtitleStatus.Rejected, reason: RejectReason.SelfEcho));
-                        // F-M255: one line per discarded stream, whatever the reason.
-                        LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — duplicate-self-echo (pair already uploaded, HI={Hi})", Path.GetFileName(mediaPath), subPos, lang, streamHi);
+                        // F-M1225: pair already up — the position is closed by copying the holding
+                        // source's receipt, not by writing a rejection. The pair stays terminal and
+                        // evidence-based clean-up leaves it alone.
+                        SchliesseSelfEchoPosition(
+                            summary, mediaHash, subPos, lang, streamHi, isSeries,
+                            contentHash: null, loosePath: null, forced: false,
+                            logFileName: Path.GetFileName(mediaPath));
                     }
                     else
                     {
@@ -2338,11 +2333,11 @@ public sealed class UploadPipeline : IPackFiller
                     {
                         if (IrgendeineQuelleHat(mediaHash, lang, streamHi, isSeries, subPos))
                         {
-                            summary.RejectedCandidates++;
-                            Registry.MarkAndFlush(() => Registry.MarkEmbed(
-                                mediaHash, subPos, lang, streamHi,
-                                SubtitleStatus.Rejected, reason: RejectReason.SelfEcho));
-                            LogUtil.PerItem(_config.LogMode, _logger, "[Sub Scribe] SKIP {File} s{Pos} [{Lang}] — duplicate-self-echo (pair already uploaded, HI={Hi})", Path.GetFileName(mediaPath), subPos, lang, streamHi);
+                            // F-M1225: same self-echo closure as above, after the placeholder has been resolved.
+                            SchliesseSelfEchoPosition(
+                                summary, mediaHash, subPos, lang, streamHi, isSeries,
+                                contentHash: null, loosePath: null, forced: false,
+                                logFileName: Path.GetFileName(mediaPath));
                         }
                         else
                         {
@@ -2924,20 +2919,14 @@ public sealed class UploadPipeline : IPackFiller
                     if (IrgendeineQuelleHat(mediaHash, cand.Lang, cand.HearingImpaired, isSeries,
                             SourceStore.PositionOf(cand.IsLoose, cand.SubPos)))
                     {
-                        summary.RejectedCandidates++; // F-M286
-                        if (cand.IsLoose)
-                        {
-                            Registry.MarkAndFlush(() => Registry.MarkSidecar(
-                                contentHash, mediaHash, cand.Lang, cand.HearingImpaired, cand.Forced,
-                                SubtitleStatus.Rejected, reason: RejectReason.SelfEcho,
-                                fileName: Path.GetFileName(cand.LoosePath), path: cand.LoosePath));
-                        }
-                        else
-                        {
-                            Registry.MarkAndFlush(() => Registry.MarkEmbed(
-                                mediaHash, cand.SubPos, cand.Lang, cand.HearingImpaired,
-                                SubtitleStatus.Rejected, contentHash: contentHash, reason: RejectReason.SelfEcho));
-                        }
+                        // F-M1225: close the self-echo position by copying the holding source's receipt.
+                        // For sidecars this also records the copied mark on the loose file.
+                        SchliesseSelfEchoPosition(
+                            summary, mediaHash, cand.SubPos, cand.Lang, cand.HearingImpaired, isSeries,
+                            contentHash: cand.IsLoose ? contentHash : null,
+                            loosePath: cand.IsLoose ? cand.LoosePath : null,
+                            forced: cand.Forced,
+                            logFileName: Path.GetFileName(fileName));
                     }
                     else
                     {
@@ -9429,6 +9418,87 @@ public sealed class UploadPipeline : IPackFiller
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// F-M1225: a self-echo position is not a rejection — it is the proof that the same (language,
+    /// variant) pair is already uploaded. Copy the holding source's receipt to this position so the
+    /// position becomes terminal and evidence-based clean-up leaves it alone.
+    /// </summary>
+    /// <param name="mediaHash">Media hash of the file.</param>
+    /// <param name="subPos">Stream position for an embedded track; ignored for sidecars.</param>
+    /// <param name="lang">Language code.</param>
+    /// <param name="streamHi">HI variant of the track.</param>
+    /// <param name="isSeries">True for series.</param>
+    /// <param name="contentHash">Content hash for a sidecar; null for embedded tracks.</param>
+    /// <param name="loosePath">Full sidecar path; null for embedded tracks.</param>
+    /// <param name="forced">Forced flag for a sidecar; false for embedded tracks.</param>
+    /// <param name="logFileName">File name to use in the log line.</param>
+    private void SchliesseSelfEchoPosition(
+        RunSummary summary, string? mediaHash, int subPos, string lang, bool streamHi, bool isSeries,
+        string? contentHash = null, string? loosePath = null, bool forced = false,
+        string? logFileName = null)
+    {
+        int position = contentHash != null ? SourceStore.SidecarPosition : subPos;
+        var (halter, marke) = Registry.HoldingSourceAndMark(
+            mediaHash, lang, streamHi, isSeries, position);
+
+        if (halter is null || !marke.IsClosed)
+        {
+            summary.SkippedStreams++;
+            LogUtil.PerItem(_config.LogMode, _logger,
+                "[Sub Scribe] SKIP {File} [{Lang}] — duplicate-self-echo without holding mark, no verdict written",
+                logFileName ?? Path.GetFileName(loosePath ?? "?"), lang);
+            return;
+        }
+
+        summary.RejectedCandidates++; // F-M286: not counted as a new upload
+
+        var spalten = MarkColumns(halter.Value);
+        string? id = string.IsNullOrWhiteSpace(marke.UploadId) ? marke.SourceId : marke.UploadId;
+        DateTime? closedAt = marke.ClosedAt;
+
+        string? subdlId = spalten.Subdl ? id : null;
+        string? tvstId = spalten.Tvst ? id : null;
+        string? msubId = spalten.Msub ? id : null;
+        string? osId = spalten.Os ? id : null;
+
+        lock (_sofortMarkeLock)
+        {
+            if (loosePath != null)
+            {
+                Registry.MarkAndFlush(() => Registry.MarkSidecar(
+                    contentHash, mediaHash ?? contentHash, lang, streamHi, forced,
+                    SubtitleStatus.Uploaded,
+                    fileName: Path.GetFileName(loosePath), path: loosePath,
+                    subdlUploadId: subdlId,
+                    tvSubtitlesUploadId: tvstId,
+                    moviesubtitlesUploadId: msubId,
+                    subdlUploadedAt: subdlId != null ? closedAt : null,
+                    tvSubtitlesUploadedAt: tvstId != null ? closedAt : null,
+                    moviesubtitlesUploadedAt: msubId != null ? closedAt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? closedAt : null));
+            }
+            else
+            {
+                Registry.MarkAndFlush(() => Registry.MarkEmbed(
+                    mediaHash, subPos, lang, streamHi,
+                    SubtitleStatus.Uploaded, contentHash: contentHash, forced: forced,
+                    subdlUploadId: subdlId,
+                    tvSubtitlesUploadId: tvstId,
+                    moviesubtitlesUploadId: msubId,
+                    subdlUploadedAt: subdlId != null ? closedAt : null,
+                    tvSubtitlesUploadedAt: tvstId != null ? closedAt : null,
+                    moviesubtitlesUploadedAt: msubId != null ? closedAt : null,
+                    osUploadId: osId,
+                    osUploadedAt: osId != null ? closedAt : null));
+            }
+        }
+
+        LogUtil.PerItem(_config.LogMode, _logger,
+            "[Sub Scribe] SKIP {File} [{Lang}] — duplicate-self-echo (pair already uploaded, HI={Hi}) — closed for good",
+            logFileName ?? Path.GetFileName(loosePath ?? "?"), lang, streamHi);
     }
 
     /// <summary>

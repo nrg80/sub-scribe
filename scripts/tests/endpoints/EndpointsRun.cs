@@ -9252,6 +9252,92 @@ internal static class Program
             && !uploadSource1224.Contains("_itemGedaechtnis[contentHash + (cand.HearingImpaired", StringComparison.Ordinal),
             "der Hash-Schluessel mischt Sprache oder HI ein");
 
+        // --- T783 (F-M1225): SelfEcho wird zur geschlossenen Spur — Quittung der haltenden Quelle kopieren
+        var uploadSource1225 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var registrySource1225 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Registry/ContentHashRegistry.cs"));
+
+        Check("F-M1225: UploadPipeline schliesst SelfEcho-Positionen durch Kopiieren der haltenden Quittung",
+            uploadSource1225.Contains("private void SchliesseSelfEchoPosition(", StringComparison.Ordinal)
+            && uploadSource1225.Contains("Registry.HoldingSourceAndMark(", StringComparison.Ordinal)
+            && uploadSource1225.Contains("SubtitleStatus.Uploaded", StringComparison.Ordinal),
+            "die Hilfsmethode fehlt oder kopiert nicht als Uploaded");
+
+        Check("F-M1225: die SelfEcho-Schreibstellen schreiben kein Rejected/SelfEcho mehr",
+            (uploadSource1225.Split("SchliesseSelfEchoPosition(").Length - 1) >= 3
+            && !uploadSource1225.Contains("SubtitleStatus.Rejected, reason: RejectReason.SelfEcho", StringComparison.Ordinal),
+            "es gibt noch direkte SelfEcho-Ablehnungen");
+
+        Check("F-M1225: ContentHashRegistry liefert Quelle und Mark des Paares fuer das Kopieren",
+            registrySource1225.Contains("public (SubtitleProvider? Provider, Mark Mark) HoldingSourceAndMark(", StringComparison.Ordinal)
+            && registrySource1225.Contains("SourceStore.TrackMarkAt", StringComparison.Ordinal)
+            && registrySource1225.Contains("subPos ?? SourceStore.SidecarPosition", StringComparison.Ordinal)
+            && registrySource1225.Contains("SourceStore.TrackMark", StringComparison.Ordinal)
+            && registrySource1225.Contains("return (provider, candidate)", StringComparison.Ordinal),
+            "HoldingSourceAndMark fehlt oder liest nicht Position und Paar");
+
+        var selfEchoDir = new TempDir("self-echo-closure");
+        try
+        {
+            using (var seDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(selfEchoDir.Path, null))
+            {
+                var seReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(seDb, null, null);
+                const string hashSe = "ps-selfecho-hash-0000";
+                const string imdbSe = "tt27165194";
+                seReg.EnsureFile(hashSe, null, "/media/ps-selfecho.mkv", f =>
+                {
+                    f.ImdbId = imdbSe;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 9;
+                });
+
+                // Spur 0: bei SubDL hochgeladen — der Beleg fuer das Paar.
+                var jetztSe = DateTime.UtcNow;
+                seReg.MarkEmbed(hashSe, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "es-selfecho-a",
+                    subdlUploadId: "own:subdl:20261229T130000Z:dddddddd",
+                    subdlUploadedAt: jetztSe);
+
+                // Spur 1: altes SelfEcho-Verdict. Es muss stehen bleiben, weil SubDL das Paar haelt.
+                seReg.MarkEmbed(hashSe, 1, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Rejected,
+                    reason: Jellyfin.Plugin.SubScribe.Data.RejectReason.SelfEcho);
+                int removedSelfEcho = seReg.ClearVerdictsWithoutEvidence();
+                var spur1 = seDb.Tracks.FindOneWhere(x => x.MediaHash == hashSe && x.SubPos == 1);
+                Check("F-M1225: SelfEcho-Zeile bleibt stehen, wenn eine Quelle das Paar haelt",
+                    removedSelfEcho == 0 && spur1 != null,
+                    $"ClearVerdictsWithoutEvidence entfernte {removedSelfEcho} Zeilen");
+
+                // Spur 2: DuplicateContent ohne Herkunft — muss weiter fallen.
+                seReg.MarkEmbed(hashSe, 2, "FRA", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Rejected,
+                    reason: Jellyfin.Plugin.SubScribe.Data.RejectReason.DuplicateContent);
+                int removedDup = seReg.ClearVerdictsWithoutEvidence();
+                var spur2 = seDb.Tracks.FindOneWhere(x => x.MediaHash == hashSe && x.SubPos == 2);
+                Check("F-M1225: DuplicateContent ohne Herkunft wird weiter entfernt",
+                    removedDup == 1 && spur2 == null,
+                    $"DuplicateContent-Zeile wurde nicht entfernt (removed={removedDup})");
+
+                // Spur 3: das simuliert den neuen SelfEcho-Pfad — Quittung kopieren und als Uploaded schliessen.
+                var (halter, marke) = seReg.HoldingSourceAndMark(hashSe, "ES", false, true, 3);
+                string? copiedId = string.IsNullOrWhiteSpace(marke.UploadId) ? marke.SourceId : marke.UploadId;
+                seReg.MarkEmbed(hashSe, 3, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "es-selfecho-b",
+                    subdlUploadId: copiedId,
+                    subdlUploadedAt: marke.ClosedAt);
+                Check("F-M1225: kopierte Quittung schliesst die SelfEcho-Position",
+                    Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                        seDb, hashSe, Jellyfin.Plugin.SubScribe.Data.SourceStore.Subdl, "ES", false, 3).IsClosed,
+                    "die kopierte Quittung hat die Position nicht geschlossen");
+            }
+        }
+        finally
+        {
+            selfEchoDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

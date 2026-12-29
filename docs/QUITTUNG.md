@@ -58,6 +58,8 @@ Alle vier Quellen schreiben also eine Quittung; bei fehlender Kennung wird die e
 **F-M1224:** Innerhalb eines Laufs merkt sich die Pipeline je Item (je Mediendatei) die Content-Hashes, die sie schon angenommen hat. Eine spätere Spur desselben Items mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den Netzaufruf. Für den nächsten Lauf bleibt der Store die alleinige Wahrheit; das Item-Gedächtnis ist nur eine Abkürzung innerhalb eines Laufs.
 Beleg Bench 12.4.4.32 auf `Buddy.2026`: 6 Uploads, 1 `SKIP` (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); auf der Gegenseite 3 offene Einreichungen = 1× French, 2× English — jeder Text genau einmal.
 
+**F-M1225:** SelfEcho ist keine Ablehnung. Wenn dieselbe (Sprache, Variante) bereits von einer Quelle gehalten wird, wird deren Quittung auf die eigene Position kopiert und als `uploaded` geschrieben — damit ist die Position terminal und hat einen nachweisbaren Beleg. Alte `duplicate-self-echo`-Zeilen bleiben nur stehen, solange eine Quelle das Paar hält; sonst fallen sie wie bisher unter F-M583.
+
 ## Was NICHT dazugehört
 
 - Kein Abgleich gegen alle eigenen Uploads (kostete 18 s je Zeile und fand nie etwas).
