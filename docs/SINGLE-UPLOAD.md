@@ -75,6 +75,30 @@ track position, so its mark is written as a pair mark, and the skip question ask
 position first, then the pair (F-M1101). Asking only the position finds no receipt for a loose file and sends
 the same bytes again, which the source then refuses as a duplicate.
 
+### Setting the mark
+
+Five rules govern how the receipt is written and read today (F-M1220–F-M1224):
+
+1. **One receipt per episode, language and source** — not per track, not per position, not per content hash.
+   Two text tracks of the same language in one file share the same receipt, because the source decides on the
+   text, not on where it sits in the container.
+2. **Write normally, read relaxed.** The write path records the acceptance timestamp and/or the source id, just
+   like the other sources; when the source returns no id the plugin mints `own:` plus the timestamp
+   (F-M488/F-M490). The read path (`Mark.IsClosed` in `SourceStore.cs:1837`) treats any non-refusal value as
+   proof of upload; only an empty row or a refusal means "not uploaded" (F-M1220/F-M1221).
+3. **The timestamp is written at acceptance, the id is filled in later.** The run flushes the receipt to the
+   store immediately after the successful `MarkEmbed` call (`Registry.Flush()` in `UploadPipeline.cs:3069`).
+   Until 12.4.4.30 the receipt was held back in the per-run batch and only written at the end, so a second
+   track of the same language found an empty field and uploaded again.
+4. **Per-item memory for content hashes.** At the start of each item the pipeline clears a small in-memory
+   dictionary (`_itemGedaechtnis` in `UploadPipeline.cs`). After a text is accepted, its content hash is
+   remembered for that item; a later track with identical text reuses the same receipt and is logged as a
+   `SKIP` instead of making another network call (F-M1224). Two different translations of the same
+   language remain two separate receipts — the key is the text hash, not the language.
+5. **The receipt path now works end to end.** Bench 12.4.4.32 on `Buddy.2026` produced 6 uploads and 1 `SKIP`
+   (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); on the site side the open submissions were
+   1× French and 2× English — each text exactly once.
+
 
 ## What the log says
 

@@ -11,8 +11,15 @@ gilt diese Seite; die Nummern bleiben als Geschichte stehen.
 keine Kennung, wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben (F-M488/F-M490).
 **Gelesen wird relaxed** — jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert; eine leere Zeile
 oder eine Ablehnung ist keine Quittung (F-M1220/F-M1221).
+**Der Zeitpunkt steht mit der Annahme, die echte Kennung wird nachgetragen** — die Quittung wird
+sofort nach dem erfolgreichen Markieren geflusht, bevor der nächste Kandidat geprüft wird
+(F-M1223). **Innerhalb eines Items merkt sich der Lauf die bereits akzeptierten Content-Hashes;**
+eine spätere Spur mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den
+Netzaufruf (F-M1224). Zwei verschiedene Übersetzungen derselben Sprache bleiben zwei
+berechtigte Einträge — der Schlüssel ist der Text-Hash, nicht die Sprache.
+
 Gelesen wird mit demselben Schlüssel, mit dem geschrieben wird: `e:<IMDb>|<Staffel>x<Nummer>|<Variante>|<Sprache>`.
-Ausführlich: [QUITTUNG.md](QUITTUNG.md).
+Ausführlich: [QUITTUNG.md](QUITTUNG.md) und der Einzelupload in [SINGLE-UPLOAD.md](SINGLE-UPLOAD.md).
 
 ## 2. Die Download-Marke
 

@@ -16,6 +16,11 @@ Geschrieben wird wie bei den anderen Quellen: **Zeitpunkt und/oder Kennung** —
 kein eigener Marker, kein Ersatzwert nur damit etwas drinsteht. Liefert die Quelle keine Kennung,
 wird die eigene Kennung `own:` mit dem Zeitpunkt geschrieben, wie bisher (F-M488/F-M490).
 **Gelesen wird relaxed:** jeder eingetragene Nicht-Ablehnungs-Wert qualifiziert (F-M1220/F-M1221).
+**Die Reihenfolge:** der Zeitpunkt der Annahme wird direkt nach dem erfolgreichen Markieren in den
+Store geschrieben (`Registry.Flush()` in `UploadPipeline.cs:3069`). Bis 12.4.4.30 hielt der
+Laufende-Batch der Pipeline (F-M602) die Zeile bis zum Laufende fest. Eine zweite Spur derselben
+Sprache im selben Item fand die Quittung nicht und lud erneut hoch. Die echte SubDL-Id
+und andere nachträgliche Kennungen werden weiterhin einmal am Laufende nachgetragen.
 
 Gelesen wird mit demselben Schlüssel, mit dem geschrieben wurde: Folge (Serie, Staffel, Nummer) +
 Sprache (+ Variante HI) + Quelle. Es gibt genau **ein** Feld dafür, keinen zweiten Beleg.
@@ -51,6 +56,7 @@ Alle vier Quellen schreiben also eine Quittung; bei fehlender Kennung wird die e
 **Gelesen wird für alle vier Quellen auf dieselbe Weise:** `Mark.IsClosed` in `Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs:1837`. Jeder eingetragene Nicht-Ablehnungs-Wert (Zeitstempel, SourceId, UploadId, Fingerprint oder MtimeUnix) qualifiziert; eine leere Zeile oder eine Ablehnung ist keine Quittung. Es gibt keinen Sonderweg je Engine und keine Formatprüfung, die eine Quelle anders lesen würde als die anderen — der Upload-Gate sowie jede Lesestelle gehen über `SourceStore.TrackMarkAt`/`TrackMark` → `MarkOf` → `Mark.IsClosed`.
 
 **F-M1224:** Innerhalb eines Laufs merkt sich die Pipeline je Item (je Mediendatei) die Content-Hashes, die sie schon angenommen hat. Eine spätere Spur desselben Items mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den Netzaufruf. Für den nächsten Lauf bleibt der Store die alleinige Wahrheit; das Item-Gedächtnis ist nur eine Abkürzung innerhalb eines Laufs.
+Beleg Bench 12.4.4.32 auf `Buddy.2026`: 6 Uploads, 1 `SKIP` (`already-uploaded:moviesubtitles+subdl … FR (registry gate)`); auf der Gegenseite 3 offene Einreichungen = 1× French, 2× English — jeder Text genau einmal.
 
 ## Was NICHT dazugehört
 
