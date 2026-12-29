@@ -3398,11 +3398,10 @@ def main():
           'width: 5ch' in html
           and 'font-variant-numeric: tabular-nums' in html
           and '#RecoveryFiresLine td:last-child' in html)
-    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld rechtsbuendig',
+    check('F-M1216-Nachtrag 7: die Retry-Zelle zeigt Zaehler/Grenze in je einem 2ch-Feld; Zaehler rechts, Limit links',
           'var retryText = function' in html
-          and 'display:inline-block;width:2ch;text-align:right' in html
-          and 'subdl-retry-n' in html
-          and 'subdl-retry-l' in html
+          and re.search(r'subdl-retry-n" style="[^"]*width:2ch;[^"]*text-align:right;[^"]*"', html) is not None
+          and re.search(r'subdl-retry-l" style="[^"]*width:2ch;[^"]*text-align:left;[^"]*"', html) is not None
           and 'x.RetryLimit' in html
           and 'x.RetryCount' in html)
     check('F-M1216-Nachtrag 7: die Retry-Zelle polstert nicht mehr mit fuehrender Null',
@@ -3449,8 +3448,8 @@ def main():
     check('F-M1216-Nachtrag 5/T774 (d): die lange Form subdlFmtDateTime behaelt year numeric (F-M1140/F-M1165)',
           "toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })" in html)
     check('F-M1216-Nachtrag 5/T774 (e): die Next-Zelle hat keine 2ch/8ch-Felder mehr',
-          'display:inline-block;width:2ch;text-align:left;' not in html
-          and 'display:inline-block;width:8ch;text-align:right;' not in html,
+          'display:inline-block;width:' not in html[html.find('var subdlFmtDateTimeShort = function'):
+                                                   html.find('};', html.find('var subdlFmtDateTimeShort = function')) + 2],
           'Füllfelder in der Next-Zelle sind noch vorhanden')
 
     # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
