@@ -8389,7 +8389,7 @@ internal static class Program
             "die Seite zeigt nicht die Next-activities-Ueberschrift oder enthaelt noch alte Zaehler-Prosa");
         Check("F-M1216/T774: die Seite baut die Termine als echte Tabelle",
             seite1213n5.Contains("<table>", StringComparison.Ordinal)
-            && seite1213n5.Contains("<th>Direction</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Kind</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
             "die Tabelle mit sichtbarem Kopf fehlt");
@@ -8427,7 +8427,7 @@ internal static class Program
         Check("F-M1216-Nachtrag 2/T774 (c): die Seite liest FireNext und baut daraus eine Tabelle",
             seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
             && seite1213n5.Contains("<table>", StringComparison.Ordinal)
-            && seite1213n5.Contains("<th>Direction</th>", StringComparison.Ordinal)
+            && seite1213n5.Contains("<th>Dir</th>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Next</th>", StringComparison.Ordinal),
             "die Seite zeigt FireNext nicht als Tabelle");
         Check("F-M1216-Nachtrag 2/T774 (d): die Tabelle wird nur bei Inhalt aufgebaut und sortiert nach Zeit",

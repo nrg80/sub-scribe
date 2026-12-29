@@ -3337,8 +3337,8 @@ def main():
     # sichtbarem Kopf; Null-Töpfe und leere Gruppen verschwinden.
     check('F-M1216-Tabelle: die Seite enthält eine Tabelle für die anstehenden Feuer',
           '<table>' in html and '<thead>' in html)
-    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Direction/Kind/Next',
-          '<th>Direction</th>' in html
+    check('F-M1216-Tabelle: die Tabelle hat die drei sichtbaren Spalten Dir/Kind/Next',
+          '<th>Dir</th>' in html
           and '<th>Kind</th>' in html
           and '<th>Next</th>' in html)
     check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
@@ -3370,12 +3370,17 @@ def main():
           and 'x.Respaced' in html
           and "(x.Respaced ? ' (respaced)' : '')" in html
           and ': k;' in html)
-    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen, Next/Direction nicht',
+    check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
           'table-layout: auto' in html
+          and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
           and 'overflow-wrap: break-word' in html
           and 'white-space: normal' in html
           and '#RecoveryFiresLine td:first-child' in html
           and '#RecoveryFiresLine td:last-child' in html)
+    check('F-M1216-Tabelle: die Richtungswerte werden gekuerzt angezeigt (upload -> up, download -> down, both bleibt)',
+          "d === 'upload' ? 'up'" in html
+          and "d === 'download' ? 'down'" in html
+          and 'dirText(x.Direction)' in html)
     check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recovery" bzw. "hourly recovery"',
           "k === 'day' ? 'daily recovery'" in html
           and "k === 'hour' ? 'hourly recovery'" in html)
