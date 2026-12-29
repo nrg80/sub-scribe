@@ -8233,6 +8233,31 @@ internal static class Program
             && seite1213n5.Contains("id=\"RecoveryFiresLine\"", StringComparison.Ordinal),
             "ein Feld, das Speichern oder die Worker-Zeile fehlt");
 
+        // F-M1216 (Betreiber 29.12.2026: "Nur anstehende zaehlen" und "Alles loggen, debug level").
+        Check("F-M1216/T774: der Controller meldet je Richtung und Topf, was ansteht",
+            status1213.Contains("FirePending = new", StringComparison.Ordinal)
+            && status1213.Contains("TryDirectionFires(upload: false,", StringComparison.Ordinal)
+            && status1213.Contains("TryDirectionFires(upload: true,", StringComparison.Ordinal)
+            && status1213.Contains("pendingDownloadDay = pendingDownloadDayUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingDownloadHour = pendingDownloadHourUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingUploadDay = pendingUploadDayUtc != default ? 1 : 0", StringComparison.Ordinal)
+            && status1213.Contains("pendingUploadHour = pendingUploadHourUtc != default ? 1 : 0", StringComparison.Ordinal),
+            "FirePending oder die vier Topf-Umformungen fehlen");
+        Check("F-M1216/T774: die Berechnung landet auf Debug im Log",
+            status1213.Contains("_logger.LogDebug(", StringComparison.Ordinal)
+            && status1213.Contains("(F-M1216).", StringComparison.Ordinal),
+            "die Debug-Zeile fehlt");
+        Check("F-M1216/T774: die Seite zeigt nur anstehende Feuer",
+            seite1213n5.Contains("d.FirePending", StringComparison.Ordinal)
+            && seite1213n5.Contains("Recovery fires pending: ", StringComparison.Ordinal)
+            && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)
+            && !seite1213n5.Contains("' of ' + fc.DownloadDayMax", StringComparison.Ordinal),
+            "die Seite zeigt noch die alte Zaehler-Zeile");
+        Check("F-M1216/T774: die alten Zaehler und Deckel bleiben im Endpunkt",
+            status1213.Contains("FireCounts = new", StringComparison.Ordinal)
+            && status1213.Contains("DownloadDayMax = fireDayDownloadMax", StringComparison.Ordinal),
+            "FireCounts ist aus der Antwort verschwunden");
+
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").
         var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));

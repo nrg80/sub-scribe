@@ -3208,6 +3208,12 @@
    "requirement": "F-M1214",
    "title": "Gespeicherte tvst-Seriennummer wird gegen das Jahr geprueft und bei Nicht-Passung geloescht"
   },
+  "T774": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M1216",
+   "title": "Worker-Zeile zaehlt nur anstehende Recovery-Fires; alles auf Debug geloggt"
+  },
   "T734": {
    "suite": "endpoints",
    "checks": 8,

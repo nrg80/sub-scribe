@@ -797,6 +797,47 @@ public class ScribeStatusController : ControllerBase
             // Plugin not fully started — the line then reads 0 of 6.
         }
 
+        // F-M1216: pending recovery fires by direction and pot — what the coordinator still has to fire.
+        int pendingDownloadDay = 0, pendingDownloadHour = 0, pendingUploadDay = 0, pendingUploadHour = 0;
+        DateTime pendingDownloadDayUtc = default, pendingDownloadHourUtc = default;
+        DateTime pendingUploadDayUtc = default, pendingUploadHourUtc = default;
+        try
+        {
+            var coordPending = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordPending != null)
+            {
+                if (coordPending.TryDirectionFires(upload: false, out pendingDownloadDayUtc, out pendingDownloadHourUtc))
+                {
+                    pendingDownloadDay = pendingDownloadDayUtc != default ? 1 : 0;
+                    pendingDownloadHour = pendingDownloadHourUtc != default ? 1 : 0;
+                }
+
+                if (coordPending.TryDirectionFires(upload: true, out pendingUploadDayUtc, out pendingUploadHourUtc))
+                {
+                    pendingUploadDay = pendingUploadDayUtc != default ? 1 : 0;
+                    pendingUploadHour = pendingUploadHourUtc != default ? 1 : 0;
+                }
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the line reads all pending 0.
+        }
+
+        // F-M1216: one debug line with everything the worker line calculated. No warning/info.
+        _logger.LogDebug(
+            "[Sub Scribe] recovery fires: counts download {DD}/{DH} upload {UD}/{UH}, "
+            + "caps download {DDC}/{DHC} upload {UDC}/{UHC}, "
+            + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH} "
+            + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (F-M1216).",
+            fireDayDownload, fireHourDownload, fireDayUpload, fireHourUpload,
+            fireDayDownloadMax, fireHourDownloadMax, fireDayUploadMax, fireHourUploadMax,
+            pendingDownloadDayUtc == default ? "-" : pendingDownloadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingDownloadHourUtc == default ? "-" : pendingDownloadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingUploadDayUtc == default ? "-" : pendingUploadDayUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingUploadHourUtc == default ? "-" : pendingUploadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            pendingDownloadDay, pendingDownloadHour, pendingUploadDay, pendingUploadHour);
+
         return Ok(new
         {
             PostprocessDue = postprocessDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
@@ -813,6 +854,14 @@ public class ScribeStatusController : ControllerBase
                 UploadHour = fireHourUpload,
                 UploadDayMax = fireDayUploadMax,
                 UploadHourMax = fireHourUploadMax
+            },
+            // F-M1216: which pots are still pending, shown in the worker line.
+            FirePending = new
+            {
+                DownloadDay = pendingDownloadDay,
+                DownloadHour = pendingDownloadHour,
+                UploadDay = pendingUploadDay,
+                UploadHour = pendingUploadHour
             },
             // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),

@@ -1643,12 +1643,12 @@
                                 }
                                 cyLine.style.display = cyWhen ? '' : 'none';
                             }
-                            // F-M1213: "x of y" of the recovery fires since the last regular run.
+                            // F-M1216: the worker line counts only pending recovery fires, not the fired counts.
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
-                                var fc = d && d.FireCounts;
-                                if (fc) {
-                                    fireLine.textContent = 'Recovery fires since last run: download ' + fc.DownloadDay + ' of ' + fc.DownloadDayMax + ' daily, ' + fc.DownloadHour + ' of ' + fc.DownloadHourMax + ' hourly · upload ' + fc.UploadDay + ' of ' + fc.UploadDayMax + ' daily, ' + fc.UploadHour + ' of ' + fc.UploadHourMax + ' hourly.';
+                                var fp = d && d.FirePending;
+                                if (fp) {
+                                    fireLine.textContent = 'Recovery fires pending: download ' + fp.DownloadDay + ' daily, ' + fp.DownloadHour + ' hourly · upload ' + fp.UploadDay + ' daily, ' + fp.UploadHour + ' hourly.';
                                     fireLine.style.display = '';
                                 } else {
                                     fireLine.style.display = 'none';
