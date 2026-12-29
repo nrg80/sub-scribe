@@ -36,6 +36,8 @@ Ranking puts a season pack ahead of an equally good single file and a cached pac
 
 **Why** — Reusing an already fetched archive and covering multiple episodes in one go saves both quota and runtime.
 
+**Ohne Test** — Ranking is an internal ordering heuristic; it is only observable by comparing the candidate selected in a live download run against its alternatives.
+
 ## DL-05 — AI-translated subtitles
 
 Subtitles from translation accounts load only when the AI-translated-subtitles switch is on. The account filter matches every automated uploader by its normalised account key.
@@ -53,11 +55,15 @@ A download dry run runs search and selection, spends the search quota, escapes t
 
 **Why** — The point of a dry run is to report what would happen, so it must see the search side while never writing done-rows or downloading bytes.
 
+**Ohne Test** — The download dry-run behaviour is covered by `gui-structure` (the dry-run switch escapes the download brake but not the search brake; the queue guard).
+
 ## DL-07 — Allowance and transient overload
 
 A spent download allowance stops the downloader like a closed switch. A `service_busy` 429 counts as server overload rather than a spent allowance. The overload retry ladder waits 5×, 25× and 125× the API pace before the first strike.
 
 **Why** — Overload and quota exhaustion need different reactions: one waits and retries, the other ends the run until the quota recovers.
+
+**Ohne Test** — Allowance and overload handling depend on live API responses; the retry ladder is only observable against a real `service_busy` 429.
 
 **Details** —
 - `service_busy` 429 is retried up to three times with waits 5×, 25× and 125× the configured API pause.
@@ -69,6 +75,8 @@ A spent download allowance stops the downloader like a closed switch. A `service
 An incomplete search aborts the run and leaves the item and every following item due. An unwritable target directory skips only that file and records its reason in the log.
 
 **Why** — A global search failure invalidates the whole run, while a per-file write problem should not stop unrelated items.
+
+**Ohne Test** — Search-failure vs. per-file write-error handling depends on real API responses and filesystem permissions; it is only observable in live integration logs.
 
 ## DL-09 — Subtitle decoding and name parsing
 
@@ -87,6 +95,8 @@ Every fetch requests the archive in full via the entry id, keeps it in the files
 
 **Why** — The archive is the only form that exists for every subtitle; refusing it is a provider-side finding, not a reason to report the upload as broken.
 
+**Ohne Test** — Archive fetch and unpack are exercised by `seasonpack`, which builds and resolves packs from cached archive bytes without network calls.
+
 **Details** —
 - A member without identifier is skipped and named in the log.
 - A `200` response carrying nothing is the finding; an archive without a matching member is not an empty answer.
@@ -97,6 +107,8 @@ Every fetch requests the archive in full via the entry id, keeps it in the files
 A pack is fetched as the whole archive or from its own file listing and resolves to exactly one file per episode, reading ornamental digits and `Staffel.episode` forms in the name, with the chosen file name carried into the fetch.
 
 **Why** — A pack must yield the right episode, not just any member, and the fetch must reuse the bytes already on disk when the name already selected a member.
+
+**Ohne Test** — Pack episode resolution is exercised by `seasonpack`, which reads ornamental digits and `Staffel.episode` forms from archive member names.
 
 **Details** —
 - A pack with at least two files costs one download unit for the whole archive.
@@ -111,6 +123,8 @@ A pack carries only the release group that supplies every aired episode. The bui
 
 **Why** — A season pack is only valid if one coherent group covers all episodes; fingerprinting prevents re-deriving or re-sending the same pack.
 
+**Ohne Test** — Pack release-group homogeneity and fingerprinting are exercised by `seasonpack`, which rejects mixed-group packs and remembers built packs by fingerprint.
+
 **Details** —
 - Files without a recognisable release form their own group and never win against a named one.
 - A row without a fingerprint falls back to member comparison.
@@ -120,6 +134,8 @@ A pack carries only the release group that supplies every aired episode. The bui
 A season pack immediately serves the remaining episodes of the same release already in the queue and closes the language for its source on every episode it really contains.
 
 **Why** — Once the archive is on disk, the other episodes of the same release should be served in the same run without extra fetches or later searches.
+
+**Ohne Test** — Pack reuse and language closure are exercised by `seasonpack`, which serves queued followers from a cached archive and marks languages closed.
 
 **Details** —
 - Only episodes already in the queue are re-sorted and served; the pack does not require completeness of the whole season.
@@ -141,6 +157,8 @@ The download queue holds slots rather than Jellyfin objects. Series and track lo
 Each fetch route records its own status, error name, byte count and payload in one result, starts from a cleared verdict so an unmade request reads as no request made, and files that verdict where it was measured.
 
 **Why** — Mixing verdicts between routes or candidates would blame the wrong source and hide the real outcome of each fetch attempt.
+
+**Ohne Test** — Per-route fetch verdicts are only observable by inspecting the run log and the reported outcome of each candidate fetch in a live run.
 
 **Details** —
 - An entry resolved once is passed on as identity and not read again from the file name at a deeper level.
@@ -174,6 +192,8 @@ The offset is a piecewise-constant function of time fitted by exact dynamic prog
 
 **Why** — Subtitles can be shifted by a single delay or by several changing delays, so the fit must find the simplest model that the evidence supports and apply it exactly where the evidence says the delay changes.
 
+**Ohne Test** — The offset fit/repair algorithm has no automated test; its output is only validated against real drift corrections observed in production runs.
+
 ## DL-19 — Fit reference and audio fallback
 
 The fit first uses the first embedded subtitle track by its line starts, and only when no text track exists falls back to the first spoken audio track whose envelope is cached in a packed store. Music and noise lines do not count as speech time, the original audio track is preserved, and a shift above one second must prove itself by the same gain threshold on both reference paths.
@@ -194,6 +214,8 @@ The fit first uses the first embedded subtitle track by its line starts, and onl
 Aligned files are written from slot 01 upward and untouched originals from slot 51 upward, kept originals occupy slots 51 to 99 while corrected files stop at 49, and every slot is written in two digits in track order with the original selectable and locked against upload.
 
 **Why** — Encoding the file kind in the slot number lets Jellyfin present aligned and preserved originals separately and prevents the upload side from treating an untouched original as publishable.
+
+**Ohne Test** — Sidecar slot assignment is checked by `gui-structure` (slot-range wording) and exercised by `dupskip`, which relies on slots 51–99 being reserved for kept originals.
 
 **Details** —
 - Corrected and aligned files use slots `01–49`.
@@ -231,6 +253,8 @@ An upload run arms the follow-up appointment when a source with a postprocessing
 
 **Why** — The postprocessing pass is required for handle remapping regardless of how many uploads succeeded, and the follow-up job needs a dedicated status line instead of being folded into another worker.
 
+**Ohne Test** — Upload follow-up scheduling is exercised by the `followup` suite, which verifies that the dispatcher arms the postprocessing appointment and shows it in its own row.
+
 **Details** —
 - The follow-up is armed whenever a source with a postprocessing pass participates, independent of how many uploads or packs the run delivered.
 - The scheduled follow-up is shown by its own row exactly once.
@@ -240,6 +264,8 @@ An upload run arms the follow-up appointment when a source with a postprocessing
 The download tab reads in cycle order with everything a run needs in the general library tab, the correction block is one section with one switch that covers the whole of what it names, the page carries its JavaScript once, and user-facing text never contradicts the code.
 
 **Why** — Settings must follow the operator's mental model of a run, switches must control exactly what they claim, and duplicated or misleading text causes real misconfiguration.
+
+**Ohne Test** — The download-tab layout is checked by `gui-structure` (cycle order, target-languages placement, single-script inclusion, text-vs-code consistency).
 
 **Details** —
 - Target languages move to the General tab directly under the library selection.
@@ -254,6 +280,8 @@ The run reports its abort against queued items and its progress over every selec
 
 **Why** — Honest counts and a stable table layout let the operator distinguish a run that found nothing from one that did nothing.
 
+**Ohne Test** — Run reporting and statistics layout are checked by `gui-structure` (the statistics table and its row labels) and exercised by the `reporting` suite.
+
 **Details** —
 - The abort denominator counts queued items; the progress counter covers every selected item.
 - The end-of-run aggregate line distinguishes saved, no candidates, language not available, skipped with reasons, failed, and processed/queued.
@@ -266,6 +294,8 @@ The run reports its abort against queued items and its progress over every selec
 Completeness for an item and a source derives from the result rows through one shared inquiry, with a total verdict space of delivered, already present and missing, no verdict without a decision, a pack closing its episodes, and the inquiry order leaving the verdict unchanged.
 
 **Why** — Completeness must be evidence-based and stable, regardless of which source was asked first or whether the result came from a single file or a pack.
+
+**Ohne Test** — The shared completeness inquiry is only observable in the run log and the resulting open/closed language verdicts in a live or replayed run.
 
 **Details** —
 - Verdicts per target language and source are delivered, deliberately rejected, and neutrally already present.
@@ -294,6 +324,8 @@ Refetch runs on a manual, daily, weekly or monthly interval governed by the per-
 
 **Why** — The refetch rhythm controls API load, missed slots must not stack, and Jellyfin must index freshly written sidecars.
 
+**Ohne Test** — Refetch rhythm and Jellyfin library-notification timing are only observable in the live scheduler log and the Jellyfin library scan queue.
+
 **Details** —
 - Refetch interval: manual / daily / weekly / monthly; default weekly.
 - The per-file last-search stamp and the stored language list protect already-downloaded languages and control re-search.
@@ -308,8 +340,12 @@ The download pipeline searches each queued item for missing external subtitles a
 
 **Why** — The missing-subtitle search and download is a distinct pipeline with its own controls and reporting.
 
+**Ohne Test** — The missing-external-subtitle pipeline is a high-level architecture summary; the end-to-end behaviour is only observable in a live download run with missing sidecars.
+
 ## DL-30 — Shared loose subtitle file-name reader
 
 One shared reader resolves loose subtitle file names to a language and a hearing-impaired flag. The uploader, the pipeline's missing-language check and the database refresh all call it. The only hearing-impaired marker is `sdh`; `.part` is never a subtitle; a marker is consumed by itself and the language token is read from the position before it. Recognized shapes are `<base>.srt` (no language, detected before upload), `<base>.<lang>.srt`, `<base>.<lang>.sdh.srt`, and the numbered slots `<base>.<lang>.<n>.srt` the downloader writes.
 
 **Why** — A single name parser prevents duplicated rules and inconsistent interpretation.
+
+**Ohne Test** — The shared loose-subtitle name reader is exercised by `endpoints` and `dupskip`, which parse and build the `<base>.<lang>[.sdh].srt` shapes the seeder and uploader share.

@@ -21,6 +21,8 @@ When a source reports an error, the remaining sources continue their work for th
 
 **Why** — because a source outage must not silence every other source for a file.
 
+**Ohne Test** — Covered only in live multi-source runs; no test isolates a single-source failure while the others continue.
+
 **Details** —
 - A failed source writes a verdict with a reason.
 - Its evidence stays open while other sources keep working.
@@ -30,6 +32,8 @@ When a source reports an error, the remaining sources continue their work for th
 Evidence is keyed by the pair of track and source, so one track holds one independent evidence entry for every attached source. A write for one source replaces only that source's evidence and leaves every other source untouched. A verdict that a track exists at one source sets only that source's evidence; the same track remains open for all other sources.
 
 **Why** — because each source must be able to catch up or finish independently without deleting another source's state.
+
+**Ohne Test** — Bound by the data-model tests (`ST-12_T`, `ST-20_T`), which assert per-track, per-source evidence keys.
 
 **Details** —
 - Key: track + source.
@@ -41,6 +45,8 @@ Evidence is keyed by the pair of track and source, so one track holds one indepe
 A data-format change builds the new file next to the old one and switches to it only after line counts and source evidence match. The predecessor file is kept permanently as a fallback and is never deleted automatically. A build that has no takeover path creates an empty plugin database, leaves the predecessor untouched, and names the predecessor file in one line.
 
 **Why** — because a failed migration must fall back to a working file without schema repair.
+
+**Ohne Test** — Database migration behaviour; the safe fallback path is exercised by format-migration integration runs, not a unit test.
 
 **Details** —
 - New file is created beside the old one.
@@ -68,6 +74,8 @@ When a source refuses a season pack, the refusal is written into the pack row wi
 
 **Why** — because a stored refusal must stop repeated unpacking without hiding the reason behind a second log line.
 
+**Ohne Test** — Bound by the `seasonpack` suite (`ST-22_T`), which checks pack refusal storage and the one-line report.
+
 **Details** —
 - Refusal row stores reason, date (`RefusedAt`) and fingerprint of the content.
 - Same fingerprint → pair is skipped with one line naming the reason and date.
@@ -89,6 +97,8 @@ Every pack method, pack-key builder and upload gate takes its source argument ex
 tvsubtitles.net is fetched as one season ZIP per series, season and language, before any single-episode fetch for that source. Regular and HI entries are kept separate from the same ZIP. The order of sources follows the GUI; within tvsubtitles.net the steps are season ZIP, single entry, HI.
 
 **Why** — because one ZIP per season replaces many per-episode fetches and keeps variants apart.
+
+**Ohne Test** — Bound by the `tvsubtitles` suite (`TM-10_T`), which drives the season ZIP and the regular/HI split.
 
 **Details** —
 - One fetch per series, season and language replaces one fetch per episode.
@@ -112,6 +122,8 @@ The archive cache is keyed by source, so the source that delivered a cached file
 
 **Why** — because each engine must cache independently without sharing or overwriting another source's archive.
 
+**Ohne Test** — Bound by the `archivecache` suite (`CF-22_T2`), which asserts source-keyed cache storage.
+
 **Details** —
 - Same cache with same lifetime and size fields for every engine.
 - Separate key space per source.
@@ -121,6 +133,8 @@ The archive cache is keyed by source, so the source that delivered a cached file
 A refetch fire is postponed while an upload postprocessing deadline is open or an upload postprocessing is running, exactly as it is when a run lock is occupied. Any finished upload sets the postprocessing anchor.
 
 **Why** — because a refetch must not run before postprocessing has finished.
+
+**Ohne Test** — Covered by scheduler/postprocessing tests (`UP-27_T`, `RS-13_T`); exact deferral timing is visible only in operation logs.
 
 **Details** —
 - The postprocessing anchor is set to run end plus `UploadPostprocessDelayMinutes` (default 30).
@@ -178,6 +192,8 @@ Each source declares which languages it accepts and in which code. Language valu
 Names are normalised at input by one public function above the packages, and the same normalisation is applied before every comparison. Filename, archive entry, source-list entry and database row name all pass through this function. The normalised form is never stored; it is a reading aid, not a correction.
 
 **Why** — because four different call paths preparing names differently made equality checks depend on the caller.
+
+**Ohne Test** — Bound by the `textfold` suite (`ST-43_T`), which asserts one shared normalisation function for every comparison.
 
 **Details** —
 - Normalisation: fold, trim both ends, collapse inner whitespace to one space.

@@ -8,6 +8,8 @@ A scheduled task scans the configured libraries at a configurable interval.
 
 **Why** — The scheduled pass is the non-arrival trigger for the full-coverage pipeline.
 
+**Ohne Test** — No automated test — the scheduled scan cadence is an operator setting and the trigger is only observable in the live Jellyfin task log.
+
 **Details**
 - The task is a trigger only and starts a dispatch cycle.
 - The interval is configurable.
@@ -17,6 +19,8 @@ A scheduled task scans the configured libraries at a configurable interval.
 The item-added event subscription in the event dispatcher starts an on-arrival run that works only the arrivals, and a full-coverage pass runs on the schedule or the manual button.
 
 **Why** — Separate triggers keep arrivals processed quickly without mixing them with the scheduled full scan.
+
+**Ohne Test** — The arrival/full-coverage split is an architecture decision covered by `followup` (arrival follow-up during a cycle) and `offstate` (OnArrival is not manual).
 
 **Details**
 - Each arrival starts a non-resetting debounce timer with a default of three minutes.
@@ -31,6 +35,8 @@ The seeder processes only the libraries selected in the configuration, resolving
 
 **Why** — Path-based resolution keeps library selection correct even when libraries are nested or renamed.
 
+**Ohne Test** — Library path resolution is only observable in a real Jellyfin environment where selected library roots are mapped to filesystem paths.
+
 **Details**
 - An item is accepted when its path lies under a selected root on a directory boundary; a selected path prefix must not partially match, and the comparison follows the filesystem's case semantics.
 - The resolved collection-folder name may also be selected.
@@ -44,6 +50,8 @@ The seeder does not start without a chosen library, and this check sits before t
 
 **Why** — Skipping the run when no library is selected avoids wasted work and protects the database.
 
+**Ohne Test** — The no-library gate is an early run decision; it is only observable in the live run log before the run lock is taken.
+
 **Details**
 - The same condition stands in the scan itself.
 
@@ -53,6 +61,8 @@ Both pipelines run only over the items the seeder placed in the in-memory queue.
 
 **Why** — Queue-driven operation keeps the pipelines deterministic and bounded to the seeder's output.
 
+**Ohne Test** — Queue-driven execution is an architecture invariant covered indirectly by `seasonpack` and `reporting`, which consume queue items without re-deriving work orders.
+
 **Details**
 - Runs are atomic per direction and serialized by a global run lock.
 
@@ -61,6 +71,8 @@ Both pipelines run only over the items the seeder placed in the in-memory queue.
 The configuration exposes a symmetric per-direction arrival switch, with separate Upload subtitles on arrival and Download subtitles on arrival checkboxes on their own tabs.
 
 **Why** — Independent per-direction arrival switches let the operator control upload and download triggers separately.
+
+**Ohne Test** — The symmetric per-direction arrival switches are part of the configuration-page structure checked by `gui-structure`.
 
 **Details**
 - The Upload subtitles on arrival checkbox is on the upload tab; the Download subtitles on arrival checkbox is on the download tab.
@@ -85,6 +97,8 @@ The seeder's scan observes loose .srt files and renames an unlabelled one to the
 
 **Why** — Unlabelled loose subtitles are normalised to the plugin's naming convention so the rest of the pipeline can track them.
 
+**Ohne Test** — Loose-file normalisation is only observable by watching the seeder's live rename actions and the resulting sidecar file names on disk.
+
 **Details**
 - Detection reads the file's own text; no ffmpeg pass is used.
 - A file whose name already carries a language token is never renamed.
@@ -99,6 +113,8 @@ The seeder's scan observes loose .srt files and renames an unlabelled one to the
 A dry run suppresses the media container rewrite in both directions, and the seeder is the only caller of the language gate.
 
 **Why** — Dry-run mode previews the outcome without altering media files.
+
+**Ohne Test** — The dry-run media-rewrite suppression is exercised by `gui-structure` (the dry-run guards cover both directions and the sidecar rename).
 
 ## RT-10 — Hash table is read once per scan
 
@@ -115,3 +131,5 @@ The scan reads the hash table once per run rather than per title and reports its
 The seeder builds each queue item as a complete work order that names the languages and hearing-impaired variant to process. The download and upload pipelines execute that order and do not reconsider those decisions. Missing media files are refused before the item enters the queue.
 
 **Why** — Separating decisions from execution keeps the pipelines deterministic and bounded.
+
+**Ohne Test** — The complete-work-order shape is an architecture decision carried by `seasonpack` and `reporting`, which consume queue items without re-deriving language or HI choices.

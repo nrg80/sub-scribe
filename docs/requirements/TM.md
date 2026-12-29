@@ -8,6 +8,8 @@ The TMDb API key is mandatory and a run refuses to start in either direction wit
 
 **Why** — because reliable title resolution depends on TMDb, while SubDL can be skipped without breaking the rest of the run.
 
+**Ohne Test** — Covered by `endpoints` startup checks and the `gui-structure` suite; the mandatory-key refusal is observed when a run starts without it.
+
 **Details**
 - Card text: `Sub Scribe brings SubDL.com to Jellyfin: it downloads missing subtitles for the languages and libraries you pick and uploads your own. Download is on by default; upload is off — enable at your choice. Requires a SubDL login and API Key plus a TMDb API Key.`
 
@@ -17,17 +19,23 @@ Credentials are configurable in the plugin configuration. Passwords, API keys an
 
 **Why** — because plain credentials in logs would leak operator secrets.
 
+**Ohne Test** — Bound by the `apiclient` suite (`TM-03_T`) and logging checks, which assert credentials are redacted in every emitted line.
+
 ## TM-03 — SubDL and TMDb calls carry the integration name and a Bearer token
 
 All SubDL API calls use `https://api.subdl.com` and name the integration with `client=other`. The HTTP agent carries the real plugin version, and TMDb calls carry the same agent. When SubDL credentials are configured, the email/password pair authenticates uploads through a Bearer token obtained from `/login`, and every later upload step carries that token.
 
 **Why** — because SubDL requires the integration name and a valid token, while TMDb needs the same versioned agent for consistent identification.
 
+**Ohne Test** — Bound by the `apiclient` suite (`TM-03_T`), which inspects the real HTTP headers, query string and Bearer token.
+
 ## TM-04 — Pacing and retry follow one layer-specific table
 
 Pacing and retry follow a single layer-specific table. A failed queue item is retried across runs up to the configured maximum without backoff and is purged at the limit. A file transfer retries HTTP 429 or 5xx up to three attempts with 2 s then 4 s exponential backoff. A 429 that carries no rate headers and names neither `service_busy` nor `rate_limit` is treated as a server-level 429 anchored at next midnight. The reschedule budget is per UTC day and resets at the day roll-over. A respacing fire that carries an exact caller-computed time applies no jitter and logs only the respacing it applies without claiming a quota reset. A login that fails on a server error is classified rather than propagated raw.
 
 **Why** — because layer-specific pacing and conservative classification prevent premature quota loss and noisy failures.
+
+**Ohne Test** — Partially covered by `apiclient` / `endpoints` suites; the full layer-specific ladder is verified against fixtures.
 
 **Details**
 - Timeouts are retried in-transport three times with a doubling 1 s backoff.
@@ -39,6 +47,8 @@ Identifier resolution is type-free and TMDb-authoritative for every upload. The 
 
 **Why** — because wrong or mismatched identifiers would upload subtitles to the wrong title, so every identifier is verified against the authoritative source.
 
+**Ohne Test** — Bound by the `moviesubtitles` and `endpoints` suites (`TM-14_T7`, `RS-01_T`), which correct Jellyfin ids against TMDb answers.
+
 **Details**
 - Resolution order: Jellyfin metadata as-is; TMDb id → IMDb via the TMDb REST API; TMDb title search; skip `no-imdb`.
 - Episode IMDb identifiers are never used.
@@ -48,6 +58,8 @@ Identifier resolution is type-free and TMDb-authoritative for every upload. The 
 An identifier quality gate runs before every search and every upload without a UI switch. The gate validates Jellyfin's IMDb and TMDb identifiers against TMDb, fills missing identifiers and corrects conflicting ones so the request points at the right title.
 
 **Why** — because automatic validation makes the TMDb key load-bearing and prevents misdirected searches and uploads.
+
+**Ohne Test** — Bound by the `moviesubtitles` / `endpoints` suites (`TM-14_T9`, `RS-01_T`), where wrong Jellyfin ids are corrected before search and upload.
 
 **Details**
 - The gate is not an option; the previous quality-gate setting was read by no code path.
@@ -64,11 +76,15 @@ A search is narrowed to the one episode by season and episode number. A search e
 
 **Why** — because without season and episode a season pack fills the page limit and hides matching releases, and an error must not silently drop the item.
 
+**Ohne Test** — Bound by the `tvsubtitles` and `download` suites; season/episode narrowing is checked in the tvst parser tests (`TM-10_T`).
+
 ## TM-09 — Upload reports real source quality and frame rate
 
 The upload reports the subtitle's source quality read from the file name and the item video's frame-rate code. The fixed literals `web` and `0` are not sent.
 
 **Why** — because sending fixed values mislabels the release quality and discards the known frame-rate information.
+
+**Ohne Test** — Bound by the upload-pipeline and `moviesubtitles` suites (the `moviesubtitles` suite and `TM-14_T10`), which assert real quality and frame-rate values.
 
 **Details**
 - SubDL quality values: `web`, `bluray`, `dvd`, `hdtv`, `cam`.
@@ -134,6 +150,8 @@ The tvst series number is stored in the plugin database and a missing series is 
 
 **Why** — because tvst needs its own series number, language mapping and release metadata to post correctly.
 
+**Ohne Test** — Bound by the `tvsubtitles` suite (`TM-10_T`), which checks the ISO-to-site bridge, series lookup and release-group field.
+
 **Details**
 - Series lookup ignores case, treats `&` as `and`, allows flexible spacing and keeps a tight match.
 - The release group is extracted from the file name; the field stays empty when none is present.
@@ -143,6 +161,8 @@ The tvst series number is stored in the plugin database and a missing series is 
 A film or series missing on a source is created on upload under a tight duplicate-entry guard. The site's form and its answer are read at one or two proven markers, the new number is taken from the site's search rather than from the answer or a guessed highest id, the film page's rip value receives the quality from the release name before the form, a run logs which endpoint was asked and which source won, and a found opposite-site number is written into the plugin database even without a known media hash.
 
 **Why** — because creating missing titles requires reading the site's real response and avoiding guessed identifiers that would collide.
+
+**Ohne Test** — Bound by the `tvsubtitles` and `moviesubtitles` suites (`TM-10_T`, `TM-14_T7`), which drive title creation and the duplicate guard.
 
 **Details**
 - Film upload `rip` must be empty or one of: `DVDRip`, `BluRay`, `BrRip`, `BDRip`, `HDRip`, `WEB`, `WEBRip`, `WEB-DL`.
@@ -213,6 +233,8 @@ A source's title search and page request is asked once per run per key.
 
 **Why** — because the same title, season or page should not be re-fetched for every episode.
 
+**Ohne Test** — Bound by the `endpoints` / `archivecache` suites (`TM-20_T2`, `TM-20_T`), which assert the shared shelf answers identical keys within one run.
+
 **Details**
 - The shared shelf holds title searches and page requests with a 30-minute TTL; subsequent identical keys within the same run return the cached answer.
 
@@ -221,6 +243,8 @@ A source's title search and page request is asked once per run per key.
 An IMDb identifier stated in a release name is looked up through `/find/{id}` and used only when the title route agrees with it. A contradiction is logged and neither route is trusted. The identifier is stripped from the title before the title is used for searching.
 
 **Why** — because an embedded id is reliable only when it matches the textual title, and leaving it in the title would corrupt the search.
+
+**Ohne Test** — Bound by the `moviesubtitles` / `endpoints` suites (`TM-14_T9`), which check the file-name IMDb id against the TMDb title route.
 
 **Details**
 - The fallback parses `tt` followed by seven to nine digits from the file name.
@@ -232,6 +256,8 @@ A series whose name states season and episode but no year is resolved by asking 
 
 **Why** — because most series file names omit a year and the loose first candidate is often wrong, while a film without a year would otherwise match the wrong title.
 
+**Ohne Test** — Bound by the `endpoints` suite (`RS-01_T`), which resolves series without a year through the episode endpoint.
+
 **Details**
 - The candidate list is checked in order until an episode record exists for the requested season and episode; if none does, the series is unresolved.
 - Films never fall back to the most popular namesake when the year is missing.
@@ -241,6 +267,8 @@ A series whose name states season and episode but no year is resolved by asking 
 Parsing strips leading bracket labels from a title, refuses a parsed title that still carries brackets or percent signs, and folds presentation-form characters with Unicode NFKD only when such a character is present.
 
 **Why** — because bracket labels are metadata rather than title text, leftover brackets or percent signs indicate a broken parse, and presentation-form characters would otherwise hide years and release groups.
+
+**Ohne Test** — Bound by the `download` suite name-parser tests (`T71`, `TM-14_T9`), which strip labels and reject malformed titles.
 
 **Details**
 - Leading labels such as `[NETFLIX]`, `[Crunchyroll]` or `[cFpR]` are removed before the title is parsed.
@@ -252,3 +280,6 @@ Parsing strips leading bracket labels from a title, refuses a parsed title that 
 Every request to tvsubtitles.net carries the query parameter `client=sub-scribe-<Assembly-Version>` and the same client name and version appear in the user agent. The parameter is added in one place and applies to all site pages and forms, including search, show list, show/episode/subtitle/download page, the report form, title creation and upload.
 
 **Why** — Identifying the client on every tvst request keeps compatibility and logging consistent.
+
+**Ohne Test** — Bound by the `tvsubtitles` suite (`TM-10_T`), which checks the `client=` parameter and user-agent on every request path.
+

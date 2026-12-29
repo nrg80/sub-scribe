@@ -8,6 +8,8 @@ Every plugin message passes through exactly one log-level gate. The gate writes 
 
 **Why** — because a message that appears at two gates would be duplicated and because a Normal run must count exactly the same as a Debug run.
 
+**Ohne Test** — Log-level gating is a cross-cutting policy; each level is exercised through logging tests, but the global gate is only verified by reading real log output.
+
 **Details**
 - `Normal` carries lifecycle events, abort reasons and task summaries; warnings and errors are never gated.
 - `Verbose` carries per-item work; `Debug` carries internals, diagnostics and trace detail.
@@ -19,6 +21,8 @@ Every plugin message passes through exactly one log-level gate. The gate writes 
 Normal mode writes exactly one summary line per run and direction, one aggregate line that lists the skip reasons for a download run, and every lifecycle event, warning and error once per event.
 
 **Why** — because the operator needs the run outcome without wading through per-item detail.
+
+**Ohne Test** — Summary format is a text-layout concern; the exact summary wording is asserted by the logging test suite's output checks.
 
 **Details**
 - The upload run summary carries its two numbers — successful uploads and QA rejections — on a single line.
@@ -91,6 +95,8 @@ The title database logs every read, write and close fault at Information level, 
 
 **Why** — because a silently failing title store makes repeats invisible to the operator.
 
+**Ohne Test** — Title database faults and answers are only produced when the store misbehaves; the failure paths are not triggered by automated tests.
+
 **Details**
 - Read lines state whether the title is in the store, open with a number of attempts, or closed with a reason.
 - Write lines state each attempt and the closing boundary date.
@@ -116,6 +122,8 @@ The pack phase writes exactly one line for every complete season, stating whethe
 
 **Why** — because the operator must be able to tell whether a pack was produced or why not.
 
+**Ohne Test** — Pack phase reporting is a log/text-output rule; the per-season line is asserted by the logging suite's pack-phase output checks.
+
 **Details**
 - If a season has no open pair, the line reads "nothing to pack from this run — the plan found no open pair for this season".
 - The switch is "Allocate missing language codes".
@@ -125,6 +133,8 @@ The pack phase writes exactly one line for every complete season, stating whethe
 The audio fit logs whether it is enabled at Normal level and what it fitted against at Verbose level. It fits its offset on dialogue lines only, treats a cue that contains only bracket groups as a sound label, vetoes any segment that wins level by aligning with a song, and deducts the alignment time from the next download's pacing wait without dropping below zero.
 
 **Why** — because fitting on music or effects would shift dialogue incorrectly and because alignment time must not double the pacing pause.
+
+**Ohne Test** — Audio-fit behaviour depends on actual audio content; alignment decisions are only verified against real media files in manual runs.
 
 **Details**
 - A missing ffmpeg is reported once per run at Warning level.
@@ -138,11 +148,15 @@ A 429 response is handled by parsing the API's rate headers — daily limit, rem
 
 **Why** — because the status code alone does not say when the limit resets.
 
+**Ohne Test** — Rate-limit reaction parses live API headers; the exact header handling is only observable during real server overload.
+
 ## LG-13 — In-run watchdog
 
 The in-run watchdog is torn down on every exit path and uses a constant six-minute grace period.
 
 **Why** — because the longest legal single operation is allowed five minutes and a scaled grace could abort a working run.
+
+**Ohne Test** — The watchdog grace period is a defensive timeout; it is only exercised when an operation exceeds five minutes in production.
 
 ## LG-14 — Configuration-page regression check
 
@@ -190,6 +204,8 @@ Deferred means a recovery fire was scheduled for a worker or the pipeline cycle 
 
 **Why** — because a scheduled retry is a state of its own and must be visible without implying a broken worker.
 
+**Ohne Test** — Deferred cycle rows are produced by the scheduler; the exact deferral note is only visible during real recovery scheduling.
+
 **Details**
 - The note only appears when a recovery fire is actually pending.
 - The weekday is taken from the locale; seconds are dropped.
@@ -226,6 +242,8 @@ Every status light fetches its own answer in parallel so that no row waits for t
 With no library selected the seeder does not start at all — it does not scan, pre-check, or take the run lock to conclude that there is nothing to do.
 
 **Why** — because taking a lock and running an empty seed cycle would look like activity where none is possible.
+
+**Ohne Test** — The no-library early exit is a short-circuit guard; it is indirectly covered by the library-scope tests but has no dedicated assertion.
 
 ## LG-22 — Memory report switch
 

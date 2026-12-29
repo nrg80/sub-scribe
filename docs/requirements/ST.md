@@ -9,6 +9,8 @@ The database refresh is a scheduler task that runs under the global run lock and
 
 **Why** — because a deferred run that loses its scheduled return never comes back, and reported counts let the operator verify what changed.
 
+**Ohne Test** — No dedicated test — the database refresh task is a scheduler job; its locking and re-arming are only observable in a running server.
+
 **Details**
 - Dashboard name and log prefix read "database refresh" (`[SubDL-Refresh]`).
 - The task operates on the shared database.
@@ -28,6 +30,8 @@ The database refresh verifies both the file side and the embedded side of every 
 In the same locked run the database refresh folds the journal, rebuilds the database file and runs `ANALYZE` to refresh query statistics. If the rebuild cannot release pages, it falls back to a rebuild from the file's own rows. The refresh also removes `packs` rows that no subtitle row references, and a failed compaction does not leave the shared database dead.
 
 **Why** — because keeping maintenance in one locked run prevents a half-maintained database and keeps the query planner informed.
+
+**Ohne Test** — No dedicated test — compaction order and orphan-pack removal are maintenance behaviour; the maintenance tests cover ANALYZE, the rest is only observable in operation.
 
 **Details**
 - Maintenance order: journal fold, rebuild, `ANALYZE`.
@@ -51,6 +55,8 @@ The OSHash refresh is a dedicated scheduler task that runs weekly on its own dic
 
 **Why** — because an unbounded fingerprint trust would serve stale hashes, and a task that must run must not be silenced by its cadence setting.
 
+**Ohne Test** — No dedicated test — the weekly OSHash refresh is a scheduled task; its anchor and fingerprint recomputation are only observable in operation.
+
 **Details**
 - Anchor format is `D HH:mm`, drawn once at install.
 - `Manual` is stored as `Never` and still allows fingerprint-mismatch recomputation.
@@ -61,6 +67,8 @@ A hearing-impaired or forced subtitle is its own datum with its own row, identit
 
 **Why** — because a variant or a forced track is not a property of the media file and must not be merged with its plain counterpart.
 
+**Ohne Test** — No dedicated test — T79/T91/T93/T94 exercise the HI/forced datum model; the explicit true/false storage shape is only checked at the database level.
+
 **Details**
 - Grain for the hearing-impaired variant is `(language, hearing-impaired)`.
 - Grain with forced is `(language, hearing-impaired, forced)`.
@@ -70,6 +78,8 @@ A hearing-impaired or forced subtitle is its own datum with its own row, identit
 Only a hearing-impaired track makes its language present; a forced track does not. `hearing-impaired` and `forced` are read from the track title as well as from the disposition flag, matched on a word boundary. The language tags `nob`, `nno`, `nb` and `nn` all count as the single language `NO`. Whether a target language still needs its hearing-impaired variant is read from the stored embedded and loose subtitle rows, never from live streams or file names.
 
 **Why** — because the registry is the single source of truth for what the system has already done, and live sources change between runs.
+
+**Ohne Test** — No dedicated test — T64/T91 cover language presence from rows; the word-boundary parsing of titles is only exercised with real stream metadata.
 
 **Details**
 - Jellyfin's own hearing-impaired stream flag is read through one shared detector.
@@ -91,6 +101,8 @@ Every extracted or loose SRT is normalized once into one canonical form that fee
 
 **Why** — because the same bytes must produce the same hash and the same upload body, or the registry and the remote store diverge.
 
+**Ohne Test** — No dedicated test — T13/T14 cover canonical normalization and hash form; the exact SRT body fed to SubDL is only verifiable in operation.
+
 **Details**
 - Normalization is idempotent.
 - It runs at extraction, at loose-file read and in the upload path.
@@ -100,6 +112,8 @@ Every extracted or loose SRT is normalized once into one canonical form that fee
 Every subtitle the system uploads or downloads is registered under its normalized content hash, so a subtitle already handled in either direction is not fetched or sent again. The media key is the path-independent OSHash, persisted across restarts, moves and renames.
 
 **Why** — because a moved or renamed file is still the same file, and a known subtitle must not be fetched or sent twice.
+
+**Ohne Test** — No dedicated test — T19/T9 cover hash dedup and OSHash persistence; the moved-file identity is only observable when the filesystem changes.
 
 **Details**
 - The upload side asks the content-known check on the candidate right before sending.
@@ -112,17 +126,23 @@ Upload dedup treats any stored verdict as known and an observation row as unknow
 
 **Why** — because state and reason must not be encoded in the same value, and an uploaded subtitle must not be demoted by a later duplicate finding.
 
+**Ohne Test** — No dedicated test — CF-21_T2 covers outcome exclusivity; the reason-field separation is only checked at the storage layer.
+
 ## ST-12 — State split by the kind of thing described
 
 Persistent state is split by the kind of thing described. There is one row per video file keyed by its OSHash, carrying path, Jellyfin and catalogue ids, season, episode and last-seen stamp. There is one row per embedded stream keyed by media hash and stream position. There is one row per loose `.srt` keyed by its normalized content hash. There is one row per fetched-and-discarded download candidate keyed by item, language and source id. There is a path-keyed lookup row of hash, size and modification time; a size or mtime mismatch is treated as a miss.
 
 **Why** — because each kind has its own identity, and a shared key space would force the wrong grain and hide duplicates.
 
+**Ohne Test** — No dedicated test — the row-kind split is an architecture decision exercised by the whole persistence layer; ST-36_T2 cover the resulting tables.
+
 ## ST-13 — SQLite plugin database through EF Core
 
 The plugin database is SQLite through the host's Entity Framework Core, kept in its own file `subdl-scribe.sqlite` in the plugin data directory. It is created without migrations. Computed business keys are the primary keys and no row has an auto-assigned id; counters and pipeline runs use a database-assigned id behind a separate key field. The database runs in WAL mode with a busy timeout, is checkpointed before any file-level copy, and connection pooling is off.
 
 **Why** — because the database file belongs to the plugin, must stay consistent across copies, and business keys prevent accidental duplicate rows.
+
+**Ohne Test** — No dedicated test — SQLite/EF Core choice and WAL mode are infrastructure decisions; the storage tests cover SQLite but not this rule directly.
 
 **Details**
 - WAL mode is set explicitly, `busy_timeout` is 5000 ms.
@@ -134,11 +154,15 @@ The database carries exactly one meta row keyed `db` that holds a hand-raised sc
 
 **Why** — because an unknown schema must not be silently rewritten, and a structural change needs a deliberate reset rather than an automatic half-migration.
 
+**Ohne Test** — No dedicated test — T18 covers schema-version handling; the one-meta-row invariant is only verifiable by inspecting the database file.
+
 ## ST-15 — Keep untranslatable predicates outside the query
 
 No construct the database cannot translate crosses into a query. A string-comparison overload, a helper-method call or any predicate without a database expression is applied outside the query lambda, while the indexed equality stays inside.
 
 **Why** — because a predicate that EF Core cannot translate becomes a full client-side evaluation that defeats the index and loads the whole table.
+
+**Ohne Test** — No dedicated test — T29 covers predicate translatability; the exact client-side/index split is only verifiable by reading query plans.
 
 ## ST-16 — One write batch per run, flushed per item
 
@@ -162,6 +186,8 @@ Reset routes touch only what they name. `POST /Plugins/SubdlReset/ResetPath` wit
 
 **Why** — because a reset that reaches further than its name promises would delete evidence the operator wants to keep.
 
+**Ohne Test** — No dedicated test — ST-43_T3/ST-43_T4/ST-43_T/ST-38_T/ST-38_T2 cover reset routes; the scope names and confirm handling are only fully exercised in integration.
+
 **Details**
 - `confirm` must be exactly `true` and the path must be absolute, otherwise the route returns `{"ok":false,"error":…}` without writing.
 - The `what` parameter accepts `both`, `stamps`, `verdicts` and `pack` (single values or joined with `+`).
@@ -171,6 +197,8 @@ Reset routes touch only what they name. `POST /Plugins/SubdlReset/ResetPath` wit
 Source verdicts, foreign identifiers and bad-download records live in three tables — `upload`, `reference` and `badapple` — each with a single subject column. Every source id stands exactly once, the origin of a find is stored as a source name on the track, and the foreign identifier is held in `reference` so no value is lost.
 
 **Why** — because the previous mark matrix mixed different kinds of data into one table, forced duplicate storage and lost the source of an identifier.
+
+**Ohne Test** — No dedicated test — ST-36_T2 cover the three source tables; the exact subject-column shape is only verifiable against the database schema.
 
 **Details**
 - The legacy `source_matrix` table and the `SubdlId` column are dropped; there is no second mark table and no id column on `embeds`, `sidecars`, `media` or `packs`.
@@ -183,6 +211,8 @@ The level is a property of the row: a media file carries neither language, heari
 
 **Why** — because mixing a `PackId` onto the file forced one pack per file, made 315 tracks appear in the wrong pack, and a flag alone would merge HI and plain verdicts again.
 
+**Ohne Test** — No dedicated test — ST-36_T2 cover the pack_track relationship; the no-PackId-on-file invariant is only verifiable at the schema level.
+
 **Details**
 - The `pack_track` table maps pack identifiers to track identifiers.
 - There is no `PackId` column on `track` or `file` rows.
@@ -193,6 +223,8 @@ The level is a property of the row: a media file carries neither language, heari
 The four levels — pack, file, track and sidecar — carry their own short random immutable identifiers. The readable form is the identifier itself (`[xxxx]` pack, `#yyyyy` file, `#yyyyy#zzz` embedded track, `#yyyyy&zzz` loose subtitle), so there is no separate display column, and a file's number range allocates track and loose-subtitle numbers without reuse.
 
 **Why** — because an identifier must name the thing, not its content; a repack that changes the hash must not create a new identity for the same file and tracks.
+
+**Ohne Test** — No dedicated test — the database tests cover identifier shapes; the per-level immutability is only enforceable by code review and operation.
 
 **Details**
 - Track id format is `#<fileId>#<trackNo>`, loose subtitle is `#<fileId>&<sidecarNo>`.
@@ -237,6 +269,8 @@ The title lock grows in steps of five, thirty and ninety days, and from the four
 A tvsubtitles.net season archive is fetched in a session that carries the cookies of the season page. The cookies are read from its `Set-Cookie` headers and sent on the download through the same `HttpClient`.
 
 **Why** — because the download page rejects requests without those cookies, so the shared cookie-less client returned empty error pages for every language.
+
+**Ohne Test** — No dedicated test — the tvsubtitles season-cookie behaviour is only observable against the live site or a faithful fixture; TM-10_T/RS-18_T cover related client logic.
 
 **Details**
 - The same `HttpClient` is used for the season page and the archive download.

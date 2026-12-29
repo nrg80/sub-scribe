@@ -38,6 +38,8 @@ Each server response has a fixed reaction. An HTTP 403 auth response stops the r
 
 **Why** — Treating response codes by fixed rules lets the plugin distinguish between authentication failures, transient faults, empty results, and rate-limit events.
 
+**Ohne Test** — No dedicated test — the reaction matrix is an architecture decision; T11/T12/T52 exercise the 403/429/200-false branches indirectly.
+
 ## RS-05 — 429 retry ladder and daily-limit shortcut
 
 A 429 response is retried three times at 5×, 25× and 125× the API pace. Only after the third retry does it count as the first strike. If the 429 body contains a SubDL `daily_limit` indication, the ladder is skipped and the direction goes straight into daily recovery.
@@ -65,6 +67,8 @@ Daily-limit resume is a per-direction choice. Download and upload each have an i
 
 **Why** — Download and upload behave the same way and are controlled independently, so a daily quota in one direction does not dictate the fate of the other.
 
+**Ohne Test** — No dedicated test — the per-direction daily-limit resume is a configuration default set by the operator; its effect is only observable when a real daily quota fires.
+
 **Details**
 - Labels for download and upload are identical.
 - Default state: on for both directions.
@@ -82,6 +86,8 @@ A run stopped by the daily quota is a clean stop. It is reported as deferred onl
 The page reads the account quota through a server-side, briefly cached inquiry that never exposes the key and is discarded when the key changes. A local deferral is reported under the Workers list in plain text, while the quota bars remain a pure server reading. The page uses three separate refresh cadences.
 
 **Why** — Server-side quota reading protects the API key, and separating local deferral text from the quota bars keeps the displayed numbers honest.
+
+**Ohne Test** — No dedicated test — the deferral line placement is checked in the reporting suite; server-side quota reading is only observable against the live API response shape.
 
 ## RS-10 — Jittered recovery fire after daily quota
 
@@ -115,6 +121,8 @@ All scheduled fires come from a background coordinator that ticks every 30 s. Da
 
 **Why** — Random per-installation anchors avoid a fixed global fire time, and separating maintenance anchors prevents one job from dragging all others to the same moment.
 
+**Ohne Test** — No dedicated test — T66/T67 cover persisted state and catch-up; the 30-second coordinator tick is only observable in a running process.
+
 **Details**
 - Coordinator tick: 30 s.
 - Anchors are random per installation and persisted.
@@ -126,11 +134,15 @@ The next download and upload fire times, the anchor markers, the catch-up flag a
 
 **Why** — Persisting the full due-state lets the scheduler resume exactly where it left off, and catching up missed slots prevents a skipped cycle from being silently lost.
 
+**Ohne Test** — No dedicated test — T66/T67 cover persisted fire times; catch-up of missed anchors is only exercised when the process was down during a scheduled slot.
+
 ## RS-14 — No widening of running cycles
 
 A running cycle is never widened and a trigger is never merged into it. An overlapping scheduled direction is rescheduled. A fire that arrives during a running run or while the global run lock is held is deferred, its new time is logged, and the mark is left unset. A temporarily busy service ends the run cleanly and schedules a nearby recovery fire.
 
 **Why** — Keeping cycles separate avoids race conditions between overlapping directions and prevents a busy service from being mistaken for a quota failure.
+
+**Ohne Test** — No dedicated test — T23 covers overlapping-trigger rescheduling; the no-widening rule is only observable under real overlap.
 
 ## RS-15 — Stop cancels the named direction's pending fire
 
@@ -184,11 +196,15 @@ A transport timeout counts as one strike and is not retried within the same requ
 
 **Why** — Timeouts and user cancellations must not be confused or repeated.
 
+**Ohne Test** — No dedicated test — RS-06_T3/ST-35_T6 cover strike counting and timeout handling; the exact 1 s exponential backoff is only measurable in operation.
+
 ## RS-21 — No per-run start offset
 
 No per-run start offset is implemented. There is no code path that delays a run and no config property that backs it. Anti-herd spacing is provided by per-installation diced anchors, the spacing between job stops, and daily-limit recovery jitter of 30–300 minutes. Manual and scheduled runs start immediately.
 
 **Why** — Manual and scheduled runs start immediately; randomisation is anchored at installation level.
+
+**Ohne Test** — No dedicated test — the absence of a start-offset is an architecture decision; scheduling relies on diced anchors tested elsewhere.
 
 ## RS-22 — Scheduled run skips pending recovery fire
 

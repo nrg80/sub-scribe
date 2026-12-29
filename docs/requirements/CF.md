@@ -8,6 +8,8 @@ The General tab offers a checkbox list of all Jellyfin libraries, with none sele
 
 **Why** — because an unscoped run would scan or upload libraries the operator never intended to touch.
 
+**Ohne Test** — The library scope is an operator setting on the General tab; automated coverage needs a configured Jellyfin instance, so it is only verified in a live setup.
+
 **Details**
 - Field label states the function and the default in one line: `Libraries to work in. Empty = no run.`
 
@@ -16,6 +18,8 @@ The General tab offers a checkbox list of all Jellyfin libraries, with none sele
 Two configurable lists skip library folders and filenames. Path patterns and substrings are each maintained as a one-entry-per-line textarea on the configuration page, pre-filled with `incomplete`, `sample`, `trailer`, `partial` and `downloading`.
 
 **Why** — because partial, sample or in-progress files must not be treated as regular media.
+
+**Ohne Test** — Skip-list patterns are operator-editable values; the pre-filled defaults and layout are checked by the configuration-page structure suite, not by a functional run test.
 
 **Details**
 - A directory match is reported with reason `skip-dir`.
@@ -28,11 +32,15 @@ The plugin description is carried by the card, by the installed Jellyfin package
 
 **Why** — because each carrier is read by a different consumer, and drift between them creates mismatched expectations about the plugin version.
 
+**Ohne Test** — The card, build.yaml and manifest are build-time artifacts; their consistency is enforced by packaging checks and manual release review, not by a runtime test.
+
 ## CF-04 — Database maintenance exposes Reset and Restore only
 
 The configuration page exposes only Reset and Restore for `subdl-scribe.db`. A reset creates one timestamped backup, then removes the database so the plugin starts fresh; after the reset every older `subdl-scribe.db.bak-*` file is deleted, leaving only the backup created by that reset.
 
 **Why** — because database maintenance must be simple and must not leave an unbounded stack of old backups behind.
+
+**Ohne Test** — Reset and restore are operator-triggered database maintenance actions; destructive paths are only exercised in a real or staged database run.
 
 **Details**
 - Restore brings back the most recent backup after a single confirmation.
@@ -44,6 +52,8 @@ A partial reset writes back every row it mutates, and the plugin patches its own
 
 **Why** — because a partial reset must persist its scope, and a full-file overwrite would discard settings written by other paths.
 
+**Ohne Test** — Configuration write-back is an internal persistence mechanism; it is indirectly exercised by configuration round-trip tests but not asserted directly.
+
 **Details**
 - For a partial reset, the entities returned by the full read are mutated and then written back; the scope logs the number of cleared markers.
 - For configuration persistence, the file is read first, only the plugin's own fields are replaced, the rest of the document is preserved, and the result is written through a temp file that replaces the original.
@@ -53,6 +63,8 @@ A partial reset writes back every row it mutates, and the plugin patches its own
 The shared database context is created under a lock so that two jobs firing in the same tick yield exactly one context. Every write takes the gate, whoever starts it, and the remaining direct set read takes it too.
 
 **Why** — because two contexts over the same data file race the object mapper and one task is lost.
+
+**Ohne Test** — The shared-context lock is a concurrency guard; the single-context guarantee is only observable when two workers collide in a real running process.
 
 ## CF-07 — Refresh and reset controls on the General tab
 
@@ -279,3 +291,5 @@ A conditional follow-up reseed runs once per cycle only when new library arrival
 Loose subtitle files are never renamed. The detected language is stored in the registry, but the original file name on disk is left untouched. The statistics line for renamed loose subtitles is removed.
 
 **Why** — Renaming library files is no longer performed, so no counter can report it.
+
+**Ohne Test** — Loose subtitle renaming is an architectural decision enforced by omission; no counter exists, so the rule is only observable in production logs.

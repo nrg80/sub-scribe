@@ -8,6 +8,8 @@ The ffmpeg pass runs once per file for all of its text subtitle streams, extract
 
 **Why** — Because a settled or fully discarded entry has no extractable work left, and correct subtitle-relative indexing prevents extraction of the wrong stream type.
 
+**Ohne Test** — The single ffmpeg pass is an extraction optimisation; it is exercised indirectly by extraction tests, but the exact invocation count is not asserted.
+
 **Details** —
 - The single invocation uses one input and repeated output pairs.
 - A failed whole pass causes the caller to retry empty streams one at a time.
@@ -18,6 +20,8 @@ The ffmpeg pass runs once per file for all of its text subtitle streams, extract
 An untagged or `und` subtitle track is resolved through the file's language, and the found language is written back into the pack; the resolution and write-back are switchable and default to off. Differently encoded subtitles are read via the file's language: a BOM is tried first, then strict UTF-8, and if that fails the file's known language selects the codepage.
 
 **Why** — Because without a reliable language anchor an unknown encoding destroys the text before QA can hash or store it.
+
+**Ohne Test** — Codepage fallback depends on real file encodings; the encoding path is only verified against actual problematic samples.
 
 **Details** —
 - Codepage mapping: `ar` → 1256, `gr`/`el` → 1253, `bg`/`ru`/`ua` → 1251, `cz`/`pl`/`hu`/`ro`/`sl` → 1250, `tr` → 1254, `he` → 1255, `jp` → 932, `cn` → 936, `ko` → 949, `th` → 874, `vi` → 1258.
@@ -30,11 +34,15 @@ An item whose id cannot be resolved is skipped for the current run and retried b
 
 **Why** — Because id resolution may succeed on a later run when new metadata is available, and file errors are handled by the Database Refresh phase without accumulating retry counters.
 
+**Ohne Test** — Retry policy for id resolution is a scheduling decision; retries happen across real runs and are not reproducible in a single test.
+
 ## QA-04 — Per-source queues with refresh and persistence
 
 Queues are kept per source and processed newest-first, with id-resolvable items before the id-less backlog. An entry already present in a queue is refreshed on every seeding so its source specification stays current, and the source list for each item is stored with the item and survives a restart.
 
 **Why** — Because a per-source queue and a fresh source specification prevent asking sources that do not need an item.
+
+**Ohne Test** — Queue persistence survives a restart; the restart path is only exercised in integration or manual runs.
 
 **Details** —
 - `UploadTodoSources` yields the sources an item still needs.
@@ -72,11 +80,15 @@ The upload takes the media kind from the item: an `Episode` maps to the series a
 
 **Why** — Because the wrong media kind leaves unneeded sources permanently open, and the page only accepts specific rip values.
 
+**Ohne Test** — Rip mapping and media kind are derived from real item metadata; the mapping is only verified against actual tvst page structures.
+
 ## QA-08 — Run head judges real tracks and skips original loose files
 
 The run head judges the tracks that lie in the file, including loose subtitles, not only the rows stored in the plugin database. It skips an item only when no embedded track and no loose subtitle still needs work for the sources that queued it. Loose subtitles from the original block, with slot numbers 50–99, are never uploaded; the corrected block with slots 1–49 remains a candidate.
 
 **Why** — Because judging only stored rows can mark a file done while real tracks remain unsent.
+
+**Ohne Test** — Judging real tracks requires actual media files with embedded and loose subtitles; the decision is only fully exercised in real scans.
 
 **Details** —
 - The decision for slot 50–99 files is made by the sidecar name alone; no file is opened.
@@ -87,6 +99,8 @@ The run head judges the tracks that lie in the file, including loose subtitles, 
 Every TMDb answer is deposited in the plugin database and answered from there. A cache handler intercepts every GET request to `api.themoviedb.org` and returns the stored 200 response when available; only a miss reaches the network, and the key is the address without `api_key` prefixed with `url:`. The plugin database is attached on every path where a context arises.
 
 **Why** — Because repeated TMDb requests for the same title waste network calls and their answers disappear on restart.
+
+**Ohne Test** — TMDb caching intercepts live network calls; the cache hit path is only observable when the same query runs twice in production.
 
 **Details** —
 - Only status 200 responses are stored; errors are not answers.
@@ -99,6 +113,8 @@ Every TMDb answer is deposited in the plugin database and answered from there. A
 The log category is `Sub Scribe`. Log lines name the source that answered: `UPLOADED`, `UPLOAD FAILED`, and `SKIP` carry the source, and the download line names its source directly after `SAVED`. The tvst family logs every inquiry in both directions at Debug level as `API call` and `API response` lines that name method and path, never the query; a Verbose summary line names the identifier and hit count.
 
 **Why** — Because a log without a source or without evidence of the inquiry cannot be verified.
+
+**Ohne Test** — Log source naming is a text-formatting rule; the exact line prefixes are asserted by the logging test suite.
 
 **Details** —
 - The assembly name is `Jellyfin.Plugin.SubdlSync`; stored paths and routes depend on it.
@@ -120,6 +136,8 @@ The episode page and the tvst series list are fetched once per run and remembere
 
 **Why** — Because re-fetching immutable lists for every candidate creates quadratic network load.
 
+**Ohne Test** — tvst page caching is per-run state; cache invalidation is only triggered by real show creation or manual invalidation.
+
 **Details** —
 - An empty series-list answer is never stored.
 - A real creation discards the cached plugin database list.
@@ -130,6 +148,8 @@ The episode page and the tvst series list are fetched once per run and remembere
 Each page carries only its own languages. The seeder checks whether a page carries any of the file's tagged languages before checking the mark, and the marks stay per source. If a page carries none of the tagged languages, the entry is skipped for that source; an untagged track keeps the entry open.
 
 **Why** — Because sending unsupported languages through the chain wastes calls and blocks file marks.
+
+**Ohne Test** — Language filtering depends on the source's real language list; the skip path is only exercised against live or realistic page data.
 
 **Details** —
 - tvsubtitles.net uses 24 language codes; moviesubtitles.org uses 13 plus ISO3 aliases.
@@ -142,6 +162,8 @@ The tvst family has one switch per direction in the interface; the two addresses
 
 **Why** — Because two address switches and a family heading make the interface look like separate sources when the family behaves as one source with two addresses.
 
+**Ohne Test** — The tvst family GUI layout is a configuration-page structure rule; it is checked by the configuration-page regression suite.
+
 **Details** —
 - The badge is marked `SubDL only` or `TVST only` and sits inside the text span so the Jellyfin checkbox outline chain stays intact.
 - For download, `null` counts as on for the effective state.
@@ -152,6 +174,8 @@ The tvst family has one switch per direction in the interface; the two addresses
 SubDL and tvsubtitles.net answers are both checked for field shape and share one report class. A documented field with a wrong value is reported by attribute and subtitle, the hit is dropped, and the run continues. A foreign number in a SubDL field costs only that hit, is logged, and does not stop the run. A field with an undocumented shape is dropped, counted, and visible in the run summary without an individual report.
 
 **Why** — Because malformed metadata must not tear down the whole run and should be reported precisely.
+
+**Ohne Test** — Field-shape checks handle malformed live API responses; the error branches are only triggered by real foreign-server anomalies.
 
 **Details** —
 - SubDL shape checks cover the film block, quota answer, own subtitle list, and upload answer.
@@ -165,14 +189,20 @@ The report dispatch keeps running until the flush is done, so the number of acce
 
 **Why** — Because detaching the listener before the flush hides the POST evidence of accepted reports.
 
+**Ohne Test** — Report flush timing is a concurrency concern; the listener detach order is only observable under real async timing.
+
 ## QA-17 — Failed cycles name the place
 
 A failed cycle names the place where it failed, not only the exception message. The exception is logged with its stack trace, and the plain-text message stays beside it.
 
 **Why** — Because a generic exception message alone makes diagnosis impossible.
 
+**Ohne Test** — Failed cycle location logging is an exception-handling rule; the stack-trace output is only verified when a real failure occurs.
+
 ## QA-18 — Specification is checked like code
 
 The specification is checked like the code, so a section that loses a rule turns red.
 
 **Why** — Because a missing rule in the specification must surface as visibly as a failing test.
+
+**Ohne Test** — Specification-as-code is enforced by `scripts/tests/spec-doc/check.py`; it is a meta-check, not a product test.

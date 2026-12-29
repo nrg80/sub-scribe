@@ -8832,9 +8832,9 @@ internal static class Program
             registryQuelle1104.Contains("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal),
             "alte Zeilen ohne Kennung bleiben unrepariert");
         Check(
-            "UP-44: die Spezifikation nennt die Regel",
-            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-44", StringComparison.Ordinal),
-            "UP-44 fehlt in Kapitel 03");
+            "UP-44: das Regelwerk nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/requirements/UP.md")).Contains("UP-44", StringComparison.Ordinal),
+            "UP-44 fehlt in docs/requirements/UP.md");
         // UP-52_T2 / UP-52: der Nachlauf haelt abgelehnte Zeilen nicht mehr gegen alle eigenen
         // Uploads (18,4 s je Zeile, null Treffer in 1.244 gemessenen Zeilen).
         var ppFenster = upload1101;
@@ -8850,9 +8850,9 @@ internal static class Program
             ppBlock.Length > 0 && !ppBlock.Contains("DuplicateRemote", StringComparison.Ordinal),
             "der Treffer-Zweig steht noch im Loeschpfad");
         Check(
-            "UP-52: die Spezifikation nennt die Regel",
-            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-52", StringComparison.Ordinal),
-            "UP-52 fehlt in Kapitel 03");
+            "UP-52: das Regelwerk nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/requirements/UP.md")).Contains("UP-52", StringComparison.Ordinal),
+            "UP-52 fehlt in docs/requirements/UP.md");
         // UP-44_T5 / UP-44: ein Primaerschluessel wird nie geaendert (EF Core verweigert es, und der
         // Upload-Lauf ist am 19.12.2026 auf prod genau daran gestorben).
         int f1107 = registryQuelle1104.IndexOf("if (string.IsNullOrEmpty(existing.TrackId))", StringComparison.Ordinal);
@@ -8871,9 +8871,9 @@ internal static class Program
             f1107Neu >= 0 && f1107Sonst > f1107Neu && f1107Zuw > f1107Neu && f1107Zuw < f1107Sonst,
             "existing.TrackId wird auch an einer vorhandenen Zeile gesetzt");
         Check(
-            "UP-44: die Spezifikation nennt die Regel",
-            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-44", StringComparison.Ordinal),
-            "UP-44 fehlt in Kapitel 03");
+            "UP-44: das Regelwerk nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/requirements/UP.md")).Contains("UP-44", StringComparison.Ordinal),
+            "UP-44 fehlt in docs/requirements/UP.md");
         // UP-42_T3 / UP-42: die Quittung wird als PAAR geschrieben und gelesen (Regel von vor Schema 20).
         var storeQuelle1108 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(
@@ -8885,9 +8885,9 @@ internal static class Program
             registryQuelle1104.Contains("if (SourceStore.TrackMark(_db, mediaHash, Quelle(provider), language, hearingImpaired).IsClosed)", StringComparison.Ordinal),
             "die Skip-Frage liest nur die Position");
         Check(
-            "UP-42: die Spezifikation nennt die Regel",
-            ReadText(Path.Combine(root2, "docs/specification/03-upload-pipeline.md")).Contains("UP-42", StringComparison.Ordinal),
-            "UP-42 fehlt in Kapitel 03");
+            "UP-42: das Regelwerk nennt die Regel",
+            ReadText(Path.Combine(root2, "docs/requirements/UP.md")).Contains("UP-42", StringComparison.Ordinal),
+            "UP-42 fehlt in docs/requirements/UP.md");
         // UP-44_T6 / UP-44: die Marke lebt notfalls am reinen Schluessel (ohne Spur- oder Dateizeile).
         var storeQuelle1109 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs"));
         Check(

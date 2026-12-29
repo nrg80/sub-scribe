@@ -8,6 +8,8 @@ A media file is upload material when it holds at least one text subtitle stream 
 
 **Why** — Because only text-bearing subtitle data can be uploaded to subtitle sources, while bitmap data and forced-only tracks carry no usable dialogue.
 
+**Ohne Test** — No dedicated test — the bitmap/forced-only exclusions are exercised only against real media files; T2 covers the PGS-only case indirectly.
+
 **Details** —
 - Loose `.srt` files are an additional upload source, taking their language from the file name.
 - A loose file with no language token goes through language detection at the same switch as an `und` stream; switch off, text below the 2 KB floor, or no language found means skip, never guess.
@@ -20,6 +22,8 @@ A media file is upload material when it holds at least one text subtitle stream 
 Extraction runs in a per-run working directory outside the media library. The directory and its files are removed on every exit — after success, after failure and after cancellation — and a leftover file never fails a subsequent run. A requested track index that does not exist does not abort extraction; it yields no track, and an empty track is booked as a real failure.
 
 **Why** — Because a transient working area must leave the library untouched and recover cleanly from missing or empty tracks.
+
+**Ohne Test** — No dedicated test — the temporary working directory is cleaned inside every real run; its exact lifecycle is only observable in operation.
 
 **Details** —
 - Working folder: `<Temp>/subdl-scribe/run-<timestamp>-<id>`.
@@ -58,6 +62,8 @@ The pack filler reads each media file once per run, asks the media hash once per
 
 **Why** — Because repeating full passes, hash calls or track extractions for the same episode wastes time and creates duplicate rows.
 
+**Ohne Test** — No dedicated test — the single-read and cache-hit behaviour is visible only in a real pack run; the pack tests exercise the pack path indirectly.
+
 **Details** —
 - The filler uses the same one-pass ffmpeg call as the single upload and keeps the result per media path for the duration of the run.
 - Proof hash and candidate hash are one call, not two.
@@ -71,6 +77,8 @@ The file-name parser reads `NxNN` and trailing `SxxExx` markers, a bare episode 
 
 **Why** — Because release names use many season/episode and year conventions that must be resolved without guessing.
 
+**Ohne Test** — No dedicated test — the parser is exercised through many fixtures, but this release-name convention list itself is only checked operationally.
+
 **Details** —
 - Two series marker forms are read: `NxNN` and `SxxExx` at the end of the name.
 - A bare episode marker without a season is recognised.
@@ -82,6 +90,8 @@ The file-name parser reads `NxNN` and trailing `SxxExx` markers, a bare episode 
 A release group is read in every spelling the file name offers, and a season pack requires every episode to come from the same release group, release, quality and frame rate.
 
 **Why** — Because a pack is a single release artifact, so mixed releases or missed group spellings would break its identity.
+
+**Ohne Test** — No dedicated test — the group-spelling and pack-homogeneity rules are verified through season-pack fixtures such as ST-22_T rather than bound to this rule.
 
 **Details** —
 - Captured forms include dot-separated (`x264.YIFY`), space-separated (`HEVC x265 GRP`), bracketed (`(1080p AMZN WEB-DL x265 Ghost)`), and a site-tag behind the group (`x265-MeGusta[EZTVx.to]`, `x264.[MPup]`, `x264-[YTS.LT]`).
@@ -137,6 +147,8 @@ Content language is verified by detection before upload. An undetermined stream 
 
 **Why** — Because a wrong tag is a metadata error, not a content error, so the correct language should travel while the lie is recorded.
 
+**Ohne Test** — No dedicated test — the correction gate is covered by UP-10_T3, but the exact neutral logging wording is only observable in a real run.
+
 **Details** —
 - The gate is switchable in each direction, default on; undetectable content passes (fail-open).
 - An `und` stream: the detected language replaces the tag and uploads normally; failed detection skips the stream; with the switch off, every `und` stream is removed from the upload set.
@@ -151,6 +163,8 @@ Every upload passes switchable SRT parser, sync-plausibility and language checks
 
 **Why** — Because malformed, mistimed or too-small subtitles must not reach sources, and once rejected a track should stay rejected across both single and pack paths.
 
+**Ohne Test** — No dedicated test — the gate thresholds and rejection persistence are exercised by T3/T4; the 2 KB floor default is only enforced at runtime.
+
 **Details** —
 - SRT parser: at least one cue, monotonically increasing timestamps, plausible cue duration (>0.1 s, <10 min).
 - Sync plausibility: cue span versus media runtime (+5 min tolerance); all cues concentrated in <10 % of runtime is a reject.
@@ -164,6 +178,8 @@ Every upload passes switchable SRT parser, sync-plausibility and language checks
 An (item, language) pair or content hash already uploaded is never uploaded twice, a remote duplicate rejection is learned as duplicate-remote, and an existing pair is closed by copying its receipt.
 
 **Why** — Because republishing the same subtitle wastes source capacity and pollutes the registry, and a known-good pair should terminal every matching position.
+
+**Ohne Test** — No dedicated test — self-echo and duplicate-remote handling are covered by UP-40_T6/UP-40_T7/UP-40_T8, but the exact copy-receipt path is only observable in operation.
 
 **Details** —
 - The (item, language) pair plus content hash is stored in persistent state; in-session-processed hashes are also skipped.
@@ -191,6 +207,8 @@ Uploads run through the SubDL login and upload endpoint, every entry id is retri
 Upload metadata is the series IMDb id with season and episode for TV episodes, the movie IMDb id for films, a proven episode TMDb id, and nothing that identifies a user.
 
 **Why** — Because subtitle sources need show and episode identifiers, but no user, library or server data may leak with the upload.
+
+**Ohne Test** — No dedicated test — metadata leakage is an architecture decision; the exact fields sent are only auditable against live upload traffic.
 
 **Details** —
 - A series item must carry show-level ids, never an episode id.
@@ -235,6 +253,8 @@ A media file is rewritten at most once, a track that already carries a tag in th
 
 **Why** — Because rewriting a container twice or wiping verdicts would corrupt metadata, and missing configuration fields must survive a Jellyfin restart.
 
+**Ohne Test** — No dedicated test — T82 covers the single rewrite and T84 covers the sweep, but the configuration-field persistence is only observable after a Jellyfin restart.
+
 **Details** —
 - A track that already carries a tag in the media container is never written again.
 - The registry sweep removes OBSERVATIONS only; VERDICT and detection-attempt records are out of its reach.
@@ -274,6 +294,8 @@ Completeness is decided per language from the plugin database and from file name
 
 **Why** — Because the most expensive work must stand at the back, and an aborted pack must say why it stopped.
 
+**Ohne Test** — No dedicated test — completeness-before-extraction is exercised by the pack tests indirectly; the per-episode reasons surface only in operation.
+
 **Details** —
 - The check order is plugin database first, file names second, extraction last.
 - A season can be complete for one language and incomplete for another.
@@ -286,6 +308,8 @@ Completeness is decided per language from the plugin database and from file name
 A season complete on disk is packable regardless of the queue and is filled from subtitles already uploaded. The filler tries every track of the requested language and every library file of a duplicated episode.
 
 **Why** — Because a partly queued season should not dissolve into single uploads when the missing episodes are already in the library as uploaded text.
+
+**Ohne Test** — No dedicated test — the pack test covers packable seasons regardless of queue, but the disk-fill path is only exercised when the library already holds uploaded text.
 
 **Details** —
 - The queue determines selection order, not feasibility: fresh content is preferred over fill material.
@@ -313,6 +337,8 @@ A full rebuild runs as a manual scheduled task. The update interval is manual, d
 
 **Why** — Because the run cadence must be explicit and a stopped direction must recover cleanly with honest status wording.
 
+**Ohne Test** — No dedicated test — the interval choices are a configuration setting set by the operator; recovery timing is checked by scheduler tests such as T22/RS-15_T.
+
 **Details** —
 - The full library rebuild is a scheduled task under the Sub Scribe dashboard heading.
 - The cycle interval is one of: Manual, Daily, Twice daily, Twice weekly, Weekly, Monthly.
@@ -325,6 +351,8 @@ A full rebuild runs as a manual scheduled task. The update interval is manual, d
 The dry-run switch exists per direction. It walks the whole decision chain without credentials or API calls, writes nothing and marks every line as dry with one spelling.
 
 **Why** — Because a dry run must predict behaviour without side effects and without confusing the log with mixed spellings.
+
+**Ohne Test** — No dedicated test — the dry-run test covers the log spelling; the guard placement and write suppression are only verified against the live code path.
 
 **Details** —
 - Upload dry run walks the upload decision path up to the transfer and spends no API call.
@@ -339,6 +367,8 @@ Postprocessing pages up to the watermark daily. The archive cache defaults to 15
 
 **Why** — Because entry ids arrive only after release, the cache must stay bounded, and a full reset must forget everything.
 
+**Ohne Test** — No dedicated test — the archive-cache bounds are a configuration default; cache eviction is exercised only in long-running operation.
+
 **Details** —
 - Postprocessing reads the publication list newest first until it reaches the stored watermark.
 - The daily cadence catches fresh uploads; a backlog runs until the watermark or the runtime limit.
@@ -351,6 +381,8 @@ Postprocessing pages up to the watermark daily. The archive cache defaults to 15
 Upload postprocessing is re-anchored after every finished upload run and starts on its own schedule. It retries after the job spacing when the global run lock is busy, the page button starts the postprocessing task that writes the durable status row, and upload binding constrains only scheduled runs.
 
 **Why** — Because postprocessing must follow uploads without a fixed anchor, while still honouring locks and manual overrides.
+
+**Ohne Test** — No dedicated test — postprocessing scheduling is covered by scheduler tests such as RS-15_T/RS-11_T5; the durable status row is only observable in operation.
 
 **Details** —
 - At the start of an upload run any pending postprocessing appointment is cancelled; at the end a new one is set.
@@ -365,6 +397,8 @@ One global run lock serializes all six state-mutating components, and every resc
 
 **Why** — Because all major workers touch the same state, and unbounded rescheduling would hide real failures.
 
+**Ohne Test** — No dedicated test — the global run lock is an internal coordination mechanism; its reschedule cap is only observable in concurrent operation.
+
 **Details** —
 - The six serialized components are: seeder, downloader, uploader, postprocessing, database refresh, OSHash refresh.
 - A caller that cannot acquire the lock is refused immediately and reschedules by the job spacing.
@@ -377,6 +411,8 @@ One global run lock serializes all six state-mutating components, and every resc
 A seed run that meets a running library scan is deferred by the job spacing as a scheduled appointment for its direction and names that reason.
 
 **Why** — Because running a seed against a scanning library wastes work and may race with Jellyfin's own changes.
+
+**Ohne Test** — No dedicated test — library-scan deferral is covered by RS-15_T; the exact interaction with Jellyfin scans is only observable in operation.
 
 **Details** —
 - A seed run checks for a running library scan or media refresh before it starts.
@@ -404,6 +440,8 @@ Every plugin task appears under one Sub Scribe dashboard heading and every user-
 Every write that a dry run can reach is guarded by the dry-run flag at the write itself, and a manual stop writes `.stop-upload` and `.stop-download` marker files in the plugin data directory.
 
 **Why** — Because a dry run must touch no state, and a stop must be visible to every pipeline stage without relying on a task wrapper that may finish an item first.
+
+**Ohne Test** — No dedicated test — dry-run guards are covered by the dry-run test and stop markers by manual-stop tests; their exact write reach is only verified operationally.
 
 **Details** —
 - The guard sits at each write, not at the mode's exit, so no code path can forget to check the flag.
@@ -453,6 +491,8 @@ A pack name carries the SDH variant, its width follows the resolution token rath
 
 **Why** — Because the container and member names must be safe, complete and readable, while the comment can carry extra metadata without changing the delivered file name.
 
+**Ohne Test** — No dedicated test — pack naming and comment shape are covered by UP-17_T/UP-17_T2/UP-17_T3, but filesystem safety and width rules are only checked against real names.
+
 **Details** —
 - The SDH variant is named in the pack name, in archive, member file and entry title.
 - Width is decided by the resolution token; a cropped image stays 1080p even when the height falls below the next threshold.
@@ -490,6 +530,8 @@ A source that does not carry a track's language closes that pair as `unsupported
 The pack question is asked once per season and per source, cheapest first, with each season table read once per run.
 
 **Why** — Because asking the same question per pair or per season wastes database calls and TMDb lookups when the answer is already known.
+
+**Ohne Test** — No dedicated test — the once-per-season query is covered by UP-49_T/SR-45_T3/SR-45_T4, but the run memory itself is only observable in operation.
 
 **Details** —
 - `PacksInSeason` answers per source in one query, and the run remembers the result per source.
@@ -676,7 +718,7 @@ Subtitle candidates must pass an automated fit/synchronization gate before they 
 
 ## UP-52 — Follow-up rejects rejected uploads
 
-A follow-up run re-evaluates previously uploaded subtitles that have since accumulated a rejection verdict in the downstream tracker; confirmed rejects are removed from the remote upload record and marked locally so they are not re-uploaded.
+A follow-up run re-evaluates subtitles already recorded as uploaded that have since accumulated a rejection verdict in the downstream tracker; confirmed rejects are removed from the remote upload record and marked locally so they are not re-uploaded.
 
 **Why** — Because a subtitle that was acceptable when uploaded can later be reported broken or out-of-sync; removing it automatically keeps the uploader account healthy and prevents the same bad file from being re-seeded.
 
