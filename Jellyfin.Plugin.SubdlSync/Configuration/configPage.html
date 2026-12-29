@@ -936,7 +936,7 @@
         #StatsTable .subdl-stat-total { font-weight: 600; }
         /* F-M1216-Tabelle (Betreiberanweisung 29.12.2026): anstehende Feuer als echte Tabelle mit
            sichtbarem Kopf. Schlicht, duenne Linien, gleiche Schriftgroesse wie die Zeile. */
-        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; margin-top: 0.25em; }
+        #RecoveryFiresLine table { width: 100%; border-collapse: collapse; font-size: 1em; }
         #RecoveryFiresLine th, #RecoveryFiresLine td { padding: 0.15em 0.4em; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.16); }
         #RecoveryFiresLine thead th { border-bottom-width: 2px; }
         #RecoveryFiresLine td:first-child, #RecoveryFiresLine th:first-child { padding-left: 0; }
@@ -1657,30 +1657,9 @@
                             // mit sichtbarem Kopf, keine Null-Zeilen, keine Null-Töpfe.
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
-                                var fp = d && d.FirePending;
                                 var fa = d && d.FireArrival;
                                 var fireNext = d && d.FireNext;
                                 var hasFireNext = fireNext && fireNext.length > 0;
-
-                                var pendingParts = [];
-                                if (fp) {
-                                    var hasDlDay = (fp.DownloadDay || 0) > 0;
-                                    var hasDlHour = (fp.DownloadHour || 0) > 0;
-                                    var hasUpDay = (fp.UploadDay || 0) > 0;
-                                    var hasUpHour = (fp.UploadHour || 0) > 0;
-                                    var dlPending = [];
-                                    if (hasDlDay) { dlPending.push(fp.DownloadDay + ' daily'); }
-                                    if (hasDlHour) { dlPending.push(fp.DownloadHour + ' hourly'); }
-                                    var upPending = [];
-                                    if (hasUpDay) { upPending.push(fp.UploadDay + ' daily'); }
-                                    if (hasUpHour) { upPending.push(fp.UploadHour + ' hourly'); }
-                                    var pendingGroup = [];
-                                    if (dlPending.length) { pendingGroup.push('download ' + dlPending.join(', ')); }
-                                    if (upPending.length) { pendingGroup.push('upload ' + upPending.join(', ')); }
-                                    if (pendingGroup.length) {
-                                        pendingParts.push('Recovery fires pending: ' + pendingGroup.join(' · '));
-                                    }
-                                }
 
                                 var tableHtml = '';
                                 if (hasFireNext) {
@@ -1693,7 +1672,7 @@
                                     var rowHtml = rows.map(function (x) {
                                         return '<tr><td>' + (x.Direction || '') + '</td><td>' + kindText(x.Kind) + '</td><td>' + subdlFmtDateTime(x.At) + '</td></tr>';
                                     }).join('');
-                                    tableHtml = '<table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
+                                    tableHtml = '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table><thead><tr><th>Direction</th><th>Kind</th><th>Next</th></tr></thead><tbody>' + rowHtml + '</tbody></table>';
                                 }
 
                                 var arrivalHtml = '';
@@ -1703,7 +1682,7 @@
                                     arrivalHtml = '<p>Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none') + '.</p>';
                                 }
 
-                                var html = pendingParts.map(function (p) { return '<p>' + p + '.</p>'; }).join('') + tableHtml + arrivalHtml;
+                                var html = tableHtml + arrivalHtml;
                                 if (html) {
                                     fireLine.innerHTML = html;
                                     fireLine.style.display = '';

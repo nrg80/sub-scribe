@@ -8301,13 +8301,12 @@ internal static class Program
             && status1213.Contains("(F-M1216).", StringComparison.Ordinal),
             "die Debug-Zeile fehlt");
         Check("F-M1216/T774: die Seite zeigt nur anstehende Feuer",
-            seite1213n5.Contains("d.FirePending", StringComparison.Ordinal)
-            && seite1213n5.Contains("Recovery fires pending: ", StringComparison.Ordinal)
-            && seite1213n5.Contains("(fp.DownloadDay || 0) > 0", StringComparison.Ordinal)
-            && seite1213n5.Contains("(fp.UploadDay || 0) > 0", StringComparison.Ordinal)
+            seite1213n5.Contains("Next activities", StringComparison.Ordinal)
+            && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal)
+            && !seite1213n5.Contains("Recovery fires pending", StringComparison.Ordinal)
             && !seite1213n5.Contains("'Recovery fires since last run'", StringComparison.Ordinal)
             && !seite1213n5.Contains("' of ' + fc.DownloadDayMax", StringComparison.Ordinal),
-            "die Seite zeigt noch die alte Zaehler-Zeile oder fehlt der Null-Schutz");
+            "die Seite zeigt nicht die Next-activities-Ueberschrift oder enthaelt noch alte Zaehler-Prosa");
         Check("F-M1216/T774: die Seite baut die Termine als echte Tabelle",
             seite1213n5.Contains("<table>", StringComparison.Ordinal)
             && seite1213n5.Contains("<th>Direction</th>", StringComparison.Ordinal)

@@ -3338,15 +3338,18 @@ def main():
           '<th>Direction</th>' in html
           and '<th>Kind</th>' in html
           and '<th>Next</th>' in html)
-    check('F-M1216-Tabelle: die anstehenden Töpfe werden nur bei Zahl > 0 genannt',
-          '(fp.DownloadDay || 0) > 0' in html
-          and '(fp.DownloadHour || 0) > 0' in html
-          and '(fp.UploadDay || 0) > 0' in html
-          and '(fp.UploadHour || 0) > 0' in html)
+    check('F-M1216-Tabelle: die alte Prosa-Zeile "Recovery fires pending" ist entfernt',
+          'Recovery fires pending' not in html)
     check('F-M1216-Tabelle: die Tabelle wird nur bei FireNext-Inhalt aufgebaut und sortiert nach Zeit',
           'if (hasFireNext)' in html
           and 'fireNext.slice().sort' in html
           and 'a.At.localeCompare(b.At)' in html)
+    check('F-M1216-Tabelle: die Überschrift "Next activities" steht direkt vor der Tabelle',
+          'Next activities' in html
+          and 'font-weight:600' in html
+          and '<p style="font-weight:600; margin:0 0 0.25em 0;">Next activities</p><table>' in html)
+    check('F-M1216-Tabelle: die Tabelle wird im Code nur einmal aufgebaut',
+          html.count('<table><thead>') == 1)
     check('F-M1216-Tabelle: die Zeile verschwindet, wenn weder Zählung noch Termin ansteht',
           'if (html)' in html
           and "fireLine.style.display = 'none'" in html)
