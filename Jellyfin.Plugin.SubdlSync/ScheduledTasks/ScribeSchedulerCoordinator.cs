@@ -1112,6 +1112,45 @@ public sealed class ScribeSchedulerCoordinator : IDisposable
     }
 
     /// <summary>
+    /// F-M1216-Nachtrag 2: the next scheduled refetch anchor from the coordinator's rhythm.
+    /// <para>
+    /// Pure read: no marker, no state change, no log line. OnArrival and Manual mean no automatic
+    /// refetch, so the method returns null. For every other interval the first future slot within
+    /// the next 35 days is returned in UTC.
+    /// </para>
+    /// </summary>
+    /// <returns>The next refetch fire in UTC, or null when none is scheduled.</returns>
+    public DateTime? GetNextRefetchFire()
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config == null)
+        {
+            return null;
+        }
+
+        var effective = config.RefetchInterval;
+        if (effective is UpdateInterval.OnArrival || effective == UpdateInterval.Manual)
+        {
+            return null;
+        }
+
+        var nowLocal = DateTime.Now;
+        for (int offset = 0; offset <= 35; offset++)
+        {
+            var day = nowLocal.AddDays(offset);
+            foreach (var slot in EffectiveFiresToday(effective, config, day))
+            {
+                if (slot.Effective > nowLocal)
+                {
+                    return slot.Effective.ToUniversalTime();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// F-M918 (operator finding 06.12.2026, verbatim: "actually hourly and daily recovery
     /// fire should be pending now, but only hourly is reported"): the two pools of a direction separately, so that the
     /// status line can name both. <see cref="GetPendingFires"/> stays at ONE due time per direction

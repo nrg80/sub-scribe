@@ -8274,6 +8274,28 @@ internal static class Program
             && seite1213n5.Contains("d.FireArrival", StringComparison.Ordinal),
             "die Seite zeigt das Ankunftsfeuer nicht");
 
+        // F-M1216-Nachtrag 2 (Betreiber 29.12.2026: "Scheduled/refetch fire ... mit Datum ... Listen").
+        var koord1216n2 = ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeSchedulerCoordinator.cs"));
+        Check("F-M1216-Nachtrag 2/T774 (a): GetNextRefetchFire existiert und liefert bei OnArrival/Manual null",
+            koord1216n2.Contains("public DateTime? GetNextRefetchFire()", StringComparison.Ordinal)
+            && koord1216n2.Contains("effective is UpdateInterval.OnArrival || effective == UpdateInterval.Manual", StringComparison.Ordinal)
+            && koord1216n2.Contains("return null;", StringComparison.Ordinal),
+            "GetNextRefetchFire ist nicht vorhanden oder prueft OnArrival/Manual nicht");
+        Check("F-M1216-Nachtrag 2/T774 (b): der Controller traegt FireNext und nutzt GetNextRefetchFire",
+            status1213.Contains("FireNext = ", StringComparison.Ordinal)
+            && status1213.Contains("GetNextRefetchFire()", StringComparison.Ordinal),
+            "FireNext oder der Aufruf von GetNextRefetchFire fehlen");
+        Check("F-M1216-Nachtrag 2/T774 (c): die Seite schreibt Next attempt und liest FireNext",
+            seite1213n5.Contains("Next attempt: ", StringComparison.Ordinal)
+            && seite1213n5.Contains("d.FireNext", StringComparison.Ordinal),
+            "die Seite zeigt Next attempt nicht");
+        Check("F-M1216-Nachtrag 2/T774 (d): die Seite blendet eine leere Richtung aus",
+            seite1213n5.Contains("dlGroup.length", StringComparison.Ordinal)
+            && seite1213n5.Contains("upGroup.length", StringComparison.Ordinal)
+            && seite1213n5.Contains("if (dlGroup.length) { nextGroups.push", StringComparison.Ordinal)
+            && seite1213n5.Contains("if (upGroup.length) { nextGroups.push", StringComparison.Ordinal),
+            "die Richtungsfilter fehlen");
+
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").
         var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));

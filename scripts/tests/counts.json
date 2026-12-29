@@ -3210,7 +3210,7 @@
   },
   "T774": {
    "suite": "endpoints",
-   "checks": 8,
+   "checks": 12,
    "requirement": "F-M1216",
    "title": "Worker-Zeile zaehlt nur anstehende Recovery-Fires und Ankunftsfeuer; alles auf Debug geloggt"
   },

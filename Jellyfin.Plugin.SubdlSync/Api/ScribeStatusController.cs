@@ -848,12 +848,74 @@ public class ScribeStatusController : ControllerBase
         var arrivalDownText = arrivalDown?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
         var arrivalUpText = arrivalUp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
+        // F-M1216-Nachtrag 2: collect all pending fires for the "Next attempt" list. Only future
+        // appointments are included; empty directions are dropped on the page, not here.
+        var fireNextItems = new System.Collections.Generic.List<(string Direction, string Kind, System.DateTime At)>();
+        try
+        {
+            var coordNext = Jellyfin.Plugin.SubScribe.ScheduledTasks.ScribeSchedulerCoordinator.Instance;
+            if (coordNext != null)
+            {
+                if (coordNext.TryDirectionFires(upload: false, out var dlDay, out var dlHour))
+                {
+                    if (dlDay != default)
+                    {
+                        fireNextItems.Add(("download", "day", dlDay));
+                    }
+
+                    if (dlHour != default)
+                    {
+                        fireNextItems.Add(("download", "hour", dlHour));
+                    }
+                }
+
+                if (coordNext.TryDirectionFires(upload: true, out var ulDay, out var ulHour))
+                {
+                    if (ulDay != default)
+                    {
+                        fireNextItems.Add(("upload", "day", ulDay));
+                    }
+
+                    if (ulHour != default)
+                    {
+                        fireNextItems.Add(("upload", "hour", ulHour));
+                    }
+                }
+
+                var refetchFire = coordNext.GetNextRefetchFire();
+                if (refetchFire.HasValue)
+                {
+                    fireNextItems.Add(("both", "refetch", refetchFire.Value));
+                }
+            }
+        }
+        catch
+        {
+            // Plugin not fully started — the list stays empty.
+        }
+
+        if (arrivalDown.HasValue)
+        {
+            fireNextItems.Add(("download", "arrival", arrivalDown.Value));
+        }
+
+        if (arrivalUp.HasValue)
+        {
+            fireNextItems.Add(("upload", "arrival", arrivalUp.Value));
+        }
+
+        fireNextItems.Sort((a, b) => a.At.CompareTo(b.At));
+        var fireNextDebug = fireNextItems.Count == 0
+            ? "next []"
+            : "next [" + string.Join(", ", fireNextItems.Select(x => $"{x.Direction} {x.Kind} {x.At:yyyy-MM-dd HH:mm}Z")) + "]";
+
         // F-M1216: one debug line with everything the worker line calculated. No warning/info.
         _logger.LogDebug(
             "[Sub Scribe] recovery fires: counts download {DD}/{DH} upload {UD}/{UH}, "
             + "caps download {DDC}/{DHC} upload {UDC}/{UHC}, "
             + "pending download day {PDT} hour {PDH}, upload day {PUT} hour {PUH}, "
             + "arrival download {ADT} upload {AUT} "
+            + "{FireNextDebug} "
             + "-> FirePending {FPDD}/{FPDH}/{FPUD}/{FPUH} (F-M1216).",
             fireDayDownload, fireHourDownload, fireDayUpload, fireHourUpload,
             fireDayDownloadMax, fireHourDownloadMax, fireDayUploadMax, fireHourUploadMax,
@@ -863,6 +925,7 @@ public class ScribeStatusController : ControllerBase
             pendingUploadHourUtc == default ? "-" : pendingUploadHourUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             arrivalDownText,
             arrivalUpText,
+            fireNextDebug,
             pendingDownloadDay, pendingDownloadHour, pendingUploadDay, pendingUploadHour);
 
         return Ok(new
@@ -896,7 +959,14 @@ public class ScribeStatusController : ControllerBase
                 Download = arrivalDown?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 Upload = arrivalUp?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
             },
-            // F-M623: the cycle itself — due time, reason, attempt. Empty when nothing is deferred.
+            // F-M1216-Nachtrag 2: the unified next-fire list with ISO-8601 UTC stamps. Empty
+            // directions are omitted by the page, not by the endpoint.
+            FireNext = fireNextItems.Select(x => new
+            {
+                x.Direction,
+                x.Kind,
+                At = x.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
             CycleDue = cycleDue?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             CycleWhy = cycleWhy,
             CycleAttempt = cycleAttempt,

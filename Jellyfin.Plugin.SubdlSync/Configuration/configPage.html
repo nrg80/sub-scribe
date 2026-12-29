@@ -1644,16 +1644,35 @@
                                 cyLine.style.display = cyWhen ? '' : 'none';
                             }
                             // F-M1216: the worker line counts only pending recovery fires, not the fired counts.
+                            // F-M1216-Nachtrag 2: the line also shows the unified next-fire list, with empty
+                            // directions hidden and the refetch anchor at the back.
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
                                 var fp = d && d.FirePending;
                                 var fa = d && d.FireArrival;
+                                var fireNext = d && d.FireNext;
+                                var hasFireNext = fireNext && fireNext.length > 0;
                                 if (fp || fa) {
                                     var fireParts = [];
                                     if (fp) {
                                         fireParts.push('Recovery fires pending: download ' + fp.DownloadDay + ' daily, ' + fp.DownloadHour + ' hourly · upload ' + fp.UploadDay + ' daily, ' + fp.UploadHour + ' hourly');
                                     }
-                                    if (fa) {
+                                    if (hasFireNext) {
+                                        var kindText = function (k) {
+                                            return k === 'day' ? 'daily' : k === 'hour' ? 'hourly' : k;
+                                        };
+                                        var fmtFire = function (x) {
+                                            return kindText(x.Kind) + ' ' + subdlFmtDateTime(x.At);
+                                        };
+                                        var dlGroup = fireNext.filter(function (x) { return x.Direction === 'download'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
+                                        var upGroup = fireNext.filter(function (x) { return x.Direction === 'upload'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
+                                        var refGroup = fireNext.filter(function (x) { return x.Direction === 'both'; }).sort(function (a, b) { return a.At.localeCompare(b.At); });
+                                        var nextGroups = [];
+                                        if (dlGroup.length) { nextGroups.push(dlGroup.map(fmtFire).join(', ')); }
+                                        if (upGroup.length) { nextGroups.push(upGroup.map(fmtFire).join(', ')); }
+                                        if (refGroup.length) { nextGroups.push(refGroup.map(fmtFire).join(', ')); }
+                                        fireParts.push('Next attempt: ' + nextGroups.join(' · '));
+                                    } else if (fa) {
                                         var dlWhen = fa.Download ? subdlFmtDayTime(fa.Download) : '';
                                         var upWhen = fa.Upload ? subdlFmtDayTime(fa.Upload) : '';
                                         fireParts.push('Arrival fire pending: download ' + (dlWhen || 'none') + ', upload ' + (upWhen || 'none'));
