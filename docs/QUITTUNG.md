@@ -50,6 +50,8 @@ Alle vier Quellen schreiben also eine Quittung; bei fehlender Kennung wird die e
 
 **Gelesen wird für alle vier Quellen auf dieselbe Weise:** `Mark.IsClosed` in `Jellyfin.Plugin.SubdlSync/Data/SourceStore.cs:1837`. Jeder eingetragene Nicht-Ablehnungs-Wert (Zeitstempel, SourceId, UploadId, Fingerprint oder MtimeUnix) qualifiziert; eine leere Zeile oder eine Ablehnung ist keine Quittung. Es gibt keinen Sonderweg je Engine und keine Formatprüfung, die eine Quelle anders lesen würde als die anderen — der Upload-Gate sowie jede Lesestelle gehen über `SourceStore.TrackMarkAt`/`TrackMark` → `MarkOf` → `Mark.IsClosed`.
 
+**F-M1224:** Innerhalb eines Laufs merkt sich die Pipeline je Item (je Mediendatei) die Content-Hashes, die sie schon angenommen hat. Eine spätere Spur desselben Items mit identischem Text bekommt dieselbe Quittung kopiert und überspringt den Netzaufruf. Für den nächsten Lauf bleibt der Store die alleinige Wahrheit; das Item-Gedächtnis ist nur eine Abkürzung innerhalb eines Laufs.
+
 ## Was NICHT dazugehört
 
 - Kein Abgleich gegen alle eigenen Uploads (kostete 18 s je Zeile und fand nie etwas).

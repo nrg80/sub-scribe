@@ -1331,6 +1331,10 @@ public sealed class UploadPipeline : IPackFiller
                 continue;
             }
 
+            // F-M1224: the per-item content-hash memory starts empty for every medium. It is only an
+            // in-run shortcut; the store remains the truth for the next run.
+            _itemGedaechtnis.Clear();
+
             // F-M598: the previous item ran for that long — the number makes visible whether the time sits in
             // a single item (extraction, many tracks) or between the items.
             // F-M614 (operator question 18.11.2026: „Why don't we write the store per file at
@@ -2871,6 +2875,23 @@ public sealed class UploadPipeline : IPackFiller
                 string fileName = cand.IsLoose ? cand.LoosePath : mediaPath;
                 string contentHash = ContentHashRegistry.ComputeHash(cand.Srt);
 
+                // F-M1224: before sending, check whether this exact text was already accepted for this
+                // item. If so, copy the earlier receipt (source, id, timestamp) to this position and skip.
+                if (TrySkipByItemMemory(
+                    contentHash,
+                    mediaHash,
+                    fileName,
+                    cand.IsLoose,
+                    cand.LoosePath,
+                    cand.SubPos,
+                    cand.Lang,
+                    cand.HearingImpaired,
+                    cand.Forced,
+                    summary))
+                {
+                    continue;
+                }
+
                 // Rev.2 (user decision 16.09.2026): persistent self-echo
                 // guard instead of the run-local HashSet — after the first
                 // upload of a (media, lang, hi) pair the registry KNOWS it
@@ -3047,6 +3068,14 @@ public sealed class UploadPipeline : IPackFiller
                         // before the next candidate of the same episode/language is checked in this run.
                         Registry.Flush();
 
+                        // F-M1224: remember this content hash for the rest of this item, so later tracks
+                        // with identical text reuse the same receipt instead of uploading again.
+                        RememberItemMemory(
+                            ContentHashRegistry.ComputeHash(cand.Srt),
+                            annehmende,
+                            result.SourceId,
+                            angenommen);
+
                         // F-M550 (operator question 16.11.2026: „Why does the log say that after subdl
                         // the upload happened, it is not currently uploading to tvst?"): the line did not name the
                         // source — only the old prefix [SubDL] stood in front of it, and that reads like
@@ -3081,6 +3110,11 @@ public sealed class UploadPipeline : IPackFiller
                                 cand.IsLoose, cand.LoosePath, mediaHash, cand.SubPos, cand.Lang,
                                 cand.HearingImpaired, cand.Forced, skippedContentHash, angenommeneQuelle,
                                 angenommeneId, angenommenAm);
+
+                            // F-M1224: this accepted-without-id content also counts as accepted for
+                            // the current item, so later identical tracks skip without a second attempt.
+                            RememberItemMemory(skippedContentHash, angenommeneQuelle, angenommeneId, angenommenAm);
+
                             LogUtil.PerItem(_config.LogMode, _logger,
                                 "[Sub Scribe] ACCEPTED {File} [{Lang}] — {Source} took the attempt without naming an id, the pair is settled (F-M603)",
                                 Path.GetFileName(fileName), cand.Lang, Api.Endpoints.Provenance.Name(angenommeneQuelle));
@@ -8420,6 +8454,85 @@ public sealed class UploadPipeline : IPackFiller
         });
     }
 
+    /// <summary>
+    /// F-M1224: if the same content was already accepted earlier in this item, write the same receipt
+    /// (timestamp, source, id) for this position and skip without a network call. The store stays the
+    /// truth for the next run; this is only an in-run shortcut.
+    /// </summary>
+    /// <returns>True when the candidate was skipped.</returns>
+    private bool TrySkipByItemMemory(
+        string contentHash,
+        string? mediaHash,
+        string fileName,
+        bool isLoose,
+        string? loosePath,
+        int subPos,
+        string lang,
+        bool hearingImpaired,
+        bool forced,
+        RunSummary summary)
+    {
+        if (!_itemGedaechtnis.TryGetValue(contentHash, out var merke))
+        {
+            return false;
+        }
+
+        bool vonSubdl = merke.Source == Configuration.SubtitleProvider.Subdl;
+        bool vonTvst = merke.Source == Configuration.SubtitleProvider.TvSubtitles;
+        bool vonMsub = merke.Source == Configuration.SubtitleProvider.MovieSubtitles;
+        bool vonOs = merke.Source == Configuration.SubtitleProvider.OpenSubtitles;
+
+        if (isLoose && !string.IsNullOrEmpty(loosePath))
+        {
+            Registry.MarkAndFlush(() => Registry.MarkSidecar(
+                contentHash, mediaHash, lang, hearingImpaired, forced,
+                SubtitleStatus.Uploaded,
+                fileName: Path.GetFileName(loosePath), path: loosePath,
+                subdlUploadId: vonSubdl ? merke.SourceId : null,
+                subdlUploadedAt: vonSubdl ? merke.At : null,
+                tvSubtitlesUploadId: vonTvst ? merke.SourceId : null,
+                tvSubtitlesUploadedAt: vonTvst ? merke.At : null,
+                moviesubtitlesUploadId: vonMsub ? merke.SourceId : null,
+                moviesubtitlesUploadedAt: vonMsub ? merke.At : null,
+                osUploadId: vonOs ? merke.SourceId : null,
+                osUploadedAt: vonOs ? merke.At : null));
+        }
+        else
+        {
+            Registry.MarkAndFlush(() => Registry.MarkEmbed(
+                mediaHash, subPos, lang, hearingImpaired,
+                SubtitleStatus.Uploaded, contentHash: contentHash,
+                subdlUploadId: vonSubdl ? merke.SourceId : null,
+                subdlUploadedAt: vonSubdl ? merke.At : null,
+                tvSubtitlesUploadId: vonTvst ? merke.SourceId : null,
+                tvSubtitlesUploadedAt: vonTvst ? merke.At : null,
+                moviesubtitlesUploadId: vonMsub ? merke.SourceId : null,
+                moviesubtitlesUploadedAt: vonMsub ? merke.At : null,
+                osUploadId: vonOs ? merke.SourceId : null,
+                osUploadedAt: vonOs ? merke.At : null));
+        }
+
+        summary.RejectedCandidates++; // F-M286: a candidate that did not need a fresh network call.
+        LogUtil.PerItem(_config.LogMode, _logger,
+            "[Sub Scribe] SKIP {File} [{Lang}] — duplicate-content within this item, receipt copied from earlier track (F-M1224)",
+            Path.GetFileName(fileName), lang);
+        return true;
+    }
+
+    /// <summary>
+    /// F-M1224: remember that this content hash was accepted in the current item, so later candidates
+    /// with the same text can reuse the receipt instead of uploading again.
+    /// </summary>
+    private void RememberItemMemory(string contentHash, Configuration.SubtitleProvider? source, string? sourceId, DateTime at)
+    {
+        if (string.IsNullOrEmpty(contentHash))
+        {
+            return;
+        }
+
+        _itemGedaechtnis[contentHash] = (source, sourceId, at);
+    }
+
     private static (string? Id, DateTime? At) MarkOf(
         IReadOnlyDictionary<Configuration.SubtitleProvider, UploadResult> ergebnisse,
         Configuration.SubtitleProvider quelle, string? knownId, string contentHash, string releaseName,
@@ -8955,6 +9068,13 @@ public sealed class UploadPipeline : IPackFiller
     /// <summary>F-M713: sources that dropped out in THIS run (quota, key). The next run asks them again.
     /// F-M769: kept as keys — what a source IS, not what it is called.</summary>
     private readonly HashSet<string> _quellenAus = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// F-M1224: content hashes accepted for the current item. Cleared at the start of every item,
+    /// filled when a candidate is accepted, and checked before sending. Two tracks with identical
+    /// text inside the same medium therefore get only one upload; the second receives the same receipt.
+    /// </summary>
+    private readonly Dictionary<string, (Configuration.SubtitleProvider? Source, string? SourceId, DateTime At)> _itemGedaechtnis = new();
 
     /// <summary>
     /// F-M499 (measured 15.11.2026, 16:17): the sources that really appear in THIS run — the

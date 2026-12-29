@@ -9217,6 +9217,41 @@ internal static class Program
             && okBlock1223.Contains("F-M1223", StringComparison.Ordinal),
             "der Flush steht nicht im Erfolgszweig");
 
+        // --- T782 (F-M1224): Lauf-Gedaechtnis je Item — gleicher Text innerhalb eines Items wird nur einmal hochgeladen
+        var uploadSource1224 = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Pipeline/UploadPipeline.cs"));
+        var itemLoopStart1224 = uploadSource1224.IndexOf("for (int itemIndex = 0; itemIndex < items.Count; itemIndex++)", StringComparison.Ordinal);
+        var itemClear1224 = itemLoopStart1224 >= 0
+            ? uploadSource1224.IndexOf("_itemGedaechtnis.Clear();", itemLoopStart1224, StringComparison.Ordinal)
+            : -1;
+        Check("F-M1224: das Item-Gedaechtnis wird am Anfang jedes Items geleert",
+            itemLoopStart1224 >= 0
+            && itemClear1224 > itemLoopStart1224
+            && uploadSource1224.Contains("private readonly Dictionary<string, (Configuration.SubtitleProvider? Source, string? SourceId, DateTime At)> _itemGedaechtnis", StringComparison.Ordinal),
+            "das Gedaechtnis ist nicht item-lokal");
+
+        var phase2Hash1224 = uploadSource1224.IndexOf("string contentHash = ContentHashRegistry.ComputeHash(cand.Srt);", StringComparison.Ordinal);
+        var skipMemory1224 = phase2Hash1224 >= 0
+            ? uploadSource1224.IndexOf("TrySkipByItemMemory(", phase2Hash1224, StringComparison.Ordinal)
+            : -1;
+        Check("F-M1224: vor dem Senden wird der Content-Hash gegen das Item-Gedaechtnis geprüft",
+            phase2Hash1224 >= 0
+            && skipMemory1224 > phase2Hash1224
+            && uploadSource1224.Contains("[Sub Scribe] SKIP {File} [{Lang}] — duplicate-content within this item, receipt copied from earlier track (F-M1224)", StringComparison.Ordinal),
+            "die Prüfung steht nicht vor dem Senden");
+
+        var okBlock1224 = Substring(uploadSource1224, "case { Ok: true }:", "case { SkippedItem: true }:");
+        var acceptedBlock1224 = Substring(uploadSource1224, "if (result.SourceAccepted && result.Source is { } angenommeneQuelle)", "[Sub Scribe] ACCEPTED {File} [{Lang}] — {Source} took the attempt without naming an id");
+        Check("F-M1224: ein akzeptierter Content-Hash landet im Item-Gedaechtnis",
+            okBlock1224.Contains("RememberItemMemory(", StringComparison.Ordinal)
+            && acceptedBlock1224.Contains("RememberItemMemory(", StringComparison.Ordinal),
+            "der Hash wird nicht in beiden Annahmepfaden gemerkt");
+
+        Check("F-M1224: das Gedaechtnis unterscheidet nicht nach Sprache oder HI — es merkt nur den Content-Hash, so bleiben HI-Varianten getrennt",
+            !uploadSource1224.Contains("_itemGedaechtnis[contentHash + lang]", StringComparison.Ordinal)
+            && !uploadSource1224.Contains("_itemGedaechtnis.TryGetValue(contentHash + lang", StringComparison.Ordinal)
+            && !uploadSource1224.Contains("_itemGedaechtnis[contentHash + (cand.HearingImpaired", StringComparison.Ordinal),
+            "der Hash-Schluessel mischt Sprache oder HI ein");
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

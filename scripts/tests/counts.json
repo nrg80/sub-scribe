@@ -3261,6 +3261,12 @@
    "checks": 1,
    "requirement": "F-M1223",
    "title": "Quittung entsteht im Moment des Uploads und ist im selben Lauf lesbar"
+  },
+  "T782": {
+   "suite": "endpoints",
+   "checks": 4,
+   "requirement": "F-M1224",
+   "title": "Lauf-Gedaechtnis je Item: gleicher Text innerhalb eines Mediums wird nur einmal hochgeladen"
   }
  }
 }
