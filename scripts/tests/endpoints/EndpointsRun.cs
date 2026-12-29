@@ -8459,13 +8459,24 @@ internal static class Program
             && status1213.Contains("\"postprocess\"", StringComparison.Ordinal)
             && status1213.Contains("MainSearchUploadOn", StringComparison.Ordinal),
             "die drei neuen Eintraege oder ihre Bedingungen fehlen");
-        Check("F-M1216-Nachtrag 3/T774 (d): die Seite mappt die Kinds auf ihre Texte",
-            seite1213n5.Contains("'database' ? 'db refresh'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'oshash' ? 'oshash refr.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'postprocess' ? 'postproc.'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'day' ? 'daily recov'", StringComparison.Ordinal)
-            && seite1213n5.Contains("'hour' ? 'hourly recov'", StringComparison.Ordinal),
-            "kindText kennt ein Label nicht");
+        Check("F-M1216-Nachtrag 3/T774 (d): die Seite führt je Kind Lang- und Kurzform",
+            seite1213n5.Contains("var subdlKindPair = function", StringComparison.Ordinal)
+            && seite1213n5.Contains("'database'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'db refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'database refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash refr.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'oshash refresh'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postprocess'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postproc.'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'postprocessing'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'day'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'daily recov'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'daily recovery'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hour'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hourly recov'", StringComparison.Ordinal)
+            && seite1213n5.Contains("'hourly recovery'", StringComparison.Ordinal),
+            "subdlKindPair kennt ein Label nicht");
 
         // F-M1216-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,
         // wenn ihr Termin (auf die Minute gerundet) bereits als Zeile in FireNext steht — unabhaengig

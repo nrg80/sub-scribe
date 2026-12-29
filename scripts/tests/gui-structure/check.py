@@ -3365,16 +3365,27 @@ def main():
           'id="CycleDueLine"' not in html
           and 'Next cycle ' not in html
           and 'cyWhenIso' not in html)
-    check('F-M1216-Tabelle: das Kind bleibt die echte Art; " respaced" kommt aus dem Respaced-Flag',
-          'var kindText = function' in html
+    check('F-M1216-Tabelle: das Kind führt Lang- und Kurzform; die Entscheidung fällt an der gemessenen Breite',
+          'var subdlKindPair = function' in html
+          and 'subdlFitKindCell' in html
+          and 'data-kind-short' in html
+          and 'data-kind-long' in html
+          and 'getClientRects' in html
+          and 'addEventListener' in html
+          and "'resize'" in html
           and 'x.Respaced' in html
           and "(x.Respaced ? ' respaced' : '')" in html
-          and ': k;' in html
-          and "k === 'day' ? 'daily recov'" in html
-          and "k === 'hour' ? 'hourly recov'" in html
-          and "k === 'database' ? 'db refresh'" in html
-          and "k === 'oshash' ? 'oshash refr.'" in html
-          and "k === 'postprocess' ? 'postproc.'" in html)
+          and "'daily recov'" in html
+          and "'daily recovery'" in html
+          and "'hourly recov'" in html
+          and "'hourly recovery'" in html
+          and "'db refresh'" in html
+          and "'database refresh'" in html
+          and "'oshash refr.'" in html
+          and "'oshash refresh'" in html
+          and "'postproc.'" in html
+          and "'postprocessing'" in html
+          and "return [k, k]" in html)
     check('F-M1216-Tabelle: die Tabelle verwendet table-layout:auto, Kind darf umbrechen und nimmt die Restbreite, Next/Dir nicht',
           'table-layout: auto' in html
           and '#RecoveryFiresLine td:nth-child(2), #RecoveryFiresLine th:nth-child(2) { width: 100%' in html
@@ -3386,9 +3397,13 @@ def main():
           "d === 'upload' ? 'up'" in html
           and "d === 'download' ? 'down'" in html
           and 'dirText(x.Direction)' in html)
-    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" heissen in der Tabelle jetzt "daily recov" bzw. "hourly recov"',
-          "k === 'day' ? 'daily recov'" in html
-          and "k === 'hour' ? 'hourly recov'" in html)
+    check('F-M1216-Nachtrag 4/T774 (a): "day" und "hour" führen Lang- und Kurzform',
+          "case 'day':" in html
+          and "'daily recov'" in html
+          and "'daily recovery'" in html
+          and "case 'hour':" in html
+          and "'hourly recov'" in html
+          and "'hourly recovery'" in html)
     check('F-M1216-Nachtrag 5/T774 (b): die Next-Spalte verwendet die eigene Kurzform ohne Jahr',
           'subdlFmtDateTimeShort(x.At)' in html)
     check('F-M1216-Nachtrag 5/T774 (c): die Kurzform rechnet month/day, ohne year',
