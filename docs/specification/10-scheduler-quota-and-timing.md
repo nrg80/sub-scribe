@@ -8,6 +8,8 @@ The line sits under the Workers list, in the page's normal text colour, and is n
 
 **The cause is passed through, never guessed.** `deferred` covers three unrelated situations: the run lock being busy, our own quota/rate cap, and a user stop. The line carries the direction's own stored wording ("download quota/rate limit — rescheduled", "cycle already active", "run lock busy — rescheduled") instead of a label invented in the page.
 
+**F-M1217 [U]:** **A quota-stopped run is reported as `deferred` only when a recovery fire for that direction is actually pending; otherwise it ends `ok` with the detail "no recovery fire pending, not rescheduled".** An arrival run never arms a recovery fire (F-M889), and a planned run can exhaust its recovery-fire cap (F-M1213); both cases must not paint a grey deferral when nothing is scheduled again.
+
 **A direction may carry TWO fires since F-M902** — the day pot and the hour pot of subsource.net — and the line names the **earlier** of the two. The cause belongs to the pot that is due. A spent hour therefore reads *„subsource hourly window spent — rescheduled"* and never wears the day-limit wording. **The line answers "why is this direction idle", so it is gated on the direction being STOPPED — a pending fire alone is not enough** (reworked). **A deferral whose fire is gone is not shown either**, because when the scheduler holds no fire the task has already moved on. The time the line names is that fire, in the viewer's zone.
 
 **F-M272:** **The page has THREE refresh cadences, and none of them is "10 s for everything".**

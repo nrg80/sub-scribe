@@ -18,7 +18,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [5. Tests of the database refresh (§6)](tests/05-tests-of-the-database-refresh-6.md) — 5 tests
 - [6. Tests of the rules shared by both directions (§8)](tests/06-tests-of-the-rules-shared-by-both-directions-8.md) — 2 tests
 - [7. Tests of the API, the identifiers and the credentials (§9)](tests/07-tests-of-the-api-the-identifiers-and-the-credentials-9.md) — 41 tests
-- [8. Tests of the scheduler, the quota and the timing (§10)](tests/08-tests-of-the-scheduler-the-quota-and-the-timing-10.md) — 19 tests
+- [8. Tests of the scheduler, the quota and the timing (§10)](tests/08-tests-of-the-scheduler-the-quota-and-the-timing-10.md) — 20 tests
 - [9. Tests of the content registry and identity (§11)](tests/09-tests-of-the-content-registry-and-identity-11.md) — 11 tests
 - [10. Tests of the library scope and the skip filters (§12)](tests/10-tests-of-the-library-scope-and-the-skip-filters-12.md) — 3 tests
 - [11. Tests of the configuration and the settings page (§13)](tests/11-tests-of-the-configuration-and-the-settings-page-13.md) — 34 tests
@@ -28,7 +28,7 @@ stands in §19 of `SPECIFICATION.md`, and the binding of a test to its suite in 
 - [15. Tests of the source contracts (§22)](tests/15-tests-of-the-source-contracts-22.md) — 27 tests
 - [16. Tests of the rules from the test bench (F-M927–F-M932, F-M941–F-M945)](tests/16-tests-of-the-rules-from-the-test-bench-f-m927-f-m932-f-m941.md) — 234 tests
 
-|**725 tests** in 16 chapters. The number is the identity: a test keeps its
+||**726 tests** in 16 chapters. The number is the identity: a test keeps its
 number when it moves to another chapter, and a number is never reused.
 
 ## How this catalogue is organised

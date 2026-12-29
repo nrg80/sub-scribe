@@ -913,7 +913,8 @@ internal static class Program
             $"Ankunftspfad {arrivalPath.Length} Zeichen");
         Check("F-M897: der Feuer-Umfang erreicht den Ankunftspfad nie — er wird nur in den Aufgaben abgeholt",
             dispatcherSrc.Length > 0
-            && !dispatcherSrc.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !arrivalPath.Contains("GetPendingFireUtc", StringComparison.Ordinal)
+            && !arrivalPath.Contains("TakeFiredScope", StringComparison.Ordinal)
             && !dispatcherSrc.Contains("TakeFiredScope", StringComparison.Ordinal));
 
         // F-M889 (Betreiberanweisung 02.12.2026, woertlich: "Arrivals loesen auch keine Recovery runs aus. Sie
