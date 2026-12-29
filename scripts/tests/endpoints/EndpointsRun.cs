@@ -8959,6 +8959,83 @@ internal static class Program
             titleLockDir.Dispose();
         }
 
+        // T778 / F-M1220: eine Quittung gilt als gefuellt, sobald irgendein Nicht-Ablehnungs-Wert
+        // eingetragen ist; eine leere Zeile oder eine Ablehnung ist keine Quittung.
+        // Zusaetzlich: die zweite Spur derselben Sprache in derselben Folge sieht die gefuellte
+        // Episode-Quittung und gilt damit als bereits hochgeladen.
+        Check(
+            "F-M1220: Zeitstempel schliesst die Quittung",
+            new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", DateTime.UtcNow, null, null, null, null, null, null, null).IsClosed,
+            "closedAt");
+        Check(
+            "F-M1220: SourceId schliesst die Quittung",
+            new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, "12345", null, null, null, null, null, null).IsClosed,
+            "sourceId");
+        Check(
+            "F-M1220: UploadId schliesst die Quittung",
+            new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, null, "own:subdl:20261229T120000Z:a1b2c3d4", null, null, null, null, null).IsClosed,
+            "uploadId");
+        Check(
+            "F-M1220: Fingerprint schliesst die Quittung",
+            new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, null, null, "sha256:abcd", null, null, null, null).IsClosed,
+            "fingerprint");
+        Check(
+            "F-M1220: MtimeUnix schliesst die Quittung",
+            new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, null, null, null, 1234567890, null, null, null).IsClosed,
+            "mtime");
+        Check(
+            "F-M1220: leere existierende Zeile schliesst nicht",
+            !new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, null, null, null, null, null, null, null) { Exists = true }.IsClosed,
+            "empty-exists");
+        Check(
+            "F-M1220: Ablehnung schliesst nicht",
+            !new Jellyfin.Plugin.SubScribe.Data.Mark("subdl", "track", null, null, null, null, null, "duplicate-remote", DateTime.UtcNow, null).IsClosed,
+            "refusal");
+
+        var epDir = new TempDir("episode-receipt");
+        try
+        {
+            using (var epDb = new Jellyfin.Plugin.SubScribe.Data.ScribeDbContext(epDir.Path, null))
+            {
+                var epReg = new Jellyfin.Plugin.SubScribe.Registry.ContentHashRegistry(epDb, null, null);
+                const string hashEp = "cafebabecafebabe";
+                const string imdbEp = "tt27165188";
+                epReg.EnsureFile(hashEp, null, "/media/ep.mkv", f =>
+                {
+                    f.ImdbId = imdbEp;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 5;
+                });
+                epReg.MarkEmbed(hashEp, 0, "ES", false,
+                    Jellyfin.Plugin.SubScribe.Data.SubtitleStatus.Uploaded,
+                    contentHash: "content-a",
+                    tvSubtitlesUploadId: "own:tvst:20261229T120000Z:deadbeef");
+                var mark0 = Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                    epDb, hashEp, Jellyfin.Plugin.SubScribe.Data.SourceStore.TvSubtitles, "ES", false, 0);
+                var mark1 = Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                    epDb, hashEp, Jellyfin.Plugin.SubScribe.Data.SourceStore.TvSubtitles, "ES", false, 1);
+                Check("F-M1220: die erste Spur sieht die gefuellte Quittung", mark0.IsClosed, "track-0");
+                Check("F-M1220: die zweite Spur derselben Sprache sieht dieselbe Quittung", mark1.IsClosed, "track-1");
+
+                const string hashOpen = "deadbeefdeadbeef";
+                epReg.EnsureFile(hashOpen, null, "/media/open.mkv", f =>
+                {
+                    f.ImdbId = imdbEp;
+                    f.IsSeries = true;
+                    f.Season = 1;
+                    f.Episode = 6;
+                });
+                var markOpen = Jellyfin.Plugin.SubScribe.Data.SourceStore.TrackMarkAt(
+                    epDb, hashOpen, Jellyfin.Plugin.SubScribe.Data.SourceStore.TvSubtitles, "ES", false, 0);
+                Check("F-M1220: leere Quittung laesst die Spur offen", !markOpen.IsClosed, "open-track");
+            }
+        }
+        finally
+        {
+            epDir.Dispose();
+        }
+
         if (_failures > 0)
         {
             Console.WriteLine($">>> ENDPUNKTE: {_failures} von {_checks} Pruefungen fehlgeschlagen");

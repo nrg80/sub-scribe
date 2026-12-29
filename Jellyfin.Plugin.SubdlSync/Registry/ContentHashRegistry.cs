@@ -1930,7 +1930,7 @@ public sealed class ContentHashRegistry : IDisposable
 
             // F-M644: a rejected row is no pack — otherwise the refusal would have carried the season for
             // ever as "packed", and a changed content would never have been tried again.
-            if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)
+            if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || !marke.IsClosed)
             {
                 continue;
             }
@@ -1969,7 +1969,7 @@ public sealed class ContentHashRegistry : IDisposable
 
             // F-M644: a rejected row is no pack — otherwise the refusal would have carried the season for
             // ever as "packed", and a changed content would never have been tried again.
-            if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || marke.ClosedAt == null)
+            if (!string.IsNullOrWhiteSpace(marke.RefusalReason) || !marke.IsClosed)
             {
                 continue;
             }
@@ -3017,9 +3017,9 @@ public sealed class ContentHashRegistry : IDisposable
                      _db, string.IsNullOrWhiteSpace(source) ? PackEntity.SubdlSource : source)
                      .Where(x => string.Equals(x.Pack.ImdbId, imdbId, StringComparison.Ordinal)
                                  && x.Pack.Season == season
-                                 // F-M644: a refusal is no pack.
+                                 // F-M644: a refusal is no pack; F-M1220: any non-refusal value closes the receipt.
                                  && string.IsNullOrWhiteSpace(x.Mark.RefusalReason)
-                                 && x.Mark.ClosedAt != null)
+                                 && x.Mark.IsClosed)
                      .ToList())
         {
             gepackt.Add((SourceStore.Normalise(pack.Language), pack.HearingImpaired ?? false));
@@ -3576,7 +3576,7 @@ public sealed class ContentHashRegistry : IDisposable
         // which it belongs stands beside it as a fingerprint. Thereby the signature belongs PER SOURCE — before,
         // it was a common column on the media row.
         var marke = SourceStore.FileMark(_db, mediaHash, Quelle(provider));
-        if (marke.ClosedAt == null)
+        if (!marke.IsClosed)
         {
             return false;
         }

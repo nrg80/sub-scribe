@@ -810,7 +810,7 @@ public static class SourceStore
     /// F-M1103: one line per read — key and verdict.
     /// </summary>
     private static void TraceRead(string source, string? mediaHash, string? language, bool hi, int pos, Mark mark)
-        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.ClosedAt != null ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
+        => Trace?.Invoke($"read {source} h={Kurz(mediaHash)} pos={pos} lang={language} hi={(hi ? 1 : 0)} → {(mark.IsClosed ? "closed" : (mark.Exists ? "open-with-id" : "empty"))}");
 
     private static string Kurz(string? hash) => string.IsNullOrEmpty(hash) ? "-" : hash[..Math.Min(8, hash.Length)];
 
@@ -895,7 +895,7 @@ public static class SourceStore
 
         var marks = subjects.Select(s => MarkOf(db, s, source)).ToList();
         var beste = marks.Where(m => m.ClosedAt != null).OrderByDescending(m => m.ClosedAt).FirstOrDefault()
-                     ?? marks.FirstOrDefault(m => m.Exists)
+                     ?? marks.FirstOrDefault(m => m.IsClosed)
                      ?? Mark.Empty(source, kind);
         return beste with { Kind = kind };
     }
@@ -1829,10 +1829,19 @@ public sealed record Mark(
     public bool Exists { get; init; }
 
     /// <summary>
-    /// True when the source has closed the pair: a timestamp OR a submission id. A mere
-    /// fetch id (<see cref="SourceId"/>) closes nothing — it evidences a find, not a submission.
+    /// True when the receipt row carries any non-refusal value for this source:
+    /// a timestamp, a source id, an upload id, a fingerprint, or an mtime.
+    /// An empty existing row or a missing row means "not uploaded"; a refusal
+    /// is stored separately and is not a receipt (F-M1220).
     /// </summary>
-    public bool IsClosed => ClosedAt != null || !string.IsNullOrEmpty(UploadId);
+    public bool IsClosed => !IsRefusal
+        && (ClosedAt != null
+            || !string.IsNullOrEmpty(SourceId)
+            || !string.IsNullOrEmpty(UploadId)
+            || !string.IsNullOrEmpty(Fingerprint)
+            || MtimeUnix != null);
+
+    private bool IsRefusal => !string.IsNullOrEmpty(RefusalReason) || RefusedAt != null;
 
     /// <summary>An empty mark — the answer "this source is open".</summary>
     /// <param name="source">The source.</param>

@@ -3237,6 +3237,12 @@
    "checks": 2,
    "requirement": "F-M1215",
    "title": "Eine geschlossene Titel-Sperre schliesst jede Position fuer diese Quelle; andere Quelle bleibt offen"
+  },
+  "T778": {
+   "suite": "endpoints",
+   "checks": 10,
+   "requirement": "F-M1220",
+   "title": "Quittung mit irgendeinem Nicht-Ablehnungs-Wert ist gefuellt; zweite Spur derselben Sprache findet dieselbe Quittung"
   }
-}
+ }
 }
