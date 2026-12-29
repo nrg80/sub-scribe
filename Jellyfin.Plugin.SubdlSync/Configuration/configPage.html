@@ -1319,6 +1319,9 @@
             // abgelegte TMDb-Schluessel steht nur hier im Speicher der Seite, nicht im Feld. Das Feld
             // zeigt bei abgelegtem Wert dasselbe Punktmuster wie die Karten der Quellen (F-M706).
             var subdlTmdbAbgelegt = '';
+            // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
+            // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
+            var subdlLastFireNext = [];
 
             function subdlGetSelectedLangs() {
                 return SUBDL_LANG_PICKED.slice();
@@ -1461,9 +1464,6 @@
                     console.log('[Sub Scribe] config loaded');
                     // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
                     SubdlSyncConfig.config = config;
-                    // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
-                    // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
-                    var subdlLastFireNext = [];
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
@@ -1739,11 +1739,14 @@
                                     };
                                     // F-M1216-Nachtrag 7: Retry-Anzeige. x = bereits verbrauchter Zaehler + 1,
                                     // y = Limit. Ohne fuehrende Null, Spalte bleibt 5 Zeichen breit. Kein Wert wenn Limit 0.
+                                    // Das Limit-Feld ist linksbuendig, damit der fuehrende Platzhalter hinter
+                                    // der Zahl verschwindet und der Schraegstrich weiterhin unter dem
+                                    // Zaehler-Platzhalter fluchtet; das Zaehler-Feld bleibt rechtsbuendig,
+                                    // damit zweistellige Zaehler denselben Raum nutzen.
                                     var retryText = function (x) {
                                         if (!x || !x.RetryLimit) { return ''; }
                                         var next = Math.min((x.RetryCount || 0) + 1, x.RetryLimit);
-                                        // F-M1216-Nachtrag 7: Zaehler und Grenze in je einem 2ch-Feld rechtsbuendig.
-                                        return '<span class="subdl-retry-n" style="display:inline-block;width:2ch;text-align:right;">' + next + '</span>/<span class="subdl-retry-l" style="display:inline-block;width:2ch;text-align:right;">' + x.RetryLimit + '</span>';
+                                        return '<span class="subdl-retry-n" style="display:inline-block;width:2ch;text-align:right;">' + next + '</span>/<span class="subdl-retry-l" style="display:inline-block;width:2ch;text-align:left;">' + x.RetryLimit + '</span>';
                                     };
                                     var rows = fireNext.slice().sort(function (a, b) { return a.At.localeCompare(b.At); });
                                     var rowHtml = rows.map(function (x) {

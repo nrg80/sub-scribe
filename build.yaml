@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.26"
+version: "12.4.4.28"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,8 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen (F-M1216).
+  v12.4.4.27: the configuration page no longer hangs on its loading screen — the remembered fire list is declared where both readers can see it (F-M1216).
   v12.4.4.26: in Next activities the date sits right up against the time and the afternoon marker stays in one column; the date slashes no longer line up (F-M1216).
   v12.4.4.25: the Next activities table now has a permanent Retry column (the coming attempt, x/y, no leading zero, 16 for respaced, the configured fire cap for daily and hourly); kinds are shown as 1h-/1d-recovery where they fit, the suffix reads spaced; slashes and the afternoon marker line up (F-M1216, F-M1217).
   v12.4.4.24: a quota-stopped run reports deferred only when a recovery fire is actually pending for the direction, otherwise it ends ok with its detail; the Next activities table fits one line — db refresh, oshash refr., postproc., daily recov, hourly recov, respaced without brackets and no year in the Next column (F-M1217, F-M1216).
