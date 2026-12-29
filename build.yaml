@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.30"
+version: "12.4.4.31"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.31: the upload receipt is written at the moment the source accepts, not at the end of the run (F-M1223), so the second track of a language in the same episode finds it and stays down.
   v12.4.4.30: a receipt counts once it carries any value (F-M1220/F-M1221), one per episode, language and source (docs/QUITTUNG.md), so the second track of a language stays down; a closed title lock makes every position terminal for that source (F-M1215).
   v12.4.4.29: the upload no longer runs empty: seeder and pipeline ask the same stream snapshot, so a track the seeder counts as open cannot silently fall out of the loop (F-M1218); the restored recovery fires are logged in local time.
   v12.4.4.28: in the Retry column the limit now sits left-aligned in its two-character field, so the slash stays in line and no gap is left after it (4/16, 4/6, 10/16); also carries the 12.4.4.27 fix for the configuration page hanging on its loading screen (F-M1216).
