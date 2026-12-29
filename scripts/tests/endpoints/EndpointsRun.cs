@@ -776,6 +776,17 @@ internal static class Program
             downloadSource.Contains("bool erfolg = !_config.QaDownloadAutoSync || alignedForNaming;", StringComparison.Ordinal)
             && downloadSource.Contains("summary.DownloadedWithoutSignificance++;", StringComparison.Ordinal));
 
+        // F-M452-Nachtrag (29.12.2026): ein behaltenes Original ist kein Erfolg, es bleibt nur als
+        // verbrannter Kandidat vorgemerkt. RecordSuccess laeuft nur nach einem echten Erfolg
+        // (alignedForNaming / hiAligned); der "original"-Marker steht davon unabhaengig.
+        Check("F-M452-Nachtrag: main-track RecordSuccess only runs after a proven save",
+            downloadSource.Contains("if (alignedForNaming) // F-M452-Nachtrag: main RecordSuccess only after real success", StringComparison.Ordinal)
+            && downloadSource.Contains("_qaFails.RecordSuccess(item.Id.ToString(), lang);", StringComparison.Ordinal));
+        Check("F-M452-Nachtrag: HI-track RecordSuccess mirrors the main rule and the original marker stands on its own",
+            downloadSource.Contains("if (hiAligned) // F-M452-Nachtrag: HI RecordSuccess only after real success", StringComparison.Ordinal)
+            && downloadSource.Contains("kind: \"original\"", StringComparison.Ordinal)
+            && CountOccurrences(downloadSource, "kind: \"original\"") == 2);
+
         // ---- 14. Quellenabhaengige Vorpruefungen und Herkunft an jeder Ablage (F-M492/F-M493) -----
         var cfgSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Configuration/PluginConfiguration.cs"));
         var dispatcherSource = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/ScheduledTasks/ScribeEventDispatcher.cs"));

@@ -3855,7 +3855,12 @@ public sealed class DownloadPipeline : IDisposable
                                             tvSubtitlesDownloadId: herkunftHi.Tvst,
                                         osDownloadId: herkunftHi.Os, ssDownloadId: herkunftHi.Ss,
                                             moviesubtitlesDownloadId: herkunftHi.Msub));
-                                        _qaFails.RecordSuccess(item.Id.ToString(), lang); // HI save resets the pair counter too
+                                        if (hiAligned) // F-M452-Nachtrag: HI RecordSuccess only after real success
+                                        {
+                                            // F-M452: a kept HI original is downloaded, but it is NOT a
+                                            // success — only a proven HI save resets the QA counter.
+                                            _qaFails.RecordSuccess(item.Id.ToString(), lang);
+                                        }
                                         // F-M759: the HI version can also come from an archive — then
                                         // it counts a season pack, not a subtitle.
                                         // F-M988: the fetch is counted above (ZaehleAbruf), so here too
@@ -5011,7 +5016,12 @@ public sealed class DownloadPipeline : IDisposable
                         tvSubtitlesDownloadId: herkunft.Tvst,
                                         osDownloadId: herkunft.Os, ssDownloadId: herkunft.Ss,
                         moviesubtitlesDownloadId: herkunft.Msub));
-                    _qaFails.RecordSuccess(item.Id.ToString(), lang); // A real save resets the QA counter
+                    if (alignedForNaming) // F-M452-Nachtrag: main RecordSuccess only after real success
+                    {
+                        // F-M452: a kept original is downloaded, but it is NOT a success — only a
+                        // proven (aligned or already-good) save resets the QA counter.
+                        _qaFails.RecordSuccess(item.Id.ToString(), lang);
+                    }
 
                     // F-M491 (operator order 15.11.2026: "a found one that meets the significance
                     // (with auto sync, otherwise just downloaded) counts as successfully downloaded"):

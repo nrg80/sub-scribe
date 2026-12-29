@@ -271,7 +271,7 @@
   },
   "T210": {
    "suite": "endpoints",
-   "checks": 4
+   "checks": 6
   },
   "T211": {
    "suite": "endpoints",

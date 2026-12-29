@@ -14,7 +14,7 @@
 
 **T156:** The upload reports the frame rate code of the item's video (F-M350).
 
-**T210:** Order and the notion of success. The order is a setting defaulting to tvsubtitles.net first, and the GUI offers it under Downloads and stores the choice. Both endpoints are asked and their candidates **merged** instead of replaced (F-M494). A kept original version counts in auto-sync not as a success but as `DownloadedWithoutSignificance`. **4 checks**, all in the suite `endpoints`.
+**T210:** Order and the notion of success. The order is a setting defaulting to tvsubtitles.net first, and the GUI offers it under Downloads and stores the choice. Both endpoints are asked and their candidates **merged** instead of replaced (F-M494). A kept original version counts in auto-sync not as a success but as `DownloadedWithoutSignificance`. **6 checks**, all in the suite `endpoints`.
 
 **T213:** Both endpoints are asked, the second gets its own attempt (F-M494). The ranking leads with the source in the configured order, before pack and score. An abort of the correction search is withdrawn as long as a candidate of the other source is still untried, together with that source's reject counter. And the fetch path checks the candidate source's switch immediately before the fetch, through **one** helper (`SourceAllowed`) that the main pass and the SDH variant share. **3 checks**, Suite `endpoints`.
 
