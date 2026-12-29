@@ -9,12 +9,12 @@
     "imageUrl": "https://raw.githubusercontent.com/nrg80/sub-scribe/main/logo.png",
     "versions": [
       {
-        "version": "12.4.4.29",
-        "changelog": "v12.4.4.29: the upload no longer runs empty: seeder and pipeline ask the same stream snapshot, so a track the seeder counts as open cannot silently fall out of the loop (F-M1218); the restored recovery fires are logged in local time.",
+        "version": "12.4.4.30",
+        "changelog": "v12.4.4.30: a receipt counts once it carries any value (F-M1220/F-M1221), one per episode, language and source (docs/QUITTUNG.md), so the second track of a language stays down; a closed title lock makes every position terminal for that source (F-M1215).",
         "targetAbi": "12.1.0.0",
-        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.29-dev/Jellyfin.Plugin.SubdlSync_12.4.4.29.zip",
-        "checksum": "8a7e288233656ea078a24104bd1e3695",
-        "timestamp": "2026-12-29T15:51:30Z"
+        "sourceUrl": "https://github.com/nrg80/sub-scribe/releases/download/v12.4.4.30-dev/Jellyfin.Plugin.SubdlSync_12.4.4.30.zip",
+        "checksum": "2caf34046e7c5ada5c24140b5902e7a7",
+        "timestamp": "2026-12-29T18:30:04Z"
       }
     ]
   }
