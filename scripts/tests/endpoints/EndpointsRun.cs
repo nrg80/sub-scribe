@@ -8390,6 +8390,30 @@ internal static class Program
             && seite1213n5.Contains("'hour' ? 'hourly recovery'", StringComparison.Ordinal),
             "kindText kennt ein Label nicht");
 
+        // F-M1216-Deferral-Zeile (Betreiber 29.12.2026): lokale Deferral-Eintraege werden unterdrueckt,
+        // wenn ihr Termin (auf die Minute gerundet) bereits als Zeile in FireNext steht — unabhaengig
+        // von der Richtung. Server-Antwort (local.deferred) bleibt unveraendert.
+        Check("F-M1216-Deferral-Zeile: die Seite kennt einen Minuten-Vergleicher",
+            seite1213n5.Contains("var subdlToMinuteUtc = function (iso)", StringComparison.Ordinal)
+            && seite1213n5.Contains("Math.floor(d.getTime() / 60000)", StringComparison.Ordinal),
+            "der UTC-Minuten-Vergleicher fehlt");
+        Check("F-M1216-Deferral-Zeile: FireNext wird aus dem Worker-Abruf zwischengespeichert",
+            seite1213n5.Contains("subdlLastFireNext = fireNext || []", StringComparison.Ordinal),
+            "FireNext wird nicht fuer den Deferral-Filter gespeichert");
+        Check("F-M1216-Deferral-Zeile: der Filter baut einen Minuten-Index aus FireNext.At",
+            seite1213n5.Contains("(subdlLastFireNext || []).forEach(function (x)", StringComparison.Ordinal)
+            && seite1213n5.Contains("subdlToMinuteUtc(x.At)", StringComparison.Ordinal),
+            "der Index ueber FireNext-Minuten fehlt");
+        Check("F-M1216-Deferral-Zeile: Deferrals werden vor localLines gefiltert",
+            seite1213n5.Contains("var localLines = deferred", StringComparison.Ordinal)
+            && seite1213n5.Contains(".filter(function (d)", StringComparison.Ordinal)
+            && seite1213n5.Contains("subdlToMinuteUtc(d.due)", StringComparison.Ordinal)
+            && seite1213n5.Contains("!fireMinutes[dueMin]", StringComparison.Ordinal),
+            "der Filter vor localLines fehlt");
+        Check("F-M1216-Deferral-Zeile: Notizen/abgeschaltete Richtungen bleiben in der Zeile",
+            seite1213n5.Contains("offNotes.forEach(function (t) { localLines.push(t); })", StringComparison.Ordinal),
+            "die Notizen werden nicht mehr in die Deferral-Zeile geschrieben");
+
         // F-M1161 (Betreiber 25.12.2026: "Den api ping hätte ich gerne zum reset Zeitpunkt plus 5 plus
         // 20 Minuten, falls wyzie konfiguriert ist").
         var wyzie1161=ReadText(Path.Combine(root, "Jellyfin.Plugin.SubdlSync/Sources/Wyzie/WyzieEngine.cs"));

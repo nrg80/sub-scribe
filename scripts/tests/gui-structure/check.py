@@ -3372,6 +3372,32 @@ def main():
           "k === 'day' ? 'daily recovery'" in html
           and "k === 'hour' ? 'hourly recovery'" in html)
 
+    # F-M1216-Deferral-Zeile (Betreiber 29.12.2026): ein lokaler Deferral-Eintrag wird unterdrueckt,
+    # wenn sein Termin (auf die Minute gerundet) bereits als Zeile in der Tabelle steht — egal welche Richtung.
+    check('F-M1216-Deferral-Zeile: subdlToMinuteUtc rundet auf die volle UTC-Minute',
+          'var subdlToMinuteUtc = function (iso)' in html
+          and 'Math.floor(d.getTime() / 60000)' in html,
+          'die Minuten-Rundung fehlt oder rechnet nicht in UTC')
+    check('F-M1216-Deferral-Zeile: subdlRenderWorkers speichert FireNext fuer den Deferral-Filter',
+          'subdlLastFireNext = fireNext || []' in html,
+          'FireNext wird nicht zwischengespeichert')
+    check('F-M1216-Deferral-Zeile: subdlLoadQuotaLocal baut einen Minuten-Index aus FireNext.At',
+          '(subdlLastFireNext || []).forEach(function (x)' in html
+          and 'subdlToMinuteUtc(x.At)' in html,
+          'der FireNext-Minuten-Index fehlt')
+    check('F-M1216-Deferral-Zeile: Deferrals werden gefiltert, bevor localLines gebaut wird',
+          'var localLines = deferred' in html
+          and '.filter(function (d)' in html
+          and 'subdlToMinuteUtc(d.due)' in html
+          and '!fireMinutes[dueMin]' in html,
+          'der Filter vor localLines fehlt')
+    check('F-M1216-Deferral-Zeile: ein Deferral ohne due bleibt erhalten',
+          'dueMin == null || !fireMinutes[dueMin]' in html,
+          'Deferrals ohne due wuerden faelschlich entfernt')
+    check('F-M1216-Deferral-Zeile: abgeschaltete Richtungen/Notizen bleiben unveraendert',
+          'offNotes.forEach(function (t) { localLines.push(t); })' in html,
+          'die Notizen werden nicht mehr in die Zeile geschrieben')
+
     # Die Zaehlung gehoert ans ENDE: stand sie mitten in der Datei, waren alle spaeteren Pruefungen
     # fuer die Zusammenfassung unsichtbar (F-M525 — zehn rote Pruefungen bei "326/326 OK").
     failed = [r for r in results if not r[1]]

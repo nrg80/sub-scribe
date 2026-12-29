@@ -1175,6 +1175,15 @@
                 return subdlFmtDateTime(d);
             };
 
+            // F-M1216-Deferral-Zeile: ein Zeitstempel als UTC-Minuten seit Epoche, damit zwei
+            // Stempel auf die Minute genau verglichen werden koennen (z. B. Deferral-Due vs. FireNext.At).
+            var subdlToMinuteUtc = function (iso) {
+                var s = subdlAsUtc(iso);
+                var d = (s instanceof Date) ? s : new Date(s);
+                if (isNaN(d.getTime())) { return null; }
+                return Math.floor(d.getTime() / 60000);
+            };
+
             // --- Tab switching (plain JS, works standalone + in dashboard) ---
             function subdlShowTab(tab) {
                 var sections = document.querySelectorAll('.subdl-tab');
@@ -1375,6 +1384,9 @@
                     console.log('[Sub Scribe] config loaded');
                     // F-M861: die gelesene Konfiguration steht jetzt da, wo die Reihenfolge sie liest.
                     SubdlSyncConfig.config = config;
+                    // F-M1216-Deferral-Zeile: die neueste FireNext-Liste aus dem Worker-Abruf, damit der
+                    // lokale Deferral Eintraege unterdruecken kann, die in der Tabelle schon stehen.
+                    var subdlLastFireNext = [];
                     // F-M688: die drei alten SubDL-Felder (Username, Password, ApiKey) werden hier
                     // NICHT mehr gelesen — ihr Wert steht in sources/subdl.json und kommt mit der
                     // Karte der Quelle (subdlLoadSources); diese Seite schreibt die alten Felder
@@ -1638,6 +1650,9 @@
                             // F-M1216 (29.12.2026): Prosa-Zeilen, die in der Tabelle schon stehen, entfallen.
                             var fireNext = d && d.FireNext;
                             var hasFireNext = fireNext && fireNext.length > 0;
+                            // F-M1216-Deferral-Zeile: merken, damit subdlLoadQuotaLocal redundante
+                            // lokale Deferrals unterdruecken kann (Termin bereits in Next activities).
+                            subdlLastFireNext = fireNext || [];
                             var fireLine = document.querySelector('#RecoveryFiresLine');
                             if (fireLine) {
                                 var tableHtml = '';
@@ -2029,15 +2044,30 @@ workers.forEach(function (w) {
                         // here: a run-lock deferral is not a rate limit, and calling it one sends the
                         // reader after the wrong problem. The direction name is added, the rest is verbatim.
                         var deferred = (loc && loc.deferred) || [];
-                        var localLines = deferred.map(function (d) {
-                            // F-M359: day + time, so a fire on Tuesday does not read like this morning.
-                            var when = d.due ? subdlFmtDayTime(d.due) : '';
-                            var reason = d.reason || 'deferred';
-                            var when2 = d.due2 ? subdlFmtDayTime(d.due2) : '';
-                            // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit.
-                            return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '')
-                                + (when2 ? '; ' + (d.due2Kind || 'daily') + ' fire ' + when2 : '');
+                        // F-M1216-Deferral-Zeile: ein Deferral-Eintrag faellt weg, wenn sein Termin
+                        // (auf die Minute gerundet) bereits als Zeile in FireNext steht — unabhaengig
+                        // von der Richtung. Die Notizen (abgeschaltete Richtungen) bleiben.
+                        var fireMinutes = {};
+                        (subdlLastFireNext || []).forEach(function (x) {
+                            var m = subdlToMinuteUtc(x.At);
+                            if (m != null) { fireMinutes[m] = true; }
                         });
+                        var localLines = deferred
+                            .filter(function (d) {
+                                // F-M1216-Deferral-Zeile: unterdruecken, wenn der Termin auf die Minute
+                                // bereits in FireNext (Next activities) steht — egal welche Richtung.
+                                var dueMin = subdlToMinuteUtc(d.due);
+                                return dueMin == null || !fireMinutes[dueMin];
+                            })
+                            .map(function (d) {
+                                // F-M359: day + time, so a fire on Tuesday does not read like this morning.
+                                var when = d.due ? subdlFmtDayTime(d.due) : '';
+                                var reason = d.reason || 'deferred';
+                                var when2 = d.due2 ? subdlFmtDayTime(d.due2) : '';
+                                // F-M918: stehen beide Töpfe an, nennt die Zeile den zweiten mit.
+                                return d.name + ': ' + reason + (when ? ' — next attempt ' + when : '')
+                                    + (when2 ? '; ' + (d.due2Kind || 'daily') + ' fire ' + when2 : '');
+                            });
                         // F-M352: die abgeschalteten Richtungen und die Nur-Hand-Arbeiter reiten auf
                         // DIESER Zeile — ein Statustext, keine zweite Zeile irgendwo auf der Seite.
                         var offNotes = (loc && loc.notes) || [];
