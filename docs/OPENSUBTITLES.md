@@ -58,8 +58,9 @@ Two traps, both *measured* on 30.11.2026 (Breaking Bad, S01E01, German):
 A subtitle that went up is recorded **per source**. The next run sees it as "already there" for that
 source and leaves it alone (F-M824, *measured* 30.11.2026). The record is a row of the mark table keyed by
 the source, `os` among them. The three older sites had a column of their own; this one had none, and the
-writer was missing, so an upload stayed open for ever. The id the site returns is kept with the mark
-(`UploadId`). The site names one for a submission, unlike tvsubtitles.net and moviesubtitles.org.
+writer was missing, so an upload stayed open for ever. The beta upload route does not return a usable
+identifier in the accepted answer, so the mark is written with an `own:` id and a timestamp, like the other
+sources that name none. See `docs/QUITTUNG.md` (F-M1222) for the rule shared by all four upload sources.
 
 ## The path (download)
 

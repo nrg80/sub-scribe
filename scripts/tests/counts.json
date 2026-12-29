@@ -3249,6 +3249,12 @@
    "checks": 3,
    "requirement": "F-M1221",
    "title": "Quittung wird wie bei den anderen Quellen geschrieben — Zeitpunkt und/oder Kennung"
+  },
+  "T780": {
+   "suite": "endpoints",
+   "checks": 5,
+   "requirement": "F-M1222",
+   "title": "Quittungsbildung je Upload-Quelle nachweisbar; Quellen ohne Kennung bekommen own: + Zeitstempel"
   }
  }
 }

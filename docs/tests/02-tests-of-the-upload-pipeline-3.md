@@ -171,3 +171,5 @@
 **T778:** Die Quittung ist gefuellt, sobald irgendein Nicht-Ablehnungs-Wert eingetragen ist (F-M1220). **10 Pruefungen** in `endpoints`: Zeitstempel, SourceId, UploadId, Fingerprint und MtimeUnix schliessen die Quittung jeweils; eine leere existierende Zeile und eine Ablehnung schliessen nicht. Zusaetzlich: eine gefuellte Episode-Quittung wird von der ersten und von einer zweiten Spur derselben Sprache in derselben Folge gesehen; eine leere Quittung laesst die Spur offen.
 
 **T779:** Die Quittung wird geschrieben wie bei den anderen Quellen — Zeitpunkt und/oder Kennung (F-M1221). **3 Pruefungen** in `endpoints`: Erfolgszweig schreibt Zeitpunkt oder Kennung; ohne Quellenkennung wird `own:` mit Zeitpunkt gepraegt; leerer Aufruf bleibt aus.
+
+**T780:** Die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar (F-M1222). **5 Pruefungen** in `endpoints`: SubDL liest `subtitle_id`/`sd_id` bzw. `PackIdOf` und traegt eine echte Kennung, wenn die Antwort sie nennt; tvsubtitles.net, moviesubtitles.org und opensubtitles.com liefern im Erfolgsfall keine Upload-Kennung und bekommen `own:` plus Zeitstempel; fuer keine der vier Quellen bleibt die Quittung leer.

@@ -127,7 +127,8 @@ empty → empty. These mappings stay separate from tvsubtitles.net, which writes
 ### The answer without an identifier (F-M488)
 
 The client invents neither an identifier nor a moderation. HTTP 2xx reads as accepted with the identifier
-unknown, the answer text passes unchanged, and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>`. No
+unknown, the answer text passes unchanged, and the pipeline assigns `own:moviesubtitles:<time>:<8 hex>`. The
+common rule for all four upload sources and the relaxed read-back are in `docs/QUITTUNG.md` (F-M1222). No
 2xx reads as failed with `HTTP <status>` and the site's text along. A dry run reads as accepted with nothing
 sent and the size of the body that would have gone out.
 

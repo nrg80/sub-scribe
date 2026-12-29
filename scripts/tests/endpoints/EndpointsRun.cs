@@ -8961,6 +8961,10 @@ internal static class Program
 
         // T778 / F-M1220: eine Quittung gilt als gefuellt, sobald irgendein Nicht-Ablehnungs-Wert
         // eingetragen ist; eine leere Zeile oder eine Ablehnung ist keine Quittung.
+        var subdlEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Subdl/SubdlEngine.cs"));
+        var tvstEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Tvst/TvstEngine.cs"));
+        var msubEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Msub/MsubEngine.cs"));
+        var osEngineSrc = ReadText(Path.Combine(root2, "Jellyfin.Plugin.SubdlSync/Sources/Os/OsEngine.cs"));
         // Zusaetzlich: die zweite Spur derselben Sprache in derselben Folge sieht die gefuellte
         // Episode-Quittung und gilt damit als bereits hochgeladen.
         Check(
@@ -9056,6 +9060,43 @@ internal static class Program
         Check(
             "F-M1221: WriteTrackMark schreibt nur, wenn Zeitpunkt oder Kennung vorhanden ist",
             sourceStoreQuelle.Contains("|| (closedAt == null && string.IsNullOrEmpty(downloadId) && string.IsNullOrEmpty(uploadId))", StringComparison.Ordinal),
+            "");
+
+        // T780 / F-M1222: die Quittungsbildung ist fuer alle vier Upload-Quellen nachweisbar.
+        Check(
+            "F-M1222: SubDL liest subtitle_id/sd_id aus der Antwort und traegt eine echte Kennung",
+            abgabeQuelle1007.Contains("subdlMarke = MarkOf(ergebnisse, Configuration.SubtitleProvider.Subdl,", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("uploadId?.ToString(System.Globalization.CultureInfo.InvariantCulture)", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("subEl.TryGetProperty(\"subtitle_id\", out var sidEl)", StringComparison.Ordinal)
+            && subdlEngineSrc.Contains("SourceSendAnswer.Accepted(ergebnis.SourceId, ergebnis.Reason)", StringComparison.Ordinal),
+            "");
+
+        Check(
+            "F-M1222: tvsubtitles.net liefert keine Upload-Kennung und bekommt own: + Zeitstempel",
+            tvstEngineSrc.Contains("return SourceSendAnswer.Accepted();", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("tvstMarke = MarkOf(ergebnisse, Configuration.SubtitleProvider.TvSubtitles,", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("null, contentHashEarly, releaseName, jetzt);", StringComparison.Ordinal),
+            "");
+
+        Check(
+            "F-M1222: moviesubtitles.org liefert keine Upload-Kennung und bekommt own: + Zeitstempel",
+            msubEngineSrc.Contains("return SourceSendAnswer.Accepted();", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("msubMarke = MarkOf(ergebnisse, Configuration.SubtitleProvider.MovieSubtitles,", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("moviesubtitlesUploadId: msubMarke.Id,", StringComparison.Ordinal),
+            "");
+
+        Check(
+            "F-M1222: opensubtitles.com liefert keine Upload-Kennung und bekommt own: + Zeitstempel",
+            osEngineSrc.Contains("return SourceSendAnswer.Accepted(", StringComparison.Ordinal)
+            && osEngineSrc.Contains("the entry carries no feature id and earns no credit (beta route)", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("MarkSourceUploadNow(quelle, versand.SourceId, mediaHash, subPos, lang,", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("string marke = string.IsNullOrWhiteSpace(id) ? \"own:\" + Guid.NewGuid().ToString(\"N\") : id;", StringComparison.Ordinal),
+            "");
+
+        Check(
+            "F-M1222: keine der vier Quellen bleibt ohne Quittung — MarkOf erzeugt own: und Zeitstempel",
+            abgabeQuelle1007.Contains("Api.Endpoints.Provenance.OwnUploadId(", StringComparison.Ordinal)
+            && abgabeQuelle1007.Contains("return (id, jetzt);", StringComparison.Ordinal),
             "");
 
         if (_failures > 0)

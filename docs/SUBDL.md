@@ -119,6 +119,8 @@ quota question (F-M730).
 
 ## Languages
 
+For the upload receipt of this source see `docs/QUITTUNG.md` (F-M1222); SubDL is the only one of the four upload sources that regularly returns a real identifier (`subtitle_id`/`sd_id`) in the answer.
+
 The site publishes no list of the languages it accepts, so its enumeration is open without a list and it takes
 what comes (F-M735). There is nothing to hold a language against, and an empty list would have been the wrong
 claim: it would have meant the source can take nothing.
