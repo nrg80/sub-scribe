@@ -10,7 +10,7 @@
 # See the GNU General Public License for more details.
 name: "Sub Scribe"
 guid: "7d1c5a2e-3f4b-4d6e-9a8b-5c2f8e1d4a9b"
-version: "12.4.4.17"
+version: "12.4.4.18"
 targetAbi: "12.1.0.0"
 framework: "net10.0"
 owner: "nrg80"
@@ -25,6 +25,7 @@ artifacts:
 - "Jellyfin.Plugin.SubdlSync.dll"
 - "LanguageDetection.dll"
 changelog: >
+  v12.4.4.18: a series carries its year into the search (file name first, then the first-air year) and a stored tvsubtitles show number that does not match the year list is dropped and resolved again instead of uploading into the wrong namesake (F-M1214).
   v12.4.4.17: the recovery-fire checkbox retires — a cap of 0 means no fires of that pot, and a stored-off switch becomes 0 caps once; arrivals, fires and the catch-up are covered by the new reset rule (F-M1213).
   v12.4.4.16: a direction runs at most the configured number of daily and hourly recovery fires (0..30, default 6) between two regular runs; the counts show as "x of y" under the workers; arrivals and fire runs reset nothing (F-M1213).
   v12.4.4.15: a thrown network failure counts as a strike like a returned transient fault, so a silent source leaves the run after three (F-M1212).
